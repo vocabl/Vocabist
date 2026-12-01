@@ -348,7 +348,9 @@ def build_admin_router(repo, get_current_user):
     # ------------------------------------------------------------------ #
     @router.get("/embeddings/status")
     async def embedding_status(admin: dict = Depends(get_current_admin)):
-        stats = await repo.get_embedding_stats()
+        from ai.registry import active_embedding_identity
+        _, emb_model, emb_version, _ = active_embedding_identity()
+        stats = await repo.get_embedding_stats(emb_model, emb_version)
         return stats
 
     @router.post("/embeddings/jobs")

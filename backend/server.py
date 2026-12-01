@@ -1366,15 +1366,15 @@ async def visual_capture_extract(
     payload: dict,
     user: dict = Depends(get_current_user),
 ):
-    """Extract vocabulary from an image using Muse Glimmer through the AI Gateway.
+    """Extract vocabulary from an image (vision model routed by the AI Gateway).
 
     Deduplication pipeline:
-        1) Exact headword match
-        2) Canonical-key match (normalize_headword)
-        3) Semantic embedding match (batch embed + pgvector cosine)
+        1) Exact headword match            -> already_exists (authoritative)
+        2) Canonical-key match             -> already_exists (authoritative)
+        3) Semantic embedding similarity   -> similar_word hint ONLY (never a duplicate)
     Images are never stored or logged.
     """
-    from ai.tasks.multimodal import extract_from_image
+    from ai.tasks.multimodal import extract_from_image, apply_semantic_hints
     from ai.errors import AIError as _AIError
 
     image = str(payload.get("image", "")).strip()
@@ -1456,39 +1456,16 @@ async def visual_capture_extract(
 
         candidates.append(entry)
 
-    # ---- Phase 2: Semantic deduplication for unmatched candidates ----
+    # ---- Phase 2: Semantic similarity hints for unmatched candidates ----
+    semantic = {"checked": 0, "hinted": 0, "available": True}
     if unmatched_indices:
         try:
-            from ai.gateway import gateway as ai_gw
-            unmatched_headwords = [candidates[i]["headword"] for i in unmatched_indices]
-            embed_res = await ai_gw.run_embedding(
-                unmatched_headwords, input_type="query", user_id=user["user_id"],
+            semantic = await apply_semantic_hints(
+                repo, candidates, unmatched_indices, user_id=user["user_id"],
             )
-            vectors = embed_res.data or []
-            for j, idx in enumerate(unmatched_indices):
-                if j >= len(vectors) or not vectors[j]:
-                    continue
-                sem_results = await repo.semantic_search(
-                    vectors[j], threshold=0.80, limit=1,
-                )
-                if not sem_results:
-                    continue
-                top = sem_results[0]
-                top_hw = (top.get("headword") or "").lower()
-                sim = top.get("similarity", 0)
-                if sim > 0.88 or top_hw == candidates[idx]["headword"]:
-                    candidates[idx]["already_exists"] = True
-                    candidates[idx]["existing_id"] = top.get("id")
-                    candidates[idx]["match_type"] = "semantic"
-                    candidates[idx]["similar_headword"] = top_hw
-                elif sim > 0.72:
-                    candidates[idx]["similar_word"] = {
-                        "id": top.get("id"),
-                        "headword": top_hw,
-                        "similarity": round(sim, 2),
-                    }
         except Exception:
-            pass  # Semantic dedup failed — exact/canonical dedup still applied
+            # Exact/canonical dedup still applied; report that hints are missing.
+            semantic = {"checked": 0, "hinted": 0, "available": False}
 
     await repo.log_event(user["user_id"], "visual_capture_extracted", {
         "count": len(candidates),
@@ -1501,6 +1478,7 @@ async def visual_capture_extract(
         "model": out.get("model_key"),
         "provider": out.get("provider"),
         "fallback_used": out.get("fallback_used", False),
+        "semantic": semantic,
     }
 
 

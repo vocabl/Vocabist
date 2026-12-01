@@ -7,14 +7,13 @@ text-only search when embeddings are unavailable.
 from __future__ import annotations
 
 import hashlib
-import asyncio
-import uuid
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+import math
+from typing import Any, Dict, List, Optional
 
+from .. import registry
+from ..dedup import search_floor, search_mode
 from ..gateway import gateway
 from ..errors import AIError
-from ..schemas import Task
 
 # ------------------------------------------------------------------ #
 # Embedding text construction
@@ -135,19 +134,42 @@ async def embed_passages(
 # Embedding generation for a batch of words
 # ------------------------------------------------------------------ #
 
+def valid_vector(vec: Any, dims: int) -> bool:
+    """A storable embedding: exactly `dims` finite numbers with a non-zero norm."""
+    if not isinstance(vec, list) or len(vec) != dims:
+        return False
+    total = 0.0
+    for x in vec:
+        if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x):
+            return False
+        total += float(x) * float(x)
+    return total > 0.0
+
+
 async def generate_embeddings_for_words(
     repo,
     words: List[Dict[str, Any]],
     *,
-    model: str = "nemotron-embed",
-    version: str = "v1",
+    model: Optional[str] = None,
+    version: Optional[str] = None,
     admin_id: Optional[str] = None,
     batch_size: int = 20,
+    existing_hashes: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
-    """Generate and store embeddings for a list of words.
+    """Generate and store passage embeddings for a list of words (idempotent).
+
+    ``model``/``version`` is the STORED identity (defaults to the active one); the
+    gateway is asked for exactly the registry model that produces that identity.
+    Words whose stored content_hash already matches are skipped, so re-running
+    resumes instead of regenerating. Only valid vectors are written.
+    ``existing_hashes`` ({word_id: content_hash}) avoids one lookup per word.
 
     Returns metrics: {processed, successful, failed, skipped}.
     """
+    if model is None or version is None:
+        _, model, version, _ = registry.active_embedding_identity()
+    key = registry.embedding_key_for(model, version)
+    dims = registry.embedding_identity(key)[2]
     processed = successful = failed = skipped = 0
 
     for i in range(0, len(words), batch_size):
@@ -160,8 +182,12 @@ async def generate_embeddings_for_words(
             text = build_embedding_text(w)
             h = content_hash(text)
             # Check if embedding already exists with same hash
-            existing = await repo.get_word_embedding(w["id"], model, version)
-            if existing and existing.get("content_hash") == h:
+            if existing_hashes is not None:
+                stored = existing_hashes.get(w["id"])
+            else:
+                existing = await repo.get_word_embedding(w["id"], model, version)
+                stored = existing.get("content_hash") if existing else None
+            if stored == h:
                 skipped += 1
                 processed += 1
                 continue
@@ -174,11 +200,14 @@ async def generate_embeddings_for_words(
 
         try:
             result = await embed_passages(
-                texts, prefer_model=model, admin_id=admin_id,
+                texts, prefer_model=key, admin_id=admin_id,
             )
+            if result.get("model_key") != key:
+                raise AIError(f"embedding produced by '{result.get('model_key')}', expected '{key}'")
             vectors = result.get("vectors", [])
-            for j, (wid, vec, h) in enumerate(zip(word_ids, vectors, hashes)):
-                if vec:
+            for j, (wid, h) in enumerate(zip(word_ids, hashes)):
+                vec = vectors[j] if j < len(vectors) else None
+                if valid_vector(vec, dims):
                     await repo.upsert_word_embedding(
                         wid, vec, model, version, h,
                     )
@@ -233,12 +262,17 @@ async def hybrid_search(
         try:
             qr = await embed_query(query, user_id=user_id)
             vector = qr.get("vector")
-            if vector and len(vector) > 0:
+            # Search ONLY vectors of the identity that produced the query vector,
+            # with the floor calibrated for that identity and query shape.
+            model, version, dims = registry.embedding_identity(qr.get("model_key"))
+            if vector and valid_vector(vector, dims):
                 sem_results = await repo.semantic_search(
                     vector,
-                    threshold=0.3,
+                    threshold=search_floor(model, version, query),
                     limit=limit,
                     cefr=cefr,
+                    model=model,
+                    version=version,
                 )
                 semantic_results = sem_results
                 semantic_available = True
@@ -257,6 +291,7 @@ async def hybrid_search(
         "search_types": search_types_used,
         "semantic_available": semantic_available,
         "query": query,
+        "query_mode": search_mode(query),
     }
 
 

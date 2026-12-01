@@ -18,7 +18,7 @@ from .base import BaseProvider
 from ..registry import ModelSpec
 from ..errors import (
     ConfigurationError, AuthError, ModelUnavailable, RateLimited,
-    ProviderServerError, TimeoutError_, ConnectionError_, BadRequest,
+    ProviderServerError, TimeoutError_, ConnectionError_, BadRequest, MalformedOutput,
 )
 
 _THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
@@ -44,6 +44,8 @@ def _raise_for_status(status: int, body: str) -> None:
         raise AuthError("NVIDIA auth failed", detail=snippet)
     if status == 404:
         raise ModelUnavailable("model not found on endpoint", detail=snippet)
+    if status == 410:
+        raise ModelUnavailable("NVIDIA model retired (HTTP 410)", detail=snippet)
     if status == 429:
         raise RateLimited("NVIDIA rate limited", detail=snippet)
     if status == 400:
@@ -90,13 +92,19 @@ class NvidiaProvider(BaseProvider):
         msgs = [dict(m) for m in messages]
 
         # Nemotron reasoning models: keep structured-generation output clean.
-        if expect_json and "reasoning" in spec.capabilities and spec.provider == "nvidia":
+        # Models that expose reasoning via chat_template_kwargs use that switch instead.
+        uses_template_switch = "chat_template_kwargs" in spec.request_params
+        if (expect_json and not uses_template_switch
+                and "reasoning" in spec.capabilities and spec.provider == "nvidia"):
             if not msgs or msgs[0].get("role") != "system":
                 msgs.insert(0, {"role": "system", "content": "detailed thinking off"})
             else:
                 msgs[0]["content"] = "detailed thinking off\n" + str(msgs[0]["content"])
 
         # Multimodal: attach images to the last user message (OpenAI vision format).
+        # Never send image data to a model that is not declared vision-capable.
+        if images and "vision" not in spec.capabilities:
+            raise BadRequest(f"model '{spec.key}' does not accept image input")
         if images:
             last_user = next((m for m in reversed(msgs) if m.get("role") == "user"), None)
             if last_user is not None:
@@ -112,6 +120,8 @@ class NvidiaProvider(BaseProvider):
             "temperature": spec.default_temperature if temperature is None else temperature,
             "stream": False,
         }
+        for k, v in spec.request_params.items():
+            payload.setdefault(k, v)
         data = await self._post("/chat/completions", payload, timeout=120.0)
         choices = data.get("choices") or []
         if not choices:
@@ -121,6 +131,13 @@ class NvidiaProvider(BaseProvider):
         text = _strip_reasoning(text)
         if not text and message.get("reasoning_content"):
             text = _strip_reasoning(message["reasoning_content"])
+        if expect_json and choices[0].get("finish_reason") == "length":
+            # Cut off at max_tokens: the JSON is incomplete. Say so explicitly
+            # (fallbackable) instead of surfacing a generic parse failure.
+            raise MalformedOutput(
+                f"model output truncated at max_tokens={max_tokens}",
+                detail=f"completion_tokens={(data.get('usage') or {}).get('completion_tokens')}",
+            )
         return {
             "text": text,
             "usage": data.get("usage") or {},

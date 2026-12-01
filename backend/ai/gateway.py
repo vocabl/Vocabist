@@ -164,6 +164,13 @@ class Gateway:
         task = Task.SEMANTIC_EMBEDDING
         cfg = await state_store.load_config()
         chain = router.resolve_chain(task, cfg, prefer_model)
+        if prefer_model:
+            chain = [s for s in chain if s.key == prefer_model]
+        # Vectors from different embedding models live in different spaces, so an
+        # embedding request NEVER falls back to another model: exactly one model is
+        # attempted (the explicitly requested one, else the routed primary). A
+        # failure surfaces as an error instead of returning incompatible vectors.
+        chain = chain[:1]
         request_id = uuid.uuid4().hex
         attempts: List[Dict[str, Any]] = []
         if not chain:

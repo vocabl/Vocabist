@@ -900,16 +900,28 @@ class SupabaseRepository(DatabaseRepository):
         threshold: float = 0.3,
         limit: int = 20,
         cefr: Optional[str] = None,
+        model: str,
+        version: str,
     ) -> List[Dict[str, Any]]:
-        """Perform vector similarity search using the match_word_embeddings RPC."""
+        """Perform vector similarity search using the match_word_embeddings RPC.
+
+        ``model``/``version`` (the embedding identity of ``query_vector``) are
+        REQUIRED: the RPC's own defaults point at the retired v1 identity, and
+        comparing a vector against another model's vectors gives meaningless scores.
+        """
+        if not model or not version:
+            raise ValueError("semantic_search requires the embedding model and version")
         try:
             sb = await self._client()
             vec_str = "[" + ",".join(str(v) for v in query_vector) + "]"
-            r = await sb.rpc("match_word_embeddings", {
+            params = {
                 "query_embedding": vec_str,
                 "match_threshold": threshold,
                 "match_count": limit,
-            }).execute()
+                "p_model": model,
+                "p_version": version,
+            }
+            r = await sb.rpc("match_word_embeddings", params).execute()
             word_ids = [d["word_id"] for d in (r.data or [])]
             sims = {d["word_id"]: d["similarity"] for d in (r.data or [])}
             if not word_ids:

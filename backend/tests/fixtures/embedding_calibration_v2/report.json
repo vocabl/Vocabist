@@ -1,0 +1,855 @@
+{
+ "thresholds": {
+  "duplicate": 0.52,
+  "similar": 0.28,
+  "similar_f1": 0.7892,
+  "dup_fp_rate": 0.0098,
+  "new_fp_rate_at_similar": 0.0744,
+  "n_non_duplicate": 1120,
+  "n_similar": 656,
+  "n_new": 215
+ },
+ "cross_validation": [
+  {
+   "fold": 0,
+   "duplicate": 0.54,
+   "similar": 0.28,
+   "heldout_dup_fp": 0.0033,
+   "heldout_inflection_recall": 0.0094,
+   "heldout_similar_recall": 0.6562,
+   "heldout_new_fp": 0.0826
+  },
+  {
+   "fold": 1,
+   "duplicate": 0.52,
+   "similar": 0.28,
+   "heldout_dup_fp": 0.0135,
+   "heldout_inflection_recall": 0.0303,
+   "heldout_similar_recall": 0.6809,
+   "heldout_new_fp": 0.066
+  }
+ ],
+ "layers": {
+  "exact": {
+   "tp": 323,
+   "fp": 0,
+   "fn": 237,
+   "tn": 1120,
+   "precision": 1.0,
+   "recall": 0.5768,
+   "f1": 0.7316,
+   "fpr": 0.0,
+   "fnr": 0.4232
+  },
+  "canonical": {
+   "tp": 355,
+   "fp": 0,
+   "fn": 205,
+   "tn": 1120,
+   "precision": 1.0,
+   "recall": 0.6339,
+   "f1": 0.776,
+   "fpr": 0.0,
+   "fnr": 0.3661
+  },
+  "semantic": {
+   "tp": 356,
+   "fp": 11,
+   "fn": 204,
+   "tn": 1109,
+   "precision": 0.97,
+   "recall": 0.6357,
+   "f1": 0.7681,
+   "fpr": 0.0098,
+   "fnr": 0.3643
+  },
+  "hybrid": {
+   "tp": 360,
+   "fp": 11,
+   "fn": 200,
+   "tn": 1109,
+   "precision": 0.9704,
+   "recall": 0.6429,
+   "f1": 0.7734,
+   "fpr": 0.0098,
+   "fnr": 0.3571
+  },
+  "semantic@v1-thresholds(0.88)": {
+   "tp": 323,
+   "fp": 0,
+   "fn": 237,
+   "tn": 1120,
+   "precision": 1.0,
+   "recall": 0.5768,
+   "f1": 0.7316,
+   "fpr": 0.0,
+   "fnr": 0.4232
+  },
+  "hybrid@v1-thresholds(0.88)": {
+   "tp": 355,
+   "fp": 0,
+   "fn": 205,
+   "tn": 1120,
+   "precision": 1.0,
+   "recall": 0.6339,
+   "f1": 0.776,
+   "fpr": 0.0,
+   "fnr": 0.3661
+  }
+ },
+ "distributions": {
+  "exact": {
+   "n": 295,
+   "min": 0.368,
+   "p5": 0.462,
+   "p25": 0.497,
+   "p50": 0.52,
+   "p75": 0.538,
+   "p95": 0.572,
+   "max": 0.593,
+   "mean": 0.517
+  },
+  "canonical_variant": {
+   "n": 60,
+   "min": 0.389,
+   "p5": 0.418,
+   "p25": 0.518,
+   "p50": 0.555,
+   "p75": 0.603,
+   "p95": 0.642,
+   "max": 0.66,
+   "mean": 0.552
+  },
+  "inflection": {
+   "n": 205,
+   "min": 0.271,
+   "p5": 0.343,
+   "p25": 0.389,
+   "p50": 0.435,
+   "p75": 0.467,
+   "p95": 0.509,
+   "max": 0.568,
+   "mean": 0.429
+  },
+  "synonym": {
+   "n": 276,
+   "min": 0.137,
+   "p5": 0.173,
+   "p25": 0.224,
+   "p50": 0.27,
+   "p75": 0.331,
+   "p95": 0.418,
+   "max": 0.48,
+   "mean": 0.279
+  },
+  "derivation": {
+   "n": 260,
+   "min": 0.176,
+   "p5": 0.276,
+   "p25": 0.357,
+   "p50": 0.406,
+   "p75": 0.45,
+   "p95": 0.51,
+   "max": 0.578,
+   "mean": 0.401
+  },
+  "antonym": {
+   "n": 233,
+   "min": 0.143,
+   "p5": 0.167,
+   "p25": 0.207,
+   "p50": 0.244,
+   "p75": 0.297,
+   "p95": 0.378,
+   "max": 0.471,
+   "mean": 0.255
+  },
+  "pilot_probe": {
+   "n": 6,
+   "min": 0.169,
+   "p5": 0.187,
+   "p25": 0.253,
+   "p50": 0.286,
+   "p75": 0.314,
+   "p95": 0.364,
+   "max": 0.377,
+   "mean": 0.281
+  },
+  "ood": {
+   "n": 50,
+   "min": 0.087,
+   "p5": 0.104,
+   "p25": 0.138,
+   "p50": 0.167,
+   "p75": 0.186,
+   "p95": 0.234,
+   "max": 0.321,
+   "mean": 0.167
+  },
+  "vc": {
+   "n": 10,
+   "min": 0.158,
+   "p5": 0.183,
+   "p25": 0.235,
+   "p50": 0.343,
+   "p75": 0.5,
+   "p95": 0.523,
+   "max": 0.533,
+   "mean": 0.356
+  },
+  "loo[synonym]": {
+   "n": 54,
+   "min": 0.181,
+   "p5": 0.191,
+   "p25": 0.251,
+   "p50": 0.29,
+   "p75": 0.325,
+   "p95": 0.366,
+   "max": 0.429,
+   "mean": 0.288
+  },
+  "loo[family]": {
+   "n": 62,
+   "min": 0.163,
+   "p5": 0.17,
+   "p25": 0.244,
+   "p50": 0.334,
+   "p75": 0.422,
+   "p95": 0.492,
+   "max": 0.515,
+   "mean": 0.334
+  },
+  "loo[confusing]": {
+   "n": 3,
+   "min": 0.206,
+   "p5": 0.207,
+   "p25": 0.209,
+   "p50": 0.212,
+   "p75": 0.254,
+   "p95": 0.287,
+   "max": 0.295,
+   "mean": 0.238
+  },
+  "loo[antonym]": {
+   "n": 11,
+   "min": 0.188,
+   "p5": 0.198,
+   "p25": 0.23,
+   "p50": 0.233,
+   "p75": 0.239,
+   "p95": 0.263,
+   "max": 0.273,
+   "mean": 0.233
+  },
+  "loo[none]": {
+   "n": 165,
+   "min": 0.116,
+   "p5": 0.136,
+   "p25": 0.178,
+   "p50": 0.209,
+   "p75": 0.24,
+   "p95": 0.293,
+   "max": 0.316,
+   "mean": 0.211
+  },
+  "loo_def[synonym]": {
+   "n": 52,
+   "min": 0.285,
+   "p5": 0.361,
+   "p25": 0.413,
+   "p50": 0.46,
+   "p75": 0.513,
+   "p95": 0.577,
+   "max": 0.617,
+   "mean": 0.46
+  },
+  "loo_def[family]": {
+   "n": 58,
+   "min": 0.275,
+   "p5": 0.307,
+   "p25": 0.395,
+   "p50": 0.456,
+   "p75": 0.539,
+   "p95": 0.644,
+   "max": 0.661,
+   "mean": 0.464
+  },
+  "loo_def[confusing]": {
+   "n": 0
+  },
+  "loo_def[antonym]": {
+   "n": 14,
+   "min": 0.266,
+   "p5": 0.273,
+   "p25": 0.321,
+   "p50": 0.346,
+   "p75": 0.407,
+   "p95": 0.552,
+   "max": 0.557,
+   "mean": 0.378
+  },
+  "loo_def[none]": {
+   "n": 171,
+   "min": 0.134,
+   "p5": 0.226,
+   "p25": 0.291,
+   "p50": 0.324,
+   "p75": 0.359,
+   "p95": 0.426,
+   "max": 0.527,
+   "mean": 0.327
+  }
+ },
+ "retrieval": {
+  "exact": {
+   "n": 295,
+   "recall1": 1.0,
+   "recall5": 1.0,
+   "mrr": 1.0,
+   "target_sim": {
+    "n": 295,
+    "min": 0.368,
+    "p5": 0.462,
+    "p25": 0.497,
+    "p50": 0.52,
+    "p75": 0.538,
+    "p95": 0.572,
+    "max": 0.593,
+    "mean": 0.517
+   }
+  },
+  "q_meaning": {
+   "n": 295,
+   "recall1": 0.8847,
+   "recall5": 1.0,
+   "mrr": 0.9412,
+   "target_sim": {
+    "n": 295,
+    "min": 0.238,
+    "p5": 0.303,
+    "p25": 0.374,
+    "p50": 0.414,
+    "p75": 0.458,
+    "p95": 0.521,
+    "max": 0.665,
+    "mean": 0.416
+   }
+  },
+  "q_example": {
+   "n": 293,
+   "recall1": 0.1024,
+   "recall5": 0.3311,
+   "mrr": 0.1814,
+   "target_sim": {
+    "n": 97,
+    "min": 0.072,
+    "p5": 0.131,
+    "p25": 0.179,
+    "p50": 0.222,
+    "p75": 0.272,
+    "p95": 0.357,
+    "max": 0.427,
+    "mean": 0.23
+   }
+  }
+ },
+ "floors": {
+  "0.0": [
+   [
+    "q_meaning",
+    1.0,
+    5.0
+   ],
+   [
+    "q_example",
+    0.331,
+    5.0
+   ]
+  ],
+  "0.1": [
+   [
+    "q_meaning",
+    1.0,
+    4.95
+   ],
+   [
+    "q_example",
+    0.324,
+    4.95
+   ]
+  ],
+  "0.15": [
+   [
+    "q_meaning",
+    1.0,
+    4.46
+   ],
+   [
+    "q_example",
+    0.29,
+    4.1
+   ]
+  ],
+  "0.2": [
+   [
+    "q_meaning",
+    1.0,
+    3.2
+   ],
+   [
+    "q_example",
+    0.208,
+    2.51
+   ]
+  ],
+  "0.25": [
+   [
+    "q_meaning",
+    0.997,
+    2.17
+   ],
+   [
+    "q_example",
+    0.106,
+    1.23
+   ]
+  ],
+  "0.3": [
+   [
+    "q_meaning",
+    0.949,
+    1.55
+   ],
+   [
+    "q_example",
+    0.058,
+    0.58
+   ]
+  ]
+ },
+ "sensitivity": {
+  "75": {
+   "summary": {
+    "n": 75,
+    "min": 0.469,
+    "p5": 0.501,
+    "p25": 0.551,
+    "p50": 0.581,
+    "p75": 0.628,
+    "p95": 0.711,
+    "max": 0.833,
+    "mean": 0.595
+   },
+   "above_sim": 1.0,
+   "above_dup": 0.92
+  },
+  "150": {
+   "summary": {
+    "n": 150,
+    "min": 0.427,
+    "p5": 0.53,
+    "p25": 0.567,
+    "p50": 0.603,
+    "p75": 0.658,
+    "p95": 0.751,
+    "max": 0.833,
+    "mean": 0.617
+   },
+   "above_sim": 1.0,
+   "above_dup": 0.96
+  },
+  "225": {
+   "summary": {
+    "n": 225,
+    "min": 0.417,
+    "p5": 0.542,
+    "p25": 0.584,
+    "p50": 0.632,
+    "p75": 0.69,
+    "p95": 0.808,
+    "max": 0.846,
+    "mean": 0.642
+   },
+   "above_sim": 1.0,
+   "above_dup": 0.973
+  },
+  "295": {
+   "summary": {
+    "n": 295,
+    "min": 0.417,
+    "p5": 0.544,
+    "p25": 0.599,
+    "p50": 0.648,
+    "p75": 0.716,
+    "p95": 0.821,
+    "max": 0.868,
+    "mean": 0.658
+   },
+   "above_sim": 1.0,
+   "above_dup": 0.98
+  }
+ },
+ "sweep": {
+  "0.3": {
+   "inflection(dup+)": 0.985,
+   "synonym": 0.355,
+   "derivation": 0.919,
+   "antonym": 0.24,
+   "loo similar-rel": 0.517,
+   "loo distinct-rel": 0.0,
+   "loo new": 0.024,
+   "ood new": 0.02
+  },
+  "0.35": {
+   "inflection(dup+)": 0.907,
+   "synonym": 0.163,
+   "derivation": 0.769,
+   "antonym": 0.103,
+   "loo similar-rel": 0.31,
+   "loo distinct-rel": 0.0,
+   "loo new": 0.0,
+   "ood new": 0.0
+  },
+  "0.4": {
+   "inflection(dup+)": 0.693,
+   "synonym": 0.069,
+   "derivation": 0.527,
+   "antonym": 0.034,
+   "loo similar-rel": 0.172,
+   "loo distinct-rel": 0.0,
+   "loo new": 0.0,
+   "ood new": 0.0
+  },
+  "0.45": {
+   "inflection(dup+)": 0.39,
+   "synonym": 0.022,
+   "derivation": 0.242,
+   "antonym": 0.009,
+   "loo similar-rel": 0.095,
+   "loo distinct-rel": 0.0,
+   "loo new": 0.0,
+   "ood new": 0.0
+  },
+  "0.5": {
+   "inflection(dup+)": 0.083,
+   "synonym": 0.0,
+   "derivation": 0.069,
+   "antonym": 0.0,
+   "loo similar-rel": 0.017,
+   "loo distinct-rel": 0.0,
+   "loo new": 0.0,
+   "ood new": 0.0
+  },
+  "0.55": {
+   "inflection(dup+)": 0.015,
+   "synonym": 0.0,
+   "derivation": 0.023,
+   "antonym": 0.0,
+   "loo similar-rel": 0.0,
+   "loo distinct-rel": 0.0,
+   "loo new": 0.0,
+   "ood new": 0.0
+  },
+  "0.6": {
+   "inflection(dup+)": 0.0,
+   "synonym": 0.0,
+   "derivation": 0.0,
+   "antonym": 0.0,
+   "loo similar-rel": 0.0,
+   "loo distinct-rel": 0.0,
+   "loo new": 0.0,
+   "ood new": 0.0
+  },
+  "0.65": {
+   "inflection(dup+)": 0.0,
+   "synonym": 0.0,
+   "derivation": 0.0,
+   "antonym": 0.0,
+   "loo similar-rel": 0.0,
+   "loo distinct-rel": 0.0,
+   "loo new": 0.0,
+   "ood new": 0.0
+  },
+  "0.7": {
+   "inflection(dup+)": 0.0,
+   "synonym": 0.0,
+   "derivation": 0.0,
+   "antonym": 0.0,
+   "loo similar-rel": 0.0,
+   "loo distinct-rel": 0.0,
+   "loo new": 0.0,
+   "ood new": 0.0
+  },
+  "0.72": {
+   "inflection(dup+)": 0.0,
+   "synonym": 0.0,
+   "derivation": 0.0,
+   "antonym": 0.0,
+   "loo similar-rel": 0.0,
+   "loo distinct-rel": 0.0,
+   "loo new": 0.0,
+   "ood new": 0.0
+  },
+  "0.75": {
+   "inflection(dup+)": 0.0,
+   "synonym": 0.0,
+   "derivation": 0.0,
+   "antonym": 0.0,
+   "loo similar-rel": 0.0,
+   "loo distinct-rel": 0.0,
+   "loo new": 0.0,
+   "ood new": 0.0
+  },
+  "0.8": {
+   "inflection(dup+)": 0.0,
+   "synonym": 0.0,
+   "derivation": 0.0,
+   "antonym": 0.0,
+   "loo similar-rel": 0.0,
+   "loo distinct-rel": 0.0,
+   "loo new": 0.0,
+   "ood new": 0.0
+  },
+  "0.85": {
+   "inflection(dup+)": 0.0,
+   "synonym": 0.0,
+   "derivation": 0.0,
+   "antonym": 0.0,
+   "loo similar-rel": 0.0,
+   "loo distinct-rel": 0.0,
+   "loo new": 0.0,
+   "ood new": 0.0
+  },
+  "0.88": {
+   "inflection(dup+)": 0.0,
+   "synonym": 0.0,
+   "derivation": 0.0,
+   "antonym": 0.0,
+   "loo similar-rel": 0.0,
+   "loo distinct-rel": 0.0,
+   "loo new": 0.0,
+   "ood new": 0.0
+  }
+ },
+ "per_category": {
+  "exact": {
+   "duplicate": 295,
+   "similar": 0,
+   "new": 0,
+   "n": 295
+  },
+  "canonical_variant": {
+   "duplicate": 56,
+   "similar": 4,
+   "new": 0,
+   "n": 60
+  },
+  "inflection": {
+   "duplicate": 5,
+   "similar": 199,
+   "new": 1,
+   "n": 205
+  },
+  "synonym": {
+   "duplicate": 0,
+   "similar": 120,
+   "new": 156,
+   "n": 276
+  },
+  "derivation": {
+   "duplicate": 11,
+   "similar": 235,
+   "new": 14,
+   "n": 260
+  },
+  "antonym": {
+   "duplicate": 0,
+   "similar": 71,
+   "new": 162,
+   "n": 233
+  },
+  "pilot_probe": {
+   "duplicate": 0,
+   "similar": 4,
+   "new": 2,
+   "n": 6
+  },
+  "ood": {
+   "duplicate": 0,
+   "similar": 1,
+   "new": 49,
+   "n": 50
+  },
+  "loo": {
+   "duplicate": 0,
+   "similar": 85,
+   "new": 210,
+   "n": 295
+  }
+ },
+ "visual_capture": [
+  {
+   "word": "meticulous",
+   "in_bank": true,
+   "a": [
+    "meticulous",
+    0.5331,
+    "duplicate"
+   ],
+   "b": [
+    "meticulous",
+    0.6165,
+    "duplicate"
+   ],
+   "v1": "duplicate"
+  },
+  {
+   "word": "reveal",
+   "in_bank": false,
+   "a": [
+    "discover",
+    0.2141,
+    "new"
+   ],
+   "b": [
+    "discover",
+    0.3388,
+    "similar"
+   ],
+   "v1": "new"
+  },
+  {
+   "word": "unprecedented",
+   "in_bank": false,
+   "a": [
+    "anomalous",
+    0.2407,
+    "new"
+   ],
+   "b": [
+    "novice",
+    0.2595,
+    "new"
+   ],
+   "v1": "new"
+  },
+  {
+   "word": "correlation",
+   "in_bank": true,
+   "a": [
+    "correlation",
+    0.51,
+    "duplicate"
+   ],
+   "b": [
+    "correlation",
+    0.5743,
+    "duplicate"
+   ],
+   "v1": "duplicate"
+  },
+  {
+   "word": "skeptical",
+   "in_bank": false,
+   "a": [
+    "reckon",
+    0.158,
+    "new"
+   ],
+   "b": [
+    "hesitate",
+    0.3101,
+    "similar"
+   ],
+   "v1": "new"
+  },
+  {
+   "word": "resilient",
+   "in_bank": true,
+   "a": [
+    "resilient",
+    0.4837,
+    "duplicate"
+   ],
+   "b": [
+    "resilient",
+    0.6534,
+    "duplicate"
+   ],
+   "v1": "duplicate"
+  },
+  {
+   "word": "scrutiny",
+   "in_bank": false,
+   "a": [
+    "scrutinize",
+    0.4452,
+    "similar"
+   ],
+   "b": [
+    "scrutinize",
+    0.5123,
+    "similar"
+   ],
+   "v1": "new"
+  },
+  {
+   "word": "ubiquitous",
+   "in_bank": true,
+   "a": [
+    "ubiquitous",
+    0.505,
+    "duplicate"
+   ],
+   "b": [
+    "ubiquitous",
+    0.6233,
+    "duplicate"
+   ],
+   "v1": "duplicate"
+  },
+  {
+   "word": "debate",
+   "in_bank": false,
+   "a": [
+    "negotiate",
+    0.2347,
+    "new"
+   ],
+   "b": [
+    "broach",
+    0.3191,
+    "similar"
+   ],
+   "v1": "new"
+  },
+  {
+   "word": "adaptation",
+   "in_bank": false,
+   "a": [
+    "flexible",
+    0.2356,
+    "new"
+   ],
+   "b": [
+    "flexible",
+    0.2797,
+    "new"
+   ],
+   "v1": "new"
+  }
+ ],
+ "rpc_check": {
+  "top1_agreement": "2208/2208",
+  "max_abs_diff": 2.1350747294146544e-05,
+  "repo_equals_rpc": "25/25"
+ },
+ "sample": {
+  "n": 295,
+  "provenance": {
+   "stratified": 220,
+   "forced": 9,
+   "partner": 66
+  }
+ }
+}

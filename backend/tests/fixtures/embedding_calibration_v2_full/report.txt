@@ -1,0 +1,184 @@
+==============================================================================
+EMBEDDING v2 THRESHOLD CALIBRATION
+==============================================================================
+identity: nvidia/nemotron-3.5-embed-1b / v2   query sample: 295 of 767 published words   index: 767 v2 vectors (FULL)
+sample provenance: {'stratified': 220, 'forced': 9, 'partner': 66}
+  CEFR   A1:47/111  A2:58/139  B1:80/200  B2:59/161  C1:30/85  C2:21/71
+  POS    adjective:76/194  noun:130/339  other:14/32  verb:75/202
+  topic  None:1/1  academic:52/118  business:37/94  emotions:39/109  everyday:86/215  science:40/119  society:40/111
+  length 6-8:126/319  9+:82/237  <=5:87/211
+
+dataset rows: 2583  unique queries: 2208
+  antonym            form A  n=233
+  canonical_variant  form A  n=60
+  derivation         form A  n=260
+  exact              form A  n=295
+  inflection         form A  n=205
+  loo                form A  n=295
+  loo_def            form B  n=295
+  ood                form A  n=50
+  pilot_probe        form A  n=6
+  q_example          form A  n=293
+  q_meaning          form A  n=295
+  synonym            form A  n=276
+  vc                 form A  n=10
+  vc_def             form B  n=10
+
+production RPC vs local cosine: top-1 id agreement 2208/2208, max |sim diff| = 2.14e-05; stored vector norms min/max 1.0000/1.0000
+repo.semantic_search equals direct RPC on 25/25 sampled queries
+
+TOP-1 SIMILARITY DISTRIBUTIONS (production RPC, form A unless noted)
+  exact                n= 295 min=0.368 p5=0.462 p25=0.497 p50=0.520 p75=0.538 p95=0.572 max=0.593
+  canonical_variant    n=  60 min=0.389 p5=0.418 p25=0.518 p50=0.555 p75=0.603 p95=0.642 max=0.660
+  inflection           n= 205 min=0.271 p5=0.343 p25=0.389 p50=0.435 p75=0.467 p95=0.509 max=0.568
+  synonym              n= 276 min=0.155 p5=0.192 p25=0.243 p50=0.285 p75=0.344 p95=0.426 max=0.486
+  derivation           n= 260 min=0.182 p5=0.284 p25=0.359 p50=0.406 p75=0.450 p95=0.510 max=0.578
+  antonym              n= 233 min=0.158 p5=0.188 p25=0.236 p50=0.277 p75=0.327 p95=0.424 max=0.491
+  pilot_probe          n=   6 min=0.252 p5=0.259 p25=0.280 p50=0.302 p75=0.322 p95=0.375 max=0.392
+  ood                  n=  50 min=0.114 p5=0.134 p25=0.165 p50=0.191 p75=0.225 p95=0.287 max=0.321
+  vc                   n=  10 min=0.167 p5=0.199 p25=0.241 p50=0.424 p75=0.500 p95=0.523 max=0.533
+  loo[synonym]         n=  66 min=0.190 p5=0.222 p25=0.255 p50=0.302 p75=0.346 p95=0.388 max=0.429
+  loo[family]          n=  67 min=0.163 p5=0.227 p25=0.277 p50=0.369 p75=0.443 p95=0.493 max=0.515
+  loo[confusing]       n=   1 min=0.212 p5=0.212 p25=0.212 p50=0.212 p75=0.212 p95=0.212 max=0.212
+  loo[antonym]         n=   8 min=0.188 p5=0.195 p25=0.226 p50=0.244 p75=0.280 p95=0.314 max=0.321
+  loo[none]            n= 153 min=0.124 p5=0.176 p25=0.213 p50=0.247 p75=0.277 p95=0.320 max=0.424
+  loo_def[synonym]     n=  67 min=0.311 p5=0.350 p25=0.415 p50=0.458 p75=0.518 p95=0.586 max=0.617
+  loo_def[family]      n=  67 min=0.275 p5=0.323 p25=0.408 p50=0.468 p75=0.544 p95=0.644 max=0.683
+  loo_def[antonym]     n=  10 min=0.277 p5=0.301 p25=0.353 p50=0.451 p75=0.522 p95=0.553 max=0.557
+  loo_def[none]        n= 151 min=0.199 p5=0.276 p25=0.325 p50=0.355 p75=0.397 p95=0.468 max=0.589
+
+DERIVED THRESHOLDS (all data): duplicate>0.52  similar>0.3  (dup FP rate 0.0098, new FP rate 0.0887, similar F1 0.7792)
+  CV fold 0: derived dup>0.54 sim>0.29 | held-out: dup FP 0.0033, inflection recall 0.0094, similar recall 0.6676, new FP 0.1667
+  CV fold 1: derived dup>0.52 sim>0.31 | held-out: dup FP 0.0135, inflection recall 0.0303, similar recall 0.6262, new FP 0.0337
+
+THRESHOLD SWEEP  (share of rows with top-1 sim > t)
+  t     inflection(dup+)          synonym       derivation          antonym  loo similar-rel loo distinct-rel          loo new          ood new
+  0.30             0.985            0.435            0.923            0.369            0.594            0.222            0.105            0.040
+  0.35             0.907            0.217            0.773            0.176            0.391            0.000            0.020            0.000
+  0.40             0.693            0.101            0.535            0.077            0.226            0.000            0.007            0.000
+  0.45             0.390            0.033            0.250            0.039            0.113            0.000            0.000            0.000
+  0.50             0.083            0.000            0.069            0.000            0.023            0.000            0.000            0.000
+  0.55             0.015            0.000            0.023            0.000            0.000            0.000            0.000            0.000
+  0.60             0.000            0.000            0.000            0.000            0.000            0.000            0.000            0.000
+  0.65             0.000            0.000            0.000            0.000            0.000            0.000            0.000            0.000
+  0.70             0.000            0.000            0.000            0.000            0.000            0.000            0.000            0.000
+  0.72             0.000            0.000            0.000            0.000            0.000            0.000            0.000            0.000
+  0.75             0.000            0.000            0.000            0.000            0.000            0.000            0.000            0.000
+  0.80             0.000            0.000            0.000            0.000            0.000            0.000            0.000            0.000
+  0.85             0.000            0.000            0.000            0.000            0.000            0.000            0.000            0.000
+  0.88             0.000            0.000            0.000            0.000            0.000            0.000            0.000            0.000
+
+DUPLICATE DETECTION  (positives: exact + case/punctuation variants + inflections;
+  negatives: synonyms, derivations, antonyms, leave-one-out new/related, out-of-bank, pilot probes)
+  exact                          P=1.0 R=0.5768 F1=0.7316 FPR=0.0 FNR=0.4232 (tp=323 fp=0 fn=237 tn=1120)
+  canonical                      P=1.0 R=0.6339 F1=0.776 FPR=0.0 FNR=0.3661 (tp=355 fp=0 fn=205 tn=1120)
+  semantic                       P=0.97 R=0.6357 F1=0.7681 FPR=0.0098 FNR=0.3643 (tp=356 fp=11 fn=204 tn=1109)
+  hybrid                         P=0.9704 R=0.6429 F1=0.7734 FPR=0.0098 FNR=0.3571 (tp=360 fp=11 fn=200 tn=1109)
+  semantic@v1-thresholds(0.88)   P=1.0 R=0.5768 F1=0.7316 FPR=0.0 FNR=0.4232 (tp=323 fp=0 fn=237 tn=1120)
+  hybrid@v1-thresholds(0.88)     P=1.0 R=0.6339 F1=0.776 FPR=0.0 FNR=0.3661 (tp=355 fp=0 fn=205 tn=1120)
+
+PER-CATEGORY VERDICTS at duplicate>0.52, similar>0.3 (semantic layer only; % of rows)
+  exact              n= 295  duplicate=100.0% similar=  0.0% new=  0.0%
+  canonical_variant  n=  60  duplicate= 93.3% similar=  6.7% new=  0.0%
+  inflection         n= 205  duplicate=  2.4% similar= 96.1% new=  1.5%
+  synonym            n= 276  duplicate=  0.0% similar= 43.5% new= 56.5%
+  derivation         n= 260  duplicate=  4.2% similar= 88.1% new=  7.7%
+  antonym            n= 233  duplicate=  0.0% similar= 36.9% new= 63.1%
+  pilot_probe        n=   6  duplicate=  0.0% similar= 50.0% new= 50.0%
+  ood                n=  50  duplicate=  0.0% similar=  4.0% new= 96.0%
+  loo                n= 295  duplicate=  0.0% similar= 32.9% new= 67.1%
+  confusion (leave-one-out rows by data-derived expectation):
+    expected similar   -> duplicate=0, similar=79, new=54
+    expected distinct  -> duplicate=0, similar=2, new=7
+    expected new       -> duplicate=0, similar=16, new=137
+
+SEMANTIC SEARCH RETRIEVAL (index = 767 v2 vectors; production RPC)
+  headword query             n= 295 Recall@1=1.000 Recall@5=1.000 MRR=1.000 target-sim p5/p50/p95 = 0.462/0.52/0.572
+  meaning description        n= 295 Recall@1=0.837 Recall@5=1.000 MRR=0.913 target-sim p5/p50/p95 = 0.303/0.414/0.521
+  masked example sentence    n= 293 Recall@1=0.065 Recall@5=0.177 MRR=0.105 target-sim p5/p50/p95 = 0.18/0.249/0.385
+  hybrid-search floor (search currently uses 0.30): Recall@5 kept / avg results returned (top-5)
+    floor 0.00: q_meaning: kept 1.000 avg 5.00  q_example: kept 0.177 avg 5.00
+    floor 0.10: q_meaning: kept 1.000 avg 5.00  q_example: kept 0.177 avg 4.99
+    floor 0.15: q_meaning: kept 1.000 avg 4.92  q_example: kept 0.174 avg 4.80
+    floor 0.20: q_meaning: kept 1.000 avg 4.15  q_example: kept 0.154 avg 3.67
+    floor 0.25: q_meaning: kept 0.997 avg 3.02  q_example: kept 0.089 avg 2.06
+    floor 0.30: q_meaning: kept 0.949 avg 2.14  q_example: kept 0.055 avg 1.04
+
+SEARCH FLOORS PER QUERY MODE (rule: highest floor keeping >= 99% of correct top-5 hits)
+  headword    (exact    ) n= 295 floor>0.39  Recall@5 1.000 -> 0.993 | avg results (top-5) 1.13 | token-rule detects as {'headword': 295}
+  description (q_meaning) n= 295 floor>0.25  Recall@5 1.000 -> 0.997 | avg results (top-5) 3.02 | token-rule detects as {'description': 292, 'sentence': 3}
+  sentence    (q_example) n= 293 floor>0.14  Recall@5 0.177 -> 0.177 | avg results (top-5) 4.89 | token-rule detects as {'description': 291, 'sentence': 2}
+  end-to-end Recall@5 with token-rule mode floors: {'exact': 0.9932, 'q_meaning': 0.9966, 'q_example': 0.0887}
+
+INDEX-SIZE SENSITIVITY (passage-to-passage nearest neighbour as the index grows; local cosine)
+  N=  75 top-1 p50=0.581 p95=0.711 max=0.833 | > similar(0.3): 100.0%  > duplicate(0.52): 92.0%
+  N= 150 top-1 p50=0.603 p95=0.751 max=0.833 | > similar(0.3): 100.0%  > duplicate(0.52): 96.0%
+  N= 225 top-1 p50=0.632 p95=0.808 max=0.846 | > similar(0.3): 100.0%  > duplicate(0.52): 97.3%
+  N= 295 top-1 p50=0.648 p95=0.821 max=0.868 | > similar(0.3): 100.0%  > duplicate(0.52): 98.0%
+  N= 767 top-1 p50=0.669 p95=0.837 max=0.883 | > similar(0.3): 100.0%  > duplicate(0.52): 99.7%
+
+VISUAL CAPTURE CANDIDATES FROM THE EARLIER REAL EXTRACTION
+  meticulous     in_bank=True  A: meticulous 0.533 -> duplicate | B(+def): meticulous 0.617 -> duplicate | v1-thresholds -> duplicate
+  reveal         in_bank=False A: expose 0.402 -> similar   | B(+def): expose 0.546 -> duplicate | v1-thresholds -> new
+  unprecedented  in_bank=False A: anomalous 0.241 -> new       | B(+def): novice 0.259 -> new       | v1-thresholds -> new
+  correlation    in_bank=True  A: correlation 0.510 -> duplicate | B(+def): correlation 0.574 -> duplicate | v1-thresholds -> duplicate
+  skeptical      in_bank=False A: reluctant 0.167 -> new       | B(+def): hesitate 0.310 -> similar   | v1-thresholds -> new
+  resilient      in_bank=True  A: resilient 0.484 -> duplicate | B(+def): resilient 0.653 -> duplicate | v1-thresholds -> duplicate
+  scrutiny       in_bank=False A: scrutinize 0.445 -> similar   | B(+def): scrutinize 0.512 -> similar   | v1-thresholds -> new
+  ubiquitous     in_bank=True  A: ubiquitous 0.505 -> duplicate | B(+def): ubiquitous 0.623 -> duplicate | v1-thresholds -> duplicate
+  debate         in_bank=False A: polemic 0.244 -> new       | B(+def): conversation 0.356 -> similar   | v1-thresholds -> new
+  adaptation     in_bank=False A: accustom 0.238 -> new       | B(+def): accustom 0.334 -> similar   | v1-thresholds -> new
+  pilot probes (manual expectation -> verdict):
+    joyful    nearest=delighted  sim=0.392 expected=similar  -> similar
+    trip      nearest=journey    sim=0.284 expected=similar  -> new
+    careful   nearest=gentle     sim=0.320 expected=similar  -> similar
+    tough     nearest=difficult  sim=0.279 expected=similar  -> new
+    bargain   nearest=negotiate  sim=0.323 expected=distinct -> similar
+    habitat   nearest=environment sim=0.252 expected=distinct -> new
+
+ERROR EXAMPLES at duplicate>0.52, similar>0.3
+  false negatives (inflection not caught as duplicate): 200
+    'arbitrages'     (of arbitrage) top1=arbitrage sim=0.271 verdict=new
+    'waters'         (of water) top1=water sim=0.285 verdict=new
+    'works'          (of work) top1=work sim=0.287 verdict=new
+    'guilts'         (of guilt) top1=guilt sim=0.304 verdict=similar
+    'prides'         (of pride) top1=pride sim=0.321 verdict=similar
+    'edifications'   (of edification) top1=edification sim=0.328 verdict=similar
+    'cities'         (of city) top1=city sim=0.335 verdict=similar
+    'trepidations'   (of trepidation) top1=trepidation sim=0.340 verdict=similar
+  false positives (non-duplicate flagged duplicate): 11
+    derivation  'elegiacally'  top1=elegiac sim=0.578 exp=similar
+    derivation  'abundantly'   top1=abundant sim=0.561 exp=similar
+    derivation  'circumvention' top1=circumvent sim=0.558 exp=similar
+    derivation  'remorsefully' top1=remorseful sim=0.555 exp=similar
+    derivation  'flexibly'     top1=flexible sim=0.554 exp=similar
+    derivation  'encountering' top1=encounter sim=0.552 exp=similar
+    derivation  'vulnerably'   top1=vulnerable sim=0.536 exp=similar
+    derivation  'fragilely'    top1=fragile sim=0.535 exp=similar
+  'new' words flagged similar: 18 of 203
+    loo    'delineate'    top1=designate sim=0.424
+    loo    'exasperated'  top1=exhilarated sim=0.379
+    loo    'elated'       top1=elaborate sim=0.361
+    loo    'indispensable' top1=inevitable sim=0.343
+    loo    'calm'         top1=phlegmatic sim=0.339
+    loo    'direction'    top1=east sim=0.334
+    loo    'together'     top1=coalesce sim=0.327
+    ood    'raincoat'     top1=rain sim=0.321
+  expected-similar missed (verdict new): 230 of 669
+    loo        'roughly'      top1=approximately sim=0.300 (target roughly)
+    synonym    'vessel'       top1=boat sim=0.298 (target boat)
+    synonym    'organically'  top1=biological sim=0.298 (target naturally)
+    derivation 'schoolwork'   top1=school sim=0.297 (target school)
+    synonym    'chilly'       top1=cold sim=0.297 (target cold)
+    derivation 'novel'        top1=novice sim=0.296 (target novice)
+    derivation 'older'        top1=old sim=0.295 (target old)
+    loo        'office'       top1=branch sim=0.295 (target office)
+  related-but-distinct (antonym/confusing) shown as similar: 88
+    antonym  'approximate'  top1=approximately sim=0.491
+    antonym  'reassured'    top1=reassure sim=0.486
+    antonym  'cancellation' top1=cancel sim=0.479
+    antonym  'cancellation' top1=cancel sim=0.479
+    antonym  'flexibility'  top1=flexible sim=0.471
+    antonym  'usual'        top1=usually sim=0.463
+
+elapsed 215s

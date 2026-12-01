@@ -32,11 +32,28 @@ class EmergentProvider(BaseProvider):
         if not key:
             raise ConfigurationError("EMERGENT_LLM_KEY is not configured")
 
-        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        try:
+            from emergentintegrations.llm.chat import LlmChat, UserMessage
+        except ImportError:
+            # Integration not installed in this environment → skip in the chain.
+            raise ConfigurationError("emergentintegrations is not installed")
 
         system = next((m.get("content") for m in messages if m.get("role") == "system"), None)
         user_parts = [str(m.get("content", "")) for m in messages if m.get("role") == "user"]
         user_text = "\n\n".join(p for p in user_parts if p) or "Hello"
+
+        # Images: attach via ImageContent; never silently drop them (that would
+        # make a vision task answer without seeing the image).
+        file_contents = None
+        if images:
+            try:
+                from emergentintegrations.llm.chat import ImageContent
+                file_contents = [
+                    ImageContent(image_base64=img.split(",", 1)[1] if img.startswith("data:") else img)
+                    for img in images
+                ]
+            except Exception:
+                raise ModelUnavailable("Emergent integration cannot accept image input here")
 
         chat = LlmChat(
             api_key=key,
@@ -45,7 +62,9 @@ class EmergentProvider(BaseProvider):
         ).with_model("openai", spec.model_id)
 
         try:
-            resp = await chat.send_message(UserMessage(text=user_text))
+            msg = (UserMessage(text=user_text, file_contents=file_contents)
+                   if file_contents else UserMessage(text=user_text))
+            resp = await chat.send_message(msg)
         except Exception as e:  # noqa: BLE001
             raise ProviderServerError(f"Emergent provider error: {type(e).__name__}")
 

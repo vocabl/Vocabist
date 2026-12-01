@@ -9,8 +9,8 @@ import asyncio
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
+from . import registry
 from .tasks.semantic_search import generate_embeddings_for_words
-from .errors import AIError
 
 
 def _now_iso() -> str:
@@ -22,11 +22,17 @@ async def create_embedding_job(
     *,
     mode: str = "missing",  # missing | stale | all | selected
     word_ids: Optional[List[str]] = None,
-    model: str = "nemotron-embed",
-    version: str = "v1",
+    model: Optional[str] = None,
+    version: Optional[str] = None,
     admin_id: str,
 ) -> Dict[str, Any]:
-    """Create and start a background embedding generation job."""
+    """Create and start a background embedding generation job.
+
+    ``model``/``version`` is the stored embedding identity (defaults to the active one).
+    """
+    if model is None or version is None:
+        _, model, version, _ = registry.active_embedding_identity()
+    registry.embedding_key_for(model, version)   # reject unknown identities up front
     job_id = "emb_" + uuid.uuid4().hex[:12]
     job = {
         "id": job_id,

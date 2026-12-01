@@ -116,7 +116,7 @@ def test_extract_json_handles_fences_and_prose():
 
 def test_usage_aggregate_shape():
     from ai import usage
-    agg = asyncio.get_event_loop().run_until_complete(usage.aggregate())
+    agg = asyncio.run(usage.aggregate())  # get_event_loop() no longer auto-creates on 3.14
     for key in ("requests_total", "success_rate", "fallback_rate", "by_model", "token_info"):
         assert key in agg
     # token/cost never faked

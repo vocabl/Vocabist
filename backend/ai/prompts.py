@@ -165,10 +165,14 @@ def multimodal_extract_prompt(max_words: int = 15) -> str:
     return (
         f"Look at the image and extract up to {max_words} useful English vocabulary words a "
         "learner should study. Prioritize meaningful, difficult, academic, or exam-relevant words. "
-        "For each word provide: an accurate short definition, CEFR level, part of speech, "
-        "the context where you found it, your confidence (high/medium/low), and why it's worth studying.\n"
-        'Return ONLY JSON: {"words":[{"headword":"word","cefr":"B2",'
+        "For each word provide: the exact form as it appears in the image (surface_form), the "
+        "normalized dictionary headword (lowercase lemma, e.g. 'revealed' -> 'reveal'), an accurate "
+        "short definition, CEFR level, part of speech, the context where you found it, your "
+        "confidence (high/medium/low), why it's worth studying, and whether it is a proper noun. "
+        "Keep it brief: detected_context is the short phrase around the word (at most 12 words), "
+        "and the definition, example and reason are one short sentence each.\n"
+        'Return ONLY JSON: {"words":[{"surface_form":"Word as seen","headword":"word","cefr":"B2",'
         '"simple_definition":"clear definition","example":"natural example sentence",'
         '"part_of_speech":"noun","detected_context":"the sentence or context from the image",'
-        '"confidence":"high","reason":"why this word is worth studying"}]}'
+        '"confidence":"high","reason":"why this word is worth studying","is_proper_noun":false}]}'
     )

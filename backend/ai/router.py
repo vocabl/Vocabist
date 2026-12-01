@@ -17,9 +17,14 @@ DEFAULT_ROUTING: Dict[str, List[str]] = {
     Task.ADVANCED_VOCABULARY_ANALYSIS: ["nemotron-super", "kimi-k3", "emergent-luna"],
     Task.PRACTICE_GENERATION: ["nemotron-lightning", "gpt-oss-20b", "nemotron-super", "emergent-luna"],
     Task.CLASSIFICATION: ["gpt-oss-20b", "nemotron-lightning", "emergent-luna"],
-    Task.SEMANTIC_EMBEDDING: ["nemotron-embed"],
+    # Single-model chain on purpose: embedding vectors are only comparable within
+    # one identity, so there is no fallback (the gateway also enforces this).
+    # Must equal registry.ACTIVE_EMBEDDING_KEY; v1 ("nemotron-embed") is retired.
+    Task.SEMANTIC_EMBEDDING: ["nemotron-embed-v2"],
     Task.TRANSLATION: ["riva-translate", "emergent-luna"],
-    Task.MULTIMODAL_LEARNING: ["muse-glimmer", "kimi-k3", "emergent-luna"],
+    # Visual Capture. Kimi is intentionally excluded until its NVIDIA vision API
+    # availability is independently confirmed; Emergent is used only if operational.
+    Task.MULTIMODAL_LEARNING: ["nemotron-super-vl", "emergent-luna"],
     Task.LONG_DOCUMENT_ANALYSIS: ["nemotron-super", "kimi-k3", "emergent-luna"],
     Task.ADVANCED_AGENTIC_TASK: ["kimi-k3", "nemotron-super", "emergent-luna"],
     Task.AI_COACH_ADVANCED: ["nemotron-super", "kimi-k3", "emergent-luna"],

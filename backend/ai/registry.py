@@ -11,7 +11,7 @@ after a real provider call or explicit ping updates it.
 from __future__ import annotations
 
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from .schemas import Capability, Modality, ModelStatus
 
@@ -30,6 +30,7 @@ class ModelSpec:
         default_temperature: Optional[float] = None,
         context: Optional[str] = None,
         notes: str = "",
+        request_params: Optional[Dict[str, Any]] = None,
     ):
         self.key = key
         self.provider = provider
@@ -41,6 +42,8 @@ class ModelSpec:
         self.default_temperature = default_temperature
         self.context = context
         self.notes = notes
+        # Extra provider request fields for this model (e.g. chat_template_kwargs).
+        self.request_params = dict(request_params or {})
 
     def has(self, cap: str) -> bool:
         return cap in self.capabilities
@@ -85,10 +88,21 @@ _MODELS: Dict[str, ModelSpec] = {
         Modality.TEXT, default_temperature=0.3,
         notes="Lightweight reasoning / classification / inexpensive fallback. Text-only.",
     ),
+    # v1 embedding identity (embedding_model='nemotron-embed', version 'v1').
+    # NVIDIA end-of-life 2026-11-23 (HTTP 410). Kept: the 767 stored v1 vectors
+    # and historical usage reference this key.
     "nemotron-embed": ModelSpec(
-        "nemotron-embed", "nvidia", "nvidia/nemotron-3-embed-1b", "Nemotron 3 Embed 1B",
+        "nemotron-embed", "nvidia", "nvidia/nemotron-3-embed-1b", "Nemotron 3 Embed 1B (retired)",
         [Capability.EMBEDDING], Modality.EMBEDDING,
-        notes="Embeddings only — semantic search / similarity / RAG.",
+        notes="RETIRED by NVIDIA (HTTP 410). Embeddings only — semantic search / similarity / RAG.",
+    ),
+    # v2 embedding identity (embedding_model='nvidia/nemotron-3.5-embed-1b', version 'v2').
+    # Verified served ID; 2048-d float vectors; asymmetric query/passage input_type.
+    # Active production embedding model (see ACTIVE_EMBEDDING_KEY).
+    "nemotron-embed-v2": ModelSpec(
+        "nemotron-embed-v2", "nvidia", "nvidia/nemotron-3.5-embed-1b", "Nemotron 3.5 Embed 1B",
+        [Capability.EMBEDDING], Modality.EMBEDDING,
+        notes="Production embedding model (v2). Never mix with v1 vectors.",
     ),
     "riva-translate": ModelSpec(
         "riva-translate", "nvidia", "nvidia/riva-translate-4b-instruct-v2",
@@ -104,12 +118,24 @@ _MODELS: Dict[str, ModelSpec] = {
         Modality.TEXT, default_temperature=0.5, context="long",
         notes="High-quality / advanced reasoning & final content evaluation.",
     ),
+    "nemotron-super-vl": ModelSpec(
+        "nemotron-super-vl", "nvidia", "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "Nemotron 3.5 Super VL 120B A12B",
+        [Capability.CHAT, Capability.VISION, Capability.REASONING,
+         Capability.STRUCTURED_OUTPUT],
+        Modality.MULTIMODAL, default_temperature=0.2,
+        notes="Vision-language model. Primary for Visual Capture (image → vocabulary).",
+        # Reasoning mode is a chat-template switch on this model; keep JSON output clean.
+        request_params={"chat_template_kwargs": {"enable_thinking": False}},
+    ),
+    # Retired by NVIDIA (HTTP 410 Gone, observed 2026-12-01). Kept registered so
+    # historical usage/insights still resolve; removed from all routing chains.
     "muse-glimmer": ModelSpec(
-        "muse-glimmer", "nvidia", "meta/muse-glimmer-30b", "Muse Glimmer 30B",
+        "muse-glimmer", "nvidia", "meta/muse-glimmer-30b", "Muse Glimmer 30B (retired)",
         [Capability.CHAT, Capability.VISION, Capability.REASONING,
          Capability.TOOL_CALLING, Capability.STRUCTURED_OUTPUT],
-        Modality.MULTIMODAL, default_temperature=0.5,
-        notes="Multimodal (text + image) vocabulary extraction & visual analysis.",
+        Modality.MULTIMODAL, default_temperature=0.5, enabled=False,
+        notes="RETIRED by NVIDIA (HTTP 410). Replaced by nemotron-super-vl.",
     ),
     # Existing Emergent Universal LLM / GPT-5.6 Luna — kept as fallback + coach.
     "emergent-luna": ModelSpec(
@@ -120,6 +146,42 @@ _MODELS: Dict[str, ModelSpec] = {
         notes="Existing provider. Fallback + student AI Coach.",
     ),
 }
+
+
+# --------------------------------------------------------------------------- #
+# Embedding identities
+# --------------------------------------------------------------------------- #
+# registry key -> (stored embedding_model, embedding_version, dimensions).
+# Vectors from different identities live in different spaces and must never be
+# compared, so every read/write of word_embeddings goes through this mapping.
+EMBEDDING_IDENTITIES: Dict[str, Tuple[str, str, int]] = {
+    "nemotron-embed": ("nemotron-embed", "v1", 2048),                    # retired (410)
+    "nemotron-embed-v2": ("nvidia/nemotron-3.5-embed-1b", "v2", 2048),
+}
+# The identity production search, Visual Capture and embedding jobs use.
+ACTIVE_EMBEDDING_KEY = "nemotron-embed-v2"
+
+
+def embedding_identity(key: str) -> Tuple[str, str, int]:
+    """(embedding_model, embedding_version, dims) for a registry key. KeyError if unknown."""
+    try:
+        return EMBEDDING_IDENTITIES[key]
+    except KeyError:
+        raise KeyError(f"'{key}' is not a registered embedding identity")
+
+
+def embedding_key_for(model: str, version: str) -> str:
+    """Registry key whose stored identity is (model, version). KeyError if none."""
+    for key, (m, v, _) in EMBEDDING_IDENTITIES.items():
+        if m == model and v == version:
+            return key
+    raise KeyError(f"no registered embedding model for identity {model}/{version}")
+
+
+def active_embedding_identity() -> Tuple[str, str, str, int]:
+    """(registry key, embedding_model, embedding_version, dims) used in production."""
+    m, v, d = embedding_identity(ACTIVE_EMBEDDING_KEY)
+    return ACTIVE_EMBEDDING_KEY, m, v, d
 
 
 def all_models() -> List[ModelSpec]:
