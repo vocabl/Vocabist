@@ -341,3 +341,26 @@ def test_deploy_files_exclude_secrets():
         assert ".env" in rules and "tests/" in rules, name
     docker = (BACKEND / "Dockerfile").read_text(encoding="utf-8")
     assert "USER vocabist" in docker and "${PORT}" in docker and ".env" not in docker
+
+
+def test_word_audio_validates_dictionary_links():
+    """Dead dictionary recordings (404/403 HTML) must never be offered as audio."""
+    src = _server_src()
+    i = src.index("async def word_audio")
+    body = src[i:i + 4000]
+    assert "audio_url_ok(stored.get(\"us_url\"))" in body
+    assert body.count("audio_url_ok(") >= 3   # stored + freshly discovered links
+    j = src.index("async def audio_url_ok")
+    check = src[j:j + 1200]
+    assert "status_code in (200, 206)" in check and "audio_media_type" in check
+
+
+def test_short_latin_phrase_defaults_to_english_source(monkeypatch):
+    """Regression: 'able to recover quickly' with source=auto produced a prompt with
+    no source language, and Riva translated the instruction text instead."""
+    prov = _Prov(chat=lambda s: {"text": "जल्दी ठीक होने में सक्षम", "usage": {}})
+    _gateway_env(monkeypatch, {Task.TRANSLATION: ["riva-translate"]}, prov)
+    res = asyncio.run(gw_mod.gateway.run_translation("able to recover quickly", target_language="hi"))
+    _, messages, _ = prov.calls[0]
+    assert "from English to Hindi" in messages[0]["content"]
+    assert res.data["source_language"] == "en" and res.data["detected_source_language"] is None

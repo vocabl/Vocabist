@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { api, ApiError, loadToken, setToken } from '@/src/api/client';
+import { api, ApiError, apiConfigured, initServer, loadToken, setToken } from '@/src/api/client';
 
 export type User = {
   user_id: string;
@@ -50,7 +50,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let alive = true;
     (async () => {
-      await checkExisting();
+      await initServer();
+      if (apiConfigured()) await checkExisting();
       if (alive) setLoading(false);
     })();
     return () => {

@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import React, { useEffect } from 'react';
-import { View, ActivityIndicator } from 'react-native';
+import { View, ActivityIndicator, Text, Pressable } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -26,7 +26,22 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
   }
   render() {
     if (this.state.hasError) {
-      return <View style={{ flex: 1, backgroundColor: colors.surface }} />;
+      // Plain RN text: custom fonts/components may be what failed.
+      return (
+        <View style={{ flex: 1, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+          <Text style={{ fontSize: 20, fontWeight: '600', color: colors.onSurface, marginBottom: 8 }}>Something went wrong</Text>
+          <Text style={{ fontSize: 15, color: colors.muted, textAlign: 'center', marginBottom: 24 }}>
+            Vocabist hit an unexpected problem. Your progress is saved on the server.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => this.setState({ hasError: false })}
+            style={{ backgroundColor: colors.brand, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 }}
+          >
+            <Text style={{ color: colors.onBrand, fontSize: 16, fontWeight: '600' }}>Try again</Text>
+          </Pressable>
+        </View>
+      );
     }
     return this.props.children;
   }

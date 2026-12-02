@@ -370,7 +370,10 @@ class Gateway:
         if src and not language.is_supported(src):
             raise BadRequestError(f"unsupported source_language '{source_language}'")
         detected = language.detect(text)
-        effective_src = src or detected
+        # Short phrases often carry no detectable stopwords. Without a named source,
+        # Riva was observed translating the instruction text itself, so Latin-script
+        # input of unknown language is treated as English (the app teaches English).
+        effective_src = src or detected or ("en" if language.mostly_latin(text) else None)
         meta = {"source_language": effective_src, "detected_source_language": detected,
                 "target_language": tgt, "cached": False}
         if effective_src and effective_src == tgt:

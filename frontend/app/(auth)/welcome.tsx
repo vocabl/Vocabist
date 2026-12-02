@@ -7,12 +7,19 @@ import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
 import { Icon } from '@/src/components/Icon';
 import { GoogleSignInButton } from '@/src/auth/GoogleSignInButton';
+import { apiConfigured, currentServer } from '@/src/api/client';
+import { useFocusEffect, type Href } from 'expo-router';
+
+const SERVER_ROUTE = '/(auth)/server' as Href;
 
 export default function Welcome() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const [server, setServer] = React.useState(currentServer());
+  useFocusEffect(React.useCallback(() => { setServer(currentServer()); }, []));
+  const connected = apiConfigured() && !!server;
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
@@ -38,11 +45,27 @@ export default function Welcome() {
       </View>
 
       <View style={styles.actions}>
-        <Button testID="get-started-button" label="Get started" onPress={() => router.push('/(auth)/register')} />
-        <GoogleSignInButton />
+        {!connected ? (
+          <Pressable testID="server-not-set" onPress={() => router.push(SERVER_ROUTE)} style={styles.serverWarn}
+                     accessibilityRole="button" accessibilityLabel="Set the server address">
+            <Icon name="lan-disconnect" size={18} color={colors.error} />
+            <AppText size={14} color={colors.onSurfaceTertiary} style={{ flex: 1 }}>
+              Not connected to a server yet. Tap to set the server address.
+            </AppText>
+          </Pressable>
+        ) : null}
+        <Button testID="get-started-button" label="Get started" disabled={!connected} onPress={() => router.push('/(auth)/register')} />
+        {connected ? <GoogleSignInButton key={server} /> : null}
         <Pressable testID="go-to-login-button" onPress={() => router.push('/(auth)/login')} style={styles.loginLink}>
           <AppText size={15} color={colors.muted}>Already have an account? </AppText>
           <AppText size={15} weight="medium" color={colors.brand}>Log in</AppText>
+        </Pressable>
+        <Pressable testID="server-settings-link" onPress={() => router.push(SERVER_ROUTE)} style={styles.serverLink}
+                   accessibilityRole="button" accessibilityLabel="Server settings">
+          <Icon name="server-network" size={14} color={colors.muted} />
+          <AppText size={12} color={colors.muted} numberOfLines={1}>
+            {connected ? server.replace(/^https?:\/\//, '') : 'Server settings'}
+          </AppText>
         </Pressable>
       </View>
     </View>
@@ -66,4 +89,9 @@ const useStyles = makeStyles((t) => ({
   },
   actions: { gap: t.spacing.md },
   loginLink: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: t.spacing.sm },
+  serverLink: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: 4 },
+  serverWarn: {
+    flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, padding: t.spacing.md,
+    borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surfaceSecondary,
+  },
 }));

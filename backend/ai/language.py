@@ -73,6 +73,12 @@ def normalize_code(lang: Optional[str]) -> Optional[str]:
     return s.split("-")[0].split("_")[0].lower() or None
 
 
+def mostly_latin(text: str) -> bool:
+    counts = _script_counts(text or "")
+    total = sum(counts.values())
+    return total > 0 and counts.get("latin", 0) / total >= 0.8
+
+
 def is_supported(code: Optional[str]) -> bool:
     """Languages the translation route accepts (ISO 639-1 codes in prompts.LANGUAGE_NAMES)."""
     return bool(code) and code in LANGUAGE_NAMES

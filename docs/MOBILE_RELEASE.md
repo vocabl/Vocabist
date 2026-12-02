@@ -66,6 +66,19 @@ npx eas-cli submit --profile production -p ios      # upload to TestFlight
 npx eas-cli submit --profile production -p android  # Play internal track (draft)
 ```
 
+## Server address in preview builds
+
+The app reads its API address from `EXPO_PUBLIC_BACKEND_URL` at build time. Preview
+builds can also be pointed at a server on the device: Welcome screen → Server
+settings (bottom link) → enter the address → **Check and connect**. The address is
+saved only if `GET <address>/api/` answers as a Vocabist server. When no address is
+set, the welcome screen says so and sign-up/sign-in are unavailable instead of
+failing silently.
+
+Until Cloud Run is deployed, test a phone against your PC with
+`deploy\dev-tunnel.ps1`: it starts the local API and prints a temporary
+`https://….trycloudflare.com` address to paste into Server settings.
+
 ## Local Android build (no EAS)
 
 Requires JDK 17, Android SDK (platform 36, build-tools, NDK as requested by Gradle)
