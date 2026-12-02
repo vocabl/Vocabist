@@ -98,10 +98,18 @@ def test_embedding_failure_does_not_fall_back(monkeypatch):
 
 
 def test_prefer_model_is_the_only_model_attempted(monkeypatch):
-    calls = _patch_gateway(monkeypatch, ["nemotron-embed-v2", "nemotron-embed"],
+    calls = _patch_gateway(monkeypatch, ["nemotron-embed", "nemotron-embed-v2"],
                            lambda spec, inputs: {"vectors": [UNIT for _ in inputs], "usage": {}})
-    res = asyncio.run(gw_mod.gateway.run_embedding(["x"], input_type="passage", prefer_model="nemotron-embed"))
-    assert res.model_key == "nemotron-embed" and calls == [("nemotron-embed", "passage")]
+    res = asyncio.run(gw_mod.gateway.run_embedding(["x"], input_type="passage", prefer_model="nemotron-embed-v2"))
+    assert res.model_key == "nemotron-embed-v2" and calls == [("nemotron-embed-v2", "passage")]
+
+
+def test_retired_v1_embedding_model_can_never_be_called(monkeypatch):
+    calls = _patch_gateway(monkeypatch, ["nemotron-embed", "nemotron-embed-v2"],
+                           lambda spec, inputs: {"vectors": [UNIT for _ in inputs], "usage": {}})
+    with pytest.raises(NoModelAvailable):
+        asyncio.run(gw_mod.gateway.run_embedding(["x"], prefer_model="nemotron-embed"))
+    assert calls == []                      # no substitute, no call to the retired model
 
 
 def test_unrouted_prefer_model_gets_no_substitute(monkeypatch):

@@ -79,8 +79,8 @@ def test_disabled_model_excluded_from_chain():
 
 def test_prefer_model_moves_to_front():
     cfg = {"models": {}, "routing": {}}
-    chain = router.resolve_chain(Task.VOCABULARY_GENERATION, cfg, prefer_model="nemotron-super")
-    assert chain[0].key == "nemotron-super"
+    chain = router.resolve_chain(Task.VOCABULARY_GENERATION, cfg, prefer_model="nemotron-super-vl")
+    assert chain[0].key == "nemotron-super-vl"
 
 
 def test_routing_view_covers_all_tasks():

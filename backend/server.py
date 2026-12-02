@@ -1007,7 +1007,7 @@ async def ai_coach(word_id: str, user: dict = Depends(get_current_user)):
     if used >= ent["ai_coach_per_day"]:
         raise HTTPException(status_code=402, detail="Daily AI Coach limit reached. Upgrade to Pro for unlimited.")
 
-    if not EMERGENT_LLM_KEY:
+    if not (EMERGENT_LLM_KEY or os.environ.get("NVIDIA_API_KEY")):
         raise HTTPException(status_code=503, detail="AI is not configured")
 
     # Route through the centralized AI Gateway (usage tracked; fallback-capable).
@@ -1127,23 +1127,20 @@ async def get_article(article_id: str, user: dict = Depends(get_current_user)):
 
 
 async def ai_define(word: str) -> Optional[dict]:
-    if not EMERGENT_LLM_KEY:
-        return None
+    """AI dictionary fallback, routed through the centralized AI Gateway
+    (vocabulary_enrichment chain: usage-tracked, retired models excluded)."""
     try:
-        from emergentintegrations.llm.chat import LlmChat, UserMessage
-        chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=f"define-{word}",
-                       system_message="You are a concise English dictionary. Return strict JSON only.").with_model("openai", "gpt-5.6-luna")
+        from ai.gateway import gateway as ai_gateway
+        from ai.schemas import Task as AITask
         prompt = (f'Define the English word "{word}". Return ONLY JSON: '
                   '{"simple_definition":"one clear sentence","phonetic":"/IPA/",'
                   '"example":"one natural example sentence","part_of_speech":"noun|verb|adjective|adverb"}. '
                   'If it is not a real English word, return {"invalid":true}.')
-        resp = await chat.send_message(UserMessage(text=prompt))
-        text = resp if isinstance(resp, str) else str(resp)
-        text = re.sub(r"^```(json)?|```$", "", text.strip()).strip()
-        s, e = text.find("{"), text.rfind("}")
-        if s == -1 or e == -1:
-            return None
-        parsed = json.loads(text[s:e + 1])
+        res = await ai_gateway.run_json(AITask.VOCABULARY_ENRICHMENT, [
+            {"role": "system", "content": "You are a concise English dictionary. Return strict JSON only."},
+            {"role": "user", "content": prompt},
+        ], max_tokens=400)
+        parsed = res.data if isinstance(res.data, dict) else {}
         if parsed.get("invalid") or not parsed.get("simple_definition"):
             return None
         return {"simple_definition": parsed["simple_definition"].strip(),

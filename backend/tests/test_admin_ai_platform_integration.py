@@ -151,8 +151,15 @@ class TestModels:
             assert "capabilities" in m and isinstance(m["capabilities"], list)
             assert "modality" in m or "provider" in m  # at least metadata present
 
+    def test_retired_model_cannot_be_enabled(self, admin_token):
+        r = requests.post(
+            f"{BASE_URL}/api/admin/ai/models/muse-glimmer/toggle",
+            headers=auth(admin_token), json={"enabled": True}, timeout=30,
+        )
+        assert r.status_code == 409, r.text
+
     def test_toggle_model_round_trip(self, admin_token):
-        key = "muse-glimmer"
+        key = "nemotron-bolt"   # muse-glimmer is retired (HTTP 410) and cannot be re-enabled
         # read current
         r = requests.get(f"{BASE_URL}/api/admin/ai/models", headers=auth(admin_token), timeout=30)
         models = {m["key"]: m for m in r.json()["models"]}

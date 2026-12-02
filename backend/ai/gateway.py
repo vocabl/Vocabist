@@ -11,6 +11,7 @@ Responsibilities:
 """
 from __future__ import annotations
 
+import asyncio
 import re
 import json
 import time
@@ -20,7 +21,10 @@ from typing import Any, Dict, List, Optional
 
 from . import registry, router, usage, state_store
 from .providers import get_provider
-from .errors import AIError, NoModelAvailable, MalformedOutput, ConfigurationError
+from .errors import (
+    AIError, NoModelAvailable, MalformedOutput, ConfigurationError,
+    RateLimited, ProviderServerError, ConnectionError_,
+)
 from .schemas import ModelStatus, Task
 
 
@@ -63,7 +67,33 @@ def extract_json(text: str) -> Any:
     raise MalformedOutput("could not parse JSON from model output")
 
 
+# Transient provider errors are retried on the SAME model (bounded, exponential
+# backoff) before the chain moves on. Embeddings get more retries because they
+# deliberately have no fallback model. Timeouts / malformed output / unavailable
+# models are not retried here: they fall through to the next model immediately.
+TRANSIENT_ERRORS = (RateLimited, ProviderServerError, ConnectionError_)
+CHAT_RETRIES = 1
+EMBED_RETRIES = 2
+RETRY_BACKOFF_S = 0.8
+
+
 class Gateway:
+    async def _with_retry(self, call, *, retries: int, spec, task: str, attempt: int,
+                          request_id: str, user_id=None, admin_id=None, job_id=None):
+        for n in range(retries + 1):
+            try:
+                return await call()
+            except TRANSIENT_ERRORS as e:
+                if n >= retries:
+                    raise
+                # keep the transient failure visible in usage analytics
+                await usage.record(
+                    task=task, provider=spec.provider, model=spec.key, success=False,
+                    latency_ms=0, fallback=(attempt > 0), attempt=attempt, error_code=e.code,
+                    user_id=user_id, admin_id=admin_id, job_id=job_id, request_id=request_id,
+                )
+                await asyncio.sleep(RETRY_BACKOFF_S * (2 ** n))
+
     async def _update_status(self, spec, *, success: bool, latency_ms: int, error: str = "") -> None:
         patch: Dict[str, Any] = {"last_latency_ms": latency_ms}
         if success:
@@ -110,9 +140,13 @@ class Gateway:
             provider = get_provider(spec.provider)
             start = time.monotonic()
             try:
-                out = await provider.chat(
-                    spec, messages, temperature=temperature, max_tokens=max_tokens,
-                    expect_json=expect_json, images=use_images,
+                out = await self._with_retry(
+                    lambda: provider.chat(
+                        spec, messages, temperature=temperature, max_tokens=max_tokens,
+                        expect_json=expect_json, images=use_images,
+                    ),
+                    retries=CHAT_RETRIES, spec=spec, task=task, attempt=i, request_id=request_id,
+                    user_id=user_id, admin_id=admin_id, job_id=job_id,
                 )
                 data = None
                 if expect_json:
@@ -179,7 +213,11 @@ class Gateway:
             provider = get_provider(spec.provider)
             start = time.monotonic()
             try:
-                out = await provider.embed(spec, inputs, input_type=input_type)
+                out = await self._with_retry(
+                    lambda: provider.embed(spec, inputs, input_type=input_type),
+                    retries=EMBED_RETRIES, spec=spec, task=task, attempt=i, request_id=request_id,
+                    user_id=user_id, admin_id=admin_id,
+                )
                 latency = int((time.monotonic() - start) * 1000)
                 await self._update_status(spec, success=True, latency_ms=latency)
                 await usage.record(
@@ -215,9 +253,9 @@ class Gateway:
         admin_id: Optional[str] = None,
     ) -> GatewayResult:
         from . import prompts
+        # Instruction in the USER turn: Riva ignores system-message instructions.
         messages = [
-            {"role": "system", "content": prompts.translate_system(source_language, target_language)},
-            {"role": "user", "content": text},
+            {"role": "user", "content": prompts.translate_user(source_language, target_language, text)},
         ]
         res = await self.run_chat(
             Task.TRANSLATION, messages, expect_json=False, max_tokens=800,

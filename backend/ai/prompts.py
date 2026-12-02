@@ -138,10 +138,41 @@ def classify_system() -> str:
 TRANSLATE_V1 = "TRANSLATE_V1"
 
 
+TRANSLATE_V2 = "TRANSLATE_V2"
+
+# ISO 639-1 codes the app/admin API may pass -> language names the models expect.
+LANGUAGE_NAMES = {
+    "en": "English", "fr": "French", "es": "Spanish", "de": "German", "it": "Italian",
+    "pt": "Portuguese", "nl": "Dutch", "ru": "Russian", "ar": "Arabic", "hi": "Hindi",
+    "bn": "Bengali", "ur": "Urdu", "ta": "Tamil", "te": "Telugu", "mr": "Marathi",
+    "gu": "Gujarati", "pa": "Punjabi", "zh": "Chinese", "ja": "Japanese", "ko": "Korean",
+    "tr": "Turkish", "vi": "Vietnamese", "id": "Indonesian", "th": "Thai", "pl": "Polish",
+    "uk": "Ukrainian", "fa": "Persian", "sw": "Swahili",
+}
+
+
+def language_name(lang: str) -> str:
+    """'fr' -> 'French'; full names and unknown values pass through unchanged."""
+    key = (lang or "").strip()
+    return LANGUAGE_NAMES.get(key.lower(), key)
+
+
 def translate_system(source: str, target: str) -> str:
+    """Legacy system-prompt form (TRANSLATE_V1). Do not use with Riva: verified
+    2026-12-02 that Riva ignores system-message instructions and translates into
+    an arbitrary language (Arabic/Chinese for fr/es/de/hi requests)."""
     return (
         f"You are a professional translator. Translate the user's text from {source} to "
         f"{target}. Output ONLY the translated text, with no quotes, no notes, no explanation."
+    )
+
+
+def translate_user(source: str, target: str, text: str) -> str:
+    """TRANSLATE_V2: the instruction travels in the user turn (works for Riva and
+    for the general chat-model fallbacks)."""
+    return (
+        f"Translate the following text from {language_name(source)} to {language_name(target)}. "
+        f"Output only the translation, with no quotes, notes or explanation.\n\n{text}"
     )
 
 

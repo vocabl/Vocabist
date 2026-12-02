@@ -31,6 +31,8 @@ class ModelSpec:
         context: Optional[str] = None,
         notes: str = "",
         request_params: Optional[Dict[str, Any]] = None,
+        retired: Optional[str] = None,
+        timeout_s: float = 120.0,
     ):
         self.key = key
         self.provider = provider
@@ -44,6 +46,12 @@ class ModelSpec:
         self.notes = notes
         # Extra provider request fields for this model (e.g. chat_template_kwargs).
         self.request_params = dict(request_params or {})
+        # Set when the provider has permanently withdrawn the model (e.g. HTTP 410).
+        # A retired model is never routable and cannot be re-enabled by admin state;
+        # it stays registered so historical usage and stored data still resolve.
+        self.retired = retired
+        # Per-request timeout for this model (seconds).
+        self.timeout_s = float(timeout_s)
 
     def has(self, cap: str) -> bool:
         return cap in self.capabilities
@@ -60,6 +68,8 @@ class ModelSpec:
             "default_temperature": self.default_temperature,
             "context": self.context,
             "notes": self.notes,
+            "retired": self.retired,
+            "timeout_s": self.timeout_s,
         }
 
 
@@ -73,20 +83,37 @@ _MODELS: Dict[str, ModelSpec] = {
         [Capability.CHAT, Capability.REASONING, Capability.STRUCTURED_OUTPUT],
         Modality.TEXT, default_temperature=0.4, context="long",
         notes="Fast / high-volume bulk generation & enrichment.",
+        # Nemotron 3.5 reasoning is a chat-template switch. Without it the model
+        # thinks out loud: JSON calls truncate (verified 2026-12-02: coach/classify
+        # hit max_tokens) and plain-text calls leak "Here's a thinking process".
+        request_params={"chat_template_kwargs": {"enable_thinking": False}},
+        timeout_s=90.0,
+    ),
+    "nemotron-bolt": ModelSpec(
+        "nemotron-bolt", "nvidia", "nvidia/nemotron-3.5-bolt-e4b", "Nemotron 3.5 Bolt E4B",
+        [Capability.CHAT, Capability.REASONING, Capability.STRUCTURED_OUTPUT,
+         Capability.TRANSLATION],
+        Modality.TEXT, default_temperature=0.3,
+        notes="Small, fast text model. Replaces retired GPT-OSS-20B for light tasks "
+              "(classification, short enrichment) and as a general fallback.",
+        request_params={"chat_template_kwargs": {"enable_thinking": False}},
+        timeout_s=60.0,
     ),
     "kimi-k3": ModelSpec(
-        "kimi-k3", "nvidia", "moonshotai/kimi-k3", "Kimi K3",
+        "kimi-k3", "nvidia", "moonshotai/kimi-k3", "Kimi K3 (retired)",
         [Capability.CHAT, Capability.REASONING, Capability.VISION,
          Capability.TOOL_CALLING, Capability.LONG_CONTEXT, Capability.STRUCTURED_OUTPUT],
         Modality.MULTIMODAL, default_temperature=0.6, context="long",
         notes="Advanced / agentic / complex reasoning & multimodal.",
+        retired="HTTP 410, end of life 2026-10-15",
     ),
     "gpt-oss-20b": ModelSpec(
-        "gpt-oss-20b", "nvidia", "openai/gpt-oss-20b", "GPT-OSS-20B",
+        "gpt-oss-20b", "nvidia", "openai/gpt-oss-20b", "GPT-OSS-20B (retired)",
         [Capability.CHAT, Capability.REASONING, Capability.TOOL_CALLING,
          Capability.STRUCTURED_OUTPUT],
         Modality.TEXT, default_temperature=0.3,
         notes="Lightweight reasoning / classification / inexpensive fallback. Text-only.",
+        retired="HTTP 410, end of life 2026-11-18",
     ),
     # v1 embedding identity (embedding_model='nemotron-embed', version 'v1').
     # NVIDIA end-of-life 2026-11-23 (HTTP 410). Kept: the 767 stored v1 vectors
@@ -95,6 +122,7 @@ _MODELS: Dict[str, ModelSpec] = {
         "nemotron-embed", "nvidia", "nvidia/nemotron-3-embed-1b", "Nemotron 3 Embed 1B (retired)",
         [Capability.EMBEDDING], Modality.EMBEDDING,
         notes="RETIRED by NVIDIA (HTTP 410). Embeddings only — semantic search / similarity / RAG.",
+        retired="HTTP 410, end of life 2026-11-23",
     ),
     # v2 embedding identity (embedding_model='nvidia/nemotron-3.5-embed-1b', version 'v2').
     # Verified served ID; 2048-d float vectors; asymmetric query/passage input_type.
@@ -103,26 +131,31 @@ _MODELS: Dict[str, ModelSpec] = {
         "nemotron-embed-v2", "nvidia", "nvidia/nemotron-3.5-embed-1b", "Nemotron 3.5 Embed 1B",
         [Capability.EMBEDDING], Modality.EMBEDDING,
         notes="Production embedding model (v2). Never mix with v1 vectors.",
+        timeout_s=30.0,   # observed 0.4-1.5 s per call; interactive search must not hang
     ),
     "riva-translate": ModelSpec(
         "riva-translate", "nvidia", "nvidia/riva-translate-4b-instruct-v2",
         "Riva Translate 4B Instruct v2",
         [Capability.TRANSLATION], Modality.TRANSLATION,
         notes="Dedicated translation capability.",
+        # Warm calls take 0.7-1.5 s; one cold start took 96 s (2026-12-02). Fail
+        # over to the chat-model translators instead of hanging the request.
+        timeout_s=30.0,
     ),
     "nemotron-super": ModelSpec(
         "nemotron-super", "nvidia", "nvidia/nemotron-3-super-120b-a12b",
-        "Nemotron 3 Super 120B A12B",
+        "Nemotron 3 Super 120B A12B (retired)",
         [Capability.CHAT, Capability.REASONING, Capability.LONG_CONTEXT,
          Capability.TOOL_CALLING, Capability.STRUCTURED_OUTPUT],
         Modality.TEXT, default_temperature=0.5, context="long",
         notes="High-quality / advanced reasoning & final content evaluation.",
+        retired="HTTP 410 (Gone), observed 2026-12-02",
     ),
     "nemotron-super-vl": ModelSpec(
         "nemotron-super-vl", "nvidia", "nvidia/nemotron-3.5-super-vl-120b-a12b",
         "Nemotron 3.5 Super VL 120B A12B",
         [Capability.CHAT, Capability.VISION, Capability.REASONING,
-         Capability.STRUCTURED_OUTPUT],
+         Capability.STRUCTURED_OUTPUT, Capability.TRANSLATION],
         Modality.MULTIMODAL, default_temperature=0.2,
         notes="Vision-language model. Primary for Visual Capture (image → vocabulary).",
         # Reasoning mode is a chat-template switch on this model; keep JSON output clean.
@@ -136,6 +169,7 @@ _MODELS: Dict[str, ModelSpec] = {
          Capability.TOOL_CALLING, Capability.STRUCTURED_OUTPUT],
         Modality.MULTIMODAL, default_temperature=0.5, enabled=False,
         notes="RETIRED by NVIDIA (HTTP 410). Replaced by nemotron-super-vl.",
+        retired="HTTP 410, end of life 2026-11-24",
     ),
     # Existing Emergent Universal LLM / GPT-5.6 Luna — kept as fallback + coach.
     "emergent-luna": ModelSpec(
@@ -211,9 +245,12 @@ def merge_state(spec: ModelSpec, cfg_models: Dict[str, Any]) -> Dict[str, Any]:
     """Public model view enriched with persisted enable/disable + live status."""
     base = spec.to_public()
     st = cfg_models.get(spec.key, {}) if cfg_models else {}
-    enabled = st.get("enabled", spec.enabled)
+    enabled = st.get("enabled", spec.enabled) and not spec.retired
     base["enabled"] = enabled
-    if not provider_has_key(spec.provider):
+    if spec.retired:
+        base["status"] = ModelStatus.UNAVAILABLE
+        base["status_reason"] = f"retired by provider: {spec.retired}"
+    elif not provider_has_key(spec.provider):
         base["status"] = ModelStatus.UNAVAILABLE
         base["status_reason"] = "provider API key not configured"
     elif not enabled:
@@ -229,6 +266,8 @@ def merge_state(spec: ModelSpec, cfg_models: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def is_enabled(spec: ModelSpec, cfg_models: Dict[str, Any]) -> bool:
+    if spec.retired:
+        return False          # persisted admin state cannot resurrect a retired model
     if not provider_has_key(spec.provider):
         return False
     st = cfg_models.get(spec.key, {}) if cfg_models else {}

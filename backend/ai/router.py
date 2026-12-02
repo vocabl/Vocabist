@@ -11,25 +11,35 @@ from . import registry
 from .schemas import Task, TASK_REQUIRED_CAPABILITY, ALL_TASKS
 
 # Default routing: ordered list of model keys (primary → fallbacks).
+# Every NVIDIA model below was verified live on 2026-12-02 against Vocabist's own
+# prompts (JSON validity + content rules). Retired models (HTTP 410: kimi-k3,
+# gpt-oss-20b, nemotron-super, muse-glimmer, nemotron-embed) appear in no chain;
+# the router also drops any model marked `retired` in the registry.
+#   nemotron-lightning : best generation latency; failed the affect/effect reasoning check
+#   nemotron-super-vl  : passed every text task + vision; strongest reasoning
+#   nemotron-bolt      : small/fast, passed every text task (GPT-OSS replacement)
 DEFAULT_ROUTING: Dict[str, List[str]] = {
-    Task.VOCABULARY_GENERATION: ["nemotron-lightning", "gpt-oss-20b", "nemotron-super", "emergent-luna"],
-    Task.VOCABULARY_ENRICHMENT: ["nemotron-lightning", "nemotron-super", "kimi-k3", "emergent-luna"],
-    Task.ADVANCED_VOCABULARY_ANALYSIS: ["nemotron-super", "kimi-k3", "emergent-luna"],
-    Task.PRACTICE_GENERATION: ["nemotron-lightning", "gpt-oss-20b", "nemotron-super", "emergent-luna"],
-    Task.CLASSIFICATION: ["gpt-oss-20b", "nemotron-lightning", "emergent-luna"],
+    Task.VOCABULARY_GENERATION: ["nemotron-lightning", "nemotron-super-vl", "nemotron-bolt", "emergent-luna"],
+    Task.VOCABULARY_ENRICHMENT: ["nemotron-lightning", "nemotron-bolt", "nemotron-super-vl", "emergent-luna"],
+    Task.ADVANCED_VOCABULARY_ANALYSIS: ["nemotron-super-vl", "nemotron-bolt", "emergent-luna"],
+    Task.PRACTICE_GENERATION: ["nemotron-lightning", "nemotron-super-vl", "nemotron-bolt", "emergent-luna"],
+    Task.CLASSIFICATION: ["nemotron-bolt", "nemotron-lightning", "emergent-luna"],
     # Single-model chain on purpose: embedding vectors are only comparable within
     # one identity, so there is no fallback (the gateway also enforces this).
     # Must equal registry.ACTIVE_EMBEDDING_KEY; v1 ("nemotron-embed") is retired.
     Task.SEMANTIC_EMBEDDING: ["nemotron-embed-v2"],
-    Task.TRANSLATION: ["riva-translate", "emergent-luna"],
-    # Visual Capture. Kimi is intentionally excluded until its NVIDIA vision API
-    # availability is independently confirmed; Emergent is used only if operational.
+    # emergent-luna was listed here but lacks the translation capability, so the
+    # router silently dropped it (Riva had no fallback). Verified NVIDIA fallbacks:
+    Task.TRANSLATION: ["riva-translate", "nemotron-super-vl", "nemotron-bolt"],
+    # Visual Capture. Kimi K3.1 Pro was tested 2026-12-02 and timed out (60 s) on
+    # every call including vision, so it is not routed; Emergent only if operational.
     Task.MULTIMODAL_LEARNING: ["nemotron-super-vl", "emergent-luna"],
-    Task.LONG_DOCUMENT_ANALYSIS: ["nemotron-super", "kimi-k3", "emergent-luna"],
-    Task.ADVANCED_AGENTIC_TASK: ["kimi-k3", "nemotron-super", "emergent-luna"],
-    Task.AI_COACH_ADVANCED: ["nemotron-super", "kimi-k3", "emergent-luna"],
-    # Existing student word coach: Emergent primary to preserve current behavior.
-    Task.AI_COACH: ["emergent-luna", "nemotron-super"],
+    Task.LONG_DOCUMENT_ANALYSIS: ["nemotron-super-vl", "nemotron-lightning", "emergent-luna"],
+    Task.ADVANCED_AGENTIC_TASK: ["nemotron-super-vl", "nemotron-bolt", "emergent-luna"],
+    Task.AI_COACH_ADVANCED: ["nemotron-super-vl", "nemotron-lightning", "emergent-luna"],
+    # Existing student word coach: Emergent primary to preserve current behavior;
+    # NVIDIA fallbacks replace the retired nemotron-super.
+    Task.AI_COACH: ["emergent-luna", "nemotron-super-vl", "nemotron-lightning"],
 }
 
 
@@ -85,6 +95,11 @@ def capability_valid(task: str, model_key: str) -> bool:
     return bool(spec and spec.has(required))
 
 
+def is_retired(model_key: str) -> bool:
+    spec = registry.get_model(model_key)
+    return bool(spec and spec.retired)
+
+
 def routing_view(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Admin view of all task routes (effective chain + validity)."""
     out: List[Dict[str, Any]] = []
@@ -98,6 +113,7 @@ def routing_view(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
             "chain": chain,
             "enabled": entry.get("enabled", True),
             "is_override": bool(entry.get("chain")),
-            "invalid_models": [k for k in chain if not capability_valid(task, k)],
+            "invalid_models": [k for k in chain if not capability_valid(task, k) or is_retired(k)],
+            "retired_models": [k for k in chain if is_retired(k)],
         })
     return out

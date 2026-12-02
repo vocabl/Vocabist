@@ -122,7 +122,7 @@ class NvidiaProvider(BaseProvider):
         }
         for k, v in spec.request_params.items():
             payload.setdefault(k, v)
-        data = await self._post("/chat/completions", payload, timeout=120.0)
+        data = await self._post("/chat/completions", payload, timeout=spec.timeout_s)
         choices = data.get("choices") or []
         if not choices:
             raise ProviderServerError("NVIDIA chat returned no choices")
@@ -153,7 +153,7 @@ class NvidiaProvider(BaseProvider):
             "input_type": "query" if input_type == "query" else "passage",
             "encoding_format": "float",
         }
-        data = await self._post("/embeddings", payload, timeout=60.0)
+        data = await self._post("/embeddings", payload, timeout=spec.timeout_s)
         rows = data.get("data") or []
         vectors = [r.get("embedding") for r in rows]
         return {"vectors": vectors, "usage": data.get("usage") or {}}
