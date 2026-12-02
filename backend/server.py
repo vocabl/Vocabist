@@ -915,12 +915,20 @@ def clean_for_tts(text: str) -> str:
 
 
 async def make_tts(text: str) -> str:
-    """Generate (or reuse) a cached mp3 for text; return its /api/tts key."""
-    from emergentintegrations.llm.openai import OpenAITextToSpeech
+    """Generate (or reuse) a cached mp3 for text; return its /api/tts key.
+
+    Audio comes from the AI Gateway's speech_synthesis route (usage-tracked).
+    The cache key format is unchanged, so previously cached audio is reused.
+    Only verified MP3 audio is ever written to the cache.
+    """
+    from ai.gateway import gateway as ai_gateway
+    from ai.providers.emergent import is_mp3
     key = hashlib.sha256(f"{text}|alloy|1.0|tts-1|mp3".encode()).hexdigest()
     if not await repo.tts_cache_exists(key):
-        tts = OpenAITextToSpeech(api_key=EMERGENT_LLM_KEY)
-        audio = await tts.generate_speech(text=clean_for_tts(text), model="tts-1", voice="alloy")
+        res = await ai_gateway.run_speech(clean_for_tts(text), voice="alloy")
+        audio = res.data or b""
+        if not is_mp3(audio):
+            raise ValueError("speech provider returned non-MP3 audio")
         await repo.insert_tts_cache(key, audio)
     return key
 

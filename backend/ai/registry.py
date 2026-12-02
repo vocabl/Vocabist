@@ -171,6 +171,16 @@ _MODELS: Dict[str, ModelSpec] = {
         notes="RETIRED by NVIDIA (HTTP 410). Replaced by nemotron-super-vl.",
         retired="HTTP 410, end of life 2026-11-24",
     ),
+    # Existing pronunciation TTS (OpenAI tts-1 via the Emergent proxy). No TTS model
+    # is offered by the configured NVIDIA endpoint, so there is no compatible
+    # second provider; word audio already prefers Free Dictionary recordings.
+    "emergent-tts": ModelSpec(
+        "emergent-tts", "emergent", "tts-1", "OpenAI TTS-1 (Emergent)",
+        [Capability.SPEECH], Modality.AUDIO,
+        notes="Pronunciation audio fallback. Free-tier Emergent keys work only inside "
+              "the Emergent platform (HTTP 403 elsewhere).",
+        timeout_s=30.0,
+    ),
     # Existing Emergent Universal LLM / GPT-5.6 Luna — kept as fallback + coach.
     "emergent-luna": ModelSpec(
         "emergent-luna", "emergent", "gpt-5.6-luna", "Emergent Universal (GPT-5.6 Luna)",

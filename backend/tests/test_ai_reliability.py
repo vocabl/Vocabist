@@ -50,10 +50,11 @@ def test_default_chains_contain_only_live_capable_models(task):
         assert spec.has(TASK_REQUIRED_CAPABILITY[task]), (task, key)
 
 
-@pytest.mark.parametrize("task", ALL_TASKS)
+@pytest.mark.parametrize("task", [t for t in ALL_TASKS if t != Task.SPEECH_SYNTHESIS])
 def test_every_task_has_a_live_nvidia_model(task):
-    # Emergent is unverifiable in some environments; every task must still be
-    # servable by at least one verified NVIDIA model.
+    # Emergent keys work only inside the Emergent platform; every text/vision/
+    # embedding task must still be servable by at least one verified NVIDIA model.
+    # (speech_synthesis is the exception: NVIDIA offers no TTS model here.)
     assert any(registry.get_model(k).provider == "nvidia" for k in router.DEFAULT_ROUTING[task]), task
 
 
@@ -226,11 +227,25 @@ def test_server_ai_paths_use_the_gateway():
     src = (Path(__file__).resolve().parents[1] / "server.py").read_text(encoding="utf-8")
     body = src[src.index("async def ai_define"):src.index("async def dictionary_lookup")]
     assert "ai_gateway.run_json" in body and "LlmChat" not in body
-    # The only remaining direct provider SDK use is text-to-speech (Emergent
-    # OpenAITextToSpeech, tts-1): the gateway has no TTS capability and no TTS
-    # model exists among the configured NVIDIA models. No chat call bypasses it.
-    assert "LlmChat" not in src
-    assert src.count("from emergentintegrations") == 1 and "OpenAITextToSpeech" in src
+    tts = src[src.index("async def make_tts"):src.index('@api.get("/tts/{key}.mp3")')]
+    assert "ai_gateway.run_speech" in tts and "is_mp3" in tts
+
+
+def test_no_direct_provider_sdk_anywhere_in_backend():
+    """Every chat / embedding / speech call goes through ai.gateway."""
+    root = Path(__file__).resolve().parents[1]
+    offenders = []
+    for p in root.rglob("*.py"):
+        if "tests" in p.parts or "__pycache__" in p.parts:
+            continue
+        txt = p.read_text(encoding="utf-8", errors="replace")
+        for needle in ("from emergentintegrations", "import emergentintegrations", "LlmChat(",
+                       "OpenAITextToSpeech", "import litellm", "from litellm", "from openai import"):
+            if needle in txt:
+                offenders.append(f"{p.relative_to(root)}: {needle}")
+    assert offenders == []
+    req = (root / "requirements.txt").read_text(encoding="utf-8")
+    assert "emergentintegrations" not in req and "litellm" not in req
 
 
 # --------------------------------------------------------------------------- #

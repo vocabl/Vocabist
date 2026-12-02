@@ -6,3 +6,14 @@ credentials.json
 *.key
 .credentials
 backend/.env
+
+# AI runtime state: mutable, per-deployment, contains user ids + request history
+# (see backend/ai/state/README.md). Templates/docs in that folder stay tracked.
+backend/ai/state/config.json
+backend/ai/state/usage.jsonl
+backend/ai/state/jobs/
+backend/ai/state/*.tmp
+
+# Python caches
+__pycache__/
+*.py[cod]

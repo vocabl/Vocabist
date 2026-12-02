@@ -4,7 +4,7 @@ Vocabist — Content Expansion P1: Build the Vocabulary Brain
 Expands the canonical vocabulary corpus from ~231 to ~1,000 words.
 
 Uses the existing content pipeline:
-  - AI generation via Emergent LLM key (gpt-5.6-luna)
+  - AI generation via the centralized AI Gateway (vocabulary_generation route)
   - Ingestion via content_ingest.ingest_word()
   - Validation via content_validation.validate_word()
   - Canonical schema (vocab_schema.py)
@@ -39,11 +39,16 @@ if _BACKEND_DIR not in sys.path:
 from dotenv import load_dotenv
 load_dotenv(os.path.join(_BACKEND_DIR, ".env"))
 
-from emergentintegrations.llm.chat import LlmChat, UserMessage
+from ai.errors import AIError
+from ai.tasks.vocabulary import generate_rows
 from vocab_schema import normalize_headword
 from content_ingest import ingest_word, bulk_ingest
 
-KEY = os.environ["EMERGENT_LLM_KEY"]
+SYSTEM = (
+    "You are a lexicographer creating accurate CEFR-aligned English vocabulary "
+    "data for a learning app. Be factually correct. Never invent fake words. "
+    "Every definition must be learner-friendly and accurate."
+)
 
 TOPICS = ["academic", "everyday", "business", "science", "emotions", "society"]
 EXAMS = ["ielts", "toefl", "gre", "sat", "gmat", "cefr"]
@@ -501,21 +506,6 @@ SCHEMA_PROMPT = """Return ONLY a valid JSON array (no markdown, no code fences, 
 }"""
 
 
-def parse_json_array(text: str) -> List[Dict]:
-    """Parse a JSON array from AI response text."""
-    text = text.strip()
-    text = re.sub(r"^```(json)?", "", text).strip()
-    text = re.sub(r"```$", "", text).strip()
-    start = text.find("[")
-    end = text.rfind("]")
-    if start == -1 or end == -1:
-        return []
-    try:
-        return json.loads(text[start:end + 1])
-    except Exception:
-        return []
-
-
 def validate_generated(w: Dict, level: str) -> bool:
     """Quick pre-validation before sending to the real pipeline."""
     if not isinstance(w, dict):
@@ -556,16 +546,6 @@ async def generate_batch(
     if not targets:
         return []
 
-    chat = LlmChat(
-        api_key=KEY,
-        session_id=f"expand-{level}-{hash(tuple(targets[:3]))}",
-        system_message=(
-            "You are a lexicographer creating accurate CEFR-aligned English vocabulary "
-            "data for a learning app. Be factually correct. Never invent fake words. "
-            "Every definition must be learner-friendly and accurate."
-        ),
-    ).with_model("openai", "gpt-5.6-luna")
-
     word_list = ", ".join(targets)
     prompt = (
         f"Generate vocabulary data for these {len(targets)} English words at CEFR {level}:\n"
@@ -579,12 +559,12 @@ async def generate_batch(
     )
 
     try:
-        resp = await chat.send_message(UserMessage(text=prompt))
-    except Exception as e:
-        print(f"    AI error for batch [{level}]: {e}")
+        res = await generate_rows(SYSTEM, prompt, count=len(targets), admin_id="script:expand_vocabulary")
+    except AIError as e:
+        print(f"    AI error for batch [{level}]: {e.code}")
         return []
 
-    items = parse_json_array(resp if isinstance(resp, str) else str(resp))
+    items = res["rows"]
     results = []
     for w in items:
         if validate_generated(w, level):

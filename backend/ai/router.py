@@ -40,6 +40,10 @@ DEFAULT_ROUTING: Dict[str, List[str]] = {
     # Existing student word coach: Emergent primary to preserve current behavior;
     # NVIDIA fallbacks replace the retired nemotron-super.
     Task.AI_COACH: ["emergent-luna", "nemotron-super-vl", "nemotron-lightning"],
+    # Pronunciation audio. The configured NVIDIA endpoint offers no TTS model, so
+    # there is no compatible second provider; /words/{id}/audio already prefers
+    # Free Dictionary recordings and only falls back to this route.
+    Task.SPEECH_SYNTHESIS: ["emergent-tts"],
 }
 
 

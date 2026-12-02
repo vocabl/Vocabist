@@ -27,3 +27,10 @@ class BaseProvider:
     ) -> Dict[str, Any]:
         """Return {vectors:List[List[float]], usage:dict}."""
         raise NotImplementedError
+
+    async def speech(
+        self, spec: ModelSpec, text: str, *, voice: str = "alloy", response_format: str = "mp3",
+    ) -> Dict[str, Any]:
+        """Return {audio: bytes, content_type: str}. Raise ai.errors.AIError on failure."""
+        from ..errors import ModelUnavailable
+        raise ModelUnavailable(f"provider '{self.name}' does not support speech synthesis")

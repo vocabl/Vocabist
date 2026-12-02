@@ -3,7 +3,7 @@
 Last verified: 2026-12-02, with live calls through `ai/providers/nvidia.py` using
 Vocabist's own prompts (JSON validity plus content rules). The registry lives in
 `ai/registry.py`, routing in `ai/router.py`, and the single entry point is
-`ai/gateway.py`. No feature calls a chat or embedding provider directly.
+`ai/gateway.py`. No feature calls a chat, embedding or speech provider directly.
 
 ## Registered models
 
@@ -15,15 +15,24 @@ Vocabist's own prompts (JSON validity plus content rules). The registry lives in
 | `nemotron-embed-v2` | `nvidia/nemotron-3.5-embed-1b` | Live | Embeddings (identity v2, 2048-d), no fallback |
 | `riva-translate` | `nvidia/riva-translate-4b-instruct-v2` | Live | Translation primary |
 | `emergent-luna` | Emergent `gpt-5.6-luna` | Not verifiable locally* | AI Coach primary, last-resort fallback |
+| `emergent-tts` | Emergent `tts-1` (voice `alloy`, MP3) | Not verifiable locally* | Pronunciation audio fallback |
 | `kimi-k3` | `moonshotai/kimi-k3` | **Retired**: HTTP 410, EOL 2026-10-15 | none |
 | `gpt-oss-20b` | `openai/gpt-oss-20b` | **Retired**: HTTP 410, EOL 2026-11-18 | none |
 | `nemotron-super` | `nvidia/nemotron-3-super-120b-a12b` | **Retired**: HTTP 410 | none |
 | `muse-glimmer` | `meta/muse-glimmer-30b` | **Retired**: HTTP 410, EOL 2026-11-24 | none |
 | `nemotron-embed` | `nvidia/nemotron-3-embed-1b` | **Retired**: HTTP 410, EOL 2026-11-23 | none (767 v1 vectors kept) |
 
-\* `emergentintegrations` has no Python 3.14 build, so Emergent calls fail locally
-with `configuration_error`. Every route therefore also has at least one verified
-NVIDIA model (enforced by `tests/test_ai_reliability.py`).
+\* `ai/providers/emergent.py` calls the Emergent integration proxy directly over
+httpx (`{INTEGRATION_PROXY_URL}/llm/chat/completions` and `/llm/audio/speech`,
+the same OpenAI-compatible endpoints the `emergentintegrations` SDK reached via
+LiteLLM). The SDK and LiteLLM are no longer dependencies. A live probe on
+2026-12-02 with the configured key returned HTTP 403
+`FREE_USER_EXTERNAL_ACCESS_DENIED` for chat and for every TTS model (`tts-1`,
+`tts-1-hd`, `gpt-4o-mini-tts`): free-tier Emergent keys only work from inside
+the Emergent platform. This is mapped to `auth_error`; the gateway then skips the
+rest of that provider for the request and continues with NVIDIA models. Every
+text, vision and embedding route therefore has at least one verified NVIDIA model
+(enforced by `tests/test_ai_reliability.py`). Speech has no NVIDIA alternative.
 
 Retired models stay registered so historical usage and stored data still resolve.
 `retired=` in the registry makes them unroutable, and persisted admin state or
@@ -45,6 +54,7 @@ back into a chain (400) or re-enable them (409).
 | translation | riva, super-vl, bolt |
 | multimodal_learning (Visual Capture) | super-vl, luna |
 | semantic_embedding | nemotron-embed-v2 only |
+| speech_synthesis | emergent-tts only |
 
 ## Candidate evaluation (2026-12-02)
 
@@ -84,11 +94,21 @@ codes to language names; all four languages then translate correctly.
 - `finish_reason=length` on JSON calls is reported as truncation.
 - Every attempt, including retried ones, is recorded in usage tracking.
 
-## Outside the gateway
+## Speech and content scripts
 
-- Text-to-speech (`server.make_tts`) uses Emergent `OpenAITextToSpeech` (`tts-1`).
-  The gateway has no TTS capability and no TTS model is among the configured
-  NVIDIA models, so it is unchanged. Previously generated audio is served from
-  `tts_cache`.
-- Offline admin scripts `generate_words.py` and `expand_vocabulary.py` call
-  Emergent Luna directly. They are not production request paths.
+- Pronunciation audio: `/words/{id}/audio` prefers the Free Dictionary recording.
+  Otherwise `server.make_tts` calls `gateway.run_speech()` (task
+  `speech_synthesis`, usage-tracked). The cache key is unchanged
+  (`sha256("{text}|alloy|1.0|tts-1|mp3")`), so existing `tts_cache` audio is
+  reused, and only verified MP3 bytes are cached. The configured NVIDIA endpoint
+  offers no TTS model, so there is no second speech provider.
+- `generate_words.py` and `expand_vocabulary.py` go through
+  `ai.tasks.vocabulary.generate_rows()` (task `vocabulary_generation`), keeping
+  their own schema, validation and ingestion. No backend module imports a
+  provider SDK (enforced by `tests/test_ai_reliability.py`).
+
+## Runtime state
+
+`ai/state/config.json`, `usage.jsonl` and `jobs/` are runtime data and are not
+tracked in Git. See `ai/state/README.md` and `config.example.json`. Set
+`VOCABIST_AI_STATE_DIR` to keep them outside the source tree.

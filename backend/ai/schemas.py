@@ -17,6 +17,7 @@ class Capability:
     TOOL_CALLING = "tool_calling"
     LONG_CONTEXT = "long_context"
     STRUCTURED_OUTPUT = "structured_output"
+    SPEECH = "speech"           # text-to-speech audio generation
 
 
 class Modality:
@@ -24,6 +25,7 @@ class Modality:
     MULTIMODAL = "multimodal"
     EMBEDDING = "embedding"
     TRANSLATION = "translation"
+    AUDIO = "audio"
 
 
 class ModelStatus:
@@ -49,6 +51,7 @@ class Task:
     ADVANCED_AGENTIC_TASK = "advanced_agentic_task"
     AI_COACH_ADVANCED = "ai_coach_advanced"
     AI_COACH = "ai_coach"  # existing student word-coach (behavior preserved)
+    SPEECH_SYNTHESIS = "speech_synthesis"  # pronunciation audio fallback (TTS)
 
 
 ALL_TASKS: List[str] = [
@@ -64,6 +67,7 @@ ALL_TASKS: List[str] = [
     Task.ADVANCED_AGENTIC_TASK,
     Task.AI_COACH_ADVANCED,
     Task.AI_COACH,
+    Task.SPEECH_SYNTHESIS,
 ]
 
 # Capability a model MUST have to serve a given task.
@@ -80,6 +84,7 @@ TASK_REQUIRED_CAPABILITY: Dict[str, str] = {
     Task.ADVANCED_AGENTIC_TASK: Capability.CHAT,
     Task.AI_COACH_ADVANCED: Capability.CHAT,
     Task.AI_COACH: Capability.CHAT,
+    Task.SPEECH_SYNTHESIS: Capability.SPEECH,
 }
 
 

@@ -1,19 +1,28 @@
 """One-off AI generation of a large, validated vocabulary bank.
 
-Uses the Emergent universal key (gpt-5.6-luna) to produce structured word entries,
-validates each against the required schema, dedupes, and writes word_bank.json.
+Generates through the centralized AI Gateway (vocabulary_generation route:
+usage-tracked, retired models excluded, verified fallbacks), validates each entry
+against the required schema, dedupes, and writes word_bank.json.
 This is content generation with provenance = 'ai_generated' — server.py seeds it as
 PUBLISHED canonical content only after this validation step.
 """
 import os
 import re
 import json
+import sys
 import asyncio
 from dotenv import load_dotenv
-from emergentintegrations.llm.chat import LlmChat, UserMessage
 
-load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
-KEY = os.environ["EMERGENT_LLM_KEY"]
+_BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+if _BACKEND_DIR not in sys.path:
+    sys.path.insert(0, _BACKEND_DIR)
+load_dotenv(os.path.join(_BACKEND_DIR, ".env"))
+
+from ai.errors import AIError  # noqa: E402
+from ai.tasks.vocabulary import generate_rows  # noqa: E402
+
+SYSTEM = ("You are a lexicographer creating accurate CEFR-aligned English vocabulary data for a "
+          "learning app. Be factually correct; never invent fake words.")
 
 TOPICS = ["academic", "everyday", "business", "science", "emotions", "society"]
 LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"]
@@ -73,26 +82,7 @@ def valid(w):
     return True
 
 
-def parse_json(text):
-    text = text.strip()
-    text = re.sub(r"^```(json)?", "", text).strip()
-    text = re.sub(r"```$", "", text).strip()
-    start = text.find("[")
-    end = text.rfind("]")
-    if start == -1 or end == -1:
-        return []
-    try:
-        return json.loads(text[start:end + 1])
-    except Exception:
-        return []
-
-
 async def gen_batch(level, topic, count, existing):
-    chat = LlmChat(
-        api_key=KEY,
-        session_id=f"wordbank-{level}-{topic}",
-        system_message="You are a lexicographer creating accurate CEFR-aligned English vocabulary data for a learning app. Be factually correct; never invent fake words.",
-    ).with_model("openai", "gpt-5.6-luna")
     avoid = ", ".join(sorted(existing)[:120])
     prompt = (
         f"Generate {count} distinct, real, useful English words at CEFR level {level}, "
@@ -100,11 +90,11 @@ async def gen_batch(level, topic, count, existing):
         f"Do NOT reuse any of these already-used words: {avoid}.\n\n{SCHEMA}"
     )
     try:
-        resp = await chat.send_message(UserMessage(text=prompt))
-    except Exception as e:
-        print(f"  [{level}/{topic}] error: {e}")
+        res = await generate_rows(SYSTEM, prompt, count=count, admin_id="script:generate_words")
+    except AIError as e:
+        print(f"  [{level}/{topic}] error: {e.code}")
         return []
-    items = parse_json(resp if isinstance(resp, str) else str(resp))
+    items = res["rows"]
     out = []
     for w in items:
         if valid(w) and w["headword"] not in existing:

@@ -19,12 +19,26 @@ import json
 import asyncio
 from typing import Any, Dict, List, Optional
 
-_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "state")
-_JOBS_DIR = os.path.join(_DIR, "jobs")
-_CONFIG_PATH = os.path.join(_DIR, "config.json")
-_USAGE_PATH = os.path.join(_DIR, "usage.jsonl")
+_DEFAULT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "state")
+_DIR = _JOBS_DIR = _CONFIG_PATH = _USAGE_PATH = ""
 
-os.makedirs(_JOBS_DIR, exist_ok=True)
+
+def configure(base_dir: Optional[str] = None) -> str:
+    """Point the store at a directory (default: $VOCABIST_AI_STATE_DIR or ai/state).
+
+    The files are mutable runtime data and are not tracked in Git; see
+    state/config.example.json for the shape of config.json.
+    """
+    global _DIR, _JOBS_DIR, _CONFIG_PATH, _USAGE_PATH
+    _DIR = base_dir or os.environ.get("VOCABIST_AI_STATE_DIR") or _DEFAULT_DIR
+    _JOBS_DIR = os.path.join(_DIR, "jobs")
+    _CONFIG_PATH = os.path.join(_DIR, "config.json")
+    _USAGE_PATH = os.path.join(_DIR, "usage.jsonl")
+    os.makedirs(_JOBS_DIR, exist_ok=True)
+    return _DIR
+
+
+configure()
 
 _lock = asyncio.Lock()
 

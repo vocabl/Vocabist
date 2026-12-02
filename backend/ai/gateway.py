@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional
 from . import registry, router, usage, state_store
 from .providers import get_provider
 from .errors import (
-    AIError, NoModelAvailable, MalformedOutput, ConfigurationError,
+    AIError, NoModelAvailable, MalformedOutput, ConfigurationError, AuthError,
     RateLimited, ProviderServerError, ConnectionError_,
 )
 from .schemas import ModelStatus, Task
@@ -134,7 +134,13 @@ class Gateway:
         if not chain:
             raise NoModelAvailable(f"no enabled/capable model for task '{task}'")
 
+        # Providers whose credentials failed in this request (auth/config). Their
+        # other models are skipped, but models of OTHER providers are still tried:
+        # each provider has its own key.
+        blocked: set = set()
         for i, spec in enumerate(chain):
+            if spec.provider in blocked:
+                continue
             # vision guard: only route images to vision-capable models
             use_images = images if (images and "vision" in spec.capabilities) else None
             provider = get_provider(spec.provider)
@@ -176,13 +182,72 @@ class Gateway:
                     "detail": e.detail, "attempt": i,
                 })
                 if not e.fallbackable:
-                    # non-recoverable for the whole chain (auth/bad request/config)
-                    if isinstance(e, ConfigurationError):
-                        continue  # a missing key on one provider shouldn't kill the chain
-                    break
+                    if isinstance(e, (ConfigurationError, AuthError)):
+                        # this provider's key is unusable; other providers may still work
+                        blocked.add(spec.provider)
+                        continue
+                    break  # bad request: another model would fail the same way
                 continue
 
         raise NoModelAvailable(f"all models failed for task '{task}'")
+
+    # ------------------------------------------------------------------ #
+    # SPEECH (text-to-speech)
+    # ------------------------------------------------------------------ #
+    async def run_speech(
+        self, text: str, *, voice: str = "alloy", response_format: str = "mp3",
+        user_id: Optional[str] = None, admin_id: Optional[str] = None,
+    ) -> GatewayResult:
+        """Synthesize speech through the speech_synthesis route.
+
+        GatewayResult.data holds the audio bytes; .text holds the content type.
+        """
+        task = Task.SPEECH_SYNTHESIS
+        cfg = await state_store.load_config()
+        chain = router.resolve_chain(task, cfg)
+        request_id = uuid.uuid4().hex
+        attempts: List[Dict[str, Any]] = []
+        if not chain:
+            raise NoModelAvailable("no enabled speech model")
+        blocked: set = set()
+        for i, spec in enumerate(chain):
+            if spec.provider in blocked:
+                continue
+            provider = get_provider(spec.provider)
+            start = time.monotonic()
+            try:
+                out = await self._with_retry(
+                    lambda: provider.speech(spec, text, voice=voice, response_format=response_format),
+                    retries=CHAT_RETRIES, spec=spec, task=task, attempt=i, request_id=request_id,
+                    user_id=user_id, admin_id=admin_id,
+                )
+                latency = int((time.monotonic() - start) * 1000)
+                await self._update_status(spec, success=True, latency_ms=latency)
+                await usage.record(
+                    task=task, provider=spec.provider, model=spec.key, success=True,
+                    latency_ms=latency, fallback=(i > 0), attempt=i,
+                    user_id=user_id, admin_id=admin_id, request_id=request_id,
+                )
+                return GatewayResult(
+                    ok=True, task=task, text=out.get("content_type", ""), data=out["audio"],
+                    model_key=spec.key, provider=spec.provider, model_id=spec.model_id,
+                    fallback_used=(i > 0), attempts=attempts, request_id=request_id,
+                )
+            except AIError as e:
+                latency = int((time.monotonic() - start) * 1000)
+                await self._update_status(spec, success=False, latency_ms=latency, error=e.message)
+                await usage.record(
+                    task=task, provider=spec.provider, model=spec.key, success=False,
+                    latency_ms=latency, fallback=(i > 0), attempt=i, error_code=e.code,
+                    user_id=user_id, admin_id=admin_id, request_id=request_id,
+                )
+                attempts.append({"model": spec.key, "reason": e.code, "attempt": i})
+                if not e.fallbackable:
+                    if isinstance(e, (ConfigurationError, AuthError)):
+                        blocked.add(spec.provider)
+                        continue
+                    break
+        raise NoModelAvailable("all speech models failed")
 
     async def run_json(self, task: str, messages: List[Dict[str, Any]], **kw) -> GatewayResult:
         return await self.run_chat(task, messages, expect_json=True, **kw)
@@ -275,6 +340,8 @@ class Gateway:
         try:
             if "embedding" in spec.capabilities:
                 await provider.embed(spec, ["ping"], input_type="query")
+            elif "speech" in spec.capabilities:
+                await provider.speech(spec, "ok")
             elif "translation" in spec.capabilities:
                 await provider.chat(spec, [{"role": "user", "content": "Translate to French: hello"}], max_tokens=20)
             else:

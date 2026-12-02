@@ -83,3 +83,51 @@ async def generate(
         "fallback_used": res.fallback_used,
         "attempts": res.attempts,
     }
+
+
+# Rich lexicographic entries (phonetics, roots, mnemonic, ...) cost ~350-420
+# output tokens each; budget generously so a 15-word batch is never truncated.
+RICH_TOKENS_PER_WORD = 420
+RICH_TOKEN_OVERHEAD = 600
+RICH_MAX_TOKENS = 8000
+
+
+def rich_batch_token_budget(count: int) -> int:
+    return min(RICH_MAX_TOKENS, RICH_TOKEN_OVERHEAD + RICH_TOKENS_PER_WORD * max(1, int(count)))
+
+
+async def generate_rows(
+    system: str,
+    prompt: str,
+    *,
+    count: int,
+    prefer_model: Optional[str] = None,
+    admin_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Run a caller-defined vocabulary-generation prompt through the gateway.
+
+    For the offline/admin content scripts (generate_words.py, expand_vocabulary.py)
+    that define their own rich schema and validation. Accepts either a bare JSON
+    array or {"words": [...]}. Returns {rows, model_key, provider, fallback_used,
+    attempts}; callers keep their own validation and ingestion.
+    """
+    res = await gateway.run_json(
+        Task.VOCABULARY_GENERATION,
+        [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+        max_tokens=rich_batch_token_budget(count),
+        prefer_model=prefer_model, admin_id=admin_id,
+    )
+    data = res.data
+    if isinstance(data, dict):
+        rows = data.get("words") if isinstance(data.get("words"), list) else []
+    elif isinstance(data, list):
+        rows = data
+    else:
+        rows = []
+    return {
+        "rows": [r for r in rows if isinstance(r, dict)],
+        "model_key": res.model_key,
+        "provider": res.provider,
+        "fallback_used": res.fallback_used,
+        "attempts": res.attempts,
+    }
