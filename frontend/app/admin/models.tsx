@@ -34,7 +34,7 @@ export default function AdminModels() {
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40 }]}>
-      <AdminHeader title="Providers & Models" subtitle="NVIDIA + Emergent" />
+      <AdminHeader title="Providers & Models" subtitle="NVIDIA hosted inference" />
       {q.isLoading ? <Loading /> : models.map((m) => (
         <Card key={m.key} padded style={{ gap: 8 }} testID={`model-${m.key}`}>
           <View style={rowStyles.head}>

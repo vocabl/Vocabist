@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 
 # Load frontend .env to get EXPO_PUBLIC_BACKEND_URL
 load_dotenv('/app/frontend/.env')
-BASE_URL = os.environ.get('EXPO_PUBLIC_BACKEND_URL', 'https://vocabist-restore.preview.emergentagent.com').rstrip('/')
+BASE_URL = os.environ.get("VOCABIST_API_URL") or os.environ.get("EXPO_PUBLIC_BACKEND_URL") or "http://127.0.0.1:8001".rstrip('/')
 
 @pytest.fixture(scope="module")
 def test_user():

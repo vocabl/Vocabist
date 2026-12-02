@@ -28,7 +28,7 @@ from graph_service import (  # noqa: E402
     relationship_quality_metrics,
 )
 
-BASE_URL = os.environ.get("EXPO_PUBLIC_BACKEND_URL", "https://vocabist-restore.preview.emergentagent.com").rstrip("/")
+BASE_URL = os.environ.get("VOCABIST_API_URL") or os.environ.get("EXPO_PUBLIC_BACKEND_URL") or "http://127.0.0.1:8001".rstrip("/")
 API = f"{BASE_URL}/api"
 
 ID_BY_KEY = {"increase": "increase", "diminish": "diminish", "delivery": "delivery"}

@@ -170,8 +170,10 @@ def translate_system(source: str, target: str) -> str:
 def translate_user(source: str, target: str, text: str) -> str:
     """TRANSLATE_V2: the instruction travels in the user turn (works for Riva and
     for the general chat-model fallbacks)."""
+    src = (source or "").strip()
+    frm = "" if src.lower() in ("", "auto", "detect", "unknown") else f" from {language_name(src)}"
     return (
-        f"Translate the following text from {language_name(source)} to {language_name(target)}. "
+        f"Translate the following text{frm} to {language_name(target)}. "
         f"Output only the translation, with no quotes, notes or explanation.\n\n{text}"
     )
 

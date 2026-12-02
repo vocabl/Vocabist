@@ -137,10 +137,15 @@ _MODELS: Dict[str, ModelSpec] = {
         "riva-translate", "nvidia", "nvidia/riva-translate-4b-instruct-v2",
         "Riva Translate 4B Instruct v2",
         [Capability.TRANSLATION], Modality.TRANSLATION,
-        notes="Dedicated translation capability.",
-        # Warm calls take 0.7-1.5 s; one cold start took 96 s (2026-12-02). Fail
-        # over to the chat-model translators instead of hanging the request.
-        timeout_s=30.0,
+        notes="Dedicated translation capability. Instructions must be in the user turn: "
+              "with the documented system-prompt form it answered in Norwegian/Danish "
+              "for every target (verified 2026-12-02).",
+        # Hosted latency is bursty, independent of request parameters (2026-12-02:
+        # 24 direct calls at 0.5-3.0 s, one 16.5 s outlier; one cold start of 96 s;
+        # a ~1 min window where every call exceeded 8 s). Healthy calls finish well
+        # under 5 s, so fail over to Super VL (~0.9 s) after 5 s instead of holding
+        # the learner's request.
+        timeout_s=5.0,
     ),
     "nemotron-super": ModelSpec(
         "nemotron-super", "nvidia", "nvidia/nemotron-3-super-120b-a12b",
@@ -171,23 +176,18 @@ _MODELS: Dict[str, ModelSpec] = {
         notes="RETIRED by NVIDIA (HTTP 410). Replaced by nemotron-super-vl.",
         retired="HTTP 410, end of life 2026-11-24",
     ),
-    # Existing pronunciation TTS (OpenAI tts-1 via the Emergent proxy). No TTS model
-    # is offered by the configured NVIDIA endpoint, so there is no compatible
-    # second provider; word audio already prefers Free Dictionary recordings.
-    "emergent-tts": ModelSpec(
-        "emergent-tts", "emergent", "tts-1", "OpenAI TTS-1 (Emergent)",
+    # NVIDIA-hosted Magpie TTS Multilingual (NVCF gRPC, grpc.nvcf.nvidia.com:443,
+    # same NVIDIA_API_KEY). Verified 2026-12-02: real 22.05 kHz PCM speech for single
+    # words (~1 s audio, 0.3-2.4 s latency) and sentences. The model_id is the NVCF
+    # function id; the provider wraps PCM in WAV, which iOS and Android both play.
+    "magpie-tts": ModelSpec(
+        "magpie-tts", "nvidia", "877104f7-e885-42b9-8de8-f6e4c6303969",
+        "Magpie TTS Multilingual",
         [Capability.SPEECH], Modality.AUDIO,
-        notes="Pronunciation audio fallback. Free-tier Emergent keys work only inside "
-              "the Emergent platform (HTTP 403 elsewhere).",
-        timeout_s=30.0,
-    ),
-    # Existing Emergent Universal LLM / GPT-5.6 Luna — kept as fallback + coach.
-    "emergent-luna": ModelSpec(
-        "emergent-luna", "emergent", "gpt-5.6-luna", "Emergent Universal (GPT-5.6 Luna)",
-        [Capability.CHAT, Capability.REASONING, Capability.VISION,
-         Capability.STRUCTURED_OUTPUT],
-        Modality.MULTIMODAL,
-        notes="Existing provider. Fallback + student AI Coach.",
+        notes="Pronunciation + example-sentence audio. Voices Magpie-Multilingual.EN-US.*.",
+        request_params={"voice": "Magpie-Multilingual.EN-US.Sofia", "language_code": "en-US",
+                        "sample_rate_hz": 22050},
+        timeout_s=20.0,
     ),
 }
 
@@ -239,8 +239,6 @@ def get_model(key: str) -> Optional[ModelSpec]:
 def provider_has_key(provider: str) -> bool:
     if provider == "nvidia":
         return bool(os.environ.get("NVIDIA_API_KEY"))
-    if provider == "emergent":
-        return bool(os.environ.get("EMERGENT_LLM_KEY"))
     return False
 
 

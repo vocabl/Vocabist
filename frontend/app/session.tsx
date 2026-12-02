@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { View, Pressable, ScrollView, TextInput, Platform, Keyboard } from 'react-native';
+import { View, Pressable, ScrollView, TextInput, Platform, Keyboard, type ViewStyle } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -336,7 +336,7 @@ export default function Session() {
                 {q.options.map((opt) => {
                   const isSel = selected === opt;
                   const isAns = opt.toLowerCase() === q.answer.toLowerCase();
-                  let optStyle = styles.opt;
+                  let optStyle: ViewStyle = styles.opt;
                   if (phase === 'feedback') {
                     if (isAns) optStyle = { ...styles.opt, ...styles.optCorrect };
                     else if (isSel) optStyle = { ...styles.opt, ...styles.optWrong };

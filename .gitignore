@@ -17,3 +17,12 @@ backend/ai/state/*.tmp
 # Python caches
 __pycache__/
 *.py[cod]
+
+# Mobile build outputs and signing material
+dist/
+*.apk
+*.aab
+*.ipa
+*.jks
+*.keystore
+node_modules/

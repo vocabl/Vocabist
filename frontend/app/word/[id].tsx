@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable, ActivityIndicator } from 'react-native';
+import { View, Pressable, ActivityIndicator } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,8 +12,17 @@ import { Icon } from '@/src/components/Icon';
 import { CefrBadge } from '@/src/components/CefrBadge';
 import { Skeleton } from '@/src/components/Skeleton';
 import { useToast } from '@/src/components/Toast';
-import { api, ApiError, API } from '@/src/api/client';
-import { playAudioUrl } from '@/src/utils/audio';
+import { api, ApiError } from '@/src/api/client';
+import { playWordPronunciation, playExampleSentence, type WordAudio, type PlaySource } from '@/src/utils/audio';
+import { TranslatePanel } from '@/src/components/TranslatePanel';
+import { UseItPanel } from '@/src/components/UseItPanel';
+
+const SOURCE_LABEL: Record<PlaySource, string> = {
+  dictionary: 'Recorded pronunciation',
+  generated: 'Generated voice',
+  device: 'Your device voice',
+  none: '',
+};
 
 type WordRef = { id: string | null; headword: string; cefr?: string; simple_definition?: string };
 type Detail = {
@@ -45,28 +55,35 @@ export default function WordDetail() {
     }, [id, qc]),
   );
 
-  const [audio, setAudio] = useState<{ us_url?: string | null; uk_url?: string | null; tts_url?: string | null } | null>(null);
+  const [audio, setAudio] = useState<WordAudio | null>(null);
   const [audioLoading, setAudioLoading] = useState(false);
+  const [audioSource, setAudioSource] = useState<PlaySource | null>(null);
+  const [exampleLoading, setExampleLoading] = useState(false);
   const [coach, setCoach] = useState<{ explanation: string; example: string; mnemonic: string } | null>(null);
   const [coachLoading, setCoachLoading] = useState(false);
 
   const playPron = async (variant?: 'us' | 'uk') => {
-    let a = audio;
-    if (!a) {
-      setAudioLoading(true);
-      try {
-        a = await api<typeof audio>(`/words/${id}/audio`);
-        setAudio(a);
-      } catch {
-        toast.show('Audio unavailable', 'error');
-        setAudioLoading(false);
-        return;
-      }
+    if (!w) return;
+    setAudioLoading(!audio);
+    try {
+      const res = await playWordPronunciation(String(id), w.headword, variant, audio);
+      if (res.audio) setAudio(res.audio);
+      setAudioSource(res.source);
+      if (res.source === 'none') toast.show('Audio unavailable', 'error');
+    } finally {
       setAudioLoading(false);
     }
-    const url = variant === 'uk' ? a?.uk_url : variant === 'us' ? a?.us_url : (a?.us_url || a?.uk_url || a?.tts_url);
-    if (url) await playAudioUrl(url.startsWith('http') ? url : `${API}${url}`);
-    else toast.show('Audio unavailable', 'error');
+  };
+
+  const playExample = async () => {
+    if (!w?.example) return;
+    setExampleLoading(true);
+    try {
+      const src = await playExampleSentence(String(id), w.example);
+      if (src === 'none') toast.show('Audio unavailable', 'error');
+    } finally {
+      setExampleLoading(false);
+    }
   };
 
   const runCoach = async () => {
@@ -96,25 +113,6 @@ export default function WordDetail() {
       qc.invalidateQueries({ queryKey: ['words'] });
     } catch { toast.show('Could not update', 'error'); }
   };
-
-  const WordChips = ({ items, kind }: { items: WordRef[]; kind: string }) => (
-    <View style={styles.chipWrap}>
-      {items.map((it, i) => (
-        <Pressable
-          key={`${it.headword}-${i}`}
-          onPress={() => it.id ? router.push(`/word/${it.id}`) : router.push(`/(tabs)/discover?q=${encodeURIComponent(it.headword)}`)}
-          style={styles.wordChip}
-          testID={`related-chip-${it.headword}`}
-          accessibilityRole="button"
-          accessibilityLabel={`Open ${kind} ${it.headword}`}
-          accessibilityHint={it.id ? 'Opens the word detail page' : 'Searches for this word in Discover'}
-        >
-          <AppText size={14} weight="medium" color={colors.onBrandTertiary}>{it.headword}</AppText>
-          <Icon name={it.id ? 'arrow-top-right' : 'magnify'} size={13} color={colors.brandSecondary} />
-        </Pressable>
-      ))}
-    </View>
-  );
 
   return (
     <View style={styles.container}>
@@ -149,7 +147,12 @@ export default function WordDetail() {
           <Button label="Retry" variant="secondary" size="md" onPress={() => q.refetch()} />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 110 }]} showsVerticalScrollIndicator={false}>
+        <KeyboardAwareScrollView
+          bottomOffset={96}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 110 }]}
+          showsVerticalScrollIndicator={false}
+        >
           <Animated.View entering={FadeInDown.duration(240)}>
             <View style={styles.headRow}>
               <AppText weight="semibold" size={40} style={{ flexShrink: 1 }}>{w.headword}</AppText>
@@ -193,6 +196,11 @@ export default function WordDetail() {
                 </Pressable>
               ) : null}
             </View>
+            {audioSource && audioSource !== 'none' ? (
+              <AppText size={12} color={colors.muted} style={{ marginTop: 6 }} testID="pron-source">
+                {SOURCE_LABEL[audioSource]}
+              </AppText>
+            ) : null}
             {d?.progress ? (
               <View style={styles.masteryWrap}>
                 <View style={styles.statusPill}>
@@ -235,9 +243,27 @@ export default function WordDetail() {
               <View style={styles.quote}>
                 <Icon name="format-quote-open" size={20} color={colors.brandSecondary} />
                 <AppText size={16} style={{ flex: 1, fontStyle: 'italic', lineHeight: 24 }}>{w.example}</AppText>
+                <Pressable
+                  testID="example-listen"
+                  onPress={playExample}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Listen to the example sentence"
+                  accessibilityState={{ busy: exampleLoading }}
+                >
+                  {exampleLoading ? <ActivityIndicator size="small" color={colors.brand} /> : <Icon name="volume-high" size={20} color={colors.brand} />}
+                </Pressable>
               </View>
             </Section>
           ) : null}
+
+          <Section title="In your language">
+            <TranslatePanel definition={w.simple_definition} example={w.example} />
+          </Section>
+
+          <Section title="Use it">
+            <UseItPanel wordId={String(id)} headword={w.headword} />
+          </Section>
 
           <Section title="AI Coach">
             {coach ? (
@@ -327,7 +353,7 @@ export default function WordDetail() {
               </View>
             </Section>
           ) : null}
-        </ScrollView>
+        </KeyboardAwareScrollView>
       )}
 
       {/* sticky CTA — 5-state adaptive, driven by real backend status */}
@@ -390,6 +416,30 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     <View style={styles.section}>
       <AppText size={13} weight="medium" color={colors.muted} style={styles.sectionTitle}>{title.toUpperCase()}</AppText>
       {children}
+    </View>
+  );
+}
+
+function WordChips({ items, kind }: { items: WordRef[]; kind: string }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const router = useRouter();
+  return (
+    <View style={styles.chipWrap}>
+      {items.map((it, i) => (
+        <Pressable
+          key={`${it.headword}-${i}`}
+          onPress={() => it.id ? router.push(`/word/${it.id}`) : router.push(`/(tabs)/discover?q=${encodeURIComponent(it.headword)}`)}
+          style={styles.wordChip}
+          testID={`related-chip-${it.headword}`}
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${kind} ${it.headword}`}
+          accessibilityHint={it.id ? 'Opens the word detail page' : 'Searches for this word in Discover'}
+        >
+          <AppText size={14} weight="medium" color={colors.onBrandTertiary}>{it.headword}</AppText>
+          <Icon name={it.id ? 'arrow-top-right' : 'magnify'} size={13} color={colors.brandSecondary} />
+        </Pressable>
+      ))}
     </View>
   );
 }

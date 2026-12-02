@@ -1,7 +1,7 @@
 """Vocabist iteration 2 - tests for new features:
 - Entitlements
 - Subscription activate/cancel
-- AI Coach (gpt-5.6-luna via emergent)
+- AI Coach (gateway AI_COACH task, NVIDIA models)
 - Pronounce It audio (Dictionary API + TTS fallback + /api/tts/{key}.mp3)
 - Word bank scale (~230 words, exam filter, GRE locked for free)
 - Quick regression: mission cap, practice flows, words list still work

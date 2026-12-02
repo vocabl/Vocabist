@@ -17,13 +17,14 @@ import json
 import time
 import uuid
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from collections import OrderedDict
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import registry, router, usage, state_store
 from .providers import get_provider
 from .errors import (
     AIError, NoModelAvailable, MalformedOutput, ConfigurationError, AuthError,
-    RateLimited, ProviderServerError, ConnectionError_,
+    RateLimited, ProviderServerError, ConnectionError_, BadRequest as BadRequestError,
 )
 from .schemas import ModelStatus, Task
 
@@ -77,6 +78,32 @@ EMBED_RETRIES = 2
 RETRY_BACKOFF_S = 0.8
 
 
+# In-process translation cache (per instance, bounded, TTL). Avoids repeat
+# inference for the same word/sentence; no database table is needed.
+TRANSLATION_CACHE_MAX = 4000
+TRANSLATION_CACHE_TTL_S = 7 * 24 * 3600
+_translation_cache: "OrderedDict[Tuple[str, str, str], Tuple[float, Dict[str, Any]]]" = OrderedDict()
+
+
+def _translation_cache_get(key: Tuple[str, str, str]) -> Optional[Dict[str, Any]]:
+    item = _translation_cache.get(key)
+    if not item:
+        return None
+    ts, value = item
+    if time.monotonic() - ts > TRANSLATION_CACHE_TTL_S:
+        _translation_cache.pop(key, None)
+        return None
+    _translation_cache.move_to_end(key)
+    return value
+
+
+def _translation_cache_put(key: Tuple[str, str, str], value: Dict[str, Any]) -> None:
+    _translation_cache[key] = (time.monotonic(), value)
+    _translation_cache.move_to_end(key)
+    while len(_translation_cache) > TRANSLATION_CACHE_MAX:
+        _translation_cache.popitem(last=False)
+
+
 class Gateway:
     async def _with_retry(self, call, *, retries: int, spec, task: str, attempt: int,
                           request_id: str, user_id=None, admin_id=None, job_id=None):
@@ -125,7 +152,10 @@ class Gateway:
         user_id: Optional[str] = None,
         admin_id: Optional[str] = None,
         job_id: Optional[str] = None,
+        validate_text: Optional[Callable[[str], None]] = None,
     ) -> GatewayResult:
+        """validate_text(text) may raise MalformedOutput to reject one model's answer
+        (e.g. a translation in the wrong language); the chain then moves on."""
         cfg = await state_store.load_config()
         chain = router.resolve_chain(task, cfg, prefer_model)
         request_id = uuid.uuid4().hex
@@ -157,6 +187,8 @@ class Gateway:
                 data = None
                 if expect_json:
                     data = extract_json(out["text"])  # may raise MalformedOutput → fallback
+                if validate_text is not None:
+                    validate_text(out["text"])        # may raise MalformedOutput → fallback
                 latency = int((time.monotonic() - start) * 1000)
                 await self._update_status(spec, success=True, latency_ms=latency)
                 await usage.record(
@@ -195,7 +227,8 @@ class Gateway:
     # SPEECH (text-to-speech)
     # ------------------------------------------------------------------ #
     async def run_speech(
-        self, text: str, *, voice: str = "alloy", response_format: str = "mp3",
+        self, text: str, *, voice: Optional[str] = None, response_format: str = "wav",
+        language_code: Optional[str] = None,
         user_id: Optional[str] = None, admin_id: Optional[str] = None,
     ) -> GatewayResult:
         """Synthesize speech through the speech_synthesis route.
@@ -217,7 +250,8 @@ class Gateway:
             start = time.monotonic()
             try:
                 out = await self._with_retry(
-                    lambda: provider.speech(spec, text, voice=voice, response_format=response_format),
+                    lambda: provider.speech(spec, text, voice=voice, response_format=response_format,
+                                            language_code=language_code),
                     retries=CHAT_RETRIES, spec=spec, task=task, attempt=i, request_id=request_id,
                     user_id=user_id, admin_id=admin_id,
                 )
@@ -313,19 +347,68 @@ class Gateway:
     # TRANSLATION
     # ------------------------------------------------------------------ #
     async def run_translation(
-        self, text: str, *, source_language: str, target_language: str,
+        self, text: str, *, source_language: str = "auto", target_language: str,
         prefer_model: Optional[str] = None, user_id: Optional[str] = None,
         admin_id: Optional[str] = None,
     ) -> GatewayResult:
-        from . import prompts
+        """Translate with source detection, output-language verification and caching.
+
+        GatewayResult.data = {source_language, detected_source_language,
+        target_language, cached}. A model whose answer is not in the target language
+        (or is the untranslated input) counts as a failed attempt.
+        """
+        from . import prompts, language
+        text = (text or "").strip()
+        if not text:
+            raise BadRequestError("text is empty")
+        tgt = language.normalize_code(target_language)
+        if not tgt:
+            raise BadRequestError("target_language is required")
+        if not language.is_supported(tgt):
+            raise BadRequestError(f"unsupported target_language '{target_language}'")
+        src = language.normalize_code(source_language)
+        if src and not language.is_supported(src):
+            raise BadRequestError(f"unsupported source_language '{source_language}'")
+        detected = language.detect(text)
+        effective_src = src or detected
+        meta = {"source_language": effective_src, "detected_source_language": detected,
+                "target_language": tgt, "cached": False}
+        if effective_src and effective_src == tgt:
+            return GatewayResult(ok=True, task=Task.TRANSLATION, text=text, data=meta,
+                                 model_key=None, provider=None)
+
+        cache_key = (" ".join(text.split()).lower(), effective_src or "auto", tgt)
+        if prefer_model is None:
+            hit = _translation_cache_get(cache_key)
+            if hit is not None:
+                return GatewayResult(ok=True, task=Task.TRANSLATION, text=hit["text"],
+                                     data={**meta, "cached": True}, model_key=hit["model_key"],
+                                     provider=hit["provider"], model_id=hit["model_id"])
+
+        def check(out: str) -> None:
+            cleaned = (out or "").strip()
+            if not cleaned:
+                raise MalformedOutput("empty translation")
+            if not language.output_matches(cleaned, tgt):
+                raise MalformedOutput(f"translation is not in {tgt}", detail=cleaned[:80])
+            if (" ".join(cleaned.split()).lower() == cache_key[0] and len(text.split()) > 2
+                    and effective_src and effective_src != tgt):
+                raise MalformedOutput("model returned the untranslated input")
+
         # Instruction in the USER turn: Riva ignores system-message instructions.
         messages = [
-            {"role": "user", "content": prompts.translate_user(source_language, target_language, text)},
+            {"role": "user", "content": prompts.translate_user(effective_src or "auto", tgt, text)},
         ]
         res = await self.run_chat(
-            Task.TRANSLATION, messages, expect_json=False, max_tokens=800,
+            Task.TRANSLATION, messages, expect_json=False,
+            max_tokens=min(1200, 64 + 4 * len(text)), temperature=0.0,
             prefer_model=prefer_model, user_id=user_id, admin_id=admin_id,
+            validate_text=check,
         )
+        res.text = (res.text or "").strip()
+        res.data = meta
+        _translation_cache_put(cache_key, {"text": res.text, "model_key": res.model_key,
+                                           "provider": res.provider, "model_id": res.model_id})
         return res
 
     # ------------------------------------------------------------------ #

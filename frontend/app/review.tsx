@@ -94,12 +94,13 @@ export default function Review() {
     [items],
   );
 
-  const chips: { key: Filter; label: string; count: number }[] = [
+  const allChips: { key: Filter; label: string; count: number }[] = [
     { key: 'all', label: 'All', count: totalDue },
     { key: 'recall', label: 'Needs recall', count: groups.recall.length },
     { key: 'reinforce', label: 'Keep fresh', count: groups.reinforce.length },
     { key: 'near', label: 'Near mastered', count: groups.near.length },
-  ].filter((c) => c.key === 'all' || c.count > 0);
+  ];
+  const chips = allChips.filter((c) => c.key === 'all' || c.count > 0);
 
   const refreshing = slippingQ.isRefetching || progressQ.isRefetching;
   const onRefresh = () => {

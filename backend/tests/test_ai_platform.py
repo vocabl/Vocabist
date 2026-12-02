@@ -22,13 +22,14 @@ from ai.errors import (
 )
 
 
-def test_all_seven_nvidia_models_plus_emergent_registered():
+def test_registry_is_nvidia_only():
     keys = {m.key for m in registry.all_models()}
     expected = {
         "nemotron-lightning", "kimi-k3", "gpt-oss-20b", "nemotron-embed",
-        "riva-translate", "nemotron-super", "muse-glimmer", "emergent-luna",
+        "riva-translate", "nemotron-super", "muse-glimmer", "magpie-tts",
     }
     assert expected.issubset(keys)
+    assert not any(k.startswith("emergent") for k in keys)
     # canonical NVIDIA model IDs
     assert registry.get_model("nemotron-lightning").model_id == "nvidia/nemotron-3.5-lightning-30b-a3b"
     assert registry.get_model("kimi-k3").model_id == "moonshotai/kimi-k3"
@@ -64,9 +65,8 @@ def test_resolve_chain_drops_incapable_and_respects_order():
     cfg = {"models": {}, "routing": {}}
     chain = router.resolve_chain(Task.VOCABULARY_GENERATION, cfg)
     keys = [s.key for s in chain]
-    # nemotron-lightning should be primary, emergent fallback last
-    assert keys[0] == "nemotron-lightning"
-    assert "emergent-luna" in keys
+    # nemotron-lightning primary, verified NVIDIA fallbacks behind it
+    assert keys == ["nemotron-lightning", "nemotron-super-vl", "nemotron-bolt"]
     # embedding model must never appear in a chat task
     assert "nemotron-embed" not in keys
 

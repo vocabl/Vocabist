@@ -30,7 +30,6 @@ export type Dashboard = {
   providers: ModelInfo[];
   jobs: { total: number; running: number; completed: number; partial: number; failed: number };
   nvidia_configured: boolean;
-  emergent_configured: boolean;
 };
 
 export type UsageAgg = {

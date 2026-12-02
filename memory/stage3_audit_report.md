@@ -724,7 +724,7 @@ After comparing every MongoDB operation against the `000_consolidated_migration.
 | `user_id` format | `"user_" + secrets.token_hex(6)` TEXT | Same — unchanged |
 | Session token | `secrets.token_urlsafe(32)` in `user_sessions` | Same — stored in `public.user_sessions` |
 | Session check | `db.user_sessions.find_one(session_token)` | `sb.table("user_sessions").select(...).eq("session_token", token).maybe_single()` |
-| Google OAuth | Emergent session service → custom user creation | Same — unchanged |
+| Google OAuth | Third-party session service → custom user creation | Replaced in 2.0 by native Google ID-token sign-in |
 | Supabase Auth (auth.users) | NOT USED | NOT USED |
 | RLS | Disabled (migration created schema only) | Remains disabled |
 

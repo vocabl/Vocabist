@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,28 +6,13 @@ import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
 import { Icon } from '@/src/components/Icon';
-import { useAuth } from '@/src/auth/AuthContext';
-import { useToast } from '@/src/components/Toast';
+import { GoogleSignInButton } from '@/src/auth/GoogleSignInButton';
 
 export default function Welcome() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { signInGoogle } = useAuth();
-  const toast = useToast();
-  const [googleLoading, setGoogleLoading] = useState(false);
-
-  const onGoogle = async () => {
-    setGoogleLoading(true);
-    try {
-      await signInGoogle();
-    } catch {
-      toast.show('Google sign-in failed. Try again.', 'error');
-    } finally {
-      setGoogleLoading(false);
-    }
-  };
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
@@ -54,7 +39,7 @@ export default function Welcome() {
 
       <View style={styles.actions}>
         <Button testID="get-started-button" label="Get started" onPress={() => router.push('/(auth)/register')} />
-        <Button testID="google-signin-button" label="Continue with Google" variant="ghost" icon="google" loading={googleLoading} onPress={onGoogle} />
+        <GoogleSignInButton />
         <Pressable testID="go-to-login-button" onPress={() => router.push('/(auth)/login')} style={styles.loginLink}>
           <AppText size={15} color={colors.muted}>Already have an account? </AppText>
           <AppText size={15} weight="medium" color={colors.brand}>Log in</AppText>

@@ -1,0 +1,19 @@
+# Never ship secrets, local state, tests or caches in the image.
+.env
+.env.*
+*.env
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+tests/
+migrations/
+tools/
+ai/state/config.json
+ai/state/usage.jsonl
+ai/state/jobs/
+*.log
+expansion_results.json
+expansion_continuation.json
+Dockerfile
+.dockerignore
+.gcloudignore

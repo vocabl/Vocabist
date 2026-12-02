@@ -63,7 +63,6 @@ def state_dir(tmp_path):
 def client(state_dir, monkeypatch):
     monkeypatch.setenv("ADMIN_EMAILS", "admin@example.com, other@example.com")
     monkeypatch.setenv("NVIDIA_API_KEY", "test-key-not-real")
-    monkeypatch.delenv("EMERGENT_LLM_KEY", raising=False)
     app = FastAPI()
     app.include_router(admin_routes.build_admin_router(FakeRepo(), fake_get_current_user))
     with TestClient(app) as c:
@@ -120,7 +119,7 @@ def test_dashboard_for_admin(client):
     assert r.status_code == 200
     d = r.json()
     assert d["vocabulary"]["published"] == 2 and d["vocabulary"]["review"] == 1
-    assert d["nvidia_configured"] is True and d["emergent_configured"] is False
+    assert d["nvidia_configured"] is True and "emergent_configured" not in d
     assert d["jobs"]["total"] == 0
 
 
@@ -136,9 +135,9 @@ def test_model_listing_reports_retirement(client):
         assert m["status_reason"].startswith("retired by provider")
     live = models["nemotron-bolt"]
     assert not live["retired"] and live["enabled"] is True
-    # provider without a key is reported unavailable, not faked
-    assert models["emergent-luna"]["status"] == ModelStatus.UNAVAILABLE
-    assert "not configured" in models["emergent-luna"]["status_reason"]
+    # never-called live models report UNKNOWN, not a faked AVAILABLE
+    assert models["magpie-tts"]["status"] == ModelStatus.UNKNOWN
+    assert not any(k.startswith("emergent") for k in models)
     # secrets never appear in the listing
     assert "test-key-not-real" not in json.dumps(models)
 
@@ -162,9 +161,9 @@ def test_providers_group_models(client):
     r = client.get("/api/admin/ai/providers", headers=H("admin-token"))
     assert r.status_code == 200
     groups = {p["provider"]: p for p in r.json()["providers"]}
-    assert groups["nvidia"]["configured"] is True and groups["emergent"]["configured"] is False
-    keys = {m["key"] for m in groups["emergent"]["models"]}
-    assert {"emergent-luna", "emergent-tts"} <= keys
+    assert list(groups) == ["nvidia"] and groups["nvidia"]["configured"] is True
+    keys = {m["key"] for m in groups["nvidia"]["models"]}
+    assert {"magpie-tts", "riva-translate", "nemotron-embed-v2"} <= keys
 
 
 # --------------------------------------------------------------------------- #
@@ -244,8 +243,8 @@ def test_usage_is_aggregated(client):
     async def seed():
         await usage.record(task=Task.CLASSIFICATION, provider="nvidia", model="nemotron-bolt",
                            success=True, latency_ms=100, usage={"total_tokens": 42})
-        await usage.record(task=Task.AI_COACH, provider="emergent", model="emergent-luna",
-                           success=False, latency_ms=20, error_code="auth_error")
+        await usage.record(task=Task.TRANSLATION, provider="nvidia", model="riva-translate",
+                           success=False, latency_ms=20, error_code="timeout")
         await usage.record(task=Task.AI_COACH, provider="nvidia", model="nemotron-super-vl",
                            success=True, latency_ms=300, fallback=True, attempt=1)
     asyncio.run(seed())
@@ -253,8 +252,8 @@ def test_usage_is_aggregated(client):
     agg = client.get("/api/admin/ai/usage", headers=H("admin-token")).json()
     assert agg["requests_total"] == 3 and agg["requests_today"] == 3
     assert agg["success"] == 2 and agg["failure"] == 1 and agg["fallback_events"] == 1
-    assert agg["by_provider"] == {"nvidia": 2, "emergent": 1}
-    assert agg["by_task"][Task.AI_COACH] == 2
+    assert agg["by_provider"] == {"nvidia": 3}
+    assert agg["by_task"][Task.AI_COACH] == 1 and agg["by_task"][Task.TRANSLATION] == 1
     assert agg["avg_latency_ms"] == 140 and agg["total_tokens"] == 42
     # usage records land in the isolated state dir, never the repo copy
     assert os.path.exists(os.path.join(state_store._DIR, "usage.jsonl"))

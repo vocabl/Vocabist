@@ -1,33 +1,47 @@
 # Vocabist
 
-A mobile-first English vocabulary learning platform (Expo + FastAPI + MongoDB).
+A global English vocabulary learning app for iOS and Android.
 
 Core learning loop: **Discover → Understand → Recall → Use → Review → Master**.
 
 ## Stack
-- **Mobile:** Expo (React Native) + TypeScript, expo-router, @tanstack/react-query
-- **Backend:** FastAPI + MongoDB (Motor)
-- **Auth:** Email/password (bcrypt) + Emergent-managed Google OAuth (Bearer session tokens)
+- **Mobile:** Expo SDK 57 (React Native 0.86, new architecture) + TypeScript, expo-router,
+  @tanstack/react-query. Builds via EAS (`frontend/eas.json`).
+- **Backend:** FastAPI (`backend/server.py`), deployed to Google Cloud Run (asia-south1).
+- **Database:** Supabase PostgreSQL + pgvector (`DB_BACKEND=supabase`).
+- **AI:** NVIDIA-hosted models behind one AI Gateway (`backend/ai/`): Nemotron 3.5 chat
+  and vision, Nemotron Embed v2 (2048-d), Riva Translate, Magpie TTS.
+  See `backend/ai/MODEL_INVENTORY.md`.
+- **Auth:** email/password (bcrypt) and optional native Google sign-in (ID token
+  verified by the API), with opaque Bearer session tokens.
 
-## Environment variables
-### frontend/.env
-- `EXPO_PUBLIC_BACKEND_URL` — backend base URL (API routes are under `/api`)
+## Environment
+### Mobile (EAS environment variables; all public)
+- `EXPO_PUBLIC_BACKEND_URL`: API base URL (routes are under `/api`)
+- optional `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`,
+  `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`
 
-### backend/.env
-- `MONGO_URL` — MongoDB connection string
-- `DB_NAME` — database name
-- `CORS_ORIGINS` — allowed origins (`*` for mobile)
-- `JWT_SECRET` — server secret
-- `EMERGENT_LLM_KEY` — universal AI key (used for Phase 5 AI features)
+### Backend (`backend/.env` locally, Secret Manager in production; never commit)
+- `DB_BACKEND=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
+- `NVIDIA_API_KEY`
+- optional: `GOOGLE_OAUTH_CLIENT_IDS`, `ADMIN_EMAILS`, `CORS_ORIGINS`, `PUBLIC_API_URL`,
+  `TTS_VOICE`, `REQUEST_TIMEOUT_S`, `LONG_REQUEST_TIMEOUT_S`, `VOCABIST_AI_STATE_DIR`
 
 ## Key API routes (all under `/api`)
-- Auth: `POST /auth/register`, `POST /auth/login`, `POST /auth/session`, `GET /auth/me`, `POST /auth/logout`
-- Profile: `GET /profile`, `POST /onboarding`, `POST /profile/exam-goal`
-- Vocabulary: `GET /words`, `GET /words/{id}`, `POST|DELETE /words/{id}/save`, `GET /saved`, `GET /topics`
-- Exams: `GET /exams`, `GET /exams/{slug}`
-- Learning: `GET /mission`, `POST /practice/start`, `POST /practice/answer`, `POST /practice/complete`
-- Progress: `GET /progress`, `POST /analytics`
+- Auth: `POST /auth/register`, `POST /auth/login`, `POST /auth/google`, `GET /auth/providers`, `GET /auth/me`, `POST /auth/logout`
+- Vocabulary: `GET /words`, `GET /words/{id}`, `GET /words/{id}/audio`, `GET /words/{id}/example-audio`, `POST|DELETE /words/{id}/save`
+- Learning: `GET /mission`, `POST /practice/start|answer|complete`, `GET /review/slipping`, `POST /words/{id}/sentence-feedback`
+- AI: `POST /words/{id}/ai-coach`, `POST /translate`, `POST /visual-capture/extract`, `GET /search/hybrid`
+- Progress: `GET /progress`. Health: `GET /healthz`, `GET /readyz` (outside `/api`)
 
-## Run
-Services are managed by supervisor (`expo`, `backend`, `mongodb`). The backend seeds
-words/topics/exams on first startup.
+## Docs
+- `docs/DEPLOYMENT.md`: Cloud Run deployment and the remaining billing requirement
+- `docs/MOBILE_RELEASE.md`: EAS build profiles, APK/AAB/TestFlight, permissions
+- `docs/STORE_AND_PRIVACY.md`: store listing drafts, privacy disclosures, security review
+
+## Develop
+```
+cd backend  && pip install -r requirements-dev.txt && uvicorn server:app --port 8001
+cd frontend && npm install && npx expo start      # use a development build on a phone
+cd backend  && python -m pytest tests/test_ai_platform.py tests/test_ai_reliability.py tests/test_gateway_nvidia.py tests/test_admin_ai_platform_integration.py tests/test_visual_capture_offline.py tests/test_embedding_calibration_v2.py tests/test_embedding_v2_integration.py
+```

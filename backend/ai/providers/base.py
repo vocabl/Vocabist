@@ -1,4 +1,4 @@
-"""Provider interface. Concrete providers: NvidiaProvider, EmergentProvider."""
+"""Provider interface. Concrete provider: NvidiaProvider."""
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
@@ -29,7 +29,8 @@ class BaseProvider:
         raise NotImplementedError
 
     async def speech(
-        self, spec: ModelSpec, text: str, *, voice: str = "alloy", response_format: str = "mp3",
+        self, spec: ModelSpec, text: str, *, voice: Optional[str] = None,
+        response_format: str = "wav", language_code: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Return {audio: bytes, content_type: str}. Raise ai.errors.AIError on failure."""
         from ..errors import ModelUnavailable

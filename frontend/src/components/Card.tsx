@@ -1,10 +1,10 @@
 import React from 'react';
-import { View, ViewStyle, Pressable } from 'react-native';
+import { View, ViewStyle, Pressable, StyleProp } from 'react-native';
 import { makeStyles } from '@/src/theme';
 
 type Props = {
   children: React.ReactNode;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
   onPress?: () => void;
   testID?: string;
   padded?: boolean;

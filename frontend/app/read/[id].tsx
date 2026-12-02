@@ -10,8 +10,8 @@ import { Icon } from '@/src/components/Icon';
 import { CefrBadge } from '@/src/components/CefrBadge';
 import { Skeleton } from '@/src/components/Skeleton';
 import { useToast } from '@/src/components/Toast';
-import { api, API } from '@/src/api/client';
-import { playAudioUrl } from '@/src/utils/audio';
+import { api } from '@/src/api/client';
+import { playWordPronunciation, speakOnDevice } from '@/src/utils/audio';
 
 type Article = { id: string; title: string; level: string; minutes: number; body: string };
 type Lookup = { in_bank: boolean; found?: boolean; id?: string; headword: string; phonetic?: string; simple_definition?: string | null; example?: string; cefr?: string; saved?: boolean };
@@ -54,10 +54,11 @@ export default function Reader() {
     try {
       let wid = lookup.id;
       if (!wid) wid = (await api<{ id: string }>('/words/import', { method: 'POST', body: { headword: lookup.headword } })).id;
-      const audio = await api<{ us_url?: string; uk_url?: string; tts_url?: string }>(`/words/${wid}/audio`);
-      const url = audio.us_url || audio.uk_url || audio.tts_url;
-      if (url) await playAudioUrl(url.startsWith('http') ? url : `${API}${url}`);
-    } catch { toast.show('Audio unavailable', 'error'); }
+      const { source } = await playWordPronunciation(wid, lookup.headword, undefined, null);
+      if (source === 'none') toast.show('Audio unavailable', 'error');
+    } catch {
+      if (!(await speakOnDevice(lookup.headword))) toast.show('Audio unavailable', 'error');
+    }
   };
 
   const save = async () => {

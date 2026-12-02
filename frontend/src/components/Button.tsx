@@ -18,10 +18,12 @@ type Props = {
   style?: ViewStyle;
   testID?: string;
   size?: 'md' | 'lg';
+  /** Screen-reader label; defaults to the visible label. */
+  accessibilityLabel?: string;
 };
 
 export function Button({
-  label, onPress, variant = 'primary', loading, disabled, icon, style, testID, size = 'lg',
+  label, onPress, variant = 'primary', loading, disabled, icon, style, testID, size = 'lg', accessibilityLabel,
 }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -51,6 +53,9 @@ export function Button({
       testID={testID}
       onPress={handlePress}
       disabled={isDisabled}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
       style={({ pressed }) => [
         styles.base,
         size === 'md' && styles.md,

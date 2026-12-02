@@ -36,7 +36,7 @@ def test_verified_retirements_are_flagged():
         assert registry.get_model(key).retired, key
     live = {s.key for s in registry.all_models() if not s.retired}
     assert {"nemotron-lightning", "nemotron-bolt", "nemotron-super-vl",
-            "nemotron-embed-v2", "riva-translate", "emergent-luna"} <= live
+            "nemotron-embed-v2", "riva-translate", "magpie-tts"} <= live
 
 
 @pytest.mark.parametrize("task", ALL_TASKS)
@@ -50,12 +50,10 @@ def test_default_chains_contain_only_live_capable_models(task):
         assert spec.has(TASK_REQUIRED_CAPABILITY[task]), (task, key)
 
 
-@pytest.mark.parametrize("task", [t for t in ALL_TASKS if t != Task.SPEECH_SYNTHESIS])
-def test_every_task_has_a_live_nvidia_model(task):
-    # Emergent keys work only inside the Emergent platform; every text/vision/
-    # embedding task must still be servable by at least one verified NVIDIA model.
-    # (speech_synthesis is the exception: NVIDIA offers no TTS model here.)
-    assert any(registry.get_model(k).provider == "nvidia" for k in router.DEFAULT_ROUTING[task]), task
+@pytest.mark.parametrize("task", ALL_TASKS)
+def test_every_route_is_nvidia_only(task):
+    # NVIDIA-hosted inference is the only provider; no route may reference another.
+    assert all(registry.get_model(k).provider == "nvidia" for k in router.DEFAULT_ROUTING[task]), task
 
 
 def test_embedding_route_is_single_v2_model():
@@ -227,12 +225,13 @@ def test_server_ai_paths_use_the_gateway():
     src = (Path(__file__).resolve().parents[1] / "server.py").read_text(encoding="utf-8")
     body = src[src.index("async def ai_define"):src.index("async def dictionary_lookup")]
     assert "ai_gateway.run_json" in body and "LlmChat" not in body
-    tts = src[src.index("async def make_tts"):src.index('@api.get("/tts/{key}.mp3")')]
-    assert "ai_gateway.run_speech" in tts and "is_mp3" in tts
+    tts = src[src.index("async def make_tts"):src.index('@api.get("/tts/{key}.{ext}")')]
+    assert "ai_gateway.run_speech" in tts and "is_wav" in tts
 
 
 def test_no_direct_provider_sdk_anywhere_in_backend():
-    """Every chat / embedding / speech call goes through ai.gateway."""
+    """Every chat / embedding / speech call goes through ai.gateway, and no
+    Emergent integration remains anywhere in backend code or dependencies."""
     root = Path(__file__).resolve().parents[1]
     offenders = []
     for p in root.rglob("*.py"):
@@ -240,12 +239,15 @@ def test_no_direct_provider_sdk_anywhere_in_backend():
             continue
         txt = p.read_text(encoding="utf-8", errors="replace")
         for needle in ("from emergentintegrations", "import emergentintegrations", "LlmChat(",
-                       "OpenAITextToSpeech", "import litellm", "from litellm", "from openai import"):
+                       "OpenAITextToSpeech", "import litellm", "from litellm", "from openai import",
+                       "EMERGENT_LLM_KEY", "emergentagent.com", "providers.emergent"):
             if needle in txt:
                 offenders.append(f"{p.relative_to(root)}: {needle}")
     assert offenders == []
-    req = (root / "requirements.txt").read_text(encoding="utf-8")
-    assert "emergentintegrations" not in req and "litellm" not in req
+    for req_file in ("requirements.txt", "requirements-dev.txt"):
+        req = (root / req_file).read_text(encoding="utf-8").lower()
+        assert "emergent" not in req and "litellm" not in req, req_file
+    assert {s.provider for s in registry.all_models()} == {"nvidia"}
 
 
 # --------------------------------------------------------------------------- #

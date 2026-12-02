@@ -52,7 +52,7 @@ export default function TabsLayout() {
             title: t.label,
             tabBarButtonTestID: `tab-${t.name}`,
             tabBarIcon: ({ focused, color }) => (
-              <Icon name={(focused ? t.icon : t.iconOutline) as any} size={26} color={color} />
+              <Icon name={(focused ? t.icon : t.iconOutline) as any} size={26} color={color as string} />
             ),
           }}
         />

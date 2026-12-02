@@ -1,9 +1,7 @@
 from .nvidia import NvidiaProvider
-from .emergent import EmergentProvider
 
 _PROVIDERS = {
     "nvidia": NvidiaProvider(),
-    "emergent": EmergentProvider(),
 }
 
 

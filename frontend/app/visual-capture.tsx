@@ -152,6 +152,7 @@ export default function VisualCapture() {
       const dataUrl = `data:${imageMime};base64,${imageBase64}`;
       const res = await api<ExtractResponse>('/visual-capture/extract', {
         method: 'POST',
+        timeoutMs: 160000, // vision extraction of a full page can take over a minute
         body: { image: dataUrl, max_words: 20 },
       });
       const withSelection = (res.candidates || []).map((c) => ({

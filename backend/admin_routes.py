@@ -90,7 +90,6 @@ def build_admin_router(repo, get_current_user):
             "providers": providers,
             "jobs": job_summary,
             "nvidia_configured": registry.provider_has_key("nvidia"),
-            "emergent_configured": registry.provider_has_key("emergent"),
         }
 
     # ------------------------------------------------------------------ #

@@ -1,6 +1,6 @@
 """Vocabist backend — FastAPI + Repository pattern (MongoDB/Supabase).
 
-Implements Phase 1–3: auth (email/password + Emergent Google), profile /
+Implements Phase 1–3: auth (email/password + native Google ID token), profile /
 onboarding, vocabulary engine, word detail + knowledge graph, saved words,
 daily mission, adaptive spaced-review practice engine, progress / streak / XP,
 entitlements and analytics events.
@@ -36,8 +36,9 @@ ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(ROOT_DIR, ".env"))
 
 CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
-EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY", "")
-APP_URL = os.environ.get("APP_URL", "").rstrip("/")
+# Public base URL of this API (e.g. the Cloud Run service URL). Used only to build
+# absolute audio URLs; when unset, relative /api/... paths are returned.
+APP_URL = (os.environ.get("PUBLIC_API_URL") or os.environ.get("APP_URL", "")).rstrip("/")
 
 # ---- entitlements (centralized; do not scatter tier checks) ----
 ENTITLEMENTS = {
@@ -58,8 +59,6 @@ pwd_ctx = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 app = FastAPI(title="Vocabist API")
 api = APIRouter(prefix="/api")
-
-EMERGENT_SESSION_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data"
 
 # ---------------------------------------------------------------------------
 # helpers
@@ -148,8 +147,8 @@ class LoginBody(BaseModel):
     password: str
 
 
-class SessionBody(BaseModel):
-    session_id: str
+class GoogleSignInBody(BaseModel):
+    id_token: str = Field(min_length=20, max_length=4096)
 
 
 class OnboardingBody(BaseModel):
@@ -243,16 +242,52 @@ async def login(body: LoginBody):
     return {"token": token, "user": public_user(user)}
 
 
-@api.post("/auth/session")
-async def google_session(body: SessionBody):
-    async with httpx.AsyncClient(timeout=15) as http:
-        resp = await http.get(EMERGENT_SESSION_URL, headers={"X-Session-ID": body.session_id})
+def google_client_ids() -> List[str]:
+    """OAuth client IDs (iOS / Android / web) whose ID tokens this backend accepts."""
+    raw = os.environ.get("GOOGLE_OAUTH_CLIENT_IDS", "")
+    return [c.strip() for c in raw.split(",") if c.strip()]
+
+
+async def verify_google_id_token(id_token: str) -> dict:
+    """Verify a Google ID token with Google and return its claims.
+
+    Checks issuer, audience (one of GOOGLE_OAUTH_CLIENT_IDS), expiry (done by
+    Google's tokeninfo endpoint) and that the email is verified.
+    """
+    allowed = google_client_ids()
+    if not allowed:
+        raise HTTPException(status_code=503, detail="Google sign-in is not configured")
+    try:
+        async with httpx.AsyncClient(timeout=10) as http:
+            resp = await http.get("https://oauth2.googleapis.com/tokeninfo", params={"id_token": id_token})
+    except httpx.HTTPError:
+        raise HTTPException(status_code=503, detail="Google sign-in is temporarily unavailable")
     if resp.status_code != 200:
-        raise HTTPException(status_code=401, detail="Invalid session")
-    data = resp.json()
+        raise HTTPException(status_code=401, detail="Invalid Google token")
+    claims = resp.json()
+    if claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
+        raise HTTPException(status_code=401, detail="Invalid Google token issuer")
+    if claims.get("aud") not in allowed:
+        raise HTTPException(status_code=401, detail="Google token was issued for another app")
+    if str(claims.get("email_verified")).lower() != "true":
+        raise HTTPException(status_code=401, detail="Google email is not verified")
+    return claims
+
+
+@api.get("/auth/providers")
+async def auth_providers():
+    """Which sign-in methods this deployment supports (the app hides the rest)."""
+    return {"email": True, "google": bool(google_client_ids())}
+
+
+@api.post("/auth/google")
+async def google_sign_in(body: GoogleSignInBody):
+    """Native Google sign-in. Existing accounts (including ones first created with
+    Google) are matched by verified email, so their progress is preserved."""
+    data = await verify_google_id_token(body.id_token)
     email = (data.get("email") or "").lower()
     if not email:
-        raise HTTPException(status_code=401, detail="No email in session")
+        raise HTTPException(status_code=401, detail="No email in Google token")
     user = await repo.get_user_by_email(email)
     if not user:
         user_id = make_user_id()
@@ -501,7 +536,8 @@ async def select_mission_words(user: dict) -> dict:
 
     # new words filtered by exam/level
     candidates = await repo.find_words_for_mission(seen_ids, prof.get("exam_slug"))
-    candidates.sort(key=lambda w: (-w.get("academic_importance", 0), -w.get("frequency", 0)))
+    # Imported / AI words may store NULL for these fields; treat missing as 0.
+    candidates.sort(key=lambda w: (-(w.get("academic_importance") or 0), -(w.get("frequency") or 0)))
     remaining = max(0, target - len(due_ids))
     new_ids = [w["id"] for w in candidates][:max(remaining, min(5, len(candidates)))]
     ent = entitlements_for(user.get("tier"))
@@ -904,7 +940,7 @@ async def restore_subscription(user: dict = Depends(get_current_user)):
 
 
 # ---------------------------------------------------------------------------
-# pronunciation audio (Free Dictionary API + OpenAI TTS fallback)
+# pronunciation audio (Free Dictionary API → NVIDIA Magpie TTS → device speech)
 # ---------------------------------------------------------------------------
 
 
@@ -914,48 +950,94 @@ def clean_for_tts(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()[:300]
 
 
-async def make_tts(text: str) -> str:
-    """Generate (or reuse) a cached mp3 for text; return its /api/tts key.
+TTS_VOICE = os.environ.get("TTS_VOICE", "Magpie-Multilingual.EN-US.Sofia")
+TTS_MODEL_TAG = "magpie-tts"
 
-    Audio comes from the AI Gateway's speech_synthesis route (usage-tracked).
-    The cache key format is unchanged, so previously cached audio is reused.
-    Only verified MP3 audio is ever written to the cache.
+
+def tts_cache_key(text: str, voice: str = TTS_VOICE) -> str:
+    # Distinct from the legacy tts-1/mp3 key format, so old cached MP3s stay valid
+    # under their own keys and new Magpie audio never collides with them.
+    return hashlib.sha256(f"{text}|{voice}|{TTS_MODEL_TAG}|wav".encode()).hexdigest()
+
+
+def tts_path(key: str, ext: str = "wav") -> str:
+    """URL for a cached clip: absolute when PUBLIC_API_URL is set, else /tts/... (the
+    app prefixes relative paths with its API base, which already ends in /api)."""
+    return f"{APP_URL}/api/tts/{key}.{ext}" if APP_URL else f"/tts/{key}.{ext}"
+
+
+def normalize_tts_url(url: Optional[str]) -> Optional[str]:
+    """Rewrite stored TTS URLs (which may embed an old host) to this deployment."""
+    if not url:
+        return url
+    m = re.search(r"/tts/([0-9a-f]{64})\.(mp3|wav)$", url)
+    return tts_path(m.group(1), m.group(2)) if m else url
+
+
+async def make_tts(text: str) -> str:
+    """Generate (or reuse) cached speech for text; return its /api/tts key.
+
+    Audio comes from the AI Gateway's speech_synthesis route (NVIDIA Magpie TTS,
+    usage-tracked). Only verified, non-silent WAV audio is ever cached; on failure
+    this raises and nothing is stored.
     """
     from ai.gateway import gateway as ai_gateway
-    from ai.providers.emergent import is_mp3
-    key = hashlib.sha256(f"{text}|alloy|1.0|tts-1|mp3".encode()).hexdigest()
+    from ai.audio import is_wav
+    clean = clean_for_tts(text)
+    key = tts_cache_key(clean)
     if not await repo.tts_cache_exists(key):
-        res = await ai_gateway.run_speech(clean_for_tts(text), voice="alloy")
+        res = await ai_gateway.run_speech(clean, voice=TTS_VOICE)
         audio = res.data or b""
-        if not is_mp3(audio):
-            raise ValueError("speech provider returned non-MP3 audio")
+        if not is_wav(audio):
+            raise ValueError("speech provider returned no playable audio")
         await repo.insert_tts_cache(key, audio)
     return key
 
 
-@api.get("/tts/{key}.mp3")
-async def serve_tts(key: str):
-    audio = await repo.get_tts_audio(key)
-    if audio is None:
+@api.get("/tts/{key}.{ext}")
+async def serve_tts(key: str, ext: str):
+    from ai.audio import audio_media_type
+    if ext not in ("mp3", "wav") or not re.fullmatch(r"[0-9a-f]{64}", key):
         raise HTTPException(status_code=404, detail="Not found")
-    return Response(content=audio, media_type="audio/mpeg",
-                    headers={"Cache-Control": "public, max-age=31536000"})
+    audio = await repo.get_tts_audio(key)
+    media = audio_media_type(audio) if audio else None
+    if not media:
+        raise HTTPException(status_code=404, detail="Not found")
+    return Response(content=audio, media_type=media,
+                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+@api.get("/words/{word_id}/example-audio")
+async def word_example_audio(word_id: str, user: dict = Depends(get_current_user)):
+    """Generated audio for the word's stored example sentence (no free-form text,
+    so this cannot be used as a general TTS service). 503 → app uses device speech."""
+    w = await repo.get_word(word_id)
+    if not w:
+        raise HTTPException(status_code=404, detail="Word not found")
+    example = (w.get("example") or "").strip()
+    if not example:
+        raise HTTPException(status_code=404, detail="This word has no example sentence")
+    try:
+        key = await make_tts(example)
+    except Exception:
+        raise HTTPException(status_code=503, detail="Generated audio is unavailable")
+    return {"url": tts_path(key), "text": example, "source": "generated"}
 
 
 @api.get("/words/{word_id}/audio")
 async def word_audio(word_id: str, user: dict = Depends(get_current_user)):
+    """Pronunciation sources, best first: dictionary recordings (us/uk), then
+    generated speech (tts_url). When none is available `available` is false and the
+    app falls back to on-device speech; that outcome is not persisted, so a later
+    request can still succeed."""
     w = await repo.get_word(word_id)
     if not w:
         raise HTTPException(status_code=404, detail="Word not found")
-    if w.get("audio"):
-        cached = dict(w["audio"])
-        # Normalize any legacy relative tts_url (/tts/xxx.mp3) to absolute.
-        # Needed for audio entries written before the absolute-URL fix.
-        rel = cached.get("tts_url") or ""
-        if rel and not rel.startswith("http") and APP_URL:
-            # Legacy path is /tts/{key}.mp3 — the API prefix is /api
-            cached["tts_url"] = f"{APP_URL}/api{rel}"
-        return cached
+    stored = dict(w.get("audio") or {})
+    if stored.get("us_url") or stored.get("uk_url") or stored.get("tts_url"):
+        stored["tts_url"] = normalize_tts_url(stored.get("tts_url"))
+        stored["available"] = True
+        return stored
 
     us_url = uk_url = None
     try:
@@ -977,25 +1059,18 @@ async def word_audio(word_id: str, user: dict = Depends(get_current_user)):
     tts_url = None
     if not us_url and not uk_url:
         try:
-            key = await make_tts(w["headword"])
-            # Return an absolute URL so external clients (tests, native apps)
-            # can fetch the audio without needing to know the server origin.
-            # Fall back to a relative path only when APP_URL is not configured
-            # (e.g. pure local development with no env var).
-            if APP_URL:
-                tts_url = f"{APP_URL}/api/tts/{key}.mp3"
-            else:
-                tts_url = f"/tts/{key}.mp3"
+            tts_url = tts_path(await make_tts(w["headword"]))
         except Exception:
             tts_url = None
 
     audio = {"us_url": us_url, "uk_url": uk_url, "tts_url": tts_url}
-    await repo.update_word(word_id, {"audio": audio})
-    return audio
+    if us_url or uk_url or tts_url:
+        await repo.update_word(word_id, {"audio": audio})
+    return {**audio, "available": bool(us_url or uk_url or tts_url)}
 
 
 # ---------------------------------------------------------------------------
-# AI Coach (gpt-5.6-luna) — supplementary, never overwrites canonical content
+# AI Coach (gateway AI_COACH task) — supplementary, never overwrites canonical content
 # ---------------------------------------------------------------------------
 
 
@@ -1015,11 +1090,10 @@ async def ai_coach(word_id: str, user: dict = Depends(get_current_user)):
     if used >= ent["ai_coach_per_day"]:
         raise HTTPException(status_code=402, detail="Daily AI Coach limit reached. Upgrade to Pro for unlimited.")
 
-    if not (EMERGENT_LLM_KEY or os.environ.get("NVIDIA_API_KEY")):
+    if not os.environ.get("NVIDIA_API_KEY"):
         raise HTTPException(status_code=503, detail="AI is not configured")
 
-    # Route through the centralized AI Gateway (usage tracked; fallback-capable).
-    # Behavior preserved: AI_COACH task keeps Emergent GPT-5.6 Luna as primary.
+    # Route through the centralized AI Gateway (usage tracked; NVIDIA fallbacks).
     from ai.gateway import gateway as ai_gateway
     from ai.schemas import Task as AITask
     from ai.errors import AIError as _AIError
@@ -1541,8 +1615,10 @@ async def seed_content():
     # Merge AI-generated, validated word bank (idempotent upsert by id).
     # Use a single bulk query to fetch all existing IDs to avoid N individual
     # round-trips per word (critical for Supabase HTTP latency).
+    # Opt-in only (SEED_WORD_BANK=1), and new entries go to REVIEW: AI-generated
+    # vocabulary is never published automatically on deploy/restart.
     bank_path = os.path.join(ROOT_DIR, "word_bank.json")
-    if os.path.exists(bank_path):
+    if os.environ.get("SEED_WORD_BANK", "").lower() in ("1", "true", "yes") and os.path.exists(bank_path):
         try:
             with open(bank_path) as f:
                 bank = json.load(f)
@@ -1558,10 +1634,161 @@ async def seed_content():
                 if wid in existing_ids:
                     continue
                 await repo.upsert_word(wid, {
-                    **w, "id": wid, "headword": hw, "status": "PUBLISHED",
+                    **w, "id": wid, "headword": hw, "status": "REVIEW",
                     "provenance": "AI_GENERATED", "created_at": now_utc(),
                 })
 
+
+
+# ---------------------------------------------------------------------------
+# "Use it": learner writes a sentence with the word → verified + AI feedback
+# ---------------------------------------------------------------------------
+
+class SentenceBody(BaseModel):
+    sentence: str = Field(min_length=3, max_length=400)
+
+
+SENTENCE_LIMIT = {"free": 20, "pro": 200}   # AI feedback requests per user per rolling hour
+_sentence_hits: dict = {}
+
+
+def word_forms(headword: str) -> List[str]:
+    """Simple inflection set for the deterministic 'did you use the word' check."""
+    h = headword.lower().strip()
+    forms = {h, h + "s", h + "es", h + "ed", h + "d", h + "ing", h + "ly", h + "er", h + "est"}
+    if h.endswith("e"):
+        forms |= {h[:-1] + "ing", h[:-1] + "ed"}
+    if h.endswith("y"):
+        forms |= {h[:-1] + "ies", h[:-1] + "ied", h[:-1] + "ily"}
+    if len(h) > 2 and h[-1] not in "aeiouwy" and h[-2] in "aeiou":
+        forms |= {h + h[-1] + "ed", h + h[-1] + "ing"}
+    return sorted(forms)
+
+
+def sentence_uses_word(sentence: str, headword: str) -> bool:
+    tokens = set(re.findall(r"[a-z]+(?:'[a-z]+)?", sentence.lower()))
+    return any(f in tokens for f in word_forms(headword)) or (" " in headword and headword.lower() in sentence.lower())
+
+
+@api.post("/words/{word_id}/sentence-feedback")
+async def sentence_feedback(word_id: str, body: SentenceBody, user: dict = Depends(get_current_user)):
+    """Checks a learner's own sentence. `uses_word` is verified by the server; the
+    rest is clearly labelled AI feedback and never changes mastery or progress."""
+    import time as _t
+    from ai.gateway import gateway as ai_gateway
+    from ai.schemas import Task as AITask
+    from ai.errors import AIError as _AIError
+    w = await repo.get_word(word_id)
+    if not w:
+        raise HTTPException(status_code=404, detail="Word not found")
+    sentence = " ".join(body.sentence.split())
+    uses = sentence_uses_word(sentence, w["headword"])
+    result = {"verified": {"uses_word": uses}, "ai": None}
+    if not uses:
+        return result
+    now = _t.monotonic()
+    hits = [t for t in _sentence_hits.get(user["user_id"], []) if now - t < 3600]
+    if len(hits) >= SENTENCE_LIMIT.get(user.get("tier", "free"), SENTENCE_LIMIT["free"]):
+        _sentence_hits[user["user_id"]] = hits
+        result["ai_unavailable_reason"] = "Hourly feedback limit reached"
+        return result
+    _sentence_hits[user["user_id"]] = hits + [now]
+    messages = [
+        {"role": "system", "content": "You are a careful, encouraging English teacher. Return ONLY JSON."},
+        {"role": "user", "content": (
+            f'Target word: "{w["headword"]}" ({w.get("part_of_speech") or ""}; meaning: {w.get("simple_definition") or ""}).\n'
+            f'Learner sentence: "{sentence}"\n'
+            'Judge only this sentence. Return JSON {"meaning_fits": true|false, "grammar_ok": true|false, '
+            '"feedback": "one or two short, specific sentences", '
+            '"suggestion": "a corrected or more natural version of the learner sentence that keeps their idea"}'
+        )},
+    ]
+    try:
+        res = await ai_gateway.run_json(AITask.AI_COACH, messages, max_tokens=300, user_id=user["user_id"])
+        d = res.data if isinstance(res.data, dict) else {}
+        if isinstance(d.get("feedback"), str) and d["feedback"].strip():
+            result["ai"] = {
+                "meaning_fits": bool(d.get("meaning_fits")),
+                "grammar_ok": bool(d.get("grammar_ok")),
+                "feedback": d["feedback"].strip()[:400],
+                "suggestion": (d.get("suggestion") or "").strip()[:400] or None,
+            }
+        else:
+            result["ai_unavailable_reason"] = "AI feedback was not usable this time"
+    except _AIError:
+        result["ai_unavailable_reason"] = "AI feedback is unavailable right now"
+    await repo.log_event(user["user_id"], "sentence_written", {"word_id": word_id, "uses_word": uses})
+    return result
+
+
+# ---------------------------------------------------------------------------
+# translation for learners (gateway TRANSLATION task; Riva → Nemotron fallback)
+# ---------------------------------------------------------------------------
+
+class TranslateRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+    target_language: str = Field(min_length=2, max_length=20)
+    source_language: str = "auto"
+
+
+TRANSLATE_LIMIT = {"free": 40, "pro": 400}   # requests per user per rolling hour
+_translate_hits: dict = {}
+
+
+def _translate_allowed(user_id: str, tier: str) -> bool:
+    import time as _t
+    now = _t.monotonic()
+    window = [t for t in _translate_hits.get(user_id, []) if now - t < 3600]
+    if len(window) >= TRANSLATE_LIMIT.get(tier or "free", TRANSLATE_LIMIT["free"]):
+        _translate_hits[user_id] = window
+        return False
+    window.append(now)
+    _translate_hits[user_id] = window
+    return True
+
+
+@api.post("/translate")
+async def translate_text(body: TranslateRequest, user: dict = Depends(get_current_user)):
+    from ai.tasks import translation as t_translation
+    from ai.errors import AIError as _AIError, BadRequest as _BadRequest
+    if not _translate_allowed(user["user_id"], user.get("tier", "free")):
+        raise HTTPException(status_code=429, detail="Translation limit reached for this hour")
+    try:
+        out = await t_translation.translate(
+            body.text, source_language=body.source_language,
+            target_language=body.target_language, user_id=user["user_id"],
+        )
+    except _BadRequest as e:
+        raise HTTPException(status_code=400, detail=e.message)
+    except _AIError:
+        raise HTTPException(status_code=503, detail="Translation is unavailable right now")
+    return {k: out[k] for k in ("translation", "source_language", "detected_source_language",
+                                "target_language", "cached")}
+
+
+# ---------------------------------------------------------------------------
+# health checks (Cloud Run liveness/readiness)
+# ---------------------------------------------------------------------------
+
+@app.get("/healthz", include_in_schema=False)
+async def healthz():
+    """Liveness: the process is serving. No external calls."""
+    return {"status": "ok"}
+
+
+@app.get("/readyz", include_in_schema=False)
+async def readyz():
+    """Readiness: database reachable and the AI key configured. No secrets returned."""
+    import asyncio as _asyncio
+    checks = {"database": False, "nvidia_configured": bool(os.environ.get("NVIDIA_API_KEY"))}
+    try:
+        await _asyncio.wait_for(repo.count_collection("topics"), timeout=5)
+        checks["database"] = True
+    except Exception:
+        pass
+    ok = checks["database"]
+    return Response(content=json.dumps({"status": "ok" if ok else "degraded", "checks": checks}),
+                    media_type="application/json", status_code=200 if ok else 503)
 
 
 @app.on_event("startup")
@@ -1589,10 +1816,65 @@ app.include_router(api)
 from admin_routes import build_admin_router  # noqa: E402
 app.include_router(build_admin_router(repo, get_current_user))
 
+# ---------------------------------------------------------------------------
+# production middleware: request timeout, structured access log, error handler
+# ---------------------------------------------------------------------------
+import asyncio as _asyncio  # noqa: E402
+import logging  # noqa: E402
+import time as _time  # noqa: E402
+import uuid as _uuid  # noqa: E402
+
+from fastapi.responses import JSONResponse  # noqa: E402
+
+_log = logging.getLogger("vocabist")
+if not _log.handlers:
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("%(message)s"))
+    _log.addHandler(_h)
+    _log.setLevel(os.environ.get("LOG_LEVEL", "INFO").upper())
+    _log.propagate = False
+
+REQUEST_TIMEOUT_S = float(os.environ.get("REQUEST_TIMEOUT_S", "60"))
+# Visual Capture runs a vision model on a full page (observed up to ~67 s).
+LONG_REQUEST_TIMEOUT_S = float(os.environ.get("LONG_REQUEST_TIMEOUT_S", "150"))
+_LONG_PATHS = ("/api/visual-capture", "/api/admin/")
+
+
+@app.middleware("http")
+async def request_context(request: Request, call_next):
+    rid = request.headers.get("X-Request-ID") or _uuid.uuid4().hex[:16]
+    start = _time.monotonic()
+    path = request.url.path
+    limit = LONG_REQUEST_TIMEOUT_S if path.startswith(_LONG_PATHS) else REQUEST_TIMEOUT_S
+    status = 500
+    try:
+        response = await _asyncio.wait_for(call_next(request), timeout=limit)
+        status = response.status_code
+    except _asyncio.TimeoutError:
+        status = 504
+        response = JSONResponse({"detail": "Request timed out", "request_id": rid}, status_code=504)
+    except Exception:
+        _log.exception(json.dumps({"event": "unhandled_error", "request_id": rid, "path": path}))
+        response = JSONResponse({"detail": "Internal server error", "request_id": rid}, status_code=500)
+    response.headers["X-Request-ID"] = rid
+    if path not in ("/healthz",):
+        # Path + status + latency only: no headers, bodies, tokens or query strings.
+        _log.info(json.dumps({"event": "request", "request_id": rid, "method": request.method,
+                              "path": path, "status": status,
+                              "latency_ms": int((_time.monotonic() - start) * 1000)}))
+    return response
+
+
+# Native iOS/Android clients do not use CORS; it matters only for the Expo web
+# build and the admin web view. Auth uses Bearer tokens (no cookies), so
+# credentials are not allowed with the wildcard origin.
+_cors_origins = [o.strip() for o in CORS_ORIGINS.split(",") if o.strip()] or ["*"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o.strip() for o in CORS_ORIGINS.split(",")] if CORS_ORIGINS != "*" else ["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_cors_origins,
+    allow_credentials="*" not in _cors_origins,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    expose_headers=["X-Request-ID"],
+    max_age=600,
 )

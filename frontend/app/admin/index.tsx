@@ -27,7 +27,7 @@ const NAV = [
   { href: '/admin/embeddings', icon: 'vector-combine', title: 'Embeddings', sub: 'Semantic search vectors', section: 'Vocabulary' },
   // AI
   { href: '/admin/insights', icon: 'chart-timeline-variant-shimmer', title: 'Model Insights', sub: 'Performance, latency, quality', section: 'AI' },
-  { href: '/admin/models', icon: 'chip', title: 'Providers & Models', sub: 'NVIDIA + Emergent', section: 'AI' },
+  { href: '/admin/models', icon: 'chip', title: 'Providers & Models', sub: 'NVIDIA hosted inference', section: 'AI' },
   { href: '/admin/routing', icon: 'call-split', title: 'Task Routing', sub: 'Model routing & fallback', section: 'AI' },
   { href: '/admin/usage', icon: 'chart-line', title: 'AI Usage', sub: 'Requests, tokens, events', section: 'AI' },
 ] as const;

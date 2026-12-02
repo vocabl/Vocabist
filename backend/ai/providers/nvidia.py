@@ -3,23 +3,82 @@
 Base URL : https://integrate.api.nvidia.com/v1
 Chat     : POST /chat/completions
 Embeddings: POST /embeddings  (input_type: passage | query)
+Speech   : Riva gRPC SpeechSynthesis on grpc.nvcf.nvidia.com:443 (NVCF hosted
+           Magpie TTS; metadata function-id + Bearer NVIDIA_API_KEY)
 
 The NVIDIA_API_KEY is backend-only and is never returned to callers or logged.
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import re
+import threading
 from typing import Any, Dict, List, Optional
 
 import httpx
 
 from .base import BaseProvider
+from ..audio import pcm16_peak, pcm16_to_wav
 from ..registry import ModelSpec
 from ..errors import (
     ConfigurationError, AuthError, ModelUnavailable, RateLimited,
     ProviderServerError, TimeoutError_, ConnectionError_, BadRequest, MalformedOutput,
 )
+
+_NVCF_GRPC_URI = "grpc.nvcf.nvidia.com:443"
+_tts_services: Dict[str, Any] = {}
+_tts_lock = threading.Lock()
+
+
+def _tts_service(function_id: str):
+    """One gRPC channel per NVCF function, reused across requests."""
+    try:
+        import riva.client as rc
+    except ImportError:
+        raise ConfigurationError("nvidia-riva-client is not installed")
+    with _tts_lock:
+        svc = _tts_services.get(function_id)
+        if svc is None:
+            auth = rc.Auth(None, True, os.environ.get("NVIDIA_NVCF_GRPC_URI", _NVCF_GRPC_URI),
+                           [["function-id", function_id], ["authorization", "Bearer " + _api_key()]])
+            svc = (rc, auth, rc.SpeechSynthesisService(auth))
+            _tts_services[function_id] = svc
+        return svc
+
+
+def _map_grpc_error(e: Exception) -> Exception:
+    code = getattr(e, "code", None)
+    name = code().name if callable(code) else ""
+    detail = (getattr(e, "details", lambda: "")() or "")[:200] if callable(getattr(e, "details", None)) else ""
+    if name in ("UNAUTHENTICATED", "PERMISSION_DENIED"):
+        return AuthError("NVIDIA speech auth failed", detail=detail)
+    if name == "DEADLINE_EXCEEDED":
+        return TimeoutError_("NVIDIA speech timed out")
+    if name == "RESOURCE_EXHAUSTED":
+        return RateLimited("NVIDIA speech rate limited", detail=detail)
+    if name == "INVALID_ARGUMENT":
+        return BadRequest("bad speech request", detail=detail)
+    if name == "NOT_FOUND":
+        return ModelUnavailable("NVIDIA speech function not found", detail=detail)
+    if name == "UNAVAILABLE":
+        return ConnectionError_("NVIDIA speech endpoint unavailable")
+    return ProviderServerError(f"NVIDIA speech error {name or type(e).__name__}", detail=detail)
+
+
+def _riva_synthesize(function_id: str, text: str, voice: str, lang: str, rate: int, timeout: float) -> bytes:
+    rc, auth, svc = _tts_service(function_id)
+    req = rc.proto.riva_tts_pb2.SynthesizeSpeechRequest(
+        text=text, language_code=lang, sample_rate_hz=rate,
+        encoding=rc.AudioEncoding.LINEAR_PCM, voice_name=voice,
+    )
+    try:
+        resp = svc.stub.Synthesize(req, metadata=auth.get_auth_metadata(), timeout=timeout)
+    except Exception as e:  # grpc.RpcError
+        if isinstance(e, (AuthError, ConfigurationError)):
+            raise
+        raise _map_grpc_error(e)
+    return bytes(resp.audio or b"")
 
 _THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 
@@ -143,6 +202,35 @@ class NvidiaProvider(BaseProvider):
             "usage": data.get("usage") or {},
             "raw": {"finish_reason": choices[0].get("finish_reason")},
         }
+
+    async def speech(
+        self, spec: ModelSpec, text: str, *, voice: Optional[str] = None,
+        response_format: str = "wav", language_code: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Magpie TTS on NVIDIA's hosted NVCF gRPC endpoint → WAV bytes.
+
+        spec.model_id is the NVCF function id. The Riva client is synchronous, so
+        the call runs in a worker thread with a gRPC deadline of spec.timeout_s.
+        Silent or empty PCM is rejected: the caller must never cache fake audio.
+        """
+        text = (text or "").strip()
+        if not text:
+            raise BadRequest("speech text is empty")
+        if len(text) > 600:
+            raise BadRequest("speech text exceeds 600 characters")
+        if response_format != "wav":
+            raise BadRequest("only wav output is supported by the NVIDIA speech provider")
+        if not _api_key():
+            raise ConfigurationError("NVIDIA_API_KEY is not configured")
+        params = spec.request_params
+        voice = voice or params.get("voice", "Magpie-Multilingual.EN-US.Sofia")
+        lang = language_code or params.get("language_code", "en-US")
+        rate = int(params.get("sample_rate_hz", 22050))
+        pcm = await asyncio.to_thread(_riva_synthesize, spec.model_id, text, voice, lang, rate, spec.timeout_s)
+        if not pcm or pcm16_peak(pcm) < 200:
+            raise ProviderServerError("NVIDIA speech returned empty or silent audio")
+        return {"audio": pcm16_to_wav(pcm, rate), "content_type": "audio/wav",
+                "voice": voice, "sample_rate_hz": rate}
 
     async def embed(
         self, spec: ModelSpec, inputs: List[str], input_type: str = "passage",

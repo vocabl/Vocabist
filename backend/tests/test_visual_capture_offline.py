@@ -34,7 +34,7 @@ def test_multimodal_chain_primary_vl_and_no_retired_or_kimi():
     chain = router.configured_chain(Task.MULTIMODAL_LEARNING, {"models": {}, "routing": {}})
     assert chain[0] == "nemotron-super-vl"
     assert "muse-glimmer" not in chain and "kimi-k3" not in chain
-    assert chain[-1] == "emergent-luna"
+    assert chain == ["nemotron-super-vl"]   # the only verified NVIDIA vision model
 
 
 def test_kimi_k3_removed_from_every_chain():
@@ -78,9 +78,10 @@ def test_images_never_sent_to_text_only_model():
         asyncio.run(nv.NvidiaProvider().chat(spec, [{"role": "user", "content": "x"}], images=[IMG]))
 
 
-def test_gateway_falls_back_after_retired_model(monkeypatch, tmp_path):
+def test_gateway_skips_retired_model_and_reports_failure_honestly(monkeypatch, tmp_path):
     import importlib
     from ai import state_store, usage
+    from ai.errors import NoModelAvailable
     gw_mod = importlib.import_module("ai.gateway")  # module, not the exported instance
 
     calls = []
@@ -89,7 +90,7 @@ def test_gateway_falls_back_after_retired_model(monkeypatch, tmp_path):
         # a stale admin override still lists the retired model AND re-enables it
         return {"models": {"muse-glimmer": {"enabled": True}},
                 "routing": {"multimodal_learning": {
-                    "chain": ["muse-glimmer", "nemotron-super-vl", "emergent-luna"], "enabled": True}}}
+                    "chain": ["muse-glimmer", "nemotron-super-vl", "nemotron-bolt"], "enabled": True}}}
 
     async def noop(*a, **k):
         calls.append(("usage", k.get("model"), k.get("success"), k.get("error_code")))
@@ -107,20 +108,18 @@ def test_gateway_falls_back_after_retired_model(monkeypatch, tmp_path):
             assert kw["images"] == [IMG]
             return {"text": '{"words":[{"headword":"resilient"}]}', "usage": {}}
 
-    monkeypatch.setenv("EMERGENT_LLM_KEY", "test-not-real")
     monkeypatch.setattr(state_store, "load_config", fake_cfg)
     monkeypatch.setattr(state_store, "update_model_state", noop_state)
     monkeypatch.setattr(usage, "record", noop)
     monkeypatch.setattr(gw_mod, "get_provider", lambda name: FakeProvider())
 
-    res = asyncio.run(gw_mod.gateway.run_json(Task.MULTIMODAL_LEARNING,
-                                              [{"role": "user", "content": "x"}], images=[IMG]))
-    # the retired model is never attempted, even with a persisted enabled=True override
-    assert "muse-glimmer" not in tried
-    assert tried == ["nemotron-super-vl", "emergent-luna"]
-    assert res.model_key == "emergent-luna" and res.fallback_used is True
+    with pytest.raises(NoModelAvailable):
+        asyncio.run(gw_mod.gateway.run_json(Task.MULTIMODAL_LEARNING,
+                                            [{"role": "user", "content": "x"}], images=[IMG]))
+    # the retired model is never attempted, even with a persisted enabled=True override,
+    # and the text-only bolt model is never handed an image
+    assert tried == ["nemotron-super-vl"]
     assert ("usage", "nemotron-super-vl", False, "model_unavailable") in calls
-    assert ("usage", "emergent-luna", True, None) in calls
 
 
 def test_clean_keeps_schema_and_drops_proper_nouns():

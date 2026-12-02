@@ -19,31 +19,32 @@ from .schemas import Task, TASK_REQUIRED_CAPABILITY, ALL_TASKS
 #   nemotron-super-vl  : passed every text task + vision; strongest reasoning
 #   nemotron-bolt      : small/fast, passed every text task (GPT-OSS replacement)
 DEFAULT_ROUTING: Dict[str, List[str]] = {
-    Task.VOCABULARY_GENERATION: ["nemotron-lightning", "nemotron-super-vl", "nemotron-bolt", "emergent-luna"],
-    Task.VOCABULARY_ENRICHMENT: ["nemotron-lightning", "nemotron-bolt", "nemotron-super-vl", "emergent-luna"],
-    Task.ADVANCED_VOCABULARY_ANALYSIS: ["nemotron-super-vl", "nemotron-bolt", "emergent-luna"],
-    Task.PRACTICE_GENERATION: ["nemotron-lightning", "nemotron-super-vl", "nemotron-bolt", "emergent-luna"],
-    Task.CLASSIFICATION: ["nemotron-bolt", "nemotron-lightning", "emergent-luna"],
+    Task.VOCABULARY_GENERATION: ["nemotron-lightning", "nemotron-super-vl", "nemotron-bolt"],
+    Task.VOCABULARY_ENRICHMENT: ["nemotron-lightning", "nemotron-bolt", "nemotron-super-vl"],
+    Task.ADVANCED_VOCABULARY_ANALYSIS: ["nemotron-super-vl", "nemotron-bolt"],
+    Task.PRACTICE_GENERATION: ["nemotron-lightning", "nemotron-super-vl", "nemotron-bolt"],
+    Task.CLASSIFICATION: ["nemotron-bolt", "nemotron-lightning"],
     # Single-model chain on purpose: embedding vectors are only comparable within
     # one identity, so there is no fallback (the gateway also enforces this).
     # Must equal registry.ACTIVE_EMBEDDING_KEY; v1 ("nemotron-embed") is retired.
     Task.SEMANTIC_EMBEDDING: ["nemotron-embed-v2"],
-    # emergent-luna was listed here but lacks the translation capability, so the
-    # router silently dropped it (Riva had no fallback). Verified NVIDIA fallbacks:
+    # Riva primary (0.5-3 s healthy, 5 s timeout for latency spikes); Nemotron chat
+    # models translate correctly as fallbacks. Output language is verified in
+    # gateway.run_translation, so a wrong-language answer also falls through.
     Task.TRANSLATION: ["riva-translate", "nemotron-super-vl", "nemotron-bolt"],
-    # Visual Capture. Kimi K3.1 Pro was tested 2026-12-02 and timed out (60 s) on
-    # every call including vision, so it is not routed; Emergent only if operational.
-    Task.MULTIMODAL_LEARNING: ["nemotron-super-vl", "emergent-luna"],
-    Task.LONG_DOCUMENT_ANALYSIS: ["nemotron-super-vl", "nemotron-lightning", "emergent-luna"],
-    Task.ADVANCED_AGENTIC_TASK: ["nemotron-super-vl", "nemotron-bolt", "emergent-luna"],
-    Task.AI_COACH_ADVANCED: ["nemotron-super-vl", "nemotron-lightning", "emergent-luna"],
-    # Existing student word coach: Emergent primary to preserve current behavior;
-    # NVIDIA fallbacks replace the retired nemotron-super.
-    Task.AI_COACH: ["emergent-luna", "nemotron-super-vl", "nemotron-lightning"],
-    # Pronunciation audio. The configured NVIDIA endpoint offers no TTS model, so
-    # there is no compatible second provider; /words/{id}/audio already prefers
-    # Free Dictionary recordings and only falls back to this route.
-    Task.SPEECH_SYNTHESIS: ["emergent-tts"],
+    # Visual Capture. Super VL is the only NVIDIA vision model that passed the
+    # 2026-12-02 evaluation (Kimi K3.1 Pro timed out, Nano Omni returned no words),
+    # so this route has no fallback by design.
+    Task.MULTIMODAL_LEARNING: ["nemotron-super-vl"],
+    Task.LONG_DOCUMENT_ANALYSIS: ["nemotron-super-vl", "nemotron-lightning"],
+    Task.ADVANCED_AGENTIC_TASK: ["nemotron-super-vl", "nemotron-bolt"],
+    Task.AI_COACH_ADVANCED: ["nemotron-super-vl", "nemotron-lightning"],
+    # Student word coach: Super VL passed the coach + reasoning checks; Lightning and
+    # Bolt are verified fallbacks.
+    Task.AI_COACH: ["nemotron-super-vl", "nemotron-lightning", "nemotron-bolt"],
+    # Generated pronunciation audio. /words/{id}/audio prefers dictionary recordings;
+    # the app falls back to on-device speech when this route fails.
+    Task.SPEECH_SYNTHESIS: ["magpie-tts"],
 }
 
 

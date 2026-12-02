@@ -1,0 +1,17 @@
+# Files never uploaded to Cloud Build by `gcloud run deploy --source backend`.
+.gcloudignore
+.git
+.gitignore
+.env
+.env.*
+*.env
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+tests/
+ai/state/config.json
+ai/state/usage.jsonl
+ai/state/jobs/
+*.log
+expansion_results.json
+expansion_continuation.json
