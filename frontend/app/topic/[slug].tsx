@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { View, FlatList, Pressable, RefreshControl } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, FlatList, Pressable, RefreshControl, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Chip } from '@/src/components/Chip';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
@@ -43,50 +44,54 @@ export default function TopicDetail() {
   });
   const topic = topicsQ.data?.topics.find((t) => t.slug === slug);
 
-  const [offset, setOffset] = useState(0);
-  const [items, setItems] = useState<WordRowItem[]>([]);
+  // Optional level filter within the topic (combined server-side: topic + cefr).
+  const [cefr, setCefr] = useState<string | null>(null);
 
-  useEffect(() => {
-    // Reset when slug changes
-    setOffset(0);
-    setItems([]);
-  }, [slug]);
-
-  const wordsQ = useQuery({
-    queryKey: ['words', 'topic', slug, offset],
-    queryFn: () => {
-      const sp = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset), topic: slug });
+  const wordsQ = useInfiniteQuery({
+    queryKey: ['words', 'topic', slug, cefr],
+    queryFn: ({ pageParam }) => {
+      const sp = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(pageParam), topic: slug });
+      if (cefr) sp.set('cefr', cefr);
       return api<WordsResponse>(`/words?${sp.toString()}`);
+    },
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((n, p) => n + p.words.length, 0);
+      return loaded < last.total && last.words.length > 0 ? loaded : undefined;
     },
     enabled: !!slug,
     staleTime: 60_000,
   });
 
-  useEffect(() => {
-    if (!wordsQ.data) return;
-    setItems((prev) => {
-      if (wordsQ.data!.offset === 0) return wordsQ.data!.words;
-      const seen = new Set(prev.map((w) => w.id));
-      const next = wordsQ.data!.words.filter((w) => !seen.has(w.id));
-      return [...prev, ...next];
-    });
-  }, [wordsQ.data]);
+  // Optimistic save state layered over server pages (no copied list state).
+  const [savedOverride, setSavedOverride] = useState<Record<string, boolean>>({});
+  const items = useMemo(() => {
+    const seen = new Set<string>();
+    const out: WordRowItem[] = [];
+    for (const p of wordsQ.data?.pages ?? []) {
+      for (const w of p.words) {
+        if (seen.has(w.id)) continue;
+        seen.add(w.id);
+        out.push({ ...w, saved: savedOverride[w.id] ?? w.saved });
+      }
+    }
+    return out;
+  }, [wordsQ.data, savedOverride]);
 
-  const total = wordsQ.data?.total ?? 0;
-  const canLoadMore = items.length < total && !wordsQ.isFetching;
-  const loading = wordsQ.isLoading && items.length === 0;
+  const total = wordsQ.data?.pages[0]?.total ?? 0;
+  const canLoadMore = !!wordsQ.hasNextPage && !wordsQ.isFetchingNextPage;
+  const loading = wordsQ.isLoading;
 
   const toggleSave = async (w: WordRowItem) => {
-    setItems((prev) => prev.map((x) => (x.id === w.id ? { ...x, saved: !x.saved } : x)));
+    const next = !w.saved;
+    setSavedOverride((m) => ({ ...m, [w.id]: next }));
     try {
-      if (w.saved) await api(`/words/${w.id}/save`, { method: 'DELETE' });
-      else {
-        await api(`/words/${w.id}/save`, { method: 'POST' });
-        toast.show('Saved to your words', 'success');
-      }
+      await api(`/words/${w.id}/save`, { method: next ? 'POST' : 'DELETE' });
+      if (next) toast.show('Saved to your words', 'success');
       qc.invalidateQueries({ queryKey: ['saved'] });
+      qc.invalidateQueries({ queryKey: ['discover-overview'] });
     } catch {
-      setItems((prev) => prev.map((x) => (x.id === w.id ? { ...x, saved: w.saved } : x)));
+      setSavedOverride((m) => ({ ...m, [w.id]: !next }));
       toast.show('Could not update', 'error');
     }
   };
@@ -98,7 +103,7 @@ export default function TopicDetail() {
       <View style={styles.topBar}>
         <Pressable
           testID="topic-back"
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/discover'))}
           hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel="Back"
@@ -123,12 +128,8 @@ export default function TopicDetail() {
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={wordsQ.isRefetching && offset === 0}
-            onRefresh={() => {
-              setOffset(0);
-              setItems([]);
-              wordsQ.refetch();
-            }}
+            refreshing={wordsQ.isRefetching && !wordsQ.isFetchingNextPage}
+            onRefresh={() => wordsQ.refetch()}
             tintColor={colors.brand}
           />
         }
@@ -151,16 +152,30 @@ export default function TopicDetail() {
                   </AppText>
                 ) : null}
                 <AppText size={13} color={colors.onSurfaceTertiary} style={{ marginTop: 10 }}>
-                  {total > 0
-                    ? `${total} word${total === 1 ? '' : 's'} · tap any word to open its detail`
-                    : loading
+                  {loading
                     ? 'Loading vocabulary…'
+                    : cefr
+                    ? `${total} ${cefr} word${total === 1 ? '' : 's'} of ${topic.word_count}`
+                    : total > 0
+                    ? `${total} word${total === 1 ? '' : 's'} · tap a word to open it`
                     : 'No words in this topic yet'}
                 </AppText>
               </Card>
             ) : topicsQ.isLoading ? (
               <Skeleton height={120} rounded={16} />
             ) : null}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginHorizontal: -16, marginBottom: 12 }}
+              contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingBottom: 4 }}
+              testID="topic-level-filter"
+            >
+              <Chip label="All levels" selected={cefr === null} onPress={() => setCefr(null)} testID="topic-cefr-All" />
+              {['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((c) => (
+                <Chip key={c} label={c} selected={cefr === c} onPress={() => setCefr(cefr === c ? null : c)} testID={`topic-cefr-${c}`} />
+              ))}
+            </ScrollView>
           </View>
         }
         renderItem={({ item }) => (
@@ -173,7 +188,7 @@ export default function TopicDetail() {
           />
         )}
         ListFooterComponent={
-          loading ? null : wordsQ.isFetching && offset > 0 ? (
+          loading ? null : wordsQ.isFetchingNextPage ? (
             <View style={{ paddingTop: 12, gap: 12 }}>
               <Skeleton height={72} rounded={16} />
               <Skeleton height={72} rounded={16} />
@@ -184,7 +199,7 @@ export default function TopicDetail() {
                 testID="topic-load-more"
                 label={`Load more · ${total - items.length} remaining`}
                 variant="secondary"
-                onPress={() => setOffset(items.length)}
+                onPress={() => wordsQ.fetchNextPage()}
               />
             </View>
           ) : hasItems ? (
@@ -204,6 +219,13 @@ export default function TopicDetail() {
               title="Couldn't load this topic"
               description="Please try again."
               action={{ label: 'Retry', onPress: () => wordsQ.refetch(), testID: 'topic-retry' }}
+            />
+          ) : cefr ? (
+            <EmptyState
+              icon="filter-variant-remove"
+              title={`No ${cefr} words in this topic`}
+              description="Try another level."
+              action={{ label: 'Show all levels', onPress: () => setCefr(null), testID: 'topic-all-levels' }}
             />
           ) : (
             <EmptyState

@@ -316,7 +316,7 @@ export default function Home() {
               key={l}
               label={l}
               accessibilityLabel={`Browse ${l} level words`}
-              onPress={() => go(`/(tabs)/discover?level=${l}`)}
+              onPress={() => go(`/(tabs)/discover?level=${l}&t=${Date.now()}`)}
               testID={`home-level-${l}`}
             />
           ))}

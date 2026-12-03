@@ -479,6 +479,23 @@ async def get_exams(user: dict = Depends(get_current_user)):
             "target_score": prof.get("target_score")}
 
 
+@api.get("/discover/overview")
+async def discover_overview(user: dict = Depends(get_current_user)):
+    """Level counts, topic progress and recommended words for the Discover screen.
+    Read-only; computed from published words and the student's own progress."""
+    from discover_overview import build_discover_overview
+
+    prof = await get_or_create_profile(user["user_id"])
+    return build_discover_overview(
+        prof,
+        await all_words_cache(),
+        await repo.get_all_progress(user["user_id"]),
+        await repo.get_topics(),
+        await repo.get_exams(),
+        await repo.get_saved_word_ids(user["user_id"]),
+    )
+
+
 @api.get("/exams/{slug}")
 async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
     exam = await repo.get_exam_by_slug(slug)

@@ -135,6 +135,7 @@ export default function Session() {
       } catch { /* ignore */ }
       clearResume();
       qc.invalidateQueries({ queryKey: ['home-summary'] });
+      qc.invalidateQueries({ queryKey: ['discover-overview'] });
       qc.invalidateQueries({ queryKey: ['mission'] });
       qc.invalidateQueries({ queryKey: ['progress'] });
       qc.invalidateQueries({ queryKey: ['exams'] });

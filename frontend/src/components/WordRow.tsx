@@ -41,7 +41,8 @@ export function WordRow({ item, onPress, onToggleSave, trailing, testID }: Props
   const { colors } = useTheme();
   const effectiveTrailing = trailing ?? (onToggleSave ? 'save' : 'chevron');
 
-  const statusTint = statusColor(item.status, colors);
+  // "NEW" carries no information in a list, so it gets no dot.
+  const statusTint = item.status && item.status.toUpperCase() !== 'NEW' ? statusColor(item.status, colors) : null;
 
   return (
     <Pressable

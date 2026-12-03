@@ -1,33 +1,55 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, ScrollView, FlatList, Pressable, TextInput, RefreshControl } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, ScrollView, FlatList, Pressable, RefreshControl, BackHandler, Keyboard } from 'react-native';
+import { useRouter, useLocalSearchParams, useFocusEffect, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
-import { Card } from '@/src/components/Card';
+import { Chip } from '@/src/components/Chip';
+import { EmptyState } from '@/src/components/EmptyState';
 import { Icon } from '@/src/components/Icon';
+import { InlineNotice } from '@/src/components/InlineNotice';
+import { ListRow } from '@/src/components/ListRow';
+import { ProgressBar } from '@/src/components/ProgressBar';
+import { SearchField } from '@/src/components/SearchField';
+import { SectionHeader } from '@/src/components/SectionHeader';
 import { Skeleton } from '@/src/components/Skeleton';
 import { WordRow, WordRowItem } from '@/src/components/WordRow';
-import { EmptyState } from '@/src/components/EmptyState';
+import { CollectionTile, type Collection } from '@/src/components/learning/CollectionTile';
+import { LevelGrid, type LevelInfo } from '@/src/components/learning/LevelGrid';
 import { useToast } from '@/src/components/Toast';
-import { api } from '@/src/api/client';
+import { api, ApiError } from '@/src/api/client';
+import { addRecentSearch, clearRecentSearches, loadRecentSearches } from '@/src/utils/recentSearches';
 
-const CEFR = ['All', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+const LEVEL_NAMES: Record<string, string> = {
+  A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Proficient',
+};
 const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 350;
-const SEMANTIC_MIN_LENGTH = 3;
+/** From this length the server also matches by meaning (published words only). */
+const MEANING_MIN_LENGTH = 3;
+
+type WordsResponse = { words: WordRowItem[]; total: number; offset: number; limit: number };
+type HybridResponse = {
+  words: (WordRowItem & { progress_status?: string })[];
+  total: number;
+  search_types?: string[];
+};
+type Overview = {
+  levels: LevelInfo[];
+  student_level: string | null;
+  topic_progress: Record<string, { practised: number; mastered: number }>;
+  continue_topic: { slug: string; name: string; practised: number; total: number } | null;
+  active_exam: { slug: string; name: string; word_count: number; practised: number } | null;
+  recommended: { reason: string | null; words: WordRowItem[] };
+};
 
 function levelFromParam(v: string | string[] | undefined): string | undefined {
-  const lvl = v ? String(v).toUpperCase() : undefined;
-  return lvl && lvl !== 'ALL' && CEFR.includes(lvl) ? lvl : undefined;
+  const lvl = v ? String(Array.isArray(v) ? v[0] : v).toUpperCase() : undefined;
+  return lvl && CEFR.includes(lvl) ? lvl : undefined;
 }
-
-type Topic = { slug: string; name: string; icon: string; word_count: number; description?: string };
-type Exam = { slug: string; name: string; description?: string; active?: boolean; word_count?: number };
-type WordsResponse = { words: WordRowItem[]; total: number; offset: number; limit: number };
-type Mission = { continue_word: { id: string; headword: string; simple_definition: string; cefr?: string } | null };
 
 export default function Discover() {
   const styles = useStyles();
@@ -36,479 +58,495 @@ export default function Discover() {
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
+  const go = (href: string) => router.push(href as Href);
 
-  const params = useLocalSearchParams<{ q?: string; level?: string }>();
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [cefr, setCefr] = useState(() => levelFromParam(params.level) ?? 'All');
-  const [offset, setOffset] = useState(0);
-  const [accumulated, setAccumulated] = useState<WordRowItem[]>([]);
+  // ---- filters -------------------------------------------------------------
+  const params = useLocalSearchParams<{ q?: string; level?: string; t?: string }>();
+  const [search, setSearch] = useState(() => (params.q ? String(params.q) : ''));
+  const [debounced, setDebounced] = useState(search);
+  const [cefr, setCefr] = useState<string | null>(() => levelFromParam(params.level) ?? null);
 
-  // Keep debounced in sync without firing a request per keystroke.
+  // Adopt new ?q= / ?level= links (from Home or word pages) during render, no effect needed.
+  const linkKey = `${params.q ?? ''}|${params.level ?? ''}|${params.t ?? ''}`;
+  const [seenLink, setSeenLink] = useState(linkKey);
+  if (linkKey !== seenLink) {
+    setSeenLink(linkKey);
+    if (params.q !== undefined) { setSearch(String(params.q)); setDebounced(String(params.q)); }
+    if (params.level !== undefined) setCefr(levelFromParam(params.level) ?? null);
+  }
+
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(search), SEARCH_DEBOUNCE_MS);
+    const t = setTimeout(() => setDebounced(search), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [search]);
 
-  // External param-based search (e.g. from Home)
-  useEffect(() => {
-    if (params.q !== undefined) {
-      setSearch(String(params.q));
-      setDebouncedSearch(String(params.q));
-    }
-  }, [params.q]);
+  const term = debounced.trim();
+  const filtering = term.length > 0 || cefr !== null;
+  const meaningSearch = term.length >= MEANING_MIN_LENGTH;
 
-  // Level filter from Home's "Browse by level": adopt a new ?level= during render
-  // (React's "adjust state when a prop changes" pattern, no effect needed).
-  const [levelParam, setLevelParam] = useState(params.level);
-  if (params.level !== levelParam) {
-    setLevelParam(params.level);
-    const lvl = levelFromParam(params.level);
-    if (lvl) setCefr(lvl);
-  }
+  const clearAll = useCallback(() => { setSearch(''); setDebounced(''); setCefr(null); }, []);
 
-  // Reset pagination whenever filters change.
-  const filtersKey = `${debouncedSearch}|${cefr}`;
-  const lastKey = useRef(filtersKey);
-  useEffect(() => {
-    if (lastKey.current !== filtersKey) {
-      lastKey.current = filtersKey;
-      setOffset(0);
-      setAccumulated([]);
-    }
-  }, [filtersKey]);
+  // Android back while a filter is open returns to the Discover overview first.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (!filtering) return false;
+        clearAll();
+        return true;
+      });
+      return () => sub.remove();
+    }, [filtering, clearAll]),
+  );
 
-  const filtering = debouncedSearch.trim().length > 0 || cefr !== 'All';
-  const isSemanticQuery = debouncedSearch.trim().length >= SEMANTIC_MIN_LENGTH;
+  // ---- recent searches (this device only) ---------------------------------
+  const [recent, setRecent] = useState<string[]>([]);
+  useEffect(() => { loadRecentSearches().then(setRecent); }, []);
+  const remember = (q: string) => { if (q.trim().length >= 2) addRecentSearch(q).then(setRecent); };
 
-  const topicsQ = useQuery({ queryKey: ['topics'], queryFn: () => api<{ topics: Topic[] }>('/topics'), staleTime: 10 * 60_000 });
-  const examsQ = useQuery({ queryKey: ['exams'], queryFn: () => api<{ exams: Exam[] }>('/exams'), staleTime: 10 * 60_000 });
-  const missionQ = useQuery({ queryKey: ['mission'], queryFn: () => api<Mission>('/mission'), staleTime: 2 * 60_000 });
+  // ---- data ---------------------------------------------------------------
+  const overviewQ = useQuery({ queryKey: ['discover-overview'], queryFn: () => api<Overview>('/discover/overview'), staleTime: 5 * 60_000 });
+  const topicsQ = useQuery({ queryKey: ['topics'], queryFn: () => api<{ topics: Collection[] }>('/topics'), staleTime: 10 * 60_000 });
 
-  // Hybrid search — uses semantic when query is long enough
-  type HybridResponse = { words: (WordRowItem & { match_type?: string; similarity?: number })[]; total: number; search_types?: string[]; semantic_available?: boolean };
-  
-  const hybridQ = useQuery({
-    queryKey: ['hybrid-search', debouncedSearch, cefr],
-    queryFn: async (): Promise<HybridResponse> => {
-      if (isSemanticQuery) {
-        const sp = new URLSearchParams({ q: debouncedSearch, limit: String(PAGE_SIZE) });
-        if (cefr !== 'All') sp.set('cefr', cefr);
-        try {
-          return await api<HybridResponse>(`/search/hybrid?${sp.toString()}`);
-        } catch {
-          // Fall back to regular search
-        }
-      }
-      // Regular exact search
-      const sp = new URLSearchParams({ limit: String(PAGE_SIZE), offset: '0' });
-      if (debouncedSearch) sp.set('search', debouncedSearch);
-      if (cefr !== 'All') sp.set('cefr', cefr);
-      const r = await api<WordsResponse>(`/words?${sp.toString()}`);
-      return { words: r.words, total: r.total, search_types: ['exact'], semantic_available: false };
+  const meaningQ = useQuery({
+    queryKey: ['hybrid-search', term, cefr],
+    queryFn: () => {
+      const sp = new URLSearchParams({ q: term, limit: String(PAGE_SIZE) });
+      if (cefr) sp.set('cefr', cefr);
+      return api<HybridResponse>(`/search/hybrid?${sp.toString()}`);
     },
-    enabled: filtering,
+    enabled: meaningSearch,
     staleTime: 30_000,
   });
 
-  const wordsQ = useQuery({
-    queryKey: ['words', debouncedSearch, cefr, offset],
-    queryFn: () => {
-      const sp = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) });
-      if (debouncedSearch) sp.set('search', debouncedSearch);
-      if (cefr !== 'All') sp.set('cefr', cefr);
+  const listQ = useInfiniteQuery({
+    queryKey: ['words', term, cefr],
+    queryFn: ({ pageParam }) => {
+      const sp = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(pageParam) });
+      if (term) sp.set('search', term);
+      if (cefr) sp.set('cefr', cefr);
       return api<WordsResponse>(`/words?${sp.toString()}`);
     },
-    placeholderData: keepPreviousData,
-    enabled: filtering && !isSemanticQuery,
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((n, p) => n + p.words.length, 0);
+      return loaded < last.total && last.words.length > 0 ? loaded : undefined;
+    },
+    enabled: filtering && !meaningSearch,
     staleTime: 60_000,
   });
 
-  // Accumulate pages (dedupe by canonical id) so "Load more" grows the list.
-  useEffect(() => {
-    if (!wordsQ.data || isSemanticQuery) return;
-    setAccumulated((prev) => {
-      if (wordsQ.data!.offset === 0) return wordsQ.data!.words;
-      const seen = new Set(prev.map((w) => w.id));
-      const next = wordsQ.data!.words.filter((w) => !seen.has(w.id));
-      return [...prev, ...next];
-    });
-  }, [wordsQ.data, isSemanticQuery]);
+  // Optimistic save state, layered over server data.
+  const [savedOverride, setSavedOverride] = useState<Record<string, boolean>>({});
+  const withSaved = useCallback(
+    (w: WordRowItem & { progress_status?: string }): WordRowItem => ({
+      ...w,
+      status: w.status ?? w.progress_status ?? null,
+      saved: savedOverride[w.id] ?? w.saved,
+    }),
+    [savedOverride],
+  );
 
-  const total = isSemanticQuery ? (hybridQ.data?.total ?? 0) : (wordsQ.data?.total ?? 0);
-  const canLoadMore = filtering && !isSemanticQuery && accumulated.length < total && !wordsQ.isFetching;
+  const results: WordRowItem[] = useMemo(() => {
+    if (!filtering) return [];
+    if (meaningSearch) return (meaningQ.data?.words ?? []).map(withSaved);
+    const seen = new Set<string>();
+    const out: WordRowItem[] = [];
+    for (const page of listQ.data?.pages ?? []) {
+      for (const w of page.words) if (!seen.has(w.id)) { seen.add(w.id); out.push(withSaved(w)); }
+    }
+    return out;
+  }, [filtering, meaningSearch, meaningQ.data, listQ.data, withSaved]);
 
-  // Determine search types used
-  const searchTypes = hybridQ.data?.search_types ?? [];
-  const hasSemanticResults = searchTypes.includes('semantic');
+  const total = meaningSearch ? (meaningQ.data?.total ?? 0) : (listQ.data?.pages[0]?.total ?? 0);
+  const resultsLoading = meaningSearch ? meaningQ.isLoading : listQ.isLoading;
+  const resultsError = meaningSearch ? meaningQ.error : listQ.error;
+  const retryResults = () => (meaningSearch ? meaningQ.refetch() : listQ.refetch());
+  const includesMeaning = (meaningQ.data?.search_types ?? []).includes('semantic');
 
   const toggleSave = async (w: WordRowItem) => {
-    // Optimistic
-    setAccumulated((prev) => prev.map((x) => (x.id === w.id ? { ...x, saved: !x.saved } : x)));
+    const next = !w.saved;
+    setSavedOverride((m) => ({ ...m, [w.id]: next }));
     try {
-      if (w.saved) await api(`/words/${w.id}/save`, { method: 'DELETE' });
-      else {
-        await api(`/words/${w.id}/save`, { method: 'POST' });
-        toast.show('Saved to your words', 'success');
-      }
+      await api(`/words/${w.id}/save`, { method: next ? 'POST' : 'DELETE' });
+      if (next) toast.show('Saved to your words', 'success');
       qc.invalidateQueries({ queryKey: ['saved'] });
-      // Keep this page's cache but don't disturb accumulation.
+      qc.invalidateQueries({ queryKey: ['discover-overview'] });
     } catch {
-      // Revert
-      setAccumulated((prev) => prev.map((x) => (x.id === w.id ? { ...x, saved: w.saved } : x)));
+      setSavedOverride((m) => ({ ...m, [w.id]: !next }));
       toast.show('Could not update', 'error');
     }
   };
 
-  const clearFilters = () => {
-    setSearch('');
-    setDebouncedSearch('');
-    setCefr('All');
+  const openWord = (w: WordRowItem) => {
+    if (term) remember(term);
+    go(`/word/${w.id}`);
   };
 
-  const results = filtering ? (isSemanticQuery ? (hybridQ.data?.words ?? []) : accumulated) : [];
-  const isSearchLoading = isSemanticQuery ? hybridQ.isLoading : wordsQ.isLoading;
-  const isSearchError = isSemanticQuery ? hybridQ.isError : wordsQ.isError;
-  const searchRefetch = isSemanticQuery ? hybridQ.refetch : wordsQ.refetch;
-  const examsSorted = useMemo(
-    () => (examsQ.data?.exams ?? []).slice().sort((a, b) => Number(!!b.active) - Number(!!a.active)),
-    [examsQ.data],
+  // ---- derived browse data ------------------------------------------------
+  const ov = overviewQ.data;
+  const levels: LevelInfo[] = ov?.levels ?? CEFR.map((c) => ({ cefr: c, name: LEVEL_NAMES[c], word_count: null }));
+  const topics = useMemo(
+    () => (topicsQ.data?.topics ?? []).filter((t) => t.word_count > 0).sort((a, b) => b.word_count - a.word_count),
+    [topicsQ.data],
+  );
+  const levelCount = cefr ? levels.find((l) => l.cefr === cefr)?.word_count ?? null : null;
+
+  const resultsTitle = (() => {
+    if (term && cefr) return `"${term}" in ${cefr}`;
+    if (term) return `Results for "${term}"`;
+    return `${cefr} · ${LEVEL_NAMES[cefr!]}`;
+  })();
+  const resultsSub = resultsLoading
+    ? 'Searching…'
+    : resultsError
+    ? ''
+    : term
+    ? `${total} ${total === 1 ? 'word' : 'words'}${includesMeaning ? ', including words with a similar meaning' : ''}`
+    : `${levelCount ?? total} published ${(levelCount ?? total) === 1 ? 'word' : 'words'}`;
+
+  // ---- header (fixed) -----------------------------------------------------
+  const header = (
+    <View style={styles.headerWrap}>
+      <View style={styles.headerInner}>
+        <AppText variant="display" accessibilityRole="header">Discover</AppText>
+        {!filtering ? (
+          <AppText variant="body" color={colors.muted} style={{ marginTop: 2 }}>Find your next word to learn</AppText>
+        ) : null}
+        <SearchField
+          testID="search-input"
+          value={search}
+          onChangeText={setSearch}
+          onSubmit={() => { setDebounced(search); remember(search); }}
+          onClear={() => { setSearch(''); setDebounced(''); }}
+          placeholder="Search a word or its meaning"
+          accessibilityLabel="Search vocabulary"
+          style={{ marginTop: 16 }}
+        />
+        {filtering ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={styles.filterRail}
+            contentContainerStyle={styles.filterRow}
+            testID="level-filter-row"
+          >
+            <Chip label="All levels" selected={cefr === null} onPress={() => setCefr(null)} testID="cefr-chip-All" />
+            {CEFR.map((c) => (
+              <Chip
+                key={c}
+                label={c}
+                selected={cefr === c}
+                onPress={() => setCefr(cefr === c ? null : c)}
+                accessibilityLabel={`Level ${c}, ${LEVEL_NAMES[c]}`}
+                testID={`cefr-chip-${c}`}
+              />
+            ))}
+          </ScrollView>
+        ) : null}
+      </View>
+    </View>
   );
 
-  return (
-    <View style={[styles.container, { paddingTop: insets.top + 12 }]}>
-      {/* Sticky header */}
-      <View style={styles.header}>
-        <AppText weight="semibold" size={28} style={{ marginBottom: 12 }}>Discover</AppText>
-        <View style={styles.searchBar}>
-          <Icon name="magnify" size={20} color={colors.muted} />
-          <TextInput
-            testID="search-input"
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search words or meanings"
-            placeholderTextColor={colors.muted}
-            style={styles.searchInput}
-            autoCapitalize="none"
-            accessibilityLabel="Search vocabulary"
-            returnKeyType="search"
-          />
-          {search ? (
-            <Pressable
-              onPress={clearFilters}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Clear search"
-            >
-              <Icon name="close-circle" size={18} color={colors.muted} />
-            </Pressable>
-          ) : null}
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-          {CEFR.map((c) => (
-            <Pressable
-              key={c}
-              testID={`cefr-chip-${c}`}
-              onPress={() => setCefr(c)}
-              style={[styles.chip, cefr === c ? styles.chipActive : styles.chipInactive]}
-              accessibilityRole="button"
-              accessibilityLabel={`Filter level ${c}`}
-              accessibilityState={{ selected: cefr === c }}
-            >
-              <AppText
-                weight="medium"
-                size={14}
-                color={cefr === c ? colors.onSurfaceInverse : colors.onSurfaceTertiary}
-              >
-                {c}
-              </AppText>
-            </Pressable>
-          ))}
-        </ScrollView>
-      </View>
-
-      {filtering ? (
+  // ---- results mode -------------------------------------------------------
+  if (filtering) {
+    const offline = resultsError instanceof ApiError && resultsError.network;
+    return (
+      <View style={[styles.container, { paddingTop: insets.top + 16 }]} testID="discover-screen">
+        {header}
         <FlatList
           data={results}
           keyExtractor={(w) => w.id}
+          style={{ flex: 1 }}
           contentContainerStyle={styles.list}
-          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+          keyboardShouldPersistTaps="handled"
+          onScrollBeginDrag={Keyboard.dismiss}
+          ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
-              refreshing={(isSemanticQuery ? hybridQ.isRefetching : wordsQ.isRefetching) && offset === 0}
-              onRefresh={() => {
-                setOffset(0);
-                setAccumulated([]);
-                searchRefetch();
-              }}
+              refreshing={meaningSearch ? meaningQ.isRefetching : listQ.isRefetching && !listQ.isFetchingNextPage}
+              onRefresh={retryResults}
               tintColor={colors.brand}
+              colors={[colors.brand]}
             />
           }
           ListHeaderComponent={
-            hasSemanticResults ? (
-              <View style={styles.semanticBadge}>
-                <Icon name="lightbulb-outline" size={14} color={colors.brand} />
-                <AppText size={12} weight="medium" color={colors.brand}>
-                  Meaning matches
-                </AppText>
+            <View style={styles.resultsHead}>
+              <View style={{ flex: 1 }}>
+                <AppText variant="heading" numberOfLines={2}>{resultsTitle}</AppText>
+                {resultsSub ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>{resultsSub}</AppText> : null}
               </View>
-            ) : null
+              <Pressable onPress={clearAll} hitSlop={8} accessibilityRole="button" style={styles.textAction} testID="discover-back-to-browse">
+                <AppText variant="label" color={colors.brand}>Clear</AppText>
+              </Pressable>
+            </View>
           }
           renderItem={({ item }) => (
-            <WordRow
-              item={item}
-              onPress={() => router.push(`/word/${item.id}`)}
-              onToggleSave={() => toggleSave(item)}
-              trailing="save"
-              testID={`word-row-${item.id}`}
-            />
+            <WordRow item={item} onPress={() => openWord(item)} onToggleSave={() => toggleSave(item)} trailing="save" testID={`word-row-${item.id}`} />
           )}
           ListFooterComponent={
-            !filtering ? null : (isSearchLoading || (wordsQ.isFetching && offset > 0)) ? (
-              <View style={{ paddingTop: 12, gap: 12 }}>
-                <Skeleton height={72} rounded={16} />
-                <Skeleton height={72} rounded={16} />
-              </View>
-            ) : canLoadMore ? (
-              <View style={{ paddingTop: 12 }}>
-                <Button
-                  testID="discover-load-more"
-                  label={`Load more · ${total - accumulated.length} remaining`}
-                  variant="secondary"
-                  onPress={() => setOffset(accumulated.length)}
-                />
-              </View>
-            ) : results.length > 0 && results.length >= total ? (
-              <AppText size={12} color={colors.onSurfaceTertiary} style={styles.endOfList}>
-                {hasSemanticResults ? "These are the best meaning matches for your search." : "That's everything matching this search."}
+            listQ.isFetchingNextPage ? (
+              <View style={{ paddingTop: 10, gap: 10 }}><Skeleton height={72} rounded={20} /></View>
+            ) : !meaningSearch && listQ.hasNextPage ? (
+              <Button
+                testID="discover-load-more"
+                label={`Show more · ${total - results.length} left`}
+                variant="secondary"
+                onPress={() => listQ.fetchNextPage()}
+                style={{ marginTop: 12 }}
+              />
+            ) : results.length > 0 ? (
+              <AppText variant="caption" color={colors.muted} style={styles.endOfList}>
+                {meaningSearch ? 'These are the closest matches.' : "That's every word here."}
               </AppText>
             ) : null
           }
           ListEmptyComponent={
-            isSearchLoading ? (
-              <View style={{ gap: 12 }}>
-                {[0, 1, 2, 3].map((i) => <Skeleton key={i} height={72} rounded={16} />)}
-              </View>
-            ) : isSearchError ? (
+            resultsLoading ? (
+              <View style={{ gap: 10 }}>{[0, 1, 2, 3].map((i) => <Skeleton key={i} height={72} rounded={20} />)}</View>
+            ) : resultsError ? (
               <EmptyState
-                icon="alert-circle-outline"
-                title="Couldn't load results"
-                description="Check your connection and try again."
-                action={{ label: 'Retry', onPress: () => searchRefetch(), testID: 'discover-retry' }}
+                icon={offline ? 'wifi-off' : 'alert-circle-outline'}
+                title={offline ? "You're offline" : "Couldn't load words"}
+                description={offline ? 'Check your connection and try again.' : 'Please try again in a moment.'}
+                action={{ label: 'Try again', onPress: retryResults, testID: 'discover-retry' }}
               />
             ) : (
               <EmptyState
                 icon="magnify-close"
-                title="No words found"
-                description={isSemanticQuery ? "Try a different description or search by exact word." : "Try another spelling or clear the level filter."}
-                action={{ label: 'Clear filters', onPress: clearFilters, testID: 'discover-clear-filters' }}
+                title={term ? `No words match "${term}"` : 'No words at this level yet'}
+                description={
+                  term && cefr
+                    ? `Nothing in ${cefr}. Try all levels or check the spelling.`
+                    : term
+                    ? 'Check the spelling, or describe the meaning in a few words.'
+                    : 'Try another level.'
+                }
+                action={
+                  term && cefr
+                    ? { label: 'Search all levels', onPress: () => setCefr(null), testID: 'discover-all-levels' }
+                    : { label: 'Back to Discover', onPress: clearAll, testID: 'discover-clear-filters' }
+                }
               />
             )
           }
         />
-      ) : (
-        <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
-          {/* Continue exploring — only the real continue_word, never fabricated */}
-          {missionQ.data?.continue_word ? (
-            <>
-              <AppText size={13} weight="medium" color={colors.muted} style={styles.sectionLabel}>
-                PICK UP WHERE YOU LEFT OFF
-              </AppText>
-              <Pressable
-                testID="discover-continue"
-                onPress={() => router.push(`/word/${missionQ.data!.continue_word!.id}`)}
-                accessibilityRole="button"
-                accessibilityLabel={`Open ${missionQ.data!.continue_word.headword}`}
-              >
-                <Card style={styles.continueCard}>
-                  <View style={styles.continueIcon}>
-                    <Icon name="book-open-variant" size={20} color={colors.brand} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <AppText weight="medium" size={16}>{missionQ.data!.continue_word.headword}</AppText>
-                    <AppText size={13} color={colors.muted} numberOfLines={1} style={{ marginTop: 2 }}>
-                      {missionQ.data!.continue_word.simple_definition}
-                    </AppText>
-                  </View>
-                  <Icon name="chevron-right" size={22} color={colors.muted} />
-                </Card>
-              </Pressable>
-            </>
-          ) : null}
+      </View>
+    );
+  }
 
-          <AppText size={13} weight="medium" color={colors.muted} style={styles.sectionLabel}>
-            EXPLORE TOPICS
-          </AppText>
-          {topicsQ.isLoading ? (
-            <View style={styles.grid}>
-              {[0, 1, 2, 3].map((i) => <Skeleton key={i} width="47%" height={120} rounded={16} />)}
+  // ---- browse mode --------------------------------------------------------
+  const ovFailed = overviewQ.isError && !ov;
+  const allFailed = ovFailed && topicsQ.isError;
+  const offlineAll = allFailed && overviewQ.error instanceof ApiError && overviewQ.error.network;
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top + 16 }]} testID="discover-screen">
+      {header}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.browse}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        onScrollBeginDrag={Keyboard.dismiss}
+        refreshControl={
+          <RefreshControl
+            refreshing={overviewQ.isRefetching || topicsQ.isRefetching}
+            onRefresh={() => { overviewQ.refetch(); topicsQ.refetch(); }}
+            tintColor={colors.brand}
+            colors={[colors.brand]}
+          />
+        }
+      >
+        {recent.length ? (
+          <View style={styles.recent} testID="recent-searches">
+            <View style={styles.recentHead}>
+              <AppText variant="label" color={colors.onSurfaceTertiary}>Recent searches</AppText>
+              <Pressable
+                onPress={() => { clearRecentSearches(); setRecent([]); }}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Clear recent searches"
+                style={styles.inlineAction}
+              >
+                <AppText variant="caption" color={colors.muted}>Clear</AppText>
+              </Pressable>
             </View>
-          ) : topicsQ.isError ? (
-            <EmptyState
-              icon="alert-circle-outline"
-              title="Couldn't load topics"
-              description="Please try again."
-              action={{ label: 'Retry', onPress: () => topicsQ.refetch(), testID: 'topics-retry' }}
-              compact
-            />
-          ) : (topicsQ.data?.topics ?? []).length === 0 ? (
-            <EmptyState
-              icon="shape-outline"
-              title="No topics yet"
-              description="Topics will appear here once vocabulary is grouped."
-              compact
-            />
-          ) : (
-            <View style={styles.grid}>
-              {topicsQ.data?.topics.map((t) => (
-                <Pressable
-                  key={t.slug}
-                  testID={`topic-${t.slug}`}
-                  onPress={() => router.push(`/topic/${t.slug}`)}
-                  style={styles.topicCard}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Browse ${t.name}`}
-                >
-                  <View style={styles.topicIcon}>
-                    <Icon name={t.icon as any} size={24} color={colors.brand} />
-                  </View>
-                  <AppText weight="medium" size={15} style={{ marginTop: 10 }}>{t.name}</AppText>
-                  <AppText size={12} color={colors.muted} style={{ marginTop: 2 }}>
-                    {t.word_count} word{t.word_count === 1 ? '' : 's'}
-                  </AppText>
-                </Pressable>
+            <View style={styles.wrapRow}>
+              {recent.map((r) => (
+                <Chip key={r} label={r} onPress={() => { setSearch(r); setDebounced(r); }} accessibilityLabel={`Search ${r} again`} testID={`recent-${r}`} />
               ))}
             </View>
-          )}
+          </View>
+        ) : null}
 
-          {/* Exam vocabulary — real list from /exams, only rendered when non-empty */}
-          {!examsQ.isLoading && examsSorted.length > 0 ? (
-            <>
-              <AppText size={13} weight="medium" color={colors.muted} style={styles.sectionLabel}>
-                EXAM VOCABULARY
-              </AppText>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-                {examsSorted.map((e) => (
+        {allFailed ? (
+          <EmptyState
+            testID="discover-offline"
+            icon={offlineAll ? 'wifi-off' : 'alert-circle-outline'}
+            title={offlineAll ? "You're offline" : "Couldn't load Discover"}
+            description={offlineAll ? "Vocabist can't reach the server. Check your connection, then try again." : 'Please try again in a moment.'}
+            action={{ label: 'Try again', onPress: () => { overviewQ.refetch(); topicsQ.refetch(); }, testID: 'discover-retry-all' }}
+          />
+        ) : (
+          <>
+            {/* C. Browse by level */}
+            <View style={styles.sectionFirst}>
+              <SectionHeader
+                title="Browse by level"
+                subtitle={ov?.student_level ? `Your level is ${ov.student_level}` : 'From first words to advanced English'}
+              />
+              {overviewQ.isLoading ? (
+                <Skeleton height={184} rounded={12} />
+              ) : (
+                <LevelGrid levels={levels} onSelect={(c) => setCefr(c)} testID="level-grid" />
+              )}
+              {ovFailed ? (
+                <InlineNotice style={{ marginTop: 10 }} message="Word counts are unavailable right now." action={{ label: 'Retry', onPress: () => overviewQ.refetch() }} />
+              ) : null}
+            </View>
+
+            {/* D. Explore topics */}
+            <View style={styles.section}>
+              <SectionHeader title="Explore topics" subtitle="Vocabulary grouped by subject" />
+              {ov?.continue_topic ? (
+                <ListRow
+                  testID="continue-topic"
+                  icon="play"
+                  eyebrow="Keep going"
+                  title={ov.continue_topic.name}
+                  subtitle={`${ov.continue_topic.practised} of ${ov.continue_topic.total} words practised`}
+                  onPress={() => go(`/topic/${ov.continue_topic!.slug}`)}
+                  style={{ marginBottom: 12 }}
+                />
+              ) : null}
+              {topicsQ.isLoading ? (
+                <View style={styles.grid}>
+                  {[0, 1, 2, 3].map((i) => <Skeleton key={i} width="48%" height={168} rounded={20} />)}
+                </View>
+              ) : topicsQ.isError ? (
+                <InlineNotice message="Couldn't load topics." action={{ label: 'Retry', onPress: () => topicsQ.refetch() }} />
+              ) : topics.length === 0 ? (
+                <AppText variant="caption" color={colors.muted}>Topics will appear here once vocabulary is published.</AppText>
+              ) : (
+                <View style={styles.grid} testID="topic-grid">
+                  {topics.map((t) => (
+                    <CollectionTile
+                      key={t.slug}
+                      item={t}
+                      practised={ov?.topic_progress[t.slug]?.practised}
+                      onPress={() => go(`/topic/${t.slug}`)}
+                      style={styles.gridItem}
+                      testID={`topic-${t.slug}`}
+                    />
+                  ))}
+                </View>
+              )}
+            </View>
+
+            {/* E. Exam vocabulary: the student's own exam only */}
+            {ov ? (
+              <View style={styles.section}>
+                <SectionHeader
+                  title="Exam vocabulary"
+                  action={ov.active_exam ? { label: 'All exams', onPress: () => go('/exams'), testID: 'discover-all-exams' } : undefined}
+                />
+                {ov.active_exam ? (
                   <Pressable
-                    key={e.slug}
-                    testID={`discover-exam-${e.slug}`}
-                    onPress={() => router.push(`/exam/${e.slug}`)}
-                    style={styles.examPill}
+                    testID={`discover-exam-${ov.active_exam.slug}`}
+                    onPress={() => go(`/exam/${ov.active_exam!.slug}`)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Open ${e.name}`}
+                    accessibilityLabel={`${ov.active_exam.name} vocabulary, ${ov.active_exam.practised} of ${ov.active_exam.word_count} words practised`}
+                    style={({ pressed }) => [styles.examCard, pressed && styles.pressed]}
                   >
-                    <Icon name="trophy-outline" size={18} color={colors.brand} />
-                    <View style={{ marginLeft: 8 }}>
-                      <AppText weight="medium" size={14}>{e.name}</AppText>
-                      {typeof e.word_count === 'number' ? (
-                        <AppText size={12} color={colors.muted} style={{ marginTop: 1 }}>
-                          {e.word_count} words
-                        </AppText>
-                      ) : null}
+                    <View style={styles.examTop}>
+                      <View style={styles.examBadge}>
+                        <Icon name="school-outline" size={20} color={colors.brand} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <AppText variant="overline" color={colors.muted}>Your exam</AppText>
+                        <AppText variant="bodyStrong">{ov.active_exam.name} vocabulary</AppText>
+                      </View>
+                      <Icon name="chevron-right" size={22} color={colors.muted} />
                     </View>
+                    <ProgressBar
+                      value={ov.active_exam.word_count ? ov.active_exam.practised / ov.active_exam.word_count : 0}
+                      style={{ marginTop: 14 }}
+                      accessibilityLabel={`${ov.active_exam.practised} of ${ov.active_exam.word_count} words practised`}
+                    />
+                    <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }}>
+                      {ov.active_exam.practised} of {ov.active_exam.word_count} words practised
+                    </AppText>
                   </Pressable>
-                ))}
-              </ScrollView>
-            </>
-          ) : null}
-        </ScrollView>
-      )}
+                ) : (
+                  <ListRow
+                    testID="discover-exams-entry"
+                    icon="school-outline"
+                    tone="neutral"
+                    title="Preparing for an exam?"
+                    subtitle="Choose your exam to see its word list"
+                    onPress={() => go('/exams')}
+                  />
+                )}
+              </View>
+            ) : null}
+
+            {/* F. Recommended for you (from level, exam and progress) */}
+            {ov && ov.recommended.words.length ? (
+              <View style={styles.section}>
+                <SectionHeader title="Recommended for you" subtitle={ov.recommended.reason ?? undefined} />
+                <View style={{ gap: 10 }} testID="recommended-words">
+                  {ov.recommended.words.map((w) => (
+                    <WordRow
+                      key={w.id}
+                      item={withSaved(w)}
+                      onPress={() => go(`/word/${w.id}`)}
+                      onToggleSave={() => toggleSave(withSaved(w))}
+                      trailing="save"
+                      testID={`recommended-${w.id}`}
+                    />
+                  ))}
+                </View>
+              </View>
+            ) : null}
+          </>
+        )}
+      </ScrollView>
     </View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.surface },
-  header: {
-    paddingHorizontal: t.spacing.lg,
-    paddingBottom: t.spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.divider,
+  headerWrap: { borderBottomWidth: 1, borderBottomColor: t.colors.divider, paddingBottom: t.spacing.md },
+  headerInner: { paddingHorizontal: t.layout.screenPadding, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center' },
+  filterRail: { marginTop: t.spacing.md, marginHorizontal: -t.layout.screenPadding },
+  filterRow: { gap: t.spacing.sm, paddingHorizontal: t.layout.screenPadding },
+  list: {
+    paddingHorizontal: t.layout.screenPadding, paddingTop: t.spacing.lg, paddingBottom: t.spacing.xxl,
+    width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center',
   },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing.sm,
-    backgroundColor: t.colors.surfaceTertiary,
-    borderRadius: t.radius.md,
-    paddingHorizontal: t.spacing.md,
-    height: 48,
+  browse: {
+    paddingHorizontal: t.layout.screenPadding, paddingTop: t.spacing.lg, paddingBottom: t.spacing.xxl,
+    width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center',
   },
-  searchInput: {
-    flex: 1,
-    fontFamily: t.fontFamily.regular,
-    fontSize: 15,
-    color: t.colors.onSurface,
-    height: '100%',
-  },
-  chipRow: { gap: t.spacing.sm, paddingTop: t.spacing.md, paddingRight: t.spacing.lg },
-  chip: {
-    height: 36,
-    paddingHorizontal: t.spacing.lg,
-    borderRadius: t.radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    flexShrink: 0,
-  },
-  chipActive: { backgroundColor: t.colors.surfaceInverse, borderColor: t.colors.surfaceInverse },
-  chipInactive: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-
-  list: { paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.lg, paddingBottom: 32, gap: 12 },
-
-  sectionLabel: { letterSpacing: 0.5, marginTop: t.spacing.sm, marginBottom: 2 },
-
-  continueCard: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
-  continueIcon: {
-    width: 44, height: 44, borderRadius: t.radius.md,
-    backgroundColor: t.colors.brandTertiary,
-    alignItems: 'center', justifyContent: 'center',
-  },
-
+  resultsHead: { flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.md, marginBottom: t.spacing.md },
+  textAction: { minHeight: t.layout.minTouch, justifyContent: 'center', paddingLeft: t.spacing.sm, marginTop: -10 },
+  inlineAction: { minHeight: t.layout.minTouch, justifyContent: 'center', paddingLeft: t.spacing.sm },
+  endOfList: { textAlign: 'center', paddingVertical: t.spacing.lg },
+  recent: { marginBottom: t.spacing.md },
+  recentHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm },
+  sectionFirst: { marginTop: t.spacing.sm },
+  section: { marginTop: t.layout.sectionGap },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.md },
-  topicCard: {
-    width: '47%',
-    flexGrow: 1,
-    backgroundColor: t.colors.surfaceSecondary,
-    borderRadius: t.radius.lg,
-    borderWidth: 1,
-    borderColor: t.colors.border,
+  gridItem: { flexBasis: '46%', flexGrow: 1 },
+  examCard: {
+    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border,
     padding: t.spacing.lg,
-    ...t.shadow.sm,
   },
-  topicIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: t.radius.md,
-    backgroundColor: t.colors.brandTertiary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  examPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: t.colors.surfaceSecondary,
-    borderWidth: 1,
-    borderColor: t.colors.border,
-    borderRadius: t.radius.md,
-    paddingHorizontal: t.spacing.md,
-    paddingVertical: 10,
-    minHeight: 48,
-  },
-
-  endOfList: { textAlign: 'center', paddingVertical: t.spacing.md },
-
-  semanticBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: t.spacing.sm,
-    paddingHorizontal: t.spacing.md,
-    paddingVertical: 6,
-    backgroundColor: t.colors.brandTertiary,
-    borderRadius: t.radius.pill,
-    alignSelf: 'flex-start',
-  },
+  examTop: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
+  examBadge: { width: 44, height: 44, borderRadius: t.radius.md, backgroundColor: t.colors.brandTertiary, alignItems: 'center', justifyContent: 'center' },
+  pressed: { backgroundColor: t.colors.surfaceTertiary },
 }));

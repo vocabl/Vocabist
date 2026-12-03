@@ -429,7 +429,7 @@ function WordChips({ items, kind }: { items: WordRef[]; kind: string }) {
       {items.map((it, i) => (
         <Pressable
           key={`${it.headword}-${i}`}
-          onPress={() => it.id ? router.push(`/word/${it.id}`) : router.push(`/(tabs)/discover?q=${encodeURIComponent(it.headword)}`)}
+          onPress={() => it.id ? router.push(`/word/${it.id}`) : router.push(`/(tabs)/discover?q=${encodeURIComponent(it.headword)}&t=${Date.now()}`)}
           style={styles.wordChip}
           testID={`related-chip-${it.headword}`}
           accessibilityRole="button"
