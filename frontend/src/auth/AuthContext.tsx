@@ -1,5 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, apiConfigured, initServer, loadToken, setToken } from '@/src/api/client';
+import { clearRecentSearches } from '@/src/utils/recentSearches';
+import { clearResume } from '@/src/utils/resume';
 
 export type User = {
   user_id: string;
@@ -18,6 +21,7 @@ type AuthState = {
   /** Exchange a Google ID token (from native Google sign-in) for a Vocabist session. */
   signInGoogleIdToken: (idToken: string) => Promise<void>;
   signOut: () => Promise<void>;
+  forgetAccount: () => Promise<void>;
   refresh: () => Promise<void>;
 };
 
@@ -27,6 +31,13 @@ export const useAuth = () => useContext(AuthContext);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const qc = useQueryClient();
+
+  // Nothing cached for one student may be shown to the next one on this device.
+  const forgetLocalData = useCallback(async () => {
+    qc.clear();
+    await Promise.all([clearRecentSearches(), clearResume()]);
+  }, [qc]);
 
   const checkExisting = useCallback(async () => {
     try {
@@ -60,9 +71,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [checkExisting]);
 
   const finish = useCallback(async (data: { token: string; user: User }) => {
+    qc.clear();
     await setToken(data.token);
     setUser(data.user);
-  }, []);
+  }, [qc]);
 
   const signInEmail = useCallback(async (email: string, password: string) => {
     await finish(await api<{ token: string; user: User }>('/auth/login', {
@@ -89,12 +101,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       /* ignore */
     }
     await setToken(null);
+    await forgetLocalData();
     setUser(null);
-  }, []);
+  }, [forgetLocalData]);
+
+  /** After the server has deleted the account: drop the token and all local data. */
+  const forgetAccount = useCallback(async () => {
+    await setToken(null);
+    await forgetLocalData();
+    setUser(null);
+  }, [forgetLocalData]);
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, signInEmail, signUpEmail, signInGoogleIdToken, signOut, refresh: checkExisting }}
+      value={{ user, loading, signInEmail, signUpEmail, signInGoogleIdToken, signOut, forgetAccount, refresh: checkExisting }}
     >
       {children}
     </AuthContext.Provider>

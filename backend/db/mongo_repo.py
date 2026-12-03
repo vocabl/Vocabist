@@ -408,6 +408,15 @@ class MongoRepository(DatabaseRepository):
             {"_id": 0, "props": 1, "created_at": 1},
         ).to_list(5000)
 
+    async def delete_user_account(self, user_id: str) -> Dict[str, int]:
+        if not user_id or not isinstance(user_id, str):
+            raise ValueError("user_id required")
+        removed: Dict[str, int] = {}
+        for coll in self.USER_DATA_TABLES + ("dual_write_outbox", "users"):
+            r = await self._db[coll].delete_many({"user_id": user_id})
+            removed[coll] = r.deleted_count
+        return removed
+
     async def count_ai_coach_today(self, user_id: str) -> int:
         from datetime import date as _date
         today = _date.today().isoformat()

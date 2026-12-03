@@ -3,6 +3,7 @@
 The real FastAPI routes run against an in-memory repository, so these tests
 check scoring, duplicate protection, scheduling hand-off, session summaries,
 abandoned sessions and entitlement caps without touching production data."""
+import asyncio
 import copy
 import os
 import sys
@@ -99,6 +100,8 @@ def env(monkeypatch):
     monkeypatch.setattr(server, "repo", repo)
     server._RECENT_ATTEMPTS.clear()
     server._COMPLETED_SESSIONS.clear()
+    server._ATTEMPT_LOCKS.clear()
+    server._COMPLETE_LOCKS.clear()
     server.app.dependency_overrides[server.get_current_user] = lambda: dict(USER)
     client = TestClient(server.app)
     yield client, repo
@@ -241,10 +244,54 @@ def test_new_words_respect_daily_entitlement(env, monkeypatch):
     assert all(q["teach"] for q in s["questions"])                  # new words get a lesson card first
 
 
-def test_legacy_correct_flag_still_supported(env):
+def test_client_correct_flag_alone_is_rejected(env):
     client, repo = env
     r = client.post("/api/practice/answer", json={"word_id": "abate", "mode": "multiple_choice", "correct": True})
-    assert r.status_code == 200 and r.json()["correct"] is True and repo.progress["abate"]["times_correct"] == 1
+    assert r.status_code == 422 and "update Vocabist" in r.json()["detail"]
+    assert repo.progress == {} and repo.xp == 0 and not repo.events
+
+
+def test_concurrent_duplicate_attempt_is_applied_once(env, monkeypatch):
+    client, repo = env
+    s = _start(client, source="word", ref="abate", mode="multiple_choice")
+    q = s["questions"][0]
+    orig = repo.get_word_progress
+
+    async def slow(uid, wid):
+        await asyncio.sleep(0.02)                 # lets the two requests interleave
+        return await orig(uid, wid)
+    monkeypatch.setattr(repo, "get_word_progress", slow)
+    server._ATTEMPT_LOCKS.clear()
+    body = server.AnswerBody(word_id=q["word_id"], mode=q["mode"], answer=q["answer"], response_time_ms=3000,
+                             session_id=s["session_id"], attempt_id=q["attempt_key"])
+
+    async def both():
+        return await asyncio.gather(server.practice_answer(body, dict(USER)), server.practice_answer(body, dict(USER)))
+    r1, r2 = asyncio.run(both())
+    assert sorted([r1["duplicate"], r2["duplicate"]]) == [False, True]
+    assert repo.progress["abate"]["times_seen"] == 1 and repo.xp == 10
+    assert sum(1 for e in repo.events if e["event"] == "answer_submitted") == 1
+
+
+def test_complete_without_session_id_records_nothing(env):
+    client, repo = env
+    for body in ({"answered": 10, "correct": 10}, {"answered": 3, "correct": 3, "session_id": "not-a-session"}):
+        c = client.post("/api/practice/complete", json=body).json()
+        assert c["recorded"] is False and c["summary"] is None
+    assert repo.sessions == [] and repo.profile["streak"] == 0
+
+
+def test_complete_never_falls_back_to_client_counts(env, monkeypatch):
+    client, repo = env
+    s = _start(client, source="word", ref="abate", mode="multiple_choice")
+    q = s["questions"][0]
+    _answer(client, q, s["session_id"], q["answer"])
+
+    async def down(uid, since):
+        raise RuntimeError("db down")
+    monkeypatch.setattr(repo, "get_answer_events_since", down)
+    r = client.post("/api/practice/complete", json={"session_id": s["session_id"], "answered": 50, "correct": 50})
+    assert r.status_code == 503 and repo.sessions == []
 
 
 def test_rebuilt_question_matches_served_answer():

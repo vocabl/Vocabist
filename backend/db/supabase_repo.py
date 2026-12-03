@@ -609,6 +609,16 @@ class SupabaseRepository(DatabaseRepository):
         ).limit(5000).execute()
         return _normalize_docs(r.data or [])
 
+    async def delete_user_account(self, user_id: str) -> Dict[str, int]:
+        if not user_id or not isinstance(user_id, str):
+            raise ValueError("user_id required")
+        sb = await self._client()
+        removed: Dict[str, int] = {}
+        for table in self.USER_DATA_TABLES + ("users",):
+            r = await sb.table(table).delete().eq("user_id", user_id).execute()
+            removed[table] = len(r.data or [])
+        return removed
+
     async def count_ai_coach_today(self, user_id: str) -> int:
         today = _date.today().isoformat()
         sb = await self._client()

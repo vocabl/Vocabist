@@ -828,21 +828,31 @@ async def practice_answer(body: AnswerBody, user: dict = Depends(get_current_use
     if not word_meta:
         raise HTTPException(status_code=404, detail="Word not found")
 
-    correct_answer = None
-    if body.answer is not None:
-        q = rebuild_question(word_meta, body.mode, await all_words_cache())
-        if q:
-            correct = score_answer(q, body.answer, body.response_time_ms)["correct"]
-            correct_answer = q["answer"]
-        elif body.correct is not None:
-            correct = bool(body.correct)
-        else:
-            raise HTTPException(status_code=422, detail="This question can no longer be checked")
-    elif body.correct is not None:
-        correct = bool(body.correct)
-    else:
-        raise HTTPException(status_code=422, detail="Send an answer")
+    # The server always decides correctness. A client-sent `correct` flag is
+    # ignored (older app versions that only send it are asked to update).
+    if body.answer is None:
+        raise HTTPException(status_code=422, detail="Please update Vocabist to keep practising.")
+    q = rebuild_question(word_meta, body.mode, await all_words_cache())
+    if not q:
+        raise HTTPException(status_code=409, detail="This question can no longer be checked. It was skipped.")
+    correct = score_answer(q, body.answer, body.response_time_ms)["correct"]
+    correct_answer = q["answer"]
 
+    if aid:
+        # Two identical requests in flight: the second waits and gets the recorded result.
+        lock = _ATTEMPT_LOCKS.setdefault((uid, aid), _asyncio.Lock())
+        async with lock:
+            cached = _RECENT_ATTEMPTS.get((uid, aid))
+            if cached:
+                return {**cached, "duplicate": True}
+            return await _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now)
+    return await _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now)
+
+
+_ATTEMPT_LOCKS: dict = {}
+
+
+async def _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now) -> dict:
     prev = await repo.get_word_progress(uid, body.word_id)
     updated = adaptive_update_progress(prev, correct, body.response_time_ms, word_meta, now)
     updated_full = {"user_id": uid, "word_id": body.word_id, **updated}
@@ -873,6 +883,7 @@ async def practice_answer(body: AnswerBody, user: dict = Depends(get_current_use
     if aid:
         if len(_RECENT_ATTEMPTS) >= _RECENT_ATTEMPTS_MAX:
             _RECENT_ATTEMPTS.clear()
+            _ATTEMPT_LOCKS.clear()
         _RECENT_ATTEMPTS[(uid, aid)] = {**result, "xp_gain": 0, "just_mastered": False}
     return result
 
@@ -880,14 +891,29 @@ async def practice_answer(body: AnswerBody, user: dict = Depends(get_current_use
 _COMPLETED_SESSIONS: dict = {}   # (user_id, session_id) -> response
 
 
+_COMPLETE_LOCKS: dict = {}
+
+
 @api.post("/practice/complete")
 async def practice_complete(body: SessionCompleteBody, user: dict = Depends(get_current_user)):
-    """Finish a session. With a `session_id` the summary and the stored study
-    session use only answers the server recorded for that session; completing
-    the same session twice does not count it twice."""
-    from practice_session import session_events, session_started_at, summarize_session, valid_session_id
+    """Finish a session. The summary and the stored study session use only
+    answers the server recorded for that session; completing the same session
+    twice does not count it twice. Without a valid session id nothing is
+    recorded (client-sent counts are never trusted)."""
+    from practice_session import valid_session_id
     uid = user["user_id"]
     sid = body.session_id if valid_session_id(body.session_id) else None
+    if not sid:
+        prof = await get_or_create_profile(uid)
+        return {"streak": prof.get("streak", 0), "longest_streak": prof.get("longest_streak", 0),
+                "summary": None, "recorded": False}
+    lock = _COMPLETE_LOCKS.setdefault((uid, sid), _asyncio.Lock())
+    async with lock:
+        return await _complete_session(body, user, uid, sid)
+
+
+async def _complete_session(body: SessionCompleteBody, user: dict, uid: str, sid: str) -> dict:
+    from practice_session import session_events, session_started_at, summarize_session
     summary = None
     if sid:
         done = _COMPLETED_SESSIONS.get((uid, sid))
@@ -913,6 +939,9 @@ async def practice_complete(body: SessionCompleteBody, user: dict = Depends(get_
                    "summary": summary, "already_completed": True}
             _COMPLETED_SESSIONS[(uid, sid)] = res
             return res
+        if summary is None:
+            # recorded answers could not be read: never fall back to client counts
+            raise HTTPException(status_code=503, detail="Your session could not be finished right now. Please try again.")
         if summary is not None:
             if summary["answered"] == 0:
                 # nothing was recorded: not a study session, streak untouched
@@ -1179,6 +1208,52 @@ async def update_profile_endpoint(body: ProfileUpdateBody, user: dict = Depends(
         await repo.update_user(uid, {"name": name})
     fresh_user = await repo.get_user_by_id(uid) or user
     return {"user": public_user(fresh_user), "profile": await repo.get_profile(uid)}
+
+
+class AccountDeleteBody(BaseModel):
+    # Email accounts re-enter their password; Google accounts (no password)
+    # type their email address instead.
+    password: Optional[str] = Field(default=None, max_length=200)
+    confirm_email: Optional[str] = Field(default=None, max_length=320)
+
+
+@api.post("/account/delete")
+async def delete_account(body: AccountDeleteBody, user: dict = Depends(get_current_user)):
+    """Permanently delete the signed-in student's account and learning data.
+    Ownership comes only from the session token; no other id is accepted.
+    Removes: sessions, profile, subscription record, word progress, saved words,
+    study sessions, analytics events, AI Coach usage, then the user; and blanks
+    the user id in the local AI usage log. Vocabulary and other users are untouched."""
+    import hashlib
+    uid = user["user_id"]
+    if user.get("password_hash"):
+        if not body.password or not pwd_ctx.verify(body.password, user["password_hash"]):
+            raise HTTPException(status_code=403, detail="Your password is not correct.")
+    else:
+        if (body.confirm_email or "").strip().lower() != (user.get("email") or "").lower():
+            raise HTTPException(status_code=403, detail="Type your account email to confirm.")
+    audit = logging.getLogger("vocabist.audit")
+    ref = hashlib.sha256(uid.encode()).hexdigest()[:16]
+    try:
+        removed = await repo.delete_user_account(uid)
+    except Exception as e:
+        audit.error('{"event": "account_delete_failed", "user_ref": "%s", "error": "%s"}', ref, type(e).__name__)
+        raise HTTPException(status_code=500, detail="Your account could not be fully deleted. Please try again.")
+    if await repo.get_user_by_id(uid):
+        audit.error('{"event": "account_delete_incomplete", "user_ref": "%s"}', ref)
+        raise HTTPException(status_code=500, detail="Your account could not be fully deleted. Please try again.")
+    try:
+        from ai import state_store
+        removed["ai_usage_log_anonymised"] = await state_store.forget_user_usage(uid)
+    except Exception:
+        removed["ai_usage_log_anonymised"] = -1
+    for cache in (_RECENT_ATTEMPTS, _COMPLETED_SESSIONS, _ATTEMPT_LOCKS, _COMPLETE_LOCKS):
+        for k in [k for k in cache if k and k[0] == uid]:
+            cache.pop(k, None)
+    _sentence_hits.pop(uid, None)
+    _translate_hits.pop(uid, None)
+    audit.info('{"event": "account_deleted", "user_ref": "%s", "removed": %s}', ref, json.dumps(removed))
+    return {"deleted": True, "removed": removed}
 
 
 class PasswordChangeBody(BaseModel):

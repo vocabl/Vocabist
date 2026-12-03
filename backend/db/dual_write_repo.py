@@ -302,6 +302,12 @@ class DualWriteRepository:  # intentionally NOT inheriting DatabaseRepository
         except Exception as e:
             log.warning(f"[dw] complete_practice_session mirror failed: {e}")
 
+    # Account deletion: both stores (Mongo authoritative first; Supabase must also succeed)
+    async def delete_user_account(self, user_id: str) -> Dict[str, int]:
+        removed = await self._mongo.delete_user_account(user_id)
+        mirror = await self._supabase.delete_user_account(user_id)
+        return {**{f"mongo.{k}": v for k, v in removed.items()}, **{f"supabase.{k}": v for k, v in mirror.items()}}
+
     # Analytics
     async def log_event(
         self, user_id: str, event: str, props: Dict[str, Any]

@@ -1,0 +1,56 @@
+import React from 'react';
+import { LegalPage } from '@/src/components/LegalPage';
+import { legal } from '@/src/legal';
+
+// Describes only what this version of the app actually does (see docs/PRIVACY_FACTS.md).
+export default function Privacy() {
+  return (
+    <LegalPage
+      title="Privacy policy"
+      webUrl={legal.privacyUrl}
+      intro="This page explains what Vocabist stores about you, why, and how you can delete it."
+      sections={[
+        {
+          title: 'What we store',
+          body: [
+            'Account: your email address, the name you choose, and a securely hashed password. If you sign in with Google we store the email, name and profile picture Google shares; we do not receive your Google password.',
+            'Learning: your answers to practice questions, which words you have practised, saved words, your daily goal, level and learning reason, practice sessions, and your progress and review schedule.',
+            'Usage events: actions such as starting a session or viewing a word, used to show your progress and to improve the app.',
+            'On this device only: your sign-in token (in the device’s secure storage), translation language, pronunciation accent, recent searches and an unfinished practice session.',
+          ],
+        },
+        {
+          title: 'Text and photos you send for help',
+          body: [
+            'Sentences you write, text you translate, and photos or documents you scan are sent to our server and processed by AI language services from NVIDIA to give feedback, translations or word lists. We keep a record that you wrote a sentence, not the sentence itself. Photos and documents are processed and not stored. Translations are kept for up to 7 days in the server’s memory to avoid repeating work; they are not linked to your account.',
+            'Words you import from text or photos may be added to the shared word library for review. They are not linked to your name.',
+            'AI feedback can be wrong. It is guidance, not a grade.',
+          ],
+        },
+        {
+          title: 'How it is used',
+          body: [
+            'To run your account, choose words and reviews for you, and show your progress. We do not sell your data and do not use it for advertising.',
+          ],
+        },
+        {
+          title: 'Where it is stored',
+          body: [
+            'Account and learning data are stored in a Supabase database. Data is sent over encrypted connections (HTTPS).',
+          ],
+        },
+        {
+          title: 'Deleting your data',
+          body: [
+            'You can delete your account in Profile → Account → Delete account. This permanently removes your account, profile, progress, answers, saved words, sessions and usage events from our database, and removes your account from the AI usage log.',
+            'How long backups of the database are kept, if any, has not been specified by the operator yet.',
+          ],
+        },
+        {
+          title: 'Children',
+          body: ['A minimum age for using Vocabist has not been set by the operator yet.'],
+        },
+      ]}
+    />
+  );
+}

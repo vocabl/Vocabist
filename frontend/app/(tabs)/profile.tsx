@@ -21,6 +21,7 @@ import { useEntitlement } from '@/src/hooks/useEntitlement';
 import { useIsAdmin } from '@/src/api/admin';
 import { api, ApiError } from '@/src/api/client';
 import { storage } from '@/src/utils/storage';
+import { legal } from '@/src/legal';
 import { getPreferredAccent, setPreferredAccent, type Accent } from '@/src/utils/audio';
 
 type ProfileData = {
@@ -33,10 +34,6 @@ const MINUTES = [5, 10, 15, 20, 30];
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const REASONS = ['School', 'Competitive exams', 'IELTS', 'TOEFL', 'SAT', 'GRE', 'Study abroad', 'Career', 'Everyday English', 'Academic English'];
 const LANG_KEY = 'vocabist.translationLanguage';
-// Published links (set at build time). Rows are hidden until they exist.
-const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL || '';
-const TERMS_URL = process.env.EXPO_PUBLIC_TERMS_URL || '';
-const SUPPORT_EMAIL = process.env.EXPO_PUBLIC_SUPPORT_EMAIL || '';
 
 /** Words per day for a time budget: the same rule the daily plan uses. */
 const wordsFor = (minutes: number) => Math.max(5, Math.round(minutes * 1.2));
@@ -259,19 +256,15 @@ export default function Profile() {
               <Button label="Change password" size="md" onPress={changePassword} loading={pwBusy} disabled={!pwCur || !pwNew} testID="pw-save" />
             </View>
           ) : null}
-          {PRIVACY_URL ? <LinkRow icon="shield-account-outline" label="Privacy policy" onPress={() => Linking.openURL(PRIVACY_URL)} /> : null}
-          {TERMS_URL ? <LinkRow icon="file-document-outline" label="Terms of service" onPress={() => Linking.openURL(TERMS_URL)} /> : null}
-          {SUPPORT_EMAIL ? <LinkRow icon="email-outline" label="Contact support" onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} /> : null}
-          {SUPPORT_EMAIL ? (
-            <LinkRow icon="account-remove-outline" label="Request account deletion"
-              onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Delete my Vocabist account')}&body=${encodeURIComponent(`Please delete the account for ${user?.email ?? ''}.`)}`)} />
+          <LinkRow icon="shield-account-outline" label="Privacy policy" onPress={() => router.push('/legal/privacy' as Href)} testID="privacy-link" />
+          <LinkRow icon="file-document-outline" label="Terms of service" onPress={() => router.push('/legal/terms' as Href)} testID="terms-link" />
+          {legal.supportEmail ? (
+            <LinkRow icon="email-outline" label="Contact support" external
+              onPress={() => Linking.openURL(`mailto:${legal.supportEmail}`)} testID="support-link" />
           ) : null}
+          <LinkRow icon="account-remove-outline" label="Delete account" danger
+            onPress={() => router.push('/account-delete' as Href)} testID="delete-account-link" />
         </View>
-        {!SUPPORT_EMAIL ? (
-          <AppText variant="caption" color={colors.muted} style={{ marginTop: 10 }} testID="deletion-note">
-            Deleting your account isn't available in the app yet{PRIVACY_URL ? '' : ', and the privacy policy is not published yet'}.
-          </AppText>
-        ) : null}
         <Button label="Sign out" variant="ghost" icon="logout" onPress={signOut} style={{ marginTop: 16 }} testID="logout-button" />
       </View>
 
@@ -286,14 +279,18 @@ export default function Profile() {
   );
 }
 
-function LinkRow({ icon, label, onPress }: { icon: React.ComponentProps<typeof Icon>['name']; label: string; onPress: () => void }) {
+function LinkRow({ icon, label, onPress, external, danger, testID }: {
+  icon: React.ComponentProps<typeof Icon>['name']; label: string; onPress: () => void;
+  external?: boolean; danger?: boolean; testID?: string;
+}) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="link" style={({ pressed }) => [styles.row, styles.divider, pressed && { backgroundColor: colors.surfaceTertiary }]}>
-      <Icon name={icon} size={20} color={colors.onSurfaceTertiary} />
-      <AppText variant="body" style={{ flex: 1 }}>{label}</AppText>
-      <Icon name="open-in-new" size={18} color={colors.muted} />
+    <Pressable onPress={onPress} accessibilityRole={external ? 'link' : 'button'} testID={testID}
+      style={({ pressed }) => [styles.row, styles.divider, pressed && { backgroundColor: colors.surfaceTertiary }]}>
+      <Icon name={icon} size={20} color={danger ? colors.onErrorSoft : colors.onSurfaceTertiary} />
+      <AppText variant="body" color={danger ? colors.onErrorSoft : undefined} style={{ flex: 1 }}>{label}</AppText>
+      <Icon name={external ? 'open-in-new' : 'chevron-right'} size={18} color={colors.muted} />
     </Pressable>
   );
 }

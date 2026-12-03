@@ -229,7 +229,7 @@ export default function Home() {
             testID="resume-session-card"
             icon="play"
             title={resumeTitle(resume)}
-            subtitle={`${resume.answered} of ${resume.total} answered · ${timeAgo(resume.updatedAt)}`}
+            subtitle={`${resume.answered} of ${resume.total} answered · ${timeAgo(resume.updatedAt)} · saved on this device`}
             accessibilityHint="Continues at your next unanswered question"
             onPress={() => go(resumeHref(resume))}
           />

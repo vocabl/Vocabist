@@ -243,6 +243,15 @@ class DatabaseRepository:
     async def count_ai_coach_today(self, user_id: str) -> int:
         raise NotImplementedError
 
+    # Every table/collection holding data that belongs to one user. The user row
+    # is removed last, so an interrupted deletion can simply be run again.
+    USER_DATA_TABLES = ("user_sessions", "ai_coach_usage", "analytics_events", "study_sessions",
+                        "saved_words", "user_word_progress", "subscriptions", "profiles")
+
+    async def delete_user_account(self, user_id: str) -> Dict[str, int]:
+        """Delete all rows owned by `user_id` (only that user). Returns rows removed per table."""
+        raise NotImplementedError
+
     # ------------------------------------------------------------------ #
     # AI COACH
     # ------------------------------------------------------------------ #

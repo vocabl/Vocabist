@@ -85,7 +85,7 @@ export default function Practice() {
             testID="practice-resume"
             icon="play"
             title={sourceMeta(resume.source, resume.ref).title}
-            subtitle={`${resume.answered} of ${resume.total} answered${resume.session ? ' · continue from the next question' : ''}`}
+            subtitle={`${resume.answered} of ${resume.total} answered${resume.session ? ' · continue from the next question' : ''} · saved on this device`}
             onPress={() => go(resumeHref(resume))}
           />
         </View>

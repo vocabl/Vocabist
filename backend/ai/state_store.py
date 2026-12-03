@@ -98,6 +98,37 @@ async def append_usage(record: Dict[str, Any]) -> None:
             pass
 
 
+async def forget_user_usage(user_id: str) -> int:
+    """Account deletion: blank `user_id` on that user's AI usage lines (the
+    aggregate token/latency figures stay). Returns the number of lines changed."""
+    if not user_id:
+        return 0
+    async with _lock:
+        if not os.path.exists(_USAGE_PATH):
+            return 0
+        with open(_USAGE_PATH, "r") as f:
+            lines = f.readlines()
+        changed, out = 0, []
+        for line in lines:
+            try:
+                rec = json.loads(line)
+            except Exception:
+                out.append(line)
+                continue
+            if rec.get("user_id") == user_id:
+                rec["user_id"] = None
+                changed += 1
+                out.append(json.dumps(rec, default=str) + "\n")
+            else:
+                out.append(line)
+        if changed:
+            tmp = _USAGE_PATH + ".tmp"
+            with open(tmp, "w") as f:
+                f.writelines(out)
+            os.replace(tmp, _USAGE_PATH)
+        return changed
+
+
 async def read_usage(limit: int = 5000) -> List[Dict[str, Any]]:
     async with _lock:
         if not os.path.exists(_USAGE_PATH):

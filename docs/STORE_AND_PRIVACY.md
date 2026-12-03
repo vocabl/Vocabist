@@ -42,9 +42,14 @@ must state accurately:
   translate, sentences you submit, words for explanations, and images for Visual
   Capture); Google Cloud (API hosting); Google Sign-In if used.
 - **Not done:** no advertising, no tracking across apps, no sale of data.
-- **Deletion:** how a user requests account deletion. Apple requires in-app account
-  deletion for apps with account creation (see open items).
+- **Deletion:** in-app, Profile → Account → Delete account (`POST /api/account/delete`,
+  implemented 2026-12-03; details in `docs/PRIVACY_FACTS.md`).
 - **Contact:** a support email address.
+
+The in-app pages (`frontend/app/legal/privacy.tsx`, `terms.tsx`) already cover
+these points with owner details as documented placeholders. A public web copy is
+still needed for the store listings. See `docs/PRIVACY_FACTS.md` for the source of
+each statement and the placeholder variables.
 
 ## Data safety (Play) / privacy nutrition label (Apple)
 
@@ -62,6 +67,8 @@ The iOS privacy manifest is declared in `frontend/app.json` (`privacyManifests`)
 | Auth persistence | Opaque Bearer session token in `expo-secure-store` (Keychain / Keystore); an offline launch keeps the session, and only a 401/403 signs the user out |
 | Session lifetime | Existing 7-day server sessions; no refresh token (the user signs in again after expiry) |
 | Authorization | Every learner route depends on `get_current_user`; admin routes are gated by the server-side `ADMIN_EMAILS` allowlist (tested: 401/403) |
+| Practice integrity | Answers are scored on the server only; the client `correct` flag is ignored (422 without an answer). Attempt ids are applied once, also under concurrent duplicates; session completion is idempotent and uses only server-recorded answers |
+| Device data on sign-out | Query cache, recent searches and the unfinished session are cleared on sign-in, sign-out and account deletion, so a second student on the same device sees none of the first student's data |
 | Google sign-in | ID token verified server-side with Google (issuer, audience = configured client IDs, verified email) |
 | Rate limits | AI Coach daily quota (existing); translation 40/h (free) and 400/h (pro); sentence feedback 20/h and 200/h, per user and per instance |
 | Supabase RLS | Unchanged. The API uses the service role; the app never talks to Supabase directly |
@@ -82,8 +89,13 @@ The iOS privacy manifest is declared in `frontend/app.json` (`privacyManifests`)
 
 ## Open items before public submission
 
-1. Privacy policy and support URL/email (needs the owner's domain and contact).
-2. In-app account deletion (Apple guideline 5.1.1(v)): a backend endpoint and a
-   Settings action are needed; not implemented in this change.
-3. Developer accounts (Apple, Google Play) and an Expo account; see
-   `docs/MOBILE_RELEASE.md`.
+1. Owner legal details: operator name and address, support email, public privacy
+   and terms URLs, backup retention, minimum age, governing law
+   (`docs/PRIVACY_FACTS.md`). The in-app texts need the owner's (or a lawyer's) review.
+2. ~~In-app account deletion~~: done (Phase 6). A public web page describing how to
+   delete an account is still needed for the Play listing.
+3. A hosted HTTPS backend. The preview APK has no built-in server address and
+   asks for one in "Server settings".
+4. Developer accounts (Apple, Google Play) and an Expo account; see
+   `docs/MOBILE_RELEASE.md`. Play release signing is separate from the
+   debug-signed preview APK.
