@@ -1,10 +1,21 @@
 import { storage } from '@/src/utils/storage';
+import type { Question, SessionResult } from '@/src/utils/practiceSession';
 
 /**
- * Remembers a practice session the student left part-way, so Home can offer
- * to continue it. Answers are already saved on the server one by one; this only
- * records where the student was (source, how far) on this device.
+ * Remembers a practice session the student left part-way, on this device.
+ * Answers are saved on the server one by one as they are given; this snapshot
+ * only stores the question set and position so the session can continue at the
+ * next unanswered question. Re-sending an already-saved answer is harmless: the
+ * server recognises its attempt id and does not apply it twice.
  */
+export type SessionSnapshot = {
+  sessionId: string;
+  questions: Question[];
+  /** index of the next question to show */
+  index: number;
+  results: SessionResult[];
+};
+
 export type ResumeState = {
   userId: string;
   source: string;
@@ -12,12 +23,13 @@ export type ResumeState = {
   answered: number;
   total: number;
   updatedAt: number;
+  session?: SessionSnapshot;
 };
 
 const KEY = 'vocabist.resume';
 const MAX_AGE_MS = 18 * 60 * 60 * 1000;
 /** Sources that can be restarted from Home with the same parameters. */
-const RESUMABLE = new Set(['mission', 'topic', 'exam', 'saved', 'slipping', 'list']);
+const RESUMABLE = new Set(['mission', 'new', 'review', 'weak', 'topic', 'level', 'exam', 'saved', 'slipping', 'list', 'word']);
 
 export async function saveResume(s: ResumeState): Promise<void> {
   if (!RESUMABLE.has(s.source)) return;
@@ -40,5 +52,6 @@ export async function loadResume(userId: string | undefined): Promise<ResumeStat
 export function resumeHref(s: ResumeState): string {
   const p = new URLSearchParams({ source: s.source });
   if (s.ref) p.set('ref', s.ref);
+  if (s.session) p.set('resume', '1');
   return `/session?${p.toString()}`;
 }

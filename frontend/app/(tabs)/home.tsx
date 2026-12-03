@@ -19,6 +19,7 @@ import { useAuth } from '@/src/auth/AuthContext';
 import { api, ApiError } from '@/src/api/client';
 import { tabHref } from '@/src/navigation';
 import { loadResume, resumeHref, type ResumeState } from '@/src/utils/resume';
+import { sourceMeta } from '@/src/utils/practiceSession';
 
 type Mission = {
   total_words: number; review_count: number; new_count: number; estimated_minutes: number;
@@ -175,12 +176,9 @@ export default function Home() {
 
   const resumeTitle = (r: ResumeState) => {
     switch (r.source) {
-      case 'mission': return "Today's session";
       case 'topic': return topics.find((t) => t.slug === r.ref)?.name ?? 'Topic practice';
       case 'exam': return `${examsQ.data?.exams.find((e) => e.slug === r.ref)?.name ?? 'Exam'} practice`;
-      case 'saved': return 'Saved words practice';
-      case 'slipping': return 'Review session';
-      default: return 'Practice set';
+      default: return sourceMeta(r.source, r.ref).title;
     }
   };
 
@@ -232,8 +230,8 @@ export default function Home() {
             icon="play"
             title={resumeTitle(resume)}
             subtitle={`${resume.answered} of ${resume.total} answered · ${timeAgo(resume.updatedAt)}`}
+            accessibilityHint="Continues at your next unanswered question"
             onPress={() => go(resumeHref(resume))}
-            accessibilityHint="Continues your unfinished practice"
           />
         </View>
       ) : m?.continue_word && !isNew ? (

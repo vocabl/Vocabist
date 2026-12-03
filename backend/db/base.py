@@ -232,6 +232,12 @@ class DatabaseRepository:
         self, user_id: str, since: Any
     ) -> List[Dict[str, Any]]:
         """`answer_submitted` events (props, created_at) at or after `since` (aware datetime)."""
+        return await self.get_events_since(user_id, "answer_submitted", since)
+
+    async def get_events_since(
+        self, user_id: str, event: str, since: Any
+    ) -> List[Dict[str, Any]]:
+        """Analytics events of one type (props, created_at) at or after `since`."""
         raise NotImplementedError
 
     async def count_ai_coach_today(self, user_id: str) -> int:

@@ -1,92 +1,242 @@
-import React from 'react';
-import { View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import React, { useCallback, useState } from 'react';
+import { View, Pressable } from 'react-native';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { makeStyles } from '@/src/theme';
+import { makeStyles, useTheme } from '@/src/theme';
+import { AppText } from '@/src/components/AppText';
+import { Chip } from '@/src/components/Chip';
+import { Icon } from '@/src/components/Icon';
 import { InlineNotice } from '@/src/components/InlineNotice';
 import { ListRow } from '@/src/components/ListRow';
+import { ProgressBar } from '@/src/components/ProgressBar';
 import { Screen, ScreenHeader } from '@/src/components/Screen';
 import { SectionHeader } from '@/src/components/SectionHeader';
 import { Skeleton } from '@/src/components/Skeleton';
-import { Icon } from '@/src/components/Icon';
+import { useAuth } from '@/src/auth/AuthContext';
 import { api } from '@/src/api/client';
+import { loadResume, resumeHref, type ResumeState } from '@/src/utils/resume';
+import { sourceMeta } from '@/src/utils/practiceSession';
 
-type Topic = { slug: string; name: string; icon: string; description: string; word_count: number };
-type Mission = { total_words: number; review_count: number; new_count: number };
+type Topic = { slug: string; name: string; icon: string; word_count: number };
+type Overview = {
+  new_available: number; reviews: { due: number; overdue: number };
+  weak_count: number; saved_count: number; practised_count: number;
+};
+type Summary = { goal: { target: number; done: number }; today: { answered: number; new_words: number; reviews: number } };
+
+const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
 export default function Practice() {
   const styles = useStyles();
+  const { colors } = useTheme();
   const router = useRouter();
+  const { user } = useAuth();
   const go = (href: string) => router.push(href as Href);
 
-  const missionQ = useQuery({ queryKey: ['mission'], queryFn: () => api<Mission>('/mission') });
+  const tz = new Date().getTimezoneOffset();
+  const overviewQ = useQuery({ queryKey: ['practice-overview'], queryFn: () => api<Overview>('/practice/overview') });
+  const summaryQ = useQuery({ queryKey: ['home-summary', tz], queryFn: () => api<Summary>(`/home/summary?tz_offset=${tz}`) });
   const topicsQ = useQuery({ queryKey: ['topics'], queryFn: () => api<{ topics: Topic[] }>('/topics'), staleTime: 10 * 60_000 });
 
-  const m = missionQ.data;
-  const missionSub = missionQ.isLoading
-    ? 'Loading…'
-    : m
-    ? m.total_words > 0
-      ? `${m.total_words} words · ${m.review_count} to review · ${m.new_count} new`
-      : "You've finished today's plan"
-    : "Couldn't load today's plan";
+  const [resume, setResume] = useState<ResumeState | null>(null);
+  const [showTopics, setShowTopics] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  useFocusEffect(useCallback(() => { loadResume(user?.user_id).then(setResume); }, [user?.user_id]));
+
+  const ov = overviewQ.data;
+  const sm = summaryQ.data;
+  const topics = (topicsQ.data?.topics ?? []).filter((t) => t.word_count > 0).sort((a, b) => b.word_count - a.word_count);
+  const refresh = () => { overviewQ.refetch(); summaryQ.refetch(); topicsQ.refetch(); loadResume(user?.user_id).then(setResume); };
 
   return (
-    <Screen
-      testID="practice-screen"
-      refreshing={missionQ.isRefetching}
-      onRefresh={() => { missionQ.refetch(); topicsQ.refetch(); }}
-    >
-      <ScreenHeader title="Practice" subtitle="Choose what to work on today." />
+    <Screen testID="practice-screen" refreshing={overviewQ.isRefetching} onRefresh={refresh}>
+      <ScreenHeader title="Practice" subtitle="Build stronger vocabulary through practice." />
 
-      <ListRow
-        testID="learn-mission-card"
-        icon="play-circle-outline"
-        title="Today's session"
-        subtitle={missionSub}
-        onPress={() => go('/session?source=mission')}
-      />
+      {/* B. Daily learning */}
+      {overviewQ.isLoading || summaryQ.isLoading ? (
+        <Skeleton height={150} rounded={20} />
+      ) : !ov ? (
+        <InlineNotice message="Couldn't load your practice overview." action={{ label: 'Retry', onPress: refresh }} />
+      ) : (
+        <View style={styles.daily} testID="practice-daily">
+          <AppText variant="overline" color={colors.brand}>Today</AppText>
+          {sm ? (
+            <>
+              <AppText variant="heading" style={{ marginTop: 4 }}>
+                {sm.goal.done >= sm.goal.target ? "Today's goal is done" : `${sm.goal.done} of ${sm.goal.target} words practised`}
+              </AppText>
+              <ProgressBar value={sm.goal.target ? sm.goal.done / sm.goal.target : 0} style={{ marginTop: 10 }}
+                accessibilityLabel={`${sm.goal.done} of ${sm.goal.target} words practised today`} />
+            </>
+          ) : null}
+          <View style={styles.dailyStats}>
+            <DailyStat value={ov.new_available} label="new words ready" />
+            <DailyStat value={ov.reviews.due} label={ov.reviews.due === 1 ? 'review due' : 'reviews due'} warn={ov.reviews.overdue > 0} />
+            <DailyStat value={sm?.today.answered ?? 0} label="answers today" />
+          </View>
+        </View>
+      )}
 
+      {/* C. Continue */}
+      {resume ? (
+        <View style={styles.section}>
+          <SectionHeader title="Continue learning" />
+          <ListRow
+            testID="practice-resume"
+            icon="play"
+            title={sourceMeta(resume.source, resume.ref).title}
+            subtitle={`${resume.answered} of ${resume.total} answered${resume.session ? ' · continue from the next question' : ''}`}
+            onPress={() => go(resumeHref(resume))}
+          />
+        </View>
+      ) : null}
+
+      {/* D + E. Learning modes (reviews first when due) */}
       <View style={styles.section}>
-        <SectionHeader title="Ways to learn" />
+        <SectionHeader title="Ways to practise" />
         <View style={styles.list}>
-          <ListRow testID="review-card" icon="clock-outline" title="Review" subtitle="Words that are due or slipping" onPress={() => go('/review')} />
-          <ListRow testID="read-learn-card" icon="book-open-page-variant" title="Read and learn" subtitle="Tap words in short articles" onPress={() => go('/read')} />
-          <ListRow testID="learn-anything-card" icon="file-import-outline" tone="neutral" title="Learn from your text" subtitle="Paste text or upload a PDF" onPress={() => go('/import')} />
-          <ListRow testID="visual-capture-card" icon="camera-outline" tone="neutral" title="Capture words" subtitle="Scan a textbook page or your notes" onPress={() => go('/visual-capture')} />
-          <ListRow testID="exams-card" icon="school-outline" tone="neutral" title="Exam preparation" subtitle="Word lists for your target exam" onPress={() => go('/exams')} />
+          <ModeCard
+            testID="mode-review"
+            icon={ov && ov.reviews.overdue > 0 ? 'clock-alert-outline' : 'clock-outline'}
+            tone={ov && ov.reviews.overdue > 0 ? 'warning' : 'brand'}
+            title="Review due words"
+            text="Recall words before you forget them. Overdue words come first."
+            meta={ov ? (ov.reviews.due ? `${ov.reviews.due} due${ov.reviews.overdue ? ` · ${ov.reviews.overdue} overdue` : ''}` : 'Nothing due right now') : undefined}
+            disabled={!!ov && ov.reviews.due === 0}
+            onPress={() => go('/session?source=review')}
+          />
+          <ModeCard
+            testID="mode-new"
+            icon="star-four-points-outline"
+            title="Learn new words"
+            text="Meet each word with an example, then check that it makes sense."
+            meta={ov ? (ov.new_available ? `${ov.new_available} ready today` : "You've reached today's new words") : undefined}
+            disabled={!!ov && ov.new_available === 0}
+            onPress={() => go('/session?source=new')}
+          />
+          <ModeCard
+            testID="mode-strengthen"
+            icon="dumbbell"
+            title="Practise and strengthen"
+            text="Work on the words you find hardest."
+            meta={ov ? (ov.weak_count ? `${ov.weak_count} ${ov.weak_count === 1 ? 'word needs' : 'words need'} work` : 'No weak words yet') : undefined}
+            disabled={!!ov && ov.weak_count === 0}
+            onPress={() => go('/session?source=weak')}
+          />
         </View>
       </View>
 
+      {/* F. Focused practice */}
       <View style={styles.section}>
-        <SectionHeader title="Practise by topic" />
+        <SectionHeader title="Focused practice" subtitle="Choose exactly what to work on" />
+        <View style={styles.list}>
+          <ListRow testID="focus-saved" icon="bookmark-outline" title="Saved words"
+            subtitle={ov ? (ov.saved_count ? `${ov.saved_count} saved` : 'Save words to practise them here') : undefined}
+            onPress={ov && ov.saved_count ? () => go('/session?source=saved') : () => router.push('/(tabs)/saved' as Href)} />
+          <ListRow testID="focus-slipping" icon="trending-down" tone="neutral" title="Words slipping away"
+            subtitle="Words you are starting to forget" onPress={() => go('/review')} />
+          <ListRow testID="focus-related" icon="graph-outline" tone="neutral" title="Related words"
+            subtitle="Open any word and choose “Practise with related words”" onPress={() => router.push('/(tabs)/discover' as Href)} />
+        </View>
+
+        <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>By level</AppText>
+        <View style={styles.wrap}>
+          {LEVELS.map((l) => (
+            <Chip key={l} label={l} onPress={() => go(`/session?source=level&ref=${l}`)} accessibilityLabel={`Practise ${l} words`} testID={`practice-level-${l}`} />
+          ))}
+        </View>
+
+        <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>By topic</AppText>
         {topicsQ.isLoading ? (
-          <View style={styles.list}>
-            <Skeleton height={72} rounded={20} /><Skeleton height={72} rounded={20} />
-          </View>
+          <Skeleton height={64} rounded={20} />
         ) : topicsQ.isError ? (
           <InlineNotice message="Couldn't load topics." action={{ label: 'Retry', onPress: () => topicsQ.refetch() }} />
         ) : (
           <View style={styles.list}>
-            {topicsQ.data?.topics.map((t) => (
-              <ListRow
-                key={t.slug}
-                testID={`topic-practice-${t.slug}`}
-                icon={t.icon as React.ComponentProps<typeof Icon>['name']}
-                title={t.name}
-                subtitle={`${t.word_count} words`}
-                onPress={() => go(`/session?source=topic&ref=${t.slug}`)}
-                accessibilityHint="Starts a practice session for this topic"
-              />
+            {(showTopics ? topics : topics.slice(0, 3)).map((t) => (
+              <ListRow key={t.slug} testID={`topic-practice-${t.slug}`} icon={t.icon as React.ComponentProps<typeof Icon>['name']}
+                title={t.name} subtitle={`${t.word_count} words`} onPress={() => go(`/session?source=topic&ref=${t.slug}`)} />
             ))}
+            {topics.length > 3 ? (
+              <Pressable onPress={() => setShowTopics((v) => !v)} accessibilityRole="button" style={styles.more} testID="topics-toggle">
+                <AppText variant="label" color={colors.brand}>{showTopics ? 'Show fewer topics' : `Show all ${topics.length} topics`}</AppText>
+              </Pressable>
+            ) : null}
           </View>
         )}
       </View>
+
+      {/* More ways to learn (existing features, collapsed) */}
+      <View style={styles.section}>
+        <Pressable onPress={() => setShowMore((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: showMore }} style={styles.disclosure} testID="more-ways-toggle">
+          <AppText variant="heading">More ways to learn</AppText>
+          <Icon name={showMore ? 'chevron-up' : 'chevron-down'} size={22} color={colors.muted} />
+        </Pressable>
+        {showMore ? (
+          <View style={[styles.list, { marginTop: 12 }]}>
+            <ListRow testID="read-learn-card" icon="book-open-page-variant" title="Read and learn" subtitle="Tap words in short articles" onPress={() => go('/read')} />
+            <ListRow testID="learn-anything-card" icon="file-import-outline" tone="neutral" title="Learn from your text" subtitle="Paste text or upload a PDF" onPress={() => go('/import')} />
+            <ListRow testID="visual-capture-card" icon="camera-outline" tone="neutral" title="Capture words" subtitle="Scan a textbook page or your notes" onPress={() => go('/visual-capture')} />
+            <ListRow testID="exams-card" icon="school-outline" tone="neutral" title="Exam preparation" subtitle="Word lists for your target exam" onPress={() => go('/exams')} />
+          </View>
+        ) : null}
+      </View>
     </Screen>
+  );
+}
+
+function DailyStat({ value, label, warn }: { value: number; label: string; warn?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flex: 1 }}>
+      <AppText variant="heading" color={warn ? colors.onWarningSoft : colors.onSurface}>{value}</AppText>
+      <AppText variant="caption" color={colors.muted}>{label}</AppText>
+    </View>
+  );
+}
+
+function ModeCard({ icon, tone = 'brand', title, text, meta, onPress, disabled, testID }: {
+  icon: React.ComponentProps<typeof Icon>['name']; tone?: 'brand' | 'warning'; title: string; text: string;
+  meta?: string; onPress: () => void; disabled?: boolean; testID?: string;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const fg = tone === 'warning' ? colors.warning : colors.brand;
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      accessibilityLabel={`${title}. ${meta ?? ''}`}
+      style={({ pressed }) => [styles.mode, disabled && { opacity: 0.6 }, pressed && { backgroundColor: colors.surfaceTertiary }]}
+    >
+      <View style={[styles.modeIcon, { backgroundColor: tone === 'warning' ? colors.warningSoft : colors.brandTertiary }]}>
+        <Icon name={icon} size={22} color={fg} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <AppText variant="bodyStrong">{title}</AppText>
+        <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>{text}</AppText>
+        {meta ? <AppText variant="caption" weight="medium" color={tone === 'warning' ? colors.onWarningSoft : colors.onSurfaceTertiary} style={{ marginTop: 6 }}>{meta}</AppText> : null}
+      </View>
+      {!disabled ? <Icon name="chevron-right" size={22} color={colors.muted} /> : null}
+    </Pressable>
   );
 }
 
 const useStyles = makeStyles((t) => ({
   section: { marginTop: t.layout.sectionGap },
   list: { gap: t.spacing.md },
+  daily: { backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, padding: t.spacing.lg, ...t.shadow.sm },
+  dailyStats: { flexDirection: 'row', marginTop: t.spacing.lg, gap: t.spacing.md },
+  mode: {
+    flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, padding: t.spacing.lg,
+    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border,
+  },
+  modeIcon: { width: 44, height: 44, borderRadius: t.radius.md, alignItems: 'center', justifyContent: 'center' },
+  sub: { marginTop: 20, marginBottom: 10 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm },
+  more: { minHeight: t.layout.minTouch, alignItems: 'center', justifyContent: 'center' },
+  disclosure: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: t.layout.minTouch },
 }));

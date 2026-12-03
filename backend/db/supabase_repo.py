@@ -596,10 +596,15 @@ class SupabaseRepository(DatabaseRepository):
     async def get_answer_events_since(
         self, user_id: str, since: datetime
     ) -> List[Dict[str, Any]]:
+        return await self.get_events_since(user_id, "answer_submitted", since)
+
+    async def get_events_since(
+        self, user_id: str, event: str, since: datetime
+    ) -> List[Dict[str, Any]]:
         sb = await self._client()
         r = await sb.table("analytics_events").select("props,created_at").eq(
             "user_id", user_id
-        ).eq("event", "answer_submitted").gte(
+        ).eq("event", event).gte(
             "created_at", since.isoformat()
         ).limit(5000).execute()
         return _normalize_docs(r.data or [])

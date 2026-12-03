@@ -1,0 +1,117 @@
+/** Shared types and labels for practice sessions (no scoring here: the server scores). */
+
+export type QuestionCard = {
+  headword: string; phonetic?: string | null; simple_definition?: string | null; easy_meaning?: string | null;
+  example?: string | null; cefr?: string | null; part_of_speech?: string | null; synonyms?: string[];
+};
+
+export type Question = {
+  question_id: string;
+  attempt_key: string;
+  word_id: string;
+  headword: string;
+  mode: string;
+  prompt: string;
+  options: string[];
+  answer: string;
+  explanation?: string | null;
+  example?: string | null;
+  input?: 'text' | 'sentence';
+  hint?: string | null;
+  audio?: boolean;
+  teach?: boolean;
+  reinforce?: boolean;
+  status?: string;
+  metadata?: { option_notes?: Record<string, string>; sentence?: string; scored?: boolean };
+  card: QuestionCard;
+};
+
+export type StartResponse = {
+  questions: Question[];
+  count: number;
+  scored_count?: number;
+  source: string;
+  session_id: string;
+};
+
+export type AnswerResult = {
+  correct: boolean;
+  correct_answer?: string | null;
+  status?: string;
+  mastery_score?: number;
+  just_mastered?: boolean;
+  duplicate?: boolean;
+};
+
+export type SessionResult = { word_id: string; headword: string; mode: string; correct: boolean; status?: string };
+
+export type SummaryWord = {
+  word_id: string; headword: string; simple_definition?: string | null; correct: number; wrong: number;
+  improved: boolean; needs_review: boolean; status_after?: string | null;
+};
+
+export type ServerSummary = {
+  answered: number; correct: number; accuracy: number | null; words_practised: number;
+  words: SummaryWord[]; needs_review: string[]; improved: string[]; newly_mastered: string[];
+};
+
+export const isScored = (q: Question) => q.mode !== 'sentence_usage';
+
+export const MODE_LABEL: Record<string, string> = {
+  multiple_choice: 'Meaning',
+  word_recognition: 'Find the word',
+  fill_blank: 'Complete the sentence',
+  sentence_completion: 'Complete the sentence',
+  synonym_select: 'Similar meaning',
+  antonym_select: 'Opposite meaning',
+  spelling: 'Spelling',
+  context_choice: 'Meaning in context',
+  listening_choice: 'Listening',
+  listening_spelling: 'Listen and spell',
+  sentence_usage: 'Use it',
+  true_false: 'True or false',
+  confusing_words: 'Easily confused',
+  word_family: 'Word family',
+  word_usage: 'Usage',
+  definition_recall: 'Meaning',
+};
+
+type SourceMeta = { title: string; objective: string; emptyTitle: string; emptyText: string };
+
+const SOURCES: Record<string, SourceMeta> = {
+  mission: {
+    title: "Today's session", objective: 'Your reviews and new words for today, in one session.',
+    emptyTitle: "Nothing left for today", emptyText: "You've finished today's plan. You can still practise saved words or a topic.",
+  },
+  new: {
+    title: 'Learn new words', objective: 'Meet each word, then check that it makes sense to you.',
+    emptyTitle: 'No new words right now', emptyText: "You've reached today's new-word limit or learned everything available at the moment.",
+  },
+  review: {
+    title: 'Review due words', objective: 'Recall words that are due, starting with the most overdue.',
+    emptyTitle: 'No reviews due', emptyText: 'Words come back here when it is time to review them.',
+  },
+  slipping: {
+    title: 'Words slipping away', objective: 'Strengthen words you are starting to forget.',
+    emptyTitle: 'Nothing is slipping', emptyText: 'Your recent words are holding well.',
+  },
+  weak: {
+    title: 'Strengthen weak words', objective: 'Focus on the words you have missed most.',
+    emptyTitle: 'No weak words', emptyText: "Words you find hard will appear here after you've practised them.",
+  },
+  saved: {
+    title: 'Saved words', objective: 'Practise the words you saved.',
+    emptyTitle: 'No saved words', emptyText: 'Save words from their page to practise them here.',
+  },
+  topic: { title: 'Topic practice', objective: 'Practise words from one topic.', emptyTitle: 'No words here yet', emptyText: 'Try another topic.' },
+  level: { title: 'Level practice', objective: 'Practise words at one level.', emptyTitle: 'No words at this level', emptyText: 'Try another level.' },
+  exam: { title: 'Exam practice', objective: 'Practise words from your exam list.', emptyTitle: 'No words here yet', emptyText: 'Try another exam.' },
+  word: { title: 'Practise this word', objective: 'A short check on one word.', emptyTitle: 'Nothing to practise', emptyText: 'This word could not be loaded.' },
+  list: { title: 'Practice set', objective: 'Practise a small set of related words.', emptyTitle: 'Nothing to practise', emptyText: 'These words could not be loaded.' },
+};
+
+export function sourceMeta(source: string, ref?: string): SourceMeta {
+  const m = SOURCES[source] ?? SOURCES.list;
+  if (source === 'level' && ref) return { ...m, title: `${ref.toUpperCase()} practice` };
+  return m;
+}

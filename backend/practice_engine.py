@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import random
 import re
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from vocab_schema import normalize_headword
@@ -25,12 +26,19 @@ MODES = [
     "multiple_choice", "synonym_select", "antonym_select", "true_false",
     "spelling", "fill_blank", "definition_recall", "sentence_completion",
     "context_choice", "word_usage", "confusing_words", "word_family",
+    "word_recognition", "listening_choice", "listening_spelling", "sentence_usage",
     "mixed_adaptive",
 ]
 OPTION_MODES = {"multiple_choice", "synonym_select", "antonym_select", "true_false",
                 "fill_blank", "sentence_completion", "context_choice", "word_usage",
-                "confusing_words", "word_family"}
-TEXT_MODES = {"spelling", "definition_recall"}
+                "confusing_words", "word_family", "word_recognition", "listening_choice"}
+TEXT_MODES = {"spelling", "definition_recall", "listening_spelling"}
+# Not scored: the learner writes a sentence; feedback comes from the existing
+# sentence-feedback endpoint and never changes progress.
+UNSCORED_MODES = {"sentence_usage"}
+# Modes whose prompt is audio; the app may skip them when audio cannot play.
+AUDIO_MODES = {"listening_choice", "listening_spelling"}
+RELATION_FIELDS = ("synonyms", "antonyms", "related", "confusing_words", "word_family")
 MIN_OPTIONS = 4
 CEFR_RANK = {"A1": 0, "A2": 1, "B1": 2, "B2": 3, "C1": 4, "C2": 5}
 
@@ -87,15 +95,50 @@ def _example(word: Dict[str, Any]) -> str:
     return ""
 
 
-def pick_distractors(word: Dict[str, Any], pool: List[Dict[str, Any]], n: int,
-                     rng: random.Random, value=_definition) -> List[str]:
+def related_keys(word: Dict[str, Any]) -> set:
+    """Normalised headwords connected to ``word`` by any stored relation (plus itself)."""
+    keys = {normalize_headword(word.get("headword"))}
+    for f in RELATION_FIELDS:
+        keys.update(normalize_headword(h) for h in relation_headwords(word, f))
+    keys.discard("")
+    return keys
+
+
+def _tokens(s: str) -> set:
+    return {t for t in re.findall(r"[a-z]+", (s or "").lower()) if len(t) > 2}
+
+
+def _too_similar(a: str, b: str) -> bool:
+    """Two definitions that share most content words could both be "right"."""
+    ta, tb = _tokens(a), _tokens(b)
+    if not ta or not tb:
+        return False
+    return len(ta & tb) / min(len(ta), len(tb)) >= 0.6
+
+
+def _is_connected(word: Dict[str, Any], cand: Dict[str, Any], keys: set) -> bool:
+    """True if the candidate is related to the target in either direction, so it
+    could also be a correct answer (e.g. a synonym's definition)."""
+    if normalize_headword(cand.get("headword")) in keys:
+        return True
+    target = normalize_headword(word.get("headword"))
+    return target in related_keys(cand)
+
+
+def pick_distractor_words(word: Dict[str, Any], pool: List[Dict[str, Any]], n: int,
+                          rng: random.Random, value=_definition,
+                          exclude: Optional[set] = None) -> List[Tuple[str, Dict[str, Any]]]:
     """Deterministic distractors preferring same POS, then CEFR proximity, then
-    topic. ``value`` extracts the option text (definition or headword)."""
+    topic. Words related to the target (synonyms, antonyms, family, confusing
+    words, in either direction) are never used, and definition options that are
+    too close in wording to the correct one are skipped, so each question keeps
+    exactly one defensible answer. Returns (option_text, source_word) pairs."""
     wid = word.get("id")
     pos = word.get("part_of_speech")
     cefr = CEFR_RANK.get(word.get("cefr"), 3)
     topic = word.get("topic")
     correct_val = value(word)
+    keys = related_keys(word) | set(exclude or ())
 
     def score(w: Dict[str, Any]) -> Tuple:
         return (
@@ -104,10 +147,10 @@ def pick_distractors(word: Dict[str, Any], pool: List[Dict[str, Any]], n: int,
             0 if w.get("topic") == topic else 1,
         )
 
-    cands = [w for w in pool if w.get("id") != wid]
+    cands = [w for w in pool if w.get("id") != wid and not _is_connected(word, w, keys)]
     rng.shuffle(cands)                      # deterministic tie-break (seeded)
     cands.sort(key=score)
-    out: List[str] = []
+    out: List[Tuple[str, Dict[str, Any]]] = []
     used = {normalize_headword(str(correct_val))}
     for w in cands:
         v = value(w)
@@ -116,11 +159,78 @@ def pick_distractors(word: Dict[str, Any], pool: List[Dict[str, Any]], n: int,
         key = normalize_headword(str(v))
         if not key or key in used:
             continue
+        if value is _definition and (_too_similar(v, str(correct_val)) or any(_too_similar(v, o) for o, _ in out)):
+            continue
         used.add(key)
-        out.append(v)
+        out.append((v, w))
         if len(out) >= n:
             break
     return out
+
+
+def pick_distractors(word: Dict[str, Any], pool: List[Dict[str, Any]], n: int,
+                     rng: random.Random, value=_definition, exclude: Optional[set] = None) -> List[str]:
+    return [v for v, _ in pick_distractor_words(word, pool, n, rng, value, exclude)]
+
+
+def _headword(w: Dict[str, Any]) -> str:
+    return w.get("headword") or ""
+
+
+def word_forms(headword: str) -> List[str]:
+    """Simple inflections (same rule as the sentence check in server.py)."""
+    h = (headword or "").lower().strip()
+    forms = {h, h + "s", h + "es", h + "ed", h + "d", h + "ing", h + "ly", h + "er", h + "est"}
+    if h.endswith("e"):
+        forms |= {h[:-1] + "ing", h[:-1] + "ed"}
+    if h.endswith("y"):
+        forms |= {h[:-1] + "ies", h[:-1] + "ied", h[:-1] + "ily"}
+    if len(h) > 2 and h[-1] not in "aeiouwy" and h[-2] in "aeiou":
+        forms |= {h + h[-1] + "ed", h + h[-1] + "ing"}
+    return sorted(forms, key=len, reverse=True)
+
+
+def _examples(word: Dict[str, Any]) -> List[str]:
+    out: List[str] = []
+    for key in ("example", "easy_example"):
+        if word.get(key):
+            out.append(word[key])
+    for m in word.get("meanings", []) or []:
+        for ex in (m.get("examples", []) if isinstance(m, dict) else []) or []:
+            if ex:
+                out.append(ex)
+    seen, uniq = set(), []
+    for e in out:
+        k = " ".join(e.split()).lower()
+        if k not in seen:
+            seen.add(k)
+            uniq.append(" ".join(e.split()))
+    return uniq
+
+
+def _exact_example(word: Dict[str, Any]) -> Optional[Tuple[str, str]]:
+    """A stored example containing the headword as a whole word (exact form), and
+    the sentence with that word blanked. Inflected-only examples are skipped so a
+    blank never leaks a suffix ("_____d") or forces an ungrammatical option."""
+    hw = word.get("headword") or ""
+    if not hw.strip():
+        return None
+    pat = re.compile(rf"(?<![A-Za-z]){re.escape(hw)}(?![A-Za-z])", re.IGNORECASE)
+    for ex in _examples(word):
+        if pat.search(ex):
+            return ex, pat.sub("_____", ex)
+    return None
+
+
+def _option_notes(pairs: List[Tuple[str, Dict[str, Any]]], kind: str) -> Dict[str, str]:
+    """Short "why this is not it" notes for distractors, from stored data only."""
+    notes = {}
+    for v, w in pairs:
+        if kind == "definition" and w.get("headword"):
+            notes[v] = f"This is the meaning of \u201c{w['headword']}\u201d."
+        elif kind == "headword" and _definition(w):
+            notes[v] = f"\u201c{w['headword']}\u201d means: {_definition(w)}"
+    return notes
 
 
 # --------------------------------------------------------------------------- #
@@ -151,10 +261,12 @@ def validate_question(q: Optional[Dict[str, Any]]) -> bool:
 # per-mode builders → dict or None (None = cannot build from canonical content)
 # --------------------------------------------------------------------------- #
 def _base(word: Dict[str, Any], mode: str) -> Dict[str, Any]:
+    exs = _examples(word)
     return {"question_id": f"{word['id']}:{mode}", "word_id": word["id"],
             "headword": word["headword"], "mode": mode,
             "phonetic": word.get("phonetic"), "part_of_speech": word.get("part_of_speech"),
-            "source": "canonical", "explanation": _definition(word), "metadata": {}}
+            "source": "canonical", "explanation": _definition(word),
+            "example": exs[0] if exs else None, "metadata": {}}
 
 
 def _finish(q: Dict[str, Any], answer, options=None) -> Dict[str, Any]:
@@ -169,14 +281,67 @@ def _mc(word, pool, rng):
     correct = _definition(word)
     if not correct:
         return None
-    ds = pick_distractors(word, pool, 3, rng, value=_definition)
-    if len(ds) < 3:
+    pairs = pick_distractor_words(word, pool, 3, rng, value=_definition)
+    if len(pairs) < 3:
         return None
-    opts = [correct] + ds
+    opts = [correct] + [v for v, _ in pairs]
     rng.shuffle(opts)
     q = _base(word, "multiple_choice")
     q["prompt"] = f"What does \u201c{word['headword']}\u201d mean?"
+    q["metadata"]["option_notes"] = _option_notes(pairs, "definition")
     return _finish(q, correct, opts)
+
+
+def _word_recognition(word, pool, rng):
+    """Definition → choose the word. Synonyms are excluded from the options
+    (they would also fit the definition)."""
+    d = _definition(word)
+    if not d:
+        return None
+    pairs = pick_distractor_words(word, pool, 3, rng, value=_headword)
+    if len(pairs) < 3:
+        return None
+    opts = [word["headword"]] + [v for v, _ in pairs]
+    rng.shuffle(opts)
+    q = _base(word, "word_recognition")
+    q["prompt"] = f"Which word means: {d}"
+    q["metadata"]["option_notes"] = _option_notes(pairs, "headword")
+    return _finish(q, word["headword"], opts)
+
+
+def _listening_choice(word, pool, rng):
+    pairs = pick_distractor_words(word, pool, 3, rng, value=_headword)
+    if len(pairs) < 3:
+        return None
+    opts = [word["headword"]] + [v for v, _ in pairs]
+    rng.shuffle(opts)
+    q = _base(word, "listening_choice")
+    q["prompt"] = "Listen, then choose the word you hear."
+    q["audio"] = True
+    q["metadata"]["option_notes"] = _option_notes(pairs, "headword")
+    return _finish(q, word["headword"], opts)
+
+
+def _listening_spelling(word, pool, rng):
+    hw = word["headword"]
+    if " " in hw.strip() or len(hw) < 3:
+        return None
+    q = _base(word, "listening_spelling")
+    q["prompt"] = "Listen, then type the word you hear."
+    q["input"] = "text"
+    q["audio"] = True
+    q["hint"] = f"{len(hw)} letters"
+    return _finish(q, hw, [])
+
+
+def _sentence_usage(word, pool, rng):
+    if not _definition(word):
+        return None
+    q = _base(word, "sentence_usage")
+    q["prompt"] = f"Write your own sentence using \u201c{word['headword']}\u201d."
+    q["input"] = "sentence"
+    q["metadata"]["scored"] = False
+    return _finish(q, word["headword"], [])
 
 
 def _relation_select(word, pool, rng, field, mode, label):
@@ -184,14 +349,18 @@ def _relation_select(word, pool, rng, field, mode, label):
     if not targets:
         return None
     correct = targets[0]
-    ds = pick_distractors(word, pool, 3, rng, value=lambda w: w.get("headword"))
-    ds = [d for d in ds if normalize_headword(d) != normalize_headword(correct)]
-    if len(ds) < 3:
+    # every other stored relation (e.g. other synonyms) is excluded from the options
+    pairs = pick_distractor_words(word, pool, 3, rng, value=_headword)
+    pairs = [(v, w) for v, w in pairs if normalize_headword(v) != normalize_headword(correct)]
+    if len(pairs) < 3:
         return None
-    opts = [correct] + ds[:3]
+    opts = [correct] + [v for v, _ in pairs[:3]]
     rng.shuffle(opts)
     q = _base(word, mode)
     q["prompt"] = f"Which word is {label} of \u201c{word['headword']}\u201d?"
+    q["metadata"]["option_notes"] = _option_notes(pairs[:3], "headword")
+    q["explanation"] = (f"\u201c{correct}\u201d is {'similar' if field == 'synonyms' else 'opposite'} in meaning to "
+                        f"\u201c{word['headword']}\u201d ({_definition(word)}).")
     return _finish(q, correct, opts)
 
 
@@ -225,18 +394,25 @@ def _spelling(word, pool, rng):
 
 
 def _fill_blank(word, pool, rng, mode="fill_blank"):
-    example = _example(word)
-    if not example or not re.search(re.escape(word["headword"]), example, re.IGNORECASE):
+    found = _exact_example(word)
+    if not found:
         return None
-    blanked = re.sub(re.escape(word["headword"]), "_____", example, flags=re.IGNORECASE)
-    ds = pick_distractors(word, pool, 3, rng, value=lambda w: w.get("headword"))
-    if len(ds) < 3:
+    example, blanked = found
+    # distractors with the same part of speech keep the sentence grammatical,
+    # so the blank is not answerable from grammar alone
+    pairs = [(v, w) for v, w in pick_distractor_words(word, pool, 6, rng, value=_headword)
+             if " " not in v.strip()]
+    same_pos = [p for p in pairs if p[1].get("part_of_speech") == word.get("part_of_speech")]
+    pairs = (same_pos + [p for p in pairs if p not in same_pos])[:3]
+    if len(pairs) < 3:
         return None
-    opts = [word["headword"]] + ds[:3]
+    opts = [word["headword"]] + [v for v, _ in pairs]
     rng.shuffle(opts)
     q = _base(word, mode)
     verb = "Fill the blank" if mode == "fill_blank" else "Which word completes the sentence"
     q["prompt"] = f"{verb}:\n{blanked}"
+    q["metadata"]["sentence"] = example
+    q["metadata"]["option_notes"] = _option_notes(pairs, "headword")
     return _finish(q, word["headword"], opts)
 
 
@@ -251,18 +427,27 @@ def _definition_recall(word, pool, rng):
 
 
 def _context_choice(word, pool, rng):
-    example = _example(word)
     correct = _definition(word)
+    found = _exact_example(word)
+    example = found[0] if found else None
+    if not example:
+        # an inflected use still shows the word in context (nothing is blanked here)
+        forms = word_forms(word.get("headword") or "")
+        for ex in _examples(word):
+            if any(re.search(rf"(?<![A-Za-z]){re.escape(f)}(?![A-Za-z])", ex, re.IGNORECASE) for f in forms):
+                example = ex
+                break
     if not example or not correct:
         return None
-    ds = pick_distractors(word, pool, 3, rng, value=_definition)
-    if len(ds) < 3:
+    pairs = pick_distractor_words(word, pool, 3, rng, value=_definition)
+    if len(pairs) < 3:
         return None
-    opts = [correct] + ds
+    opts = [correct] + [v for v, _ in pairs]
     rng.shuffle(opts)
     q = _base(word, "context_choice")
-    shown = re.sub(re.escape(word["headword"]), word["headword"], example, flags=re.IGNORECASE)
-    q["prompt"] = f"In this sentence, what does \u201c{word['headword']}\u201d mean?\n\u201c{shown}\u201d"
+    q["prompt"] = f"In this sentence, what does \u201c{word['headword']}\u201d mean?\n\u201c{example}\u201d"
+    q["metadata"]["sentence"] = example
+    q["metadata"]["option_notes"] = _option_notes(pairs, "definition")
     return _finish(q, correct, opts)
 
 
@@ -339,6 +524,10 @@ _BUILDERS = {
     "word_usage": _word_usage,
     "confusing_words": _confusing_words,
     "word_family": _word_family,
+    "word_recognition": _word_recognition,
+    "listening_choice": _listening_choice,
+    "listening_spelling": _listening_spelling,
+    "sentence_usage": _sentence_usage,
 }
 
 
@@ -367,10 +556,38 @@ def _last_result(progress: Dict[str, Any]) -> Optional[int]:
     return None
 
 
+LONG_GAP_DAYS = 21
+
+
+def _days_since(v: Any, now: Optional[datetime]) -> Optional[float]:
+    if v is None or now is None:
+        return None
+    if isinstance(v, str):
+        try:
+            v = datetime.fromisoformat(v.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if not isinstance(v, datetime):
+        return None
+    if v.tzinfo is None:
+        v = v.replace(tzinfo=timezone.utc)
+    return (now - v).total_seconds() / 86400
+
+
+def needs_reinforcement(progress: Optional[Dict[str, Any]]) -> bool:
+    """Two misses in the last three answers: show a short recap before asking again."""
+    recent = list((progress or {}).get("recent_results") or [])[-3:]
+    return recent.count(0) >= 2
+
+
 def select_practice_mode(word: Dict[str, Any], progress: Optional[Dict[str, Any]],
-                         session_modes: Optional[List[str]] = None) -> Tuple[str, List[str]]:
+                         session_modes: Optional[List[str]] = None,
+                         now: Optional[datetime] = None) -> Tuple[str, List[str]]:
     """Deterministically choose a concrete mode from learner state (Phase D
-    signals) + available canonical content. Returns (mode, reason_codes)."""
+    signals: status, mastery, recent results, time since last review) and the
+    available canonical content. Recognition first for new or shaky words,
+    production (spelling, context, opposites) once recall is reliable.
+    Returns (mode, reason_codes)."""
     progress = progress or {}
     session_modes = session_modes or []
     status = progress.get("status", "NEW")
@@ -382,41 +599,52 @@ def select_practice_mode(word: Dict[str, Any], progress: Optional[Dict[str, Any]
     tiers: List[str]
     if status in ("NEW", "SEEN"):
         reasons.append("high_recognition")
-        tiers = ["multiple_choice", "true_false", "synonym_select"]
+        tiers = ["multiple_choice", "word_recognition", "synonym_select"]
     elif status == "LEARNING":
         reasons.append("weak_recall")
-        tiers = ["multiple_choice", "true_false", "fill_blank", "synonym_select"]
+        tiers = ["word_recognition", "fill_blank", "synonym_select", "listening_choice", "multiple_choice"]
     elif status == "RECALLING":
         reasons.append("needs_context")
-        tiers = ["definition_recall", "spelling", "fill_blank", "sentence_completion", "context_choice"]
+        tiers = ["fill_blank", "context_choice", "antonym_select", "spelling", "listening_spelling", "word_recognition"]
     else:  # MASTERED
         reasons.append("mastery_challenge")
-        tiers = ["context_choice", "word_usage", "word_family", "sentence_completion", "definition_recall"]
+        tiers = ["spelling", "context_choice", "antonym_select", "listening_spelling", "synonym_select"]
 
+    gap = _days_since(progress.get("last_reviewed_at"), now)
+    if status in ("RECALLING", "MASTERED") and gap is not None and gap >= LONG_GAP_DAYS:
+        reasons.append("long_gap")
+        tiers = ["word_recognition", "context_choice"] + tiers
     if has_conf and last == 0:
         reasons.append("confusing_pair")
         tiers = ["confusing_words"] + tiers
-    if last == 0 and mastery < 40:
+    if needs_reinforcement(progress):
+        reasons.append("repeated_errors")
+        tiers = ["multiple_choice", "word_recognition"] + tiers
+    elif last == 0 and mastery < 40:
         reasons.append("recent_error")
         tiers = ["multiple_choice"] + tiers
 
     # prefer a mode not just used, when an equally-valid alternative exists
-    ordered = [m for m in tiers if m not in session_modes[-2:]] + tiers
-    for m in ordered:
-        if m not in reasons:  # guard: reasons list is codes, not modes
-            pass
+    seen, ordered = set(), []
+    for m in [m for m in tiers if m not in session_modes[-2:]] + tiers:
+        if m not in seen:
+            seen.add(m)
+            ordered.append(m)
     return ordered[0] if ordered else "multiple_choice", reasons
 
 
-# canonical fallback order when the chosen mode can't be built
-_FALLBACK_ORDER = ["multiple_choice", "true_false", "fill_blank", "spelling",
-                   "definition_recall", "synonym_select", "context_choice"]
+# canonical fallback order when the chosen mode can't be built (typed-meaning
+# recall is not used: it cannot be scored reliably without a language model)
+_FALLBACK_ORDER = ["multiple_choice", "word_recognition", "fill_blank", "context_choice",
+                   "spelling", "synonym_select", "true_false"]
 
 
 def generate_question(word: Dict[str, Any], pool: List[Dict[str, Any]],
                       progress: Optional[Dict[str, Any]] = None,
                       requested_mode: Optional[str] = None,
-                      session_modes: Optional[List[str]] = None) -> Optional[Dict[str, Any]]:
+                      session_modes: Optional[List[str]] = None,
+                      allow_audio: bool = True,
+                      now: Optional[datetime] = None) -> Optional[Dict[str, Any]]:
     """Resolve the mode (respecting an explicit request; ``mixed_adaptive``/None
     → adaptive selection), build it, and gracefully fall back through other
     valid modes. Returns a validated question or None if nothing can be built."""
@@ -424,21 +652,32 @@ def generate_question(word: Dict[str, Any], pool: List[Dict[str, Any]],
     if requested_mode and requested_mode not in ("mixed_adaptive", None):
         first = requested_mode
     else:
-        first, reasons = select_practice_mode(word, progress, session_modes)
+        first, reasons = select_practice_mode(word, progress, session_modes, now)
 
     tried = []
     order = [first] + [m for m in _FALLBACK_ORDER if m != first]
     for mode in order:
+        if not allow_audio and mode in AUDIO_MODES:
+            continue
         tried.append(mode)
         q = build_question(word, mode, pool)
         if q:
             q["difficulty"] = round(float((progress or {}).get("difficulty", 0.5) or 0.5), 3)
             q["metadata"]["reason_codes"] = reasons
             q["metadata"]["selected_mode"] = q["mode"]
+            q["reinforce"] = needs_reinforcement(progress)
             if len(tried) > 1:
                 q["metadata"]["fell_back_from"] = first
             return q
     return None
+
+
+def rebuild_question(word: Dict[str, Any], mode: str, pool: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Rebuild a question deterministically (same word + mode → same answer) so
+    the server can score an answer without trusting the client."""
+    if mode not in _BUILDERS or mode in UNSCORED_MODES:
+        return None
+    return build_question(word, mode, pool)
 
 
 # --------------------------------------------------------------------------- #

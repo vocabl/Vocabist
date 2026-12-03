@@ -1,24 +1,62 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Pressable, ScrollView, TextInput, Platform, Keyboard, type ViewStyle } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, TextInput, Platform, Keyboard, Pressable } from 'react-native';
+import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
-import Animated, { FadeIn, FadeInUp, SlideInRight } from 'react-native-reanimated';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
-import { Icon } from '@/src/components/Icon';
-import { CefrBadge } from '@/src/components/CefrBadge';
-import { api } from '@/src/api/client';
+import { EmptyState } from '@/src/components/EmptyState';
+import { Skeleton } from '@/src/components/Skeleton';
+import { UseItPanel } from '@/src/components/UseItPanel';
+import { AnswerFeedback } from '@/src/components/practice/AnswerFeedback';
+import { ChoiceList } from '@/src/components/practice/ChoiceList';
+import { LessonCard } from '@/src/components/practice/LessonCard';
+import { ListenPrompt } from '@/src/components/practice/ListenPrompt';
+import { SessionHeader } from '@/src/components/practice/SessionHeader';
+import { SessionSummary, type NextAction } from '@/src/components/practice/SessionSummary';
+import { api, ApiError } from '@/src/api/client';
 import { useAuth } from '@/src/auth/AuthContext';
-import { clearResume, saveResume } from '@/src/utils/resume';
+import { tabHref } from '@/src/navigation';
+import { clearResume, loadResume, saveResume } from '@/src/utils/resume';
+import {
+  MODE_LABEL, isScored, sourceMeta,
+  type AnswerResult, type Question, type ServerSummary, type SessionResult, type StartResponse,
+} from '@/src/utils/practiceSession';
 
-type Question = {
-  word_id: string; headword: string; mode: string; prompt: string; options: string[]; answer: string;
-  input?: string; hint?: string; teach?: boolean;
-  card: { headword: string; phonetic?: string; simple_definition: string; easy_meaning?: string; example?: string; cefr?: string; part_of_speech?: string; synonyms: string[] };
-};
+type Phase = 'loading' | 'error' | 'intro' | 'teach' | 'question' | 'feedback' | 'finishing' | 'done';
+type Feedback = { correct: boolean; correctAnswer: string; justMastered?: boolean; chosen: string | null };
+
+function errorText(e: unknown, action: string): string {
+  if (e instanceof ApiError) {
+    if (e.network) return `You're offline. Check your connection and try again.`;
+    if (e.status === 401) return 'Your sign-in has expired. Please sign in again.';
+  }
+  return `Couldn't ${action}. Please try again.`;
+}
+
+function localSummary(results: SessionResult[], questions: Question[]): ServerSummary {
+  const by: Record<string, { correct: number; wrong: number; status?: string }> = {};
+  const order: string[] = [];
+  for (const r of results) {
+    if (!by[r.word_id]) { by[r.word_id] = { correct: 0, wrong: 0 }; order.push(r.word_id); }
+    by[r.word_id][r.correct ? 'correct' : 'wrong'] += 1;
+    by[r.word_id].status = r.status;
+  }
+  const head = (id: string) => questions.find((q) => q.word_id === id);
+  const words = order.map((id) => ({
+    word_id: id, headword: head(id)?.headword ?? id, simple_definition: head(id)?.card.simple_definition,
+    correct: by[id].correct, wrong: by[id].wrong, improved: false, needs_review: by[id].wrong > 0, status_after: by[id].status,
+  }));
+  const answered = results.length;
+  const correct = results.filter((r) => r.correct).length;
+  return {
+    answered, correct, accuracy: answered ? Math.round((100 * correct) / answered) : null, words_practised: order.length,
+    words, needs_review: words.filter((w) => w.needs_review).map((w) => w.word_id), improved: [], newly_mastered: [],
+  };
+}
 
 export default function Session() {
   const styles = useStyles();
@@ -26,551 +64,423 @@ export default function Session() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const qc = useQueryClient();
-  const { source = 'mission', ref } = useLocalSearchParams<{ source?: string; ref?: string }>();
   const { user } = useAuth();
+  const params = useLocalSearchParams<{ source?: string; ref?: string; mode?: string; resume?: string }>();
+  const source = String(params.source ?? 'mission');
+  const ref = params.ref ? String(params.ref) : undefined;
+  const meta = sourceMeta(source, ref);
 
-  const startQ = useQuery({
-    queryKey: ['practice-start', source, ref],
-    queryFn: () => {
-      const params = new URLSearchParams({ source: String(source) });
-      if (ref) params.set('ref', String(ref));
-      return api<{ questions: Question[]; count: number }>(`/practice/start?${params.toString()}`, { method: 'POST' });
-    },
-    staleTime: 0,
-    gcTime: 0,
-  });
-
-  const questions = startQ.data?.questions ?? [];
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState('');
+  const [questions, setQuestions] = useState<Question[]>([]);
   const [index, setIndex] = useState(0);
-  const [phase, setPhase] = useState<'teach' | 'question' | 'feedback'>('teach');
+  const [results, setResults] = useState<SessionResult[]>([]);
+  const [resumed, setResumed] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
-  const [isCorrect, setIsCorrect] = useState(false);
-  const [xpGain, setXpGain] = useState(0);
-  const [stats, setStats] = useState({ answered: 0, correct: 0 });
-  const [done, setDone] = useState(false);
-  const [lastAnswer, setLastAnswer] = useState<{
-    mastery_score?: number;
-    status?: string;
-    just_mastered?: boolean;
-  } | null>(null);
-  const [missedIds, setMissedIds] = useState<string[]>([]);
-  const [masteredCount, setMasteredCount] = useState(0);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  // Timestamps are taken after mount (not during render) for response-time and duration tracking.
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [summary, setSummary] = useState<{ data: ServerSummary; localOnly: boolean } | null>(null);
+  const shownAt = useRef(0);
   const startedAt = useRef(0);
-  const sessionStart = useRef(0);
-  useEffect(() => {
-    const now = Date.now();
-    sessionStart.current = now;
-    startedAt.current = now;
-  }, []);
 
-  // Pre-fetch slipping word IDs so we can give each question honest context
-  // ("Let's strengthen this one") WITHOUT fabricating a status client-side.
-  const slippingQ = useQuery({
-    queryKey: ['slipping'],
-    queryFn: () => api<{ count: number; words: { id: string }[] }>('/review/slipping'),
-    staleTime: 60_000,
-  });
-  const slippingSet = React.useMemo(
-    () => new Set((slippingQ.data?.words ?? []).map((w) => w.id)),
-    [slippingQ.data],
-  );
-
+  const scoredTotal = useMemo(() => questions.filter(isScored).length, [questions]);
   const q = questions[index];
-  const showTeach = phase === 'teach' && q?.teach;
 
-  const beginQuestion = () => {
-    startedAt.current = Date.now();
-    setPhase('question');
-  };
-
-  const check = async () => {
-    if (!q || isSubmitting || phase !== 'question') return;
-    const ans = q.mode === 'spelling' ? typed.trim() : selected;
-    if (!ans) return;
-    setIsSubmitting(true);
-    Keyboard.dismiss();
-    const correct = ans.toLowerCase() === q.answer.toLowerCase();
-    setIsCorrect(correct);
-    setPhase('feedback');
-    setStats((s) => ({ answered: s.answered + 1, correct: s.correct + (correct ? 1 : 0) }));
-    if (user) {
-      // Lets Home offer "Continue learning" if the student leaves part-way.
-      saveResume({
-        userId: user.user_id, source: String(source), ref: ref ? String(ref) : undefined,
-        answered: index + 1, total: questions.length, updatedAt: Date.now(),
-      });
-    }
-    setLastAnswer(null);
-    if (Platform.OS !== 'web') {
-      Haptics.notificationAsync(correct ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {});
+  // ---- load: resume the saved snapshot or start a new session --------------
+  const load = useCallback(async () => {
+    if (params.resume === '1') {
+      const saved = await loadResume(user?.user_id);
+      if (saved?.session && saved.source === source && (saved.ref ?? undefined) === ref && saved.session.questions.length) {
+        setSessionId(saved.session.sessionId);
+        setQuestions(saved.session.questions);
+        setResults(saved.session.results ?? []);
+        setIndex(Math.min(saved.session.index, saved.session.questions.length));
+        setResumed(true);
+        startedAt.current = Date.now();
+        setPhase('intro');
+        return;
+      }
     }
     try {
-      const res = await api<{
-        xp_gain: number;
-        mastery_score: number;
-        status: string;
-        just_mastered: boolean;
-      }>('/practice/answer', {
-        method: 'POST',
-        body: { word_id: q.word_id, mode: q.mode, correct, response_time_ms: Date.now() - startedAt.current },
-      });
-      setXpGain(res.xp_gain);
-      setLastAnswer({
-        mastery_score: res.mastery_score,
-        status: res.status,
-        just_mastered: res.just_mastered,
-      });
-      if (res.just_mastered) setMasteredCount((c) => c + 1);
-    } catch { /* server ignored — still show local correct/incorrect */ }
-    if (!correct) {
-      setMissedIds((ids) => (ids.includes(q.word_id) ? ids : [...ids, q.word_id]));
+      const sp = new URLSearchParams({ source, audio: '1' });
+      if (ref) sp.set('ref', ref);
+      if (params.mode) sp.set('mode', String(params.mode));
+      const res = await api<StartResponse>(`/practice/start?${sp.toString()}`, { method: 'POST' });
+      setSessionId(res.session_id);
+      setQuestions(res.questions);
+      setResults([]);
+      setIndex(0);
+      startedAt.current = Date.now();
+      setPhase('intro');
+    } catch (e) {
+      setLoadError(errorText(e, 'start this session'));
+      setPhase('error');
     }
-    setIsSubmitting(false);
+  }, [params.resume, params.mode, source, ref, user?.user_id]);
+
+  // Deferred so a development double-mount clears the first timer and only one session is started.
+  useEffect(() => {
+    const t = setTimeout(load, 0);
+    return () => clearTimeout(t);
+  }, [load]);
+  const retryLoad = () => { setPhase('loading'); setLoadError(null); load(); };
+
+  const persist = (nextIndex: number, nextResults: SessionResult[]) => {
+    if (!user) return;
+    saveResume({
+      userId: user.user_id, source, ref, answered: nextResults.length, total: scoredTotal, updatedAt: Date.now(),
+      session: { sessionId, questions, index: nextIndex, results: nextResults },
+    });
   };
 
-  const nextQuestion = async () => {
-    if (index + 1 >= questions.length) {
-      try {
-        await api('/practice/complete', {
-          method: 'POST',
-          body: { answered: stats.answered, correct: stats.correct, duration_ms: Date.now() - sessionStart.current, source },
-        });
-      } catch { /* ignore */ }
-      clearResume();
-      qc.invalidateQueries({ queryKey: ['home-summary'] });
-      qc.invalidateQueries({ queryKey: ['discover-overview'] });
-      qc.invalidateQueries({ queryKey: ['mission'] });
-      qc.invalidateQueries({ queryKey: ['progress'] });
-      qc.invalidateQueries({ queryKey: ['exams'] });
-      qc.invalidateQueries({ queryKey: ['slipping'] });
-      qc.invalidateQueries({ queryKey: ['words'] });
-      qc.invalidateQueries({ queryKey: ['saved'] });
-      setDone(true);
-      return;
-    }
-    setIndex((i) => i + 1);
+  const show = (i: number) => {
+    const next = questions[i];
     setSelected(null);
     setTyped('');
-    setXpGain(0);
-    setLastAnswer(null);
-    setPhase('teach');
+    setFeedback(null);
+    setSubmitError(null);
+    shownAt.current = Date.now();
+    setPhase(next?.teach ? 'teach' : 'question');
   };
 
-  // ---- states ----
-  if (startQ.isLoading) {
-    return <View style={styles.center}><Icon name="loading" size={30} color={colors.brand} /><AppText size={14} color={colors.muted} style={{ marginTop: 8 }}>Preparing your session…</AppText></View>;
-  }
+  const begin = () => {
+    if (index >= questions.length) { finish(results); return; }
+    show(index);
+  };
 
-  if (done || questions.length === 0) {
-    const pct = stats.answered ? Math.round((stats.correct / stats.answered) * 100) : 0;
-    const xpEarned = stats.correct * 10 + (stats.answered - stats.correct) * 2;
+  // ---- answer ---------------------------------------------------------------
+  const answerText = q ? (q.input === 'text' ? typed.trim() : selected) : null;
 
-    // Adaptive "next action" — chosen from real signals only, never fabricated.
-    const missedCsv = missedIds.join(',');
-    const hasMissed = missedIds.length > 0;
-    const sourceWasSlipping = String(source) === 'slipping';
-    const nextActions: { label: string; icon: React.ComponentProps<typeof Icon>['name']; onPress: () => void; testID: string }[] = [];
-    if (hasMissed) {
-      nextActions.push({
-        testID: 'completion-practise-missed',
-        label: `Practise ${missedIds.length} missed`,
-        icon: 'refresh',
-        onPress: () => router.replace(`/session?source=list&ref=${missedCsv}`),
+  const submit = async () => {
+    if (!q || !answerText || submitting) return;
+    Keyboard.dismiss();
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const res = await api<AnswerResult>('/practice/answer', {
+        method: 'POST',
+        body: {
+          word_id: q.word_id, mode: q.mode, answer: answerText, session_id: sessionId,
+          attempt_id: q.attempt_key, response_time_ms: Date.now() - shownAt.current,
+        },
       });
-    } else if (sourceWasSlipping) {
-      nextActions.push({
-        testID: 'completion-discover',
-        label: 'Discover new words',
-        icon: 'compass-outline',
-        onPress: () => router.replace('/(tabs)/discover'),
-      });
-    } else {
-      // Clean session with no misses — point to the remaining review backlog
-      // if any (count already in cache), else discovery.
-      nextActions.push({
-        testID: 'completion-open-review',
-        label: 'Open Review',
-        icon: 'clock-outline',
-        onPress: () => router.replace('/review'),
-      });
+      if (Platform.OS !== 'web') {
+        Haptics.notificationAsync(res.correct ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
+      }
+      // A failed attempt was never added, so a successful retry (or a server-side
+      // duplicate) is recorded exactly once here.
+      const nextResults = [
+        ...results,
+        { word_id: q.word_id, headword: q.headword, mode: q.mode, correct: res.correct, status: res.status },
+      ];
+      setResults(nextResults);
+      setFeedback({ correct: res.correct, correctAnswer: res.correct_answer || q.answer, justMastered: res.just_mastered, chosen: answerText });
+      setPhase('feedback');
+      persist(index + 1, nextResults);
+    } catch (e) {
+      // Not saved: keep the answer on screen so the student can retry. Nothing is recorded.
+      setSubmitError(errorText(e, 'save your answer'));
+    } finally {
+      setSubmitting(false);
     }
+  };
 
+  const advance = () => {
+    const nextIndex = index + 1;
+    if (nextIndex >= questions.length) { finish(results); return; }
+    setIndex(nextIndex);
+    persist(nextIndex, results);
+    show(nextIndex);
+  };
+
+  // ---- finish ---------------------------------------------------------------
+  const finish = async (finalResults: SessionResult[]) => {
+    setPhase('finishing');
+    let data: ServerSummary | null = null;
+    try {
+      const res = await api<{ summary?: ServerSummary | null }>('/practice/complete', {
+        method: 'POST',
+        body: {
+          session_id: sessionId, source, answered: finalResults.length,
+          correct: finalResults.filter((r) => r.correct).length, duration_ms: Date.now() - startedAt.current,
+        },
+      });
+      data = res.summary ?? null;
+    } catch {
+      data = null;
+    }
+    await clearResume();
+    for (const key of ['home-summary', 'mission', 'progress', 'slipping', 'discover-overview', 'practice-overview', 'words', 'saved', 'exams']) {
+      qc.invalidateQueries({ queryKey: [key] });
+    }
+    setSummary({ data: data ?? localSummary(finalResults, questions), localOnly: !data });
+    setPhase('done');
+  };
+
+  const leave = () => (router.canGoBack() ? router.back() : router.replace(tabHref('practice')));
+
+  // ---- render ---------------------------------------------------------------
+  const pad = { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 };
+
+  if (phase === 'loading' || phase === 'finishing') {
     return (
-      <View style={[styles.summary, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 24 }]}>
-        <Animated.View entering={FadeInUp} style={styles.summaryInner}>
-          <View style={styles.summaryIcon}>
-            <Icon name={questions.length === 0 ? 'check-all' : 'trophy'} size={40} color={colors.brand} />
-          </View>
-          <AppText weight="semibold" size={26} style={{ marginTop: 20, textAlign: 'center' }}>
-            {questions.length === 0
-              ? 'All caught up!'
-              : masteredCount > 0
-              ? `${masteredCount} mastered`
-              : 'Session complete'}
+      <View style={[styles.container, pad]}>
+        <View style={styles.inner} accessibilityLabel={phase === 'loading' ? 'Preparing your session' : 'Saving your session'}>
+          <Skeleton width={160} height={20} />
+          <Skeleton height={28} style={{ marginTop: 16 }} />
+          <Skeleton height={56} rounded={12} style={{ marginTop: 24 }} />
+          <Skeleton height={56} rounded={12} style={{ marginTop: 10 }} />
+          <AppText variant="caption" color={colors.muted} style={{ marginTop: 16 }}>
+            {phase === 'loading' ? 'Preparing your session…' : 'Saving your session…'}
           </AppText>
-          {questions.length === 0 ? (
-            <AppText size={15} color={colors.muted} style={styles.summarySub}>Nothing to practise here right now.</AppText>
-          ) : (
-            <>
-              <AppText size={15} color={colors.muted} style={styles.summarySub}>
-                You answered {stats.correct} of {stats.answered} correctly.
-                {masteredCount > 0 ? ` New word${masteredCount === 1 ? '' : 's'} mastered today.` : ''}
-              </AppText>
-              <View style={styles.summaryStats}>
-                <View style={styles.sStat}>
-                  <AppText weight="semibold" size={24} color={colors.brand}>{pct}%</AppText>
-                  <AppText size={12} color={colors.muted}>accuracy</AppText>
-                </View>
-                <View style={styles.sDivider} />
-                <View style={styles.sStat}>
-                  <AppText weight="semibold" size={24} color={colors.warning}>+{xpEarned}</AppText>
-                  <AppText size={12} color={colors.muted}>XP earned</AppText>
-                </View>
-                {masteredCount > 0 ? (
-                  <>
-                    <View style={styles.sDivider} />
-                    <View style={styles.sStat}>
-                      <AppText weight="semibold" size={24} color={colors.success}>{masteredCount}</AppText>
-                      <AppText size={12} color={colors.muted}>mastered</AppText>
-                    </View>
-                  </>
-                ) : null}
-              </View>
-            </>
-          )}
-        </Animated.View>
-        <View style={{ gap: 10 }}>
-          {nextActions.map((a) => (
-            <Button
-              key={a.testID}
-              testID={a.testID}
-              label={a.label}
-              icon={a.icon}
-              onPress={a.onPress}
-            />
-          ))}
-          <Button
-            testID="session-done-button"
-            label="Done"
-            variant="ghost"
-            onPress={() => router.replace('/(tabs)/home')}
-          />
         </View>
       </View>
     );
   }
 
-  const progress = (index + (phase === 'feedback' ? 1 : 0)) / questions.length;
+  if (phase === 'error') {
+    return (
+      <View style={[styles.container, pad]}>
+        <EmptyState
+          testID="session-error"
+          icon="wifi-off"
+          title="Couldn't start the session"
+          description={loadError ?? undefined}
+          action={{ label: 'Try again', onPress: retryLoad, testID: 'session-retry' }}
+          secondaryAction={{ label: 'Back', onPress: leave }}
+        />
+      </View>
+    );
+  }
+
+  if (phase === 'done' && summary) {
+    const missed = summary.data.needs_review;
+    const actions: NextAction[] = [];
+    if (missed.length) {
+      actions.push({ label: `Practise ${missed.length} missed ${missed.length === 1 ? 'word' : 'words'}`, testID: 'completion-practise-missed',
+        onPress: () => router.replace(`/session?source=list&ref=${missed.slice(0, 15).join(',')}` as Href) });
+    }
+    if (source !== 'review') {
+      actions.push({ label: 'Review due words', testID: 'completion-open-review', onPress: () => router.replace('/session?source=review' as Href) });
+    }
+    actions.push({ label: 'Back to Practice', testID: 'completion-practice', onPress: () => router.replace(tabHref('practice')) });
+    return (
+      <KeyboardAwareScrollView style={styles.container} contentContainerStyle={[styles.inner, pad]}>
+        <SessionSummary
+          title={meta.title}
+          summary={summary.data}
+          localOnly={summary.localOnly}
+          actions={actions}
+          onDone={() => router.replace(tabHref('home'))}
+          onOpenWord={(id) => router.push(`/word/${id}` as Href)}
+        />
+      </KeyboardAwareScrollView>
+    );
+  }
+
+  if (phase === 'intro') {
+    if (!questions.length) {
+      return (
+        <View style={[styles.container, pad]}>
+          <EmptyState
+            testID="session-empty"
+            icon="check-circle-outline"
+            title={meta.emptyTitle}
+            description={meta.emptyText}
+            action={{ label: 'Back to Practice', onPress: () => router.replace(tabHref('practice')), testID: 'session-empty-back' }}
+          />
+        </View>
+      );
+    }
+    const remaining = questions.slice(index).filter(isScored).length;
+    const words = new Set(questions.map((x) => x.word_id)).size;
+    const newCount = questions.filter((x) => x.teach && !x.reinforce).length;
+    return (
+      <View style={[styles.container, pad]}>
+        <View style={[styles.inner, { flex: 1 }]} testID="session-intro">
+          <Pressable onPress={leave} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" style={styles.introClose}>
+            <AppText variant="label" color={colors.muted}>Close</AppText>
+          </Pressable>
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            <AppText variant="overline" color={colors.brand}>{resumed ? 'Continue where you left off' : 'Practice session'}</AppText>
+            <AppText variant="display" accessibilityRole="header" style={{ marginTop: 6 }}>{meta.title}</AppText>
+            <AppText variant="body" color={colors.onSurfaceTertiary} style={{ marginTop: 8, lineHeight: 22 }}>{meta.objective}</AppText>
+            <View style={styles.introStats}>
+              <IntroStat value={resumed ? remaining : scoredTotal} label={resumed ? 'questions left' : 'questions'} />
+              <IntroStat value={words} label={words === 1 ? 'word' : 'words'} />
+              {newCount ? <IntroStat value={newCount} label="new" /> : null}
+            </View>
+            {resumed && results.length ? (
+              <AppText variant="caption" color={colors.muted}>{results.length} answers already saved.</AppText>
+            ) : null}
+          </View>
+          <Button label={resumed ? 'Continue' : 'Start'} icon="play" onPress={begin} testID="session-start" />
+        </View>
+      </View>
+    );
+  }
+
+  if (!q) return null;
+  const scored = isScored(q);
+  const isText = q.input === 'text';
+  const canCheck = !!answerText && !submitting;
+  const progressIndex = questions.slice(0, index).filter(isScored).length;
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
-      {/* top bar */}
-      <View style={styles.topBar}>
-        <Pressable
-          testID="close-session-button"
-          onPress={() => router.replace('/(tabs)/home')}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="Close session"
-        >
-          <Icon name="close" size={26} color={colors.onSurface} />
-        </Pressable>
-        <View style={{ flex: 1 }}>
-          <AppText size={12} weight="medium" color={colors.onSurfaceTertiary} style={styles.sessionTitle}>
-            {sessionTitle(String(source))}
-          </AppText>
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${Math.max(4, progress * 100)}%` }]} />
-          </View>
-        </View>
-        <AppText size={13} weight="medium" color={colors.muted}>{index + 1}/{questions.length}</AppText>
+      <View style={styles.inner}>
+        <SessionHeader
+          title={meta.title}
+          index={scored ? progressIndex : Math.max(0, scoredTotal - 1)}
+          total={scoredTotal}
+          modeLabel={phase === 'teach' ? (q.reinforce ? 'Quick recap' : 'New word') : MODE_LABEL[q.mode]}
+          onClose={leave}
+        />
       </View>
-
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        {showTeach ? (
-          <Animated.View key={`teach-${index}`} entering={FadeIn.duration(200)} style={styles.teachCard} testID="teach-card">
-            <View style={styles.teachTop}>
-              <AppText size={13} weight="medium" color={colors.brand}>NEW WORD</AppText>
-              <CefrBadge level={q.card.cefr} small />
-            </View>
-            <AppText weight="semibold" size={36} style={{ marginTop: 12 }}>{q.card.headword}</AppText>
-            {q.card.phonetic ? <AppText size={16} color={colors.muted} style={{ marginTop: 4 }}>{q.card.phonetic}</AppText> : null}
-            <AppText size={13} color={colors.muted} style={{ marginTop: 2 }}>{q.card.part_of_speech}</AppText>
-            <View style={styles.teachDef}>
-              <AppText size={18} style={{ lineHeight: 26 }}>{q.card.simple_definition}</AppText>
-            </View>
-            {q.card.example ? (
-              <View style={styles.exampleBox}>
-                <Icon name="format-quote-open" size={18} color={colors.brandSecondary} />
-                <AppText size={15} color={colors.onSurfaceTertiary} style={{ flex: 1, fontStyle: 'italic', lineHeight: 22 }}>{q.card.example}</AppText>
-              </View>
-            ) : null}
-          </Animated.View>
+      <KeyboardAwareScrollView
+        bottomOffset={120}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.inner, { paddingBottom: 140 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        {phase === 'teach' ? (
+          <LessonCard card={q.card} reinforce={q.reinforce} />
+        ) : !scored ? (
+          <View testID="question-sentence">
+            <AppText variant="title" accessibilityRole="header" style={styles.prompt}>{q.prompt}</AppText>
+            <AppText variant="caption" color={colors.muted} style={{ marginBottom: 14 }}>
+              Optional. Feedback helps you improve; it does not change your progress.
+            </AppText>
+            <UseItPanel wordId={q.word_id} headword={q.headword} />
+          </View>
         ) : (
-          <Animated.View key={`q-${index}`} entering={SlideInRight.duration(220)}>
-            {/* Adaptive context header — real signal, no fabrication */}
-            <View style={styles.contextRow}>
-              {slippingSet.has(q.word_id) ? (
-                <>
-                  <Icon name="clock-alert-outline" size={14} color={colors.warning} />
-                  <AppText size={12} weight="medium" color={colors.warning} style={styles.contextText}>
-                    LET&apos;S STRENGTHEN THIS ONE
-                  </AppText>
-                </>
-              ) : (
-                <>
-                  <Icon name="refresh" size={14} color={colors.onSurfaceTertiary} />
-                  <AppText size={12} weight="medium" color={colors.onSurfaceTertiary} style={styles.contextText}>
-                    REVIEW
-                  </AppText>
-                </>
-              )}
-            </View>
-            <AppText size={13} weight="medium" color={colors.muted} style={{ marginBottom: 8 }}>{modeLabel(q.mode)}</AppText>
-            <AppText weight="medium" size={22} style={styles.prompt}>{q.prompt}</AppText>
-
-            {q.mode === 'spelling' ? (
+          <View testID={`question-${q.mode}`}>
+            <QuestionPrompt q={q} />
+            {q.audio ? <ListenPrompt key={q.attempt_key} wordId={q.word_id} headword={q.headword} onUnavailable={advance} /> : null}
+            {isText ? (
               <View>
                 <TextInput
                   testID="spelling-input"
                   value={typed}
                   onChangeText={setTyped}
-                  editable={phase !== 'feedback' && !isSubmitting}
+                  editable={phase === 'question' && !submitting}
                   autoCapitalize="none"
                   autoCorrect={false}
+                  spellCheck={false}
+                  autoComplete="off"
+                  returnKeyType="done"
+                  onSubmitEditing={submit}
                   placeholder="Type the word"
                   placeholderTextColor={colors.muted}
-                  accessibilityLabel="Type the spelling of the word"
-                  returnKeyType="done"
-                  onSubmitEditing={() => check()}
-                  style={[styles.spellInput, phase === 'feedback' && (isCorrect ? styles.optCorrect : styles.optWrong)]}
+                  style={[styles.input, phase === 'feedback' && (feedback?.correct ? styles.inputRight : styles.inputWrong)]}
+                  accessibilityLabel="Your answer"
+                  maxFontSizeMultiplier={1.5}
                 />
-                {q.hint ? <AppText size={14} color={colors.muted} style={{ marginTop: 10 }}>Hint: {q.hint}</AppText> : null}
+                {q.hint ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }}>Hint: {q.hint}</AppText> : null}
               </View>
             ) : (
-              <View style={{ gap: 12 }}>
-                {q.options.map((opt) => {
-                  const isSel = selected === opt;
-                  const isAns = opt.toLowerCase() === q.answer.toLowerCase();
-                  let optStyle: ViewStyle = styles.opt;
-                  if (phase === 'feedback') {
-                    if (isAns) optStyle = { ...styles.opt, ...styles.optCorrect };
-                    else if (isSel) optStyle = { ...styles.opt, ...styles.optWrong };
-                  } else if (isSel) {
-                    optStyle = { ...styles.opt, ...styles.optSelected };
-                  }
-                  return (
-                    <Pressable
-                      key={opt}
-                      testID={`option-${opt}`}
-                      disabled={phase === 'feedback' || isSubmitting}
-                      onPress={() => setSelected(opt)}
-                      style={optStyle}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: isSel, disabled: phase === 'feedback' || isSubmitting }}
-                      accessibilityLabel={opt}
-                    >
-                      <AppText size={16} weight="medium" color={colors.onSurface} style={{ flex: 1 }}>{opt}</AppText>
-                      {phase === 'feedback' && isAns ? <Icon name="check-circle" size={20} color={colors.success} /> : null}
-                      {phase === 'feedback' && isSel && !isAns ? <Icon name="close-circle" size={20} color={colors.error} /> : null}
-                    </Pressable>
-                  );
-                })}
+              <ChoiceList
+                options={q.options}
+                selected={selected}
+                onSelect={setSelected}
+                disabled={submitting}
+                reveal={phase === 'feedback' && feedback ? { correct: feedback.correctAnswer, chosenCorrect: feedback.correct } : null}
+              />
+            )}
+            {phase === 'feedback' && feedback ? (
+              <View style={{ marginTop: 20 }}>
+                <AnswerFeedback question={q} correct={feedback.correct} chosen={feedback.chosen} correctAnswer={feedback.correctAnswer} justMastered={feedback.justMastered} />
+              </View>
+            ) : null}
+            {submitError ? (
+              <View style={styles.error} accessibilityLiveRegion="polite" testID="answer-error">
+                <AppText variant="caption" color={colors.onErrorSoft}>{submitError} Your answer has not been saved yet.</AppText>
+              </View>
+            ) : null}
+          </View>
+        )}
+      </KeyboardAwareScrollView>
+
+      <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }} style={styles.footerWrap}>
+        <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
+          <View style={styles.footerInner}>
+            {phase === 'teach' ? (
+              <Button label="I've got it, test me" onPress={() => { shownAt.current = Date.now(); setPhase('question'); }} testID="teach-continue" />
+            ) : !scored ? (
+              <Button label={index + 1 >= questions.length ? 'Finish' : 'Continue'} onPress={advance} testID="sentence-continue" />
+            ) : phase === 'feedback' ? (
+              <Button label={index + 1 >= questions.length ? 'See results' : 'Continue'} onPress={advance} testID="next-button" />
+            ) : (
+              <View style={{ gap: 6 }}>
+                <Button
+                  label={submitError ? 'Try again' : 'Check'}
+                  onPress={submit}
+                  disabled={!canCheck}
+                  loading={submitting}
+                  testID="check-button"
+                  accessibilityLabel={submitError ? 'Try saving your answer again' : 'Check your answer'}
+                />
+                {submitError ? (
+                  <Pressable onPress={advance} accessibilityRole="button" style={styles.skip} testID="skip-question">
+                    <AppText variant="label" color={colors.muted}>Skip this question</AppText>
+                  </Pressable>
+                ) : null}
               </View>
             )}
-          </Animated.View>
-        )}
-      </ScrollView>
-
-      {/* bottom banner */}
-      <View style={[
-        styles.banner,
-        { paddingBottom: insets.bottom + 16 },
-        phase === 'feedback' && (isCorrect ? styles.bannerCorrect : styles.bannerWrong),
-      ]}>
-        {phase === 'feedback' ? (
-          <Animated.View entering={FadeInUp.duration(180)} style={styles.feedback}>
-            <View style={styles.feedbackRow}>
-              <Icon name={isCorrect ? 'check-circle' : 'close-circle'} size={22} color={isCorrect ? colors.success : colors.error} />
-              <AppText weight="semibold" size={17} color={isCorrect ? colors.success : colors.error}>
-                {isCorrect ? `Correct! +${xpGain} XP` : 'Not quite'}
-              </AppText>
-              {lastAnswer?.just_mastered ? (
-                <View style={styles.masteredPill}>
-                  <Icon name="check-decagram" size={12} color={colors.onBrand} />
-                  <AppText size={11} weight="semibold" color={colors.onBrand}>MASTERED</AppText>
-                </View>
-              ) : null}
-            </View>
-            {!isCorrect ? (
-              <AppText size={14} color={colors.onSurfaceTertiary} style={{ marginTop: 4 }}>
-                Answer: <AppText size={14} weight="medium" color={colors.onSurface}>{q.answer}</AppText>
-              </AppText>
-            ) : null}
-            {q?.card?.simple_definition ? (
-              <AppText size={13} color={colors.muted} numberOfLines={2} style={{ marginTop: 4, lineHeight: 19 }}>
-                <AppText size={13} weight="medium" color={colors.onSurfaceTertiary}>{q.card.headword}</AppText>
-                {' — '}{q.card.simple_definition}
-              </AppText>
-            ) : null}
-            {lastAnswer?.mastery_score != null ? (
-              <View
-                style={styles.masteryRow}
-                accessibilityRole="progressbar"
-                accessibilityLabel="Mastery"
-                accessibilityValue={{
-                  min: 0,
-                  max: 100,
-                  now: Math.round(lastAnswer.mastery_score),
-                }}
-              >
-                <AppText size={12} weight="medium" color={colors.onSurfaceTertiary} style={{ minWidth: 64 }}>
-                  Mastery
-                </AppText>
-                <View style={styles.masteryTrack}>
-                  <View
-                    style={[
-                      styles.masteryFill,
-                      {
-                        width: `${Math.min(100, Math.max(2, Math.round(lastAnswer.mastery_score)))}%`,
-                        backgroundColor: isCorrect ? colors.success : colors.warning,
-                      },
-                    ]}
-                  />
-                </View>
-                <AppText size={12} weight="medium" color={colors.onSurfaceTertiary}>
-                  {Math.round(lastAnswer.mastery_score)}%
-                </AppText>
-              </View>
-            ) : null}
-          </Animated.View>
-        ) : null}
-
-        {showTeach ? (
-          <Button
-            testID="teach-continue-button"
-            label="Practice this word"
-            onPress={beginQuestion}
-            accessibilityLabel={`Start practising ${q.card.headword}`}
-          />
-        ) : phase === 'question' ? (
-          <Button
-            testID="check-button"
-            label={isSubmitting ? 'Checking…' : 'Check'}
-            onPress={check}
-            disabled={isSubmitting || (q.mode === 'spelling' ? !typed.trim() : !selected)}
-            accessibilityLabel="Submit answer"
-          />
-        ) : (
-          <Button
-            testID="next-button"
-            label={index + 1 >= questions.length ? 'Finish' : 'Continue'}
-            onPress={nextQuestion}
-            accessibilityLabel={index + 1 >= questions.length ? 'Finish session' : 'Next question'}
-          />
-        )}
-      </View>
+          </View>
+        </View>
+      </KeyboardStickyView>
     </View>
   );
 }
 
-function sessionTitle(source: string): string {
-  switch (source) {
-    case 'slipping':
-    case 'review':
-      return 'REVIEW';
-    case 'mission':
-      return "TODAY'S MISSION";
-    case 'word':
-      return 'WORD PRACTICE';
-    case 'topic':
-      return 'TOPIC PRACTICE';
-    case 'exam':
-      return 'EXAM PRACTICE';
-    case 'saved':
-      return 'SAVED WORDS';
-    case 'list':
-      return 'PRACTICE';
-    default:
-      return 'PRACTICE';
-  }
+function QuestionPrompt({ q }: { q: Question }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const [first, ...rest] = q.prompt.split('\n');
+  const sentence = rest.join('\n').trim();
+  return (
+    <View style={{ marginBottom: 20 }}>
+      <AppText variant="title" accessibilityRole="header" style={styles.prompt}>{first}</AppText>
+      {sentence ? (
+        <View style={styles.sentence}>
+          <AppText size={18} style={{ lineHeight: 27 }}>{sentence}</AppText>
+        </View>
+      ) : null}
+      {q.mode === 'spelling' ? <AppText variant="caption" color={colors.muted}>Capital letters and spaces don't matter.</AppText> : null}
+    </View>
+  );
 }
 
-function modeLabel(mode: string) {
+function IntroStat({ value, label }: { value: number; label: string }) {
+  const { colors } = useTheme();
   return (
-    ({
-      multiple_choice: 'Choose the meaning',
-      synonym_select: 'Pick the synonym',
-      antonym_select: 'Pick the opposite',
-      true_false: 'True or false',
-      spelling: 'Spell it',
-      fill_blank: 'Fill the blank',
-      definition_recall: 'Recall the meaning',
-      sentence_completion: 'Complete the sentence',
-      context_choice: 'Which fits best?',
-      word_usage: 'How is it used?',
-      confusing_words: "Don't mix these up",
-      word_family: 'Explore the word family',
-      mixed_adaptive: 'Adaptive practice',
-    } as Record<string, string>)[mode] ?? 'Question'
+    <View style={{ minWidth: 72 }}>
+      <AppText variant="title">{value}</AppText>
+      <AppText variant="caption" color={colors.muted}>{label}</AppText>
+    </View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.surface },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.surface },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, paddingBottom: t.spacing.md },
-  progressTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: t.colors.surfaceTertiary, overflow: 'hidden' },
-  progressFill: { height: '100%', backgroundColor: t.colors.brand, borderRadius: 4 },
-  sessionTitle: { letterSpacing: 0.5, marginBottom: 4 },
-  body: { padding: t.spacing.lg, paddingTop: t.spacing.md, flexGrow: 1 },
-  teachCard: { backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, padding: t.spacing.xl, ...t.shadow.sm },
-  teachTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  teachDef: { marginTop: t.spacing.lg },
-  exampleBox: { flexDirection: 'row', gap: t.spacing.sm, backgroundColor: t.colors.surfaceTertiary, borderRadius: t.radius.md, padding: t.spacing.lg, marginTop: t.spacing.lg },
-  prompt: { marginBottom: t.spacing.xl, lineHeight: 30 },
-  contextRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    marginBottom: t.spacing.sm,
+  inner: { paddingHorizontal: t.layout.screenPadding, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center' },
+  introClose: { alignSelf: 'flex-end', minHeight: t.layout.minTouch, justifyContent: 'center' },
+  introStats: { flexDirection: 'row', gap: t.spacing.xl, marginTop: t.spacing.xl, marginBottom: t.spacing.md },
+  prompt: { lineHeight: 32 },
+  sentence: { marginTop: 14, padding: t.spacing.lg, borderRadius: t.radius.md, backgroundColor: t.colors.surfaceTertiary },
+  input: {
+    height: 56, borderWidth: 1, borderColor: t.colors.borderStrong, borderRadius: t.radius.md, paddingHorizontal: t.spacing.lg,
+    fontSize: 20, fontFamily: t.fontFamily.medium, color: t.colors.onSurface, backgroundColor: t.colors.surfaceSecondary,
   },
-  contextText: { letterSpacing: 0.5 },
-  opt: { flexDirection: 'row', alignItems: 'center', backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.md, borderWidth: 1.5, borderColor: t.colors.border, paddingVertical: t.spacing.lg, paddingHorizontal: t.spacing.lg, minHeight: 56 },
-  optSelected: { borderColor: t.colors.brand, backgroundColor: t.colors.brandTertiary },
-  optCorrect: { borderColor: t.colors.success, backgroundColor: '#E8F2EC' },
-  optWrong: { borderColor: t.colors.error, backgroundColor: '#F7E9E9' },
-  spellInput: { backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.md, borderWidth: 1.5, borderColor: t.colors.border, paddingHorizontal: t.spacing.lg, height: 58, fontFamily: t.fontFamily.medium, fontSize: 20, color: t.colors.onSurface },
-  banner: { paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.lg, borderTopWidth: 1, borderTopColor: t.colors.divider, backgroundColor: t.colors.surface },
-  bannerCorrect: { backgroundColor: '#EEF6F0', borderTopColor: '#D5E8DC' },
-  bannerWrong: { backgroundColor: '#FBF0F0', borderTopColor: '#EFD9D9' },
-  feedback: { marginBottom: t.spacing.md, gap: 2 },
-  feedbackRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm },
-  masteredPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: t.colors.brand,
-    paddingHorizontal: 8, paddingVertical: 3,
-    borderRadius: t.radius.pill,
-    marginLeft: 'auto',
-  },
-  masteryRow: {
-    flexDirection: 'row', alignItems: 'center',
-    gap: t.spacing.sm, marginTop: 10,
-  },
-  masteryTrack: {
-    flex: 1,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: t.colors.surfaceTertiary,
-    overflow: 'hidden',
-  },
-  masteryFill: { height: '100%', borderRadius: 3 },
-  summary: { flex: 1, backgroundColor: t.colors.surface, paddingHorizontal: t.spacing.xl, justifyContent: 'space-between' },
-  summaryInner: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  summaryIcon: { width: 88, height: 88, borderRadius: 44, backgroundColor: t.colors.brandTertiary, alignItems: 'center', justifyContent: 'center' },
-  summarySub: { marginTop: 8, textAlign: 'center' },
-  summaryStats: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.xl, marginTop: t.spacing.xxl },
-  sStat: { alignItems: 'center', gap: 2 },
-  sDivider: { width: 1, height: 40, backgroundColor: t.colors.border },
+  inputRight: { borderColor: t.colors.success, backgroundColor: t.colors.successSoft },
+  inputWrong: { borderColor: t.colors.error, backgroundColor: t.colors.errorSoft },
+  error: { marginTop: 16, padding: t.spacing.md, borderRadius: t.radius.md, backgroundColor: t.colors.errorSoft },
+  footerWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  footer: { backgroundColor: t.colors.surface, borderTopWidth: 1, borderTopColor: t.colors.divider, paddingTop: t.spacing.md },
+  footerInner: { paddingHorizontal: t.layout.screenPadding, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center' },
+  skip: { minHeight: 40, alignItems: 'center', justifyContent: 'center' },
 }));

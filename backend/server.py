@@ -163,8 +163,13 @@ class OnboardingBody(BaseModel):
 class AnswerBody(BaseModel):
     word_id: str
     mode: str
-    correct: bool
+    # Legacy: client-judged result. New clients send `answer` and the server scores it.
+    correct: Optional[bool] = None
+    answer: Optional[str] = Field(default=None, max_length=500)
     response_time_ms: int = 0
+    session_id: Optional[str] = None
+    # one id per question attempt; a repeated id is answered from the record, not re-applied
+    attempt_id: Optional[str] = None
 
 
 class SessionCompleteBody(BaseModel):
@@ -172,6 +177,7 @@ class SessionCompleteBody(BaseModel):
     correct: int = 0
     duration_ms: int = 0
     source: str = "mission"
+    session_id: Optional[str] = None
 
 
 class AnalyticsBody(BaseModel):
@@ -607,17 +613,73 @@ async def mission(user: dict = Depends(get_current_user)):
     }
 
 
+PRACTICE_SET_SIZE = 15
+
+
+async def due_review_ids(user: dict, limit: int = PRACTICE_SET_SIZE) -> List[str]:
+    """Due (not mastered) words ranked by the existing priority engine, overdue first."""
+    prof = await get_or_create_profile(user["user_id"])
+    now = now_utc()
+    progresses = await repo.get_all_progress(user["user_id"])
+    due = [p for p in progresses if ensure_aware(p.get("next_review_at"))
+           and ensure_aware(p["next_review_at"]) <= now and p.get("status") != "MASTERED"]
+    meta = {w["id"]: w for w in await repo.find_words_by_ids([p["word_id"] for p in due])} if due else {}
+    for p in due:
+        p["_priority"] = select_learning_priority(p, meta.get(p["word_id"], {}), now, prof.get("exam_slug"))["priority"]
+    due.sort(key=lambda p: (-p["_priority"], ensure_aware(p["next_review_at"])))
+    return [p["word_id"] for p in due][:limit]
+
+
+async def weak_word_ids(user_id: str, limit: int = PRACTICE_SET_SIZE) -> List[str]:
+    """Practised, not-yet-mastered words with the lowest mastery / recent misses."""
+    progresses = [p for p in await repo.get_all_progress(user_id)
+                  if p.get("status") in ("SEEN", "LEARNING", "RECALLING") and int(p.get("times_seen", 0) or 0) > 0]
+
+    def rank(p):
+        recent = list(p.get("recent_results") or [])[-3:]
+        return (-recent.count(0), float(p.get("mastery_score", 0) or 0))
+    progresses.sort(key=rank)
+    return [p["word_id"] for p in progresses][:limit]
+
+
+SESSION_SOURCES = {"mission", "new", "review", "slipping", "weak", "saved", "topic", "level",
+                   "exam", "word", "list"}
+TEACH_SOURCES = {"mission", "new", "exam", "topic", "level"}
+STRENGTHEN_SOURCES = {"saved", "topic", "level", "weak", "word", "list", "exam"}
+
+
 @api.post("/practice/start")
 async def practice_start(
     source: str = Query("mission"),
     ref: Optional[str] = None,
     mode: Optional[str] = None,
+    audio: bool = Query(True),
     user: dict = Depends(get_current_user),
 ):
+    """Build a practice set. Starting (or abandoning) a session never changes
+    progress; only answers submitted to /practice/answer do."""
+    from practice_session import new_session_id
     pool = await all_words_cache()
     pool_by_id = {w["id"]: w for w in pool}
 
-    if source == "mission":
+    if source == "new":
+        sel = await select_mission_words(user)
+        word_ids = sel["new_ids"]          # already capped by the daily entitlement
+    elif source == "review":
+        word_ids = await due_review_ids(user)
+    elif source == "weak":
+        word_ids = await weak_word_ids(user["user_id"])
+    elif source == "level" and ref and ref.upper() in ("A1", "A2", "B1", "B2", "C1", "C2"):
+        lvl = ref.upper()
+        prog_all = {p["word_id"]: p for p in await repo.get_all_progress(user["user_id"])}
+        at_level = [w for w in pool if (w.get("cefr") or "").upper() == lvl]
+        practised = sorted([w for w in at_level if w["id"] in prog_all and prog_all[w["id"]].get("status") != "MASTERED"],
+                           key=lambda w: float(prog_all[w["id"]].get("mastery_score", 0) or 0))
+        fresh = sorted([w for w in at_level if w["id"] not in prog_all],
+                       key=lambda w: (-(w.get("academic_importance") or 0), -(w.get("frequency") or 0), w["headword"]))
+        new_cap = entitlements_for(user.get("tier"))["daily_new_words"]
+        word_ids = ([w["id"] for w in practised] + [w["id"] for w in fresh[:new_cap]])[:PRACTICE_SET_SIZE]
+    elif source == "mission":
         sel = await select_mission_words(user)
         word_ids = sel["due_ids"] + sel["new_ids"]
     elif source == "exam" and ref:
@@ -644,24 +706,32 @@ async def practice_start(
         sel = await select_mission_words(user)
         word_ids = sel["due_ids"] + sel["new_ids"]
 
+    session_id = new_session_id()
     if not word_ids:
-        return {"questions": [], "count": 0}
+        return {"questions": [], "count": 0, "source": source, "session_id": session_id}
 
     progresses = {p["word_id"]: p for p in await repo.find_progress_by_words(
         user["user_id"], word_ids
     )}
 
+    from practice_engine import build_question as _build_question
+    now = now_utc()
     questions = []
     session_modes: List[str] = []
     for wid in word_ids:
         w = pool_by_id.get(wid)
         if not w:
             continue
-        q = generate_question(w, pool, progresses.get(wid), requested_mode=mode, session_modes=session_modes)
+        prog = progresses.get(wid)
+        q = generate_question(w, pool, prog, requested_mode=mode, session_modes=session_modes,
+                              allow_audio=audio, now=now)
         if not q:
-            continue  # graceful skip
+            continue  # graceful skip: no reliable question for this word
         session_modes.append(q["mode"])
-        q["teach"] = progresses.get(wid, {}).get("status", "NEW") in ("NEW",) and source in ("mission", "exam", "topic")
+        status = (prog or {}).get("status", "NEW")
+        # short lesson card first: new words in learning sessions, or words missed repeatedly
+        q["teach"] = (status == "NEW" and source in TEACH_SOURCES) or bool(q.get("reinforce"))
+        q["status"] = status
         q["card"] = {
             "headword": w["headword"], "phonetic": w.get("phonetic"),
             "simple_definition": w.get("simple_definition"), "easy_meaning": w.get("easy_meaning"),
@@ -671,37 +741,194 @@ async def practice_start(
         }
         questions.append(q)
 
-    await repo.log_event(user["user_id"], "learning_session_started", {"source": source, "count": len(questions)})
-    return {"questions": questions, "count": len(questions), "source": source}
+    # One optional, unscored "use it" step in strengthen sessions, for a word the
+    # student already recalls (writing never changes progress).
+    if source in STRENGTHEN_SOURCES and questions:
+        target = next((q for q in questions if q.get("status") in ("RECALLING", "MASTERED")), None)
+        if target is None and source == "word":
+            target = questions[0]
+        if target:
+            su = _build_question(pool_by_id[target["word_id"]], "sentence_usage", pool)
+            if su:
+                su.update({"teach": False, "status": target.get("status"), "card": target["card"]})
+                questions.append(su)
+
+    for i, q in enumerate(questions):
+        q["attempt_key"] = f"{session_id}:{i}"
+    await repo.log_event(user["user_id"], "learning_session_started",
+                         {"source": source, "count": len(questions), "session_id": session_id})
+    return {"questions": questions, "count": len(questions), "source": source, "session_id": session_id,
+            "scored_count": sum(1 for q in questions if q["mode"] != "sentence_usage")}
+
+
+_RECENT_ATTEMPTS: dict = {}     # (user_id, attempt_id) -> response; first line of duplicate defence
+_RECENT_ATTEMPTS_MAX = 5000
+
+
+@api.get("/practice/overview")
+async def practice_overview(user: dict = Depends(get_current_user)):
+    """Counts for the Practice tab (read-only, real data only)."""
+    sel = await select_mission_words(user)
+    progresses = await repo.get_all_progress(user["user_id"])
+    now = now_utc()
+    due = [p for p in progresses if ensure_aware(p.get("next_review_at"))
+           and ensure_aware(p["next_review_at"]) <= now and p.get("status") != "MASTERED"]
+    overdue = [p for p in due if (now - ensure_aware(p["next_review_at"])) >= timedelta(days=1)]
+    weak = await weak_word_ids(user["user_id"], limit=1000)
+    saved = await repo.get_saved_words_sorted(user["user_id"])
+    return {
+        "new_available": sel["new_count"],
+        "reviews": {"due": len(due), "overdue": len(overdue)},
+        "weak_count": len(weak),
+        "saved_count": len(saved),
+        "practised_count": sum(1 for p in progresses if int(p.get("times_seen", 0) or 0) > 0),
+    }
 
 
 @api.post("/practice/answer")
 async def practice_answer(body: AnswerBody, user: dict = Depends(get_current_user)):
-    prev = await repo.get_word_progress(user["user_id"], body.word_id)
-    word_meta = await repo.get_word(body.word_id) or {}
-    updated = adaptive_update_progress(prev, body.correct, body.response_time_ms, word_meta, now_utc())
-    updated_full = {"user_id": user["user_id"], "word_id": body.word_id, **updated}
+    """Record one answer through the existing adaptive engine.
+
+    * Scored on the server when `answer` is sent (question rebuilt
+      deterministically); the legacy `correct` flag is used only otherwise.
+    * A repeated `attempt_id` returns the recorded result without touching
+      progress or XP again (in-process cache, then the persisted answer events).
+    """
+    from practice_engine import UNSCORED_MODES, rebuild_question, score_answer
+    from practice_session import find_attempt, session_started_at, valid_attempt_id, valid_session_id
+
+    if body.mode in UNSCORED_MODES:
+        raise HTTPException(status_code=400, detail="This exercise is not scored")
+    uid = user["user_id"]
+    sid = body.session_id if valid_session_id(body.session_id) else None
+    aid = body.attempt_id if valid_attempt_id(body.attempt_id) else None
+    now = now_utc()
+
+    if aid:
+        cached = _RECENT_ATTEMPTS.get((uid, aid))
+        if cached:
+            return {**cached, "duplicate": True}
+        if sid:
+            since = session_started_at(sid, now)
+            try:
+                prior = find_attempt(await repo.get_answer_events_since(uid, since), sid, aid) if since else None
+            except Exception:
+                prior = None
+            if prior:
+                p = prior.get("props") or {}
+                cur = await repo.get_word_progress(uid, body.word_id) or {}
+                return {"duplicate": True, "correct": bool(p.get("correct")), "correct_answer": p.get("correct_answer"),
+                        "status": cur.get("status", p.get("status_after")),
+                        "mastery_score": cur.get("mastery_score", p.get("mastery_after")),
+                        "confidence_score": cur.get("confidence_score"), "difficulty": cur.get("difficulty"),
+                        "xp_gain": 0, "just_mastered": False, "reason_codes": [],
+                        "next_review_at": ensure_aware(cur["next_review_at"]).isoformat() if cur.get("next_review_at") else None}
+
+    word_meta = await repo.get_word(body.word_id)
+    if not word_meta:
+        raise HTTPException(status_code=404, detail="Word not found")
+
+    correct_answer = None
+    if body.answer is not None:
+        q = rebuild_question(word_meta, body.mode, await all_words_cache())
+        if q:
+            correct = score_answer(q, body.answer, body.response_time_ms)["correct"]
+            correct_answer = q["answer"]
+        elif body.correct is not None:
+            correct = bool(body.correct)
+        else:
+            raise HTTPException(status_code=422, detail="This question can no longer be checked")
+    elif body.correct is not None:
+        correct = bool(body.correct)
+    else:
+        raise HTTPException(status_code=422, detail="Send an answer")
+
+    prev = await repo.get_word_progress(uid, body.word_id)
+    updated = adaptive_update_progress(prev, correct, body.response_time_ms, word_meta, now)
+    updated_full = {"user_id": uid, "word_id": body.word_id, **updated}
     if not prev:
-        updated_full["created_at"] = now_utc()
-    was_mastered = prev and prev.get("status") == "MASTERED"
-    await repo.upsert_word_progress(user["user_id"], body.word_id, updated_full)
-    xp_gain = 10 if body.correct else 2
-    await repo.increment_user_xp(user["user_id"], xp_gain)
+        updated_full["created_at"] = now
+    was_mastered = bool(prev and prev.get("status") == "MASTERED")
+    await repo.upsert_word_progress(uid, body.word_id, updated_full)
+    xp_gain = 10 if correct else 2
+    await repo.increment_user_xp(uid, xp_gain)
 
     just_mastered = updated["status"] == "MASTERED" and not was_mastered
     if just_mastered:
-        await repo.log_event(user["user_id"], "word_mastered", {"word_id": body.word_id})
-    await repo.log_event(user["user_id"], "answer_submitted", {"word_id": body.word_id, "correct": body.correct, "mode": body.mode})
+        await repo.log_event(uid, "word_mastered", {"word_id": body.word_id})
+    await repo.log_event(uid, "answer_submitted", {
+        "word_id": body.word_id, "correct": correct, "mode": body.mode,
+        "session_id": sid, "attempt_id": aid, "correct_answer": correct_answer,
+        "mastery_before": round(float((prev or {}).get("mastery_score", 0) or 0), 1),
+        "mastery_after": round(float(updated["mastery_score"]), 1),
+        "status_before": (prev or {}).get("status", "NEW"), "status_after": updated["status"],
+    })
 
-    return {"status": updated["status"], "mastery_score": updated["mastery_score"],
-            "confidence_score": updated["confidence_score"], "difficulty": updated["difficulty"],
-            "xp_gain": xp_gain, "just_mastered": just_mastered,
-            "reason_codes": updated["last_reason_codes"],
-            "next_review_at": updated["next_review_at"].isoformat()}
+    result = {"correct": correct, "correct_answer": correct_answer,
+              "status": updated["status"], "mastery_score": updated["mastery_score"],
+              "confidence_score": updated["confidence_score"], "difficulty": updated["difficulty"],
+              "xp_gain": xp_gain, "just_mastered": just_mastered,
+              "reason_codes": updated["last_reason_codes"],
+              "next_review_at": updated["next_review_at"].isoformat(), "duplicate": False}
+    if aid:
+        if len(_RECENT_ATTEMPTS) >= _RECENT_ATTEMPTS_MAX:
+            _RECENT_ATTEMPTS.clear()
+        _RECENT_ATTEMPTS[(uid, aid)] = {**result, "xp_gain": 0, "just_mastered": False}
+    return result
+
+
+_COMPLETED_SESSIONS: dict = {}   # (user_id, session_id) -> response
 
 
 @api.post("/practice/complete")
 async def practice_complete(body: SessionCompleteBody, user: dict = Depends(get_current_user)):
+    """Finish a session. With a `session_id` the summary and the stored study
+    session use only answers the server recorded for that session; completing
+    the same session twice does not count it twice."""
+    from practice_session import session_events, session_started_at, summarize_session, valid_session_id
+    uid = user["user_id"]
+    sid = body.session_id if valid_session_id(body.session_id) else None
+    summary = None
+    if sid:
+        done = _COMPLETED_SESSIONS.get((uid, sid))
+        if done:
+            return {**done, "already_completed": True}
+        since = session_started_at(sid, now_utc())
+        try:
+            if since:
+                completed = [e for e in await repo.get_events_since(uid, "learning_session_completed", since)
+                             if (e.get("props") or {}).get("session_id") == sid]
+                events = session_events(await repo.get_answer_events_since(uid, since), sid)
+            else:
+                completed, events = [], []
+        except Exception:
+            completed, events = [], None
+        if events is not None:
+            words = {w["id"]: w for w in await repo.find_words_by_ids(
+                list({(e.get("props") or {}).get("word_id") for e in events} - {None}))} if events else {}
+            summary = summarize_session(events, words)
+        if completed:
+            prof = await get_or_create_profile(uid)
+            res = {"streak": prof.get("streak", 0), "longest_streak": prof.get("longest_streak", 0),
+                   "summary": summary, "already_completed": True}
+            _COMPLETED_SESSIONS[(uid, sid)] = res
+            return res
+        if summary is not None:
+            if summary["answered"] == 0:
+                # nothing was recorded: not a study session, streak untouched
+                prof = await get_or_create_profile(uid)
+                return {"streak": prof.get("streak", 0), "longest_streak": prof.get("longest_streak", 0),
+                        "summary": summary, "recorded": False}
+            body.answered, body.correct = summary["answered"], summary["correct"]
+    result = await _complete_session_legacy(body, user)
+    result["recorded"] = True
+    if sid:
+        result["summary"] = summary
+        _COMPLETED_SESSIONS[(uid, sid)] = {**result}
+    return result
+
+
+async def _complete_session_legacy(body: SessionCompleteBody, user: dict) -> dict:
     prof = await get_or_create_profile(user["user_id"])
     today = date.today().isoformat()
     last = prof.get("last_active_date")
@@ -721,7 +948,8 @@ async def practice_complete(body: SessionCompleteBody, user: dict = Depends(get_
         user["user_id"], streak, longest, today, session_doc
     )
     await repo.log_event(user["user_id"], "learning_session_completed",
-                    {"answered": body.answered, "correct": body.correct, "source": body.source})
+                    {"answered": body.answered, "correct": body.correct, "source": body.source,
+                     "session_id": body.session_id})
     return {"streak": streak, "longest_streak": longest}
 
 # ---------------------------------------------------------------------------
