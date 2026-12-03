@@ -22,14 +22,25 @@ export default function Exams() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
-  const examsQ = useQuery({ queryKey: ['exams'], queryFn: () => api<{ exams: Exam[]; exam_date?: string }>('/exams') });
+  // Days left are computed when the data is fetched (not during render), so the
+  // screen renders the same result every time for the same data.
+  const examsQ = useQuery({
+    queryKey: ['exams', 'with-countdown'],
+    queryFn: async () => {
+      const r = await api<{ exams: Exam[]; exam_date?: string }>('/exams');
+      let daysLeft: number | null = null;
+      if (r.exam_date) {
+        const t = new Date(r.exam_date).getTime();
+        if (Number.isFinite(t)) daysLeft = Math.ceil((t - Date.now()) / 86400000);
+      }
+      return { ...r, daysLeft };
+    },
+  });
 
   const countdown = () => {
-    if (!examsQ.data?.exam_date) return null;
-    try {
-      const days = Math.ceil((new Date(examsQ.data.exam_date).getTime() - Date.now()) / 86400000);
-      return days > 0 ? `${days} days left` : 'Exam day!';
-    } catch { return null; }
+    const days = examsQ.data?.daysLeft;
+    if (days === null || days === undefined) return null;
+    return days > 0 ? `${days} days left` : 'Exam day!';
   };
 
   return (

@@ -21,6 +21,11 @@ const PREF_KEY = 'vocabist.translationLanguage';
 
 type Result = { definition?: string; example?: string };
 
+/**
+ * "In your language": translates the English meaning (and one example) on
+ * request. Visually secondary to the definition and labelled as a machine
+ * translation. The chosen language is remembered on this device.
+ */
 export function TranslatePanel({ definition, example }: { definition?: string; example?: string }) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -51,9 +56,14 @@ export function TranslatePanel({ definition, example }: { definition?: string; e
         definition ? call(definition) : Promise.resolve(undefined),
         example ? call(example) : Promise.resolve(undefined),
       ]);
+      if (!def && !ex) throw new Error('empty');
       setResult({ definition: def, example: ex });
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Translation is unavailable right now');
+      setError(
+        e instanceof ApiError && e.network
+          ? "You're offline. Connect to see the translation."
+          : 'Translation is unavailable right now.',
+      );
     } finally {
       setLoading(false);
     }
@@ -61,83 +71,80 @@ export function TranslatePanel({ definition, example }: { definition?: string; e
 
   const current = LANGUAGES.find((l) => l.code === lang);
 
-  return (
-    <View style={styles.box}>
-      {!result && !loading && !picking ? (
+  const picker = (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.langs} style={styles.langRail}>
+      {LANGUAGES.map((l) => (
         <Pressable
-          testID="translate-open"
-          style={styles.row}
-          onPress={() => (current ? run(current.code) : setPicking(true))}
+          key={l.code}
+          testID={`translate-lang-${l.code}`}
+          onPress={() => run(l.code)}
+          style={({ pressed }) => [styles.lang, l.code === lang && styles.langActive, pressed && { opacity: 0.8 }]}
           accessibilityRole="button"
-          accessibilityLabel={current ? `Translate to ${current.label}` : 'Choose a language to translate into'}
+          accessibilityState={{ selected: l.code === lang }}
+          accessibilityLabel={`Translate to ${l.label}`}
         >
-          <Icon name="translate" size={20} color={colors.brand} />
-          <View style={{ flex: 1 }}>
-            <AppText size={15} weight="medium">{current ? `Show in ${current.label}` : 'Translate'}</AppText>
-            <AppText size={13} color={colors.muted}>Meaning and example in your language</AppText>
+          <AppText variant="label">{l.native}</AppText>
+          <AppText size={11} color={colors.muted}>{l.label}</AppText>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+
+  return (
+    <View style={styles.box} testID="translate-panel">
+      {picking ? (
+        <>
+          <AppText variant="caption" color={colors.muted}>Choose your language</AppText>
+          {picker}
+        </>
+      ) : loading ? (
+        <View style={styles.row} accessibilityLiveRegion="polite">
+          <ActivityIndicator size="small" color={colors.brand} />
+          <AppText variant="caption" color={colors.muted}>Translating into {current?.label ?? 'your language'}…</AppText>
+        </View>
+      ) : result && current ? (
+        <View style={{ gap: 8 }} testID="translate-result">
+          <View style={styles.resultHead}>
+            <AppText variant="overline" color={colors.onSurfaceTertiary}>{current.label} · machine translation</AppText>
+            <Pressable onPress={() => setPicking(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Change language" style={styles.textBtn}>
+              <AppText variant="caption" color={colors.brand}>Change</AppText>
+            </Pressable>
           </View>
+          {result.definition ? <AppText variant="bodyStrong" style={{ lineHeight: 24 }}>{result.definition}</AppText> : null}
+          {result.example ? (
+            <AppText variant="body" color={colors.onSurfaceTertiary} style={{ lineHeight: 22 }}>{result.example}</AppText>
+          ) : null}
+        </View>
+      ) : (
+        <View style={styles.row}>
+          <Icon name="translate" size={20} color={colors.onSurfaceTertiary} />
+          <Pressable
+            testID="translate-open"
+            style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}
+            onPress={() => (current ? run(current.code) : setPicking(true))}
+            accessibilityRole="button"
+            accessibilityLabel={current ? `Show the meaning in ${current.label}` : 'Choose a language to translate into'}
+          >
+            <AppText variant="label">{current ? `Show in ${current.label}` : 'Choose your language'}</AppText>
+            <AppText variant="caption" color={colors.muted}>The meaning and an example</AppText>
+          </Pressable>
           {current ? (
-            <Pressable onPress={() => setPicking(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Change language">
-              <AppText size={13} weight="medium" color={colors.brandSecondary}>Change</AppText>
+            <Pressable onPress={() => setPicking(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Change language" style={styles.textBtn}>
+              <AppText variant="caption" color={colors.brand}>Change</AppText>
             </Pressable>
           ) : (
             <Icon name="chevron-right" size={20} color={colors.muted} />
           )}
-        </Pressable>
-      ) : null}
-
-      {picking ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.langs}>
-          {LANGUAGES.map((l) => (
-            <Pressable
-              key={l.code}
-              testID={`translate-lang-${l.code}`}
-              onPress={() => run(l.code)}
-              style={[styles.lang, l.code === lang && styles.langActive]}
-              accessibilityRole="button"
-              accessibilityLabel={`Translate to ${l.label}`}
-            >
-              <AppText size={14} weight="medium">{l.native}</AppText>
-              <AppText size={11} color={colors.muted}>{l.label}</AppText>
-            </Pressable>
-          ))}
-        </ScrollView>
-      ) : null}
-
-      {loading ? (
-        <View style={styles.row}>
-          <ActivityIndicator size="small" color={colors.brand} />
-          <AppText size={14} color={colors.muted}>Translating…</AppText>
         </View>
-      ) : null}
-
-      {error ? (
-        <View style={styles.row}>
-          <Icon name="alert-circle-outline" size={18} color={colors.error} />
-          <AppText size={14} color={colors.onSurfaceTertiary} style={{ flex: 1 }}>{error}</AppText>
+      )}
+      {error && !loading && !picking ? (
+        <View style={[styles.row, { marginTop: 8 }]} accessibilityLiveRegion="polite">
+          <Icon name="alert-circle-outline" size={18} color={colors.onErrorSoft} />
+          <AppText variant="caption" color={colors.onErrorSoft} style={{ flex: 1 }}>{error}</AppText>
           {lang ? (
-            <Pressable onPress={() => run(lang)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Retry translation">
-              <AppText size={13} weight="medium" color={colors.brand}>Retry</AppText>
+            <Pressable onPress={() => run(lang)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Retry translation" style={styles.textBtn}>
+              <AppText variant="caption" color={colors.brand}>Retry</AppText>
             </Pressable>
-          ) : null}
-        </View>
-      ) : null}
-
-      {result && current ? (
-        <View style={{ gap: 10 }}>
-          <View style={styles.resultHead}>
-            <AppText size={12} weight="medium" color={colors.onSurfaceTertiary} style={{ letterSpacing: 0.5 }}>
-              {current.label.toUpperCase()} · MACHINE TRANSLATION
-            </AppText>
-            <Pressable onPress={() => setPicking(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Change language">
-              <AppText size={13} weight="medium" color={colors.brandSecondary}>Change</AppText>
-            </Pressable>
-          </View>
-          {result.definition ? <AppText size={16} style={{ lineHeight: 24 }}>{result.definition}</AppText> : null}
-          {result.example ? (
-            <AppText size={15} color={colors.onSurfaceTertiary} style={{ lineHeight: 22, fontStyle: 'italic' }}>
-              {result.example}
-            </AppText>
           ) : null}
         </View>
       ) : null}
@@ -146,10 +153,15 @@ export function TranslatePanel({ definition, example }: { definition?: string; e
 }
 
 const useStyles = makeStyles((t) => ({
-  box: { backgroundColor: t.colors.surfaceSecondary, borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, padding: t.spacing.lg, gap: t.spacing.md },
+  box: { backgroundColor: t.colors.surfaceTertiary, borderRadius: t.radius.md, padding: t.spacing.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
-  langs: { gap: t.spacing.sm },
-  lang: { paddingHorizontal: t.spacing.md, paddingVertical: 8, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.border, alignItems: 'center', minWidth: 76 },
+  langRail: { marginTop: t.spacing.sm, marginHorizontal: -t.spacing.lg },
+  langs: { gap: t.spacing.sm, paddingHorizontal: t.spacing.lg },
+  lang: {
+    paddingHorizontal: t.spacing.md, paddingVertical: 8, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceSecondary, alignItems: 'center', minWidth: 80, minHeight: 48, justifyContent: 'center',
+  },
   langActive: { borderColor: t.colors.brand, backgroundColor: t.colors.brandTertiary },
   resultHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  textBtn: { minHeight: 32, justifyContent: 'center', paddingLeft: t.spacing.sm },
 }));

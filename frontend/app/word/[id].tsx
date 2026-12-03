@@ -1,553 +1,551 @@
-import React, { useState } from 'react';
-import { View, Pressable, ActivityIndicator } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Pressable, ActivityIndicator, Keyboard, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
+import { useLocalSearchParams, useRouter, useFocusEffect, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
-import { Icon } from '@/src/components/Icon';
 import { CefrBadge } from '@/src/components/CefrBadge';
+import { EmptyState } from '@/src/components/EmptyState';
+import { Icon } from '@/src/components/Icon';
+import { ProgressBar } from '@/src/components/ProgressBar';
 import { Skeleton } from '@/src/components/Skeleton';
 import { useToast } from '@/src/components/Toast';
-import { api, ApiError } from '@/src/api/client';
-import { playWordPronunciation, playExampleSentence, type WordAudio, type PlaySource } from '@/src/utils/audio';
 import { TranslatePanel } from '@/src/components/TranslatePanel';
 import { UseItPanel } from '@/src/components/UseItPanel';
+import { ExampleList } from '@/src/components/word/ExampleList';
+import { LessonSection } from '@/src/components/word/LessonSection';
+import { PronunciationControls } from '@/src/components/word/PronunciationControls';
+import { RelatedWordList, type WordRef } from '@/src/components/word/RelatedWordList';
+import { api, ApiError } from '@/src/api/client';
 
-const SOURCE_LABEL: Record<PlaySource, string> = {
-  dictionary: 'Recorded pronunciation',
-  generated: 'Generated voice',
-  device: 'Your device voice',
-  none: '',
+type Meaning = { part_of_speech?: string; definition?: string; easy_definition?: string; detailed_definition?: string };
+type Word = {
+  id: string; headword: string; part_of_speech?: string | null; cefr?: string | null;
+  phonetic?: string | null; phonetic_us?: string | null; phonetic_uk?: string | null;
+  simple_definition?: string | null; easy_meaning?: string | null; detailed_definition?: string | null;
+  usage_notes?: string | null; example?: string | null; mnemonic?: string | null; common_mistakes?: string | null;
+  meanings?: Meaning[] | null; roots?: string[] | null; prefixes?: string[] | null; suffixes?: string[] | null;
+  translations?: Record<string, string> | { language?: string; text?: string }[] | null;
 };
-
-type WordRef = { id: string | null; headword: string; cefr?: string; simple_definition?: string };
 type Detail = {
-  word: any;
-  graph: { synonyms: WordRef[]; antonyms: WordRef[]; related: WordRef[] };
+  word: Word;
+  graph: { synonyms?: WordRef[]; antonyms?: WordRef[]; related?: WordRef[]; confusing_words?: WordRef[] };
   exams: { slug: string; name: string }[];
   saved: boolean;
   progress: { status: string; mastery_score: number } | null;
+  examples?: string[];
+  family?: WordRef[];
 };
+type Coach = { explanation: string; example: string; mnemonic: string };
 
-export default function WordDetail() {
+export default function WordDetailRoute() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  // Keyed by id so opening a related word starts with fresh audio/translation state.
+  return <WordLesson key={String(id)} id={String(id)} />;
+}
+
+function WordLesson({ id }: { id: string }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { height: viewportH } = useWindowDimensions();
+  const go = (href: string) => router.push(href as Href);
 
   const q = useQuery({ queryKey: ['word', id], queryFn: () => api<Detail>(`/words/${id}`) });
   const d = q.data;
   const w = d?.word;
 
-  // Re-fetch when the screen regains focus (e.g. after returning from a
-  // practice session). We rely entirely on the server for the new status /
-  // mastery_score; never simulate the transition client-side.
+  // Refresh status/mastery when returning from a practice session; the server is
+  // the only source of truth for progress.
+  const firstFocus = useRef(true);
   useFocusEffect(
-    React.useCallback(() => {
+    useCallback(() => {
+      if (firstFocus.current) { firstFocus.current = false; return; }
       qc.invalidateQueries({ queryKey: ['word', id] });
     }, [id, qc]),
   );
 
-  const [audio, setAudio] = useState<WordAudio | null>(null);
-  const [audioLoading, setAudioLoading] = useState(false);
-  const [audioSource, setAudioSource] = useState<PlaySource | null>(null);
-  const [exampleLoading, setExampleLoading] = useState(false);
-  const [coach, setCoach] = useState<{ explanation: string; example: string; mnemonic: string } | null>(null);
+  // ---- save -----------------------------------------------------------------
+  const [savedOverride, setSavedOverride] = useState<boolean | null>(null);
+  const saved = savedOverride ?? !!d?.saved;
+  const [saving, setSaving] = useState(false);
+  const toggleSave = async () => {
+    if (!d || saving) return;
+    const next = !saved;
+    setSavedOverride(next);
+    setSaving(true);
+    try {
+      await api(`/words/${id}/save`, { method: next ? 'POST' : 'DELETE' });
+      toast.show(next ? 'Saved to your words' : 'Removed from saved', next ? 'success' : 'info');
+      qc.invalidateQueries({ queryKey: ['saved'] });
+      qc.invalidateQueries({ queryKey: ['words'] });
+      qc.invalidateQueries({ queryKey: ['discover-overview'] });
+    } catch {
+      setSavedOverride(!next);
+      toast.show('Could not update. Please try again.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // ---- "explain another way" (existing coach endpoint) ---------------------
+  const [coach, setCoach] = useState<Coach | null>(null);
   const [coachLoading, setCoachLoading] = useState(false);
-
-  const playPron = async (variant?: 'us' | 'uk') => {
-    if (!w) return;
-    setAudioLoading(!audio);
-    try {
-      const res = await playWordPronunciation(String(id), w.headword, variant, audio);
-      if (res.audio) setAudio(res.audio);
-      setAudioSource(res.source);
-      if (res.source === 'none') toast.show('Audio unavailable', 'error');
-    } finally {
-      setAudioLoading(false);
-    }
-  };
-
-  const playExample = async () => {
-    if (!w?.example) return;
-    setExampleLoading(true);
-    try {
-      const src = await playExampleSentence(String(id), w.example);
-      if (src === 'none') toast.show('Audio unavailable', 'error');
-    } finally {
-      setExampleLoading(false);
-    }
-  };
-
   const runCoach = async () => {
     setCoachLoading(true);
     try {
-      const res = await api<{ content: typeof coach }>(`/words/${id}/ai-coach`, { method: 'POST' });
+      const res = await api<{ content: Coach }>(`/words/${id}/ai-coach`, { method: 'POST' });
       setCoach(res.content);
     } catch (e) {
       if (e instanceof ApiError && e.status === 402) {
         toast.show(e.message, 'info');
         router.push('/paywall');
       } else {
-        toast.show(e instanceof ApiError ? e.message : 'AI Coach failed', 'error');
+        toast.show(e instanceof ApiError && e.network ? "You're offline." : 'Could not load an explanation right now.', 'error');
       }
     } finally {
       setCoachLoading(false);
     }
   };
 
-  const toggleSave = async () => {
-    if (!d) return;
-    try {
-      if (d.saved) await api(`/words/${id}/save`, { method: 'DELETE' });
-      else { await api(`/words/${id}/save`, { method: 'POST' }); toast.show('Saved to your words', 'success'); }
-      qc.invalidateQueries({ queryKey: ['word', id] });
-      qc.invalidateQueries({ queryKey: ['saved'] });
-      qc.invalidateQueries({ queryKey: ['words'] });
-    } catch { toast.show('Could not update', 'error'); }
-  };
+  // ---- sticky practise bar: only until the inline practice section is visible
+  // The practice section is last, so its top = content height - its height - bottom
+  // padding (sizes are reported reliably on every platform; positions are not on web).
+  const [practiceH, setPracticeH] = useState<number | null>(null);
+  const [contentH, setContentH] = useState<number | null>(null);
+  const [scrollY, setScrollY] = useState(0);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
 
-  return (
-    <View style={styles.container}>
-      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-        <Pressable
-          testID="word-back-button"
-          onPress={() => router.back()}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-        >
-          <Icon name="chevron-left" size={28} color={colors.onSurface} />
-        </Pressable>
+  // ---- derived lesson data (only what is stored) ----------------------------
+  const lesson = useMemo(() => {
+    if (!w) return null;
+    const examples = (d?.examples?.length ? d.examples : w.example ? [w.example] : []).filter(Boolean);
+    const extraMeanings = (w.meanings ?? []).filter(
+      (m) => m?.definition && m.definition.trim().toLowerCase() !== (w.simple_definition ?? '').trim().toLowerCase(),
+    );
+    const syn = d?.graph.synonyms ?? [];
+    const ant = d?.graph.antonyms ?? [];
+    const conf = d?.graph.confusing_words ?? [];
+    const shown = new Set([...syn, ...ant, ...conf].map((x) => x.headword.toLowerCase()));
+    const familyKeys = new Set((d?.family ?? []).map((x) => x.headword.toLowerCase()));
+    const related = (d?.graph.related ?? []).filter((x) => !shown.has(x.headword.toLowerCase()) && !familyKeys.has(x.headword.toLowerCase()));
+    const parts: { label: string; value: string }[] = [];
+    if (w.prefixes?.length) parts.push({ label: w.prefixes.length > 1 ? 'Prefixes' : 'Prefix', value: w.prefixes.join(', ') });
+    if (w.roots?.length) parts.push({ label: w.roots.length > 1 ? 'Roots' : 'Root', value: w.roots.join(', ') });
+    if (w.suffixes?.length) parts.push({ label: w.suffixes.length > 1 ? 'Suffixes' : 'Suffix', value: w.suffixes.join(', ') });
+    const practiceIds = [w.id, ...[...syn, ...ant].map((x) => x.id).filter((x): x is string => !!x)]
+      .filter((x, i, a) => a.indexOf(x) === i)
+      .slice(0, 6);
+    const stored = storedTranslations(w.translations);
+    return { examples, extraMeanings, syn, ant, conf, related, parts, practiceIds, stored };
+  }, [w, d]);
+
+  const openRelated = (it: WordRef) =>
+    it.id ? go(`/word/${it.id}`) : go(`/(tabs)/discover?q=${encodeURIComponent(it.headword)}&t=${Date.now()}`);
+
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/discover'));
+
+  const topBar = (
+    <View style={[styles.topBar, { paddingTop: insets.top + 4 }]}>
+      <Pressable testID="word-back-button" onPress={back} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" style={styles.iconBtn}>
+        <Icon name="chevron-left" size={28} color={colors.onSurface} />
+      </Pressable>
+      {w ? (
         <Pressable
           testID="word-save-button"
           onPress={toggleSave}
-          hitSlop={10}
+          hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel={d?.saved ? 'Remove word from saved' : 'Save word'}
+          accessibilityState={{ selected: saved, busy: saving }}
+          accessibilityLabel={saved ? `Remove ${w.headword} from saved words` : `Save ${w.headword}`}
+          style={styles.iconBtn}
         >
-          <Icon name={d?.saved ? 'bookmark' : 'bookmark-outline'} size={24} color={d?.saved ? colors.brand : colors.onSurface} />
+          <Icon name={saved ? 'bookmark' : 'bookmark-outline'} size={26} color={saved ? colors.brand : colors.onSurface} />
         </Pressable>
+      ) : null}
+    </View>
+  );
+
+  if (q.isLoading) {
+    return (
+      <View style={styles.container}>
+        {topBar}
+        <View style={styles.loading} accessibilityLabel="Loading word">
+          <Skeleton width={200} height={44} /><Skeleton width={150} height={18} /><Skeleton width={110} height={44} rounded={22} />
+          <Skeleton height={20} style={{ marginTop: 24 }} /><Skeleton height={20} width="80%" /><Skeleton height={72} rounded={12} style={{ marginTop: 16 }} />
+        </View>
       </View>
+    );
+  }
 
-      {q.isLoading ? (
-        <View style={styles.loading}>
-          <Skeleton width={180} height={40} /><Skeleton width={120} height={20} /><Skeleton height={80} rounded={12} />
-        </View>
-      ) : q.isError || !w ? (
-        <View style={styles.loading}>
-          <AppText color={colors.muted} style={{ marginBottom: 12 }}>Couldn't load this word.</AppText>
-          <Button label="Retry" variant="secondary" size="md" onPress={() => q.refetch()} />
-        </View>
-      ) : (
-        <KeyboardAwareScrollView
-          bottomOffset={96}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 110 }]}
-          showsVerticalScrollIndicator={false}
-        >
-          <Animated.View entering={FadeInDown.duration(240)}>
-            <View style={styles.headRow}>
-              <AppText weight="semibold" size={40} style={{ flexShrink: 1 }}>{w.headword}</AppText>
-              <CefrBadge level={w.cefr} />
-            </View>
-            {w.phonetic ? <AppText size={17} color={colors.muted} style={{ marginTop: 4 }}>{w.phonetic}</AppText> : null}
-            <AppText size={14} color={colors.brandSecondary} weight="medium" style={{ marginTop: 4 }}>{w.part_of_speech}</AppText>
+  if (q.isError || !w || !lesson) {
+    const notFound = q.error instanceof ApiError && q.error.status === 404;
+    const offline = q.error instanceof ApiError && q.error.network;
+    return (
+      <View style={styles.container}>
+        {topBar}
+        <EmptyState
+          testID="word-error"
+          icon={notFound ? 'book-remove-outline' : offline ? 'wifi-off' : 'alert-circle-outline'}
+          title={notFound ? "This word isn't available" : offline ? "You're offline" : "Couldn't load this word"}
+          description={notFound ? 'It may have been removed from the library.' : 'Check your connection and try again.'}
+          action={notFound ? { label: 'Back to Discover', onPress: () => router.replace('/(tabs)/discover') } : { label: 'Try again', onPress: () => q.refetch(), testID: 'word-retry' }}
+        />
+      </View>
+    );
+  }
 
-            <View style={styles.pronRow}>
-              <Pressable
-                testID="pron-listen"
-                onPress={() => playPron()}
-                style={styles.pronBtn}
-                accessibilityRole="button"
-                accessibilityLabel={`Listen to the pronunciation of ${w.headword}`}
-                accessibilityState={{ busy: audioLoading }}
-              >
-                {audioLoading ? <ActivityIndicator size="small" color={colors.brand} /> : <Icon name="volume-high" size={18} color={colors.brand} />}
-                <AppText size={14} weight="medium" color={colors.brand}>Listen</AppText>
-              </Pressable>
-              {audio?.us_url ? (
-                <Pressable
-                  testID="pron-us"
-                  onPress={() => playPron('us')}
-                  style={styles.pronMini}
-                  accessibilityRole="button"
-                  accessibilityLabel="Play US pronunciation"
-                >
-                  <AppText size={13} weight="medium" color={colors.onSurfaceTertiary}>US</AppText>
-                </Pressable>
-              ) : null}
-              {audio?.uk_url ? (
-                <Pressable
-                  testID="pron-uk"
-                  onPress={() => playPron('uk')}
-                  style={styles.pronMini}
-                  accessibilityRole="button"
-                  accessibilityLabel="Play UK pronunciation"
-                >
-                  <AppText size={13} weight="medium" color={colors.onSurfaceTertiary}>UK</AppText>
-                </Pressable>
-              ) : null}
+  const status = d?.progress?.status;
+  const mastery = d?.progress ? Math.round(d.progress.mastery_score) : null;
+  const ipa = ipaLine(w);
+  const startPractice = () => go(`/session?source=word&ref=${w.id}`);
+  const bottomPad = insets.bottom + 40;
+  const practiceTop = practiceH !== null && contentH !== null ? contentH - bottomPad - practiceH : null;
+  // Shown until the inline practice section scrolls into view (or while its position is unknown).
+  const showSticky = !keyboardOpen && (practiceTop === null || scrollY + viewportH - 140 < practiceTop);
+  const hasRemember = !!(w.mnemonic || w.common_mistakes);
+  const hasRelated = lesson.syn.length + lesson.ant.length + lesson.conf.length + lesson.related.length > 0;
+  const hasFamily = (d?.family?.length ?? 0) > 0 || lesson.parts.length > 0;
+
+  return (
+    <View style={styles.container}>
+      {topBar}
+      <KeyboardAwareScrollView
+        bottomOffset={24}
+        keyboardShouldPersistTaps="handled"
+        onScroll={(e) => setScrollY(e.nativeEvent.contentOffset.y)}
+        onContentSizeChange={(_w, h) => setContentH(h)}
+        scrollEventThrottle={64}
+        contentContainerStyle={[styles.body, { paddingBottom: bottomPad }]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* A. Introduction */}
+        <View testID="word-intro">
+          <AppText weight="semibold" size={40} style={styles.headword} accessibilityRole="header" testID="word-headword">
+            {w.headword}
+          </AppText>
+          <View style={styles.metaRow}>
+            {ipa ? <AppText variant="body" color={colors.onSurfaceTertiary}>{ipa}</AppText> : null}
+            {w.part_of_speech ? <AppText variant="body" color={colors.muted} style={{ fontStyle: 'italic' }}>{w.part_of_speech}</AppText> : null}
+            {w.cefr ? <CefrBadge level={w.cefr} /> : null}
+          </View>
+          <View style={{ marginTop: 16 }}>
+            <PronunciationControls wordId={w.id} headword={w.headword} />
+          </View>
+          {status && mastery !== null ? (
+            <View style={styles.status} testID="word-status" accessible accessibilityLabel={`${friendlyStatus(status)}, ${mastery} percent mastery`}>
+              <View style={styles.statusHead}>
+                <AppText variant="label">{friendlyStatus(status)}</AppText>
+                <AppText variant="caption" color={colors.muted}>{mastery}% mastery</AppText>
+              </View>
+              <ProgressBar value={mastery / 100} height={6} color={status.toUpperCase() === 'MASTERED' ? colors.success : colors.brand} />
             </View>
-            {audioSource && audioSource !== 'none' ? (
-              <AppText size={12} color={colors.muted} style={{ marginTop: 6 }} testID="pron-source">
-                {SOURCE_LABEL[audioSource]}
-              </AppText>
-            ) : null}
-            {d?.progress ? (
-              <View style={styles.masteryWrap}>
-                <View style={styles.statusPill}>
-                  <Icon name="progress-check" size={14} color={colors.brand} />
-                  <AppText size={12} weight="medium" color={colors.brand}>
-                    {friendlyStatus(d.progress.status)} · {Math.round(d.progress.mastery_score)}%
+          ) : null}
+        </View>
+
+        {/* B. Meaning */}
+        <LessonSection title="Meaning" testID="section-meaning">
+          {w.simple_definition ? <AppText size={20} style={styles.definition}>{w.simple_definition}</AppText> : null}
+          {w.easy_meaning && w.easy_meaning.toLowerCase() !== (w.simple_definition ?? '').toLowerCase() ? (
+            <AppText variant="body" color={colors.onSurfaceTertiary} style={{ marginTop: 8 }}>
+              <AppText variant="body" weight="medium" color={colors.onSurfaceTertiary}>In simple words: </AppText>
+              {w.easy_meaning}
+            </AppText>
+          ) : null}
+          {w.detailed_definition && w.detailed_definition.toLowerCase() !== (w.simple_definition ?? '').toLowerCase() ? (
+            <AppText variant="body" color={colors.muted} style={{ marginTop: 10, lineHeight: 22 }}>{w.detailed_definition}</AppText>
+          ) : null}
+          {lesson.extraMeanings.length ? (
+            <View style={{ marginTop: 16, gap: 10 }} testID="more-meanings">
+              <AppText variant="overline" color={colors.onSurfaceTertiary}>Other meanings</AppText>
+              {lesson.extraMeanings.map((m, i) => (
+                <View key={i} style={styles.meaningRow}>
+                  <AppText variant="label" color={colors.muted}>{i + 2}.</AppText>
+                  <AppText variant="body" style={{ flex: 1, lineHeight: 22 }}>
+                    {m.part_of_speech ? <AppText variant="body" color={colors.muted} style={{ fontStyle: 'italic' }}>{m.part_of_speech} · </AppText> : null}
+                    {m.definition}
                   </AppText>
                 </View>
-                <View
-                  style={styles.masteryTrack}
-                  accessibilityRole="progressbar"
-                  accessibilityLabel={`Mastery ${Math.round(d.progress.mastery_score)} percent`}
-                  accessibilityValue={{
-                    min: 0,
-                    max: 100,
-                    now: Math.round(d.progress.mastery_score),
-                  }}
-                >
-                  <View
-                    style={[
-                      styles.masteryFill,
-                      {
-                        width: `${Math.min(100, Math.max(2, Math.round(d.progress.mastery_score)))}%`,
-                      },
-                    ]}
-                  />
+              ))}
+            </View>
+          ) : null}
+          {w.usage_notes ? (
+            <View style={styles.note} testID="usage-notes">
+              <AppText variant="overline" color={colors.onSurfaceTertiary}>How it's used</AppText>
+              <AppText variant="body" style={{ marginTop: 4, lineHeight: 22 }}>{w.usage_notes}</AppText>
+            </View>
+          ) : null}
+        </LessonSection>
+
+        {/* C. Examples */}
+        {lesson.examples.length ? (
+          <LessonSection title="Examples" hint="See how the word is used in real sentences" testID="section-examples">
+            <ExampleList wordId={w.id} headword={w.headword} examples={lesson.examples} />
+          </LessonSection>
+        ) : null}
+
+        {/* D. Translation */}
+        <LessonSection title="In your language" testID="section-translation">
+          {lesson.stored.length ? (
+            <View style={{ gap: 6, marginBottom: 12 }}>
+              {lesson.stored.map((t) => (
+                <View key={t.lang} style={styles.storedRow}>
+                  <AppText variant="overline" color={colors.onSurfaceTertiary} style={{ minWidth: 36 }}>{t.lang.toUpperCase()}</AppText>
+                  <AppText variant="body" style={{ flex: 1 }}>{t.text}</AppText>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <TranslatePanel definition={w.simple_definition ?? undefined} example={lesson.examples[0]} />
+        </LessonSection>
+
+        {/* Remember it (stored hooks; "explain another way" is always offered) */}
+        {(
+          <LessonSection title="Remember it" testID="section-remember">
+            {w.mnemonic ? (
+              <View style={styles.tip}>
+                <Icon name="lightbulb-outline" size={20} color={colors.warning} />
+                <View style={{ flex: 1 }}>
+                  <AppText variant="overline" color={colors.onSurfaceTertiary}>Memory hook</AppText>
+                  <AppText variant="body" style={{ marginTop: 2, lineHeight: 22 }}>{w.mnemonic}</AppText>
                 </View>
               </View>
             ) : null}
-          </Animated.View>
-
-          <Section title="Meaning">
-            <AppText size={18} style={{ lineHeight: 27 }}>{w.simple_definition}</AppText>
-            {w.easy_meaning ? <AppText size={15} color={colors.muted} style={{ marginTop: 6 }}>Simply: {w.easy_meaning}</AppText> : null}
-            {w.detailed_definition ? <AppText size={15} color={colors.onSurfaceTertiary} style={{ marginTop: 10, lineHeight: 22 }}>{w.detailed_definition}</AppText> : null}
-          </Section>
-
-          {w.example ? (
-            <Section title="Example">
-              <View style={styles.quote}>
-                <Icon name="format-quote-open" size={20} color={colors.brandSecondary} />
-                <AppText size={16} style={{ flex: 1, fontStyle: 'italic', lineHeight: 24 }}>{w.example}</AppText>
-                <Pressable
-                  testID="example-listen"
-                  onPress={playExample}
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  accessibilityLabel="Listen to the example sentence"
-                  accessibilityState={{ busy: exampleLoading }}
-                >
-                  {exampleLoading ? <ActivityIndicator size="small" color={colors.brand} /> : <Icon name="volume-high" size={20} color={colors.brand} />}
-                </Pressable>
-              </View>
-            </Section>
-          ) : null}
-
-          <Section title="In your language">
-            <TranslatePanel definition={w.simple_definition} example={w.example} />
-          </Section>
-
-          <Section title="Use it">
-            <UseItPanel wordId={String(id)} headword={w.headword} />
-          </Section>
-
-          <Section title="AI Coach">
-            {coach ? (
-              <Animated.View entering={FadeInDown.duration(240)} style={styles.coachBox}>
-                <View style={styles.coachRow}><Icon name="robot-happy-outline" size={18} color={colors.brand} /><AppText size={13} weight="medium" color={colors.brand}>Explanation</AppText></View>
-                <AppText size={15} style={{ lineHeight: 22, marginTop: 4 }}>{coach.explanation}</AppText>
-                <View style={[styles.coachRow, { marginTop: 14 }]}><Icon name="text-box-outline" size={18} color={colors.brand} /><AppText size={13} weight="medium" color={colors.brand}>Fresh example</AppText></View>
-                <AppText size={15} style={{ lineHeight: 22, marginTop: 4, fontStyle: 'italic' }}>{coach.example}</AppText>
-                <View style={[styles.coachRow, { marginTop: 14 }]}><Icon name="lightbulb-on-outline" size={18} color={colors.warning} /><AppText size={13} weight="medium" color={colors.brand}>Memory hook</AppText></View>
-                <AppText size={15} style={{ lineHeight: 22, marginTop: 4 }}>{coach.mnemonic}</AppText>
-              </Animated.View>
-            ) : (
-              <Pressable testID="ai-coach-button" onPress={runCoach} disabled={coachLoading} style={styles.coachCta}>
-                {coachLoading ? <ActivityIndicator size="small" color={colors.brand} /> : <Icon name="robot-happy-outline" size={20} color={colors.brand} />}
+            {w.common_mistakes ? (
+              <View style={[styles.tip, w.mnemonic ? { marginTop: 14 } : null]}>
+                <Icon name="alert-circle-outline" size={20} color={colors.error} />
                 <View style={{ flex: 1 }}>
-                  <AppText size={15} weight="medium">{coachLoading ? 'Thinking…' : 'Explain this with AI'}</AppText>
-                  <AppText size={13} color={colors.muted} style={{ marginTop: 1 }}>Get a plain explanation, example & memory hook</AppText>
+                  <AppText variant="overline" color={colors.onSurfaceTertiary}>Watch out</AppText>
+                  <AppText variant="body" style={{ marginTop: 2, lineHeight: 22 }}>{w.common_mistakes}</AppText>
                 </View>
-                {!coachLoading ? <Icon name="chevron-right" size={20} color={colors.muted} /> : null}
+              </View>
+            ) : null}
+            {coach ? (
+              <View style={styles.coach} testID="coach-result">
+                <AppText variant="overline" color={colors.onSurfaceTertiary}>Another explanation</AppText>
+                <AppText variant="body" style={{ marginTop: 4, lineHeight: 22 }}>{coach.explanation}</AppText>
+                {coach.example ? <AppText variant="body" color={colors.onSurfaceTertiary} style={{ marginTop: 8, lineHeight: 22 }}>{coach.example}</AppText> : null}
+                {coach.mnemonic ? (
+                  <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }}>Memory tip: {coach.mnemonic}</AppText>
+                ) : null}
+                <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }}>Generated to help you learn; check with a dictionary if unsure.</AppText>
+              </View>
+            ) : (
+              <Pressable
+                testID="ai-coach-button"
+                onPress={runCoach}
+                disabled={coachLoading}
+                accessibilityRole="button"
+                accessibilityState={{ busy: coachLoading }}
+                style={({ pressed }) => [styles.textAction, hasRemember && { marginTop: 10 }, pressed && { opacity: 0.6 }]}
+              >
+                {coachLoading ? <ActivityIndicator size="small" color={colors.brand} /> : null}
+                <AppText variant="label" color={colors.brand}>{coachLoading ? 'Preparing an explanation…' : 'Explain it another way'}</AppText>
               </Pressable>
             )}
-          </Section>
+          </LessonSection>
+        )}
 
-          {d?.graph.synonyms.length ? <Section title="Synonyms"><WordChips items={d.graph.synonyms} kind="synonym" /></Section> : null}
-          {d?.graph.antonyms.length ? <Section title="Antonyms"><WordChips items={d.graph.antonyms} kind="antonym" /></Section> : null}
-          {d?.graph.related.length ? <Section title="Related words"><WordChips items={d.graph.related} kind="related word" /></Section> : null}
+        {/* E. Related vocabulary */}
+        {hasRelated ? (
+          <LessonSection title="Related words" testID="section-related">
+            <RelatedWordList label="Similar meaning" kind="synonym" items={lesson.syn} onOpen={openRelated} testID="synonyms" />
+            <RelatedWordList label="Opposite meaning" kind="antonym" items={lesson.ant} onOpen={openRelated} testID="antonyms" />
+            <RelatedWordList label="Often confused with" kind="often confused with" items={lesson.conf} onOpen={openRelated} testID="confusing-words" />
+            <RelatedWordList label="Also connected" kind="related word" items={lesson.related} onOpen={openRelated} testID="related-words" />
+          </LessonSection>
+        ) : null}
 
-          {Array.isArray(w.translations) && w.translations.length > 0 ? (
-            <Section title="Translations">
-              <View style={{ gap: 6 }}>
-                {w.translations.map((t: any, i: number) => (
-                  <View key={`tr-${i}`} style={styles.translationRow}>
-                    {typeof t?.language === 'string' ? (
-                      <AppText size={12} weight="medium" color={colors.onSurfaceTertiary} style={styles.translationLang}>
-                        {t.language.toUpperCase()}
-                      </AppText>
-                    ) : null}
-                    <AppText size={15} style={{ flex: 1, lineHeight: 22 }}>
-                      {typeof t === 'string' ? t : (t?.text ?? '')}
-                    </AppText>
+        {/* F. Word family */}
+        {hasFamily ? (
+          <LessonSection title="Word family" hint={d?.family?.length ? `Other forms built from “${w.headword}”` : undefined} testID="section-family">
+            <RelatedWordList label="Forms" kind="word family" items={d?.family ?? []} onOpen={openRelated} showPartOfSpeech testID="word-family" />
+            {lesson.parts.length ? (
+              <View style={styles.parts} testID="word-parts">
+                <AppText variant="overline" color={colors.onSurfaceTertiary} style={{ marginBottom: 6 }}>Word parts</AppText>
+                {lesson.parts.map((p) => (
+                  <View key={p.label} style={styles.partRow}>
+                    <AppText variant="caption" color={colors.muted} style={{ width: 72 }}>{p.label}</AppText>
+                    <AppText variant="body" style={{ flex: 1 }}>{p.value}</AppText>
                   </View>
                 ))}
               </View>
-            </Section>
-          ) : null}
+            ) : null}
+          </LessonSection>
+        ) : null}
 
-          {(w.word_family?.length || w.roots?.length || w.mnemonic || w.common_mistakes) ? (
-            <ExpandableGroup title="More about this word" testID="more-about-word">
-              {(w.word_family?.length || w.roots?.length) ? (
-                <SubSection title="Word building">
-                  {w.word_family?.length ? <MetaLine label="Family" value={w.word_family.join(', ')} /> : null}
-                  {w.roots?.length ? <MetaLine label="Roots" value={w.roots.join(', ')} /> : null}
-                  {w.prefixes?.length ? <MetaLine label="Prefixes" value={w.prefixes.join(', ')} /> : null}
-                  {w.suffixes?.length ? <MetaLine label="Suffixes" value={w.suffixes.join(', ')} /> : null}
-                </SubSection>
+        {d?.exams.length ? (
+          <View style={styles.exams} testID="word-exams">
+            <AppText variant="caption" color={colors.muted}>Appears in exam word lists:</AppText>
+            <View style={styles.examRow}>
+              {d.exams.map((e) => (
+                <Pressable key={e.slug} onPress={() => go(`/exam/${e.slug}`)} style={styles.examChip} testID={`exam-chip-${e.slug}`} accessibilityRole="button" accessibilityLabel={`Open ${e.name} word list`}>
+                  <AppText variant="caption" weight="medium" color={colors.onSurfaceTertiary}>{e.name}</AppText>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {/* G. Practise and use */}
+        <View onLayout={(e: LayoutChangeEvent) => setPracticeH(e.nativeEvent.layout.height)}>
+          <LessonSection title="Practise and use" hint="Practice updates your progress; your own sentences help it stick" testID="section-practice">
+            <View style={styles.practice}>
+              <AppText variant="bodyStrong">{practiceTitle(status)}</AppText>
+              <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>{practiceHint(status)}</AppText>
+              <Button
+                label={ctaLabel(status)}
+                icon="play"
+                onPress={startPractice}
+                style={{ marginTop: 14 }}
+                testID="word-practice-button"
+                accessibilityLabel={`${ctaLabel(status)}: ${w.headword}`}
+              />
+              {lesson.practiceIds.length > 1 ? (
+                <Pressable
+                  testID="practice-related-button"
+                  onPress={() => go(`/session?source=list&ref=${lesson.practiceIds.join(',')}`)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.secondaryAction, pressed && { opacity: 0.6 }]}
+                >
+                  <AppText variant="label" color={colors.brand}>
+                    Practise with {lesson.practiceIds.length - 1} related {lesson.practiceIds.length - 1 === 1 ? 'word' : 'words'}
+                  </AppText>
+                </Pressable>
               ) : null}
+            </View>
 
-              {w.mnemonic ? (
-                <SubSection title="Memory hook">
-                  <View style={styles.mnemonic}>
-                    <Icon name="lightbulb-on-outline" size={20} color={colors.warning} />
-                    <AppText size={15} style={{ flex: 1, lineHeight: 22 }}>{w.mnemonic}</AppText>
-                  </View>
-                </SubSection>
-              ) : null}
+            <AppText variant="bodyStrong" style={{ marginTop: 24, marginBottom: 10 }}>Use it in a sentence</AppText>
+            <UseItPanel wordId={w.id} headword={w.headword} />
+          </LessonSection>
+        </View>
+      </KeyboardAwareScrollView>
 
-              {w.common_mistakes ? (
-                <SubSection title="Common mistake">
-                  <View style={styles.mistake}>
-                    <Icon name="alert-outline" size={20} color={colors.error} />
-                    <AppText size={15} color={colors.onSurfaceTertiary} style={{ flex: 1, lineHeight: 22 }}>{w.common_mistakes}</AppText>
-                  </View>
-                </SubSection>
-              ) : null}
-            </ExpandableGroup>
-          ) : null}
-
-          {d?.exams.length ? (
-            <Section title="Appears in exams">
-              <View style={styles.chipWrap}>
-                {d.exams.map((e) => (
-                  <Pressable key={e.slug} onPress={() => router.push(`/exam/${e.slug}`)} style={styles.examChip} testID={`exam-chip-${e.slug}`}>
-                    <Icon name="trophy-outline" size={14} color={colors.onSurfaceTertiary} />
-                    <AppText size={13} weight="medium" color={colors.onSurfaceTertiary}>{e.name}</AppText>
-                  </Pressable>
-                ))}
-              </View>
-            </Section>
-          ) : null}
-        </KeyboardAwareScrollView>
-      )}
-
-      {/* sticky CTA — 5-state adaptive, driven by real backend status */}
-      {w ? (
-        <View style={[styles.cta, { paddingBottom: insets.bottom + 12 }]}>
-          <Button
-            label={ctaLabel(d?.progress?.status)}
-            icon="play"
-            style={{ flex: 1 }}
-            onPress={() => router.push(`/session?source=word&ref=${w.id}`)}
-            testID="word-practice-button"
-            accessibilityLabel={`${ctaLabel(d?.progress?.status)} ${w.headword}`}
-          />
-          <Button
-            label={d?.saved ? 'Saved' : 'Save'}
-            variant="secondary"
-            icon={d?.saved ? 'bookmark' : 'bookmark-outline'}
-            style={{ flex: 1 }}
-            onPress={toggleSave}
-            testID="word-save-cta"
-            accessibilityLabel={d?.saved ? 'Remove from saved' : 'Save word'}
-          />
+      {showSticky ? (
+        <View style={[styles.sticky, { paddingBottom: insets.bottom + 10 }]} testID="word-sticky-practice">
+          <View style={styles.stickyInner}>
+            <Button label={ctaLabel(status)} icon="play" onPress={startPractice} testID="word-practice-sticky" accessibilityLabel={`${ctaLabel(status)}: ${w.headword}`} />
+          </View>
         </View>
       ) : null}
     </View>
   );
 }
 
-// ---- Learner-friendly state → label helpers (no fabrication; status comes
-// from the backend progress record). "Not learned yet" is only shown when the
-// backend returned a progress record with status NEW/SEEN; absence of the
-// progress object leaves the pill hidden entirely.
+// ---- helpers ------------------------------------------------------------------
+
+function ipaLine(w: Word): string | null {
+  const us = w.phonetic_us?.trim();
+  const uk = w.phonetic_uk?.trim();
+  if (us && uk && us !== uk) return `US ${us} · UK ${uk}`;
+  return us || uk || w.phonetic?.trim() || null;
+}
+
+function storedTranslations(t: Word['translations']): { lang: string; text: string }[] {
+  if (!t) return [];
+  if (Array.isArray(t)) {
+    return t
+      .map((x) => ({ lang: String(x?.language ?? ''), text: String(x?.text ?? '') }))
+      .filter((x) => x.lang && x.text);
+  }
+  return Object.entries(t)
+    .filter(([, v]) => typeof v === 'string' && v.trim())
+    .map(([lang, text]) => ({ lang, text: String(text) }));
+}
+
+// Labels come from the backend progress status; nothing is simulated here.
 function friendlyStatus(status: string | undefined): string {
   switch ((status ?? '').toUpperCase()) {
-    case 'NEW':       return 'Not learned yet';
-    case 'SEEN':      return 'Just met';
-    case 'LEARNING':  return "You're learning this";
+    case 'NEW': return 'Not learned yet';
+    case 'SEEN': return 'Just met';
+    case 'LEARNING': return "You're learning this";
     case 'RECALLING': return "You're getting this";
-    case 'MASTERED':  return 'Mastered';
-    default:          return status ?? '';
+    case 'MASTERED': return 'Mastered';
+    default: return status ?? '';
   }
 }
 
 function ctaLabel(status: string | undefined): string {
   switch ((status ?? '').toUpperCase()) {
-    case 'LEARNING':  return 'Continue learning';
-    case 'RECALLING': return 'Practice this word';
-    case 'MASTERED':  return 'Keep it fresh';
-    case 'SEEN':      return 'Practice this word';
-    case 'NEW':       return 'Learn this word';
-    // No progress record yet (backend returned null) → treat as not started.
-    default:          return 'Learn this word';
+    case 'LEARNING': return 'Continue learning';
+    case 'RECALLING':
+    case 'SEEN': return 'Practise this word';
+    case 'MASTERED': return 'Keep it fresh';
+    default: return 'Learn this word';
   }
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  return (
-    <View style={styles.section}>
-      <AppText size={13} weight="medium" color={colors.muted} style={styles.sectionTitle}>{title.toUpperCase()}</AppText>
-      {children}
-    </View>
-  );
+function practiceTitle(status: string | undefined): string {
+  switch ((status ?? '').toUpperCase()) {
+    case 'MASTERED': return "You've mastered this word";
+    case 'LEARNING':
+    case 'RECALLING':
+    case 'SEEN': return 'Keep building this word';
+    default: return 'Start learning this word';
+  }
 }
 
-function WordChips({ items, kind }: { items: WordRef[]; kind: string }) {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  const router = useRouter();
-  return (
-    <View style={styles.chipWrap}>
-      {items.map((it, i) => (
-        <Pressable
-          key={`${it.headword}-${i}`}
-          onPress={() => it.id ? router.push(`/word/${it.id}`) : router.push(`/(tabs)/discover?q=${encodeURIComponent(it.headword)}&t=${Date.now()}`)}
-          style={styles.wordChip}
-          testID={`related-chip-${it.headword}`}
-          accessibilityRole="button"
-          accessibilityLabel={`Open ${kind} ${it.headword}`}
-          accessibilityHint={it.id ? 'Opens the word detail page' : 'Searches for this word in Discover'}
-        >
-          <AppText size={14} weight="medium" color={colors.onBrandTertiary}>{it.headword}</AppText>
-          <Icon name={it.id ? 'arrow-top-right' : 'magnify'} size={13} color={colors.brandSecondary} />
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
-function ExpandableGroup({
-  title,
-  children,
-  testID,
-}: {
-  title: string;
-  children: React.ReactNode;
-  testID?: string;
-}) {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  const [open, setOpen] = useState(false);
-  return (
-    <Animated.View layout={LinearTransition.duration(220)} style={styles.expandable}>
-      <Pressable
-        onPress={() => setOpen((o) => !o)}
-        testID={testID}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        accessibilityLabel={title}
-        style={styles.expandableHead}
-        hitSlop={6}
-      >
-        <AppText size={13} weight="medium" color={colors.muted} style={styles.expandableTitle}>
-          {title.toUpperCase()}
-        </AppText>
-        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.muted} />
-      </Pressable>
-      {open ? <View style={{ marginTop: 10 }}>{children}</View> : null}
-    </Animated.View>
-  );
-}
-
-function SubSection({ title, children }: { title: string; children: React.ReactNode }) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ marginBottom: 14 }}>
-      <AppText size={12} weight="medium" color={colors.onSurfaceTertiary} style={{ marginBottom: 6 }}>
-        {title}
-      </AppText>
-      {children}
-    </View>
-  );
-}
-
-function MetaLine({ label, value }: { label: string; value: string }) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', marginBottom: 6 }}>
-      <AppText size={14} color={colors.muted} style={{ width: 76 }}>{label}</AppText>
-      <AppText size={14} style={{ flex: 1 }}>{value}</AppText>
-    </View>
-  );
+function practiceHint(status: string | undefined): string {
+  switch ((status ?? '').toUpperCase()) {
+    case 'MASTERED': return 'A quick review keeps it fresh in your memory.';
+    case 'LEARNING':
+    case 'RECALLING':
+    case 'SEEN': return 'A short exercise moves it closer to mastered.';
+    default: return 'A short exercise adds it to your reviews.';
+  }
 }
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.surface },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: t.spacing.lg, paddingBottom: t.spacing.sm },
-  loading: { padding: t.spacing.xl, gap: t.spacing.md },
-  body: { paddingHorizontal: t.spacing.xl, paddingTop: t.spacing.sm },
-  headRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
-  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.colors.brandTertiary, alignSelf: 'flex-start', paddingHorizontal: t.spacing.md, paddingVertical: 6, borderRadius: t.radius.pill },
-  masteryWrap: { marginTop: t.spacing.md, gap: t.spacing.sm },
-  masteryTrack: { height: 6, borderRadius: 3, backgroundColor: t.colors.surfaceTertiary, overflow: 'hidden' },
-  masteryFill: { height: '100%', backgroundColor: t.colors.brand, borderRadius: 3 },
-  section: { marginTop: t.spacing.xl },
-  expandable: {
-    marginTop: t.spacing.xl,
-    borderWidth: 1,
-    borderColor: t.colors.border,
-    backgroundColor: t.colors.surfaceSecondary,
-    borderRadius: t.radius.md,
-    padding: t.spacing.lg,
+  topBar: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: t.spacing.sm, paddingBottom: 4,
+    width: '100%', maxWidth: t.layout.maxContentWidth + 2 * t.spacing.sm, alignSelf: 'center',
   },
-  expandableHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 32,
+  iconBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  loading: { padding: t.layout.screenPadding, gap: t.spacing.md, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center' },
+  body: {
+    paddingHorizontal: t.layout.screenPadding, paddingTop: t.spacing.sm,
+    width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center',
   },
-  expandableTitle: { letterSpacing: 0.5 },
-  translationRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: t.spacing.sm,
-    paddingVertical: 4,
+  headword: { lineHeight: 48, letterSpacing: -0.5 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: t.spacing.md, rowGap: 6, marginTop: 4 },
+  status: { marginTop: t.spacing.lg, gap: 8, maxWidth: 360 },
+  statusHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  definition: { lineHeight: 28, color: t.colors.onSurface },
+  meaningRow: { flexDirection: 'row', gap: t.spacing.sm },
+  note: { marginTop: t.spacing.lg, paddingTop: t.spacing.md, borderTopWidth: 1, borderTopColor: t.colors.divider },
+  storedRow: { flexDirection: 'row', gap: t.spacing.sm, alignItems: 'baseline' },
+  tip: { flexDirection: 'row', gap: t.spacing.md, alignItems: 'flex-start' },
+  coach: { marginTop: t.spacing.lg, backgroundColor: t.colors.surfaceTertiary, borderRadius: t.radius.md, padding: t.spacing.lg },
+  textAction: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, minHeight: t.layout.minTouch, alignSelf: 'flex-start' },
+  parts: { marginTop: 4 },
+  partRow: { flexDirection: 'row', alignItems: 'baseline', paddingVertical: 4 },
+  exams: { marginTop: t.spacing.xl, gap: 8 },
+  examRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm },
+  examChip: {
+    paddingHorizontal: t.spacing.md, minHeight: 36, justifyContent: 'center', borderRadius: t.radius.pill,
+    borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surfaceSecondary,
   },
-  translationLang: {
-    minWidth: 42,
-    marginTop: 3,
-    letterSpacing: 0.5,
+  practice: {
+    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border,
+    padding: t.spacing.lg, ...t.shadow.sm,
   },
-  sectionTitle: { marginBottom: t.spacing.sm, letterSpacing: 0.5 },
-  quote: { flexDirection: 'row', gap: t.spacing.sm, backgroundColor: t.colors.surfaceTertiary, borderRadius: t.radius.md, padding: t.spacing.lg },
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm },
-  wordChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.colors.brandTertiary, paddingHorizontal: t.spacing.lg, paddingVertical: 10, borderRadius: t.radius.pill },
-  pronRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, marginTop: t.spacing.md },
-  pronBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.colors.brandTertiary, paddingHorizontal: t.spacing.lg, height: 40, borderRadius: t.radius.pill },
-  pronMini: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: t.colors.border, alignItems: 'center', justifyContent: 'center' },
-  coachBox: { backgroundColor: t.colors.surfaceTertiary, borderRadius: t.radius.md, padding: t.spacing.lg },
-  coachRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  coachCta: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, backgroundColor: t.colors.surfaceSecondary, borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, padding: t.spacing.lg },
-  examChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.colors.surfaceTertiary, paddingHorizontal: t.spacing.md, paddingVertical: 8, borderRadius: t.radius.pill },
-  mnemonic: { flexDirection: 'row', gap: t.spacing.sm, backgroundColor: '#FBF6EC', borderRadius: t.radius.md, padding: t.spacing.lg },
-  mistake: { flexDirection: 'row', gap: t.spacing.sm, backgroundColor: '#FBF0F0', borderRadius: t.radius.md, padding: t.spacing.lg },
-  cta: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.md, backgroundColor: t.colors.surface, borderTopWidth: 1, borderTopColor: t.colors.divider },
+  secondaryAction: { minHeight: t.layout.minTouch, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  sticky: {
+    position: 'absolute', left: 0, right: 0, bottom: 0,
+    paddingTop: t.spacing.md, backgroundColor: t.colors.surface, borderTopWidth: 1, borderTopColor: t.colors.divider,
+  },
+  stickyInner: { paddingHorizontal: t.layout.screenPadding, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center' },
 }));

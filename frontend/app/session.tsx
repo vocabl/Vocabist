@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Pressable, ScrollView, TextInput, Platform, Keyboard, type ViewStyle } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -57,8 +57,14 @@ export default function Session() {
   const [missedIds, setMissedIds] = useState<string[]>([]);
   const [masteredCount, setMasteredCount] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const startedAt = useRef(Date.now());
-  const sessionStart = useRef(Date.now());
+  // Timestamps are taken after mount (not during render) for response-time and duration tracking.
+  const startedAt = useRef(0);
+  const sessionStart = useRef(0);
+  useEffect(() => {
+    const now = Date.now();
+    sessionStart.current = now;
+    startedAt.current = now;
+  }, []);
 
   // Pre-fetch slipping word IDs so we can give each question honest context
   // ("Let's strengthen this one") WITHOUT fabricating a status client-side.

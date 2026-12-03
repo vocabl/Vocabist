@@ -420,13 +420,22 @@ async def word_detail(word_id: str, user: dict = Depends(get_current_user)):
     if not w:
         raise HTTPException(status_code=404, detail="Word not found")
 
+    from word_lesson import family_headwords, resolve_family, word_examples
+
     graph = await build_word_graph(repo, w)
     exams = await repo.find_exams_by_slugs(w.get("exam_relevance") or [])
     saved = await repo.find_saved_word(user["user_id"], word_id)
     prog = await repo.get_word_progress(user["user_id"], word_id)
+    fam = family_headwords(w)
+    try:
+        fam_found = await repo.find_words_by_headwords(fam + [h.lower() for h in fam]) if fam else []
+    except Exception:
+        fam_found = []
     await repo.log_event(user["user_id"], "word_viewed", {"word_id": word_id})
     return {"word": word_public(w), "graph": graph, "exams": exams,
-            "saved": bool(saved), "progress": prog}
+            "saved": bool(saved), "progress": prog,
+            # additive, read-only presentation fields
+            "examples": word_examples(w), "family": resolve_family(fam, fam_found)}
 
 
 @api.post("/words/{word_id}/save")
@@ -1045,15 +1054,22 @@ async def serve_tts(key: str, ext: str):
 
 
 @api.get("/words/{word_id}/example-audio")
-async def word_example_audio(word_id: str, user: dict = Depends(get_current_user)):
-    """Generated audio for the word's stored example sentence (no free-form text,
-    so this cannot be used as a general TTS service). 503 → app uses device speech."""
+async def word_example_audio(
+    word_id: str,
+    index: int = Query(0, ge=0, le=10),
+    user: dict = Depends(get_current_user),
+):
+    """Generated audio for one of the word's STORED example sentences (`index` into
+    the same list the word page shows; no free-form text, so this cannot be used as
+    a general TTS service). 503 → app uses device speech."""
+    from word_lesson import word_examples
     w = await repo.get_word(word_id)
     if not w:
         raise HTTPException(status_code=404, detail="Word not found")
-    example = (w.get("example") or "").strip()
-    if not example:
+    examples = word_examples(w)
+    if index >= len(examples):
         raise HTTPException(status_code=404, detail="This word has no example sentence")
+    example = examples[index]
     try:
         key = await make_tts(example)
     except Exception:

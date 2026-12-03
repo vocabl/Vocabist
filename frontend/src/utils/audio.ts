@@ -1,9 +1,12 @@
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer, type AudioStatus } from 'expo-audio';
 import * as Speech from 'expo-speech';
 import { api, mediaUrl } from '@/src/api/client';
 
 let player: AudioPlayer | null = null;
 let configured = false;
+/** How long to wait for a file to actually start playing before trying the next source. */
+const START_TIMEOUT_MS = 8000;
+const SPEECH_START_TIMEOUT_MS = 5000;
 
 async function ensureMode() {
   if (configured) return;
@@ -15,17 +18,41 @@ async function ensureMode() {
   configured = true;
 }
 
+/**
+ * Play a URL and resolve only once playback has really started. Rejects on a
+ * player error (dead link, unsupported file) or if nothing starts in time, so the
+ * caller can fall back to the next source instead of reporting success.
+ */
 export async function playAudioUrl(url: string): Promise<void> {
   await ensureMode();
   Speech.stop();
   if (!player) player = createAudioPlayer();
-  player.replace({ uri: url });
-  try {
-    await player.seekTo(0);
-  } catch {
-    /* ignore */
-  }
-  player.play();
+  const p = player;
+  await new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const finish = (err?: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      sub.remove();
+      if (err) {
+        try { p.pause(); } catch { /* ignore */ }
+        reject(err);
+      } else resolve();
+    };
+    const sub = p.addListener('playbackStatusUpdate', (s: AudioStatus) => {
+      if (s.error) finish(new Error(s.error));
+      else if (s.playing || s.currentTime > 0 || s.didJustFinish) finish();
+    });
+    const timer = setTimeout(() => finish(new Error('Audio did not start')), START_TIMEOUT_MS);
+    try {
+      p.replace({ uri: url });
+      p.seekTo(0).catch(() => {});
+      p.play();
+    } catch (e) {
+      finish(e instanceof Error ? e : new Error('Audio failed'));
+    }
+  });
 }
 
 export function stopAudio(): void {
@@ -37,7 +64,10 @@ export function stopAudio(): void {
   Speech.stop();
 }
 
-/** On-device speech (iOS AVSpeechSynthesizer / Android TextToSpeech). */
+/**
+ * On-device speech (iOS AVSpeechSynthesizer / Android TextToSpeech). Resolves
+ * true only when the engine reports that speaking started.
+ */
 export async function speakOnDevice(text: string, accent: 'us' | 'uk' = 'us'): Promise<boolean> {
   try {
     await ensureMode();
@@ -47,11 +77,31 @@ export async function speakOnDevice(text: string, accent: 'us' | 'uk' = 'us'): P
       /* ignore */
     }
     Speech.stop();
-    Speech.speak(text, { language: accent === 'uk' ? 'en-GB' : 'en-US', rate: 0.92 });
-    return true;
   } catch {
     return false;
   }
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const done = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (!ok) Speech.stop();
+      resolve(ok);
+    };
+    const timer = setTimeout(() => done(false), SPEECH_START_TIMEOUT_MS);
+    try {
+      Speech.speak(text, {
+        language: accent === 'uk' ? 'en-GB' : 'en-US',
+        rate: 0.92,
+        onStart: () => done(true),
+        onDone: () => done(true),
+        onError: () => done(false),
+      });
+    } catch {
+      done(false);
+    }
+  });
 }
 
 export type WordAudio = {
@@ -65,8 +115,8 @@ export type PlaySource = 'dictionary' | 'generated' | 'device' | 'none';
 
 /**
  * Pronunciation, best source first: dictionary recording → generated (NVIDIA
- * Magpie) audio → on-device speech. Returns which source actually played, so the
- * UI can say so instead of pretending a recording exists.
+ * Magpie) audio → on-device speech. Each step must really start playing before it
+ * counts; the returned source is the one that actually played ('none' = nothing).
  */
 export async function playWordPronunciation(
   wordId: string,
@@ -83,26 +133,34 @@ export async function playWordPronunciation(
     }
   }
   const recorded = accent === 'uk' ? a?.uk_url || a?.us_url : a?.us_url || a?.uk_url;
-  try {
-    if (recorded) {
+  if (recorded) {
+    try {
       await playAudioUrl(mediaUrl(recorded));
       return { source: 'dictionary', audio: a };
+    } catch {
+      /* try generated audio next */
     }
-    if (a?.tts_url) {
+  }
+  if (a?.tts_url) {
+    try {
       await playAudioUrl(mediaUrl(a.tts_url));
       return { source: 'generated', audio: a };
+    } catch {
+      /* fall through to device speech */
     }
-  } catch {
-    /* fall through to device speech */
   }
   const ok = await speakOnDevice(headword, accent);
   return { source: ok ? 'device' : 'none', audio: a };
 }
 
-/** Example sentence: generated audio when the server has it, else device speech. */
-export async function playExampleSentence(wordId: string, sentence: string): Promise<PlaySource> {
+/**
+ * One of the word's stored example sentences: generated audio when the server
+ * has it, else device speech. `index` matches the `examples` list from the word
+ * detail response (0 = the main example).
+ */
+export async function playExampleSentence(wordId: string, sentence: string, index = 0): Promise<PlaySource> {
   try {
-    const res = await api<{ url: string }>(`/words/${wordId}/example-audio`, { timeoutMs: 25000 });
+    const res = await api<{ url: string }>(`/words/${wordId}/example-audio?index=${index}`, { timeoutMs: 25000 });
     await playAudioUrl(mediaUrl(res.url));
     return 'generated';
   } catch {

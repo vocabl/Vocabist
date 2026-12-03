@@ -15,7 +15,7 @@ import { api } from '@/src/api/client';
 
 const HEADER_IMG = 'https://images.unsplash.com/photo-1661264083807-5e6a54fb12da?crop=entropy&cs=srgb&fm=jpg&w=900&q=80';
 
-type ExamDetail = {
+type ExamDetailData = {
   exam: { slug: string; name: string; full_name: string; description: string };
   words: any[]; total_words: number; mastered: number; learning: number;
   days_left: number | null; is_active: boolean; target_score: number | null; words_per_day: number | null; locked?: boolean;
@@ -30,7 +30,7 @@ export default function ExamDetail() {
   const toast = useToast();
   const { slug } = useLocalSearchParams<{ slug: string }>();
 
-  const q = useQuery({ queryKey: ['exam', slug], queryFn: () => api<ExamDetail>(`/exams/${slug}`) });
+  const q = useQuery({ queryKey: ['exam', slug], queryFn: () => api<ExamDetailData>(`/exams/${slug}`) });
   const d = q.data;
 
   const setActive = async () => {
