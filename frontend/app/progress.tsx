@@ -1,0 +1,314 @@
+import React, { useState } from 'react';
+import { View, Pressable } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { makeStyles, useTheme } from '@/src/theme';
+import { AppText } from '@/src/components/AppText';
+import { Button } from '@/src/components/Button';
+import { EmptyState } from '@/src/components/EmptyState';
+import { Icon } from '@/src/components/Icon';
+import { InlineNotice } from '@/src/components/InlineNotice';
+import { Screen } from '@/src/components/Screen';
+import { SectionHeader } from '@/src/components/SectionHeader';
+import { Skeleton } from '@/src/components/Skeleton';
+import { WeeklyActivity, type ActivityDay } from '@/src/components/learning/WeeklyActivity';
+import { CoverageRow, MeasureRow, RateRow } from '@/src/components/progress/ProgressParts';
+import { api, ApiError } from '@/src/api/client';
+import { tabHref } from '@/src/navigation';
+
+type Rate = { correct: number; answered?: number; wrong?: number; accuracy: number | null };
+type Overview = {
+  is_new_student: boolean;
+  counts: { encountered: number; learned: number; mastered: number; in_review: number; due: number; overdue: number };
+  activity: null | {
+    days: ActivityDay[];
+    last_7: { answered: number; correct: number; new_words: number; active_days: number };
+    last_30: { answered: number; correct: number; new_words: number; active_days: number };
+  };
+  recall: null | {
+    all_time: Rate; recent_7: Rate; first_try: Rate; review: Rate; min_answers: number;
+    weekly: { start: string; end: string; answered: number; accuracy: number | null }[];
+  };
+  levels: { cefr: string; available: number; encountered: number; learned: number; mastered: number }[];
+  topics: null | { slug: string; name: string; available: number; encountered: number; learned: number; mastered: number; due: number }[];
+  strengthen: { word_id: string; headword: string; cefr?: string; simple_definition?: string; reasons: string[] }[];
+  sessions: null | { label: string; date: string; answered: number; correct: number; accuracy: number | null; minutes: number | null; words: number | null }[];
+  next_step: { kind: string; title: string; action: string; href: string };
+  streak: { current: number; longest: number };
+  student_level?: string | null;
+};
+
+const LEVEL_NAMES: Record<string, string> = {
+  A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Proficient',
+};
+
+function niceDate(iso: string) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  const today = new Date();
+  const diff = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() - dt.getTime()) / 86400000);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  try { return dt.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }); } catch { return iso; }
+}
+
+export default function ProgressScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const router = useRouter();
+  const go = (href: string) => router.push(href as Href);
+  const tz = new Date().getTimezoneOffset();
+  const q = useQuery({ queryKey: ['progress-overview', tz], queryFn: () => api<Overview>(`/progress/overview?tz_offset=${tz}`) });
+  const [allTopics, setAllTopics] = useState(false);
+  const o = q.data;
+
+  const back = (
+    <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace(tabHref('profile')))}
+      hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" style={styles.back} testID="progress-back">
+      <Icon name="chevron-left" size={28} color={colors.onSurface} />
+    </Pressable>
+  );
+  const header = (
+    <View style={{ marginBottom: 20 }}>
+      {back}
+      <AppText variant="display" accessibilityRole="header">Your progress</AppText>
+      <AppText variant="body" color={colors.muted} style={{ marginTop: 2 }}>See how your vocabulary is growing.</AppText>
+    </View>
+  );
+
+  if (q.isLoading) {
+    return (
+      <Screen testID="progress-screen">
+        {header}
+        <Skeleton height={120} rounded={20} />
+        <Skeleton height={220} rounded={20} style={{ marginTop: 20 }} />
+        <Skeleton height={160} rounded={20} style={{ marginTop: 20 }} />
+      </Screen>
+    );
+  }
+  if (!o) {
+    const err = q.error;
+    const offline = err instanceof ApiError && err.network;
+    const expired = err instanceof ApiError && err.status === 401;
+    return (
+      <Screen testID="progress-screen" refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
+        {header}
+        <EmptyState
+          testID="progress-error"
+          icon={offline ? 'wifi-off' : 'alert-circle-outline'}
+          title={offline ? "You're offline" : expired ? 'Please sign in again' : "Couldn't load your progress"}
+          description={offline ? 'Your progress is safe. Connect to see it.' : 'Please try again in a moment.'}
+          action={{ label: 'Try again', onPress: () => q.refetch(), testID: 'progress-retry' }}
+        />
+      </Screen>
+    );
+  }
+
+  const c = o.counts;
+  if (o.is_new_student) {
+    return (
+      <Screen testID="progress-screen" refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
+        {header}
+        <EmptyState
+          testID="progress-new"
+          icon="sprout-outline"
+          title="Your learning journey starts here"
+          description="Complete your first practice session. The words you learn, your reviews and your accuracy will appear here as you go."
+          action={{ label: 'Start learning', onPress: () => go('/session?source=new'), testID: 'progress-start' }}
+          secondaryAction={{ label: 'Explore vocabulary', onPress: () => router.push(tabHref('discover')) }}
+        />
+      </Screen>
+    );
+  }
+
+  const topics = o.topics ?? [];
+  const shownTopics = allTopics ? topics : topics.slice(0, 4);
+
+  return (
+    <Screen testID="progress-screen" refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
+      {header}
+
+      {/* I. Next step */}
+      <View style={styles.next} testID="progress-next">
+        <AppText variant="overline" color={colors.brand}>Next step</AppText>
+        <AppText variant="heading" style={{ marginTop: 4 }}>{o.next_step.title}</AppText>
+        <Button label={o.next_step.action} onPress={() => go(o.next_step.href)} size="md" style={{ marginTop: 12, alignSelf: 'flex-start' }} testID="progress-next-action" />
+      </View>
+
+      {/* B. Vocabulary */}
+      <View style={styles.section}>
+        <SectionHeader title="Your vocabulary" subtitle="These overlap: every mastered word is also a learned word." />
+        <View testID="progress-counts">
+          <MeasureRow value={c.encountered} label="Words practised" help="Words you have answered at least one question about." testID="count-encountered" />
+          <MeasureRow value={c.learned} label="Words learned" help="Practised words you are learning, recalling or have mastered." testID="count-learned" />
+          <MeasureRow value={c.mastered} label="Words mastered" help="Recalled correctly and reliably several times in a row." testID="count-mastered" />
+          <MeasureRow value={c.in_review} label="In your reviews" help={c.due ? `${c.due} due now${c.overdue ? `, ${c.overdue} overdue` : ''}. Mastered words leave this list.` : 'None due right now. Mastered words leave this list.'} testID="count-in-review" />
+        </View>
+        {o.streak.current > 1 || o.streak.longest > 1 ? (
+          <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }}>
+            {o.streak.current > 1 ? `${o.streak.current}-day practice streak. ` : ''}Longest streak: {o.streak.longest} days.
+          </AppText>
+        ) : null}
+      </View>
+
+      {/* C. Activity */}
+      <View style={styles.section}>
+        <SectionHeader title="Learning activity" subtitle="Counted from answered questions only" />
+        {!o.activity ? (
+          <InlineNotice message="Activity is unavailable right now." action={{ label: 'Retry', onPress: () => q.refetch() }} />
+        ) : (
+          <>
+            <WeeklyActivity
+              testID="progress-week"
+              days={o.activity.days.slice(-7)}
+              caption={`Last 7 days · active on ${o.activity.last_7.active_days} ${o.activity.last_7.active_days === 1 ? 'day' : 'days'}`}
+              stats={[
+                { value: String(o.activity.last_7.answered), label: 'Answers' },
+                { value: String(o.activity.last_7.new_words), label: 'New words' },
+                { value: o.activity.last_7.answered ? `${Math.round((100 * o.activity.last_7.correct) / o.activity.last_7.answered)}%` : '–', label: 'Correct' },
+              ]}
+            />
+            <AppText variant="caption" color={colors.muted} style={{ marginTop: 10 }} testID="progress-30">
+              Last 30 days: {o.activity.last_30.answered} answers, {o.activity.last_30.new_words} new words, active on {o.activity.last_30.active_days} days.
+            </AppText>
+          </>
+        )}
+      </View>
+
+      {/* D. Recall */}
+      <View style={styles.section}>
+        <SectionHeader title="Recall" subtitle="How often your answers were right. This is not the same as long-term memory." />
+        {!o.recall ? (
+          <InlineNotice message="Recall figures are unavailable right now." action={{ label: 'Retry', onPress: () => q.refetch() }} />
+        ) : (
+          <View testID="progress-recall">
+            <RateRow label="All answers" help="Every answer you have given" accuracy={o.recall.all_time.accuracy}
+              correct={o.recall.all_time.correct} total={o.recall.all_time.correct + (o.recall.all_time.wrong ?? 0)} minAnswers={o.recall.min_answers} />
+            <RateRow label="Last 7 days" help="Your recent answers" accuracy={o.recall.recent_7.accuracy}
+              correct={o.recall.recent_7.correct} total={o.recall.recent_7.answered ?? 0} minAnswers={o.recall.min_answers} />
+            <RateRow label="First try" help="Your first answer to a new word (last 30 days)" accuracy={o.recall.first_try.accuracy}
+              correct={o.recall.first_try.correct} total={o.recall.first_try.answered ?? 0} minAnswers={o.recall.min_answers} />
+            <RateRow label="Reviews" help="Answers to words you had seen before (last 30 days)" accuracy={o.recall.review.accuracy}
+              correct={o.recall.review.correct} total={o.recall.review.answered ?? 0} minAnswers={o.recall.min_answers} />
+            {o.recall.weekly.filter((w) => w.accuracy != null).length >= 2 ? (
+              <View style={styles.trend} testID="progress-trend" accessible
+                accessibilityLabel={`Weekly accuracy: ${o.recall.weekly.map((w) => (w.accuracy == null ? 'not enough answers' : `${w.accuracy} percent`)).join(', ')}`}>
+                <AppText variant="caption" color={colors.muted}>Accuracy by week, oldest first</AppText>
+                <View style={styles.trendRow}>
+                  {o.recall.weekly.map((w, i) => (
+                    <View key={i} style={{ flex: 1, alignItems: 'center' }}>
+                      <AppText variant="label">{w.accuracy == null ? '–' : `${w.accuracy}%`}</AppText>
+                      <AppText variant="caption" color={colors.muted}>{i === 3 ? 'This week' : `${3 - i} wk ago`}</AppText>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+          </View>
+        )}
+      </View>
+
+      {/* G. Words to strengthen */}
+      <View style={styles.section}>
+        <SectionHeader title="Words to strengthen" subtitle="Based on recent mistakes, overdue reviews and low mastery" />
+        {o.strengthen.length ? (
+          <>
+            <View style={styles.list} testID="progress-strengthen">
+              {o.strengthen.map((w, i) => (
+                <Pressable key={w.word_id} onPress={() => go(`/word/${w.word_id}`)} accessibilityRole="button"
+                  accessibilityLabel={`${w.headword}. ${w.reasons.join('. ')}`}
+                  style={({ pressed }) => [styles.wordRow, i > 0 && styles.divider, pressed && { backgroundColor: colors.surfaceTertiary }]}>
+                  <View style={{ flex: 1 }}>
+                    <AppText variant="bodyStrong">{w.headword}</AppText>
+                    <AppText variant="caption" color={colors.muted}>{w.reasons.join(' · ')}</AppText>
+                  </View>
+                  <Icon name="chevron-right" size={20} color={colors.muted} />
+                </Pressable>
+              ))}
+            </View>
+            <Button label="Practise these words" icon="play" variant="secondary" onPress={() => go('/session?source=weak')} style={{ marginTop: 12 }} testID="progress-practise-weak" />
+          </>
+        ) : (
+          <AppText variant="body" color={colors.muted} testID="progress-strengthen-empty">No weak words right now. Words you miss will appear here.</AppText>
+        )}
+      </View>
+
+      {/* E. Levels */}
+      <View style={styles.section}>
+        <SectionHeader title="By level" subtitle="Words learned at each CEFR level. This shows vocabulary practice, not an official language level." />
+        <View style={{ gap: 10 }} testID="progress-levels">
+          {o.levels.filter((l) => l.available > 0).map((l) => (
+            <CoverageRow key={l.cefr} testID={`progress-level-${l.cefr}`}
+              title={`${l.cefr} · ${LEVEL_NAMES[l.cefr]}`} subtitle={o.student_level === l.cefr ? 'Your chosen level' : undefined}
+              available={l.available} encountered={l.encountered} learned={l.learned} mastered={l.mastered}
+              onPress={() => go(`/(tabs)/discover?level=${l.cefr}&t=${Date.now()}`)} />
+          ))}
+        </View>
+      </View>
+
+      {/* F. Topics */}
+      <View style={styles.section}>
+        <SectionHeader title="By topic" />
+        {!o.topics ? (
+          <InlineNotice message="Topics are unavailable right now." action={{ label: 'Retry', onPress: () => q.refetch() }} />
+        ) : topics.length === 0 ? (
+          <AppText variant="body" color={colors.muted}>No topics yet.</AppText>
+        ) : (
+          <View style={{ gap: 10 }} testID="progress-topics">
+            {shownTopics.map((t) => (
+              <CoverageRow key={t.slug} testID={`progress-topic-${t.slug}`} title={t.name}
+                available={t.available} encountered={t.encountered} learned={t.learned} mastered={t.mastered}
+                extra={t.due ? `${t.due} due` : undefined} onPress={() => go(`/topic/${t.slug}`)} />
+            ))}
+            {topics.length > 4 ? (
+              <Pressable onPress={() => setAllTopics((v) => !v)} accessibilityRole="button" style={styles.more} testID="progress-topics-toggle">
+                <AppText variant="label" color={colors.brand}>{allTopics ? 'Show fewer' : `Show all ${topics.length} topics`}</AppText>
+              </Pressable>
+            ) : null}
+          </View>
+        )}
+      </View>
+
+      {/* H. Sessions */}
+      <View style={styles.section}>
+        <SectionHeader title="Recent sessions" />
+        {!o.sessions ? (
+          <InlineNotice message="Recent sessions are unavailable right now." action={{ label: 'Retry', onPress: () => q.refetch() }} />
+        ) : o.sessions.length === 0 ? (
+          <AppText variant="body" color={colors.muted}>Finished sessions will appear here.</AppText>
+        ) : (
+          <View style={styles.list} testID="progress-sessions">
+            {o.sessions.map((s, i) => (
+              <View key={i} style={[styles.sessionRow, i > 0 && styles.divider]} accessible
+                accessibilityLabel={`${s.label}, ${niceDate(s.date)}, ${s.correct} of ${s.answered} correct`}>
+                <View style={{ flex: 1 }}>
+                  <AppText variant="bodyStrong">{s.label}</AppText>
+                  <AppText variant="caption" color={colors.muted}>
+                    {niceDate(s.date)}{s.words != null ? ` · ${s.words} ${s.words === 1 ? 'word' : 'words'}` : ''}{s.minutes ? ` · ${s.minutes} min` : ''}
+                  </AppText>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <AppText variant="label">{s.correct} / {s.answered}</AppText>
+                  <AppText variant="caption" color={colors.muted}>{s.accuracy != null ? `${s.accuracy}% correct` : ''}</AppText>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+    </Screen>
+  );
+}
+
+const useStyles = makeStyles((t) => ({
+  back: { width: t.layout.minTouch, height: t.layout.minTouch, marginLeft: -12, justifyContent: 'center', alignItems: 'center' },
+  section: { marginTop: t.layout.sectionGap },
+  next: { backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, padding: t.spacing.lg, ...t.shadow.sm },
+  list: { borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, backgroundColor: t.colors.surfaceSecondary, overflow: 'hidden' },
+  wordRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, minHeight: 60, paddingVertical: 10 },
+  sessionRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, paddingVertical: 12 },
+  divider: { borderTopWidth: 1, borderTopColor: t.colors.divider },
+  trend: { paddingTop: 12, borderTopWidth: 1, borderTopColor: t.colors.divider },
+  trendRow: { flexDirection: 'row', marginTop: 8 },
+  more: { minHeight: t.layout.minTouch, alignItems: 'center', justifyContent: 'center' },
+}));

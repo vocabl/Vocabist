@@ -1,6 +1,7 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer, type AudioStatus } from 'expo-audio';
 import * as Speech from 'expo-speech';
 import { api, mediaUrl } from '@/src/api/client';
+import { storage } from '@/src/utils/storage';
 
 let player: AudioPlayer | null = null;
 let configured = false;
@@ -112,6 +113,23 @@ export type WordAudio = {
 };
 
 export type PlaySource = 'dictionary' | 'generated' | 'device' | 'none';
+export type Accent = 'us' | 'uk';
+
+// Preferred pronunciation accent, kept on this device (used when a button does not choose one).
+const ACCENT_KEY = 'vocabist.accent';
+let accentPref: Accent | null = null;
+
+export async function getPreferredAccent(): Promise<Accent> {
+  if (accentPref) return accentPref;
+  const v = await storage.getItem(ACCENT_KEY).catch(() => null);
+  accentPref = v === 'uk' ? 'uk' : 'us';
+  return accentPref;
+}
+
+export async function setPreferredAccent(a: Accent): Promise<void> {
+  accentPref = a;
+  await storage.setItem(ACCENT_KEY, a).catch(() => {});
+}
 
 /**
  * Pronunciation, best source first: dictionary recording → generated (NVIDIA
@@ -124,6 +142,7 @@ export async function playWordPronunciation(
   accent: 'us' | 'uk' | undefined,
   cached: WordAudio | null,
 ): Promise<{ source: PlaySource; audio: WordAudio | null }> {
+  accent = accent ?? (await getPreferredAccent());
   let a = cached;
   if (!a) {
     try {

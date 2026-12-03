@@ -1077,6 +1077,129 @@ async def home_summary(
     return build_home_summary(prof, progresses, events, now, tz_offset)
 
 
+@api.get("/progress/overview")
+async def progress_overview(
+    tz_offset: int = Query(0, ge=-840, le=840),
+    user: dict = Depends(get_current_user),
+):
+    """Everything the Progress screen shows, in one read-only request for the
+    signed-in student only. Each section degrades on its own: if the answer log
+    cannot be read, activity/recall/sessions come back null instead of zero."""
+    import progress_insights as pi
+    uid = user["user_id"]
+    now = now_utc()
+    prof = await get_or_create_profile(uid)
+    progresses = await repo.get_all_progress(uid)
+    published = await all_words_cache()
+    by_id = {w["id"]: w for w in published}
+    since = pi.window_start(now, tz_offset)
+
+    try:
+        events = pi.dedupe_answers(await repo.get_answer_events_since(uid, since))
+        completed = await repo.get_events_since(uid, "learning_session_completed", since)
+    except Exception as e:
+        logging.getLogger("vocabist").warning("progress overview: events unavailable: %s", e)
+        events, completed = None, []
+    try:
+        sessions = await repo.get_study_sessions(uid)
+    except Exception:
+        sessions = None
+    try:
+        topics = await repo.get_topics()
+    except Exception:
+        topics = None
+
+    counts = pi.vocabulary_counts(progresses, now)
+    weak = []
+    for wid in await weak_word_ids(uid, limit=6):
+        p = next((x for x in progresses if x.get("word_id") == wid), None)
+        w = by_id.get(wid) or {}
+        if p:
+            weak.append({"word_id": wid, "headword": w.get("headword") or wid, "cefr": w.get("cefr"),
+                         "simple_definition": w.get("simple_definition"),
+                         "reasons": pi.strengthen_reasons(p, now)})
+    try:
+        new_available = (await select_mission_words(user))["new_count"]
+    except Exception:
+        new_available = 0
+
+    return {
+        "is_new_student": counts["encountered"] == 0,
+        "counts": counts,
+        "activity": pi.activity(events, progresses, now, tz_offset) if events is not None else None,
+        "recall": pi.recall(events, progresses, since, now) if events is not None else None,
+        "levels": pi.by_level(published, progresses),
+        "topics": pi.by_topic(published, progresses, topics, now) if topics is not None else None,
+        "strengthen": weak,
+        "sessions": pi.recent_sessions(sessions, completed, events or [], tz_offset) if sessions is not None else None,
+        "next_step": pi.next_step(counts, weak, new_available, (prof.get("level") or "").upper()),
+        "streak": {"current": prof.get("streak", 0), "longest": prof.get("longest_streak", 0)},
+        "student_level": prof.get("level"),
+    }
+
+
+DAILY_MINUTE_CHOICES = (5, 10, 15, 20, 30)
+CEFR_CHOICES = ("A1", "A2", "B1", "B2", "C1", "C2")
+REASON_CHOICES = ("School", "Competitive exams", "IELTS", "TOEFL", "SAT", "GRE", "Study abroad",
+                  "Career", "Everyday English", "Academic English")
+
+
+class ProfileUpdateBody(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=60)
+    daily_minutes: Optional[int] = None
+    level: Optional[str] = None
+    reason: Optional[str] = None
+
+
+@api.patch("/profile")
+async def update_profile_endpoint(body: ProfileUpdateBody, user: dict = Depends(get_current_user)):
+    """Update the signed-in student's own name and learning preferences.
+    Only the listed fields are accepted; plan limits are not affected."""
+    uid = user["user_id"]
+    prof_update: dict = {}
+    if body.daily_minutes is not None:
+        if body.daily_minutes not in DAILY_MINUTE_CHOICES:
+            raise HTTPException(status_code=422, detail="Choose 5, 10, 15, 20 or 30 minutes")
+        prof_update["daily_minutes"] = body.daily_minutes
+    if body.level is not None:
+        if body.level.upper() not in CEFR_CHOICES:
+            raise HTTPException(status_code=422, detail="Choose a level from A1 to C2")
+        prof_update["level"] = body.level.upper()
+    if body.reason is not None:
+        if body.reason not in REASON_CHOICES:
+            raise HTTPException(status_code=422, detail="Unknown learning goal")
+        prof_update["reason"] = body.reason
+    name = " ".join(body.name.split()) if body.name is not None else None
+    if body.name is not None and not name:
+        raise HTTPException(status_code=422, detail="Name cannot be empty")
+    await get_or_create_profile(uid)
+    if prof_update:
+        await repo.update_profile(uid, {**prof_update, "updated_at": now_utc()})
+    if name:
+        await repo.update_user(uid, {"name": name})
+    fresh_user = await repo.get_user_by_id(uid) or user
+    return {"user": public_user(fresh_user), "profile": await repo.get_profile(uid)}
+
+
+class PasswordChangeBody(BaseModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=6, max_length=200)
+
+
+@api.post("/auth/password")
+async def change_password(body: PasswordChangeBody, user: dict = Depends(get_current_user)):
+    """Change the password of an email account (requires the current password)."""
+    if not user.get("password_hash"):
+        raise HTTPException(status_code=400, detail="This account signs in with Google, so it has no password to change.")
+    if not pwd_ctx.verify(body.current_password, user["password_hash"]):
+        raise HTTPException(status_code=400, detail="Your current password is not correct.")
+    if body.new_password == body.current_password:
+        raise HTTPException(status_code=400, detail="Choose a password you haven't used here.")
+    await repo.update_user(user["user_id"], {"password_hash": pwd_ctx.hash(body.new_password)})
+    await repo.log_event(user["user_id"], "password_changed", {})
+    return {"ok": True}
+
+
 def compute_achievements(learned: int, mastered: int, streak: int) -> List[dict]:
     defs = [
         {"key": "first_word", "title": "First Word", "desc": "Learn your first word", "goal": 1, "value": learned},

@@ -337,7 +337,7 @@ export default function Home() {
       <View style={styles.section}>
         <SectionHeader
           title="Your progress"
-          action={isNew ? undefined : { label: 'Details', onPress: () => router.push(tabHref('profile')), testID: 'home-progress-details' }}
+          action={isNew ? undefined : { label: 'See all', onPress: () => go('/progress'), testID: 'home-progress-details' }}
         />
         {summaryQ.isLoading ? (
           <Skeleton height={190} rounded={20} />

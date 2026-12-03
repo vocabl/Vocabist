@@ -86,6 +86,7 @@ function RootNav() {
       <Stack.Screen name="word/[id]" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="exam/[slug]" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="exams" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="progress" options={{ animation: 'slide_from_right' }} />
     </Stack>
   );
 }

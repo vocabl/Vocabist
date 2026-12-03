@@ -1,589 +1,318 @@
-import React from 'react';
-import { View, ScrollView, Pressable, RefreshControl, StyleSheet } from 'react-native';
-import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuery } from '@tanstack/react-query';
-import { makeStyles, useTheme, colors, spacing, radius } from '@/src/theme';
+import React, { useEffect, useState } from 'react';
+import { View, Pressable, TextInput, Linking, Platform } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
-import { Card } from '@/src/components/Card';
-import { Icon } from '@/src/components/Icon';
+import { Avatar } from '@/src/components/Avatar';
 import { Button } from '@/src/components/Button';
+import { Chip } from '@/src/components/Chip';
+import { Icon } from '@/src/components/Icon';
+import { InlineNotice } from '@/src/components/InlineNotice';
+import { ListRow } from '@/src/components/ListRow';
+import { ProgressBar } from '@/src/components/ProgressBar';
+import { Screen, ScreenHeader } from '@/src/components/Screen';
+import { SectionHeader } from '@/src/components/SectionHeader';
 import { Skeleton } from '@/src/components/Skeleton';
+import { useToast } from '@/src/components/Toast';
+import { LANGUAGES } from '@/src/components/TranslatePanel';
 import { useAuth } from '@/src/auth/AuthContext';
 import { useEntitlement } from '@/src/hooks/useEntitlement';
 import { useIsAdmin } from '@/src/api/admin';
-import { api } from '@/src/api/client';
+import { api, ApiError } from '@/src/api/client';
+import { storage } from '@/src/utils/storage';
+import { getPreferredAccent, setPreferredAccent, type Accent } from '@/src/utils/audio';
 
-type Achievement = {
-  key: string; title: string; desc: string; goal: number;
-  value: number; unlocked: boolean; progress: number;
+type ProfileData = {
+  user: { user_id: string; email?: string; name?: string; picture?: string | null; created_at?: string };
+  profile: { daily_minutes?: number; level?: string | null; reason?: string | null; exam_slug?: string | null };
 };
-type WeakArea = {
-  topic: string; name: string; avg_mastery: number;
-  mastered_count: number; total_count: number; mastery_percent: number;
-};
-type RecentlyMastered = {
-  word_id: string; headword: string; cefr?: string;
-  mastery_score: number; mastered_at: string;
-};
-type MasteryDist = { SEEN: number; LEARNING: number; RECALLING: number; MASTERED: number };
-type Progress = {
-  words_learned: number; words_mastered: number; in_progress: number;
-  accuracy: number; streak: number; longest_streak: number;
-  xp: number; level: number; xp_into_level: number; xp_per_level: number;
-  study_minutes: number; total_sessions: number;
-  mastery_distribution: MasteryDist;
-  recently_mastered: RecentlyMastered[];
-  weak_areas: WeakArea[];
-  cefr_level?: string;
-  achievements: Achievement[];
-};
-type SlippingData = { count: number; words: any[] };
+type Summary = { goal: { target: number; done: number } };
 
-// ─── Mastery bar colors ──────────────────────────────
-const STATUS_COLORS: Record<string, string> = {
-  MASTERED: '#3E7B51',
-  RECALLING: '#4A7C59',
-  LEARNING: '#D19036',
-  SEEN: '#B8B8B3',
-};
-const STATUS_LABELS: Record<string, string> = {
-  MASTERED: 'Mastered',
-  RECALLING: 'Recalling',
-  LEARNING: 'Learning',
-  SEEN: 'Seen',
-};
+const MINUTES = [5, 10, 15, 20, 30];
+const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+const REASONS = ['School', 'Competitive exams', 'IELTS', 'TOEFL', 'SAT', 'GRE', 'Study abroad', 'Career', 'Everyday English', 'Academic English'];
+const LANG_KEY = 'vocabist.translationLanguage';
+// Published links (set at build time). Rows are hidden until they exist.
+const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL || '';
+const TERMS_URL = process.env.EXPO_PUBLIC_TERMS_URL || '';
+const SUPPORT_EMAIL = process.env.EXPO_PUBLIC_SUPPORT_EMAIL || '';
 
-export default function ProfileProgress() {
+/** Words per day for a time budget: the same rule the daily plan uses. */
+const wordsFor = (minutes: number) => Math.max(5, Math.round(minutes * 1.2));
+
+function errMsg(e: unknown) {
+  if (e instanceof ApiError) return e.network ? "You're offline. Try again when connected." : e.message;
+  return 'Something went wrong. Please try again.';
+}
+
+export default function Profile() {
   const styles = useStyles();
-  const { colors: c } = useTheme();
-  const insets = useSafeAreaInsets();
-  const { user, signOut } = useAuth();
+  const { colors } = useTheme();
   const router = useRouter();
-
-  const pQ = useQuery({ queryKey: ['progress'], queryFn: () => api<Progress>('/progress') });
-  const slipQ = useQuery({ queryKey: ['slipping'], queryFn: () => api<SlippingData>('/review/slipping') });
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { user, signOut, refresh } = useAuth();
   const ent = useEntitlement();
   const { isAdmin } = useIsAdmin();
-  const p = pQ.data;
-  const slip = slipQ.data;
+  const tz = new Date().getTimezoneOffset();
 
-  const onRefresh = () => { pQ.refetch(); slipQ.refetch(); };
+  const profQ = useQuery({ queryKey: ['profile'], queryFn: () => api<ProfileData>('/profile') });
+  const sumQ = useQuery({ queryKey: ['home-summary', tz], queryFn: () => api<Summary>(`/home/summary?tz_offset=${tz}`) });
+  const prof = profQ.data?.profile;
 
-  const xpPercent = p ? Math.min(100, Math.round((p.xp_into_level / p.xp_per_level) * 100)) : 0;
+  // ---- device preferences ----
+  const [lang, setLang] = useState<string | null>(null);
+  const [accent, setAccent] = useState<Accent>('us');
+  useEffect(() => {
+    storage.getItem(LANG_KEY).then(setLang).catch(() => {});
+    getPreferredAccent().then(setAccent);
+  }, []);
 
-  // Mastery distribution bar
-  const dist = p?.mastery_distribution;
-  const totalDist = dist ? dist.SEEN + dist.LEARNING + dist.RECALLING + dist.MASTERED : 0;
+  // ---- account preferences (server) ----
+  const [saving, setSaving] = useState<string | null>(null);
+  const save = async (field: string, body: Record<string, unknown>, ok: string) => {
+    setSaving(field);
+    try {
+      await api('/profile', { method: 'PATCH', body });
+      await qc.invalidateQueries({ queryKey: ['profile'] });
+      for (const k of ['home-summary', 'mission', 'practice-overview', 'discover-overview', 'progress-overview']) qc.invalidateQueries({ queryKey: [k] });
+      toast.show(ok, 'success');
+    } catch (e) {
+      toast.show(errMsg(e), 'error');
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const saveName = async () => {
+    if (!nameDraft.trim()) return;
+    await save('name', { name: nameDraft.trim() }, 'Name updated');
+    await refresh();
+    setEditingName(false);
+  };
+
+  // ---- password ----
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pwCur, setPwCur] = useState('');
+  const [pwNew, setPwNew] = useState('');
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwErr, setPwErr] = useState<string | null>(null);
+  const changePassword = async () => {
+    if (pwNew.length < 6) { setPwErr('Use at least 6 characters.'); return; }
+    setPwBusy(true);
+    setPwErr(null);
+    try {
+      await api('/auth/password', { method: 'POST', body: { current_password: pwCur, new_password: pwNew } });
+      toast.show('Password changed', 'success');
+      setPwOpen(false); setPwCur(''); setPwNew('');
+    } catch (e) {
+      setPwErr(errMsg(e));
+    } finally {
+      setPwBusy(false);
+    }
+  };
+
+  const minutes = prof?.daily_minutes ?? 10;
+  const goal = sumQ.data?.goal;
+  const newCap = ent.limits?.daily_new_words;
+  const name = profQ.data?.user.name || user?.name || '';
+  const joined = profQ.data?.user.created_at ? new Date(profQ.data.user.created_at) : null;
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40 }]}
-      showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={pQ.isFetching && !pQ.isLoading} onRefresh={onRefresh} tintColor={c.brand} />}
-    >
-      {/* ─── HEADER ─── */}
-      <View style={styles.header} testID="progress-header">
-        <View style={styles.avatar}>
-          <AppText weight="semibold" size={24} color={c.onBrand}>
-            {(user?.name || 'U').slice(0, 1).toUpperCase()}
-          </AppText>
-        </View>
+    <Screen testID="profile-screen" refreshing={profQ.isRefetching} onRefresh={() => { profQ.refetch(); sumQ.refetch(); ent.refresh(); }}>
+      <ScreenHeader title="Profile" />
+
+      {/* A. Identity */}
+      <View style={styles.identity} testID="profile-identity">
+        <Avatar name={name} picture={user?.picture} size={64} />
         <View style={{ flex: 1 }}>
-          <AppText weight="semibold" size={22} testID="progress-user-name">{user?.name}</AppText>
-          <AppText size={13} color={c.muted} style={{ marginTop: 2 }}>
-            {p ? (p.words_mastered > 0
-              ? `${p.words_mastered} word${p.words_mastered === 1 ? '' : 's'} mastered`
-              : 'Start learning to track your progress') : ''}
-          </AppText>
-        </View>
-      </View>
-
-      {/* ─── LEVEL + XP ─── */}
-      {pQ.isLoading ? (
-        <Skeleton width="100%" height={72} rounded={16} />
-      ) : (
-        <View style={styles.levelCard} testID="level-progress-card">
-          <View style={styles.levelRow}>
-            <View style={styles.levelBadge}>
-              <AppText weight="semibold" size={16} color={c.onBrand}>{p?.level ?? 1}</AppText>
-            </View>
-            <View style={{ flex: 1 }}>
-              <AppText weight="medium" size={15}>Level {p?.level ?? 1}</AppText>
-              <AppText size={12} color={c.muted}>{p?.xp ?? 0} XP total</AppText>
-            </View>
-            <AppText size={12} color={c.muted}>{p?.xp_into_level ?? 0} / {p?.xp_per_level ?? 500}</AppText>
-          </View>
-          <View style={styles.xpTrack}>
-            <View style={[styles.xpFill, { width: `${xpPercent}%` }]} />
-          </View>
-        </View>
-      )}
-
-      {/* ─── CORE STATS 2×2 ─── */}
-      {pQ.isLoading ? (
-        <View style={styles.statsGrid}>
-          {[0, 1, 2, 3].map((i) => <Skeleton key={i} width="47%" height={86} rounded={14} />)}
-        </View>
-      ) : (
-        <View style={styles.statsGrid}>
-          <StatTile testID="stat-mastered" icon="check-decagram" iconColor={c.success}
-            value={p?.words_mastered ?? 0} label="Mastered" />
-          <StatTile testID="stat-in-progress" icon="book-open-variant" iconColor={c.brand}
-            value={p?.in_progress ?? 0} label="In progress" />
-          <StatTile testID="stat-streak" icon="fire" iconColor={c.warning}
-            value={p?.streak ?? 0} label="Day streak"
-            sub={p && p.longest_streak > (p.streak ?? 0) ? `Best: ${p.longest_streak}` : undefined} />
-          <StatTile testID="stat-accuracy" icon="target" iconColor={c.info}
-            value={`${p?.accuracy ?? 0}%`} label="Practice accuracy" />
-        </View>
-      )}
-
-      {/* ─── MASTERY DISTRIBUTION ─── */}
-      {!pQ.isLoading && totalDist > 0 && (
-        <View style={styles.section} testID="mastery-distribution">
-          <AppText weight="medium" size={16} style={styles.sectionTitle}>Mastery breakdown</AppText>
-          <View style={styles.distBar}>
-            {(['MASTERED', 'RECALLING', 'LEARNING', 'SEEN'] as const).map((s) => {
-              const count = dist![s];
-              if (!count) return null;
-              const pct = Math.max(2, (count / totalDist) * 100);
-              return (
-                <View key={s} style={[styles.distSegment, { width: `${pct}%`, backgroundColor: STATUS_COLORS[s] }]} />
-              );
-            })}
-          </View>
-          <View style={styles.distLegend}>
-            {(['MASTERED', 'RECALLING', 'LEARNING', 'SEEN'] as const).map((s) => (
-              <View key={s} style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: STATUS_COLORS[s] }]} />
-                <AppText size={12} color={c.muted}>{STATUS_LABELS[s]}</AppText>
-                <AppText size={12} weight="medium" style={{ marginLeft: 2 }}>{dist![s]}</AppText>
+          {editingName ? (
+            <View style={{ gap: 8 }}>
+              <TextInput value={nameDraft} onChangeText={setNameDraft} autoFocus maxLength={60} style={styles.input}
+                accessibilityLabel="Your name" returnKeyType="done" onSubmitEditing={saveName} testID="name-input" />
+              <View style={styles.rowGap}>
+                <Button label="Save" size="md" onPress={saveName} loading={saving === 'name'} disabled={!nameDraft.trim()} testID="name-save" />
+                <Button label="Cancel" size="md" variant="ghost" onPress={() => setEditingName(false)} />
               </View>
-            ))}
-          </View>
-        </View>
-      )}
-
-      {/* ─── REVIEW HEALTH ─── */}
-      <View style={styles.section} testID="review-health">
-        <AppText weight="medium" size={16} style={styles.sectionTitle}>Review health</AppText>
-        {slipQ.isLoading ? (
-          <Skeleton width="100%" height={64} rounded={14} />
-        ) : slip && slip.count > 0 ? (
-          <Pressable
-            testID="review-health-cta"
-            style={styles.reviewCard}
-            onPress={() => router.push('/review')}
-            accessibilityRole="button"
-            accessibilityLabel={`${slip.count} words need review`}
-          >
-            <View style={styles.reviewIcon}>
-              <Icon name="clock-alert-outline" size={20} color={c.warning} />
             </View>
-            <View style={{ flex: 1 }}>
-              <AppText weight="medium" size={14}>{slip.count} word{slip.count === 1 ? '' : 's'} slipping</AppText>
-              <AppText size={12} color={c.muted}>Review now to strengthen retention</AppText>
-            </View>
-            <Icon name="chevron-right" size={20} color={c.muted} />
-          </Pressable>
-        ) : (
-          <View style={styles.reviewOk}>
-            <Icon name="check-circle-outline" size={20} color={c.success} />
-            <AppText size={14} color={c.onSurfaceTertiary} style={{ flex: 1 }}>
-              You&apos;re all caught up — no words need review right now.
-            </AppText>
-          </View>
-        )}
-      </View>
-
-      {/* ─── WHAT TO DO NEXT ─── */}
-      <View style={styles.section} testID="next-actions">
-        <AppText weight="medium" size={16} style={styles.sectionTitle}>What to do next</AppText>
-        <View style={styles.actionsRow}>
-          {slip && slip.count > 0 && (
-            <ActionChip testID="action-review" icon="refresh" label="Review"
-              sub={`${slip.count} slipping`} onPress={() => router.push('/review')} />
-          )}
-          <ActionChip testID="action-mission" icon="lightning-bolt" label="Daily mission"
-            sub="Continue learning" onPress={() => router.push('/mission')} />
-          <ActionChip testID="action-discover" icon="compass-outline" label="Discover"
-            sub="Explore words" onPress={() => router.push('/(tabs)/discover')} />
-        </View>
-      </View>
-
-      {/* ─── RECENTLY MASTERED ─── */}
-      <View style={styles.section} testID="recently-mastered">
-        <AppText weight="medium" size={16} style={styles.sectionTitle}>Recently mastered</AppText>
-        {pQ.isLoading ? (
-          <Skeleton width="100%" height={56} rounded={14} />
-        ) : p?.recently_mastered && p.recently_mastered.length > 0 ? (
-          <View style={{ gap: 8 }}>
-            {p.recently_mastered.map((w) => (
-              <Pressable
-                key={w.word_id}
-                testID={`mastered-word-${w.word_id}`}
-                style={styles.masteredRow}
-                onPress={() => router.push(`/word/${w.word_id}` as any)}
-                accessibilityRole="button"
-                accessibilityLabel={`View ${w.headword}`}
-              >
-                <View style={styles.masteredBadge}>
-                  <Icon name="check-decagram" size={16} color={c.success} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppText weight="medium" size={15}>{w.headword}</AppText>
-                  {w.cefr ? <AppText size={11} color={c.muted}>{w.cefr}</AppText> : null}
-                </View>
-                <AppText size={12} color={c.success}>{w.mastery_score}%</AppText>
-                <Icon name="chevron-right" size={16} color={c.border} />
+          ) : (
+            <>
+              <AppText variant="heading" testID="profile-name">{name || 'Add your name'}</AppText>
+              {user?.email ? <AppText variant="caption" color={colors.muted}>{user.email}</AppText> : null}
+              {joined && !isNaN(joined.getTime()) ? (
+                <AppText variant="caption" color={colors.muted}>Learning since {joined.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</AppText>
+              ) : null}
+              <Pressable onPress={() => { setNameDraft(name); setEditingName(true); }} accessibilityRole="button" hitSlop={8} style={styles.textBtn} testID="name-edit">
+                <AppText variant="label" color={colors.brand}>Edit name</AppText>
               </Pressable>
-            ))}
-          </View>
+            </>
+          )}
+        </View>
+      </View>
+
+      {/* Progress entry */}
+      <ListRow testID="profile-progress" icon="chart-line" title="Your progress"
+        subtitle="Words learned, recall, levels and topics" onPress={() => router.push('/progress' as Href)} style={{ marginTop: 20 }} />
+
+      {/* C. Daily goal */}
+      <View style={styles.section}>
+        <SectionHeader title="Daily goal" />
+        {profQ.isLoading ? <Skeleton height={120} rounded={16} /> : profQ.isError ? (
+          <InlineNotice message="Couldn't load your settings." action={{ label: 'Retry', onPress: () => profQ.refetch() }} />
         ) : (
-          <View style={styles.emptyMastered}>
-            <Icon name="trophy-outline" size={24} color={c.borderStrong} />
-            <AppText size={13} color={c.muted} style={{ textAlign: 'center', marginTop: 8 }}>
-              Your mastered words will appear here as you progress.
+          <View testID="profile-goal">
+            {goal ? (
+              <>
+                <AppText variant="bodyStrong">{goal.done} of {goal.target} words today</AppText>
+                <ProgressBar value={goal.target ? goal.done / goal.target : 0} style={{ marginTop: 8 }} accessibilityLabel={`${goal.done} of ${goal.target} words practised today`} />
+              </>
+            ) : null}
+            <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>Time each day</AppText>
+            <View style={styles.wrap}>
+              {MINUTES.map((m) => (
+                <Chip key={m} label={`${m} min`} selected={minutes === m} accessibilityLabel={`${m} minutes, about ${wordsFor(m)} words`}
+                  onPress={() => m !== minutes && save('minutes', { daily_minutes: m }, 'Daily goal updated')} testID={`goal-${m}`} />
+              ))}
+            </View>
+            <AppText variant="caption" color={colors.muted} style={{ marginTop: 10 }}>
+              {minutes} minutes plans about {wordsFor(minutes)} words a day: reviews that are due come first, then new words.
+              {newCap && newCap < 1000 ? ` Your plan includes up to ${newCap} new words a day.` : ''}
             </AppText>
           </View>
         )}
       </View>
 
-      {/* ─── FOCUS AREAS ─── */}
-      {p?.weak_areas && p.weak_areas.length > 0 && (
-        <View style={styles.section} testID="focus-areas">
-          <AppText weight="medium" size={16} style={styles.sectionTitle}>Focus areas</AppText>
-          <AppText size={12} color={c.muted} style={{ marginBottom: 10 }}>Topics needing the most work</AppText>
-          {p.weak_areas.map((wa) => (
-            <View key={wa.topic} style={styles.focusRow} testID={`focus-${wa.topic}`}>
-              <View style={{ flex: 1 }}>
-                <AppText weight="medium" size={14}>{wa.name}</AppText>
-                <AppText size={11} color={c.muted}>
-                  {wa.mastered_count}/{wa.total_count} mastered · {wa.avg_mastery}% avg
-                </AppText>
-              </View>
-              <View style={styles.focusTrack}>
-                <View style={[styles.focusFill, { width: `${Math.min(100, wa.mastery_percent)}%` }]} />
-              </View>
-            </View>
+      {/* B. Learning preferences */}
+      <View style={styles.section}>
+        <SectionHeader title="Learning preferences" />
+        <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub0}>Your level</AppText>
+        <View style={styles.wrap} testID="pref-level">
+          {LEVELS.map((l) => (
+            <Chip key={l} label={l} selected={prof?.level === l} onPress={() => l !== prof?.level && save('level', { level: l }, 'Level updated')} testID={`level-${l}`} />
           ))}
         </View>
-      )}
+        <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }}>Used to choose new words for you.</AppText>
 
-      {/* ─── PRACTICE ACTIVITY ─── */}
-      {!pQ.isLoading && (p?.total_sessions ?? 0) > 0 && (
-        <View style={styles.section} testID="practice-activity">
-          <AppText weight="medium" size={16} style={styles.sectionTitle}>Practice activity</AppText>
-          <View style={styles.activityGrid}>
-            <View style={styles.activityItem}>
-              <AppText weight="semibold" size={20}>{p?.total_sessions ?? 0}</AppText>
-              <AppText size={11} color={c.muted}>Sessions</AppText>
-            </View>
-            <View style={styles.activityDivider} />
-            <View style={styles.activityItem}>
-              <AppText weight="semibold" size={20}>{p?.study_minutes ?? 0}</AppText>
-              <AppText size={11} color={c.muted}>Minutes</AppText>
-            </View>
-            <View style={styles.activityDivider} />
-            <View style={styles.activityItem}>
-              <AppText weight="semibold" size={20}>{p?.words_learned ?? 0}</AppText>
-              <AppText size={11} color={c.muted}>Learned</AppText>
-            </View>
-          </View>
-        </View>
-      )}
-
-      {/* ─── ACHIEVEMENTS ─── */}
-      <View style={styles.section} testID="achievements">
-        <AppText weight="medium" size={16} style={styles.sectionTitle}>Achievements</AppText>
-        <View style={{ gap: 8 }}>
-          {(p?.achievements ?? []).map((a) => (
-            <View key={a.key} style={styles.achRow} testID={`achievement-${a.key}`}>
-              <View style={[styles.achIcon, { backgroundColor: a.unlocked ? '#E7F0E9' : c.surfaceTertiary }]}>
-                <Icon name={a.unlocked ? 'trophy' : 'trophy-outline'} size={18}
-                  color={a.unlocked ? c.brand : c.muted} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppText weight="medium" size={14} color={a.unlocked ? c.onSurface : c.onSurfaceTertiary}>
-                  {a.title}
-                </AppText>
-                <AppText size={11} color={c.muted}>{a.desc}</AppText>
-                {!a.unlocked && (
-                  <View style={styles.achTrack}>
-                    <View style={[styles.achFill, { width: `${a.progress}%` }]} />
-                  </View>
-                )}
-              </View>
-              {a.unlocked && <Icon name="check-circle" size={18} color={c.success} />}
-            </View>
+        <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>Why you're learning</AppText>
+        <View style={styles.wrap} testID="pref-reason">
+          {REASONS.map((r) => (
+            <Chip key={r} label={r} selected={prof?.reason === r} onPress={() => r !== prof?.reason && save('reason', { reason: r }, 'Saved')} testID={`reason-${r}`} />
           ))}
         </View>
+        <ListRow icon="school-outline" tone="neutral" title="Exam goal" subtitle={prof?.exam_slug ? prof.exam_slug.toUpperCase() : 'Not set'}
+          onPress={() => router.push('/exams' as Href)} style={{ marginTop: 14 }} testID="pref-exam" />
+
+        <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>Translation language</AppText>
+        <View style={styles.wrap} testID="pref-language">
+          {LANGUAGES.map((l) => (
+            <Chip key={l.code} label={l.label} selected={lang === l.code}
+              onPress={() => { setLang(l.code); storage.setItem(LANG_KEY, l.code).catch(() => {}); }} testID={`lang-${l.code}`} />
+          ))}
+        </View>
+        <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>Pronunciation</AppText>
+        <View style={styles.wrap} testID="pref-accent">
+          <Chip label="American (US)" selected={accent === 'us'} onPress={() => { setAccent('us'); setPreferredAccent('us'); }} testID="accent-us" />
+          <Chip label="British (UK)" selected={accent === 'uk'} onPress={() => { setAccent('uk'); setPreferredAccent('uk'); }} testID="accent-uk" />
+        </View>
+        <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }}>
+          Language and pronunciation are saved on this device. Recordings use your accent when one exists for the word.
+        </AppText>
       </View>
 
-      {/* ─── ADMIN ─── */}
-      {isAdmin && (
-        <View style={styles.section} testID="admin-section">
-          <AppText weight="medium" size={16} style={styles.sectionTitle}>Internal</AppText>
-          <Card onPress={() => router.push('/admin' as any)} style={styles.adminCard} testID="admin-entry">
-            <View style={styles.adminIcon}>
-              <Icon name="shield-crown-outline" size={20} color={c.brand} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <AppText weight="medium" size={15}>Admin Control Center</AppText>
-              <AppText size={12} color={c.muted}>AI platform, generation & review</AppText>
-            </View>
-            <Icon name="chevron-right" size={20} color={c.muted} />
-          </Card>
-        </View>
-      )}
-
-      {/* ─── ACCOUNT ─── */}
-      <View style={styles.section} testID="account-section">
-        <AppText weight="medium" size={16} style={styles.sectionTitle}>Account</AppText>
-
-        {/* Plan status */}
-        <View style={styles.planStatus} testID="plan-status">
-          <View style={styles.planStatusIcon}>
-            <Icon name={ent.isPro ? 'crown' : 'crown-outline'} size={18}
-              color={ent.isPro ? c.warning : c.muted} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppText weight="medium" size={14}>
-              {ent.isPro ? 'Vocabist Pro' : 'Vocabist Free'}
+      {/* F. Plan */}
+      <View style={styles.section}>
+        <SectionHeader title="Plan" />
+        <View style={styles.plain} testID="profile-plan">
+          <AppText variant="bodyStrong">{ent.isPro ? 'Vocabist Pro' : 'Vocabist Free'}</AppText>
+          {ent.limits ? (
+            <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>
+              {ent.limits.unlimited ? 'No daily limits.' : `Up to ${ent.limits.daily_new_words} new words and ${ent.limits.ai_coach_per_day} explanations a day.`}
+              {ent.limits.locked_exams.length ? ` Not included: ${ent.limits.locked_exams.map((x) => x.toUpperCase()).join(', ')} word lists.` : ''}
             </AppText>
-            <AppText size={12} color={c.muted}>
-              {ent.isPro
-                ? `${ent.data?.subscription_plan ?? 'Pro'} plan${ent.data?.source === 'mock' ? ' · Preview' : ''}`
-                : 'Core learning features included'}
-            </AppText>
-          </View>
+          ) : null}
+          {ent.isPro && ent.data?.source === 'mock' ? <AppText variant="caption" color={colors.muted}>Preview subscription (no payment taken).</AppText> : null}
+          <Pressable onPress={() => router.push('/paywall')} accessibilityRole="button" style={styles.textBtn} testID="plan-open">
+            <AppText variant="label" color={colors.brand}>{ent.isPro ? 'Manage plan' : 'Compare plans'}</AppText>
+          </Pressable>
         </View>
-
-        {!ent.isPro && (
-          <Card style={styles.proCard} testID="upgrade-pro-card">
-            <View style={styles.proHead}>
-              <Icon name="crown-outline" size={20} color={c.warning} />
-              <AppText weight="semibold" size={16}>Upgrade to Pro</AppText>
-            </View>
-            <AppText size={13} color={c.onSurfaceTertiary} style={{ marginTop: 4, lineHeight: 18 }}>
-              Unlimited learning, all exam libraries, and advanced AI features.
-            </AppText>
-            <Button
-              label="See plans"
-              icon="crown-outline"
-              onPress={() => router.push('/paywall')}
-              style={{ marginTop: 12 }}
-              testID="upgrade-button"
-            />
-          </Card>
-        )}
-
-        {ent.isPro && (
-          <Button
-            label="Manage subscription"
-            variant="ghost"
-            icon="cog-outline"
-            onPress={() => router.push('/paywall')}
-            style={{ marginTop: 8 }}
-            testID="manage-subscription-button"
-          />
-        )}
-        <View style={styles.accountInfo}>
-          <AppText size={13} color={c.muted}>{user?.email}</AppText>
-        </View>
-        <Button label="Log out" variant="ghost" icon="logout" onPress={signOut}
-          style={{ marginTop: 8 }} testID="logout-button" />
       </View>
-    </ScrollView>
+
+      {/* E. Account & security */}
+      <View style={styles.section}>
+        <SectionHeader title="Account" />
+        <View style={styles.list}>
+          <Pressable onPress={() => setPwOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: pwOpen }} style={styles.row} testID="password-toggle">
+            <Icon name="lock-outline" size={20} color={colors.onSurfaceTertiary} />
+            <AppText variant="body" style={{ flex: 1 }}>Change password</AppText>
+            <Icon name={pwOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.muted} />
+          </Pressable>
+          {pwOpen ? (
+            <View style={styles.pwForm}>
+              <TextInput value={pwCur} onChangeText={setPwCur} secureTextEntry placeholder="Current password" placeholderTextColor={colors.muted}
+                style={styles.input} autoCapitalize="none" accessibilityLabel="Current password" testID="pw-current" />
+              <TextInput value={pwNew} onChangeText={setPwNew} secureTextEntry placeholder="New password (6+ characters)" placeholderTextColor={colors.muted}
+                style={styles.input} autoCapitalize="none" accessibilityLabel="New password" testID="pw-new" />
+              {pwErr ? <AppText variant="caption" color={colors.onErrorSoft} accessibilityLiveRegion="polite">{pwErr}</AppText> : null}
+              <Button label="Change password" size="md" onPress={changePassword} loading={pwBusy} disabled={!pwCur || !pwNew} testID="pw-save" />
+            </View>
+          ) : null}
+          {PRIVACY_URL ? <LinkRow icon="shield-account-outline" label="Privacy policy" onPress={() => Linking.openURL(PRIVACY_URL)} /> : null}
+          {TERMS_URL ? <LinkRow icon="file-document-outline" label="Terms of service" onPress={() => Linking.openURL(TERMS_URL)} /> : null}
+          {SUPPORT_EMAIL ? <LinkRow icon="email-outline" label="Contact support" onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} /> : null}
+          {SUPPORT_EMAIL ? (
+            <LinkRow icon="account-remove-outline" label="Request account deletion"
+              onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Delete my Vocabist account')}&body=${encodeURIComponent(`Please delete the account for ${user?.email ?? ''}.`)}`)} />
+          ) : null}
+        </View>
+        {!SUPPORT_EMAIL ? (
+          <AppText variant="caption" color={colors.muted} style={{ marginTop: 10 }} testID="deletion-note">
+            Deleting your account isn't available in the app yet{PRIVACY_URL ? '' : ', and the privacy policy is not published yet'}.
+          </AppText>
+        ) : null}
+        <Button label="Sign out" variant="ghost" icon="logout" onPress={signOut} style={{ marginTop: 16 }} testID="logout-button" />
+      </View>
+
+      {isAdmin ? (
+        <ListRow icon="shield-crown-outline" tone="neutral" title="Admin" subtitle="Content and AI settings"
+          onPress={() => router.push('/admin' as Href)} style={{ marginTop: 20 }} testID="admin-entry" />
+      ) : null}
+      <AppText variant="caption" color={colors.muted} style={{ marginTop: 20, textAlign: 'center' }}>
+        Vocabist · {Platform.OS === 'web' ? 'web' : Platform.OS}
+      </AppText>
+    </Screen>
   );
 }
 
-// ─── Sub-components ────────────────────────────────────
-
-function StatTile({ icon, iconColor, value, label, sub, testID }: {
-  icon: string; iconColor: string; value: number | string; label: string; sub?: string; testID: string;
-}) {
-  const { colors: c } = useTheme();
+function LinkRow({ icon, label, onPress }: { icon: React.ComponentProps<typeof Icon>['name']; label: string; onPress: () => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
-    <View style={statStyles.tile} testID={testID}>
-      <Icon name={icon as any} size={20} color={iconColor} />
-      <AppText weight="semibold" size={22} style={{ marginTop: 6 }}>{value}</AppText>
-      <AppText size={11} color={c.muted}>{label}</AppText>
-      {sub ? <AppText size={10} color={c.onSurfaceTertiary} style={{ marginTop: 1 }}>{sub}</AppText> : null}
-    </View>
-  );
-}
-
-function ActionChip({ icon, label, sub, onPress, testID }: {
-  icon: string; label: string; sub: string; onPress: () => void; testID: string;
-}) {
-  const { colors: c } = useTheme();
-  return (
-    <Pressable testID={testID} style={actionStyles.chip} onPress={onPress}
-      accessibilityRole="button" accessibilityLabel={label}>
-      <View style={actionStyles.chipIcon}>
-        <Icon name={icon as any} size={18} color={c.brand} />
-      </View>
-      <AppText weight="medium" size={13}>{label}</AppText>
-      <AppText size={11} color={c.muted}>{sub}</AppText>
+    <Pressable onPress={onPress} accessibilityRole="link" style={({ pressed }) => [styles.row, styles.divider, pressed && { backgroundColor: colors.surfaceTertiary }]}>
+      <Icon name={icon} size={20} color={colors.onSurfaceTertiary} />
+      <AppText variant="body" style={{ flex: 1 }}>{label}</AppText>
+      <Icon name="open-in-new" size={18} color={colors.muted} />
     </Pressable>
   );
 }
 
-// ─── Styles ────────────────────────────────────────────
-
-const statStyles = StyleSheet.create({
-  tile: {
-    width: '47%',
-    flexGrow: 1,
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-  },
-});
-
-const actionStyles = StyleSheet.create({
-  chip: {
-    flex: 1,
-    minWidth: 100,
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    gap: 4,
-  },
-  chipIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.sm,
-    backgroundColor: colors.brandTertiary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-});
-
 const useStyles = makeStyles((t) => ({
-  scroll: { flex: 1, backgroundColor: t.colors.surface },
-  content: { paddingHorizontal: t.spacing.lg, gap: t.spacing.lg },
-
-  // Header
-  header: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, marginTop: 4 },
-  avatar: {
-    width: 56, height: 56, borderRadius: 28, backgroundColor: t.colors.brand,
-    alignItems: 'center', justifyContent: 'center',
-  },
-
-  // Level
-  levelCard: {
-    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.md,
-    borderWidth: 1, borderColor: t.colors.border, padding: t.spacing.lg, gap: 10,
-  },
-  levelRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
-  levelBadge: {
-    width: 38, height: 38, borderRadius: t.radius.sm, backgroundColor: t.colors.brand,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  xpTrack: { height: 6, borderRadius: 3, backgroundColor: t.colors.surfaceTertiary, overflow: 'hidden' },
-  xpFill: { height: '100%', backgroundColor: t.colors.brand, borderRadius: 3 },
-
-  // Stats grid
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.md },
-
-  // Sections
-  section: {},
-  sectionTitle: { marginBottom: t.spacing.sm },
-
-  // Distribution bar
-  distBar: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', gap: 2 },
-  distSegment: { borderRadius: 5 },
-  distLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.md, marginTop: t.spacing.sm },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  legendDot: { width: 8, height: 8, borderRadius: 4 },
-
-  // Review health
-  reviewCard: {
-    flexDirection: 'row', alignItems: 'center', gap: t.spacing.md,
-    backgroundColor: '#FFF8EE', borderRadius: t.radius.md,
-    borderWidth: 1, borderColor: '#F0D8A8', padding: t.spacing.lg,
-  },
-  reviewIcon: {
-    width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFF0D4',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  reviewOk: {
-    flexDirection: 'row', alignItems: 'center', gap: t.spacing.md,
-    backgroundColor: '#F0F8F2', borderRadius: t.radius.md,
-    borderWidth: 1, borderColor: '#D4E8D9', padding: t.spacing.lg,
-  },
-
-  // Actions
-  actionsRow: { flexDirection: 'row', gap: t.spacing.sm },
-
-  // Recently mastered
-  masteredRow: {
-    flexDirection: 'row', alignItems: 'center', gap: t.spacing.md,
-    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.md,
-    borderWidth: 1, borderColor: t.colors.border, paddingVertical: 10, paddingHorizontal: t.spacing.md,
-  },
-  masteredBadge: {
-    width: 32, height: 32, borderRadius: 16, backgroundColor: '#E7F0E9',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  emptyMastered: {
-    alignItems: 'center', paddingVertical: t.spacing.xxl,
-    backgroundColor: t.colors.surfaceTertiary, borderRadius: t.radius.md,
-  },
-
-  // Focus areas
-  focusRow: {
-    flexDirection: 'row', alignItems: 'center', gap: t.spacing.md,
-    paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.colors.divider,
-  },
-  focusTrack: {
-    width: 60, height: 6, borderRadius: 3, backgroundColor: t.colors.surfaceTertiary, overflow: 'hidden',
-  },
-  focusFill: { height: '100%', backgroundColor: t.colors.brand, borderRadius: 3 },
-
-  // Activity
-  activityGrid: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.md,
-    borderWidth: 1, borderColor: t.colors.border, padding: t.spacing.lg,
-  },
-  activityItem: { flex: 1, alignItems: 'center' },
-  activityDivider: { width: 1, height: 32, backgroundColor: t.colors.divider },
-
-  // Achievements
-  achRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
-  achIcon: {
-    width: 40, height: 40, borderRadius: t.radius.sm,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  achTrack: { height: 4, borderRadius: 2, backgroundColor: t.colors.surfaceTertiary, marginTop: 6, overflow: 'hidden' },
-  achFill: { height: '100%', backgroundColor: t.colors.brand, borderRadius: 2 },
-
-  // Account
-  planStatus: {
-    flexDirection: 'row', alignItems: 'center', gap: t.spacing.md,
-    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.md,
-    borderWidth: 1, borderColor: t.colors.border, padding: t.spacing.lg, marginBottom: t.spacing.sm,
-  },
-  planStatusIcon: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: '#FBF3E2',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  proCard: { borderColor: t.colors.brandSecondary },
-  proHead: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm },
-  accountInfo: { marginTop: t.spacing.md },
-  adminCard: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, padding: t.spacing.lg },
-  adminIcon: {
-    width: 40, height: 40, borderRadius: t.radius.sm, backgroundColor: '#E7F0E9',
-    alignItems: 'center', justifyContent: 'center',
+  identity: { flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.lg },
+  section: { marginTop: t.layout.sectionGap },
+  sub0: { marginBottom: 10 },
+  sub: { marginTop: 18, marginBottom: 10 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm },
+  rowGap: { flexDirection: 'row', gap: t.spacing.sm },
+  textBtn: { minHeight: t.layout.minTouch, justifyContent: 'center', alignSelf: 'flex-start' },
+  plain: { backgroundColor: t.colors.surfaceSecondary, borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, padding: t.spacing.lg },
+  list: { backgroundColor: t.colors.surfaceSecondary, borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, minHeight: 52 },
+  divider: { borderTopWidth: 1, borderTopColor: t.colors.divider },
+  pwForm: { paddingHorizontal: t.spacing.lg, paddingBottom: t.spacing.lg, gap: 10 },
+  input: {
+    height: 48, borderWidth: 1, borderColor: t.colors.borderStrong, borderRadius: t.radius.md, paddingHorizontal: t.spacing.md,
+    fontSize: 16, fontFamily: t.fontFamily.regular, color: t.colors.onSurface, backgroundColor: t.colors.surfaceSecondary,
   },
 }));
