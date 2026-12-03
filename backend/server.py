@@ -803,6 +803,26 @@ async def progress(user: dict = Depends(get_current_user)):
     }
 
 
+@api.get("/home/summary")
+async def home_summary(
+    tz_offset: int = Query(0, ge=-840, le=840),
+    user: dict = Depends(get_current_user),
+):
+    """Today's goal, reviews due and the last 7 days for the Home screen.
+    `tz_offset` is the app's Date.getTimezoneOffset() (minutes, UTC minus local)."""
+    from home_summary import build_home_summary, window_start
+
+    prof = await get_or_create_profile(user["user_id"])
+    progresses = await repo.get_all_progress(user["user_id"])
+    now = now_utc()
+    try:
+        events = await repo.get_answer_events_since(user["user_id"], window_start(now, tz_offset))
+    except Exception as e:  # activity log unavailable: say so instead of reporting zeros
+        logging.getLogger("vocabist").warning("home summary: answer events unavailable: %s", e)
+        events = None
+    return build_home_summary(prof, progresses, events, now, tz_offset)
+
+
 def compute_achievements(learned: int, mastered: int, streak: int) -> List[dict]:
     defs = [
         {"key": "first_word", "title": "First Word", "desc": "Learn your first word", "goal": 1, "value": learned},

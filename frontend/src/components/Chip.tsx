@@ -8,16 +8,21 @@ type Props = {
   selected?: boolean;
   onPress?: () => void;
   testID?: string;
+  accessibilityLabel?: string;
 };
 
-export function Chip({ label, selected, onPress, testID }: Props) {
+export function Chip({ label, selected, onPress, testID, accessibilityLabel }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
     <Pressable
       testID={testID}
       onPress={onPress}
-      style={[styles.chip, selected ? styles.selected : styles.unselected]}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ selected: !!selected }}
+      hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+      style={({ pressed }) => [styles.chip, selected ? styles.selected : styles.unselected, pressed && !selected && styles.pressed]}
     >
       <AppText
         weight="medium"
@@ -42,4 +47,5 @@ const useStyles = makeStyles((t) => ({
   },
   selected: { backgroundColor: t.colors.surfaceInverse, borderColor: t.colors.surfaceInverse },
   unselected: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
+  pressed: { backgroundColor: t.colors.surfaceTertiary },
 }));

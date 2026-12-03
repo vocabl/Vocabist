@@ -1,281 +1,385 @@
-import React from 'react';
-import { View, ScrollView, Pressable, RefreshControl, Platform } from 'react-native';
-import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import React, { useCallback, useRef, useState } from 'react';
+import { View, ScrollView } from 'react-native';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Image } from 'expo-image';
-import { BlurView } from 'expo-blur';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
-import { Button } from '@/src/components/Button';
-import { Card } from '@/src/components/Card';
-import { Icon } from '@/src/components/Icon';
-import { ProgressRing } from '@/src/components/ProgressRing';
+import { Avatar } from '@/src/components/Avatar';
+import { Chip } from '@/src/components/Chip';
+import { EmptyState } from '@/src/components/EmptyState';
+import { InlineNotice } from '@/src/components/InlineNotice';
+import { ListRow } from '@/src/components/ListRow';
+import { Screen } from '@/src/components/Screen';
+import { SectionHeader } from '@/src/components/SectionHeader';
 import { Skeleton } from '@/src/components/Skeleton';
+import { DailyGoalCard } from '@/src/components/learning/DailyGoalCard';
+import { WeeklyActivity, type ActivityDay } from '@/src/components/learning/WeeklyActivity';
+import { CollectionTile, type Collection } from '@/src/components/learning/CollectionTile';
 import { useAuth } from '@/src/auth/AuthContext';
-import { api } from '@/src/api/client';
-
-const HERO_BG = 'https://images.unsplash.com/photo-1619252584172-a83a949b6efd?crop=entropy&cs=srgb&fm=jpg&w=900&q=80';
-// BlurView on Android/web is expensive and inconsistent — iOS only, soft wash elsewhere.
-const USE_BLUR = Platform.OS === 'ios';
+import { api, ApiError } from '@/src/api/client';
+import { tabHref } from '@/src/navigation';
+import { loadResume, resumeHref, type ResumeState } from '@/src/utils/resume';
 
 type Mission = {
   total_words: number; review_count: number; new_count: number; estimated_minutes: number;
-  streak: number; xp: number; daily_minutes: number;
+  streak: number; daily_minutes: number;
   continue_word: { id: string; headword: string; simple_definition: string; cefr?: string } | null;
 };
-type Progress = {
-  words_learned: number; words_mastered: number; accuracy: number; streak: number;
-  xp: number; level: number; xp_into_level: number; xp_per_level: number;
+
+type Summary = {
+  date: string;
+  is_new_student: boolean;
+  activity_available: boolean;
+  goal: { target: number; done: number; daily_minutes: number };
+  today: { words_practiced: number; new_words: number; reviews: number; answered: number; correct: number };
+  reviews: { due: number; overdue: number };
+  week: { days: ActivityDay[]; answered: number; correct: number; accuracy: number | null; words_learned: number; active_days: number };
+  totals: { words_learned: number; words_mastered: number; streak: number; longest_streak: number };
 };
 
-function greeting() {
-  const h = new Date().getHours();
+type Exam = { slug: string; name: string; word_count: number; active?: boolean };
+
+const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+function greeting(d = new Date()) {
+  const h = d.getHours();
   if (h < 12) return 'Good morning';
   if (h < 18) return 'Good afternoon';
   return 'Good evening';
 }
 
+function todayLabel() {
+  try {
+    return new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  } catch {
+    return '';
+  }
+}
+
+function timeAgo(ms: number) {
+  const mins = Math.round((Date.now() - ms) / 60000);
+  if (mins < 2) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const h = Math.round(mins / 60);
+  return `${h} hour${h === 1 ? '' : 's'} ago`;
+}
+
+const isNetwork = (e: unknown) => e instanceof ApiError && e.network;
+
 export default function Home() {
   const styles = useStyles();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
+  const go = (href: string) => router.push(href as Href);
 
+  const tzOffset = new Date().getTimezoneOffset();
+  const summaryQ = useQuery({
+    queryKey: ['home-summary', tzOffset],
+    queryFn: () => api<Summary>(`/home/summary?tz_offset=${tzOffset}`),
+  });
   const missionQ = useQuery({ queryKey: ['mission'], queryFn: () => api<Mission>('/mission') });
-  const progressQ = useQuery({ queryKey: ['progress'], queryFn: () => api<Progress>('/progress') });
-  const examsQ = useQuery({ queryKey: ['exams'], queryFn: () => api<any>('/exams') });
-  const slippingQ = useQuery({ queryKey: ['slipping'], queryFn: () => api<{ count: number; words: any[] }>('/review/slipping') });
+  const topicsQ = useQuery({
+    queryKey: ['topics'],
+    queryFn: () => api<{ topics: Collection[] }>('/topics'),
+    staleTime: 10 * 60_000,
+  });
+  const examsQ = useQuery({ queryKey: ['exams'], queryFn: () => api<{ exams: Exam[] }>('/exams'), staleTime: 10 * 60_000 });
 
-  const refreshing = missionQ.isRefetching || progressQ.isRefetching;
-  const onRefresh = () => { missionQ.refetch(); progressQ.refetch(); examsQ.refetch(); };
+  // Unfinished session saved on this device; re-read whenever Home is shown.
+  const [resume, setResume] = useState<ResumeState | null>(null);
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      loadResume(user?.user_id).then(setResume);
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      // Returning from a session: show the latest numbers.
+      summaryQ.refetch();
+      missionQ.refetch();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [user?.user_id]),
+  );
 
+  const refreshing = summaryQ.isRefetching || missionQ.isRefetching;
+  const onRefresh = () => {
+    summaryQ.refetch(); missionQ.refetch(); topicsQ.refetch(); examsQ.refetch();
+    loadResume(user?.user_id).then(setResume);
+  };
+
+  const s = summaryQ.data;
   const m = missionQ.data;
-  const p = progressQ.data;
-  const firstName = (user?.name || 'there').split(' ')[0];
-  const target = 500;
-  const activeExam = examsQ.data?.exams?.find((e: any) => e.active);
+  const firstName = (user?.name || '').trim().split(/\s+/)[0];
+  const topics = (topicsQ.data?.topics ?? []).filter((t) => t.word_count > 0).sort((a, b) => b.word_count - a.word_count);
+  const activeExam = examsQ.data?.exams?.find((e) => e.active);
+
+  const header = (
+    <View style={styles.header}>
+      <View style={{ flex: 1 }}>
+        <AppText variant="caption" color={colors.muted}>{todayLabel()}</AppText>
+        <AppText variant="title" accessibilityRole="header" numberOfLines={2} style={{ marginTop: 2 }} testID="home-greeting">
+          {firstName ? `${greeting()}, ${firstName}` : greeting()}
+        </AppText>
+      </View>
+      <Avatar
+        name={user?.name}
+        picture={user?.picture}
+        onPress={() => router.push(tabHref('profile'))}
+        testID="home-avatar"
+        accessibilityLabel="Open your profile"
+      />
+    </View>
+  );
+
+  // Nothing reachable at all: one clear offline state instead of a wall of errors.
+  const allFailed = summaryQ.isError && missionQ.isError && topicsQ.isError;
+  if (allFailed && !s && !m) {
+    const offline = isNetwork(summaryQ.error) || isNetwork(missionQ.error);
+    return (
+      <Screen refreshing={refreshing} onRefresh={onRefresh} testID="home-screen">
+        {header}
+        <EmptyState
+          testID="home-offline"
+          icon={offline ? 'wifi-off' : 'alert-circle-outline'}
+          title={offline ? "You're offline" : "Couldn't load your learning"}
+          description={
+            offline
+              ? "Vocabist can't reach the server. Check your connection, then try again. Your progress is safe."
+              : 'Something went wrong on our side. Please try again in a moment.'
+          }
+          action={{ label: 'Try again', onPress: onRefresh, testID: 'home-retry' }}
+        />
+      </Screen>
+    );
+  }
+
+  const isNew = !!s?.is_new_student;
+  const missionLeft = m ? m.review_count + m.new_count : 0;
+  const done = s?.goal.done ?? 0;
+
+  const primary = (() => {
+    if (m && missionLeft > 0) {
+      return {
+        label: isNew ? 'Start your first session' : done > 0 ? 'Continue learning' : "Start today's session",
+        onPress: () => go('/session?source=mission'),
+        testID: 'start-mission-button',
+      };
+    }
+    return { label: 'Practise more words', onPress: () => router.push(tabHref('practice')), testID: 'practise-more-button' };
+  })();
+  const secondary = m && missionLeft > 0
+    ? { label: "See today's words", onPress: () => go('/mission'), testID: 'see-plan-button' }
+    : { label: 'Explore new words', onPress: () => router.push(tabHref('discover')), testID: 'explore-button' };
+
+  const resumeTitle = (r: ResumeState) => {
+    switch (r.source) {
+      case 'mission': return "Today's session";
+      case 'topic': return topics.find((t) => t.slug === r.ref)?.name ?? 'Topic practice';
+      case 'exam': return `${examsQ.data?.exams.find((e) => e.slug === r.ref)?.name ?? 'Exam'} practice`;
+      case 'saved': return 'Saved words practice';
+      case 'slipping': return 'Review session';
+      default: return 'Practice set';
+    }
+  };
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: 32 }]}
-      showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
-    >
-      <AppText size={15} color={colors.muted}>{greeting()},</AppText>
-      <AppText weight="semibold" size={28} style={styles.name}>{firstName}</AppText>
+    <Screen refreshing={refreshing} onRefresh={onRefresh} testID="home-screen">
+      {header}
 
-      {/* Mission hero — big only when there's actual work */}
-      {missionQ.isLoading ? (
-        <Skeleton height={200} rounded={20} style={{ marginTop: 8 }} />
-      ) : missionQ.isError ? (
-        <Card style={{ marginTop: 8 }}>
-          <AppText size={15} color={colors.muted} style={{ marginBottom: 12 }}>Couldn't load your mission.</AppText>
-          <Button label="Tap to retry" variant="secondary" size="md" onPress={() => missionQ.refetch()} />
-        </Card>
-      ) : m && m.total_words > 0 ? (
-        <Animated.View entering={FadeInDown.duration(280)} style={styles.heroWrap} testID="today-mission-card">
-          <Image source={HERO_BG} style={styles.heroBg} contentFit="cover" transition={200} />
-          {USE_BLUR ? (
-            <BlurView intensity={28} tint="light" style={styles.heroBlur}>
-              <View style={styles.heroInner}>
-                <HeroContent m={m} onStart={() => router.push('/mission')} />
-              </View>
-            </BlurView>
-          ) : (
-            <View style={styles.heroInnerFallback}>
-              <HeroContent m={m} onStart={() => router.push('/mission')} />
-            </View>
-          )}
-        </Animated.View>
+      {/* B. Daily learning */}
+      {summaryQ.isLoading || (missionQ.isLoading && !s) ? (
+        <Skeleton height={300} rounded={20} />
+      ) : s ? (
+        <DailyGoalCard
+          testID="today-mission-card"
+          done={done}
+          target={s.goal.target}
+          newToday={s.today.new_words}
+          reviewsToday={s.today.reviews}
+          remaining={m ? { reviews: m.review_count, newWords: m.new_count, minutes: m.estimated_minutes } : null}
+          primaryAction={primary}
+          secondaryAction={secondary}
+        />
       ) : (
-        // Compact caught-up state — not a dominant hero
-        <Animated.View entering={FadeInDown.duration(240)}>
-          <Card style={styles.caughtUpCard} testID="today-mission-card">
-            <View style={styles.caughtUpIcon}>
-              <Icon name="check-all" size={22} color={colors.success} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <AppText weight="medium" size={17}>You're all caught up</AppText>
-              <AppText size={14} color={colors.muted} style={{ marginTop: 2 }}>
-                No reviews due. Discover new words to keep growing.
-              </AppText>
-            </View>
-            <Button
-              testID="discover-button"
-              label="Discover"
-              variant="secondary"
-              size="md"
-              onPress={() => router.push('/(tabs)/discover')}
+        // Summary failed but the plan is available: still let the student start.
+        <View style={{ gap: 12 }}>
+          <InlineNotice
+            testID="summary-error"
+            message={isNetwork(summaryQ.error) ? "Can't load today's progress while offline." : "Couldn't load today's progress."}
+            action={{ label: 'Retry', onPress: () => summaryQ.refetch() }}
+          />
+          {m ? (
+            <ListRow
+              testID="today-mission-card"
+              icon="play-circle-outline"
+              eyebrow="Your daily learning"
+              title={missionLeft > 0 ? `${missionLeft} words in today's plan` : "Nothing left in today's plan"}
+              subtitle={missionLeft > 0 ? `${m.review_count} to review · ${m.new_count} new` : 'Practise or explore new words'}
+              onPress={primary.onPress}
             />
-          </Card>
-        </Animated.View>
+          ) : null}
+        </View>
       )}
 
-      {/* Smart review nudge — urgency first, above stats */}
-      {slippingQ.data && slippingQ.data.count > 0 ? (
-        <Card style={styles.slipCard} onPress={() => router.push('/review')} testID="slipping-card">
-          <View style={[styles.statIcon, { backgroundColor: '#FBEAEA', marginBottom: 0 }]}>
-            <Icon name="clock-alert-outline" size={20} color={colors.error} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppText weight="medium" size={16}>Slipping from memory</AppText>
-            <AppText size={13} color={colors.muted} style={{ marginTop: 2 }}>
-              {slippingQ.data.count} word{slippingQ.data.count === 1 ? '' : 's'} to review before you forget
-            </AppText>
-          </View>
-          <Icon name="chevron-right" size={22} color={colors.muted} />
-        </Card>
-      ) : null}
-
-      {/* Stats row */}
-      <View style={styles.statsRow}>
-        <Card style={styles.statCard} testID="streak-card">
-          <View style={[styles.statIcon, { backgroundColor: '#FBEEDD' }]}>
-            <Icon name="fire" size={20} color={colors.warning} />
-          </View>
-          <AppText weight="semibold" size={22}>{p?.streak ?? m?.streak ?? 0}</AppText>
-          <AppText size={12} color={colors.muted}>day streak</AppText>
-        </Card>
-        <Card style={styles.statCard} testID="level-card">
-          <View style={[styles.statIcon, { backgroundColor: colors.brandTertiary }]}>
-            <Icon name="lightning-bolt" size={20} color={colors.brand} />
-          </View>
-          <AppText weight="semibold" size={22}>{p?.xp ?? m?.xp ?? 0}</AppText>
-          <AppText size={12} color={colors.muted}>XP · Level {p?.level ?? 1}</AppText>
-        </Card>
-      </View>
-
-      {/* Vocabulary progress */}
-      <Card style={styles.progressCard} testID="vocab-progress-card">
-        <View style={{ flex: 1 }}>
-          <AppText weight="medium" size={16}>Vocabulary progress</AppText>
-          <AppText size={13} color={colors.muted} style={{ marginTop: 4 }}>
-            {p?.words_mastered ?? 0} mastered · {p?.words_learned ?? 0} learned
-          </AppText>
-          <View style={styles.miniStat}>
-            <Icon name="check-decagram-outline" size={16} color={colors.success} />
-            <AppText size={13} color={colors.onSurfaceTertiary}>{p?.accuracy ?? 0}% accuracy</AppText>
-          </View>
+      {/* C. Continue learning */}
+      {resume ? (
+        <View style={styles.section}>
+          <SectionHeader title="Continue learning" />
+          <ListRow
+            testID="resume-session-card"
+            icon="play"
+            title={resumeTitle(resume)}
+            subtitle={`${resume.answered} of ${resume.total} answered · ${timeAgo(resume.updatedAt)}`}
+            onPress={() => go(resumeHref(resume))}
+            accessibilityHint="Continues your unfinished practice"
+          />
         </View>
-        <ProgressRing
-          size={92}
-          strokeWidth={10}
-          progress={(p?.words_mastered ?? 0) / target}
-          centerLabel={`${p?.words_mastered ?? 0}`}
-          centerSub={`/ ${target}`}
+      ) : m?.continue_word && !isNew ? (
+        <View style={styles.section}>
+          <SectionHeader title="Continue learning" />
+          <ListRow
+            testID="continue-word-card"
+            icon="book-open-variant"
+            eyebrow="Last word you studied"
+            title={m.continue_word.headword}
+            subtitle={m.continue_word.simple_definition}
+            onPress={() => go(`/word/${m.continue_word!.id}`)}
+          />
+        </View>
+      ) : null}
+
+      {/* D. Reviews due */}
+      {s && !isNew ? (
+        <View style={styles.section}>
+          <SectionHeader title="Reviews waiting" />
+          {s.reviews.due > 0 ? (
+            <ListRow
+              testID="reviews-due-card"
+              icon={s.reviews.overdue > 0 ? 'clock-alert-outline' : 'clock-outline'}
+              tone={s.reviews.overdue > 0 ? 'warning' : 'brand'}
+              title={`${s.reviews.due} ${s.reviews.due === 1 ? 'word is' : 'words are'} ready to review`}
+              subtitle={
+                s.reviews.overdue > 0
+                  ? `${s.reviews.overdue} overdue. Reviewing these first helps them stick.`
+                  : 'A quick review now keeps them fresh.'
+              }
+              onPress={() => go('/review')}
+              accessibilityHint="Opens your review"
+            />
+          ) : (
+            <ListRow
+              testID="reviews-empty"
+              icon="check-circle-outline"
+              tone="success"
+              title="No reviews waiting"
+              subtitle="Words you learn come back here when it's time to review them."
+            />
+          )}
+        </View>
+      ) : null}
+
+      {/* E. Explore vocabulary */}
+      <View style={styles.section}>
+        <SectionHeader
+          title="Explore vocabulary"
+          action={{ label: 'See all', onPress: () => router.push(tabHref('discover')), testID: 'home-see-all-topics' }}
         />
-      </Card>
-
-      {/* Active exam */}
-      {activeExam ? (
-        <Card style={styles.examCard} onPress={() => router.push(`/exam/${activeExam.slug}`)} testID="active-exam-card">
-          <View style={styles.examBadge}>
-            <AppText weight="semibold" size={13} color={colors.onBrandTertiary}>{activeExam.name}</AppText>
+        {topicsQ.isLoading ? (
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <Skeleton width={164} height={168} rounded={20} />
+            <Skeleton width={164} height={168} rounded={20} />
           </View>
-          <View style={{ flex: 1 }}>
-            <AppText weight="medium" size={16}>{activeExam.name} goal</AppText>
-            <AppText size={13} color={colors.muted} style={{ marginTop: 2 }}>{activeExam.word_count} key words to master</AppText>
-          </View>
-          <Icon name="chevron-right" size={22} color={colors.muted} />
-        </Card>
-      ) : null}
+        ) : topicsQ.isError ? (
+          <InlineNotice message="Couldn't load topics." action={{ label: 'Retry', onPress: () => topicsQ.refetch() }} />
+        ) : topics.length ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.rail}
+            contentContainerStyle={styles.railContent}
+            testID="home-topics-rail"
+          >
+            {topics.slice(0, 8).map((t) => (
+              <CollectionTile key={t.slug} item={t} onPress={() => go(`/topic/${t.slug}`)} testID={`home-topic-${t.slug}`} />
+            ))}
+          </ScrollView>
+        ) : (
+          <AppText variant="caption" color={colors.muted}>New topics are on the way.</AppText>
+        )}
 
-      {/* Continue */}
-      {m?.continue_word ? (
-        <Pressable testID="continue-word-card" onPress={() => router.push(`/word/${m.continue_word!.id}`)}>
-          <Card style={styles.continueCard}>
-            <View style={[styles.statIcon, { backgroundColor: colors.brandTertiary }]}>
-              <Icon name="book-open-variant" size={20} color={colors.brand} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <AppText size={12} color={colors.muted}>Continue learning</AppText>
-              <AppText weight="medium" size={17} style={{ marginTop: 2 }}>{m.continue_word.headword}</AppText>
-            </View>
-            <Icon name="chevron-right" size={22} color={colors.muted} />
-          </Card>
-        </Pressable>
-      ) : null}
-    </ScrollView>
-  );
-}
+        <AppText variant="label" color={colors.onSurfaceTertiary} style={{ marginTop: 20, marginBottom: 10 }}>Browse by level</AppText>
+        <View style={styles.levels}>
+          {LEVELS.map((l) => (
+            <Chip
+              key={l}
+              label={l}
+              accessibilityLabel={`Browse ${l} level words`}
+              onPress={() => go(`/(tabs)/discover?level=${l}`)}
+              testID={`home-level-${l}`}
+            />
+          ))}
+        </View>
 
-function missionHeadline(m: Mission): string {
-  if (m.total_words === 0) return "You're on track";
-  if (m.review_count > 0 && m.new_count === 0) return 'Your review is ready';
-  if (m.new_count > 0 && m.review_count === 0) return `Learn ${m.new_count} new word${m.new_count === 1 ? '' : 's'}`;
-  // mix of both
-  if (m.review_count >= m.new_count * 2) return 'Review focus today';
-  if (m.new_count >= m.review_count * 2) return 'New words today';
-  return 'Balanced practice';
-}
-
-function HeroContent({ m, onStart }: { m: Mission; onStart: () => void }) {
-  const { colors } = useTheme();
-  const styles = useStyles();
-  return (
-    <>
-      <View style={styles.missionTag}>
-        <Icon name="target" size={16} color={colors.brand} />
-        <AppText size={13} weight="medium" color={colors.brand}>Today's Mission · {missionHeadline(m)}</AppText>
-      </View>
-      <AppText weight="semibold" size={26} style={styles.heroTitle}>
-        {m.total_words} words · {m.estimated_minutes} min
-      </AppText>
-      <View style={styles.missionRow}>
-        {m.review_count > 0 ? (
-          <View style={styles.missionPill}>
-            <Icon name="refresh" size={15} color={colors.onSurfaceTertiary} />
-            <AppText size={13} color={colors.onSurfaceTertiary}>{m.review_count} to review</AppText>
-          </View>
-        ) : null}
-        {m.new_count > 0 ? (
-          <View style={styles.missionPill}>
-            <Icon name="star-four-points-outline" size={15} color={colors.onSurfaceTertiary} />
-            <AppText size={13} color={colors.onSurfaceTertiary}>{m.new_count} new</AppText>
-          </View>
+        {activeExam ? (
+          <ListRow
+            style={{ marginTop: 16 }}
+            testID="active-exam-card"
+            icon="school-outline"
+            eyebrow="Your exam"
+            title={`${activeExam.name} vocabulary`}
+            subtitle={`${activeExam.word_count} key words`}
+            onPress={() => go(`/exam/${activeExam.slug}`)}
+          />
         ) : null}
       </View>
-      <Button
-        testID="start-mission-button"
-        label="See today's plan"
-        icon="arrow-right"
-        onPress={onStart}
-        style={{ marginTop: 16 }}
-      />
-    </>
+
+      {/* F. Your progress */}
+      <View style={styles.section}>
+        <SectionHeader
+          title="Your progress"
+          action={isNew ? undefined : { label: 'Details', onPress: () => router.push(tabHref('profile')), testID: 'home-progress-details' }}
+        />
+        {summaryQ.isLoading ? (
+          <Skeleton height={190} rounded={20} />
+        ) : !s ? (
+          <InlineNotice message="Progress is unavailable right now." action={{ label: 'Retry', onPress: () => summaryQ.refetch() }} />
+        ) : isNew ? (
+          <ListRow
+            testID="progress-empty"
+            icon="chart-bar"
+            tone="neutral"
+            title="Your week will show up here"
+            subtitle="After your first session you'll see daily activity, accuracy and words you've mastered."
+          />
+        ) : !s.activity_available ? (
+          <InlineNotice
+            tone="info"
+            message={`Weekly activity is unavailable right now. Words you've mastered: ${s.totals.words_mastered}.`}
+            action={{ label: 'Retry', onPress: () => summaryQ.refetch() }}
+          />
+        ) : (
+          <WeeklyActivity
+            testID="weekly-activity"
+            days={s.week.days}
+            caption={`Active ${s.week.active_days} of the last 7 days${s.totals.streak > 1 ? ` · ${s.totals.streak}-day streak` : ''}`}
+            stats={[
+              { value: String(s.week.words_learned), label: 'New words this week' },
+              { value: s.week.accuracy == null ? '–' : `${s.week.accuracy}%`, label: 'Answer accuracy' },
+              { value: String(s.totals.words_mastered), label: "Words you've mastered" },
+            ]}
+          />
+        )}
+      </View>
+    </Screen>
   );
 }
 
 const useStyles = makeStyles((t) => ({
-  container: { flex: 1, backgroundColor: t.colors.surface },
-  content: { paddingHorizontal: t.spacing.lg, gap: t.spacing.md },
-  name: { marginTop: -2, marginBottom: t.spacing.sm },
-  heroWrap: { borderRadius: t.radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border, ...t.shadow.md },
-  heroBg: { ...({ position: 'absolute' } as any), width: '100%', height: '100%' },
-  heroBlur: { padding: 2 },
-  heroInner: { padding: t.spacing.xl, backgroundColor: 'rgba(253,253,251,0.55)', borderRadius: t.radius.lg },
-  heroInnerFallback: { padding: t.spacing.xl, backgroundColor: 'rgba(253,253,251,0.82)', borderRadius: t.radius.lg },
-  caughtUpCard: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
-  caughtUpIcon: {
-    width: 44, height: 44, borderRadius: t.radius.md,
-    backgroundColor: '#E8F2EC',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  missionTag: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: t.spacing.md },
-  heroTitle: { marginBottom: t.spacing.md },
-  missionRow: { flexDirection: 'row', gap: t.spacing.sm, flexWrap: 'wrap' },
-  missionPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.colors.surfaceSecondary, paddingHorizontal: t.spacing.md, paddingVertical: 7, borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.border },
-  statsRow: { flexDirection: 'row', gap: t.spacing.md },
-  slipCard: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
-  statCard: { flex: 1, gap: 4 },
-  statIcon: { width: 40, height: 40, borderRadius: t.radius.md, alignItems: 'center', justifyContent: 'center', marginBottom: t.spacing.sm },
-  progressCard: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
-  miniStat: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: t.spacing.md },
-  examCard: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
-  examBadge: { backgroundColor: t.colors.brandTertiary, paddingHorizontal: t.spacing.md, paddingVertical: 8, borderRadius: t.radius.sm },
-  continueCard: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
+  header: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, marginBottom: t.spacing.xl },
+  section: { marginTop: t.layout.sectionGap },
+  rail: { marginHorizontal: -t.layout.screenPadding },
+  railContent: { paddingHorizontal: t.layout.screenPadding, gap: t.spacing.md },
+  levels: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm },
 }));

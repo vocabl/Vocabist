@@ -593,6 +593,17 @@ class SupabaseRepository(DatabaseRepository):
         except Exception:
             pass
 
+    async def get_answer_events_since(
+        self, user_id: str, since: datetime
+    ) -> List[Dict[str, Any]]:
+        sb = await self._client()
+        r = await sb.table("analytics_events").select("props,created_at").eq(
+            "user_id", user_id
+        ).eq("event", "answer_submitted").gte(
+            "created_at", since.isoformat()
+        ).limit(5000).execute()
+        return _normalize_docs(r.data or [])
+
     async def count_ai_coach_today(self, user_id: str) -> int:
         today = _date.today().isoformat()
         sb = await self._client()

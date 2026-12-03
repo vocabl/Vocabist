@@ -395,6 +395,14 @@ class MongoRepository(DatabaseRepository):
         except Exception:
             pass
 
+    async def get_answer_events_since(
+        self, user_id: str, since: datetime
+    ) -> List[Dict[str, Any]]:
+        return await self._db.analytics_events.find(
+            {"user_id": user_id, "event": "answer_submitted", "created_at": {"$gte": since}},
+            {"_id": 0, "props": 1, "created_at": 1},
+        ).to_list(5000)
+
     async def count_ai_coach_today(self, user_id: str) -> int:
         from datetime import date as _date
         today = _date.today().isoformat()

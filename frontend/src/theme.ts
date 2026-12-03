@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 
 // ============================================================================
-// Vocabist theme — light mode only. Tokens mirror design_guidelines.json.
+// Vocabist theme — light mode only. Warm neutral surfaces, dark text and a
+// single restrained accent (brand green). No gradients, glows or glass.
 // ============================================================================
 
 export const colors = {
@@ -37,6 +38,16 @@ export const colors = {
   borderStrong: '#D6D6D2',
   divider: '#F0F0EE',
   muted: '#73736E',
+
+  // Soft tints for icon tiles and quiet status backgrounds (never large fills).
+  successSoft: '#E8F2EC',
+  warningSoft: '#FBEEDD',
+  onWarningSoft: '#7A4E12',
+  errorSoft: '#FBEAEA',
+  onErrorSoft: '#8A2F2F',
+  neutralSoft: '#F4F4F2',
+  /** Empty bar / track colour for progress indicators. */
+  track: '#ECECE8',
 } as const;
 
 export const spacing = {
@@ -96,6 +107,34 @@ export const shadow = {
   },
 } as const;
 
+/**
+ * Type scale. Use these presets through <AppText variant="..."> instead of
+ * picking sizes per screen, so every destination shares one hierarchy.
+ */
+export const typography = {
+  display: { size: 30, lineHeight: 36, weight: 'semibold' },
+  title: { size: 24, lineHeight: 30, weight: 'semibold' },
+  heading: { size: 18, lineHeight: 24, weight: 'semibold' },
+  bodyStrong: { size: 16, lineHeight: 22, weight: 'medium' },
+  body: { size: 15, lineHeight: 22, weight: 'regular' },
+  label: { size: 14, lineHeight: 20, weight: 'medium' },
+  caption: { size: 13, lineHeight: 18, weight: 'regular' },
+  overline: { size: 12, lineHeight: 16, weight: 'medium' },
+} as const;
+
+export type TypeVariant = keyof typeof typography;
+
+export const layout = {
+  /** Horizontal padding for every screen. */
+  screenPadding: 20,
+  /** Vertical gap between Home/Discover sections. */
+  sectionGap: 28,
+  /** Content is centred and capped on tablets / web. */
+  maxContentWidth: 640,
+  /** Minimum touch target (iOS HIG 44pt, Material 48dp). */
+  minTouch: 44,
+} as const;
+
 export type Theme = {
   colors: typeof colors;
   spacing: typeof spacing;
@@ -103,9 +142,11 @@ export type Theme = {
   fontFamily: typeof fontFamily;
   fontSize: typeof fontSize;
   shadow: typeof shadow;
+  typography: typeof typography;
+  layout: typeof layout;
 };
 
-const theme: Theme = { colors, spacing, radius, fontFamily, fontSize, shadow };
+const theme: Theme = { colors, spacing, radius, fontFamily, fontSize, shadow, typography, layout };
 
 export function useTheme(): Theme {
   return theme;

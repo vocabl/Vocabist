@@ -19,6 +19,11 @@ const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 350;
 const SEMANTIC_MIN_LENGTH = 3;
 
+function levelFromParam(v: string | string[] | undefined): string | undefined {
+  const lvl = v ? String(v).toUpperCase() : undefined;
+  return lvl && lvl !== 'ALL' && CEFR.includes(lvl) ? lvl : undefined;
+}
+
 type Topic = { slug: string; name: string; icon: string; word_count: number; description?: string };
 type Exam = { slug: string; name: string; description?: string; active?: boolean; word_count?: number };
 type WordsResponse = { words: WordRowItem[]; total: number; offset: number; limit: number };
@@ -32,10 +37,10 @@ export default function Discover() {
   const qc = useQueryClient();
   const toast = useToast();
 
-  const params = useLocalSearchParams<{ q?: string }>();
+  const params = useLocalSearchParams<{ q?: string; level?: string }>();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [cefr, setCefr] = useState('All');
+  const [cefr, setCefr] = useState(() => levelFromParam(params.level) ?? 'All');
   const [offset, setOffset] = useState(0);
   const [accumulated, setAccumulated] = useState<WordRowItem[]>([]);
 
@@ -52,6 +57,15 @@ export default function Discover() {
       setDebouncedSearch(String(params.q));
     }
   }, [params.q]);
+
+  // Level filter from Home's "Browse by level": adopt a new ?level= during render
+  // (React's "adjust state when a prop changes" pattern, no effect needed).
+  const [levelParam, setLevelParam] = useState(params.level);
+  if (params.level !== levelParam) {
+    setLevelParam(params.level);
+    const lvl = levelFromParam(params.level);
+    if (lvl) setCefr(lvl);
+  }
 
   // Reset pagination whenever filters change.
   const filtersKey = `${debouncedSearch}|${cefr}`;

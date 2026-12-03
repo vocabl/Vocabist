@@ -1,12 +1,12 @@
 import React from 'react';
-import { View, FlatList, Pressable, RefreshControl } from 'react-native';
+import { View, FlatList, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
-import { Icon } from '@/src/components/Icon';
+import { ScreenHeader } from '@/src/components/Screen';
 import { Skeleton } from '@/src/components/Skeleton';
 import { WordRow, WordRowItem } from '@/src/components/WordRow';
 import { EmptyState } from '@/src/components/EmptyState';
@@ -42,28 +42,18 @@ export default function Saved() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
+    <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
       <View style={styles.topBar}>
-        <Pressable
-          testID="saved-back"
-          onPress={() => router.back()}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          style={styles.backBtn}
-        >
-          <Icon name="chevron-left" size={28} color={colors.onSurface} />
-        </Pressable>
-        <AppText weight="semibold" size={20}>Saved words</AppText>
-        <View style={styles.backBtn} />
+        <ScreenHeader title="Saved" subtitle="Words you've kept to revisit." />
       </View>
 
       <FlatList
         data={items}
         keyExtractor={(w) => w.id}
+        style={styles.listView}
         contentContainerStyle={[
           styles.list,
-          { paddingBottom: insets.bottom + (items.length > 0 ? 110 : 24) },
+          { paddingBottom: items.length > 0 ? 96 : 24 },
         ]}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         showsVerticalScrollIndicator={false}
@@ -74,7 +64,7 @@ export default function Saved() {
           items.length > 0 ? (
             <View style={styles.intro}>
               <AppText size={14} color={colors.muted}>
-                {items.length} word{items.length === 1 ? '' : 's'} saved · tap a word to open its detail
+                {items.length} word{items.length === 1 ? '' : 's'} saved · tap a word to open it
               </AppText>
             </View>
           ) : null
@@ -117,7 +107,7 @@ export default function Saved() {
 
       {/* Sticky practice CTA */}
       {!q.isLoading && items.length > 0 ? (
-        <View style={[styles.cta, { paddingBottom: insets.bottom + 12 }]}>
+        <View style={[styles.cta, { paddingBottom: 12 }]}>
           <Button
             testID="saved-practice-button"
             label={`Practise saved · ${items.length}`}
@@ -133,15 +123,16 @@ export default function Saved() {
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.surface },
   topBar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: t.spacing.sm, paddingBottom: t.spacing.sm,
+    paddingHorizontal: t.layout.screenPadding, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center',
   },
-  backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  list: { paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.sm },
+  listView: { flex: 1 },
+  list: {
+    paddingHorizontal: t.layout.screenPadding, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center',
+  },
   intro: { paddingBottom: t.spacing.lg },
   cta: {
     position: 'absolute', left: 0, right: 0, bottom: 0,
-    paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.md,
+    paddingHorizontal: t.layout.screenPadding, paddingTop: t.spacing.md,
     backgroundColor: t.colors.surface,
     borderTopWidth: 1, borderTopColor: t.colors.divider,
   },

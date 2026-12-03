@@ -11,6 +11,8 @@ import { Button } from '@/src/components/Button';
 import { Icon } from '@/src/components/Icon';
 import { CefrBadge } from '@/src/components/CefrBadge';
 import { api } from '@/src/api/client';
+import { useAuth } from '@/src/auth/AuthContext';
+import { clearResume, saveResume } from '@/src/utils/resume';
 
 type Question = {
   word_id: string; headword: string; mode: string; prompt: string; options: string[]; answer: string;
@@ -25,6 +27,7 @@ export default function Session() {
   const router = useRouter();
   const qc = useQueryClient();
   const { source = 'mission', ref } = useLocalSearchParams<{ source?: string; ref?: string }>();
+  const { user } = useAuth();
 
   const startQ = useQuery({
     queryKey: ['practice-start', source, ref],
@@ -87,6 +90,13 @@ export default function Session() {
     setIsCorrect(correct);
     setPhase('feedback');
     setStats((s) => ({ answered: s.answered + 1, correct: s.correct + (correct ? 1 : 0) }));
+    if (user) {
+      // Lets Home offer "Continue learning" if the student leaves part-way.
+      saveResume({
+        userId: user.user_id, source: String(source), ref: ref ? String(ref) : undefined,
+        answered: index + 1, total: questions.length, updatedAt: Date.now(),
+      });
+    }
     setLastAnswer(null);
     if (Platform.OS !== 'web') {
       Haptics.notificationAsync(correct ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {});
@@ -123,6 +133,8 @@ export default function Session() {
           body: { answered: stats.answered, correct: stats.correct, duration_ms: Date.now() - sessionStart.current, source },
         });
       } catch { /* ignore */ }
+      clearResume();
+      qc.invalidateQueries({ queryKey: ['home-summary'] });
       qc.invalidateQueries({ queryKey: ['mission'] });
       qc.invalidateQueries({ queryKey: ['progress'] });
       qc.invalidateQueries({ queryKey: ['exams'] });

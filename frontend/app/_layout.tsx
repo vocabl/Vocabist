@@ -85,6 +85,7 @@ function RootNav() {
       <Stack.Screen name="paywall" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="word/[id]" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="exam/[slug]" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="exams" options={{ animation: 'slide_from_right' }} />
     </Stack>
   );
 }

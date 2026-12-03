@@ -13,6 +13,7 @@ import { Skeleton } from '@/src/components/Skeleton';
 import { WordRow, WordRowItem } from '@/src/components/WordRow';
 import { EmptyState } from '@/src/components/EmptyState';
 import { api } from '@/src/api/client';
+import { tabHref } from '@/src/navigation';
 
 type SlippingResponse = { count: number; words: WordRowItem[] };
 type Progress = {
@@ -289,8 +290,8 @@ export default function Review() {
                 testID: 'review-empty-discover',
               }}
               secondaryAction={{
-                label: 'Open Learn',
-                onPress: () => router.push('/(tabs)/learn'),
+                label: 'Open Practice',
+                onPress: () => router.push(tabHref('practice')),
                 testID: 'review-empty-learn',
               }}
             />

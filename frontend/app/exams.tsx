@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, ScrollView } from 'react-native';
+import { View, ScrollView, Pressable } from 'react-native';
+import { tabHref } from '@/src/navigation';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -37,7 +38,17 @@ export default function Exams() {
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: 32 }]}
       showsVerticalScrollIndicator={false}
     >
-      <AppText weight="semibold" size={28} style={styles.h1}>Exams</AppText>
+      <Pressable
+        testID="exams-back"
+        onPress={() => (router.canGoBack() ? router.back() : router.replace(tabHref('practice')))}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+        style={styles.backBtn}
+      >
+        <Icon name="chevron-left" size={28} color={colors.onSurface} />
+      </Pressable>
+      <AppText weight="semibold" size={28} style={styles.h1} accessibilityRole="header">Exams</AppText>
       <AppText size={15} color={colors.muted} style={styles.sub}>Target-focused vocabulary for every test.</AppText>
 
       {examsQ.isLoading ? (
@@ -91,6 +102,7 @@ export default function Exams() {
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.surface },
   content: { paddingHorizontal: t.spacing.lg },
+  backBtn: { width: 44, height: 44, marginLeft: -12, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   h1: { marginBottom: 4 },
   sub: { marginBottom: t.spacing.xl },
   examCard: { gap: t.spacing.md },
