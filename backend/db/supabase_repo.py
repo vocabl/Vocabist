@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import os
 import time
+import asyncio
 import base64
 from datetime import datetime, timezone, date as _date
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -132,19 +133,25 @@ def _now() -> datetime:
 
 class SupabaseRepository(DatabaseRepository):
     def __init__(self):
-        if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
+        # Read at construction (not only at module import) so runtimes that
+        # inject configuration late — e.g. Cloudflare Workers bindings copied
+        # into os.environ by the Worker entry point — are honoured.
+        self._url = os.environ.get("SUPABASE_URL", "") or SUPABASE_URL
+        self._key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "") or SUPABASE_SERVICE_ROLE_KEY
+        if not self._url or not self._key:
             raise RuntimeError(
                 "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set "
                 "when DB_BACKEND=supabase."
             )
         self._sb: Optional[AsyncClient] = None
+        self._sb_lock = asyncio.Lock()
 
     async def _client(self) -> AsyncClient:
-        """Lazily create (and cache) the async Supabase client."""
+        """Lazily create (and cache, once per process/isolate) the async Supabase client."""
         if self._sb is None:
-            self._sb = await create_async_client(
-                SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
-            )
+            async with self._sb_lock:
+                if self._sb is None:
+                    self._sb = await create_async_client(self._url, self._key)
         return self._sb
 
     # ------------------------------------------------------------------ #

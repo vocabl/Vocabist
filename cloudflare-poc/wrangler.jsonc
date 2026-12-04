@@ -1,0 +1,36 @@
+{
+  // Vocabist API on Cloudflare Python Workers: STAGING.
+  // Deployed URL: https://vocabist-api-staging.<account-subdomain>.workers.dev
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vocabist-api-staging",
+  "main": "src/entry.py",
+  "compatibility_date": "2026-12-04",
+  "compatibility_flags": ["python_workers"],
+  "workers_dev": true,
+  "preview_urls": false,
+  // Bcrypt (~0.6 s per login) and backend import (~3.6 s per new isolate) need
+  // the Workers Paid plan; the Free plan's 10 ms CPU limit cannot serve this API.
+  "limits": { "cpu_ms": 30000 },
+  // Non-secret configuration only. Secrets (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
+  // NVIDIA_API_KEY, optional GOOGLE_OAUTH_CLIENT_IDS / ADMIN_EMAILS) are set with
+  // `wrangler secret put` (see deploy_staging.py); locally they come from
+  // ../backend/.env via --env-file. Nothing secret is stored in this file.
+  "vars": {
+    "DB_BACKEND": "supabase",
+    "REQUEST_TIMEOUT_S": "60",
+    "LONG_REQUEST_TIMEOUT_S": "150",
+    // The bundle directory is read-only; /tmp is in-memory and per isolate.
+    "VOCABIST_AI_STATE_DIR": "/tmp/vocabist-ai-state",
+    // No persistent shared filesystem: refuse admin toggles/routing/job records,
+    // do not record the usage log (see backend/ai/state_store.py).
+    "VOCABIST_AI_STATE_MODE": "ephemeral",
+    // asyncio.create_task does not run after the response on Workers (POC test G).
+    "VOCABIST_BACKGROUND_JOBS": "disabled",
+    // Magpie TTS needs gRPC (unavailable). Cached clips are still served.
+    "TTS_GENERATION": "disabled",
+    // One isolate has 128 MB; a 7 MB image reached 135.8 MB in the POC.
+    "VISUAL_CAPTURE_MAX_IMAGE_BYTES": "3145728",
+    "LOG_LEVEL": "INFO"
+  },
+  "observability": { "enabled": true }
+}

@@ -43,6 +43,40 @@ configure()
 _lock = asyncio.Lock()
 
 
+# --------------------------- deployment mode ------------------------------- #
+# VOCABIST_AI_STATE_MODE=ephemeral is set on runtimes without a persistent,
+# shared filesystem (Cloudflare Workers: each isolate has its own in-memory
+# /tmp that disappears). There the store still serves defaults and keeps
+# per-isolate model health hints, but it refuses admin writes that are meant
+# to persist (model toggles, routing overrides, job records) and does not
+# record the usage log, rather than pretending those are saved.
+# Unset (default) = the file-backed behaviour used by local dev and Cloud Run.
+class FeatureUnavailable(RuntimeError):
+    """A feature that needs persistent state or a background runner is not
+    available on this deployment. The API maps it to HTTP 503."""
+
+
+def is_persistent() -> bool:
+    return (os.environ.get("VOCABIST_AI_STATE_MODE") or "file").strip().lower() != "ephemeral"
+
+
+def require_persistent(feature: str) -> None:
+    if not is_persistent():
+        raise FeatureUnavailable(
+            f"{feature} is not available on this deployment (no persistent AI state store).")
+
+
+def background_jobs_enabled() -> bool:
+    return (os.environ.get("VOCABIST_BACKGROUND_JOBS") or "enabled").strip().lower() not in ("disabled", "0", "false", "off")
+
+
+def require_background_jobs(feature: str) -> None:
+    if not background_jobs_enabled():
+        raise FeatureUnavailable(
+            f"{feature} is not available on this deployment: background jobs need a durable runner. "
+            "Run it from the Cloud Run deployment or the backend CLI tools instead.")
+
+
 def _read_json(path: str, default: Any) -> Any:
     if not os.path.exists(path):
         return default
@@ -90,6 +124,8 @@ async def set_routing(task: str, chain: List[str], enabled: bool = True) -> None
 
 # ----------------------------- usage -------------------------------------- #
 async def append_usage(record: Dict[str, Any]) -> None:
+    if not is_persistent():
+        return  # not recorded: an isolate-local file would be lost and misleading
     async with _lock:
         try:
             with open(_USAGE_PATH, "a") as f:
@@ -156,6 +192,7 @@ def _job_path(job_id: str) -> str:
 
 
 async def save_job(job: Dict[str, Any]) -> None:
+    require_persistent("Saving AI job records")
     async with _lock:
         _write_json(_job_path(job["id"]), job)
 

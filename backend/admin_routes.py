@@ -123,6 +123,7 @@ def build_admin_router(repo, get_current_user):
             raise HTTPException(status_code=404, detail="Unknown model")
         if body.enabled and registry.get_model(key).retired:
             raise HTTPException(status_code=409, detail=f"Model '{key}' is retired by its provider")
+        state_store.require_persistent("Enabling or disabling AI models")
         await state_store.update_model_state(key, {"enabled": body.enabled})
         cfg = await state_store.load_config()
         return registry.merge_state(registry.get_model(key), cfg.get("models", {}))
@@ -154,6 +155,7 @@ def build_admin_router(repo, get_current_user):
         retired = [k for k in body.chain if ai_router.is_retired(k)]
         if retired:
             raise HTTPException(status_code=400, detail=f"Models {retired} are retired by their provider")
+        state_store.require_persistent("Changing AI routing")
         await state_store.set_routing(body.task, body.chain, body.enabled)
         cfg = await state_store.load_config()
         return {"routing": ai_router.routing_view(cfg)}

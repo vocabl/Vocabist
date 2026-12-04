@@ -20,7 +20,8 @@ import httpx
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Query, Response, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field
-from passlib.context import CryptContext
+from pydantic import field_validator
+from passwords import hash_password, verify_password, check_password_length
 from dotenv import load_dotenv
 
 from seed_data import WORDS, TOPICS, EXAMS, ARTICLES
@@ -55,7 +56,7 @@ def entitlements_for(tier: str) -> dict:
 # The concrete client (Motor / supabase-py) is created lazily on first use.
 repo = get_db()
 
-pwd_ctx = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# Passwords: direct bcrypt, cost 12 (see passwords.py; existing $2b$12$ hashes stay valid).
 
 app = FastAPI(title="Vocabist API")
 api = APIRouter(prefix="/api")
@@ -140,6 +141,11 @@ class RegisterBody(BaseModel):
     email: EmailStr
     password: str = Field(min_length=6)
     name: str = Field(min_length=1)
+
+    @field_validator("password")
+    @classmethod
+    def _password_bytes(cls, v: str) -> str:
+        return check_password_length(v)
 
 
 class LoginBody(BaseModel):
@@ -226,7 +232,7 @@ async def register(body: RegisterBody):
         "user_id": user_id,
         "email": body.email.lower(),
         "name": body.name,
-        "password_hash": pwd_ctx.hash(body.password),
+        "password_hash": hash_password(body.password),
         "picture": None,
         "onboarded": False,
         "tier": "free",
@@ -242,7 +248,7 @@ async def register(body: RegisterBody):
 @api.post("/auth/login")
 async def login(body: LoginBody):
     user = await repo.get_user_by_email(body.email.lower())
-    if not user or not user.get("password_hash") or not pwd_ctx.verify(body.password, user["password_hash"]):
+    if not user or not user.get("password_hash") or not verify_password(body.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     token = await create_session(user["user_id"])
     return {"token": token, "user": public_user(user)}
@@ -1227,7 +1233,7 @@ async def delete_account(body: AccountDeleteBody, user: dict = Depends(get_curre
     import hashlib
     uid = user["user_id"]
     if user.get("password_hash"):
-        if not body.password or not pwd_ctx.verify(body.password, user["password_hash"]):
+        if not body.password or not verify_password(body.password, user["password_hash"]):
             raise HTTPException(status_code=403, detail="Your password is not correct.")
     else:
         if (body.confirm_email or "").strip().lower() != (user.get("email") or "").lower():
@@ -1260,17 +1266,22 @@ class PasswordChangeBody(BaseModel):
     current_password: str = Field(min_length=1, max_length=200)
     new_password: str = Field(min_length=6, max_length=200)
 
+    @field_validator("new_password")
+    @classmethod
+    def _new_password_bytes(cls, v: str) -> str:
+        return check_password_length(v)
+
 
 @api.post("/auth/password")
 async def change_password(body: PasswordChangeBody, user: dict = Depends(get_current_user)):
     """Change the password of an email account (requires the current password)."""
     if not user.get("password_hash"):
         raise HTTPException(status_code=400, detail="This account signs in with Google, so it has no password to change.")
-    if not pwd_ctx.verify(body.current_password, user["password_hash"]):
+    if not verify_password(body.current_password, user["password_hash"]):
         raise HTTPException(status_code=400, detail="Your current password is not correct.")
     if body.new_password == body.current_password:
         raise HTTPException(status_code=400, detail="Choose a password you haven't used here.")
-    await repo.update_user(user["user_id"], {"password_hash": pwd_ctx.hash(body.new_password)})
+    await repo.update_user(user["user_id"], {"password_hash": hash_password(body.new_password)})
     await repo.log_event(user["user_id"], "password_changed", {})
     return {"ok": True}
 
@@ -1457,7 +1468,13 @@ async def make_tts(text: str) -> str:
     from ai.audio import is_wav
     clean = clean_for_tts(text)
     key = tts_cache_key(clean)
+    generation_enabled = os.environ.get("TTS_GENERATION", "enabled").strip().lower() not in ("disabled", "0", "false", "off")
     if not await repo.tts_cache_exists(key):
+        if not generation_enabled:
+            # e.g. Cloudflare Workers: Magpie TTS needs gRPC, which the runtime
+            # lacks. Already-cached clips are still served; callers fall back
+            # to dictionary audio / on-device speech.
+            raise RuntimeError("speech generation is disabled on this deployment")
         res = await ai_gateway.run_speech(clean, voice=TTS_VOICE)
         audio = res.data or b""
         if not is_wav(audio):
@@ -1961,6 +1978,48 @@ async def hybrid_search(
 # Visual Capture — image → vocabulary extraction (student-facing)
 # ---------------------------------------------------------------------------
 
+_VC_MIME = {"image/jpeg", "image/jpg", "image/png", "image/webp", "image/heic", "image/heif"}
+_VC_MAGIC = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"RIFF", b"\x00\x00\x00")  # jpeg, png, webp, heic/ftyp box
+
+
+def visual_capture_max_bytes() -> int:
+    """Max DECODED image size for Visual Capture. Default 7.5 MB (historic
+    behaviour, Cloud Run). Cloudflare Workers sets VISUAL_CAPTURE_MAX_IMAGE_BYTES
+    to ~3 MB because one isolate has a 128 MB memory limit."""
+    try:
+        return max(64 * 1024, int(os.environ.get("VISUAL_CAPTURE_MAX_IMAGE_BYTES", "") or 7_864_320))
+    except ValueError:
+        return 7_864_320
+
+
+def check_visual_capture_image(image: str) -> None:
+    """Validate a data:image/...;base64 URL without decoding the whole image
+    (no extra full-size copy): MIME type, base64 alphabet, decoded size, and
+    the file's magic bytes. Raises HTTPException 400/413/415."""
+    import base64 as _b64
+    import binascii as _ba
+    if not image.startswith("data:image/"):
+        raise HTTPException(status_code=400, detail="Image must be a data URL (data:image/...)")
+    head, sep, data = image.partition(",")
+    if not sep or not head.endswith(";base64"):
+        raise HTTPException(status_code=400, detail="Image must be base64-encoded (data:image/...;base64,...)")
+    mime = head[5:-7].lower()
+    if mime not in _VC_MIME:
+        raise HTTPException(status_code=415, detail="Unsupported image type. Use a JPEG, PNG, WebP or HEIC photo.")
+    padding = len(data) - len(data.rstrip("="))
+    decoded = (len(data) * 3) // 4 - padding
+    limit = visual_capture_max_bytes()
+    if decoded > limit:
+        raise HTTPException(status_code=413,
+                            detail=f"Image is too large (max {limit / 1048576:.1f} MB). Take the photo again or crop it.")
+    try:
+        first = _b64.b64decode(data[:64], validate=True)
+    except (_ba.Error, ValueError):
+        raise HTTPException(status_code=400, detail="Image data is not valid base64")
+    if decoded < 32 or not first.startswith(_VC_MAGIC):
+        raise HTTPException(status_code=400, detail="That file does not look like an image")
+
+
 @api.post("/visual-capture/extract")
 async def visual_capture_extract(
     payload: dict,
@@ -1977,13 +2036,10 @@ async def visual_capture_extract(
     from ai.tasks.multimodal import extract_from_image, apply_semantic_hints
     from ai.errors import AIError as _AIError
 
-    image = str(payload.get("image", "")).strip()
-    if not image.startswith("data:image"):
+    image = payload.get("image", "")
+    if not isinstance(image, str):
         raise HTTPException(status_code=400, detail="Image must be a data URL (data:image/...)")
-
-    # Rough base64 size guard (~10 MB encoded ≈ ~7.5 MB raw)
-    if len(image) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Image is too large (max ~7 MB)")
+    check_visual_capture_image(image)
 
     max_words = min(int(payload.get("max_words", 15)), 30)
     instruction = str(payload.get("instruction", ""))
@@ -2329,6 +2385,15 @@ async def startup():
     """
     await repo.setup_indexes()
     await seed_content()
+
+
+from ai.state_store import FeatureUnavailable  # noqa: E402
+
+
+@app.exception_handler(FeatureUnavailable)
+async def _feature_unavailable(request: Request, exc: FeatureUnavailable):
+    from fastapi.responses import JSONResponse as _JR
+    return _JR({"detail": str(exc), "code": "feature_unavailable"}, status_code=503)
 
 
 app.include_router(api)

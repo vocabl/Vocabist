@@ -1,0 +1,26 @@
+[project]
+name = "vocabist-cf-poc"
+version = "0.0.1"
+description = "EXPERIMENTAL: Vocabist FastAPI backend on Cloudflare Python Workers (local proof of concept only)"
+requires-python = ">=3.13"
+# Runtime packages the existing backend imports (backend/requirements.txt), minus
+# uvicorn (Workers provide the ASGI server), motor/pymongo (legacy, DB_BACKEND=supabase),
+# and nvidia-riva-client/grpcio (Magpie TTS; gRPC is not available in Workers).
+dependencies = [
+    "fastapi==0.110.1",
+    "starlette==0.37.2",
+    "pydantic",
+    "email-validator",
+    "python-multipart",
+    "httpx",
+    "bcrypt",
+    "python-dotenv",
+    "supabase==2.32.0",
+    "pypdf",
+]
+
+[dependency-groups]
+dev = [
+    "workers-py",
+    "workers-runtime-sdk",
+]

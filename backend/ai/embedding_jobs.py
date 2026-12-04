@@ -30,6 +30,9 @@ async def create_embedding_job(
 
     ``model``/``version`` is the stored embedding identity (defaults to the active one).
     """
+    from . import state_store
+    # Fire-and-forget execution needs a long-lived process (Cloud Run / uvicorn).
+    state_store.require_background_jobs("Embedding generation jobs")
     if model is None or version is None:
         _, model, version, _ = registry.active_embedding_identity()
     registry.embedding_key_for(model, version)   # reject unknown identities up front

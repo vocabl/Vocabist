@@ -26,6 +26,9 @@ def _now_iso() -> str:
 
 async def create_generation_job(repo, params: Dict[str, Any], admin_id: str) -> Dict[str, Any]:
     from . import state_store
+    # asyncio.create_task below is fire-and-forget: it needs a long-lived process
+    # (Cloud Run / uvicorn). Runtimes without one refuse up front (HTTP 503).
+    state_store.require_background_jobs("Vocabulary generation jobs")
     job = {
         "id": "job_" + uuid.uuid4().hex[:12],
         "task": "vocabulary_generation",

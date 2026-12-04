@@ -1,0 +1,16 @@
+# Experimental Cloudflare Python Workers POC: local-only artefacts
+.venv/
+.venv-workers/
+python_modules/
+node_modules/
+.wrangler/
+.dev.vars
+.env
+dist/
+__pycache__/
+# Read-only copy of backend/ produced by sync_backend.py (never edited, never committed)
+src/vocabist_backend/
+results/
+.wheel-cache/
+.dryrun/
+pylock.toml

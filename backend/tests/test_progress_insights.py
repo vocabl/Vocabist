@@ -108,7 +108,7 @@ class MultiRepo:
     """Per-user in-memory store, so isolation between students can be checked."""
     def __init__(self):
         self.users = {"u1": {"user_id": "u1", "email": "a@x.org", "name": "Asha", "tier": "free",
-                             "password_hash": server.pwd_ctx.hash("secret1")},
+                             "password_hash": server.hash_password("secret1")},
                       "u2": {"user_id": "u2", "email": "b@x.org", "name": "Ben", "tier": "free", "password_hash": None}}
         self.profiles = {u: {"user_id": u, "daily_minutes": 10, "level": "B1", "streak": 0, "longest_streak": 0} for u in self.users}
         self.progress = {"u1": {}, "u2": {}}
@@ -200,6 +200,6 @@ def test_password_change(env):
     client, repo, who = env
     assert client.post("/api/auth/password", json={"current_password": "wrong", "new_password": "newpass1"}).status_code == 400
     assert client.post("/api/auth/password", json={"current_password": "secret1", "new_password": "newpass1"}).status_code == 200
-    assert server.pwd_ctx.verify("newpass1", repo.users["u1"]["password_hash"])
+    assert server.verify_password("newpass1", repo.users["u1"]["password_hash"])
     who["uid"] = "u2"   # Google account: no password to change
     assert client.post("/api/auth/password", json={"current_password": "x", "new_password": "newpass1"}).status_code == 400
