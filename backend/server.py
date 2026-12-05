@@ -20,7 +20,8 @@ import httpx
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Query, Response, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field
-from passlib.context import CryptContext
+from pydantic import field_validator
+from passwords import hash_password, verify_password, check_password_length
 from dotenv import load_dotenv
 
 from seed_data import WORDS, TOPICS, EXAMS, ARTICLES
@@ -55,7 +56,7 @@ def entitlements_for(tier: str) -> dict:
 # The concrete client (Motor / supabase-py) is created lazily on first use.
 repo = get_db()
 
-pwd_ctx = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# Passwords: direct bcrypt, cost 12 (see passwords.py; existing $2b$12$ hashes stay valid).
 
 app = FastAPI(title="Vocabist API")
 api = APIRouter(prefix="/api")
@@ -140,6 +141,11 @@ class RegisterBody(BaseModel):
     email: EmailStr
     password: str = Field(min_length=6)
     name: str = Field(min_length=1)
+
+    @field_validator("password")
+    @classmethod
+    def _password_bytes(cls, v: str) -> str:
+        return check_password_length(v)
 
 
 class LoginBody(BaseModel):
@@ -226,7 +232,7 @@ async def register(body: RegisterBody):
         "user_id": user_id,
         "email": body.email.lower(),
         "name": body.name,
-        "password_hash": pwd_ctx.hash(body.password),
+        "password_hash": hash_password(body.password),
         "picture": None,
         "onboarded": False,
         "tier": "free",
@@ -242,7 +248,7 @@ async def register(body: RegisterBody):
 @api.post("/auth/login")
 async def login(body: LoginBody):
     user = await repo.get_user_by_email(body.email.lower())
-    if not user or not user.get("password_hash") or not pwd_ctx.verify(body.password, user["password_hash"]):
+    if not user or not user.get("password_hash") or not verify_password(body.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     token = await create_session(user["user_id"])
     return {"token": token, "user": public_user(user)}
@@ -1227,7 +1233,7 @@ async def delete_account(body: AccountDeleteBody, user: dict = Depends(get_curre
     import hashlib
     uid = user["user_id"]
     if user.get("password_hash"):
-        if not body.password or not pwd_ctx.verify(body.password, user["password_hash"]):
+        if not body.password or not verify_password(body.password, user["password_hash"]):
             raise HTTPException(status_code=403, detail="Your password is not correct.")
     else:
         if (body.confirm_email or "").strip().lower() != (user.get("email") or "").lower():
@@ -1260,17 +1266,22 @@ class PasswordChangeBody(BaseModel):
     current_password: str = Field(min_length=1, max_length=200)
     new_password: str = Field(min_length=6, max_length=200)
 
+    @field_validator("new_password")
+    @classmethod
+    def _new_password_bytes(cls, v: str) -> str:
+        return check_password_length(v)
+
 
 @api.post("/auth/password")
 async def change_password(body: PasswordChangeBody, user: dict = Depends(get_current_user)):
     """Change the password of an email account (requires the current password)."""
     if not user.get("password_hash"):
         raise HTTPException(status_code=400, detail="This account signs in with Google, so it has no password to change.")
-    if not pwd_ctx.verify(body.current_password, user["password_hash"]):
+    if not verify_password(body.current_password, user["password_hash"]):
         raise HTTPException(status_code=400, detail="Your current password is not correct.")
     if body.new_password == body.current_password:
         raise HTTPException(status_code=400, detail="Choose a password you haven't used here.")
-    await repo.update_user(user["user_id"], {"password_hash": pwd_ctx.hash(body.new_password)})
+    await repo.update_user(user["user_id"], {"password_hash": hash_password(body.new_password)})
     await repo.log_event(user["user_id"], "password_changed", {})
     return {"ok": True}
 
