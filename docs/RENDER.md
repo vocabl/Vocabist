@@ -34,6 +34,11 @@ Environment variables:
 | `GOOGLE_OAUTH_CLIENT_IDS` | `sync: false` | Optional: Google sign-in audiences |
 | `CORS_ORIGINS` | `sync: false` | Optional, default `*`. Needed only for browser clients such as the web admin |
 | `PUBLIC_API_URL` | `sync: false` | Optional: absolute base for generated audio URLs |
+| `EMAIL_PROVIDER` | `sync: false` | Password-reset email. `resend` to send; unset means no email is sent (see `docs/PASSWORD_RESET.md`) |
+| `RESEND_API_KEY` | `sync: false` | Secret (Dashboard only). Resend API key |
+| `EMAIL_FROM` | `sync: false` | Sender, e.g. `Vocabist <no-reply@your-domain>`; domain verified in Resend |
+| `PASSWORD_RESET_URL_BASE` | `sync: false` | Optional: base of the emailed link. Default `PUBLIC_API_URL`, else the request host |
+| `PASSWORD_RESET_TTL_MINUTES` | `sync: false` | Optional, default `30` (allowed 5 to 120) |
 
 `VOCABIST_AI_STATE_DIR` and `PORT` come from the Dockerfile. Render overrides `PORT`.
 

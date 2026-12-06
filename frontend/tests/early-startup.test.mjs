@@ -50,7 +50,7 @@ test('RootNav renders the Stack unconditionally: no early return before the navi
 test('startup navigation waits for the root navigator', () => {
   const body = fnBody(src('app/_layout.tsx'), 'function RootNav(');
   assert.match(body, /useRootNavigationState\(\)/);
-  assert.match(body, /navTarget\(status, user, first, navReady\)/);
+  assert.match(body, /navTarget\(status, user, first, navReady(, second)?\)/);
 });
 
 test('the root placeholder does not navigate by itself (one owner of startup navigation)', () => {

@@ -2344,6 +2344,12 @@ async def startup():
 
 app.include_router(api)
 
+# Password reset (backend/password_reset.py). The getter reads the module-level
+# repo at call time, so tests that replace server.repo also cover these routes.
+from password_reset import build_password_reset_router  # noqa: E402
+
+app.include_router(build_password_reset_router(lambda: repo))
+
 # Internal Admin API — server-side protected (mounted after repo + auth are defined).
 from admin_routes import build_admin_router  # noqa: E402
 app.include_router(build_admin_router(repo, get_current_user))

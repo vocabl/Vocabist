@@ -44,3 +44,14 @@ services:
         sync: false
       - key: PUBLIC_API_URL            # absolute base for generated audio URLs
         sync: false
+      # --- password reset email (docs/PASSWORD_RESET.md); unset = no email sent ---
+      - key: EMAIL_PROVIDER            # "resend"
+        sync: false
+      - key: RESEND_API_KEY            # secret
+        sync: false
+      - key: EMAIL_FROM                # "Vocabist <no-reply@your-domain>"
+        sync: false
+      - key: PASSWORD_RESET_URL_BASE   # optional, default PUBLIC_API_URL
+        sync: false
+      - key: PASSWORD_RESET_TTL_MINUTES  # optional, default 30
+        sync: false

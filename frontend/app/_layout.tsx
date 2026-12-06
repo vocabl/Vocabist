@@ -144,6 +144,7 @@ function RootNav({ fontsReady }: { fontsReady: boolean }) {
   const navState = useRootNavigationState();
   const navReady = !!navState?.key;
   const first = segments[0] as string | undefined;
+  const second = segments[1] as string | undefined;
 
   useEffect(() => {
     diag.set('status', status);
@@ -169,10 +170,10 @@ function RootNav({ fontsReady }: { fontsReady: boolean }) {
   // The single owner of startup navigation. Waits for the navigator, then routes from wherever the app is.
   useEffect(() => {
     if (status !== 'ready') return;
-    const target = navTarget(status, user, first, navReady);
+    const target = navTarget(status, user, first, navReady, second);
     trace.mark('nav.decision', { at: first ?? '/', to: target ?? 'stay', navReady, signedIn: !!user });
     if (target) navigate(target, 'guard');
-  }, [user, status, first, navReady, navigate]);
+  }, [user, status, first, second, navReady, navigate]);
 
   const landed = isLanded(status, pathname);
   useEffect(() => {

@@ -48,6 +48,27 @@ class MongoRepository(DatabaseRepository):
     async def delete_session(self, token: str) -> None:
         await self._db.user_sessions.delete_one({"session_token": token})
 
+    async def delete_user_sessions(self, user_id: str) -> None:
+        await self._db.user_sessions.delete_many({"user_id": user_id})
+
+    async def create_password_reset(self, doc: Dict[str, Any]) -> None:
+        await self._db.password_reset_tokens.insert_one(dict(doc))
+
+    async def get_password_reset(self, token_hash: str) -> Optional[Dict[str, Any]]:
+        return await self._db.password_reset_tokens.find_one({"token_hash": token_hash}, _PROJ_NO_ID)
+
+    async def consume_password_reset(self, token_hash: str, now: Any) -> Optional[Dict[str, Any]]:
+        return await self._db.password_reset_tokens.find_one_and_update(
+            {"token_hash": token_hash, "used_at": None, "expires_at": {"$gt": now}},
+            {"$set": {"used_at": now}},
+            projection=_PROJ_NO_ID,
+        )
+
+    async def invalidate_password_resets(self, user_id: str, now: Any) -> None:
+        await self._db.password_reset_tokens.update_many(
+            {"user_id": user_id, "used_at": None}, {"$set": {"used_at": now}}
+        )
+
     async def get_user_by_email(self, email: str) -> Optional[Dict[str, Any]]:
         return await self._db.users.find_one({"email": email}, _PROJ_NO_ID)
 
@@ -562,6 +583,10 @@ class MongoRepository(DatabaseRepository):
         await db.user_sessions.create_index(
             "expires_at", expireAfterSeconds=0
         )
+        await db.password_reset_tokens.create_index("token_hash", unique=True)
+        await db.password_reset_tokens.create_index("user_id")
+        # Remove rows a day after they expire (they are useless by then).
+        await db.password_reset_tokens.create_index("expires_at", expireAfterSeconds=86400)
         await db.words.create_index("id", unique=True)
         await db.words.create_index("headword")
         await db.words.create_index("topic")

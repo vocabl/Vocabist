@@ -193,6 +193,10 @@ class DualWriteRepository:  # intentionally NOT inheriting DatabaseRepository
         await self._mongo.delete_session(token)
         await self._mirror_delete("user_sessions", "session_token", token)
 
+    async def delete_user_sessions(self, user_id: str) -> None:
+        await self._mongo.delete_user_sessions(user_id)
+        await self._mirror_delete("user_sessions", "user_id", user_id)
+
     async def delete_expired_sessions(self) -> None:
         await self._mongo.delete_expired_sessions()
         # Supabase pg_cron handles its own purge; no mirror needed here

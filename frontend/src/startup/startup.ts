@@ -210,9 +210,16 @@ export const ROUTE_HOME = '/(tabs)/home';
  * at the root goes Home. The root screen is only a placeholder, so any state that
  * leaves it unresolved is an infinite spinner.
  */
-export function routeFor(status: AuthStatus, user: RouteUser, firstSegment: string | undefined): string | null {
+export function routeFor(
+  status: AuthStatus,
+  user: RouteUser,
+  firstSegment: string | undefined,
+  secondSegment?: string,
+): string | null {
   if (status !== 'ready') return null;
   const inAuth = firstSegment === '(auth)';
+  // A reset link may be opened while signed in; let it finish (it signs out at the end).
+  if (inAuth && secondSegment === 'reset-password') return null;
   const inOnboarding = firstSegment === 'onboarding';
   const atRoot = firstSegment === undefined || firstSegment === '' || firstSegment === 'index';
   if (!user) return inAuth ? null : ROUTE_WELCOME;
@@ -413,9 +420,10 @@ export function navTarget(
   user: RouteUser,
   firstSegment: string | undefined,
   navReady: boolean,
+  secondSegment?: string,
 ): string | null {
   if (!navReady) return null;
-  return routeFor(status, user, firstSegment);
+  return routeFor(status, user, firstSegment, secondSegment);
 }
 
 export type StallLimits = { bootingMs: number; readyMs: number };

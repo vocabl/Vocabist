@@ -35,6 +35,28 @@ class DatabaseRepository:
     async def update_user(self, user_id: str, updates: Dict[str, Any]) -> None:
         raise NotImplementedError
 
+    async def delete_user_sessions(self, user_id: str) -> None:
+        """Delete every session of a user (sign out on all devices)."""
+        raise NotImplementedError
+
+    # ------------------------------------------------------------------ #
+    # PASSWORD RESET — only SHA-256 hashes of tokens are stored
+    # ------------------------------------------------------------------ #
+    async def create_password_reset(self, doc: Dict[str, Any]) -> None:
+        """doc: token_hash, user_id, created_at, expires_at, used_at=None."""
+        raise NotImplementedError
+
+    async def get_password_reset(self, token_hash: str) -> Optional[Dict[str, Any]]:
+        raise NotImplementedError
+
+    async def consume_password_reset(self, token_hash: str, now: Any) -> Optional[Dict[str, Any]]:
+        """Atomically mark an unused, unexpired token used. Returns it, or None."""
+        raise NotImplementedError
+
+    async def invalidate_password_resets(self, user_id: str, now: Any) -> None:
+        """Mark every unused token of the user as used."""
+        raise NotImplementedError
+
     # ------------------------------------------------------------------ #
     # PROFILE
     # ------------------------------------------------------------------ #

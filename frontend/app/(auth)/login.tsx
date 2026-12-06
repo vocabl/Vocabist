@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Pressable } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { makeStyles, useTheme } from '@/src/theme';
@@ -54,7 +54,19 @@ export default function Login() {
 
         <View style={styles.form}>
           <Input testID="email-input" label="Email" icon="email-outline" placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
-          <Input testID="password-input" label="Password" icon="lock-outline" placeholder="Your password" isPassword value={password} onChangeText={setPassword} />
+          <View>
+            <Input testID="password-input" label="Password" icon="lock-outline" placeholder="Your password" isPassword value={password} onChangeText={setPassword} />
+            <Pressable
+              testID="forgot-password-link"
+              accessibilityRole="link"
+              accessibilityLabel="Forgot password?"
+              hitSlop={8}
+              onPress={() => router.push({ pathname: '/(auth)/forgot-password', params: email.trim() ? { email: email.trim() } : {} } as Href)}
+              style={styles.forgot}
+            >
+              <AppText size={14} weight="medium" color={colors.brand}>Forgot password?</AppText>
+            </Pressable>
+          </View>
           <Button testID="login-submit-button" label="Log in" loading={loading} onPress={submit} style={{ marginTop: 8 }} />
         </View>
 
@@ -75,4 +87,5 @@ const useStyles = makeStyles((t) => ({
   subtitle: { marginTop: t.spacing.xs, marginBottom: t.spacing.xl },
   form: { gap: t.spacing.lg },
   link: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: t.spacing.xl },
+  forgot: { alignSelf: 'flex-end', marginTop: t.spacing.sm, paddingVertical: 4 },
 }));

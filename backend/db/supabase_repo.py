@@ -44,7 +44,7 @@ _words_cache_ts: Optional[float] = None
 
 _DT_FIELDS = frozenset({
     "created_at", "updated_at", "expires_at", "last_reviewed_at",
-    "next_review_at", "started_at", "cancelled_at",
+    "next_review_at", "started_at", "cancelled_at", "used_at",
 })
 
 
@@ -197,6 +197,49 @@ class SupabaseRepository(DatabaseRepository):
         await sb.table("users").update(
             _serialize_doc(updates)
         ).eq("user_id", user_id).execute()
+
+    async def delete_user_sessions(self, user_id: str) -> None:
+        sb = await self._client()
+        await sb.table("user_sessions").delete().eq("user_id", user_id).execute()
+
+    # ---- password reset (table password_reset_tokens, migration 010) ----
+    async def create_password_reset(self, doc: Dict[str, Any]) -> None:
+        sb = await self._client()
+        await sb.table("password_reset_tokens").insert(_serialize_doc(doc)).execute()
+
+    async def get_password_reset(self, token_hash: str) -> Optional[Dict[str, Any]]:
+        sb = await self._client()
+        r = await sb.table("password_reset_tokens").select("*").eq(
+            "token_hash", token_hash
+        ).maybe_single().execute()
+        return _normalize_doc(r.data if r is not None else None)
+
+    async def consume_password_reset(self, token_hash: str, now: Any) -> Optional[Dict[str, Any]]:
+        # One conditional UPDATE: only an unused, unexpired row matches, so two
+        # concurrent attempts cannot both succeed.
+        sb = await self._client()
+        ts = now.isoformat() if hasattr(now, "isoformat") else str(now)
+        r = await (
+            sb.table("password_reset_tokens")
+            .update({"used_at": ts})
+            .eq("token_hash", token_hash)
+            .is_("used_at", "null")
+            .gt("expires_at", ts)
+            .execute()
+        )
+        rows = (r.data if r is not None else None) or []
+        return _normalize_doc(rows[0]) if rows else None
+
+    async def invalidate_password_resets(self, user_id: str, now: Any) -> None:
+        sb = await self._client()
+        ts = now.isoformat() if hasattr(now, "isoformat") else str(now)
+        await (
+            sb.table("password_reset_tokens")
+            .update({"used_at": ts})
+            .eq("user_id", user_id)
+            .is_("used_at", "null")
+            .execute()
+        )
 
     # ------------------------------------------------------------------ #
     # PROFILE
