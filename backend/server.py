@@ -1173,14 +1173,7 @@ async def practice_answer(body: AnswerBody, user: dict = Depends(get_current_use
             except Exception:
                 prior = None
             if prior:
-                p = prior.get("props") or {}
-                cur = await repo.get_word_progress(uid, body.word_id) or {}
-                return {"duplicate": True, "correct": bool(p.get("correct")), "correct_answer": p.get("correct_answer"),
-                        "status": cur.get("status", p.get("status_after")),
-                        "mastery_score": cur.get("mastery_score", p.get("mastery_after")),
-                        "confidence_score": cur.get("confidence_score"), "difficulty": cur.get("difficulty"),
-                        "xp_gain": 0, "just_mastered": False, "reason_codes": [],
-                        "next_review_at": ensure_aware(cur["next_review_at"]).isoformat() if cur.get("next_review_at") else None}
+                return await _recorded_result(uid, body.word_id, prior.get("props") or {})
 
     word_meta = await repo.get_word(body.word_id)
     if not word_meta:
@@ -1212,8 +1205,9 @@ async def practice_answer(body: AnswerBody, user: dict = Depends(get_current_use
 
 
 _ATTEMPT_LOCKS: dict = {}
-_NEW_WORD_LOCKS: dict = {}    # user_id -> lock: daily new-word limit check + first write
+_NEW_WORD_LOCKS: dict = {}    # user_id -> lock (repositories without start_new_word only; one process)
 NEW_WORD_LIMIT_MESSAGE = "You've reached today's new-word limit. This word will be waiting for you tomorrow."
+ANSWER_NOT_SAVED_MESSAGE = "Your answer could not be saved right now. Please try again."
 
 
 def _new_word_lock(uid: str):
@@ -1224,44 +1218,21 @@ def _new_word_lock(uid: str):
     return _NEW_WORD_LOCKS.setdefault(uid, _asyncio.Lock())
 
 
-async def _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now,
-                         limit: Optional[int] = None, clock=0, day=None) -> dict:
-    """First answer on an unseen word makes it a new word for today. With a daily limit,
-    that check and the write happen under a per-user lock, so concurrent answers cannot
-    start more new words than allowed (single API process; see daily_plan.py)."""
+async def _recorded_result(uid: str, word_id: str, p: dict) -> dict:
+    """Response for an attempt that was already recorded (retry / double submit)."""
+    cur = await repo.get_word_progress(uid, word_id) or {}
+    return {"duplicate": True, "correct": bool(p.get("correct")), "correct_answer": p.get("correct_answer"),
+            "status": cur.get("status", p.get("status_after")),
+            "mastery_score": cur.get("mastery_score", p.get("mastery_after")),
+            "confidence_score": cur.get("confidence_score"), "difficulty": cur.get("difficulty"),
+            "xp_gain": 0, "just_mastered": False, "reason_codes": [],
+            "next_review_at": ensure_aware(cur["next_review_at"]).isoformat() if cur.get("next_review_at") else None}
+
+
+def _answer_props(body, correct, correct_answer, sid, aid, prev, updated, day, clock) -> dict:
+    """The answer_submitted event payload (same fields on every path)."""
     import daily_plan as dp
-    if day is None:
-        day = dp.local_day(now, clock)
-    prev = await repo.get_word_progress(uid, body.word_id)
-    if prev is None and limit is not None:
-        async with _new_word_lock(uid):
-            prev = await repo.get_word_progress(uid, body.word_id)
-            if prev is None:
-                # Same rule as every other endpoint: words started on this learning day,
-                # by the day stamped on their first answer (daily_plan.new_words_started).
-                used = dp.new_words_started(day, await repo.get_answer_events_since(uid, now - EVENT_WINDOW),
-                                            await repo.get_all_progress(uid), clock)
-                if used >= limit:
-                    raise HTTPException(status_code=409, detail=NEW_WORD_LIMIT_MESSAGE)
-            return await _apply_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now, prev, clock, day)
-    return await _apply_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now, prev, clock, day)
-
-
-async def _apply_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now, prev, clock=0, day=None) -> dict:
-    import daily_plan as dp
-    updated = adaptive_update_progress(prev, correct, body.response_time_ms, word_meta, now)
-    updated_full = {"user_id": uid, "word_id": body.word_id, **updated}
-    if not prev:
-        updated_full["created_at"] = now
-    was_mastered = bool(prev and prev.get("status") == "MASTERED")
-    await repo.upsert_word_progress(uid, body.word_id, updated_full)
-    xp_gain = 10 if correct else 2
-    await repo.increment_user_xp(uid, xp_gain)
-
-    just_mastered = updated["status"] == "MASTERED" and not was_mastered
-    if just_mastered:
-        await repo.log_event(uid, "word_mastered", {"word_id": body.word_id})
-    await repo.log_event(uid, "answer_submitted", {
+    return {
         "word_id": body.word_id, "correct": correct, "mode": body.mode,
         "session_id": sid, "attempt_id": aid, "correct_answer": correct_answer,
         "mastery_before": round(float((prev or {}).get("mastery_score", 0) or 0), 1),
@@ -1270,23 +1241,120 @@ async def _apply_answer(uid, body, word_meta, correct, correct_answer, sid, aid,
         # Recorded for future analysis (e.g. implausibly fast answers); not used for decisions yet.
         "response_time_ms": max(0, min(int(body.response_time_ms or 0), 600_000)),
         # The learning day of this answer (kept if they later travel); see daily_plan.event_local_day.
-        "local_date": (day or dp.local_day(now, clock)).isoformat(),
+        "local_date": day.isoformat(),
+        # The clock it was given in, for its calendar day (daily_plan.event_calendar_day).
         "tz": dp.tz_label(clock),
         # First answer on this word = a new word started on that learning day (allowance).
         "new_word": prev is None,
-    })
+    }
 
-    result = {"correct": correct, "correct_answer": correct_answer,
-              "status": updated["status"], "mastery_score": updated["mastery_score"],
-              "confidence_score": updated["confidence_score"], "difficulty": updated["difficulty"],
-              "xp_gain": xp_gain, "just_mastered": just_mastered,
-              "reason_codes": updated["last_reason_codes"],
-              "next_review_at": updated["next_review_at"].isoformat(), "duplicate": False}
+
+def _answer_result(correct, correct_answer, updated, xp_gain, just_mastered) -> dict:
+    return {"correct": correct, "correct_answer": correct_answer,
+            "status": updated["status"], "mastery_score": updated["mastery_score"],
+            "confidence_score": updated["confidence_score"], "difficulty": updated["difficulty"],
+            "xp_gain": xp_gain, "just_mastered": just_mastered,
+            "reason_codes": updated["last_reason_codes"],
+            "next_review_at": updated["next_review_at"].isoformat(), "duplicate": False}
+
+
+def _remember_attempt(uid, aid, result) -> None:
     if aid:
         if len(_RECENT_ATTEMPTS) >= _RECENT_ATTEMPTS_MAX:
             _RECENT_ATTEMPTS.clear()
             _ATTEMPT_LOCKS.clear()
         _RECENT_ATTEMPTS[(uid, aid)] = {**result, "xp_gain": 0, "just_mastered": False}
+
+
+async def _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now,
+                         limit: Optional[int] = None, clock=0, day=None) -> dict:
+    """First answer on an unseen word makes it a new word for today.
+
+    PostgreSQL repositories (repo.ATOMIC_NEW_WORDS) decide that in the database:
+    public.start_new_word checks the allowance and writes the progress row and the answer
+    in one transaction under a per-user lock, so several API instances cannot exceed it
+    (migration 012). If the database cannot decide, the answer is refused (503) and no
+    slot is granted. Other repositories (MongoDB, tests) use an in-process lock, which is
+    correct for one API process only."""
+    import daily_plan as dp
+    if day is None:
+        day = dp.local_day(now, clock)
+    prev = await repo.get_word_progress(uid, body.word_id)
+    if prev is None and getattr(repo, "ATOMIC_NEW_WORDS", False):
+        return await _start_new_word_atomic(uid, body, word_meta, correct, correct_answer, sid, aid, now,
+                                            limit, clock, day)
+    if prev is None and limit is not None:
+        async with _new_word_lock(uid):
+            prev = await repo.get_word_progress(uid, body.word_id)
+            if prev is None:
+                # Same rule as every other endpoint: words started on this learning day
+                # (daily_plan.first_learning_days).
+                used = dp.new_words_started(day, await repo.get_answer_events_since(uid, now - EVENT_WINDOW),
+                                            await repo.get_all_progress(uid), clock)
+                if used >= limit:
+                    raise HTTPException(status_code=409, detail=NEW_WORD_LIMIT_MESSAGE)
+            return await _apply_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now, prev, clock, day)
+    return await _apply_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now, prev, clock, day)
+
+
+async def _start_new_word_atomic(uid, body, word_meta, correct, correct_answer, sid, aid, now,
+                                 limit, clock, day) -> dict:
+    log = logging.getLogger("vocabist")
+    updated = adaptive_update_progress(None, correct, body.response_time_ms, word_meta, now)
+    doc = {"user_id": uid, "word_id": body.word_id, **updated, "created_at": now}
+    props = _answer_props(body, correct, correct_answer, sid, aid, None, updated, day, clock)
+    try:
+        r = await repo.start_new_word(uid, body.word_id, day, limit, doc, props, aid)
+    except Exception as e:
+        log.warning("start_new_word failed: %s", type(e).__name__)
+        raise HTTPException(status_code=503, detail=ANSWER_NOT_SAVED_MESSAGE)
+    status = (r or {}).get("status")
+    if status == "limit":
+        raise HTTPException(status_code=409, detail=NEW_WORD_LIMIT_MESSAGE)
+    if status == "duplicate":
+        return await _recorded_result(uid, body.word_id, (r or {}).get("prior") or {})
+    if status == "exists":
+        # Started meanwhile (another request or instance): an ordinary answer now.
+        prev = await repo.get_word_progress(uid, body.word_id)
+        if prev is None:
+            raise HTTPException(status_code=503, detail=ANSWER_NOT_SAVED_MESSAGE)
+        return await _apply_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now, prev, clock, day)
+    if status != "started":
+        log.warning("start_new_word: unexpected result")
+        raise HTTPException(status_code=503, detail=ANSWER_NOT_SAVED_MESSAGE)
+    xp_gain = 10 if correct else 2
+    try:
+        await repo.increment_user_xp(uid, xp_gain)      # after the commit; the answer is already saved
+    except Exception as e:
+        log.warning("xp increment failed after a new word was saved: %s", type(e).__name__)
+    result = _answer_result(correct, correct_answer, updated, xp_gain, False)
+    _remember_attempt(uid, aid, result)
+    return result
+
+
+async def _apply_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now, prev, clock=0, day=None) -> dict:
+    import daily_plan as dp
+    day = day or dp.local_day(now, clock)
+    updated = adaptive_update_progress(prev, correct, body.response_time_ms, word_meta, now)
+    updated_full = {"user_id": uid, "word_id": body.word_id, **updated}
+    if not prev:
+        updated_full["created_at"] = now
+        updated_full["first_learning_day"] = day.isoformat()     # the word's new-word day, set once
+    elif prev.get("first_learning_day"):
+        updated_full["first_learning_day"] = str(prev["first_learning_day"])[:10]   # kept as recorded
+    was_mastered = bool(prev and prev.get("status") == "MASTERED")
+    await repo.upsert_word_progress(uid, body.word_id, updated_full)
+    xp_gain = 10 if correct else 2
+    await repo.increment_user_xp(uid, xp_gain)
+
+    just_mastered = updated["status"] == "MASTERED" and not was_mastered
+    if just_mastered:
+        await repo.log_event(uid, "word_mastered", {"word_id": body.word_id})
+    await repo.log_event(uid, "answer_submitted",
+                         _answer_props(body, correct, correct_answer, sid, aid, prev, updated, day, clock))
+
+    result = _answer_result(correct, correct_answer, updated, xp_gain, just_mastered)
+    _remember_attempt(uid, aid, result)
     return result
 
 
@@ -1544,24 +1612,32 @@ async def progress_overview(
 
     The clock is the shared learning clock (user_clock: `tz` and/or `tz_offset`, as on
     /plan/today), so today's new-word allowance (`new_words_left`, null = unlimited,
-    omitted when unknown) is the one /plan/today, /home/summary and practice use."""
-    import daily_plan as dp
+    omitted when unknown) is the one /plan/today, /home/summary and practice use.
+    Charts are per learning day in that clock (IANA zone: each date's own offset); see
+    progress_insights for the historical time-zone rules."""
     import progress_insights as pi
     uid = user["user_id"]
     now = now_utc()
-    tz_offset = dp.offset_minutes(clock, now)   # charts work with a fixed offset
     prof = await get_or_create_profile(uid)
     progresses = await repo.get_all_progress(uid)
     published = await all_words_cache()
     by_id = {w["id"]: w for w in published}
-    since = pi.window_start(now, tz_offset)
+    try:
+        day, recent_answers, _ = await learning_day(uid, clock, now)
+    except Exception as e:
+        logging.getLogger("vocabist").warning("progress overview: learning day unavailable: %s", e)
+        day, recent_answers = None, None
+    since = pi.window_start(now, clock, today=day)
 
     try:
-        events = pi.dedupe_answers(await repo.get_answer_events_since(uid, since))
+        # Two extra days: an answer's stamped learning day can be later than its
+        # calendar day (travel policy), so it may sit in the first chart day.
+        events = pi.dedupe_answers(await repo.get_answer_events_since(uid, since - timedelta(days=2)))
         completed = await repo.get_events_since(uid, "learning_session_completed", since)
     except Exception as e:
         logging.getLogger("vocabist").warning("progress overview: events unavailable: %s", e)
         events, completed = None, []
+    window_events = [e for e in events or [] if (ensure_aware(e.get("created_at")) or now) >= since]
     try:
         sessions = await repo.get_study_sessions(uid)
     except Exception:
@@ -1582,8 +1658,9 @@ async def progress_overview(
                          "reasons": pi.strengthen_reasons(p, now)})
     left_known, left = False, None
     try:
-        day, answers, _ = await learning_day(uid, clock, now)
-        left, left_known = await new_words_left(user, progresses, clock, now, day, answers), True
+        if day is None:
+            raise RuntimeError("answer log unavailable")
+        left, left_known = await new_words_left(user, progresses, clock, now, day, recent_answers), True
         new_available = (await select_mission_words(user, clock))["new_count"]
     except Exception as e:
         logging.getLogger("vocabist").warning("progress overview: new-word allowance unavailable: %s", e)
@@ -1592,12 +1669,12 @@ async def progress_overview(
     out = {
         "is_new_student": counts["encountered"] == 0,
         "counts": counts,
-        "activity": pi.activity(events, progresses, now, tz_offset) if events is not None else None,
-        "recall": pi.recall(events, progresses, since, now) if events is not None else None,
+        "activity": pi.activity(events, progresses, now, clock, today=day) if events is not None else None,
+        "recall": pi.recall(window_events, progresses, since, now, clock) if events is not None else None,
         "levels": pi.by_level(published, progresses),
         "topics": pi.by_topic(published, progresses, topics, now) if topics is not None else None,
         "strengthen": weak,
-        "sessions": pi.recent_sessions(sessions, completed, events or [], tz_offset) if sessions is not None else None,
+        "sessions": pi.recent_sessions(sessions, completed, events or [], clock) if sessions is not None else None,
         "next_step": pi.next_step(counts, weak, new_available, (prof.get("level") or "").upper()),
         "streak": {"current": prof.get("streak", 0), "longest": prof.get("longest_streak", 0)},
         "student_level": prof.get("level"),

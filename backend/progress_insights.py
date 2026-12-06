@@ -11,12 +11,27 @@ Definitions (existing rules, unchanged):
   in review    encountered, not mastered, with a scheduled next review.
   due          in review with next_review_at <= now (same rule as the mission).
 Answer metrics use `answer_submitted` events, one per question attempt
-(duplicate attempt ids counted once), in the student's local calendar days.
+(duplicate attempt ids counted once).
+
+Daily charts use learning days, the same days as Home, the streak and the new-word
+allowance (daily_plan.event_local_day / first_learning_days):
+  * an answer goes on the `local_date` stamped when it was recorded (never moved by
+    later travel);
+  * an older answer without a stamp goes on its local date in the clock recorded with
+    it (`tz`), else in the student's current clock. With an IANA zone every date uses
+    its own UTC offset, so 23- and 25-hour daylight-saving days are exact. Answers
+    placed by the current clock are counted in `activity.fallback_events`;
+  * the chart ends on today's learning day (it may be a day ahead of the calendar
+    after flying west, as the travel policy keeps learning days from moving back).
+Timestamps stay in UTC; nothing stored is rewritten.
 """
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional
+
+from daily_plan import (LocalTZ, event_local_day, first_learning_days, local_day, local_midnight_utc,
+                        uses_fallback_clock)
 
 CEFR_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"]
 LEARNED = {"LEARNING", "RECALLING", "MASTERED"}
@@ -78,22 +93,23 @@ def vocabulary_counts(progresses: List[Dict[str, Any]], now: datetime) -> Dict[s
 
 
 def activity(events: List[Dict[str, Any]], progresses: List[Dict[str, Any]], now: datetime,
-             tz_offset_minutes: int, days: int = WINDOW_DAYS) -> Dict[str, Any]:
-    """Per local day: answers, correct, words first answered that day."""
-    off = timedelta(minutes=-tz_offset_minutes)
-    today = (now + off).date()
+             tz: LocalTZ, days: int = WINDOW_DAYS, today: Optional[date] = None) -> Dict[str, Any]:
+    """Per learning day: answers, correct, words started that day (see module notes).
+    `tz` is the student's clock (IANA zone or getTimezoneOffset minutes); `today` is the
+    learning day from the server (defaults to today's date in `tz`)."""
+    today = today or local_day(now, tz)
     span = [today - timedelta(days=i) for i in range(days - 1, -1, -1)]
     per = {d: {"date": d.isoformat(), "answered": 0, "correct": 0, "new_words": 0} for d in span}
+    fallback = 0
     for e in events:
-        t = _aware(e.get("created_at"))
-        d = (t + off).date() if t else None
+        d = event_local_day(e, tz)
         if d in per:
             per[d]["answered"] += 1
             per[d]["correct"] += 1 if (e.get("props") or {}).get("correct") else 0
-    for p in progresses:
-        t = _aware(p.get("created_at"))
-        d = (t + off).date() if t else None
-        if d in per and int(p.get("times_seen", 0) or 0) > 0:
+            fallback += uses_fallback_clock(e)
+    encountered = {p.get("word_id") for p in progresses if int(p.get("times_seen", 0) or 0) > 0}
+    for wid, d in first_learning_days(events, progresses, tz).items():
+        if d in per and wid in encountered:
             per[d]["new_words"] += 1
     rows = [per[d] for d in span]
 
@@ -102,11 +118,11 @@ def activity(events: List[Dict[str, Any]], progresses: List[Dict[str, Any]], now
         return {"answered": sum(r["answered"] for r in part), "correct": sum(r["correct"] for r in part),
                 "new_words": sum(r["new_words"] for r in part),
                 "active_days": sum(1 for r in part if r["answered"] > 0)}
-    return {"days": rows, "last_7": window(7), "last_30": window(days)}
+    return {"days": rows, "last_7": window(7), "last_30": window(days), "fallback_events": fallback}
 
 
 def recall(events: List[Dict[str, Any]], progresses: List[Dict[str, Any]], window_start: datetime,
-           now: datetime) -> Dict[str, Any]:
+           now: datetime, tz: LocalTZ = 0) -> Dict[str, Any]:
     """Three separate rates, each with its own denominator.
     all_time    progress counters (times_correct / all answers ever recorded)
     first_try   the first answer ever given to a word, for words first answered
@@ -142,7 +158,7 @@ def recall(events: List[Dict[str, Any]], progresses: List[Dict[str, Any]], windo
         lo, hi = now - timedelta(days=7 * (i + 1)), now - timedelta(days=7 * i)
         block = [e for e in events if lo < (_aware(e.get("created_at")) or now) <= hi]
         bc = sum(1 for e in block if (e.get("props") or {}).get("correct"))
-        weekly.append({"start": lo.date().isoformat(), "end": hi.date().isoformat(),
+        weekly.append({"start": local_day(lo, tz).isoformat(), "end": local_day(hi, tz).isoformat(),
                        "answered": len(block), "accuracy": _rate(bc, len(block))})
     return {
         "all_time": {"correct": tc, "wrong": tw, "accuracy": _rate(tc, tc + tw)},
@@ -222,16 +238,21 @@ def strengthen_reasons(p: Dict[str, Any], now: datetime) -> List[str]:
 
 
 def recent_sessions(sessions: List[Dict[str, Any]], completed_events: List[Dict[str, Any]],
-                    answer_events: List[Dict[str, Any]], tz_offset_minutes: int, limit: int = 8) -> List[Dict[str, Any]]:
+                    answer_events: List[Dict[str, Any]], tz: LocalTZ, limit: int = 8) -> List[Dict[str, Any]]:
     """Completed study sessions that recorded at least one answer, newest first.
     Words practised comes from the session's own answers when the completion
-    event links them (sessions from before that link existed show no count)."""
-    off = timedelta(minutes=-tz_offset_minutes)
+    event links them (sessions from before that link existed show no count).
+    The date is the learning day of the session's first answer when linked, else the
+    session's time in `tz` (that date's own offset for an IANA zone)."""
     words_by_sid: Dict[str, set] = {}
+    day_by_sid: Dict[str, date] = {}
     for e in answer_events:
         p = e.get("props") or {}
         if p.get("session_id"):
             words_by_sid.setdefault(p["session_id"], set()).add(p.get("word_id"))
+            d = event_local_day(e, tz)
+            if d and (p["session_id"] not in day_by_sid or d < day_by_sid[p["session_id"]]):
+                day_by_sid[p["session_id"]] = d
     links = []
     for e in completed_events:
         p = e.get("props") or {}
@@ -242,15 +263,16 @@ def recent_sessions(sessions: List[Dict[str, Any]], completed_events: List[Dict[
     out = []
     for s in rows[:limit]:
         t = _aware(s["created_at"])
-        words = None
+        words, day = None, None
         for lt, ans, sid in links:
             if lt and abs((lt - t).total_seconds()) <= 60 and ans == s.get("answered") and sid in words_by_sid:
                 words = len(words_by_sid[sid])
+                day = day_by_sid.get(sid)
                 break
         answered, correct = int(s.get("answered", 0)), int(s.get("correct", 0) or 0)
         out.append({
             "label": SOURCE_LABELS.get(s.get("source") or "", "Practice"),
-            "date": (t + off).date().isoformat(),
+            "date": (day or local_day(t, tz)).isoformat(),
             "answered": answered, "correct": correct,
             "accuracy": round(100 * correct / answered) if answered else None,
             "minutes": round((s.get("duration_ms") or 0) / 60000) if s.get("duration_ms") else None,
@@ -279,7 +301,7 @@ def next_step(counts: Dict[str, int], strengthen: List[Dict[str, Any]], new_avai
             "action": "Explore", "href": "/(tabs)/discover"}
 
 
-def window_start(now: datetime, tz_offset_minutes: int, days: int = WINDOW_DAYS) -> datetime:
-    off = timedelta(minutes=-tz_offset_minutes)
-    first: date = (now + off).date() - timedelta(days=days - 1)
-    return datetime(first.year, first.month, first.day, tzinfo=timezone.utc) - off
+def window_start(now: datetime, tz: LocalTZ, days: int = WINDOW_DAYS, today: Optional[date] = None) -> datetime:
+    """UTC instant at which the first chart day begins (local midnight, DST-aware)."""
+    first: date = (today or local_day(now, tz)) - timedelta(days=days - 1)
+    return local_midnight_utc(first, tz)

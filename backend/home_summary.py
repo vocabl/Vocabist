@@ -2,15 +2,20 @@
 
 Pure functions over data the API already stores (user_word_progress rows and
 `answer_submitted` analytics events), so the Home screen never shows invented
-numbers. Days are computed in the student's local time using the JavaScript
-`Date.getTimezoneOffset()` value (minutes, UTC minus local) sent by the app.
+numbers. Days are learning days in the student's clock (an IANA zone, or the
+JavaScript `Date.getTimezoneOffset()` value from older apps).
+
+A word counts as new on the learning day it was started (daily_plan.first_learning_days,
+the same rule as the daily new-word allowance), not on its progress row's creation time
+in today's clock, so Home's "new today" always equals the allowance used.
 """
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional
 
-from daily_plan import LocalTZ, event_local_day, local_day as _plan_local_day, local_midnight_utc
+from daily_plan import (LocalTZ, event_local_day, first_learning_days, local_day as _plan_local_day,
+                        local_midnight_utc)
 
 WEEK_DAYS = 7
 OVERDUE_AFTER = timedelta(days=1)
@@ -78,16 +83,17 @@ def build_home_summary(
     per_day = {d: {"date": d.isoformat(), "answered": 0, "correct": 0, "new_words": 0} for d in days}
     progresses = list(progresses)
 
-    first_seen: Dict[str, Optional[date]] = {}
-    practiced_today: set = set()
+    answer_events = list(answer_events) if answer_events is not None else None
+    # The learning day each word was started (stamped once; never moved by travel).
+    first_day = first_learning_days(answer_events or [], progresses, tz)
+    for d in first_day.values():
+        if d in per_day:
+            per_day[d]["new_words"] += 1
+    practiced_today: set = {wid for wid, d in first_day.items() if d == today}
     due = overdue = 0
     learned = mastered = 0
     for p in progresses:
         wid = p.get("word_id")
-        created = _local_day(p.get("created_at"), tz)
-        first_seen[wid] = created
-        if created in per_day:
-            per_day[created]["new_words"] += 1
         if _local_day(p.get("last_reviewed_at"), tz) == today:
             practiced_today.add(wid)
         status = p.get("status")
@@ -118,7 +124,7 @@ def build_home_summary(
             if props.get("word_id"):
                 practiced_today.add(props["word_id"])
 
-    new_today = sum(1 for wid in practiced_today if first_seen.get(wid) == today)
+    new_today = sum(1 for d in first_day.values() if d == today)
     reviews_today = len(practiced_today) - new_today
     target = daily_target(profile.get("daily_minutes"))
 

@@ -7,6 +7,10 @@ name: Backend tests
 # test_new_features, test_practice_engine, test_progress_insights_v2, test_vocably_api,
 # test_dual_write_failure_injection (manual script; also switches DB_BACKEND at import). In-memory repository and a fake email
 # sender: no database, no email provider, no secrets.
+#
+# Job `postgres`: the daily new-word allowance in a real PostgreSQL server (a throwaway
+# CI service container, never Supabase): migrations 001-012 as on Supabase, then
+# concurrent connections, threads and separate processes (tests/test_pg_new_word_allowance.py).
 on:
   workflow_dispatch:
   push:
@@ -38,7 +42,7 @@ jobs:
         run: pip install -r requirements.txt pytest==9.1.1
 
       - name: Compile check
-        run: python -m py_compile server.py password_reset.py email_delivery.py daily_plan.py home_summary.py preferences.py english_variants.py db/*.py
+        run: python -m py_compile server.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py preferences.py english_variants.py db/*.py
 
       - name: Tests
         env:
@@ -57,6 +61,8 @@ jobs:
           tests/test_home_summary.py
           tests/test_progress_insights.py
           tests/test_progress_overview_tz.py
+          tests/test_learning_day_counts.py
+          tests/test_new_word_atomic_api.py
           tests/test_account_integrity.py
           tests/test_discover_overview.py
           tests/test_word_lesson.py
@@ -67,3 +73,57 @@ jobs:
           tests/test_gateway_nvidia.py
           tests/test_embedding_calibration_v2.py
           tests/test_embedding_v2_integration.py
+
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16      # plain PostgreSQL + pgvector (migration 009), like Supabase
+        env:
+          POSTGRES_USER: vocabist
+          POSTGRES_DB: vocabist_test
+          POSTGRES_HOST_AUTH_METHOD: trust # throwaway container on the runner; no password at all
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vocabist -d vocabist_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      VOCABIST_PG_TEST_DSN: postgresql://vocabist@localhost:5432/vocabist_test
+      DB_BACKEND: mongo   # never contacted: the tests replace server.repo
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest==9.1.1 psycopg2-binary==2.9.10
+
+      - name: Supabase roles (names only, no login)
+        run: |
+          for r in anon authenticated service_role; do
+            psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE $r NOLOGIN"
+          done
+
+      - name: Migrations 001-011 (as applied on Supabase)
+        run: |
+          for f in migrations/00[1-9]_*.sql migrations/01[01]_*.sql; do
+            echo "== $f"
+            psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+
+      - name: Migration 012, twice (must be idempotent)
+        run: |
+          psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f migrations/012_atomic_new_word_allowance.sql
+          psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f migrations/012_atomic_new_word_allowance.sql
+
+      - name: PostgreSQL tests (real connections, threads, processes)
+        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py

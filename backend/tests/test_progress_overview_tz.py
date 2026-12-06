@@ -219,7 +219,7 @@ def test_daylight_saving_transition_uses_the_zone_not_a_stale_offset(env):
     client, repo, clock = env
     clock["now"] = utc(2030, 3, 11, 4, 30)
     seed_new_words(repo, LIMIT, utc(2030, 3, 11, 2, 0), "2030-03-10")       # 22:00 EDT, Mar 10
-    assert dp.offset_minutes(ZoneInfo("America/New_York"), clock["now"]) == 240
+    assert clock["now"].astimezone(ZoneInfo("America/New_York")).utcoffset() == timedelta(hours=-4)
     assert left_everywhere(client, tz="America/New_York", tz_offset=300) == LIMIT  # stale EST offset ignored
 
 

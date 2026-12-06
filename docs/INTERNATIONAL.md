@@ -108,10 +108,34 @@ and stored plans).
 | West across midnight (London → New York, Kolkata → Los Angeles) | The current learning day continues until the new clock reaches the next date; nothing is reopened, re-earned or counted twice |
 | Manual zone set or cleared | Takes effect immediately with the same rules |
 
-**New-word allowance**: a word counts on the learning day stamped on its first answer; that stamp never
-changes. Words from before this rule fall back to their progress row's creation time. The check and the
-first write run under a per-user lock on every endpoint, so concurrent requests cannot exceed it, and the
-remaining allowance is never negative.
+**New-word allowance**: a word counts on the learning day it was started (`first_learning_day`, written
+once by the database; else the `local_date` stamped on its first answer). That day never changes. Words
+from before this rule fall back to their progress row's creation time. PostgreSQL makes the decision and
+the first write in one transaction under a per-student lock (migration 012), so concurrent requests on
+any number of API instances cannot exceed it, and the remaining allowance is never negative.
+
+### Historical days (Home week, Progress charts, recent sessions)
+
+Two days are kept apart:
+
+- **Learning day**: the day an answer counts for (streak, allowance, plan). Stored as `local_date` when
+  the answer is recorded. After flying west it can be a day ahead of the calendar.
+- **Calendar day**: the local date on which the answer was given, in the clock recorded with it (`tz`).
+  `daily_plan.event_calendar_day` returns it; it is not used for daily totals.
+
+Daily totals (Home's week, the 30-day Progress chart, "new words" per day, session dates) use the
+learning day, so they match the streak and allowance. The chart ends on today's learning day.
+
+For an answer without `local_date` (recorded before it existed): its timestamp in the clock recorded
+with it (`tz`), else, when neither was stored, in the student's **current** clock. That fallback is the
+only estimate; it is counted in the Progress response as `activity.fallback_events`. Production
+answers recorded before this release have neither field, so their days are estimated this way (no
+history of a student's earlier zones exists).
+
+With an IANA zone, each historical date uses its own UTC offset (`zoneinfo`), so 23- and 25-hour
+daylight-saving days, half-hour zones (India, Adelaide) and quarter-hour zones (Kathmandu) are exact.
+Only an older app that sends a bare offset and has no stored zone gets a fixed offset. Timestamps stay
+in UTC and no stored answer is rewritten.
 
 **Known, bounded effect**: moving the clock forward (flying east, or choosing a zone ahead) can start the
 next learning day early, once. It cannot be repeated by switching back, because learning days never move

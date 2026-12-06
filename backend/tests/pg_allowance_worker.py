@@ -1,0 +1,211 @@
+"""Helpers for tests/test_pg_new_word_allowance.py: a real PostgreSQL connection per
+thread, and "API instance" processes.
+
+Each instance is a separate OS process (multiprocessing, spawn) with its own database
+connections, like two Render instances. In API mode it runs the real FastAPI routes
+(/practice/start, /practice/answer) with progress rows and answer events stored in
+PostgreSQL; only profile, XP and word content stay in process memory.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import os
+import sys
+import threading
+from datetime import date, datetime
+from decimal import Decimal
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+
+
+def connect(dsn: str):
+    import psycopg2
+    conn = psycopg2.connect(dsn)
+    conn.autocommit = True          # one statement = one transaction, as PostgREST RPC calls
+    return conn
+
+
+def call_start_new_word(conn, params: dict) -> dict:
+    with conn.cursor() as c:
+        c.execute("SELECT public.start_new_word(%s, %s, %s, %s, %s::jsonb, %s::jsonb, %s)", (
+            params["p_user_id"], params["p_word_id"], params["p_learning_day"], params["p_daily_limit"],
+            json.dumps(params["p_progress"]), json.dumps(params["p_answer_props"]), params["p_attempt_id"]))
+        return c.fetchone()[0]
+
+
+def sql_params(user_id, word_id, day, limit, attempt_id=None, now=None, props=None) -> dict:
+    """The arguments the API sends (db.supabase_repo.start_new_word_params), with a real
+    first-answer progress row from the adaptive engine."""
+    from adaptive_learning import update_progress
+    from db.supabase_repo import start_new_word_params
+    from datetime import timezone
+    now = now or datetime.now(timezone.utc)
+    upd = update_progress(None, True, 3000, {"cefr": "B1"}, now)
+    doc = {"user_id": user_id, "word_id": word_id, **upd, "created_at": now}
+    answer = {"word_id": word_id, "correct": True, "mode": "meaning_mcq", "session_id": None,
+              "attempt_id": attempt_id, "local_date": str(day), "tz": "UTC", "new_word": True, **(props or {})}
+    return start_new_word_params(user_id, word_id, day, limit, doc, answer, attempt_id)
+
+
+def sql_worker(dsn, barrier, jobs, out):
+    """Process entry: one connection per job thread; all threads start together."""
+    results = [None] * len(jobs)
+
+    def run(i, job):
+        conn = connect(dsn)
+        try:
+            p = sql_params(job["user_id"], job["word_id"], date.fromisoformat(job["day"]), job["limit"],
+                           job.get("attempt_id"))
+            barrier.wait(timeout=60)
+            results[i] = call_start_new_word(conn, p)["status"]
+        except Exception as e:  # report, the test decides
+            results[i] = f"error:{type(e).__name__}:{e}"
+        finally:
+            conn.close()
+
+    threads = [threading.Thread(target=run, args=(i, j)) for i, j in enumerate(jobs)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    out.put(results)
+
+
+# ---------------------------------------------------------------------------- API instance
+
+def _plain(v):
+    if isinstance(v, Decimal):
+        return float(v)
+    if isinstance(v, list):
+        return [_plain(x) for x in v]
+    return v
+
+
+def make_pg_repo(dsn: str):
+    """FakeRepo (words, profile, XP in memory) whose progress rows and answer events
+    live in PostgreSQL, and which uses public.start_new_word like SupabaseRepository."""
+    from psycopg2.extras import RealDictCursor
+    from test_practice_flow import FakeRepo
+    from db.supabase_repo import start_new_word_params
+
+    local = threading.local()
+
+    def conn():
+        c = getattr(local, "conn", None)
+        if c is None or c.closed:
+            c = local.conn = connect(dsn)
+        return c
+
+    def rows(sql, args):
+        with conn().cursor(cursor_factory=RealDictCursor) as c:
+            c.execute(sql, args)
+            return [{k: _plain(v) for k, v in r.items()} for r in c.fetchall()]
+
+    class PgRepo(FakeRepo):
+        ATOMIC_NEW_WORDS = True
+
+        def __init__(self, user_id):
+            super().__init__()
+            self.user_id = user_id
+            self.profile["user_id"] = user_id
+
+        async def get_word_progress(self, uid, wid):
+            r = rows("SELECT * FROM public.user_word_progress WHERE user_id = %s AND word_id = %s", (uid, wid))
+            return r[0] if r else None
+
+        async def get_all_progress(self, uid):
+            return rows("SELECT * FROM public.user_word_progress WHERE user_id = %s", (uid,))
+
+        async def find_progress_by_words(self, uid, ids):
+            return rows("SELECT * FROM public.user_word_progress WHERE user_id = %s AND word_id = ANY(%s)",
+                        (uid, list(ids)))
+
+        async def get_progress_by_statuses(self, uid, statuses):
+            return rows("SELECT * FROM public.user_word_progress WHERE user_id = %s AND status = ANY(%s)",
+                        (uid, list(statuses)))
+
+        async def upsert_word_progress(self, uid, wid, doc):
+            from db.supabase_repo import _serialize_doc
+            d = _serialize_doc({k: v for k, v in doc.items() if k != "id"})
+            with conn().cursor() as c:
+                c.execute("""
+                    UPDATE public.user_word_progress p SET
+                      status = r.status, mastery_score = r.mastery_score, confidence_score = r.confidence_score,
+                      difficulty = r.difficulty, times_seen = r.times_seen, times_correct = r.times_correct,
+                      times_wrong = r.times_wrong, consecutive_correct = r.consecutive_correct,
+                      review_interval = r.review_interval, last_reviewed_at = r.last_reviewed_at,
+                      next_review_at = r.next_review_at, average_response_time = r.average_response_time,
+                      recent_results = r.recent_results, last_reason_codes = r.last_reason_codes
+                    FROM jsonb_populate_record(NULL::public.user_word_progress, %s::jsonb) r
+                    WHERE p.user_id = %s AND p.word_id = %s""", (json.dumps(d), uid, wid))
+                if c.rowcount != 1:
+                    raise RuntimeError("upsert of a missing progress row")
+
+        async def start_new_word(self, uid, wid, day, limit, doc, props, aid):
+            return call_start_new_word(conn(), start_new_word_params(uid, wid, day, limit, doc, props, aid))
+
+        async def log_event(self, uid, event, props):
+            if event == "answer_submitted":
+                with conn().cursor() as c:
+                    c.execute("INSERT INTO public.analytics_events (user_id, event, props) VALUES (%s, %s, %s::jsonb)",
+                              (uid, event, json.dumps(props, default=str)))
+            else:
+                await super().log_event(uid, event, props)
+
+        async def get_answer_events_since(self, uid, since):
+            return rows("SELECT props, created_at FROM public.analytics_events WHERE user_id = %s "
+                        "AND event = 'answer_submitted' AND created_at >= %s", (uid, since))
+
+        async def get_events_since(self, uid, event, since):
+            if event == "answer_submitted":
+                return await self.get_answer_events_since(uid, since)
+            return await super().get_events_since(uid, event, since)
+
+    return PgRepo
+
+
+def api_worker(dsn, barrier, user_id, word_ids, tz, out):
+    """Process entry: one API instance. Starts one session per word, then answers all of
+    them at once from separate threads (each with its own TestClient and connection)."""
+    try:
+        from fastapi.testclient import TestClient
+        import server
+        from test_practice_flow import USER
+
+        repo = make_pg_repo(dsn)(user_id)
+        server.repo = repo
+        server.app.dependency_overrides[server.get_current_user] = lambda: {**USER, "user_id": user_id}
+        clock = {"tz": tz}
+        client = TestClient(server.app)          # no lifespan: nothing else is contacted
+        bodies = []
+        for wid in word_ids:
+            s = client.post("/api/practice/start", params={"source": "word", "ref": wid, **clock}).json()
+            qs = [q for q in s.get("questions", []) if q["mode"] != "sentence_usage"]
+            if not qs:
+                bodies.append(None)
+                continue
+            q = qs[0]
+            bodies.append({"word_id": q["word_id"], "mode": q["mode"], "answer": q["answer"],
+                           "response_time_ms": 3000, "session_id": s["session_id"],
+                           "attempt_id": q["attempt_key"], **clock})
+        codes = [None] * len(bodies)
+
+        def run(i, body):
+            c = TestClient(server.app)
+            barrier.wait(timeout=60)
+            if body is None:
+                codes[i] = "no-question"
+                return
+            codes[i] = c.post("/api/practice/answer", json=copy.deepcopy(body)).status_code
+
+        threads = [threading.Thread(target=run, args=(i, b)) for i, b in enumerate(bodies)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        out.put(codes)
+    except Exception as e:
+        out.put([f"error:{type(e).__name__}:{e}"])

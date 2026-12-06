@@ -11,6 +11,11 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 class DatabaseRepository:
     """All methods raise NotImplementedError if not overridden."""
 
+    # True when start_new_word decides the daily new-word allowance in the database
+    # (atomic across API instances). False: the API uses an in-process lock instead,
+    # which is only correct for a single API process.
+    ATOMIC_NEW_WORDS = False
+
     # ------------------------------------------------------------------ #
     # AUTH — sessions + users
     # ------------------------------------------------------------------ #
@@ -218,6 +223,15 @@ class DatabaseRepository:
     async def upsert_word_progress(
         self, user_id: str, word_id: str, doc: Dict[str, Any]
     ) -> None:
+        raise NotImplementedError
+
+    async def start_new_word(
+        self, user_id: str, word_id: str, learning_day: Any, daily_limit: Optional[int],
+        progress_doc: Dict[str, Any], answer_props: Dict[str, Any], attempt_id: Optional[str],
+    ) -> Dict[str, Any]:
+        """First scored answer on a word with no progress row, decided atomically:
+        {"status": "started" | "limit" | "exists" | "duplicate", ...}. Only for
+        repositories with ATOMIC_NEW_WORDS = True (see migration 012)."""
         raise NotImplementedError
 
     # ------------------------------------------------------------------ #

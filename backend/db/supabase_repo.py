@@ -97,6 +97,23 @@ def _serialize_doc(doc: Dict[str, Any]) -> Dict[str, Any]:
     return result
 
 
+def start_new_word_params(user_id: str, word_id: str, learning_day: Any, daily_limit: Optional[int],
+                          progress_doc: Dict[str, Any], answer_props: Dict[str, Any],
+                          attempt_id: Optional[str]) -> Dict[str, Any]:
+    """Arguments for public.start_new_word (migration 012), JSON-serialisable."""
+    progress = _serialize_doc(progress_doc)
+    progress.pop("id", None)
+    return {
+        "p_user_id": user_id,
+        "p_word_id": word_id,
+        "p_learning_day": learning_day.isoformat() if hasattr(learning_day, "isoformat") else str(learning_day),
+        "p_daily_limit": None if daily_limit is None else int(daily_limit),
+        "p_progress": progress,
+        "p_answer_props": _serialize_doc(answer_props),
+        "p_attempt_id": attempt_id or None,
+    }
+
+
 # ------------------------------------------------------------------ #
 # BYTEA helpers
 # ------------------------------------------------------------------ #
@@ -584,6 +601,28 @@ class SupabaseRepository(DatabaseRepository):
         await sb.table("user_word_progress").upsert(
             clean, on_conflict="user_id,word_id"
         ).execute()
+
+    # ------------------------------------------------------------------ #
+    # DOMAIN: DAILY NEW-WORD ALLOWANCE (atomic in PostgreSQL, migration 012)
+    # ------------------------------------------------------------------ #
+    ATOMIC_NEW_WORDS = True
+
+    async def start_new_word(
+        self, user_id: str, word_id: str, learning_day: Any, daily_limit: Optional[int],
+        progress_doc: Dict[str, Any], answer_props: Dict[str, Any], attempt_id: Optional[str],
+    ) -> Dict[str, Any]:
+        """public.start_new_word: one RPC = one transaction (allowance check, progress
+        row and answer event together, under a per-user advisory lock). Errors are
+        raised to the caller, which refuses the answer; nothing is retried here."""
+        sb = await self._client()
+        r = await sb.rpc("start_new_word", start_new_word_params(
+            user_id, word_id, learning_day, daily_limit, progress_doc, answer_props, attempt_id)).execute()
+        data = r.data if r is not None else None
+        if isinstance(data, list):          # some PostgREST versions wrap scalar results
+            data = data[0] if data else None
+        if not isinstance(data, dict) or "status" not in data:
+            raise RuntimeError("start_new_word returned no decision")
+        return data
 
     # ------------------------------------------------------------------ #
     # DOMAIN: ATOMIC XP  (single RPC — prevents dual-write divergence)

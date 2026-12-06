@@ -138,13 +138,28 @@ def resolve_tz(name: Optional[str], offset_minutes: Any = None) -> Tuple[LocalTZ
     return 0, "UTC"
 
 
-def offset_minutes(tz: LocalTZ, at: datetime) -> int:
-    """The clock's UTC offset at instant `at`, in getTimezoneOffset() form (UTC minus
-    local, minutes), for code that works with a fixed offset (progress charts)."""
-    if isinstance(tz, int):
-        return clamp_offset(tz)
-    off = (aware(at) or datetime.now(timezone.utc)).astimezone(tz).utcoffset() or timedelta(0)
-    return clamp_offset(-int(off.total_seconds() // 60))
+_OFFSET_LABEL = re.compile(r"^UTC([+-])(\d{2}):(\d{2})$")
+
+
+def tz_from_label(label: Any) -> Optional[LocalTZ]:
+    """The clock an answer was recorded in, from its stored `tz` label (tz_label):
+    an IANA name, "UTC" or "UTC+05:30". None when missing or not understood."""
+    if not isinstance(label, str) or not label or len(label) > 64:
+        return None
+    if label == "UTC":
+        return 0
+    m = _OFFSET_LABEL.match(label)
+    if m:
+        east = int(m.group(2)) * 60 + int(m.group(3))
+        if east > 14 * 60:
+            return None
+        return -east if m.group(1) == "+" else east
+    if _ZONE_NAME.match(label):
+        try:
+            return ZoneInfo(label)
+        except (ZoneInfoNotFoundError, ValueError, OSError):
+            return None
+    return None
 
 
 def tz_label(tz: LocalTZ) -> str:
@@ -174,12 +189,14 @@ def local_midnight_utc(day: date, tz: LocalTZ) -> datetime:
 
 
 def event_local_day(e: Dict[str, Any], tz: LocalTZ) -> Optional[date]:
-    """The local day an event belongs to.
+    """The learning day an answer belongs to (Home, streak, allowance, Progress charts).
 
-    Answers recorded by current servers carry `local_date`: the learner's date, in the
-    clock in force when they answered. That date is kept even if the learner later travels
-    or changes time zone, so progress never moves between days. Older events are placed by
-    their UTC timestamp in the current clock.
+    1. `local_date`, stamped when the answer was recorded: the learning day under the
+       travel policy. Kept for ever, so later travel never moves the answer.
+    2. Otherwise the answer's timestamp in the clock it was recorded in (`tz` label).
+    3. Otherwise (answers from before either was stored) the timestamp in `tz`, the
+       student's current clock. With an IANA zone, each date uses that date's own
+       UTC offset (daylight saving). See event_calendar_day / uses_fallback_clock.
     """
     ld = (e.get("props") or {}).get("local_date")
     if isinstance(ld, str):
@@ -187,7 +204,29 @@ def event_local_day(e: Dict[str, Any], tz: LocalTZ) -> Optional[date]:
             return date.fromisoformat(ld)
         except ValueError:
             pass
-    return local_day(e.get("created_at"), tz)
+    return event_calendar_day(e, tz)
+
+
+def event_calendar_day(e: Dict[str, Any], tz: LocalTZ) -> Optional[date]:
+    """The local calendar date on which an answer was given: its timestamp in the clock
+    recorded with it, else in `tz`. This can be earlier than its learning day (after
+    flying west the learning day does not move back; see effective_learning_day)."""
+    recorded = tz_from_label((e.get("props") or {}).get("tz"))
+    return local_day(e.get("created_at"), tz if recorded is None else recorded)
+
+
+def uses_fallback_clock(e: Dict[str, Any]) -> bool:
+    """True when an answer has neither a valid `local_date` nor a recorded clock, so its
+    day can only be estimated with the student's current clock."""
+    p = e.get("props") or {}
+    ld = p.get("local_date")
+    if isinstance(ld, str):
+        try:
+            date.fromisoformat(ld)
+            return False
+        except ValueError:
+            pass
+    return tz_from_label(p.get("tz")) is None
 
 
 def recorded_learning_days(answer_events: Iterable[Dict[str, Any]],
@@ -225,29 +264,50 @@ def effective_learning_day(clock_day: date, recorded: Iterable[date]) -> date:
     return max(clock_day, latest)
 
 
+def first_learning_days(answer_events: Iterable[Dict[str, Any]],
+                        progresses: Iterable[Dict[str, Any]], tz: LocalTZ) -> Dict[str, date]:
+    """word_id -> the learning day the word was started (its new-word day). One rule for
+    the allowance, Home, the daily plan and Progress:
+
+    1. `first_learning_day` on the progress row (written once by the database together
+       with the first answer; migration 012).
+    2. Otherwise the `local_date` stamped on the word's first answer (`new_word`).
+    3. Otherwise (legacy rows) the progress row's creation time in `tz`.
+
+    A word appears once, however many times it was answered.
+    """
+    out: Dict[str, date] = {}
+    rows = [p for p in progresses if p.get("word_id")]
+    for p in rows:
+        d = _as_date(p.get("first_learning_day"))
+        if d:
+            out[p["word_id"]] = d
+    stamped: Dict[str, Tuple[datetime, date]] = {}
+    for e in answer_events:
+        props = e.get("props") or {}
+        wid = props.get("word_id")
+        if not (props.get("new_word") and wid) or wid in out:
+            continue
+        d = event_local_day(e, tz)
+        at = aware(e.get("created_at")) or datetime.max.replace(tzinfo=timezone.utc)
+        if d and (wid not in stamped or at < stamped[wid][0]):
+            stamped[wid] = (at, d)
+    for wid, (_, d) in stamped.items():
+        out[wid] = d
+    for p in rows:
+        if p["word_id"] not in out:
+            d = local_day(p.get("created_at"), tz)
+            if d:
+                out[p["word_id"]] = d
+    return out
+
+
 def new_words_started(day: date, answer_events: Iterable[Dict[str, Any]],
                       progresses: Iterable[Dict[str, Any]], tz: LocalTZ) -> int:
-    """New words started on learning day `day`.
-
-    A word counts on the learning day stamped on its first answer (`new_word` and
-    `local_date`, recorded under the per-user lock). The stamp never changes, so a later
-    time-zone change cannot free or double-count allowance. Words with no stamped first
-    answer (from before this rule) fall back to their progress row's creation time in the
-    current clock.
-    """
-    events = list(answer_events)
-    stamped_any: Set[str] = set()
-    stamped_today: Set[str] = set()
-    for e in events:
-        p = e.get("props") or {}
-        if p.get("new_word") and p.get("word_id"):
-            stamped_any.add(p["word_id"])
-            if event_local_day(e, tz) == day:
-                stamped_today.add(p["word_id"])
-    legacy = {p.get("word_id") for p in progresses
-              if p.get("word_id") and p.get("word_id") not in stamped_any
-              and local_day(p.get("created_at"), tz) == day}
-    return len(stamped_today | legacy)
+    """New words started on learning day `day` (first_learning_days). The day is fixed
+    when the word is started, so a later time-zone change cannot free or double-count
+    allowance."""
+    return sum(1 for d in first_learning_days(answer_events, progresses, tz).values() if d == day)
 
 
 def daily_target(daily_minutes: Optional[int]) -> int:

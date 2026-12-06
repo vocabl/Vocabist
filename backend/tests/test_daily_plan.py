@@ -327,14 +327,15 @@ def test_resolve_tz_prefers_the_zone_then_the_offset_then_utc():
     assert dp.tz_label(0) == "UTC"
 
 
-def test_offset_minutes_follows_the_zone_at_that_instant():
-    # getTimezoneOffset() form: UTC minus local. New York moved to EDT on 2030-03-10.
-    assert dp.offset_minutes(NY, datetime(2030, 3, 10, 6, 0, tzinfo=timezone.utc)) == 300
-    assert dp.offset_minutes(NY, datetime(2030, 3, 11, 4, 30, tzinfo=timezone.utc)) == 240
-    assert dp.offset_minutes(ZoneInfo("Asia/Kolkata"), datetime(2030, 1, 1, tzinfo=timezone.utc)) == IST
-    assert dp.offset_minutes(ZoneInfo("Europe/London"), datetime(2030, 7, 1, tzinfo=timezone.utc)) == -60
-    assert dp.offset_minutes(-330, datetime(2030, 1, 1, tzinfo=timezone.utc)) == -330
-    assert dp.offset_minutes(0, datetime(2030, 1, 1, tzinfo=timezone.utc)) == 0
+def test_tz_from_label_reads_the_recorded_clock():
+    assert dp.tz_from_label("America/New_York") == NY
+    assert dp.tz_from_label("UTC") == 0
+    assert dp.tz_from_label("UTC+05:30") == IST and dp.tz_from_label("UTC-05:00") == 300
+    assert dp.tz_from_label("UTC+05:45") == -345
+    for bad in (None, "", "Mars/Olympus", "UTC+15:00", "../etc", 42, "x" * 80):
+        assert dp.tz_from_label(bad) is None
+    for tz in (NY, IST, 0, 300):                          # round trip with tz_label
+        assert dp.tz_from_label(dp.tz_label(tz)) == tz
 
 
 def test_dst_spring_forward_uses_the_offset_in_force_at_each_moment():

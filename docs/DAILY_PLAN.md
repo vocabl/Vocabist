@@ -50,21 +50,70 @@ decision uses them yet. A speed rule would first need data on real answer times.
 
 ## Daily new-word limit
 
-A word is "new" on the learning day stamped on its first scored answer (`new_word`,
-`local_date`); older words without a stamp count by their progress row's creation time. Learning days
-never move backwards (see the travel-day policy in `docs/INTERNATIONAL.md`).
-The free plan allows 8 per local day; Pro has no limit.
+A word is "new" on the learning day it was started: the learning day of its first scored answer.
+One rule (`daily_plan.first_learning_days`) gives that day everywhere (allowance, Home's "new today",
+the plan, Progress charts):
+
+1. `user_word_progress.first_learning_day`, written once by the database with the first answer
+   (migration 012);
+2. otherwise the `local_date` stamped on the word's first answer (`new_word: true`);
+3. otherwise (legacy rows) the progress row's creation time in the current clock.
+
+A word counts once, however often or in however many sessions it is answered; duplicate attempts
+are ignored. Learning days never move backwards (see the travel-day policy in `docs/INTERNATIONAL.md`).
+The free plan allows 8 per learning day; Pro has no limit.
 
 | Where | What happens |
 |---|---|
 | `/mission`, `/practice/overview` | Counts show today's remaining allowance |
-| `/plan/today`, `/home/summary`, `/progress/overview` | `new_words_left`: today's remaining allowance (`null` = unlimited), the same value on all three for the same clock. Home and Progress omit it when the answer log cannot be read |
+| `/plan/today`, `/home/summary`, `/progress/overview` | `new_words_left`: today's remaining allowance (`null` = unlimited), the same value on all three for the same clock. Home and Progress omit it when the answer log cannot be read. Home's `today.new_words` is the allowance used (limit − `new_words_left`) |
 | `/practice/start` (every source: plan, mission, new, level, topic, exam, list, word, saved, ...) and `/practice/build` | Unseen words beyond the remaining allowance are left out; the response has `new_limit_reached: true` |
-| `/practice/answer` | A first answer on an unseen word when the limit is used is refused with `409`; nothing is recorded. The check and the write run under a per-user lock, so concurrent answers cannot exceed the limit. The app skips the question and explains why |
+| `/practice/answer` | The first answer on an unseen word is decided by PostgreSQL (below). Over the limit: `409`, nothing recorded; the app skips the question and explains why. Database unable to decide: `503` "Your answer could not be saved right now. Please try again.", nothing recorded and no slot granted; retrying the same attempt is safe |
 | `/plan/today` | Planned new items beyond the remaining allowance (for example after learning topic words first) are `deferred` and not offered, so the plan can still be completed |
 
-The locks are in process memory. The API runs as one uvicorn process; a scaled-out
-deployment would need a database-side guard (for example a unique daily counter row).
+The screens' counts are reads; only `/practice/answer` consumes allowance.
+
+### Atomic enforcement in PostgreSQL (migration 012)
+
+With `DB_BACKEND=supabase` (production) the API calls `public.start_new_word` for a first answer on a
+word the student has no progress row for. One RPC call is one transaction:
+
+1. `pg_advisory_xact_lock` keyed by the student: decisions for one student run one at a time on
+   every API instance; other students are not blocked. The lock ends with the transaction.
+2. The same attempt id already recorded → `duplicate`: the recorded result is returned, nothing written.
+3. A progress row already exists (started meanwhile) → `exists`: recorded as an ordinary answer.
+4. Learning day = the later of the API's learning day and the latest `first_learning_day` already used
+   (within two days), so a stale or westward request cannot reopen an earlier day.
+5. New words already started that day ≥ limit → `limit` (`409`).
+6. Otherwise the progress row (with `first_learning_day`) and the `answer_submitted` event (with that
+   `local_date`) are inserted → `started`. Any error rolls back both.
+
+The API passes the learning day it computed with the shared clock; the function only accepts days
+from UTC today − 1 to UTC today + 3 and invents no time-zone rule of its own. The unique
+`(user_id, word_id)` constraint stops a word from being started twice. XP is added after the commit
+(as before, a separate call). The database is the source of truth: there is no in-memory fallback
+when it cannot decide.
+
+Tested against a real PostgreSQL 16 server in CI (`tests/test_pg_new_word_allowance.py`): 20
+concurrent connections for different words (exactly 8 start), concurrent requests for one word,
+retried attempts, nearly and exactly exhausted allowances, four students at once, an open
+transaction that blocks only its own student, an injected failure (rollback), learning-day
+boundaries, two OS processes with their own connections, and two processes running the real
+`/practice/answer` route against the same database.
+
+Assumptions: the default `READ COMMITTED` isolation (PostgREST's default), and that every API
+instance uses this function (all instances must run the same release; see deployment order).
+Other repositories (`DB_BACKEND=mongo`, `dual`, tests) keep the previous in-process lock, which is
+only correct for one API process.
+
+### Deployment order
+
+1. Apply `backend/migrations/012_atomic_new_word_allowance.sql` in the Supabase SQL Editor (it is
+   additive and can be run again safely). Migrations 010 and 011 must already be applied.
+2. Then deploy the API. An API with this release and no migration 012 refuses every first answer
+   on a new word with `503`.
+3. Check after step 1, before step 2:
+   `SELECT count(*) FROM pg_proc WHERE proname = 'start_new_word';` returns 1.
 
 ## Plan storage and integrity
 

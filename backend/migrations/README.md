@@ -23,6 +23,7 @@ application, designed to faithfully represent the existing MongoDB data model.
 | `007_create_indexes_and_constraints.sql` | All indexes + updated_at trigger | — |
 | `010_password_reset_tokens.sql` | password_reset_tokens (additive) | — |
 | `011_profile_preferences.sql` | profiles.preferences JSONB (additive, default `{}`) | — |
+| `012_atomic_new_word_allowance.sql` | user_word_progress.first_learning_day DATE (additive, backfilled where NULL), two indexes, `public.start_new_word()` (atomic daily new-word allowance) | — |
 
 ---
 
@@ -47,7 +48,7 @@ your shell environment only:
 # the password (for example @ becomes %40).
 export SUPABASE_DB_URL='postgresql://<DB_USER>:<DB_PASSWORD>@<DB_HOST>:<DB_PORT>/<DB_NAME>'
 
-for n in 001 002 003 004 005 006 007 008 009 010; do
+for n in 001 002 003 004 005 006 007 008 009 010 011 012; do
   echo "Running migration ${n}..."
   psql "$SUPABASE_DB_URL" -f ${n}_*.sql
 done
@@ -61,7 +62,8 @@ unset SUPABASE_DB_URL
 - Every `CREATE TABLE` uses `IF NOT EXISTS` — safe to re-run
 - Every `CREATE INDEX` uses `IF NOT EXISTS` — safe to re-run
 - No `DROP`, `TRUNCATE`, or `DELETE` statements anywhere
-- No data modification (INSERT/UPDATE) in any migration file
+- No data modification (INSERT/UPDATE) in any migration file, except 012, which only fills its own
+  new column where it is NULL (re-running changes nothing)
 - Foreign keys reference only stable natural PKs (no UUIDs invented)
 
 ---
