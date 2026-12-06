@@ -50,7 +50,7 @@ jobs:
         run: pip install -r requirements.txt pytest==9.1.1 fsrs==6.3.4
 
       - name: Compile check
-        run: python -m py_compile server.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py content_ingest.py vocab_schema.py tools/content_inventory.py tools/seed_missing_articles.py db/*.py
+        run: python -m py_compile server.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py content_ingest.py vocab_schema.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py db/*.py
 
       - name: Tests
         env:

@@ -43,6 +43,9 @@ class Repo(DatabaseRepository):
     async def update_word(self, wid, updates):
         self.words[wid].update(updates)
 
+    async def load_all_words_full(self):
+        return [copy.deepcopy(w) for w in self.words.values()]
+
     async def load_all_words_minimal(self):
         return [{"id": w["id"], "headword": w["headword"]} for w in self.words.values()]
 
@@ -137,3 +140,22 @@ def test_only_administrators_can_publish(env):
     assert client.post("/api/admin/vocabulary/abate/publish", headers=H("student")).status_code == 403
     assert client.post("/api/admin/vocabulary/abate/publish").status_code == 401
     assert repo.words["abate"]["status"] == "REVIEW"
+
+
+def test_maintenance_promotion_uses_the_same_gate_and_is_a_dry_run_by_default(env):
+    import asyncio
+    import maintenance
+    _, repo = env
+    repo.words["abate"] = dict(READY)
+    repo.words["candid"] = {**READY, "id": "candid", "headword": "candid", "example": "No use here."}
+    repo.words["novice"] = {**READY, "id": "novice", "headword": "novice", "example": "A novice asked.",
+                            "collocations": ["a complete novice"], "provenance": "AI_GENERATED"}
+    dry = asyncio.run(maintenance.promote_reviewed(repo))
+    assert dry["ready"] == 1 and dry["promoted"] == 0 and dry["skipped"] == 2
+    assert all(w["status"] == "REVIEW" for w in repo.words.values()) and audit(repo) == []
+    out = asyncio.run(maintenance.promote_reviewed(repo, apply=True))
+    assert out["promoted"] == 1 and repo.words["abate"]["status"] == "PUBLISHED"
+    assert repo.words["candid"]["status"] == "REVIEW"                       # example does not use the word
+    assert repo.words["novice"]["status"] == "REVIEW"                       # AI content needs a person
+    (a,) = audit(repo)
+    assert a["word_id"] == "abate" and repo.events[0][0] == "maintenance:promote_reviewed"
