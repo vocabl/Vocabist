@@ -30,13 +30,14 @@ def _now():
     return datetime.now(timezone.utc)
 
 
-def resolve_status(provenance: str, result, requested_status: Optional[str]) -> str:
+def resolve_status(provenance: str, result, requested_status: Optional[str],
+                   record: Optional[Dict[str, Any]] = None) -> str:
     """Decide the content status for a *new* record.
 
     - AI_GENERATED never auto-publishes → REVIEW.
     - IMPORTED (dictionary-backed) stays PUBLISHED to preserve existing behavior.
-    - CURATED / ADMIN_CREATED honor requested_status, but warnings downgrade
-      PUBLISHED → REVIEW.
+    - CURATED / ADMIN_CREATED honor requested_status, but warnings, or (when `record`
+      is given) a blocking content_quality rule, downgrade PUBLISHED → REVIEW.
     """
     prov = provenance
     if prov == "AI_GENERATED":
@@ -48,6 +49,10 @@ def resolve_status(provenance: str, result, requested_status: Optional[str]) -> 
         req = "DRAFT"
     if req == "PUBLISHED" and result.warnings:
         return "REVIEW"
+    if req == "PUBLISHED" and record is not None:
+        from content_quality import publish_readiness
+        if not publish_readiness(record)["ready"]:
+            return "REVIEW"        # same blocking rules as the admin publish endpoints
     return req
 
 
@@ -111,7 +116,7 @@ async def ingest_word(
 
     # 3) build canonical doc and assign status
     wid = canonical_id(raw.get("headword"))
-    status = resolve_status(prov, res, requested_status)
+    status = resolve_status(prov, res, requested_status, res.normalized_data)
     doc = dict(res.normalized_data or {})
     doc.update({
         "id": wid,

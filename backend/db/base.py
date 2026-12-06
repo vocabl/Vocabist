@@ -159,6 +159,33 @@ class DatabaseRepository:
     async def update_word(self, word_id: str, updates: Dict[str, Any]) -> None:
         raise NotImplementedError
 
+    # Content status changes with an audit trail (migration 018: one transaction in
+    # public.set_word_status). This default, for MongoDB and test repositories, is not
+    # atomic: read, compare, update, then an audit event in analytics_events.
+    CONTENT_AUDIT_SQL = False
+
+    async def set_word_status(self, word_id: str, to_status: str, actor: str, reason: Optional[str],
+                              details: Dict[str, Any], expected_status: Optional[str] = None) -> Dict[str, Any]:
+        from datetime import datetime, timezone
+        w = await self.get_word(word_id)
+        if not w:
+            return {"status": "not_found"}
+        cur = w.get("status")
+        if expected_status is not None and cur != expected_status:
+            return {"status": "conflict", "current": cur}
+        if cur == to_status:
+            return {"status": "unchanged", "current": cur}
+        await self.update_word(word_id, {"status": to_status, "updated_at": datetime.now(timezone.utc).isoformat()})
+        await self.log_event(actor, "content_status_changed", {
+            "word_id": word_id, "from_status": cur, "to_status": to_status,
+            "reason": (reason or None) and reason[:500], "details": details})
+        return {"status": "changed", "from": cur, "to": to_status}
+
+    async def get_content_audit(self, word_id: str, limit: int = 50) -> Optional[List[Dict[str, Any]]]:
+        """Status history of a word, newest first; None when this backend keeps it only
+        in analytics events."""
+        return None
+
     async def load_all_words_minimal(self) -> List[Dict[str, Any]]:
         """All words with id + headword — for index building."""
         raise NotImplementedError

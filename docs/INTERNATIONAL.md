@@ -75,8 +75,8 @@ speakers**; review is required before release.
 International (default), American, British, Canadian, Australian. The variant never changes a
 vocabulary record.
 
-- `backend/english_variants.py`: **34 spelling variants** (the same word, e.g. colour/color; Canadian
-  and Australian forms only where well established) and **48 US/UK vocabulary pairs** (different words
+- `backend/english_variants.py`: **42 spelling variants** (the same word, e.g. colour/color; Canadian
+  and Australian forms only where well established) and **51 US/UK vocabulary pairs** (different words
   understood by both, e.g. flat/apartment). Tests compare these counts with this document.
 - Word pages show a "Regional English" section only for words in that list, with the learner's
   variant marked. Other words show nothing.

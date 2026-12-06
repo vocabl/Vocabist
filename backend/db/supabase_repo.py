@@ -14,6 +14,7 @@ DB_BACKEND=supabase activates this class.
 """
 from __future__ import annotations
 
+import json
 import os
 import time
 import asyncio
@@ -669,6 +670,24 @@ class SupabaseRepository(DatabaseRepository):
         sb = await self._client()
         return await self._paged_progress(
             lambda: sb.table("user_word_progress").select("*").eq("user_id", user_id).in_("status", statuses))
+
+    # Content status changes and their audit rows in one transaction (migration 018).
+    CONTENT_AUDIT_SQL = True
+
+    async def set_word_status(self, word_id: str, to_status: str, actor: str, reason: Optional[str],
+                              details: Dict[str, Any], expected_status: Optional[str] = None) -> Dict[str, Any]:
+        sb = await self._client()
+        r = await sb.rpc("set_word_status", {
+            "p_word_id": word_id, "p_to_status": to_status, "p_actor": actor, "p_reason": reason,
+            "p_details": json.loads(json.dumps(details or {}, default=str)),
+            "p_expected_status": expected_status}).execute()
+        return _rpc_object(r, "set_word_status")
+
+    async def get_content_audit(self, word_id: str, limit: int = 50) -> Optional[List[Dict[str, Any]]]:
+        sb = await self._client()
+        r = await sb.table("content_audit_log").select("*").eq("word_id", word_id).order(
+            "created_at", desc=True).limit(max(1, min(int(limit), 200))).execute()
+        return _normalize_docs(r.data or [])
 
     # Smart Review queue in SQL (migration 017): bounded, ordered by FSRS retrievability.
     REVIEW_QUEUE_SQL = True

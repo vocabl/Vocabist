@@ -58,6 +58,15 @@ SPELLING: List[tuple] = [
      "Outside the US, 'practise' is the verb and 'practice' the noun. In the US 'practice' is both."),
     ("curb", "kerb", "curb", "kerb", "For the edge of the pavement. 'Curb' (to limit) is the same everywhere."),
     ("mom", "mum", "mom", "mum", None),
+    ("fiber", "fibre", "fibre", "fibre", None),
+    ("tumor", "tumour", "tumour", "tumour", None),
+    ("mustache", "moustache", "moustache", "moustache", None),
+    ("maneuver", "manoeuvre", "manoeuvre", "manoeuvre", None),
+    ("enrollment", "enrolment", "enrolment", "enrolment", None),
+    ("pediatric", "paediatric", "pediatric", "paediatric", None),
+    ("plow", "plough", "plow", "plough", None),
+    ("dialog", "dialogue", "dialogue", "dialogue",
+     "'Dialog' is used everywhere for a dialog box on a computer."),
 ]
 
 # (american, british, note)
@@ -110,6 +119,9 @@ VOCABULARY: List[tuple] = [
     ("cilantro", "coriander", "For the leaves."),
     ("appetizer", "starter", None),
     ("band-aid", "plaster", "'Band-Aid' is a brand name."),
+    ("principal", "head teacher", "Of a school. 'Headmaster' / 'headmistress' are older British terms."),
+    ("resume", "CV", "For a job application. In the US a 'CV' is a longer academic record."),
+    ("schedule", "timetable", "For trains, buses and school lessons. 'Schedule' is also used in the UK."),
 ]
 
 _BY_FORM: Dict[str, Dict[str, Any]] = {}

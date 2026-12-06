@@ -12,7 +12,7 @@ import os
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
 from ai import registry, router as ai_router, usage as ai_usage, state_store, jobs
 from ai.gateway import gateway
@@ -28,6 +28,7 @@ from ai import embedding_jobs
 from ai import insights as ai_insights
 from ai.errors import AIError
 from content_validation import validate_word
+from content_quality import publish_readiness
 from content_ingest import bulk_ingest
 from vocab_schema import normalize_headword
 
@@ -293,21 +294,64 @@ def build_admin_router(repo, get_current_user):
         if not w:
             raise HTTPException(status_code=404, detail="Word not found")
         validation = await _validate(word_id, w)
-        return {"word": w, "validation": validation}
+        readiness = publish_readiness(w, known_headwords=set((await _id_by_key()).keys()))
+        return {"word": w, "validation": validation, "readiness": readiness}
 
-    async def _validate(word_id: str, w: Dict[str, Any]) -> Dict[str, Any]:
+    async def _id_by_key() -> Dict[str, str]:
         minimal = await repo.load_all_words_minimal()
         id_by_key: Dict[str, str] = {}
         for x in minimal:
             k = normalize_headword(x.get("headword", ""))
             if k and k not in id_by_key:
                 id_by_key[k] = x["id"]
+        return id_by_key
+
+    async def _validate(word_id: str, w: Dict[str, Any], id_by_key: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+        id_by_key = id_by_key if id_by_key is not None else await _id_by_key()
         exam_slugs = await repo.get_exam_slugs()
         res = validate_word(
             w, id_by_key=id_by_key, known_word_ids=set(id_by_key.values()),
             known_exam_slugs=exam_slugs, existing_id=word_id,
         )
         return res.to_dict()
+
+    async def _publish_check(word_id: str, w: Dict[str, Any], reviewed: bool,
+                             id_by_key: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+        """Structure (content_validation) and teaching quality (content_quality) together.
+        Publishing is refused unless both pass; warnings are returned, not blocking."""
+        id_by_key = id_by_key if id_by_key is not None else await _id_by_key()
+        validation = await _validate(word_id, w, id_by_key)
+        readiness = publish_readiness(w, known_headwords=set(id_by_key.keys()), reviewed=reviewed)
+        return {"ok": validation["valid"] and readiness["ready"], "validation": validation, "readiness": readiness}
+
+    async def _change_status(word_id: str, to_status: str, admin: dict, reason: Optional[str],
+                             details: Dict[str, Any], expected: Optional[str] = None) -> Dict[str, Any]:
+        r = await repo.set_word_status(word_id, to_status, admin["user_id"], reason, details, expected)
+        st = (r or {}).get("status")
+        if st == "not_found":
+            raise HTTPException(status_code=404, detail="Word not found")
+        if st == "conflict":
+            raise HTTPException(status_code=409, detail="The word changed status meanwhile. Reload and try again.")
+        if st not in ("changed", "unchanged"):
+            raise HTTPException(status_code=503, detail="The status could not be changed. Please try again.")
+        return r
+
+    def _publish_details(check: Dict[str, Any], reviewed: bool) -> Dict[str, Any]:
+        return {"reviewed": reviewed,
+                "warnings": [x["code"] for x in check["readiness"]["warnings"]][:50],
+                "validation_warnings": [x["code"] for x in check["validation"]["warnings"]][:50]}
+
+    @router.get("/vocabulary/{word_id}/readiness")
+    async def readiness(word_id: str, admin: dict = Depends(get_current_admin)):
+        w = await repo.get_word(word_id)
+        if not w:
+            raise HTTPException(status_code=404, detail="Word not found")
+        return await _publish_check(word_id, w, reviewed=False)
+
+    @router.get("/vocabulary/{word_id}/audit")
+    async def content_audit(word_id: str, admin: dict = Depends(get_current_admin)):
+        hist = await repo.get_content_audit(word_id)
+        return {"word_id": word_id, "available": hist is not None, "entries": hist or []}
 
     @router.post("/vocabulary/{word_id}/regenerate")
     async def regenerate_field(
@@ -329,44 +373,45 @@ def build_admin_router(repo, get_current_user):
         return {"field": out["field"], "value": out["value"], "model": out["model_key"],
                 "fallback_used": out["fallback_used"], "word": updated}
 
-    async def _set_status(word_id: str, status: str) -> Dict[str, Any]:
+    async def _publish_one(word_id: str, admin: dict, body: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        body = body if isinstance(body, dict) else {}
+        reviewed = body.get("reviewed") is True
+        reason = str(body.get("reason") or "").strip()[:500] or None
         w = await repo.get_word(word_id)
         if not w:
             raise HTTPException(status_code=404, detail="Word not found")
-        await repo.update_word(word_id, {"status": status, "updated_at": _now_iso()})
-        return await repo.get_word(word_id)
+        check = await _publish_check(word_id, w, reviewed)
+        if not check["ok"]:
+            raise HTTPException(status_code=400, detail={"message": "This word is not ready to publish",
+                                                         "validation": check["validation"],
+                                                         "readiness": check["readiness"]})
+        # expected = the status just checked: an edit or status change in between is refused
+        r = await _change_status(word_id, "PUBLISHED", admin, reason, _publish_details(check, reviewed),
+                                 expected=w.get("status"))
+        return {"word": await repo.get_word(word_id), "status": "PUBLISHED", "changed": r["status"] == "changed",
+                "warnings": check["readiness"]["warnings"]}
 
     @router.post("/vocabulary/{word_id}/approve")
-    async def approve(word_id: str, admin: dict = Depends(get_current_admin)):
-        w = await repo.get_word(word_id)
-        if not w:
-            raise HTTPException(status_code=404, detail="Word not found")
-        validation = await _validate(word_id, w)
-        if not validation["valid"]:
-            raise HTTPException(status_code=400, detail={"message": "Validation failed", "validation": validation})
-        updated = await _set_status(word_id, "PUBLISHED")
-        return {"word": updated, "status": "PUBLISHED"}
+    async def approve(word_id: str, body: Optional[Dict[str, Any]] = Body(default=None),
+                      admin: dict = Depends(get_current_admin)):
+        return await _publish_one(word_id, admin, body)
 
     @router.post("/vocabulary/{word_id}/publish")
-    async def publish(word_id: str, admin: dict = Depends(get_current_admin)):
-        w = await repo.get_word(word_id)
-        if not w:
-            raise HTTPException(status_code=404, detail="Word not found")
-        validation = await _validate(word_id, w)
-        if not validation["valid"]:
-            raise HTTPException(status_code=400, detail={"message": "Validation failed", "validation": validation})
-        updated = await _set_status(word_id, "PUBLISHED")
-        return {"word": updated, "status": "PUBLISHED"}
+    async def publish(word_id: str, body: Optional[Dict[str, Any]] = Body(default=None),
+                      admin: dict = Depends(get_current_admin)):
+        """Publish one word. Body (optional): {"reviewed": true} confirms a person checked
+        AI-generated content; {"reason": "..."} is kept in the audit log."""
+        return await _publish_one(word_id, admin, body)
 
     @router.post("/vocabulary/{word_id}/reject")
     async def reject(word_id: str, body: RejectBody, admin: dict = Depends(get_current_admin)):
-        updated = await _set_status(word_id, "ARCHIVED")
-        return {"word": updated, "status": "ARCHIVED", "reason": body.reason}
+        await _change_status(word_id, "ARCHIVED", admin, body.reason, {"action": "reject"})
+        return {"word": await repo.get_word(word_id), "status": "ARCHIVED", "reason": body.reason}
 
     @router.post("/vocabulary/{word_id}/archive")
     async def archive(word_id: str, admin: dict = Depends(get_current_admin)):
-        updated = await _set_status(word_id, "ARCHIVED")
-        return {"word": updated, "status": "ARCHIVED"}
+        await _change_status(word_id, "ARCHIVED", admin, None, {"action": "archive"})
+        return {"word": await repo.get_word(word_id), "status": "ARCHIVED"}
 
     # ------------------------------------------------------------------ #
     # AI SERVICES — translation / embedding / multimodal (admin-controlled)
@@ -515,6 +560,8 @@ def build_admin_router(repo, get_current_user):
                     "count": len(word_ids),
                 }
         results = {"published": 0, "failed": 0, "errors": []}
+        reviewed = payload.get("reviewed") is True
+        id_by_key = await _id_by_key()
         for wid in word_ids:
             try:
                 w = await repo.get_word(wid)
@@ -522,16 +569,22 @@ def build_admin_router(repo, get_current_user):
                     results["failed"] += 1
                     results["errors"].append({"id": wid, "error": "Not found"})
                     continue
-                validation = await _validate(wid, w)
-                if not validation["valid"]:
+                check = await _publish_check(wid, w, reviewed, id_by_key)
+                if not check["ok"]:
                     results["failed"] += 1
-                    results["errors"].append({"id": wid, "error": "Validation failed"})
+                    codes = [x["code"] for x in check["validation"]["errors"] + check["readiness"]["blocking"]]
+                    results["errors"].append({"id": wid, "error": "Not ready to publish", "codes": codes[:20]})
                     continue
-                await repo.update_word(wid, {"status": "PUBLISHED", "updated_at": _now_iso()})
-                results["published"] += 1
+                r = await repo.set_word_status(wid, "PUBLISHED", admin["user_id"], "bulk publish",
+                                               _publish_details(check, reviewed), w.get("status"))
+                if (r or {}).get("status") in ("changed", "unchanged"):
+                    results["published"] += 1
+                else:
+                    results["failed"] += 1
+                    results["errors"].append({"id": wid, "error": (r or {}).get("status") or "not changed"})
             except Exception as e:
                 results["failed"] += 1
-                results["errors"].append({"id": wid, "error": str(e)})
+                results["errors"].append({"id": wid, "error": type(e).__name__})
         return results
 
     @router.post("/vocabulary/bulk-reject")
@@ -543,8 +596,12 @@ def build_admin_router(repo, get_current_user):
         results = {"rejected": 0, "failed": 0}
         for wid in word_ids:
             try:
-                await repo.update_word(wid, {"status": "ARCHIVED", "updated_at": _now_iso()})
-                results["rejected"] += 1
+                r = await repo.set_word_status(wid, "ARCHIVED", admin["user_id"], str(reason)[:500],
+                                               {"action": "bulk_reject"})
+                if (r or {}).get("status") in ("changed", "unchanged"):
+                    results["rejected"] += 1
+                else:
+                    results["failed"] += 1
             except Exception:
                 results["failed"] += 1
         return results

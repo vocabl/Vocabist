@@ -116,15 +116,20 @@ def build_meanings(doc: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 
 def build_pronunciation(doc: Dict[str, Any]) -> Dict[str, Any]:
-    """Canonical US/UK pronunciation block backfilled from flat phonetics/audio."""
+    """Canonical US/UK pronunciation block backfilled from flat phonetics/audio.
+
+    us/uk IPA come only from accent-specific fields (phonetic_us / phonetic_uk). The
+    flat `phonetic` has no accent, so it goes to `ipa` (accent not stated) instead of
+    being copied into both: US and UK forms often differ (e.g. /ˈwɔːtər/, /ˈwɔːtə/)."""
     audio = doc.get("audio") or {}
     return {
+        "ipa": doc.get("phonetic") or None,
         "us": {
-            "ipa": doc.get("phonetic_us") or doc.get("phonetic"),
+            "ipa": doc.get("phonetic_us") or None,
             "audio": audio.get("us_url"),
         },
         "uk": {
-            "ipa": doc.get("phonetic_uk") or doc.get("phonetic"),
+            "ipa": doc.get("phonetic_uk") or None,
             "audio": audio.get("uk_url"),
         },
     }

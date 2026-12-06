@@ -306,7 +306,7 @@ def test_documented_counts_match_the_datasets():
     assert f"{len(ev.SPELLING)} spelling variants" in doc, len(ev.SPELLING)
     assert f"{len(ev.VOCABULARY)} US/UK vocabulary pairs" in doc, len(ev.VOCABULARY)
     assert f"{len(pf.COUNTRY_CODES)} countries and territories" in doc
-    assert (len(ev.SPELLING), len(ev.VOCABULARY), len(pf.ISO_COUNTRY_CODES), len(pf.COUNTRY_CODES)) == (34, 48, 249, 250)
+    assert (len(ev.SPELLING), len(ev.VOCABULARY), len(pf.ISO_COUNTRY_CODES), len(pf.COUNTRY_CODES)) == (42, 51, 249, 250)
 
 
 def test_vocabulary_pairs_are_unique_and_never_clash_with_spellings():

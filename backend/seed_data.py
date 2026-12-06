@@ -328,6 +328,62 @@ WORDS = [
     },
 ]
 
+# Collocations (common word partners) and contextual examples for the seed words,
+# written and checked by hand; content_quality.py validates them. Applied to new
+# databases at seeding; existing databases are not changed by this file.
+SEED_COLLOCATIONS = {
+    "abate": ["the storm abated", "the pain began to abate", "show no sign of abating"],
+    "ubiquitous": ["almost ubiquitous", "a ubiquitous presence", "become ubiquitous"],
+    "pragmatic": ["a pragmatic approach", "a pragmatic solution", "a pragmatic decision"],
+    "candid": ["a candid account", "a candid conversation", "to be candid"],
+    "meticulous": ["meticulous attention to detail", "meticulous records", "meticulous planning"],
+    "resilient": ["remarkably resilient", "a resilient economy", "resilient to change"],
+    "concise": ["a concise summary", "clear and concise", "a concise answer"],
+    "ambiguous": ["ambiguous wording", "deliberately ambiguous", "morally ambiguous"],
+    "diligent": ["a diligent student", "diligent research", "diligent in her work"],
+    "inevitable": ["an inevitable consequence", "almost inevitable", "the inevitable result"],
+    "scrutinize": ["scrutinize the details", "closely scrutinize", "scrutinize a report"],
+    "eloquent": ["an eloquent speech", "an eloquent speaker", "eloquent testimony"],
+    "tenacious": ["a tenacious effort", "a tenacious defender", "a tenacious grip"],
+    "coherent": ["a coherent argument", "a coherent plan", "a coherent explanation"],
+    "novice": ["a complete novice", "a novice driver", "a novice at chess"],
+    "abundant": ["abundant evidence", "abundant natural resources", "an abundant supply"],
+    "deteriorate": ["health deteriorated", "deteriorate rapidly", "conditions deteriorate"],
+    "advocate": ["advocate for change", "strongly advocate", "advocate a policy"],
+    "prudent": ["a prudent decision", "prudent to save", "financially prudent"],
+    "spontaneous": ["a spontaneous decision", "spontaneous applause", "a spontaneous reaction"],
+}
+
+SEED_CONTEXTUAL_EXAMPLES = {
+    "abate": ("Flights resumed once the winds had abated.", "travel news"),
+    "ubiquitous": ("Card payments are now ubiquitous, so few people carry cash.", "everyday life"),
+    "pragmatic": ("The committee chose a pragmatic compromise rather than a perfect plan.", "work"),
+    "candid": ("In a candid interview, the coach admitted the team had played badly.", "news"),
+    "meticulous": ("Good laboratory work depends on meticulous measurement.", "academic"),
+    "resilient": ("The city's resilient economy recovered quickly after the floods.", "news"),
+    "concise": ("Write a concise summary of no more than 100 words.", "exam instructions"),
+    "ambiguous": ("The question was ambiguous, so students answered it in different ways.", "academic"),
+    "diligent": ("Thanks to diligent checking, the error was found before printing.", "work"),
+    "inevitable": ("Delays are inevitable when a project has no clear plan.", "work"),
+    "scrutinize": ("Reviewers will scrutinize your methods before the paper is published.", "academic"),
+    "eloquent": ("Her eloquent letter persuaded the council to keep the library open.", "everyday life"),
+    "tenacious": ("The tenacious reporter spent two years investigating the story.", "news"),
+    "coherent": ("Each paragraph should develop one idea so the essay stays coherent.", "academic writing"),
+    "novice": ("This course is designed for novices with no coding experience.", "education"),
+    "abundant": ("Fresh fruit is abundant in the market during the summer.", "everyday life"),
+    "deteriorate": ("Without repairs, the old bridge will continue to deteriorate.", "news"),
+    "advocate": ("Many doctors advocate regular exercise for older adults.", "health"),
+    "prudent": ("It would be prudent to check the forecast before the hike.", "everyday life"),
+    "spontaneous": ("The crowd broke into spontaneous applause.", "everyday life"),
+}
+
+for _w in WORDS:
+    _w.setdefault("collocations", list(SEED_COLLOCATIONS.get(_w["headword"], [])))
+    if _w["headword"] in SEED_CONTEXTUAL_EXAMPLES:
+        _s, _c = SEED_CONTEXTUAL_EXAMPLES[_w["headword"]]
+        _w.setdefault("contextual_examples", [{"sentence": _s, "context": _c}])
+del _w
+
 
 ARTICLES = [
     {
