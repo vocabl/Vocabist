@@ -35,7 +35,7 @@ say "archive:      valid"
 # 2. Package, version, architecture
 BADGING="$("$AAPT2" dump badging "$APK")"
 PKG_LINE="$(grep -m1 '^package:' <<<"$BADGING")"
-PKG="$(sed -n "s/.*name='\([^']*\)'.*/\1/p" <<<"$PKG_LINE")"
+PKG="$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<<"$PKG_LINE")"
 CODE="$(sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" <<<"$PKG_LINE")"
 VER="$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<<"$PKG_LINE")"
 NATIVE="$(sed -n "s/^native-code: *//p" <<<"$BADGING" | tr -d "'")"
