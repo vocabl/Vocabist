@@ -158,6 +158,9 @@ export default function Practice() {
           <ListRow testID="focus-saved" icon="bookmark-outline" title="Saved words"
             subtitle={ov ? (ov.saved_count ? `${ov.saved_count} saved` : 'Save words to practise them here') : undefined}
             onPress={ov && ov.saved_count ? () => go('/session?source=saved') : () => router.push('/(tabs)/saved' as Href)} />
+          <ListRow testID="focus-listening" icon="headphones" tone="neutral" title="Listening practice"
+            subtitle={ov && ov.practised_count ? 'Hear words you have met, then choose or spell them' : 'Practise some words first'}
+            onPress={() => go('/session?source=listening')} />
           <ListRow testID="focus-slipping" icon="trending-down" tone="neutral" title="Words slipping away"
             subtitle="Words you are starting to forget" onPress={() => go('/review')} />
           <ListRow testID="focus-related" icon="graph-outline" tone="neutral" title="Related words"

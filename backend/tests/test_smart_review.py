@@ -169,3 +169,24 @@ def test_retrievability_formula_matches_fsrs6():
     r = _row("x", "LEARNING", 30, 30.0, 0)
     assert sr.retrievability(r, T0) == pytest.approx(0.9, abs=1e-9)        # t = S gives 90 %
     assert sr.retrievability({"word_id": "n", "status": "NEW"}, T0) == 0.0
+
+
+# ---------------------------------------------------------------------------- progress estimates
+
+def test_memory_summary_is_labelled_and_separates_current_from_past_mastery():
+    rows = [
+        {**_row("a", "LEARNING", 30, 30.0, 0), "skills": {"recognition": 2}, "times_correct": 2},
+        {**_row("b", "MASTERED", 5, 60.0, -55), "skills": {"recall": 2, "context": 1}, "times_correct": 6,
+         "first_mastered_at": T0 - timedelta(days=40)},
+        {**_row("c", "RECALLING", 2, 9.0, -2), "skills": {"recall": 1, "context": 1}, "times_correct": 5,
+         "first_mastered_at": T0 - timedelta(days=70)},                      # mastered once, then missed
+        {"word_id": "n", "status": "NEW", "times_seen": 0},
+    ]
+    m = sr.memory_summary(rows, T0)
+    assert m["is_estimate"] is True and m["model"] == "FSRS-6" and "not test results" in m["note"]
+    assert m["words_estimated"] == 3 and 0 < m["estimated_recall"] < 1
+    assert m["stages"] == {"exposure": 0, "recognition": 1, "independent_recall": 0, "contextual_use": 1,
+                           "long_term_retention": 1}
+    assert m["mastered_now"] == 1 and m["mastered_ever"] == 2
+    assert sum(m["upcoming"]) == 1 and m["upcoming"][2] == 1          # c is due in exactly 48 h: window 2 (48-72 h)
+    assert sr.memory_summary([], T0)["estimated_recall"] is None

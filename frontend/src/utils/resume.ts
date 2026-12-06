@@ -29,7 +29,7 @@ export type ResumeState = {
 const KEY = 'vocabist.resume';
 const MAX_AGE_MS = 18 * 60 * 60 * 1000;
 /** Sources that can be restarted from Home with the same parameters. */
-const RESUMABLE = new Set(['plan', 'mission', 'new', 'review', 'smart', 'weak', 'topic', 'level', 'exam', 'saved', 'slipping', 'list', 'word']);
+const RESUMABLE = new Set(['plan', 'mission', 'new', 'review', 'smart', 'listening', 'weak', 'topic', 'level', 'exam', 'saved', 'slipping', 'list', 'word']);
 
 export async function saveResume(s: ResumeState): Promise<void> {
   if (!RESUMABLE.has(s.source)) return;

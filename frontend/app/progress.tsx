@@ -38,7 +38,18 @@ type Overview = {
   next_step: { kind: string; title: string; action: string; href: string };
   streak: { current: number; longest: number };
   student_level?: string | null;
+  /** Smart Review model estimates (API with migration 017); older APIs omit it. */
+  memory?: {
+    is_estimate: true; note: string; estimated_recall: number | null; words_estimated: number;
+    stages: Record<'exposure' | 'recognition' | 'independent_recall' | 'contextual_use' | 'long_term_retention', number>;
+    mastered_now: number; mastered_ever: number; upcoming: number[];
+  };
 };
+
+const STAGE_LABELS: [keyof NonNullable<Overview['memory']>['stages'], string][] = [
+  ['exposure', 'Seen'], ['recognition', 'Recognised'], ['independent_recall', 'Recalled from memory'],
+  ['contextual_use', 'Used in context'], ['long_term_retention', 'Long-term'],
+];
 
 const LEVEL_NAMES: Record<string, string> = {
   A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Proficient',
@@ -215,6 +226,29 @@ export default function ProgressScreen() {
           </View>
         )}
       </View>
+
+      {/* E. Memory: model estimates, labelled as such */}
+      {o.memory && o.memory.words_estimated > 0 ? (
+        <View style={styles.section} testID="progress-memory">
+          <SectionHeader title="Memory (estimate)" subtitle={o.memory.note} />
+          {o.memory.estimated_recall != null ? (
+            <AppText variant="heading" testID="progress-memory-recall">
+              {`About ${Math.round(o.memory.estimated_recall * 100)}% chance of recalling a practised word today`}
+            </AppText>
+          ) : null}
+          <View style={{ gap: 6, marginTop: 10 }}>
+            {STAGE_LABELS.map(([k, label]) => (
+              <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <AppText variant="body">{label}</AppText>
+                <AppText variant="label">{o.memory!.stages[k]}</AppText>
+              </View>
+            ))}
+          </View>
+          <AppText variant="caption" color={colors.muted} style={{ marginTop: 10 }} testID="progress-memory-mastered">
+            {`${o.memory.mastered_now} mastered now${o.memory.mastered_ever > o.memory.mastered_now ? ` · ${o.memory.mastered_ever} mastered at some point` : ''} · ${o.memory.upcoming.reduce((a, b) => a + b, 0)} reviews in the next 7 days`}
+          </AppText>
+        </View>
+      ) : null}
 
       {/* G. Words to strengthen */}
       <View style={styles.section}>

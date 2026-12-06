@@ -114,3 +114,14 @@ def test_ingest_downgrades_a_word_that_is_not_ready_to_review():
     bad = validate_word(bad_raw, known_exam_slugs=slugs)
     assert bad.valid and resolve_status("CURATED", bad, "PUBLISHED", bad.normalized_data) == "REVIEW"
     assert resolve_status("AI_GENERATED", ok, "PUBLISHED", ok.normalized_data) == "REVIEW"
+
+
+def test_reading_articles_cover_every_level_with_valid_topics():
+    from seed_data import ARTICLES, TOPICS
+    slugs = {t["slug"] for t in TOPICS}
+    assert len({a["id"] for a in ARTICLES}) == len(ARTICLES)
+    assert {a["level"] for a in ARTICLES} == {"A1", "A2", "B1", "B2", "C1", "C2"}
+    for a in ARTICLES:
+        n = len(a["body"].split())
+        assert a["topic"] in slugs and a["title"] and a["excerpt"] and 60 <= n <= 200, a["id"]
+        assert 1 <= a["minutes"] <= max(1, round(n / 40) + 1), a["id"]        # reading time is plausible

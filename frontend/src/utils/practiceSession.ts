@@ -109,6 +109,10 @@ const SOURCES: Record<string, SourceMeta> = {
     title: 'Smart Review', objective: 'Words you are most likely to forget come first. Mastered words come back now and then to stay fresh.',
     emptyTitle: 'No reviews due', emptyText: 'Words come back here when it is time to review them.',
   },
+  listening: {
+    title: 'Listening practice', objective: 'Listen to each word, then choose it or spell it.',
+    emptyTitle: 'Nothing to listen to yet', emptyText: 'Practise some words first, or turn on sound. Listening uses words you have already met.',
+  },
   slipping: {
     title: 'Words slipping away', objective: 'Strengthen words you are starting to forget.',
     emptyTitle: 'Nothing is slipping', emptyText: 'Your recent words are holding well.',

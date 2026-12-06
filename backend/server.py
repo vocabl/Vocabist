@@ -872,6 +872,18 @@ async def due_review_ids(user: dict, limit: int = PRACTICE_SET_SIZE) -> List[str
     return [p["word_id"] for p in await smart_queue(user["user_id"], limit)][:limit]
 
 
+async def listening_word_ids(user_id: str, limit: int = PRACTICE_SET_SIZE) -> List[str]:
+    """Due words (Smart Review order), then the most recently practised ones."""
+    ids = [p["word_id"] for p in await smart_queue(user_id, limit)]
+    if len(ids) < limit:
+        rest = [p for p in await repo.get_all_progress(user_id)
+                if int(p.get("times_seen", 0) or 0) > 0 and p["word_id"] not in ids]
+        rest.sort(key=lambda p: ensure_aware(p.get("last_reviewed_at")) or datetime.min.replace(tzinfo=timezone.utc),
+                  reverse=True)
+        ids += [p["word_id"] for p in rest][:limit - len(ids)]
+    return ids[:limit]
+
+
 async def weak_word_ids(user_id: str, limit: int = PRACTICE_SET_SIZE) -> List[str]:
     """Practised, not-yet-mastered words with the lowest mastery / recent misses."""
     return [p["word_id"] for p in rank_weak(await repo.get_all_progress(user_id))][:limit]
@@ -1058,7 +1070,7 @@ async def plan_today(
     }
 
 
-SESSION_SOURCES = {"mission", "new", "review", "smart", "slipping", "weak", "saved", "topic", "level", "plan",
+SESSION_SOURCES = {"mission", "new", "review", "smart", "listening", "slipping", "weak", "saved", "topic", "level", "plan",
                    "exam", "word", "list"}
 TEACH_SOURCES = {"mission", "new", "exam", "topic", "level", "plan"}
 STRENGTHEN_SOURCES = {"saved", "topic", "level", "weak", "word", "list", "exam"}
@@ -1131,6 +1143,10 @@ async def practice_start(
     elif source in ("review", "smart"):
         # Smart Review: due words, lowest predicted recall first, maintenance capped
         word_ids = await due_review_ids(user)
+    elif source == "listening":
+        # Listening practice: words already met (never new ones: there is no lesson card),
+        # due words first, then the most recently practised. Needs audio on the device.
+        word_ids = await listening_word_ids(user["user_id"]) if audio else []
     elif source == "weak":
         word_ids = await weak_word_ids(user["user_id"])
     elif source == "level" and ref and ref.upper() in ("A1", "A2", "B1", "B2", "C1", "C2"):
@@ -1196,7 +1212,12 @@ async def practice_start(
         if not w:
             continue
         prog = progresses.get(wid)
-        q = generate_question(w, pool, prog, requested_mode=mode, session_modes=session_modes,
+        req_mode = mode
+        if source == "listening" and not mode:
+            # hear and choose while the word is being learned; hear and spell once it is recalled
+            req_mode = ("listening_spelling" if (prog or {}).get("status") in ("RECALLING", "MASTERED")
+                        else "listening_choice")
+        q = generate_question(w, pool, prog, requested_mode=req_mode, session_modes=session_modes,
                               allow_audio=audio, now=now)
         if not q:
             continue  # graceful skip: no reliable question for this word
@@ -2114,6 +2135,8 @@ async def progress_overview(
         "next_step": pi.next_step(counts, weak, new_available, (prof.get("level") or "").upper()),
         "streak": {"current": prof.get("streak", 0), "longest": prof.get("longest_streak", 0)},
         "student_level": prof.get("level"),
+        # Smart Review model estimates (labelled as such): recall chance, stages, upcoming reviews
+        "memory": smart_review.memory_summary(progresses, now),
     }
     if left_known:
         out["new_words_left"] = left

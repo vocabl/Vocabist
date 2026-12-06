@@ -324,3 +324,42 @@ def breakdown(progresses: Iterable[Dict[str, Any]], now: datetime) -> Dict[str, 
     return {"due": learning + min(maint, MAINTENANCE_MAX), "learning_due": learning,
             "maintenance_due": maint, "maintenance_today": min(maint, MAINTENANCE_MAX),
             "overdue": overdue}
+
+
+# --------------------------------------------------------------------------- progress
+MEMORY_NOTE = ("Estimates from the FSRS-6 memory model, based on your answers. They are "
+               "predictions, not test results.")
+
+
+def memory_summary(progresses: Iterable[Dict[str, Any]], now: datetime) -> Dict[str, Any]:
+    """For the Progress screen. `estimated_recall` is the model's average chance of
+    recalling a practised word right now (null with no practised word); `mastered_now`
+    is the current state, `mastered_ever` includes words mastered once and since missed;
+    `upcoming` counts reviews falling due in each of the next 7 days (24-hour windows
+    from now)."""
+    now = _utc(now)
+    rows = [p for p in progresses if int(p.get("times_seen") or 0) > 0]
+    stages = {s: 0 for s in STAGES}
+    rs: List[float] = []
+    upcoming = [0] * 7
+    mastered_now = mastered_ever = 0
+    for p in rows:
+        stages[stage_of(p)] += 1
+        if p.get("last_reviewed_at"):
+            rs.append(retrievability(p, now))
+        if p.get("status") == "MASTERED":
+            mastered_now += 1
+        if p.get("status") == "MASTERED" or p.get("first_mastered_at"):
+            mastered_ever += 1
+        nr = _aware(p.get("next_review_at"))
+        if nr and nr > now:
+            d = int((nr - now).total_seconds() // 86400)
+            if d < 7:
+                upcoming[d] += 1
+    return {
+        "is_estimate": True, "model": "FSRS-6", "note": MEMORY_NOTE,
+        "estimated_recall": round(sum(rs) / len(rs), 2) if rs else None,
+        "words_estimated": len(rs), "stages": stages,
+        "mastered_now": mastered_now, "mastered_ever": mastered_ever,
+        "due_now": breakdown(rows, now), "upcoming": upcoming,
+    }

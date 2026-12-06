@@ -253,6 +253,23 @@ def test_review_source_is_smart_review_order_with_mastered_maintenance(env):
     assert client.get("/api/review/queue?limit=1000").status_code == 422
 
 
+def test_listening_source_uses_audio_modes_for_known_words_only(env):
+    client, repo = env
+    now = datetime.now(timezone.utc)
+    repo.progress = {
+        "abate": {"word_id": "abate", "status": "LEARNING", "times_seen": 2, "times_correct": 1,
+                  "mastery_score": 40, "last_reviewed_at": now - timedelta(days=1), "next_review_at": now + timedelta(days=2)},
+        "candid": {"word_id": "candid", "status": "RECALLING", "times_seen": 5, "times_correct": 4,
+                   "mastery_score": 70, "last_reviewed_at": now - timedelta(days=2), "next_review_at": now - timedelta(hours=1)},
+    }
+    s = _start(client, source="listening")
+    by = {q["word_id"]: q["mode"] for q in s["questions"]}
+    assert set(by) == {"abate", "candid"}                                  # never a new word
+    assert by["abate"] == "listening_choice" and by["candid"] == "listening_spelling"
+    assert [q["word_id"] for q in s["questions"]][0] == "candid"           # due first
+    assert _start(client, source="listening", audio=False)["count"] == 0   # no sound, no listening set
+
+
 def test_new_words_respect_daily_entitlement(env, monkeypatch):
     client, repo = env
     monkeypatch.setitem(server.ENTITLEMENTS["free"], "daily_new_words", 2)
