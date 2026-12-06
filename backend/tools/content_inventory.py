@@ -9,7 +9,7 @@ Read-only. Never changes a word.
 
 The two are reported separately on purpose: the repository has 20 seed words
 (seed_data.WORDS, published at startup) and 210 word-bank words (word_bank.json,
-loaded only with SEED_WORD_BANK=1, as REVIEW). A database may hold more or fewer
+loaded only with SEED_WORD_BANK=1, as REVIEW / AI_GENERATED). A database may hold more or fewer
 (imports, AI drafts, edits), so repository numbers are never production numbers.
 """
 from __future__ import annotations
@@ -71,7 +71,8 @@ def repository() -> Dict[str, Any]:
         bank = json.load(f)
     known = {normalize_headword(w["headword"]) for w in list(WORDS) + list(bank)}
     seed = [{**w, "status": "PUBLISHED", "provenance": "CURATED"} for w in WORDS]
-    bank = [{**w, "status": w.get("status") or "REVIEW", "provenance": w.get("provenance") or "CURATED"} for w in bank]
+    # server.seed_content stores word-bank entries as REVIEW / AI_GENERATED
+    bank = [{**w, "status": w.get("status") or "REVIEW", "provenance": w.get("provenance") or "AI_GENERATED"} for w in bank]
     overlap = {normalize_headword(w["headword"]) for w in WORDS} & {normalize_headword(w["headword"]) for w in bank}
     return {"source": "repository files (not a database)",
             "seed_data.WORDS": summarize(seed, known),

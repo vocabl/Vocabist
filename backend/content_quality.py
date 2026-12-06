@@ -20,7 +20,9 @@ adds the teaching-quality rules a word must pass before learners see it:
     MISSING_COLLOCATIONS, FEW_EXAMPLES, CIRCULAR_DEFINITION,
     PRONUNCIATION_ACCENT_UNVERIFIED (US and UK IPA identical, or only an IPA with no
     accent), RELATION_OVERLAP (synonym also listed as confusing word),
-    RELATION_UNRESOLVED (relation headword not in the word bank, when known)
+    RELATION_UNRESOLVED (relation headword not in the word bank, when known),
+    FAMILY_INCLUDES_WORD, CHECK_NOUN_ANTONYMS (a noun with antonyms: often a contrast,
+    not an opposite, in generated content)
 """
 from __future__ import annotations
 
@@ -190,6 +192,13 @@ def publish_readiness(word: Dict[str, Any], *, known_headwords: Optional[Set[str
         block("RELATION_CONFLICT", "related", f"'{k}' is listed as both an antonym and a related word")
     for k in sorted(syn & conf):
         warn("RELATION_OVERLAP", "confusing_words", f"'{k}' is listed as a synonym and a confusing word")
+    hw_key = normalize_headword(hw)
+    fam = {normalize_headword(f if isinstance(f, str) else (f or {}).get("headword")) for f in family}
+    if hw_key and hw_key in fam:
+        warn("FAMILY_INCLUDES_WORD", "word_family", f"the word family lists '{hw}' itself")
+    if ant and str(word.get("part_of_speech") or "").lower() == "noun":
+        warn("CHECK_NOUN_ANTONYMS", "antonyms",
+             "most nouns have no true antonym; check that these are opposites, not just contrasts")
     if known_headwords is not None:
         for k in sorted((syn | ant | rel) - known_headwords):
             warn("RELATION_UNRESOLVED", "relations", f"'{k}' is not in the word bank yet")

@@ -125,3 +125,11 @@ def test_reading_articles_cover_every_level_with_valid_topics():
         n = len(a["body"].split())
         assert a["topic"] in slugs and a["title"] and a["excerpt"] and 60 <= n <= 200, a["id"]
         assert 1 <= a["minutes"] <= max(1, round(n / 40) + 1), a["id"]        # reading time is plausible
+
+
+def test_family_and_noun_antonym_warnings():
+    w = {**GOOD, "headword": "corollary", "part_of_speech": "noun", "example": "A corollary follows.",
+         "collocations": ["a natural corollary"], "word_family": ["corollary"], "antonyms": ["cause"]}
+    r = publish_readiness(w)
+    assert r["ready"] and {"FAMILY_INCLUDES_WORD", "CHECK_NOUN_ANTONYMS"} <= codes(r, "warnings")
+    assert "CHECK_NOUN_ANTONYMS" not in codes(publish_readiness(GOOD), "warnings")       # a verb

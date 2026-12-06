@@ -13,9 +13,10 @@ Repository, December 2026 (after the changes in this release):
 | | `seed_data.WORDS` | `word_bank.json` |
 |---|---|---|
 | Words | 20 | 210 |
-| Loaded | at startup into an empty database, PUBLISHED | only with `SEED_WORD_BANK=1`, as REVIEW |
+| Loaded | at startup into an empty database, PUBLISHED | only with `SEED_WORD_BANK=1`, as REVIEW / AI_GENERATED |
 | CEFR | B1 2, B2 10, C1 8 | A1-B2 36 each, C1 33, C2 33 |
-| Ready to publish (no blocking rule) | 20 | 210 (2 before the relation fix below) |
+| Pass the automatic checks | 20 | 210 (2 failed before the relation fix below) |
+| Ready to publish | 20 | 0: all are AI-generated and need a person's review (`AI_NOT_REVIEWED`); see `docs/CONTENT_READINESS.md` |
 | Collocations | 20 (hand-written, 3 each) | 0 |
 | Contextual examples | 20 (one each, with a context label) | 0 |
 | US and UK IPA | 1 (`abate`) | 0 (only an IPA with no stated accent) |
