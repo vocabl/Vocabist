@@ -1289,8 +1289,10 @@ async def practice_answer(body: AnswerBody, user: dict = Depends(get_current_use
     clock = await body_clock(user, body)
     day, _, _ = await learning_day(uid, clock, now)
 
-    if aid:
+    if aid and not getattr(repo, "ATOMIC_ANSWERS", False):
         # Two identical requests in flight: the second waits and gets the recorded result.
+        # (Repositories without record_answer only: with PostgreSQL the database
+        # serialises them and answers the second from the record.)
         lock = _ATTEMPT_LOCKS.setdefault((uid, aid), _asyncio.Lock())
         async with lock:
             cached = _RECENT_ATTEMPTS.get((uid, aid))
