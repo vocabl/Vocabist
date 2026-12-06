@@ -3481,6 +3481,35 @@ REQUEST_TIMEOUT_S = float(os.environ.get("REQUEST_TIMEOUT_S", "60"))
 LONG_REQUEST_TIMEOUT_S = float(os.environ.get("LONG_REQUEST_TIMEOUT_S", "150"))
 _LONG_PATHS = ("/api/visual-capture", "/api/admin/")
 
+# Request-body limits, checked before the body is read. Starlette 0.37 (FastAPI 0.110)
+# parses multipart and urlencoded forms without size limits, before route
+# dependencies such as authentication run. So: form bodies only on the one upload
+# route, and a declared size above the limit is refused. (The full fix is Starlette
+# >= 1.3.1; see docs/PRODUCTION_RELEASE_CHECKLIST.md, "Known limitations".)
+_FORM_TYPES = ("multipart/form-data", "application/x-www-form-urlencoded")
+_FORM_PATHS = ("/api/extract-pdf",)
+MAX_FORM_BYTES = 9 * 1024 * 1024        # extract-pdf accepts 8 MB files
+MAX_BODY_BYTES = 12 * 1024 * 1024       # visual capture sends images up to ~10 MB as JSON
+
+
+def body_limit_error(method: str, path: str, headers) -> Optional[tuple]:
+    """(status, message) when a request must be refused before its body is read."""
+    if method in ("GET", "HEAD", "OPTIONS", "DELETE"):
+        return None
+    ctype = (headers.get("content-type") or "").split(";")[0].strip().lower()
+    is_form = ctype in _FORM_TYPES
+    if is_form and path not in _FORM_PATHS:
+        return 415, "Send JSON to this endpoint."
+    raw = headers.get("content-length")
+    if raw is not None:
+        try:
+            size = int(raw)
+        except ValueError:
+            return 400, "Invalid Content-Length."
+        if size > (MAX_FORM_BYTES if is_form else MAX_BODY_BYTES):
+            return 413, "Request is too large."
+    return None
+
 
 @app.middleware("http")
 async def request_context(request: Request, call_next):
@@ -3489,6 +3518,14 @@ async def request_context(request: Request, call_next):
     path = request.url.path
     limit = LONG_REQUEST_TIMEOUT_S if path.startswith(_LONG_PATHS) else REQUEST_TIMEOUT_S
     status = 500
+    refused = body_limit_error(request.method, path, request.headers)
+    if refused:
+        status = refused[0]
+        response = JSONResponse({"detail": refused[1], "request_id": rid}, status_code=status)
+        response.headers["X-Request-ID"] = rid
+        _log.info(json.dumps({"event": "request", "request_id": rid, "method": request.method,
+                              "path": path, "status": status, "latency_ms": 0}))
+        return response
     try:
         response = await _asyncio.wait_for(call_next(request), timeout=limit)
         status = response.status_code
