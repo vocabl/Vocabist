@@ -393,3 +393,53 @@ export function createTrace(now: () => number, sink: (line: string) => void, kee
     last: () => (entries.length ? entries[entries.length - 1] : null),
   };
 }
+
+// ---------------------------------------------------------------------------
+// 8. Landing, stall detection, navigation gating, diagnostic state
+// ---------------------------------------------------------------------------
+
+/** The user has reached a real screen: the session is known and the URL left the root placeholder. */
+export function isLanded(status: AuthStatus, pathname: string | null | undefined): boolean {
+  return status === 'ready' && !!pathname && pathname !== '/';
+}
+
+/**
+ * Where to navigate now, or null. Navigation is attempted only once the root
+ * navigator reports a navigation state (`navReady`); a replace issued before
+ * that can be dropped by the router, leaving the root placeholder on screen.
+ */
+export function navTarget(
+  status: AuthStatus,
+  user: RouteUser,
+  firstSegment: string | undefined,
+  navReady: boolean,
+): string | null {
+  if (!navReady) return null;
+  return routeFor(status, user, firstSegment);
+}
+
+export type StallLimits = { bootingMs: number; readyMs: number };
+
+/**
+ * Whether to show the stall diagnostic. `sinceStatusMs` is the time since the auth
+ * status last changed. Booting may legitimately take a while (two /auth/me attempts),
+ * so it gets a longer limit; once the session is known, landing on a screen should take
+ * well under a second, so `readyMs` is short. The connection-error screen is never
+ * replaced (it already explains itself and has Retry).
+ */
+export function isStalled(sinceStatusMs: number, status: AuthStatus, landed: boolean, limits: StallLimits): boolean {
+  if (landed || status === 'unreachable') return false;
+  return sinceStatusMs >= (status === 'booting' ? limits.bootingMs : limits.readyMs);
+}
+
+/** Small key/value board for the on-screen diagnostic (status, pathname, nav readiness...). */
+export function createDiagState() {
+  const values: Record<string, string> = {};
+  return {
+    set(key: string, value: string | number | boolean | null | undefined) {
+      if (SECRET_KEY.test(key)) return;
+      values[key] = value === null || value === undefined ? '-' : String(value).slice(0, 80);
+    },
+    snapshot: () => ({ ...values }),
+  };
+}

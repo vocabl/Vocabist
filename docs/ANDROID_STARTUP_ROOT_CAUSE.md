@@ -1,5 +1,77 @@
 # Android startup: blank screen with a green spinner
 
+## Round 3 (build 2ab85b4 still failed on a device)
+
+Device report for `2ab85b4`: second launch shows a white screen with a small green
+spinner for 20-30 s or more, no "Still connecting..." text, no startup-phase text.
+
+### What draws that spinner (from the code)
+
+| Candidate | Can it be the screenshot? |
+|---|---|
+| Native splash screen | No. `assets/splash-icon.png` is a plain green 200x200 square on `#FDFDFB` (`app.json`, `expo-splash-screen` plugin). It contains no spinner. |
+| `Loading` in `app/_layout.tsx` | Unlikely. In `2ab85b4` it adds "Still connecting..." after 6 s and "Startup phase: ..." after 15 s; neither appeared. |
+| `app/index.tsx` (root URL placeholder) | Yes. A bare `ActivityIndicator` in brand green on `colors.surface`, with no text and no timer. |
+| Other app spinners | No. They are inside buttons, panels or admin screens, not full-screen at startup. |
+| Library spinners | Checked in CI ("Startup source audit" step) against the installed packages. |
+
+A spinner is a React Native view, so **JavaScript was running** on the failing launch.
+What remained on screen was most likely the root placeholder, which means navigation
+away from `/` did not happen.
+
+### Structural defect found
+
+`RootLayout` returned `null` until fonts loaded, then `RootNav` returned `<Loading/>`
+while booting. The `<Stack>` navigator was mounted only after the session was known,
+and the guard called `router.replace` in the same commit. Expo Router expects the
+root layout to render a navigator from its first render, and a replace issued before
+the navigator is ready may be dropped. This does not reproduce on every launch, and
+it fits the observed split:
+
+- First launch (no token): the session is "known" within milliseconds and the user is
+  sent to Welcome. Navigating from Welcome to login and Home happens later, well after
+  the navigator is up.
+- Second launch (token): the session becomes known only after `/auth/me`. The navigator
+  mounts and is asked to navigate in the same commit. If that call is dropped, nothing
+  retries it, and `index.tsx` stays.
+
+This explanation **is not confirmed on a device**. It is the defect in the code that
+matches the evidence. The diagnostics in this build are meant to confirm or refute it.
+
+### Changes
+
+- `app/_layout.tsx`:
+  - The `<Stack>` is always mounted, from the first render. Loading, connection error
+    and the stall panel are overlays on top of it.
+  - Startup navigation waits for `useRootNavigationState().key` and re-runs when it
+    appears. Errors from `router.replace` are caught and recorded (`nav.replace.error`).
+  - The native splash is released on the first React mount.
+  - The layout never returns `null`.
+  - Uncaught JS errors and errors from the error boundary are recorded in the trace.
+- `app/index.tsx`: a placeholder only. `RootNav` is the single owner of startup navigation.
+- `src/startup/StartupDiagnostics.tsx`: uses plain React Native only (no custom fonts,
+  theme, auth, storage, network or router).
+  - `DiagnosticBanner` (temporary, on when `EXPO_PUBLIC_STARTUP_DIAGNOSTICS=1`): a red
+    strip reading "VOCABIST DIAGNOSTIC <build>". It shows a tick counter, the last
+    startup phase, the auth status, navReady and the pathname. It renders outside the
+    error boundary.
+  - `StallPanel` (every build): replaces any unexplained spinner. It appears after 8 s
+    in the "ready" state without reaching a screen, or 45 s in "booting". It shows the
+    trace and offers Retry and Open Home / Sign in.
+- `src/startup/startup.ts`: `navTarget`, `isLanded`, `isStalled`, `createDiagState`.
+- `tests/early-startup.test.mjs`: 18 tests.
+
+### How to read the next device result
+
+| What you see | Meaning |
+|---|---|
+| No red banner at all | JS never reached React. The problem is native, or the bundle failed to load. |
+| Banner, tick counting, `navReady false` | The navigator never became ready. |
+| Banner, `navReady true`, path `/`, stall panel | Navigation was attempted and failed. The trace shows `nav.replace` or `nav.replace.error`. |
+| Banner, path `/home` | Startup completed. If the screen still looks wrong, the problem is in Home. |
+
+---
+
 ## Update: the actual cause of the second-launch spinner (found after the first fix)
 
 The first round of fixes (below) hardened session restore, but the spinner on the

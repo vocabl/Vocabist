@@ -1,7 +1,7 @@
 import 'react-native-gesture-handler';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, ActivityIndicator, Text, Pressable } from 'react-native';
-import { Stack, useRouter, useSegments, type Href } from 'expo-router';
+import { Stack, usePathname, useRootNavigationState, useRouter, useSegments, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -12,10 +12,21 @@ import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider, useAuth } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/Toast';
 import { colors } from '@/src/theme';
-import { createSplashGuard, routeFor } from '@/src/startup/startup';
-import { trace } from '@/src/startup/trace';
+import { createSplashGuard, isLanded, isStalled, navTarget, routeFor } from '@/src/startup/startup';
+import { BUILD_ID, DIAGNOSTIC_BANNER, diag, trace } from '@/src/startup/trace';
+import { DiagnosticBanner, StallPanel } from '@/src/startup/StartupDiagnostics';
 
-trace.mark('app.init');
+trace.mark('app.init', { build: BUILD_ID });
+
+// Record uncaught JS errors in the startup trace (message only), then defer to the default handler.
+const errorUtils = (globalThis as any).ErrorUtils;
+if (errorUtils?.getGlobalHandler && errorUtils?.setGlobalHandler) {
+  const previous = errorUtils.getGlobalHandler();
+  errorUtils.setGlobalHandler((error: any, isFatal?: boolean) => {
+    trace.mark('js.error', { message: String(error?.message ?? error), fatal: !!isFatal });
+    previous?.(error, isFatal);
+  });
+}
 SplashScreen.preventAutoHideAsync().then(
   () => trace.mark('splash.prevent'),
   () => trace.mark('splash.prevent.failed'),
@@ -36,6 +47,9 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
   state = { hasError: false };
   static getDerivedStateFromError() {
     return { hasError: true };
+  }
+  componentDidCatch(error: Error) {
+    trace.mark('react.error', { message: String(error?.message ?? error) });
   }
   render() {
     if (this.state.hasError) {
@@ -60,6 +74,12 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
   }
 }
 
+/** Covers the always-mounted navigator while startup is not finished. */
+const OVERLAY = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 100, elevation: 100 } as const;
+
+/** Show the stall diagnostic after this long in one state without reaching a screen. */
+const STALL_LIMITS = { bootingMs: 45_000, readyMs: 8_000 };
+
 function Loading() {
   // If startup is slow (cold server, weak signal) say so instead of spinning silently.
   const [slow, setSlow] = useState(false);
@@ -74,7 +94,10 @@ function Loading() {
     };
   }, []);
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, padding: 32 }}>
+    <View
+      testID="startup-loading"
+      style={{ ...OVERLAY, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, padding: 32 }}
+    >
       <ActivityIndicator color={colors.brand} />
       {slow ? (
         <Text style={{ marginTop: 16, fontSize: 14, color: colors.muted, textAlign: 'center' }}>Still connecting…</Text>
@@ -91,7 +114,7 @@ function ConnectionError({ onRetry }: { onRetry: () => void }) {
   return (
     <View
       testID="connection-error"
-      style={{ flex: 1, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', padding: 32 }}
+      style={{ ...OVERLAY, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', padding: 32 }}
     >
       <Text style={{ fontSize: 20, fontWeight: '600', color: colors.onSurface, marginBottom: 8, textAlign: 'center' }}>
         No connection
@@ -112,39 +135,102 @@ function ConnectionError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function RootNav() {
+function RootNav({ fontsReady }: { fontsReady: boolean }) {
   const { user, status, retry } = useAuth();
   const segments = useSegments();
+  const pathname = usePathname();
   const router = useRouter();
-
+  // The root navigator reports a state (with a key) once it is mounted and able to navigate.
+  const navState = useRootNavigationState();
+  const navReady = !!navState?.key;
   const first = segments[0] as string | undefined;
+
+  useEffect(() => {
+    diag.set('status', status);
+    diag.set('signedIn', !!user);
+    diag.set('navReady', navReady);
+    diag.set('pathname', pathname);
+    diag.set('segment', first ?? '/');
+  }, [status, user, navReady, pathname, first]);
+
+  useEffect(() => {
+    trace.mark(navReady ? 'nav.ready' : 'nav.not_ready');
+  }, [navReady]);
+
+  const navigate = useCallback((target: string, why: string) => {
+    try {
+      router.replace(target as Href);
+      trace.mark('nav.replace', { to: target, why });
+    } catch (e) {
+      trace.mark('nav.replace.error', { to: target, why, message: String((e as Error)?.message ?? e) });
+    }
+  }, [router]);
+
+  // The single owner of startup navigation. Waits for the navigator, then routes from wherever the app is.
   useEffect(() => {
     if (status !== 'ready') return;
-    const target = routeFor(status, user, first);
-    trace.mark('nav.decision', { at: first ?? '/', to: target ?? 'stay', signedIn: !!user });
-    if (target) router.replace(target as Href);
-  }, [user, status, first, router]);
+    const target = navTarget(status, user, first, navReady);
+    trace.mark('nav.decision', { at: first ?? '/', to: target ?? 'stay', navReady, signedIn: !!user });
+    if (target) navigate(target, 'guard');
+  }, [user, status, first, navReady, navigate]);
 
+  const landed = isLanded(status, pathname);
   useEffect(() => {
-    if (status === 'ready') trace.mark('startup.complete', { signedIn: !!user });
+    if (landed) trace.mark('startup.complete', { path: pathname });
+    // Mark only when landing first happens, not on every later navigation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status]);
+  }, [landed]);
 
-  if (status === 'booting') return <Loading />;
-  if (status === 'unreachable') return <ConnectionError onRetry={retry} />;
+  // Stall detection: time in the current status without reaching a screen.
+  // Reset in the same render the status changes (an effect would lag one render behind).
+  const [since, setSince] = useState(() => ({ status, at: Date.now() }));
+  if (since.status !== status) setSince({ status, at: Date.now() });
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (landed) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [landed]);
+  const stalled = since.status === status && isStalled(now - since.at, status, landed, STALL_LIMITS);
+  useEffect(() => {
+    if (stalled) trace.mark('startup.stalled', { status, navReady, path: pathname });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stalled]);
+
+  const continueTarget = status === 'ready' ? routeFor('ready', user, undefined) : null;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
-      <Stack.Screen name="(auth)" />
-      <Stack.Screen name="onboarding" />
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="session" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="paywall" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="word/[id]" options={{ animation: 'slide_from_right' }} />
-      <Stack.Screen name="exam/[slug]" options={{ animation: 'slide_from_right' }} />
-      <Stack.Screen name="exams" options={{ animation: 'slide_from_right' }} />
-      <Stack.Screen name="progress" options={{ animation: 'slide_from_right' }} />
-    </Stack>
+    <View style={{ flex: 1 }}>
+      {/* Mounted from the first render: Expo Router needs the root navigator before any navigation. */}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="(auth)" />
+        <Stack.Screen name="onboarding" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="session" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="paywall" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="word/[id]" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="exam/[slug]" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="exams" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="progress" options={{ animation: 'slide_from_right' }} />
+      </Stack>
+      {status === 'booting' || !fontsReady ? <Loading /> : null}
+      {status === 'unreachable' ? <ConnectionError onRetry={retry} /> : null}
+      {stalled ? (
+        <StallPanel
+          onRetry={() => {
+            trace.mark('startup.stall.retry');
+            const t = Date.now();
+            setSince({ status, at: t });
+            setNow(t);
+            if (status === 'ready' && continueTarget) navigate(continueTarget, 'stall-retry');
+            else retry();
+          }}
+          onContinue={continueTarget ? () => navigate(continueTarget, 'stall-continue') : null}
+          continueLabel={user ? 'Open Home' : 'Sign in'}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -155,24 +241,25 @@ export default function RootLayout() {
     'PlusJakartaSans-SemiBold': require('../assets/fonts/PlusJakartaSans-SemiBold.ttf'),
   });
 
-  // Fonts must never keep the app blank: a font error, or waiting too long, falls back to
-  // system fonts. The native splash screen is also force-hidden by `splash` after SPLASH_MAX_MS.
+  // Fonts never block rendering: the navigator mounts immediately and the loading overlay
+  // stays until fonts are loaded, have failed, or the wait limit passed (system fonts then).
   const [fontWaitOver, setFontWaitOver] = useState(false);
   useEffect(() => {
+    trace.mark('react.root.mounted');
+    // The first React frame is on screen: hand over from the native splash right away.
+    splash.release();
     const t = setTimeout(() => setFontWaitOver(true), SPLASH_MAX_MS - 500);
     return () => clearTimeout(t);
   }, []);
   const fontsReady = fontsLoaded || !!fontError || fontWaitOver;
   useEffect(() => {
     if (fontsLoaded) trace.mark('fonts.loaded');
-    else if (fontError) trace.mark('fonts.error');
+    else if (fontError) trace.mark('fonts.error', { message: String(fontError?.message ?? fontError) });
     else if (fontWaitOver) trace.mark('fonts.timeout');
-    if (fontsReady) splash.release();
-  }, [fontsLoaded, fontError, fontWaitOver, fontsReady]);
-
-  if (!fontsReady) return null;
+  }, [fontsLoaded, fontError, fontWaitOver]);
 
   return (
+    <View style={{ flex: 1 }}>
     <ErrorBoundary>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <SafeAreaProvider>
@@ -181,7 +268,7 @@ export default function RootLayout() {
               <AuthProvider>
                 <ToastProvider>
                   <StatusBar style="dark" />
-                  <RootNav />
+                  <RootNav fontsReady={fontsReady} />
                 </ToastProvider>
               </AuthProvider>
             </QueryClientProvider>
@@ -189,5 +276,8 @@ export default function RootLayout() {
         </SafeAreaProvider>
       </GestureHandlerRootView>
     </ErrorBoundary>
+    {/* Outside the error boundary so it stays visible even if the app tree fails. */}
+    {DIAGNOSTIC_BANNER ? <DiagnosticBanner /> : null}
+    </View>
   );
 }

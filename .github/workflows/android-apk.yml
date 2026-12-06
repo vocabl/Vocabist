@@ -48,6 +48,30 @@ jobs:
       - name: Install dependencies (lockfile)
         run: npm ci
 
+      - name: Build identifier
+        # Inlined into the JS bundle (EXPO_PUBLIC_*), shown on the diagnostic banner and
+        # checked in the APK, which proves the APK holds this commit's bundle.
+        # EXPO_PUBLIC_STARTUP_DIAGNOSTICS=1 is TEMPORARY: remove it once the
+        # second-launch issue is confirmed fixed on a device.
+        run: |
+          echo "EXPO_PUBLIC_BUILD_ID=${GITHUB_SHA::7}-diagnostic" >> "$GITHUB_ENV"
+          echo "EXPO_PUBLIC_STARTUP_DIAGNOSTICS=1" >> "$GITHUB_ENV"
+
+      - name: Startup source audit (what can draw a spinner)
+        # Evidence for the startup investigation; never fails the build.
+        continue-on-error: true
+        run: |
+          echo "== installed versions"
+          for p in expo expo-router expo-splash-screen react-native react-native-screens; do
+            printf '%s %s\n' "$p" "$(node -p "require('$p/package.json').version" 2>/dev/null)"
+          done
+          echo "== ActivityIndicator in startup-related libraries (compiled code)"
+          grep -rlE "ActivityIndicator" node_modules/expo-router/build node_modules/expo-splash-screen/build node_modules/expo/build 2>/dev/null | head -20 || true
+          echo "== expo-router: navigation-before-mount guard"
+          grep -rn "before mounting the Root Layout" node_modules/expo-router/build 2>/dev/null | cut -c1-240 | head -5 || true
+          echo "== app code: full-screen spinners"
+          grep -rn "ActivityIndicator color" app src | head -20
+
       - name: Startup tests
         run: npm run test:startup
 

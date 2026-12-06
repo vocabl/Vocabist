@@ -76,6 +76,24 @@ BUNDLE="$WORK/assets/index.android.bundle"
 grep -aq "https://$PROD_URL_HOST" "$BUNDLE" || fail "production API URL not found in the JS bundle"
 say "api_url:      https://$PROD_URL_HOST found in bundle"
 
+# This commit's bundle (not a stale artifact) and the startup diagnostics.
+if [ -n "${EXPO_PUBLIC_BUILD_ID:-}" ]; then
+  grep -aqF "$EXPO_PUBLIC_BUILD_ID" "$BUNDLE" || fail "build id $EXPO_PUBLIC_BUILD_ID not in bundle (stale bundle?)"
+  say "build_id:     $EXPO_PUBLIC_BUILD_ID found in bundle"
+fi
+for s in "VOCABIST DIAGNOSTIC" "Vocabist is taking too long to start" "Still connecting" "nav.decision" "react.root.mounted"; do
+  grep -aqF "$s" "$BUNDLE" || fail "expected startup string missing from bundle: $s"
+done
+say "diagnostics:  banner, stall panel and startup trace strings present"
+# Expo Router routes compiled in (require.context keys).
+for r in "./_layout.tsx" "./index.tsx" "./(tabs)/home.tsx" "./(auth)/welcome.tsx"; do
+  grep -aqF "$r" "$BUNDLE" || fail "route $r missing from bundle"
+done
+say "routes:       _layout, index, (tabs)/home, (auth)/welcome present"
+ACT="$(sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" <<<"$BADGING")"
+say "launcher:     $ACT"
+[ "$ACT" = "$EXPECT_PKG.MainActivity" ] || fail "launchable activity is '$ACT'"
+
 # Hard failures: development tunnels / private LAN addresses / secrets.
 BAD='trycloudflare\.com|ngrok|(^|[^0-9])192\.168\.[0-9]+\.[0-9]+|nvapi-[A-Za-z0-9_-]{10,}|SUPABASE_SERVICE_ROLE|service_role|emergentagent'
 if grep -raEl "$BAD" "$WORK/assets" >/dev/null; then
