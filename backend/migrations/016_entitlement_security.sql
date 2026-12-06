@@ -97,9 +97,13 @@ DECLARE
     v_tier   TEXT;
     v_prev   TIMESTAMPTZ;
 BEGIN
+    -- clock_timestamp(), not now(): now() is the start of this transaction, which may
+    -- have waited for the users row lock while another transaction inserted a grant
+    -- (its starts_at would then be "in the future" and the grant ignored).
     SELECT max(expires_at) INTO v_until
     FROM public.entitlement_grants
-    WHERE user_id = p_user_id AND revoked_at IS NULL AND starts_at <= now() AND expires_at > now();
+    WHERE user_id = p_user_id AND revoked_at IS NULL
+      AND starts_at <= clock_timestamp() AND expires_at > clock_timestamp();
     SELECT tier, pro_until INTO v_tier, v_prev FROM public.users WHERE user_id = p_user_id;
     IF v_until IS NOT NULL THEN
         UPDATE public.users SET tier = 'pro', pro_until = v_until WHERE user_id = p_user_id;
