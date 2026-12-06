@@ -143,8 +143,10 @@ function RootNav({ fontsReady }: { fontsReady: boolean }) {
   // The root navigator reports a state (with a key) once it is mounted and able to navigate.
   const navState = useRootNavigationState();
   const navReady = !!navState?.key;
-  const first = segments[0] as string | undefined;
-  const second = segments[1] as string | undefined;
+  // Typed routes can narrow segments to a short tuple; read it as a plain list.
+  const segs = segments as readonly string[];
+  const first = segs[0] as string | undefined;
+  const second = segs[1] as string | undefined;
 
   useEffect(() => {
     diag.set('status', status);
