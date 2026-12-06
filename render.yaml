@@ -1,0 +1,46 @@
+# Render Blueprint for the Vocabist API.
+# Spec: https://render.com/docs/blueprint-spec
+#
+# This file DESCRIBES the existing, live service `vocabist-api-staging`
+# (https://vocabist-api-staging.onrender.com). Committing it changes nothing on
+# Render by itself: Render reads it only after a Blueprint is linked to this repo.
+# To link it to the EXISTING service without creating a duplicate, follow
+# docs/RENDER.md ("Adopting this Blueprint"). Never click "Deploy Blueprint" on a
+# plan that lists a NEW service (Render would create `vocabist-api-staging-xxxx`).
+#
+# Secrets are never stored here. Every `sync: false` key keeps the value already
+# set in the Render Dashboard (Render ignores `sync: false` keys when updating an
+# existing service); set or rotate them on the service's Environment page.
+services:
+  - type: web
+    name: vocabist-api-staging
+    runtime: docker
+    region: singapore          # fixed at creation; must match the live service
+    plan: 0.5c-512mb           # "Starter" (0.5 CPU, 512 MB); legacy name `starter`
+    branch: main
+    rootDir: backend           # build context and the only path that triggers builds
+    dockerfilePath: ./Dockerfile   # relative to rootDir  -> backend/Dockerfile
+    dockerContext: .               # relative to rootDir  -> backend/
+    # No dockerCommand: the Dockerfile CMD runs uvicorn on Render's $PORT.
+    healthCheckPath: /healthz  # liveness only, no database or AI calls
+    autoDeployTrigger: commit
+    envVars:
+      # --- plain configuration (value managed here) ---
+      - key: DB_BACKEND
+        value: supabase        # REQUIRED: unset falls back to the legacy Mongo backend
+      # --- secrets (values live only in the Render Dashboard) ---
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: NVIDIA_API_KEY
+        sync: false
+      # --- optional, read by backend/server.py and backend/admin_routes.py ---
+      - key: ADMIN_EMAILS              # server-side admin allowlist (comma-separated)
+        sync: false
+      - key: GOOGLE_OAUTH_CLIENT_IDS   # accepted Google ID-token audiences
+        sync: false
+      - key: CORS_ORIGINS              # default "*" (bearer tokens, no cookies)
+        sync: false
+      - key: PUBLIC_API_URL            # absolute base for generated audio URLs
+        sync: false
