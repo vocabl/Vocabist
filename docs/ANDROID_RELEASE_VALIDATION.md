@@ -6,7 +6,7 @@
 
 | Build | Workflow | Result |
 |---|---|---|
-| Preview APK, arm64-v8a, release build signed with the debug key (installable; not a Play Store signature) | `android-apk.yml`, run `47696803173` on `906a7dc` (artifact `vocabist-preview-arm64`, 30 days) | see `docs/PRODUCTION_RELEASE_CHECKLIST.md` for the final run status |
+| Preview APK, arm64-v8a, release build signed with the debug key (installable; not a Play Store signature) | `android-apk.yml`, run `47696803173` on `906a7dc` (artifact `vocabist-preview-arm64`, 30 days) | success: all `verify-apk.sh` checks passed; 30.8 MB artifact; APK SHA-256 `ee87815a8b50b176140b768ab7d814e1083f0c9928d0a0f2625dc5ba73c7d77a`; build id `906a7dc` in the bundle |
 | Previous preview APK with the same app code (the last app change was `1508fa0`) | run `47691987111` | success |
 | x86_64 release build for the emulator | `android-emulator-smoke.yml`, run `47695330531` on `7fa8a60` | success |
 
