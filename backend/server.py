@@ -757,10 +757,13 @@ async def select_mission_words(user: dict, clock=0) -> dict:
     # Today's remaining allowance (local day), not the raw daily cap: learning new
     # words elsewhere today uses the same allowance.
     left = await new_words_left(user, progresses, clock, now)
+    held_back = 0
     if left is not None:
+        held_back = max(0, len(new_ids) - left)
         new_ids = new_ids[:left]
 
     return {"target": target, "due_ids": due_ids, "new_ids": new_ids,
+            "new_held_back": held_back,
             "review_count": len(due_ids), "new_count": len(new_ids),
             "estimated_minutes": prof.get("daily_minutes", 10)}
 
@@ -991,6 +994,7 @@ async def practice_start(
     pool = await all_words_cache()
     pool_by_id = {w["id"]: w for w in pool}
     plan_date = None
+    mission_held_back = 0     # new words select_mission_words already left out (allowance)
 
     if source == "plan":
         # One activity of today's plan: only its items not yet done, in its own mode.
@@ -1004,6 +1008,7 @@ async def practice_start(
     elif source == "new":
         sel = await select_mission_words(user, clock)
         word_ids = sel["new_ids"]          # already capped by today's remaining allowance
+        mission_held_back = sel["new_held_back"]
     elif source == "review":
         word_ids = await due_review_ids(user)
     elif source == "weak":
@@ -1020,6 +1025,7 @@ async def practice_start(
     elif source == "mission":
         sel = await select_mission_words(user, clock)
         word_ids = sel["due_ids"] + sel["new_ids"]
+        mission_held_back = sel["new_held_back"]
     elif source == "exam" and ref:
         if ref in entitlements_for(user.get("tier"))["locked_exams"]:
             raise HTTPException(status_code=402, detail="Upgrade to Pro to practice this exam")
@@ -1043,12 +1049,14 @@ async def practice_start(
     else:
         sel = await select_mission_words(user, clock)
         word_ids = sel["due_ids"] + sel["new_ids"]
+        mission_held_back = sel["new_held_back"]
 
     # Daily new-word limit for every source (topic, exam, list, word, saved, ...): unseen
     # words beyond today's remaining allowance are left out of the session.
     all_progress = await repo.get_all_progress(user["user_id"])
     word_ids, held_back = cap_new_words(
         word_ids, {p["word_id"] for p in all_progress}, await new_words_left(user, all_progress, clock))
+    held_back += mission_held_back
 
     session_id = new_session_id()
     if not word_ids:

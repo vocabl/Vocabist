@@ -16,14 +16,14 @@ import it from '../src/i18n/messages/it.ts';
 import nl from '../src/i18n/messages/nl.ts';
 import pl from '../src/i18n/messages/pl.ts';
 import hi from '../src/i18n/messages/hi.ts';
-
-const DICTIONARIES = { en, es, fr, de, pt, it, nl, pl, hi };
 import {
   COUNTRY_CODES, countryName, flagEmoji, isCountryCode, popularCountries, POPULAR_CODES, searchCountries,
   sortedCountries, suggestedCountry,
 } from '../src/i18n/countries.ts';
 import { allTimeZones, deviceTimeZone, engineKnowsZone, offsetLabel, searchTimeZones, zoneCity, zoneLabel } from '../src/i18n/timezones.ts';
 import { defaultPreferences, draftToOnboardingBody, mergePreferences, newDraft, usableDraft } from '../src/i18n/preferences.ts';
+
+const DICTIONARIES = { en, es, fr, de, pt, it, nl, pl, hi };
 
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const EN = DICTIONARIES.en;

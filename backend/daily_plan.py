@@ -140,7 +140,7 @@ def resolve_tz(name: Optional[str], offset_minutes: Any = None) -> Tuple[LocalTZ
 
 def tz_label(tz: LocalTZ) -> str:
     if isinstance(tz, int):
-        return resolve_tz(None, tz)[1]
+        return "UTC" if tz == 0 else resolve_tz(None, tz)[1]
     return getattr(tz, "key", None) or str(tz)
 
 

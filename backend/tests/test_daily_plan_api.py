@@ -198,10 +198,13 @@ def test_unknown_activity_is_rejected(env):
 
 
 def test_timezone_changes_the_plan_day(env):
+    # A clock that is a day ahead starts the next learning day; going back to the earlier
+    # clock continues that day instead of reopening the past one (effective_learning_day).
     client, _ = env
-    a = plan(client, tz=-840)   # UTC+14
-    b = plan(client, tz=720)    # UTC-12
-    assert date.fromisoformat(a["date"]) - date.fromisoformat(b["date"]) >= timedelta(days=1)
+    west = plan(client, tz=720)    # UTC-12
+    east = plan(client, tz=-840)   # UTC+14
+    assert date.fromisoformat(east["date"]) - date.fromisoformat(west["date"]) >= timedelta(days=1)
+    assert plan(client, tz=720)["date"] == east["date"]
 
 
 def test_home_summary_streak_uses_the_local_day(env):

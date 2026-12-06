@@ -91,6 +91,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   /** Cold start (and Retry). Concurrent calls share one run. */
   const boot = useMemo(
+    // The refs are read when boot() runs (effects, Retry), never during render.
+    // eslint-disable-next-line react-hooks/refs
     () => createSingleFlight(async () => {
       trace.mark('auth.bootstrap.start');
       setStatus('booting');
@@ -161,6 +163,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    * Only an explicit 401/403 signs the user out; any other failure keeps the session.
    */
   const refresh = useMemo(
+    // The refs are read when refresh() runs (effects, events), never during render.
+    // eslint-disable-next-line react-hooks/refs
     () => createSingleFlight(async () => {
       try {
         const token = await loadToken();

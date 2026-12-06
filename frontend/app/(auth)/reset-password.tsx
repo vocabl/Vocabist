@@ -58,6 +58,8 @@ export default function ResetPassword() {
   }, [token]);
 
   useEffect(() => {
+    // Validates the link on mount (a network request); its state updates are intended.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void check();
   }, [check]);
 

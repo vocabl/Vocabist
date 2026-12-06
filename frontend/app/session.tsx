@@ -176,6 +176,8 @@ export default function Session() {
         method: 'POST',
         body: {
           word_id: q.word_id, mode: q.mode, answer: answerText, session_id: sessionId,
+          // Event handler (Submit), not render: measures time since the question was shown.
+          // eslint-disable-next-line react-hooks/purity
           attempt_id: q.attempt_key, response_time_ms: Date.now() - shownAt.current, ...clockBody(),
         },
       });

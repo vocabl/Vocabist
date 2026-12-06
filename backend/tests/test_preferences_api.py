@@ -26,6 +26,9 @@ class PrefRepo(FakeRepo):
     async def update_user(self, uid, updates):
         self.user_updates.append(dict(updates))
 
+    async def get_session(self, token):
+        return None                                  # no session exists for any token
+
 
 @pytest.fixture
 def env(monkeypatch):

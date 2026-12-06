@@ -188,6 +188,8 @@ function RootNav({ fontsReady }: { fontsReady: boolean }) {
   // Stall detection: time in the current status without reaching a screen.
   // Reset in the same render the status changes (an effect would lag one render behind).
   const [since, setSince] = useState(() => ({ status, at: Date.now() }));
+  // Runs only when the status changes, to time-stamp the new status.
+  // eslint-disable-next-line react-hooks/purity
   if (since.status !== status) setSince({ status, at: Date.now() });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
