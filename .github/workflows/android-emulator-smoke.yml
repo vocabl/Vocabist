@@ -1,0 +1,88 @@
+name: Android emulator smoke test
+
+# Builds the release app for x86_64 (the emulator's ABI; the shipped preview APK is
+# arm64-only, see android-apk.yml) and runs it on an Android emulator:
+#   1. cold start reaches the welcome screen ("Get started"),
+#   2. "Get started" opens onboarding, back, "I already have an account" opens sign-in,
+#   3. a force-stop and relaunch reaches the welcome screen again,
+#   4. no FATAL EXCEPTION / ANR for the app in logcat.
+# It never signs in or registers: nothing is written to the API. The welcome screen
+# may make read-only GET requests (e.g. /api/auth/providers) to the configured API.
+# Emulator only: this is not a physical-device test.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - frontend/**
+      - .github/workflows/android-emulator-smoke.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: "1"
+  EXPO_NO_TELEMETRY: "1"
+  EXPO_NO_DOTENV: "1"
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies (lockfile)
+        working-directory: frontend
+        run: npm ci
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Generate the native Android project
+        working-directory: frontend
+        run: npx expo prebuild --platform android --no-install
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release APK (x86_64, for the emulator)
+        working-directory: frontend/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Smoke test on an API 34 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash .github/scripts/emulator-smoke.sh frontend/android/app/build/outputs/apk/release/app-release.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-smoke-evidence
+          path: smoke/
+          if-no-files-found: warn
+          retention-days: 14
