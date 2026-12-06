@@ -34,16 +34,22 @@ application, designed to faithfully represent the existing MongoDB data model.
 4. Click **Run** for each file
 5. Verify the output panel shows no errors
 
-### Option B — psql (if direct DB access is available outside Kubernetes)
+### Option B — psql (direct database access)
+
+Never write the connection string into a file in this repository. Copy it from
+Supabase Dashboard -> **Connect** (or Project Settings -> Database) and keep it in
+your shell environment only:
 
 ```bash
-# The SUPABASE_DB_URL password contains @ and must be URL-encoded
-export DB_URL="postgresql://postgres:12354%40Solana@db.selgftsufpxvehumckmw.supabase.co:5432/postgres"
+# Set in your shell (not in a committed file). URL-encode special characters in
+# the password (for example @ becomes %40).
+export SUPABASE_DB_URL='postgresql://<DB_USER>:<DB_PASSWORD>@<DB_HOST>:<DB_PORT>/<DB_NAME>'
 
-for n in 001 002 003 004 005 006 007; do
+for n in 001 002 003 004 005 006 007 008 009 010; do
   echo "Running migration ${n}..."
-  psql "$DB_URL" -f ${n}_*.sql
+  psql "$SUPABASE_DB_URL" -f ${n}_*.sql
 done
+unset SUPABASE_DB_URL
 ```
 
 ---
@@ -58,16 +64,23 @@ done
 
 ---
 
-## SUPABASE_DB_URL Note
+## SUPABASE_DB_URL
 
-The password contains `@` which must be URL-encoded as `%40` when using psycopg2:
+`migrations/enable_rls.py` is the only code that reads a database connection
+string, from the `SUPABASE_DB_URL` environment variable. The running API does not
+use it: it connects over HTTPS with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+
+If the password contains characters such as `@`, `:` or `/`, URL-encode it when
+building the URL:
 
 ```python
-import urllib.parse
-password = "12354@Solana"
-encoded  = urllib.parse.quote(password, safe="")
-url = f"postgresql://postgres:{encoded}@db.selgftsufpxvehumckmw.supabase.co:5432/postgres"
+import os, urllib.parse
+password = os.environ["DB_PASSWORD"]          # from your shell, never from a file
+encoded = urllib.parse.quote(password, safe="")
+url = f"postgresql://<DB_USER>:{encoded}@<DB_HOST>:<DB_PORT>/<DB_NAME>"
 ```
+
+See `docs/SECRETS.md` for where each credential lives.
 
 ---
 

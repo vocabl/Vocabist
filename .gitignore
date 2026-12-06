@@ -1,6 +1,8 @@
 .env
 .env.*
 *.env
+!.env.example
+!**/.env.example
 credentials.json
 *.pem
 *.key
@@ -26,3 +28,14 @@ dist/
 *.jks
 *.keystore
 node_modules/
+
+# Local secrets and scanner output (never commit)
+*.p12
+*.pfx
+*.p8
+*.jks
+*.keystore
+service-account*.json
+.secrets/
+gitleaks-report*.json
+.pgpass

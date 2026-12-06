@@ -1,0 +1,46 @@
+# Gitleaks configuration (https://github.com/gitleaks/gitleaks).
+# Default rules plus Vocabist-specific ones. Keep in sync with scripts/secret_check.py.
+title = "Vocabist secret scanning"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "postgres-url-with-password"
+description = "PostgreSQL connection URL with an inline password"
+regex = '''(?i)\bpostgres(?:ql)?(?:\+[a-z0-9]+)?://[^:/@\s'"<>{}$]+:([^@\s'"<>{}$]{3,})@'''
+secretGroup = 1
+keywords = ["postgres"]
+
+[[rules]]
+id = "mongodb-url-with-password"
+description = "MongoDB connection URL with an inline password"
+regex = '''(?i)\bmongodb(?:\+srv)?://[^:/@\s'"<>{}$]+:([^@\s'"<>{}$]{3,})@'''
+secretGroup = 1
+keywords = ["mongodb"]
+
+[[rules]]
+id = "nvidia-api-key"
+description = "NVIDIA API key"
+regex = '''\bnvapi-[A-Za-z0-9_\-]{30,}'''
+keywords = ["nvapi-"]
+
+[[rules]]
+id = "resend-api-key"
+description = "Resend API key"
+regex = '''\bre_[A-Za-z0-9]{6,}_[A-Za-z0-9]{16,}\b'''
+keywords = ["re_"]
+
+[[rules]]
+id = "supabase-secret-key"
+description = "Supabase secret API key"
+regex = '''\bsb_secret_[A-Za-z0-9_\-]{20,}'''
+keywords = ["sb_secret_"]
+
+[allowlist]
+description = "Generated lockfiles (integrity hashes) and binary assets"
+paths = [
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)yarn\.lock$''',
+  '''\.(png|jpe?g|gif|webp|ttf|otf|ico)$''',
+]

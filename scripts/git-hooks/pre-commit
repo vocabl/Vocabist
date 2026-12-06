@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+# Block commits that add obvious credentials. Enable once per clone:
+#   git config core.hooksPath scripts/git-hooks
+# Prints locations and rule names only, never secret values.
+set -e
+root="$(git rev-parse --show-toplevel)"
+python3 "$root/scripts/secret_check.py" --staged
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --staged --redact --no-banner --config "$root/.gitleaks.toml" "$root"
+fi
