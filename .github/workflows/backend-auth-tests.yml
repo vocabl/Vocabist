@@ -12,7 +12,8 @@ name: Backend tests
 # CI service container, never Supabase): migrations 001-012 as on Supabase, then
 # concurrent connections, threads and separate processes (tests/test_pg_new_word_allowance.py,
 # migration 012; tests/test_pg_answers_and_plans.py, migration 013;
-# tests/test_pg_session_completion.py, migration 014).
+# tests/test_pg_session_completion.py, migration 014; tests/test_pg_learning_continuity.py,
+# migration 015).
 on:
   workflow_dispatch:
   push:
@@ -44,7 +45,7 @@ jobs:
         run: pip install -r requirements.txt pytest==9.1.1
 
       - name: Compile check
-        run: python -m py_compile server.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py preferences.py english_variants.py db/*.py
+        run: python -m py_compile server.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py db/*.py
 
       - name: Tests
         env:
@@ -67,6 +68,8 @@ jobs:
           tests/test_new_word_atomic_api.py
           tests/test_answer_atomic_api.py
           tests/test_session_complete_atomic_api.py
+          tests/test_learning_sessions.py
+          tests/test_learning_sessions_api.py
           tests/test_account_integrity.py
           tests/test_discover_overview.py
           tests/test_word_lesson.py
@@ -124,12 +127,12 @@ jobs:
             psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f "$f"
           done
 
-      - name: Migrations 012-014, each twice (must be idempotent)
+      - name: Migrations 012-015, each twice (must be idempotent)
         run: |
-          for f in migrations/012_atomic_new_word_allowance.sql migrations/013_atomic_answers_xp_and_daily_plans.sql migrations/014_atomic_session_completion.sql; do
+          for f in migrations/012_atomic_new_word_allowance.sql migrations/013_atomic_answers_xp_and_daily_plans.sql migrations/014_atomic_session_completion.sql migrations/015_universal_learning_continuity.sql; do
             psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f "$f"
             psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f "$f"
           done
 
       - name: PostgreSQL tests (real connections, threads, processes)
-        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py tests/test_pg_answers_and_plans.py tests/test_pg_session_completion.py
+        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py tests/test_pg_answers_and_plans.py tests/test_pg_session_completion.py tests/test_pg_learning_continuity.py

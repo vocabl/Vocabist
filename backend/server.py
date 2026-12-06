@@ -1026,18 +1026,52 @@ TEACH_SOURCES = {"mission", "new", "exam", "topic", "level", "plan"}
 STRENGTHEN_SOURCES = {"saved", "topic", "level", "weak", "word", "list", "exam"}
 
 
+SESSION_NOT_STARTED_MESSAGE = "Your session could not be started right now. Please try again."
+
+
+def _start_response_from_row(row: dict, questions: List[dict], include_answers: bool) -> dict:
+    """/practice/start response for a session already stored (a retried start)."""
+    import learning_sessions as ls
+    qs = questions if include_answers else ls.strip_answers(questions)
+    st = ls.public_session(row)
+    return {"questions": qs, "count": len(qs), "source": row.get("source"), "session_id": row.get("session_id"),
+            "scored_count": sum(1 for q in qs if q.get("mode") != "sentence_usage"), "new_limit_reached": False,
+            "revision": st["revision"], "session_status": st["status"], "next_position": st["next_position"],
+            "already_started": True}
+
+
 @api.post("/practice/start")
 async def practice_start(
     source: str = Query("mission"),
     ref: Optional[str] = None,
     mode: Optional[str] = None,
     audio: bool = Query(True),
+    request_id: Optional[str] = Query(None, max_length=64,
+                                      description="Client id for this start; a retry returns the same session"),
+    include_answers: bool = Query(True, description="Older apps: true. Current apps send false."),
     user: dict = Depends(get_current_user),
     clock=Depends(user_clock),
 ):
     """Build a practice set. Starting (or abandoning) a session never changes
-    progress; only answers submitted to /practice/answer do."""
+    progress; only answers submitted to /practice/answer do.
+
+    With PostgreSQL (repo.ATOMIC_SESSIONS, migration 015) the session is stored with its
+    ordered questions so it can be resumed on any device (/practice/sessions/...). A
+    retry with the same `request_id` returns the stored session instead of a new one.
+    `include_answers=false` leaves the correct answers out of the questions (the answer
+    response carries them)."""
+    import learning_sessions as ls
     from practice_session import new_session_id
+    sessions_on = getattr(repo, "ATOMIC_SESSIONS", False)
+    request_id = request_id if ls.valid_request_id(request_id) else None
+    if sessions_on and request_id:
+        try:
+            prior = await repo.find_learning_session_by_request(user["user_id"], request_id)
+        except Exception as e:
+            logging.getLogger("vocabist").warning("start: session lookup failed: %s", type(e).__name__)
+            raise HTTPException(status_code=503, detail=SESSION_NOT_STARTED_MESSAGE)
+        if prior:
+            return _start_response_from_row(prior, prior.get("questions") or [], include_answers)
     pool = await all_words_cache()
     pool_by_id = {w["id"]: w for w in pool}
     plan_date = None
@@ -1155,13 +1189,32 @@ async def practice_start(
 
     for i, q in enumerate(questions):
         q["attempt_key"] = f"{session_id}:{i}"
+    extra: Dict[str, Any] = {}
+    if sessions_on and questions:
+        import daily_plan as dp
+        questions = json.loads(json.dumps(questions, default=str))      # the stored snapshot, JSON only
+        try:
+            day = date.fromisoformat(plan_date) if plan_date else (await learning_day(user["user_id"], clock, now_utc()))[0]
+            r = await repo.create_learning_session(
+                user["user_id"], session_id, request_id, source[:40], (ref or None) and ref[:2000],
+                (mode or None) and str(mode)[:40], plan_date, day, dp.tz_label(clock), questions[:ls.MAX_ITEMS])
+        except Exception as e:
+            logging.getLogger("vocabist").warning("create_learning_session failed: %s", type(e).__name__)
+            raise HTTPException(status_code=503, detail=SESSION_NOT_STARTED_MESSAGE)
+        if (r or {}).get("status") == "existing":       # a concurrent retry stored its session first
+            return _start_response_from_row(r["session"], r.get("questions") or [], include_answers)
+        if (r or {}).get("status") != "created":
+            raise HTTPException(status_code=503, detail=SESSION_NOT_STARTED_MESSAGE)
+        st = ls.public_session(r["session"])
+        extra = {"revision": st["revision"], "session_status": st["status"], "next_position": st["next_position"]}
     started = {"source": source, "count": len(questions), "session_id": session_id}
     if plan_date:
         started.update({"ref": ref, "plan_date": plan_date})
     await repo.log_event(user["user_id"], "learning_session_started", started)
-    return {"questions": questions, "count": len(questions), "source": source, "session_id": session_id,
+    out_questions = questions if include_answers else ls.strip_answers(questions)
+    return {"questions": out_questions, "count": len(questions), "source": source, "session_id": session_id,
             "scored_count": sum(1 for q in questions if q["mode"] != "sentence_usage"),
-            "new_limit_reached": held_back > 0}
+            "new_limit_reached": held_back > 0, **extra}
 
 
 _RECENT_ATTEMPTS: dict = {}     # (user_id, attempt_id) -> response; first line of duplicate defence
@@ -1350,6 +1403,8 @@ async def _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid
 
 
 ANSWER_ATTEMPTS = 5   # re-read and recompute when another answer on the word landed first
+SESSION_ITEM_MISMATCH_MESSAGE = "This question is not part of this session any more. Please reopen the session."
+SESSION_CLOSED_MESSAGE = "This session is already finished."
 
 
 async def _record_answer_atomic(uid, body, word_meta, correct, correct_answer, sid, aid, now,
@@ -1363,7 +1418,11 @@ async def _record_answer_atomic(uid, body, word_meta, correct, correct_answer, s
     and computed again. A repeated attempt id is answered from the recorded event on
     every instance. If the database cannot decide, nothing is recorded and the request
     fails with 503 (retrying the same attempt is safe)."""
+    import learning_sessions as ls
     log = logging.getLogger("vocabist")
+    # A stored session (migration 015): the answer also marks its item, in the same
+    # transaction. Sessions from before 015 have no row and use record_answer alone.
+    position = ls.position_of(sid, aid) if getattr(repo, "ATOMIC_SESSIONS", False) else None
     for _ in range(ANSWER_ATTEMPTS):
         try:
             prev = await repo.get_word_progress(uid, body.word_id)
@@ -1379,18 +1438,35 @@ async def _record_answer_atomic(uid, body, word_meta, correct, correct_answer, s
         props = _answer_props(body, correct, correct_answer, sid, aid, prev, updated, day, clock)
         expected = int(prev.get("times_seen") or 0) if prev else None
         try:
-            r = await repo.record_answer(uid, body.word_id, aid, day, limit, expected, doc, props,
-                                         xp_gain, just_mastered)
+            r = None
+            if position is not None:
+                r = await repo.record_session_answer(uid, sid, position, body.word_id, aid, day, limit, expected,
+                                                     doc, props, xp_gain, just_mastered)
+                if (r or {}).get("status") == "no_session":
+                    position, r = None, None
+            if r is None:
+                r = await repo.record_answer(uid, body.word_id, aid, day, limit, expected, doc, props,
+                                             xp_gain, just_mastered)
         except Exception as e:
             log.warning("record_answer failed: %s", type(e).__name__)
             raise HTTPException(status_code=503, detail=ANSWER_NOT_SAVED_MESSAGE)
         status = (r or {}).get("status")
+        session_state = ls.public_session(r["session"]) if isinstance((r or {}).get("session"), dict) else None
+        if status == "mismatch":
+            raise HTTPException(status_code=409, detail=SESSION_ITEM_MISMATCH_MESSAGE)
+        if status == "session_closed":
+            raise HTTPException(status_code=409, detail=SESSION_CLOSED_MESSAGE)
         if status == "recorded":
             result = _answer_result(correct, correct_answer, updated, xp_gain, just_mastered)
+            if session_state:
+                result["session"] = session_state
             _remember_attempt(uid, aid, result)
             return result
         if status == "duplicate":
-            return await _recorded_result(uid, body.word_id, (r or {}).get("prior") or {})
+            out = await _recorded_result(uid, body.word_id, (r or {}).get("prior") or {})
+            if session_state:
+                out["session"] = session_state
+            return out
         if status == "limit":
             raise HTTPException(status_code=409, detail=NEW_WORD_LIMIT_MESSAGE)
         if status != "stale":
@@ -1543,25 +1619,150 @@ async def _complete_session_atomic(body: SessionCompleteBody, user: dict, uid: s
         plan_total = sum(len(a.get("word_ids", [])) for a in todays_plan["activities"]) if todays_plan else None
         counted = dp.day_qualifies(dp.distinct_words_by_day(answers, tz).get(day, 0), plan_total)
         result["day_counted"] = counted
+    import learning_sessions as ls
     try:
-        r = await repo.complete_session(uid, sid, day, counted, summary["answered"], summary["correct"],
-                                        body.duration_ms, body.source, result)
+        if getattr(repo, "ATOMIC_SESSIONS", False):   # also closes the stored session (015)
+            r = await repo.complete_learning_session(uid, sid, day, counted, summary["answered"], summary["correct"],
+                                                     body.duration_ms, body.source, result)
+        else:
+            r = await repo.complete_session(uid, sid, day, counted, summary["answered"], summary["correct"],
+                                            body.duration_ms, body.source, result)
     except Exception as e:
         log.warning("complete_session failed: %s", type(e).__name__)
         raise HTTPException(status_code=503, detail=COMPLETION_NOT_SAVED_MESSAGE)
     status = (r or {}).get("status")
+    stored = ls.public_session(r["session"]) if isinstance((r or {}).get("session"), dict) else None
     if status == "completed" and isinstance(r.get("result"), dict):
-        return _completion_response(r["result"], already=False)
+        return {**_completion_response(r["result"], already=False), **({"session": stored} if stored else {})}
     if status == "duplicate":
         prior = (r or {}).get("prior") or {}
         if isinstance(prior.get("result"), dict):
-            return _completion_response(prior["result"], already=True)
+            return {**_completion_response(prior["result"], already=True), **({"session": stored} if stored else {})}
         # Completed before migration 014 (no stored result): report the current streak.
         prof = await get_or_create_profile(uid)
         return {"streak": prof.get("streak", 0), "longest_streak": prof.get("longest_streak", 0),
                 "summary": summary, "recorded": True, "already_completed": True}
     log.warning("complete_session: unexpected result")
     raise HTTPException(status_code=503, detail=COMPLETION_NOT_SAVED_MESSAGE)
+
+
+# ---------------------------------------------------------------------------
+# resumable sessions (migration 015): continue on any device
+# ---------------------------------------------------------------------------
+
+SESSION_NOT_LOADED_MESSAGE = "Your session could not be loaded right now. Please try again."
+SESSION_NOT_FOUND_MESSAGE = "This session could not be found."
+
+
+class SessionSkipBody(BaseModel):
+    position: int = Field(ge=0, le=99)
+    # Informational: skips commute (an item is skipped once; an answered item is kept).
+    expected_revision: Optional[int] = Field(default=None, ge=1)
+
+
+class SessionAbandonBody(BaseModel):
+    # Required to discard: the revision the student last saw. A newer revision means
+    # progress was made elsewhere, and the request is refused (409) with the state.
+    expected_revision: Optional[int] = Field(default=None, ge=1)
+
+
+def _sessions_on() -> bool:
+    return bool(getattr(repo, "ATOMIC_SESSIONS", False))
+
+
+def _checked_session_id(session_id: str) -> str:
+    from practice_session import valid_session_id
+    if not _sessions_on() or not valid_session_id(session_id):
+        raise HTTPException(status_code=404, detail=SESSION_NOT_FOUND_MESSAGE)
+    return session_id
+
+
+async def _session_call(coro):
+    try:
+        return await coro
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.getLogger("vocabist").warning("learning session call failed: %s", type(e).__name__)
+        raise HTTPException(status_code=503, detail=SESSION_NOT_LOADED_MESSAGE)
+
+
+@api.get("/practice/sessions/active")
+async def practice_session_active(user: dict = Depends(get_current_user)):
+    """The student's most recently used unfinished session with at least one answer
+    (null if none). Items not answered yet come without their answers."""
+    import learning_sessions as ls
+    if not _sessions_on():
+        return {"session": None, "stored_sessions": False}
+    row = await _session_call(repo.get_active_learning_session(user["user_id"]))
+    return {"session": ls.public_session(row, row.get("questions") or []) if row else None, "stored_sessions": True}
+
+
+@api.get("/practice/sessions/{session_id}")
+async def practice_session_get(session_id: str, user: dict = Depends(get_current_user)):
+    """One of the student's sessions (any status). Another student's id is not found."""
+    import learning_sessions as ls
+    sid = _checked_session_id(session_id)
+    row = await _session_call(repo.get_learning_session(user["user_id"], sid))
+    if not row:
+        raise HTTPException(status_code=404, detail=SESSION_NOT_FOUND_MESSAGE)
+    return {"session": ls.public_session(row, row.get("questions") or [])}
+
+
+@api.post("/practice/sessions/{session_id}/resume")
+async def practice_session_resume(session_id: str, user: dict = Depends(get_current_user)):
+    """Continue a session: the original questions in their order, the recorded answers
+    and the next unanswered item. Records activity (server time, at most once a
+    minute); never changes answers, XP or streaks. A finished session comes back with
+    its status and stored completion result."""
+    import learning_sessions as ls
+    sid = _checked_session_id(session_id)
+    r = await _session_call(repo.touch_learning_session(user["user_id"], sid))
+    if (r or {}).get("status") != "ok":
+        raise HTTPException(status_code=404, detail=SESSION_NOT_FOUND_MESSAGE)
+    return {"session": ls.public_session(r["session"], r.get("questions") or [])}
+
+
+@api.post("/practice/sessions/{session_id}/skip")
+async def practice_session_skip(session_id: str, body: SessionSkipBody, user: dict = Depends(get_current_user)):
+    """Pass an item without an answer (an unscored step, or a question the app skipped).
+    Idempotent; an answered item stays answered. Awards nothing."""
+    import learning_sessions as ls
+    sid = _checked_session_id(session_id)
+    r = await _session_call(repo.skip_session_item(user["user_id"], sid, body.position))
+    status = (r or {}).get("status")
+    if status == "no_session":
+        raise HTTPException(status_code=404, detail=SESSION_NOT_FOUND_MESSAGE)
+    if status == "mismatch":
+        raise HTTPException(status_code=422, detail="That question is not part of this session.")
+    if status == "session_closed":
+        raise HTTPException(status_code=409, detail={"message": SESSION_CLOSED_MESSAGE,
+                                                     "session": ls.public_session(r["session"])})
+    if status != "ok":
+        raise HTTPException(status_code=503, detail=SESSION_NOT_LOADED_MESSAGE)
+    return {"session": ls.public_session(r["session"])}
+
+
+@api.post("/practice/sessions/{session_id}/abandon")
+async def practice_session_abandon(session_id: str, body: SessionAbandonBody, user: dict = Depends(get_current_user)):
+    """Discard an unfinished session (it is no longer offered to continue). Answers, XP
+    and streaks already recorded stay. Needs the current revision (409 otherwise)."""
+    import learning_sessions as ls
+    sid = _checked_session_id(session_id)
+    r = await _session_call(repo.abandon_learning_session(user["user_id"], sid, body.expected_revision))
+    status = (r or {}).get("status")
+    if status == "no_session":
+        raise HTTPException(status_code=404, detail=SESSION_NOT_FOUND_MESSAGE)
+    if status == "abandoned":
+        return {"session": ls.public_session(r["session"])}
+    if status == "conflict":
+        raise HTTPException(status_code=409, detail={
+            "message": "This session changed on another device. Refresh to see it.",
+            "session": ls.public_session(r["session"])})
+    if status == "completed":
+        raise HTTPException(status_code=409, detail={"message": SESSION_CLOSED_MESSAGE,
+                                                     "session": ls.public_session(r["session"])})
+    raise HTTPException(status_code=503, detail=SESSION_NOT_LOADED_MESSAGE)
 
 
 async def _complete_session(body: SessionCompleteBody, user: dict, uid: str, sid: str) -> dict:

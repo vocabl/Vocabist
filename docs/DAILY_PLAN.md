@@ -190,11 +190,15 @@ session on the same learning day still counts the day.
       to inspect them.
    3. `backend/migrations/014_atomic_session_completion.sql`. Historical duplicate completion events
       are reported with a NOTICE and kept unchanged; they do not block it.
+   4. `backend/migrations/015_universal_learning_continuity.sql` (stored, resumable sessions;
+      `docs/LEARNING_CONTINUITY.md`).
 2. Check: `SELECT proname FROM pg_proc WHERE proname IN ('start_new_word', 'record_answer',
-   'get_or_create_daily_plan', 'complete_session');` returns 4 rows. Supabase reloads the API schema
-   cache after DDL; if an RPC is reported missing, run `NOTIFY pgrst, 'reload schema';`.
-3. Then deploy the API. This release without 012–014 refuses answers, new plans and session
-   completions with `503`.
+   'get_or_create_daily_plan', 'complete_session', 'create_learning_session', 'record_session_answer',
+   'skip_session_item', 'abandon_learning_session', 'complete_learning_session',
+   'touch_learning_session');` returns 10 rows. Supabase reloads the API schema cache after DDL; if an
+   RPC is reported missing, run `NOTIFY pgrst, 'reload schema';`.
+3. Then deploy the API. This release without 012–015 refuses answers, new plans, session starts and
+   session completions with `503`.
 
 ## Plan storage and integrity
 

@@ -15,6 +15,7 @@ import sys
 import threading
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -43,6 +44,130 @@ def call_record_answer(conn, p: dict) -> dict:
             p["p_expected_times_seen"], json.dumps(p["p_progress"]), json.dumps(p["p_answer_props"]),
             p["p_xp_gain"], p["p_just_mastered"]))
         return c.fetchone()[0]
+
+
+def call_named(conn, fn: str, params: dict, jsonb=()) -> dict:
+    """SELECT public.<fn>(p_x => ..., ...) with JSON arguments cast to jsonb."""
+    parts, vals = [], {}
+    for k, v in params.items():
+        if k in jsonb:
+            parts.append(f"{k} => %({k})s::jsonb")
+            vals[k] = json.dumps(v)
+        else:
+            parts.append(f"{k} => %({k})s")
+            vals[k] = v
+    with conn.cursor() as c:
+        c.execute(f"SELECT public.{fn}({', '.join(parts)})", vals)
+        return c.fetchone()[0]
+
+
+def session_answer_once(conn, user_id, session_id, position, word_id, mode="meaning_mcq", correct=True,
+                        limit=None, retries=60):
+    """What the API does for one answer in a stored session (record_session_answer)."""
+    from adaptive_learning import update_progress
+    from db.supabase_repo import record_session_answer_params
+    from psycopg2.extras import RealDictCursor
+    from datetime import timezone
+    aid = f"{session_id}:{position}"
+    day = datetime.now(timezone.utc).date()
+    for _ in range(retries):
+        with conn.cursor(cursor_factory=RealDictCursor) as c:
+            c.execute("SELECT * FROM public.user_word_progress WHERE user_id = %s AND word_id = %s", (user_id, word_id))
+            r = c.fetchone()
+        prev = {k: _plain(v) for k, v in r.items()} if r else None
+        now = datetime.now(timezone.utc)
+        upd = update_progress(prev, correct, 3000, {"cefr": "B1"}, now)
+        doc = {"user_id": user_id, "word_id": word_id, **upd}
+        if not prev:
+            doc["created_at"] = now
+        props = {"word_id": word_id, "correct": correct, "mode": mode, "attempt_id": aid, "session_id": session_id,
+                 "local_date": str(day), "tz": "UTC", "new_word": prev is None}
+        res = call_named(conn, "record_session_answer", record_session_answer_params(
+            user_id, session_id, position, word_id, aid, day, limit, int(prev["times_seen"]) if prev else None,
+            doc, props, 10 if correct else 2, False), jsonb=("p_progress", "p_answer_props"))
+        if res["status"] != "stale":
+            return res
+    return {"status": "gave-up"}
+
+
+def session_answer_worker(dsn, barrier, jobs, out):
+    """Process entry: each job = one answer in a stored session, on its own connection."""
+    results = [None] * len(jobs)
+
+    def run(i, j):
+        conn = connect(dsn)
+        try:
+            barrier.wait(timeout=60)
+            results[i] = session_answer_once(conn, j["user_id"], j["session_id"], j["position"], j["word_id"],
+                                             correct=j.get("correct", True))["status"]
+        except Exception as e:
+            results[i] = f"error:{type(e).__name__}:{e}"
+        finally:
+            conn.close()
+    threads = [threading.Thread(target=run, args=(i, j)) for i, j in enumerate(jobs)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    out.put(results)
+
+
+def device_worker(dsn, user_id, steps, out):
+    """Process entry: one device (a fresh process: no local state at all) running the
+    real routes step by step. Steps: {"op": "start", "params"}, {"op": "active"},
+    {"op": "resume"}, {"op": "get"}, {"op": "answer", "n", "correct"}, {"op": "complete"},
+    {"op": "abandon", "revision"}. Returns [(op, status_code, json)]."""
+    try:
+        server, TestClient = _api_client(dsn, user_id, True)
+        c = TestClient(server.app)
+        clock = {"tz": "Asia/Kolkata", "tz_offset": -330}
+        sid, questions, nxt, log = None, [], None, []
+        for st in steps:
+            op = st["op"]
+            if op == "start":
+                r = c.post("/api/practice/start", params={**clock, **st["params"]})
+                j = r.json()
+                sid, questions, nxt = j.get("session_id"), j.get("questions") or [], j.get("next_position", 0)
+            elif op in ("active", "resume", "get"):
+                if op == "active":
+                    r = c.get("/api/practice/sessions/active")
+                elif op == "resume":
+                    r = c.post(f"/api/practice/sessions/{st.get('sid', sid)}/resume")
+                else:
+                    r = c.get(f"/api/practice/sessions/{st.get('sid', sid)}")
+                j = r.json()
+                s = j.get("session") if isinstance(j, dict) else None
+                if s:
+                    sid, questions, nxt = s["session_id"], s.get("questions") or questions, s["next_position"]
+            elif op == "answer":
+                j, r = None, None
+                for _ in range(st.get("n", 1)):
+                    if nxt is None:
+                        break
+                    q = questions[nxt]
+                    if q["mode"] == "sentence_usage":
+                        r = c.post(f"/api/practice/sessions/{sid}/skip", json={"position": nxt})
+                    else:
+                        given = q.get("answer") if st.get("correct", True) and q.get("answer") else "definitely-wrong"
+                        r = c.post("/api/practice/answer", json={
+                            "word_id": q["word_id"], "mode": q["mode"], "answer": given, "response_time_ms": 3000,
+                            "session_id": sid, "attempt_id": q["attempt_key"], **clock})
+                    j = r.json()
+                    if r.status_code != 200 or "session" not in j:
+                        break
+                    nxt = j["session"]["next_position"]          # the server decides what comes next
+                log.append((op, r.status_code if r is not None else None, j))
+                continue
+            elif op == "complete":
+                r = c.post("/api/practice/complete", json={"session_id": sid, "source": "list", "duration_ms": 1000, **clock})
+                j = r.json()
+            elif op == "abandon":
+                r = c.post(f"/api/practice/sessions/{sid}/abandon", json={"expected_revision": st.get("revision")})
+                j = r.json()
+            log.append((op, r.status_code, j))
+        out.put(log)
+    except Exception as e:
+        out.put([("error", 0, f"{type(e).__name__}:{e}")])
 
 
 def call_complete_session(conn, p: dict) -> dict:
@@ -228,7 +353,7 @@ def _plain(v):
     return v
 
 
-def make_pg_repo(dsn: str, atomic_answers: bool = False):
+def make_pg_repo(dsn: str, atomic_answers: bool = False, sessions: Optional[bool] = None):
     """FakeRepo (words and profile in memory) whose progress rows, answer events and
     daily plans live in PostgreSQL. atomic_answers=False: public.start_new_word for new
     words (migration 012). True: public.record_answer and get_or_create_daily_plan for
@@ -255,6 +380,7 @@ def make_pg_repo(dsn: str, atomic_answers: bool = False):
         ATOMIC_ANSWERS = atomic_answers
         ATOMIC_PLANS = atomic_answers
         ATOMIC_COMPLETION = atomic_answers
+        ATOMIC_SESSIONS = atomic_answers if sessions is None else sessions
 
         def __init__(self, user_id):
             super().__init__()
@@ -305,6 +431,46 @@ def make_pg_repo(dsn: str, atomic_answers: bool = False):
             from db.supabase_repo import complete_session_params
             return call_complete_session(conn(), complete_session_params(
                 uid, sid, day, counted, answered, correct, dur, source, result))
+
+        # ---- migration 015 ----
+        async def create_learning_session(self, uid, sid, key, source, ref, mode, plan_date, day, tzl, questions):
+            from db.supabase_repo import create_learning_session_params
+            return call_named(conn(), "create_learning_session", create_learning_session_params(
+                uid, sid, key, source, ref, mode, plan_date, day, tzl, questions), jsonb=("p_questions",))
+
+        async def record_session_answer(self, uid, sid, pos, wid, aid, day, limit, expected, doc, props, xp, mastered):
+            from db.supabase_repo import record_session_answer_params
+            return call_named(conn(), "record_session_answer", record_session_answer_params(
+                uid, sid, pos, wid, aid, day, limit, expected, doc, props, xp, mastered),
+                jsonb=("p_progress", "p_answer_props"))
+
+        async def skip_session_item(self, uid, sid, pos):
+            return call_named(conn(), "skip_session_item", {"p_user_id": uid, "p_session_id": sid, "p_position": pos})
+
+        async def abandon_learning_session(self, uid, sid, rev):
+            return call_named(conn(), "abandon_learning_session",
+                              {"p_user_id": uid, "p_session_id": sid, "p_expected_revision": rev})
+
+        async def complete_learning_session(self, uid, sid, day, counted, answered, correct, dur, source, result):
+            from db.supabase_repo import complete_session_params
+            return call_named(conn(), "complete_learning_session", complete_session_params(
+                uid, sid, day, counted, answered, correct, dur, source, result), jsonb=("p_result",))
+
+        async def touch_learning_session(self, uid, sid):
+            return call_named(conn(), "touch_learning_session", {"p_user_id": uid, "p_session_id": sid})
+
+        async def get_learning_session(self, uid, sid):
+            r = rows("SELECT * FROM public.learning_sessions WHERE user_id = %s AND session_id = %s", (uid, sid))
+            return r[0] if r else None
+
+        async def find_learning_session_by_request(self, uid, key):
+            r = rows("SELECT * FROM public.learning_sessions WHERE user_id = %s AND idempotency_key = %s", (uid, key))
+            return r[0] if r else None
+
+        async def get_active_learning_session(self, uid):
+            r = rows("SELECT * FROM public.learning_sessions WHERE user_id = %s AND status = 'active' "
+                     "AND answered_count >= 1 ORDER BY last_activity_at DESC LIMIT 1", (uid,))
+            return r[0] if r else None
 
         async def get_or_create_daily_plan(self, uid, day, plan):
             from db.supabase_repo import daily_plan_params

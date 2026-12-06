@@ -23,6 +23,9 @@ class DatabaseRepository:
     # True when complete_session finishes a practice session once per (user, session id)
     # in one database transaction (migration 014).
     ATOMIC_COMPLETION = False
+    # True when practice sessions are stored and resumable on the server (migration 015):
+    # create/record/skip/abandon/complete/touch_learning_session and the two reads below.
+    ATOMIC_SESSIONS = False
 
     # ------------------------------------------------------------------ #
     # AUTH — sessions + users
@@ -259,6 +262,46 @@ class DatabaseRepository:
         correct: int, duration_ms: int, source: str, result: Dict[str, Any],
     ) -> Dict[str, Any]:
         """{"status": "completed", "result"} or {"status": "duplicate", "prior"} (migration 014)."""
+        raise NotImplementedError
+
+    # ---- resumable sessions (migration 015) ----
+    async def create_learning_session(self, user_id: str, session_id: str, idempotency_key: Optional[str],
+                                      source: str, ref: Optional[str], mode: Optional[str], plan_date: Any,
+                                      learning_day: Any, timezone_label: Optional[str],
+                                      questions: List[Dict[str, Any]]) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    async def record_session_answer(self, user_id: str, session_id: str, position: int, word_id: str,
+                                    attempt_id: str, learning_day: Any, daily_limit: Optional[int],
+                                    expected_times_seen: Optional[int], progress_doc: Dict[str, Any],
+                                    answer_props: Dict[str, Any], xp_gain: int, just_mastered: bool) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    async def skip_session_item(self, user_id: str, session_id: str, position: int) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    async def abandon_learning_session(self, user_id: str, session_id: str,
+                                       expected_revision: Optional[int]) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    async def complete_learning_session(self, user_id: str, session_id: str, learning_day: Any, counted: bool,
+                                        answered: int, correct: int, duration_ms: int, source: str,
+                                        result: Dict[str, Any]) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    async def touch_learning_session(self, user_id: str, session_id: str) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    async def get_learning_session(self, user_id: str, session_id: str) -> Optional[Dict[str, Any]]:
+        """The stored row (with `questions`) if it belongs to user_id, else None."""
+        raise NotImplementedError
+
+    async def find_learning_session_by_request(self, user_id: str, request_id: str) -> Optional[Dict[str, Any]]:
+        """The session a /practice/start with this request id created, if any."""
+        raise NotImplementedError
+
+    async def get_active_learning_session(self, user_id: str) -> Optional[Dict[str, Any]]:
+        """The most recently active, unfinished session with at least one answer."""
         raise NotImplementedError
 
     # ------------------------------------------------------------------ #

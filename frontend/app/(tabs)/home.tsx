@@ -19,6 +19,7 @@ import { useAuth } from '@/src/auth/AuthContext';
 import { api, ApiError } from '@/src/api/client';
 import { tabHref } from '@/src/navigation';
 import { loadResume, resumeHref, type ResumeState } from '@/src/utils/resume';
+import { continueHref, continueSubtitle, pickContinue, type ActiveSessionResponse } from '@/src/utils/serverSession';
 import { sourceMeta } from '@/src/utils/practiceSession';
 import { usePreferences } from '@/src/i18n/PreferencesProvider';
 import { SETUP_DISMISSED_KEY } from '@/src/i18n/preferences';
@@ -94,7 +95,12 @@ export default function Home() {
   });
   const examsQ = useQuery({ queryKey: ['exams'], queryFn: () => api<{ exams: Exam[] }>('/exams'), staleTime: 10 * 60_000 });
 
-  // Unfinished session saved on this device; re-read whenever Home is shown.
+  // Unfinished session: the one stored on the server (any device) wins; the copy saved
+  // on this device is only used when the server cannot be reached. Re-read on focus.
+  const activeQ = useQuery({
+    queryKey: ['active-session'],
+    queryFn: () => api<ActiveSessionResponse>('/practice/sessions/active'),
+  });
   const [resume, setResume] = useState<ResumeState | null>(null);
   const firstFocus = useRef(true);
   useFocusEffect(
@@ -105,6 +111,7 @@ export default function Home() {
         return;
       }
       // Returning from a session: show the latest numbers.
+      activeQ.refetch();
       summaryQ.refetch();
       missionQ.refetch();
       planQ.refetch();
@@ -114,7 +121,7 @@ export default function Home() {
 
   const refreshing = summaryQ.isRefetching || missionQ.isRefetching || planQ.isRefetching;
   const onRefresh = () => {
-    summaryQ.refetch(); missionQ.refetch(); planQ.refetch(); topicsQ.refetch(); examsQ.refetch();
+    summaryQ.refetch(); missionQ.refetch(); planQ.refetch(); topicsQ.refetch(); examsQ.refetch(); activeQ.refetch();
     loadResume(user?.user_id).then(setResume);
   };
 
@@ -183,11 +190,12 @@ export default function Home() {
     ? { label: "See today's words", onPress: () => go('/mission'), testID: 'see-plan-button' }
     : { label: 'Explore new words', onPress: () => router.push(tabHref('discover')), testID: 'explore-button' };
 
-  const resumeTitle = (r: ResumeState) => {
+  const cont = pickContinue(activeQ.data, activeQ.isError, resume);
+  const resumeTitle = (r: { source: string; ref?: string | null }) => {
     switch (r.source) {
       case 'topic': return topics.find((t) => t.slug === r.ref)?.name ?? 'Topic practice';
       case 'exam': return `${examsQ.data?.exams.find((e) => e.slug === r.ref)?.name ?? 'Exam'} practice`;
-      default: return sourceMeta(r.source, r.ref).title;
+      default: return sourceMeta(r.source, r.ref ?? undefined).title;
     }
   };
 
@@ -271,16 +279,28 @@ export default function Home() {
       ) : null}
 
       {/* C. Continue learning */}
-      {resume ? (
+      {cont?.kind === 'server' ? (
         <View style={styles.section}>
           <SectionHeader title="Continue learning" />
           <ListRow
             testID="resume-session-card"
             icon="play"
-            title={resumeTitle(resume)}
-            subtitle={`${resume.answered} of ${resume.total} answered · ${timeAgo(resume.updatedAt)} · saved on this device`}
+            title={resumeTitle(cont.session)}
+            subtitle={continueSubtitle(cont.session)}
             accessibilityHint="Continues at your next unanswered question"
-            onPress={() => go(resumeHref(resume))}
+            onPress={() => go(continueHref(cont.session))}
+          />
+        </View>
+      ) : cont?.kind === 'device' ? (
+        <View style={styles.section}>
+          <SectionHeader title="Continue learning" />
+          <ListRow
+            testID="resume-session-card"
+            icon="play"
+            title={resumeTitle(cont.resume)}
+            subtitle={`${cont.resume.answered} of ${cont.resume.total} answered · ${timeAgo(cont.resume.updatedAt)} · saved on this device`}
+            accessibilityHint="Continues at your next unanswered question"
+            onPress={() => go(resumeHref(cont.resume))}
           />
         </View>
       ) : m?.continue_word && !isNew ? (

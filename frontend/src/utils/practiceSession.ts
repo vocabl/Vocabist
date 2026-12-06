@@ -1,4 +1,5 @@
 /** Shared types and labels for practice sessions (no scoring here: the server scores). */
+import type { ServerSession } from '@/src/utils/serverSession';
 
 export type QuestionCard = {
   headword: string; phonetic?: string | null; simple_definition?: string | null; easy_meaning?: string | null;
@@ -13,7 +14,8 @@ export type Question = {
   mode: string;
   prompt: string;
   options: string[];
-  answer: string;
+  /** Only before the server stores sessions, or for an item already answered. */
+  answer?: string;
   explanation?: string | null;
   example?: string | null;
   input?: 'text' | 'sentence';
@@ -24,6 +26,8 @@ export type Question = {
   status?: string;
   metadata?: { option_notes?: Record<string, string>; sentence?: string; scored?: boolean };
   card: QuestionCard;
+  /** Set on an item already answered in a stored session. */
+  result?: { correct: boolean };
 };
 
 export type StartResponse = {
@@ -34,6 +38,12 @@ export type StartResponse = {
   session_id: string;
   /** Unseen words were left out: today's new-word limit is used. */
   new_limit_reached?: boolean;
+  /** Stored sessions (server with migration 015): revision and where to continue. */
+  revision?: number;
+  session_status?: 'active' | 'completed' | 'abandoned';
+  next_position?: number | null;
+  /** A retried start: the session created by the first request. */
+  already_started?: boolean;
 };
 
 export type AnswerResult = {
@@ -43,6 +53,8 @@ export type AnswerResult = {
   mastery_score?: number;
   just_mastered?: boolean;
   duplicate?: boolean;
+  /** The stored session after this answer (the server decides what comes next). */
+  session?: ServerSession;
 };
 
 export type SessionResult = { word_id: string; headword: string; mode: string; correct: boolean; status?: string };

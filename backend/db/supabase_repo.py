@@ -158,6 +158,32 @@ def complete_session_params(user_id: str, session_id: str, learning_day: Any, co
     }
 
 
+def _day(v: Any) -> Optional[str]:
+    if v is None:
+        return None
+    return v.isoformat() if hasattr(v, "isoformat") else str(v)
+
+
+def create_learning_session_params(user_id, session_id, idempotency_key, source, ref, mode, plan_date,
+                                   learning_day, timezone_label, questions) -> Dict[str, Any]:
+    """Arguments for public.create_learning_session (migration 015)."""
+    return {"p_user_id": user_id, "p_session_id": session_id, "p_idempotency_key": idempotency_key or None,
+            "p_source": source, "p_ref": ref, "p_mode": mode, "p_plan_date": _day(plan_date),
+            "p_learning_day": _day(learning_day), "p_timezone": timezone_label, "p_questions": questions}
+
+
+def record_session_answer_params(user_id, session_id, position, word_id, attempt_id, learning_day, daily_limit,
+                                 expected_times_seen, progress_doc, answer_props, xp_gain, just_mastered) -> Dict[str, Any]:
+    """Arguments for public.record_session_answer (migration 015)."""
+    p = record_answer_params(user_id, word_id, attempt_id, learning_day, daily_limit, expected_times_seen,
+                             progress_doc, answer_props, xp_gain, just_mastered)
+    return {"p_user_id": p["p_user_id"], "p_session_id": session_id, "p_position": int(position),
+            "p_word_id": p["p_word_id"], "p_attempt_id": p["p_attempt_id"], "p_learning_day": p["p_learning_day"],
+            "p_daily_limit": p["p_daily_limit"], "p_expected_times_seen": p["p_expected_times_seen"],
+            "p_progress": p["p_progress"], "p_answer_props": p["p_answer_props"], "p_xp_gain": p["p_xp_gain"],
+            "p_just_mastered": p["p_just_mastered"]}
+
+
 def _rpc_object(r: Any, name: str) -> Dict[str, Any]:
     data = r.data if r is not None else None
     if isinstance(data, list):          # some PostgREST versions wrap scalar results
@@ -694,6 +720,72 @@ class SupabaseRepository(DatabaseRepository):
 
     # Session completion once per (user, session id), in one transaction (014).
     ATOMIC_COMPLETION = True
+
+    # Resumable sessions (015).
+    ATOMIC_SESSIONS = True
+
+    async def create_learning_session(self, user_id, session_id, idempotency_key, source, ref, mode, plan_date,
+                                      learning_day, timezone_label, questions):
+        sb = await self._client()
+        r = await sb.rpc("create_learning_session", create_learning_session_params(
+            user_id, session_id, idempotency_key, source, ref, mode, plan_date, learning_day,
+            timezone_label, questions)).execute()
+        return _rpc_object(r, "create_learning_session")
+
+    async def record_session_answer(self, user_id, session_id, position, word_id, attempt_id, learning_day,
+                                    daily_limit, expected_times_seen, progress_doc, answer_props, xp_gain,
+                                    just_mastered):
+        sb = await self._client()
+        r = await sb.rpc("record_session_answer", record_session_answer_params(
+            user_id, session_id, position, word_id, attempt_id, learning_day, daily_limit, expected_times_seen,
+            progress_doc, answer_props, xp_gain, just_mastered)).execute()
+        return _rpc_object(r, "record_session_answer")
+
+    async def skip_session_item(self, user_id, session_id, position):
+        sb = await self._client()
+        r = await sb.rpc("skip_session_item", {"p_user_id": user_id, "p_session_id": session_id,
+                                               "p_position": int(position)}).execute()
+        return _rpc_object(r, "skip_session_item")
+
+    async def abandon_learning_session(self, user_id, session_id, expected_revision):
+        sb = await self._client()
+        r = await sb.rpc("abandon_learning_session", {
+            "p_user_id": user_id, "p_session_id": session_id,
+            "p_expected_revision": None if expected_revision is None else int(expected_revision)}).execute()
+        return _rpc_object(r, "abandon_learning_session")
+
+    async def complete_learning_session(self, user_id, session_id, learning_day, counted, answered, correct,
+                                        duration_ms, source, result):
+        sb = await self._client()
+        r = await sb.rpc("complete_learning_session", complete_session_params(
+            user_id, session_id, learning_day, counted, answered, correct, duration_ms, source, result)).execute()
+        return _rpc_object(r, "complete_learning_session")
+
+    async def touch_learning_session(self, user_id, session_id):
+        sb = await self._client()
+        r = await sb.rpc("touch_learning_session", {"p_user_id": user_id, "p_session_id": session_id}).execute()
+        return _rpc_object(r, "touch_learning_session")
+
+    async def get_learning_session(self, user_id, session_id):
+        sb = await self._client()
+        r = await sb.table("learning_sessions").select("*").eq("user_id", user_id).eq(
+            "session_id", session_id).limit(1).execute()
+        rows = r.data or []
+        return rows[0] if rows else None
+
+    async def find_learning_session_by_request(self, user_id, request_id):
+        sb = await self._client()
+        r = await sb.table("learning_sessions").select("*").eq("user_id", user_id).eq(
+            "idempotency_key", request_id).limit(1).execute()
+        rows = r.data or []
+        return rows[0] if rows else None
+
+    async def get_active_learning_session(self, user_id):
+        sb = await self._client()
+        r = await sb.table("learning_sessions").select("*").eq("user_id", user_id).eq(
+            "status", "active").gte("answered_count", 1).order("last_activity_at", desc=True).limit(1).execute()
+        rows = r.data or []
+        return rows[0] if rows else None
 
     async def complete_session(
         self, user_id: str, session_id: str, learning_day: Any, counted: bool, answered: int,

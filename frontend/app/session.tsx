@@ -24,6 +24,9 @@ import { tabHref } from '@/src/navigation';
 import { clearResume, loadResume, saveResume } from '@/src/utils/resume';
 import { afterSession, clientClock, clockBody, planPath, type DailyPlan } from '@/src/utils/dailyPlan';
 import {
+  answerFailure, newRequestId, nextIndexAfter, resultsFrom, resumeIndex, type ServerSession,
+} from '@/src/utils/serverSession';
+import {
   MODE_LABEL, isScored, sourceMeta,
   type AnswerResult, type Question, type ServerSummary, type SessionResult, type StartResponse,
 } from '@/src/utils/practiceSession';
@@ -68,7 +71,7 @@ export default function Session() {
   const qc = useQueryClient();
   const { user } = useAuth();
   const toast = useToast();
-  const params = useLocalSearchParams<{ source?: string; ref?: string; mode?: string; resume?: string }>();
+  const params = useLocalSearchParams<{ source?: string; ref?: string; mode?: string; resume?: string; session?: string }>();
   const source = String(params.source ?? 'mission');
   const ref = params.ref ? String(params.ref) : undefined;
   const meta = sourceMeta(source, ref);
@@ -93,24 +96,78 @@ export default function Session() {
   const [newLimitReached, setNewLimitReached] = useState(false);
   const shownAt = useRef(0);
   const startedAt = useRef(0);
+  // Stored on the server (migration 015): it decides the next item, and the session can be
+  // continued on any device. One request id per screen, so a retried start returns the same session.
+  const [storedSession, setStoredSession] = useState(false);
+  const [requestId] = useState(() => newRequestId());
+  const serverAfterAnswer = useRef<ServerSession | null>(null);
 
   const scoredTotal = useMemo(() => questions.filter(isScored).length, [questions]);
   const q = questions[index];
 
-  // ---- load: resume the saved snapshot or start a new session --------------
+  // ---- load: continue the stored session, else this device's copy, else start ----
+  /** Opens a session stored on the server. 'missing': the server does not have it
+   *  (an older server or session); 'gone': it was discarded. Network errors throw. */
+  const openServerSession = useCallback(async (id: string): Promise<'ok' | 'missing' | 'gone'> => {
+    let s: ServerSession;
+    try {
+      s = (await api<{ session: ServerSession }>(`/practice/sessions/${encodeURIComponent(id)}/resume`, { method: 'POST' })).session;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return 'missing';
+      throw e;
+    }
+    if (s.status === 'completed') {
+      // Finished (perhaps on another device): show its stored result, never reopen it.
+      await clearResume();
+      const qs = s.questions ?? [];
+      const stored = s.completion?.summary as ServerSummary | undefined;
+      setQuestions(qs);
+      setSummary({ data: stored ?? localSummary(resultsFrom(s), qs), localOnly: !stored });
+      setPhase('done');
+      return 'ok';
+    }
+    if (s.status !== 'active' || !s.questions?.length) return 'gone';
+    setSessionId(s.session_id);
+    setQuestions(s.questions);
+    setResults(resultsFrom(s));
+    setIndex(Math.min(resumeIndex(s), s.questions.length));
+    setStoredSession(true);
+    setResumed(true);
+    startedAt.current = Date.now();
+    setPhase('intro');
+    return 'ok';
+  }, []);
+
   const load = useCallback(async () => {
-    if (params.resume === '1') {
-      const saved = await loadResume(user?.user_id);
-      if (saved?.session && saved.source === source && (saved.ref ?? undefined) === ref && saved.session.questions.length) {
-        setSessionId(saved.session.sessionId);
-        setQuestions(saved.session.questions);
-        setResults(saved.session.results ?? []);
-        setIndex(Math.min(saved.session.index, saved.session.questions.length));
-        setResumed(true);
-        startedAt.current = Date.now();
-        setPhase('intro');
-        return;
+    const serverId = params.session ? String(params.session) : null;
+    const saved = params.resume === '1' || serverId ? await loadResume(user?.user_id) : null;
+    const local = saved?.session && saved.source === source && (saved.ref ?? undefined) === ref && saved.session.questions.length
+      ? saved.session : null;
+    const id = serverId ?? local?.sessionId ?? null;
+    if (id) {
+      try {
+        const opened = await openServerSession(id);
+        if (opened === 'ok') return;
+        if (opened === 'gone') await clearResume();
+      } catch (e) {
+        // Offline: continue from this device's copy (answers are re-sent with their
+        // original attempt ids, so nothing is counted twice). Without one, offer Retry.
+        if (!local) {
+          setLoadError(errorText(e, 'load this session'));
+          setPhase('error');
+          return;
+        }
       }
+    }
+    if (local && (!id || id === local.sessionId)) {
+      setSessionId(local.sessionId);
+      setQuestions(local.questions);
+      setResults(local.results ?? []);
+      setIndex(Math.min(local.index, local.questions.length));
+      setResumed(true);
+      startedAt.current = Date.now();
+      setPhase('intro');
+      return;
     }
     try {
       const sp = new URLSearchParams({ source, audio: '1' });
@@ -119,7 +176,11 @@ export default function Session() {
       sp.set('tz_offset', String(clock.tz_offset));
       if (ref) sp.set('ref', ref);
       if (params.mode) sp.set('mode', String(params.mode));
+      sp.set('request_id', requestId);
+      sp.set('include_answers', '0');
       const res = await api<StartResponse>(`/practice/start?${sp.toString()}`, { method: 'POST' });
+      if (res.already_started && (await openServerSession(res.session_id)) === 'ok') return;
+      setStoredSession(res.revision != null);
       setSessionId(res.session_id);
       setNewLimitReached(!!res.new_limit_reached);
       setQuestions(res.questions);
@@ -131,7 +192,7 @@ export default function Session() {
       setLoadError(errorText(e, 'start this session'));
       setPhase('error');
     }
-  }, [params.resume, params.mode, source, ref, user?.user_id]);
+  }, [params.resume, params.session, params.mode, source, ref, user?.user_id, requestId, openServerSession]);
 
   // Deferred so a development double-mount clears the first timer and only one session is started.
   useEffect(() => {
@@ -191,14 +252,27 @@ export default function Session() {
         { word_id: q.word_id, headword: q.headword, mode: q.mode, correct: res.correct, status: res.status },
       ];
       setResults(nextResults);
-      setFeedback({ correct: res.correct, correctAnswer: res.correct_answer || q.answer, justMastered: res.just_mastered, chosen: answerText });
+      setFeedback({ correct: res.correct, correctAnswer: res.correct_answer || q.answer || '', justMastered: res.just_mastered, chosen: answerText });
       setPhase('feedback');
-      persist(index + 1, nextResults);
+      serverAfterAnswer.current = res.session ?? null;
+      persist(nextIndexAfter(index, res.session), nextResults);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409) {
+      const kind = e instanceof ApiError ? answerFailure(e.status, e.message) : 'retry';
+      if (kind === 'closed') {
+        // Finished on another device: show the stored result (nothing is counted again).
+        finish(results);
+        return;
+      }
+      if (kind === 'reload') {
+        // This device's copy is out of date: the server's session wins.
+        setPhase('loading');
+        if ((await openServerSession(sessionId).catch(() => 'missing')) !== 'ok') load();
+        return;
+      }
+      if (kind === 'skip') {
         // The server will not record this question (today's new-word limit, or it can no
         // longer be checked). Retrying cannot help: skip it. Nothing was recorded.
-        toast.show(e.message, 'info');
+        toast.show((e as ApiError).message, 'info');
         advance();
         return;
       }
@@ -209,8 +283,18 @@ export default function Session() {
     }
   };
 
-  const advance = () => {
-    const nextIndex = index + 1;
+  const advance = async () => {
+    let server = serverAfterAnswer.current;
+    serverAfterAnswer.current = null;
+    if (!feedback && storedSession && q) {
+      // Passed without an answer (skipped, or an unscored step): tell the server. Safe to
+      // repeat; if it fails, the session simply offers this item again when continued.
+      server = await api<{ session: ServerSession }>(`/practice/sessions/${encodeURIComponent(sessionId)}/skip`, {
+        method: 'POST', body: { position: index },
+      }).then((r) => r.session).catch(() => null);
+    }
+    // The server decides what comes next; this device's index is only a fallback.
+    const nextIndex = nextIndexAfter(index, server);
     if (nextIndex >= questions.length) { finish(results); return; }
     setIndex(nextIndex);
     persist(nextIndex, results);
@@ -232,15 +316,17 @@ export default function Session() {
       });
       data = res.summary ?? null;
       setDayCounted(typeof res.day_counted === 'boolean' ? res.day_counted : null);
+      // Only now is the session finished on the server: forget this device's copy.
+      await clearResume();
     } catch {
+      // Not finished on the server: keep this device's copy so it can be continued later.
       data = null;
     }
-    await clearResume();
     if (source === 'plan') {
       // Optional: the summary still shows if this fails.
       setPlanAfter(await api<DailyPlan>(planPath()).catch(() => null));
     }
-    for (const key of ['plan-today', 'home-summary', 'mission', 'progress', 'slipping', 'discover-overview', 'practice-overview', 'words', 'saved', 'exams']) {
+    for (const key of ['plan-today', 'home-summary', 'mission', 'progress', 'slipping', 'discover-overview', 'practice-overview', 'words', 'saved', 'exams', 'active-session']) {
       qc.invalidateQueries({ queryKey: [key] });
     }
     setSummary({ data: data ?? localSummary(finalResults, questions), localOnly: !data });

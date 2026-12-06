@@ -16,6 +16,7 @@ import { Skeleton } from '@/src/components/Skeleton';
 import { useAuth } from '@/src/auth/AuthContext';
 import { api } from '@/src/api/client';
 import { loadResume, resumeHref, type ResumeState } from '@/src/utils/resume';
+import { continueHref, continueSubtitle, pickContinue, type ActiveSessionResponse } from '@/src/utils/serverSession';
 import { sourceMeta } from '@/src/utils/practiceSession';
 
 type Topic = { slug: string; name: string; icon: string; word_count: number };
@@ -39,15 +40,25 @@ export default function Practice() {
   const summaryQ = useQuery({ queryKey: ['home-summary', tz], queryFn: () => api<Summary>(`/home/summary?${clockQuery()}`) });
   const topicsQ = useQuery({ queryKey: ['topics'], queryFn: () => api<{ topics: Topic[] }>('/topics'), staleTime: 10 * 60_000 });
 
+  // The session stored on the server wins; this device's copy only when it cannot be reached.
+  const activeQ = useQuery({
+    queryKey: ['active-session'],
+    queryFn: () => api<ActiveSessionResponse>('/practice/sessions/active'),
+  });
   const [resume, setResume] = useState<ResumeState | null>(null);
   const [showTopics, setShowTopics] = useState(false);
   const [showMore, setShowMore] = useState(false);
-  useFocusEffect(useCallback(() => { loadResume(user?.user_id).then(setResume); }, [user?.user_id]));
+  useFocusEffect(useCallback(() => {
+    loadResume(user?.user_id).then(setResume);
+    activeQ.refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.user_id]));
+  const cont = pickContinue(activeQ.data, activeQ.isError, resume);
 
   const ov = overviewQ.data;
   const sm = summaryQ.data;
   const topics = (topicsQ.data?.topics ?? []).filter((t) => t.word_count > 0).sort((a, b) => b.word_count - a.word_count);
-  const refresh = () => { overviewQ.refetch(); summaryQ.refetch(); topicsQ.refetch(); loadResume(user?.user_id).then(setResume); };
+  const refresh = () => { overviewQ.refetch(); summaryQ.refetch(); topicsQ.refetch(); activeQ.refetch(); loadResume(user?.user_id).then(setResume); };
 
   return (
     <Screen testID="practice-screen" refreshing={overviewQ.isRefetching} onRefresh={refresh}>
@@ -79,15 +90,26 @@ export default function Practice() {
       )}
 
       {/* C. Continue */}
-      {resume ? (
+      {cont?.kind === 'server' ? (
         <View style={styles.section}>
           <SectionHeader title="Continue learning" />
           <ListRow
             testID="practice-resume"
             icon="play"
-            title={sourceMeta(resume.source, resume.ref).title}
-            subtitle={`${resume.answered} of ${resume.total} answered${resume.session ? ' · continue from the next question' : ''} · saved on this device`}
-            onPress={() => go(resumeHref(resume))}
+            title={sourceMeta(cont.session.source, cont.session.ref ?? undefined).title}
+            subtitle={continueSubtitle(cont.session)}
+            onPress={() => go(continueHref(cont.session))}
+          />
+        </View>
+      ) : cont?.kind === 'device' ? (
+        <View style={styles.section}>
+          <SectionHeader title="Continue learning" />
+          <ListRow
+            testID="practice-resume"
+            icon="play"
+            title={sourceMeta(cont.resume.source, cont.resume.ref).title}
+            subtitle={`${cont.resume.answered} of ${cont.resume.total} answered${cont.resume.session ? ' · continue from the next question' : ''} · saved on this device`}
+            onPress={() => go(resumeHref(cont.resume))}
           />
         </View>
       ) : null}

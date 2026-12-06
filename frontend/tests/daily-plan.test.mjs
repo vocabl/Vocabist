@@ -176,7 +176,9 @@ test('every client call to a local-day endpoint sends the clock', () => {
 
 test('a refused answer (409) skips the question instead of looping on retry', () => {
   const s = src('app/session.tsx');
-  assert.match(s, /e instanceof ApiError && e\.status === 409\) \{[\s\S]{0,260}advance\(\);\s*return;/);
+  // 409 -> 'skip' unless the session is finished elsewhere or out of date (tests/continuity.test.mjs).
+  assert.match(s, /answerFailure\(e\.status, e\.message\)/);
+  assert.match(s, /if \(kind === 'skip'\) \{[\s\S]{0,300}advance\(\);\s*return;/);
   assert.match(s, /newLimitReached \? "Today's new words are done"/);
 });
 
