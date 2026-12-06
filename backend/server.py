@@ -3267,9 +3267,12 @@ def sentence_uses_word(sentence: str, headword: str) -> bool:
 
 @api.post("/words/{word_id}/sentence-feedback")
 async def sentence_feedback(word_id: str, body: SentenceBody, user: dict = Depends(get_current_user)):
-    """Checks a learner's own sentence. `uses_word` is verified by the server; the
-    rest is clearly labelled AI feedback and never changes mastery or progress."""
+    """Checks a learner's own sentence. `categories` lists each check with its source:
+    "verified" (target word, length, originality, mechanics: decided by the server) or
+    "ai" (meaning, grammar: a language model's opinion, labelled as such). Feedback
+    never changes mastery or progress."""
     import time as _t
+    import sentence_feedback as sf
     from ai.gateway import gateway as ai_gateway
     from ai.schemas import Task as AITask
     from ai.errors import AIError as _AIError
@@ -3278,8 +3281,9 @@ async def sentence_feedback(word_id: str, body: SentenceBody, user: dict = Depen
         raise HTTPException(status_code=404, detail="Word not found")
     sentence = " ".join(body.sentence.split())
     uses = sentence_uses_word(sentence, w["headword"])
-    result = {"verified": {"uses_word": uses}, "ai": None}
-    if not uses:
+    verified = sf.verified_categories(sentence, w, uses)
+    result = {"verified": {"uses_word": uses}, "ai": None, "categories": verified + sf.ai_categories(None)}
+    if not sf.should_ask_ai(verified):
         return result
     now = _t.monotonic()
     hits = [t for t in _sentence_hits.get(user["user_id"], []) if now - t < 3600]
@@ -3308,6 +3312,7 @@ async def sentence_feedback(word_id: str, body: SentenceBody, user: dict = Depen
                 "feedback": d["feedback"].strip()[:400],
                 "suggestion": (d.get("suggestion") or "").strip()[:400] or None,
             }
+            result["categories"] = verified + sf.ai_categories(result["ai"])
         else:
             result["ai_unavailable_reason"] = "AI feedback was not usable this time"
     except _AIError:

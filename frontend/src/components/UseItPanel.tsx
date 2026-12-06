@@ -10,6 +10,8 @@ type Feedback = {
   verified: { uses_word: boolean };
   ai: { meaning_fits: boolean; grammar_ok: boolean; feedback: string; suggestion: string | null } | null;
   ai_unavailable_reason?: string;
+  /** Per-check results; "verified" ones are decided by the server, "ai" ones are model opinions. */
+  categories?: { category: string; source: 'verified' | 'ai'; status: 'ok' | 'issue' | 'unknown'; message: string | null }[];
 };
 
 /**
@@ -45,6 +47,9 @@ export function UseItPanel({ wordId, headword }: { wordId: string; headword: str
   };
 
   const allGood = fb?.ai && fb.ai.meaning_fits && fb.ai.grammar_ok;
+  // Server-checked issues other than the word itself (shown above): length, copied example, punctuation.
+  const verifiedIssues = (fb?.categories ?? []).filter(
+    (c) => c.source === 'verified' && c.category !== 'target_word' && c.status === 'issue' && c.message);
 
   return (
     <View style={{ gap: 12 }}>
@@ -89,6 +94,13 @@ export function UseItPanel({ wordId, headword }: { wordId: string; headword: str
                 : `Your sentence doesn't include “${headword}” yet. Try adding it.`}
             </AppText>
           </View>
+
+          {verifiedIssues.map((c) => (
+            <View key={c.category} style={styles.row} testID={`use-it-issue-${c.category}`}>
+              <Icon name="alert-circle-outline" size={18} color={colors.warning} />
+              <AppText variant="body" style={{ flex: 1 }}>{c.message}</AppText>
+            </View>
+          ))}
 
           {fb.ai ? (
             <>

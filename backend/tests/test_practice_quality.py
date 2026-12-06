@@ -110,6 +110,21 @@ def test_adaptive_tiers_follow_learner_state():
     assert m == "word_recognition" and "long_gap" in reasons
 
 
+def test_modes_ask_for_the_missing_skill_evidence():
+    # recognised twice, never recalled: ask for recall (Smart Review needs it for RECALLING)
+    m, reasons = select_practice_mode(RESILIENT, {"status": "LEARNING", "recent_results": [1, 1],
+                                                  "skills": {"recognition": 2, "recall": 0}})
+    assert m == "spelling" and "needs_recall" in reasons
+    # recalled, never used in context: ask in context (needed for MASTERED)
+    m, reasons = select_practice_mode(RESILIENT, {"status": "RECALLING", "recent_results": [1],
+                                                  "skills": {"recognition": 2, "recall": 1, "context": 0}})
+    assert m == "fill_blank" and "needs_context_evidence" in reasons
+    # after a mistake the learner is not pushed to a harder mode
+    m, reasons = select_practice_mode(RESILIENT, {"status": "LEARNING", "recent_results": [1, 0],
+                                                  "mastery_score": 30, "skills": {"recognition": 3}})
+    assert "needs_recall" not in reasons and m == "multiple_choice"
+
+
 def test_audio_modes_skipped_when_audio_is_off():
     p = {"status": "MASTERED", "mastery_score": 95}
     q = generate_question(RESILIENT, POOL, p, requested_mode="listening_spelling", allow_audio=False)

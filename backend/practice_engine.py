@@ -610,6 +610,27 @@ def select_practice_mode(word: Dict[str, Any], progress: Optional[Dict[str, Any]
         reasons.append("mastery_challenge")
         tiers = ["spelling", "context_choice", "antonym_select", "listening_spelling", "synonym_select"]
 
+    # Skill balance (Smart Review, smart_review.py): a word becomes RECALLING only after a
+    # correct recall answer and MASTERED only after recall AND context answers, so a word
+    # that keeps being recognised is asked to be recalled, and one that is recalled is
+    # asked in context. Applied only after a correct answer; the rules below (long gap,
+    # confusing pair, mistakes) still come first when they apply.
+    sk = progress.get("skills") if isinstance(progress.get("skills"), dict) else {}
+
+    def _n(k):
+        try:
+            return int(sk.get(k) or 0)
+        except (TypeError, ValueError):
+            return 0
+    recognised = _n("recognition") or int(progress.get("times_correct") or 0)
+    if status in ("LEARNING", "RECALLING", "MASTERED") and last == 1:
+        if recognised >= 2 and _n("recall") == 0:
+            reasons.append("needs_recall")
+            tiers = ["spelling", "listening_spelling"] + tiers
+        elif _n("recall") > 0 and _n("context") == 0:
+            reasons.append("needs_context_evidence")
+            tiers = ["fill_blank", "context_choice", "sentence_completion"] + tiers
+
     gap = _days_since(progress.get("last_reviewed_at"), now)
     if status in ("RECALLING", "MASTERED") and gap is not None and gap >= LONG_GAP_DAYS:
         reasons.append("long_gap")

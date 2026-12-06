@@ -78,7 +78,7 @@ SET lock_timeout = '5s'
 AS $$
 DECLARE
     v_from TEXT;
-    v_found BOOLEAN := FALSE;
+    v_rows  INTEGER;
     v_audit BIGINT;
 BEGIN
     IF p_to_status IS NULL OR p_to_status NOT IN ('DRAFT', 'REVIEW', 'PUBLISHED', 'ARCHIVED') THEN
@@ -90,8 +90,9 @@ BEGIN
     IF p_details IS NOT NULL AND jsonb_typeof(p_details) <> 'object' THEN
         RAISE EXCEPTION 'set_word_status: details must be an object' USING ERRCODE = '22023';
     END IF;
-    SELECT status, TRUE INTO v_from, v_found FROM public.words WHERE id = p_word_id FOR UPDATE;
-    IF NOT v_found THEN
+    SELECT status INTO v_from FROM public.words WHERE id = p_word_id FOR UPDATE;
+    GET DIAGNOSTICS v_rows = ROW_COUNT;     -- (SELECT ... INTO leaves variables NULL, not FALSE, when no row)
+    IF v_rows = 0 THEN
         RETURN jsonb_build_object('status', 'not_found');
     END IF;
     IF p_expected_status IS NOT NULL AND v_from IS DISTINCT FROM p_expected_status THEN
