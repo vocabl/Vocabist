@@ -27,14 +27,17 @@ track as a draft, never to production.
 
 ## Environment
 
-The only build-time setting is the API URL. It is public (not a secret):
+The API address is **not** an EAS variable any more. The one authoritative
+production address is `PRODUCTION_API_URL` in `frontend/src/startup/startup.ts`
+(`https://vocabist-api-staging.onrender.com`). Release builds (`preview`,
+`production`) always use it. They ignore `EXPO_PUBLIC_BACKEND_URL`, so an old value
+left in the EAS dashboard cannot redirect an installed app. To move to another
+server, change that constant and rebuild.
 
-```
-cd frontend
-npx eas-cli env:create --environment preview    --name EXPO_PUBLIC_BACKEND_URL --value https://<cloud-run-url> --visibility plaintext
-npx eas-cli env:create --environment production --name EXPO_PUBLIC_BACKEND_URL --value https://<cloud-run-url> --visibility plaintext
-npx eas-cli env:create --environment development --name EXPO_PUBLIC_BACKEND_URL --value http://<your-LAN-IP>:8001 --visibility plaintext
-```
+Development builds (`development` profile, `expo start`) default to the same
+address and can be pointed elsewhere with `EXPO_PUBLIC_BACKEND_URL` or on the
+Server screen. Set `EXPO_PUBLIC_ALLOW_SERVER_OVERRIDE=1` only for a build that must
+accept a different server.
 
 Optional, to show "Continue with Google" (also set `GOOGLE_OAUTH_CLIENT_IDS` on the
 API): `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`,
@@ -66,18 +69,25 @@ npx eas-cli submit --profile production -p ios      # upload to TestFlight
 npx eas-cli submit --profile production -p android  # Play internal track (draft)
 ```
 
-## Server address in preview builds
+## Server address
 
-The app reads its API address from `EXPO_PUBLIC_BACKEND_URL` at build time. Preview
-builds can also be pointed at a server on the device: Welcome screen → Server
-settings (bottom link) → enter the address → **Check and connect**. The address is
-saved only if `GET <address>/api/` answers as a Vocabist server. When no address is
-set, the welcome screen says so and sign-up/sign-in are unavailable instead of
-failing silently.
+Release builds use the built-in address and show no Server screen. In development
+builds: Welcome screen -> Server settings -> enter the address -> **Check and
+connect**. The address is saved only if `GET <address>/api/` answers as a Vocabist
+server, and only development builds read it back. A release build deletes any
+address left on the device by an older version.
 
-Until Cloud Run is deployed, test a phone against your PC with
-`deploy\dev-tunnel.ps1`: it starts the local API and prints a temporary
-`https://….trycloudflare.com` address to paste into Server settings.
+For a phone against your PC, `deploy\dev-tunnel.ps1` prints a temporary
+`https://....trycloudflare.com` address to paste into Server settings of a
+development build.
+
+## Startup behaviour
+
+See `docs/ANDROID_STARTUP_ROOT_CAUSE.md`. On launch the app restores the saved
+session with `GET /api/auth/me`. Every step is time-limited. If the server cannot be
+reached the app shows "No connection" with a Retry button and keeps the saved
+sign-in; only a 401/403 from the server signs the user out. Tests:
+`cd frontend && npm run test:startup`.
 
 ## Local Android build (no EAS)
 
@@ -87,9 +97,15 @@ and `ANDROID_HOME`:
 ```
 cd frontend
 npx expo prebuild -p android --clean
-cd android && gradlew assembleRelease
+cd android && gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
 ```
-The APK is in `android/app/build/outputs/apk/release/`. Release signing for a store
+The APK is in `android/app/build/outputs/apk/release/`. Copy it to
+`dist/vocabist-preview-arm64.apk` (repo root, git-ignored). The generated project
+signs release builds with its debug keystore unless you configure another one, so
+an APK built on a different PC cannot update one built elsewhere: uninstall first.
+Check the result with the Android build-tools: `aapt2 dump badging <apk>` (package,
+version, ABIs), `apksigner verify --print-certs <apk>`, and
+`unzip -l <apk> | grep lib/` (expect only `lib/arm64-v8a`). Release signing for a store
 upload must use the EAS-managed or your own upload keystore (never commit it;
 `*.jks`/`*.keystore` are git-ignored).
 

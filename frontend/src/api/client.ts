@@ -1,23 +1,35 @@
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { storage } from '@/src/utils/storage';
+import { isHttpUrl, normalizeBase, resolveApiConfig, TimeoutError, withTimeout } from '@/src/startup/startup';
 
-// Public API base URL. The build-time default comes from EXPO_PUBLIC_BACKEND_URL
-// (eas.json / EAS environment); preview builds can also set it at runtime on the
-// Server screen (stored on the device). It is not a secret: the app never holds
-// NVIDIA or Supabase keys — every AI and database call goes through the API.
-const BUILD_BASE_URL = normalizeBase((process.env.EXPO_PUBLIC_BACKEND_URL as string | undefined) || '');
+// Public API base URL. It is not a secret: the app never holds NVIDIA or
+// Supabase keys; every AI and database call goes through the API.
+//
+// The authoritative production address is PRODUCTION_API_URL in
+// src/startup/startup.ts. Release builds always use it. Development builds (or
+// builds with EXPO_PUBLIC_ALLOW_SERVER_OVERRIDE=1) may use EXPO_PUBLIC_BACKEND_URL
+// and the address saved by the Server screen. A release build ignores and deletes
+// a saved address, so a stale one can never replace the production URL.
 const SERVER_KEY = 'vocabist.serverUrl';
 const TOKEN_KEY = 'vocabist.token';
 const DEFAULT_TIMEOUT_MS = 30000;
+/** Local storage reads must never block startup for long. */
+const STORAGE_TIMEOUT_MS = 5000;
+
+const initial = resolveApiConfig({
+  envUrl: process.env.EXPO_PUBLIC_BACKEND_URL as string | undefined,
+  isDev: __DEV__,
+  allowOverrideFlag: process.env.EXPO_PUBLIC_ALLOW_SERVER_OVERRIDE as string | undefined,
+});
+const BUILD_BASE_URL = initial.buildBase;
+const OVERRIDE_ENABLED = initial.overrideEnabled;
 
 let baseUrl = BUILD_BASE_URL;
-/** `${server}/api` — a live binding, updated when the server address changes. */
+/** `${server}/api`; a live binding, updated when the server address changes. */
 export let API = `${baseUrl}/api`;
 
-export function normalizeBase(url: string): string {
-  return url.trim().replace(/\/+$/, '').replace(/\/api$/, '');
-}
+export { normalizeBase };
 
 export function apiConfigured(): boolean {
   return baseUrl.length > 0;
@@ -31,13 +43,25 @@ export function buildDefaultServer(): string {
   return BUILD_BASE_URL;
 }
 
-/** Load a server address saved on this device (falls back to the build default). */
+/** Whether the Server screen may change the address (development builds only by default). */
+export function serverOverrideEnabled(): boolean {
+  return OVERRIDE_ENABLED;
+}
+
+/** Apply a server address saved on this device, if this build allows it. Never throws. */
 export async function initServer(): Promise<void> {
   try {
-    const saved = await storage.getItem(SERVER_KEY);
-    if (saved) setBase(saved);
+    const saved = await withTimeout(storage.getItem(SERVER_KEY), STORAGE_TIMEOUT_MS, 'read server address');
+    const cfg = resolveApiConfig({
+      envUrl: process.env.EXPO_PUBLIC_BACKEND_URL as string | undefined,
+      isDev: __DEV__,
+      allowOverrideFlag: process.env.EXPO_PUBLIC_ALLOW_SERVER_OVERRIDE as string | undefined,
+      saved,
+    });
+    setBase(cfg.base);
+    if (cfg.discardSaved) await storage.removeItem(SERVER_KEY).catch(() => {});
   } catch {
-    /* keep build default */
+    setBase(BUILD_BASE_URL);
   }
 }
 
@@ -46,10 +70,13 @@ function setBase(url: string) {
   API = `${baseUrl}/api`;
 }
 
-/** Check that `url` is a reachable Vocabist API, then use it from now on. */
+/** Check that `url` is a reachable Vocabist API, then use it from now on (development builds). */
 export async function saveServer(url: string): Promise<void> {
+  if (!OVERRIDE_ENABLED) {
+    throw new ApiError(0, 'This build always uses the Vocabist server.', true);
+  }
   const candidate = normalizeBase(url);
-  if (!/^https?:\/\/[^\s/]+/i.test(candidate)) {
+  if (!isHttpUrl(candidate)) {
     throw new ApiError(0, 'Enter a full address starting with https:// or http://', true);
   }
   const controller = new AbortController();
@@ -79,13 +106,23 @@ export async function resetServer(): Promise<void> {
 let inMemoryToken: string | null = null;
 const secure = Platform.OS !== 'web';
 
+/**
+ * Read the saved session token. Resolves null when there is none; rejects with
+ * TimeoutError if the device keystore does not answer in time (the stored token is
+ * left untouched in that case).
+ */
 export async function loadToken(): Promise<string | null> {
   if (inMemoryToken) return inMemoryToken;
   if (secure) {
-    inMemoryToken = await SecureStore.getItemAsync(TOKEN_KEY).catch(() => null);
+    try {
+      inMemoryToken = await withTimeout(SecureStore.getItemAsync(TOKEN_KEY), STORAGE_TIMEOUT_MS, 'read session');
+    } catch (e) {
+      if (e instanceof TimeoutError) throw e;
+      inMemoryToken = null;
+    }
     if (!inMemoryToken) {
       // one-time migration from the older AsyncStorage location
-      const legacy = await storage.getItem(TOKEN_KEY);
+      const legacy = await withTimeout(storage.getItem(TOKEN_KEY), STORAGE_TIMEOUT_MS, 'read legacy session');
       if (legacy) {
         await SecureStore.setItemAsync(TOKEN_KEY, legacy).catch(() => {});
         await storage.removeItem(TOKEN_KEY);
@@ -112,10 +149,14 @@ export class ApiError extends Error {
   status: number;
   /** true when the request never reached the server (offline, DNS, timeout, no server set). */
   network: boolean;
-  constructor(status: number, message: string, network = false) {
+  /** 'timeout' when the request exceeded its time limit. */
+  code?: 'timeout';
+  constructor(status: number, message: string, network = false, code?: 'timeout') {
     super(message);
+    this.name = 'ApiError';
     this.status = status;
     this.network = network;
+    this.code = code;
   }
 }
 
@@ -132,33 +173,46 @@ export async function api<T = any>(path: string, opts: Options = {}): Promise<T>
   if (!apiConfigured()) throw new ApiError(0, 'No server is set. Open Server settings to connect.', true);
   const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
   if (auth) {
-    const token = await loadToken();
+    // A keystore that cannot be read must not block the request; the server answers 401 instead.
+    const token = await loadToken().catch(() => null);
     if (token) headers.Authorization = `Bearer ${token}`;
   }
+  // One deadline covers the whole exchange: connecting, headers AND reading the body.
+  // (Clearing the timer once headers arrived left a stalled body read waiting forever.)
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  let res: Response;
+  const started = Date.now();
+  const timedOut = () => new ApiError(0, 'The server took too long to respond.', true, 'timeout');
+  let res!: Response;
+  let data: any = null;
   try {
-    res = await fetch(`${API}${path}`, {
-      method,
-      headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
-  } catch (e: any) {
-    const timedOut = e?.name === 'AbortError';
-    throw new ApiError(0, timedOut ? 'The server took too long to respond.' : 'No connection. Check your internet and try again.', true);
+    try {
+      res = await fetch(`${API}${path}`, {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+      });
+    } catch (e: any) {
+      throw e?.name === 'AbortError' ? timedOut() : new ApiError(0, 'No connection. Check your internet and try again.', true);
+    }
+    let text: string;
+    try {
+      text = await withTimeout(res.text(), Math.max(1000, timeoutMs - (Date.now() - started)), 'read response');
+    } catch (e: any) {
+      throw e?.name === 'AbortError' || e instanceof TimeoutError
+        ? timedOut()
+        : new ApiError(0, 'No connection. Check your internet and try again.', true);
+    }
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = null;
+      }
+    }
   } finally {
     clearTimeout(timer);
-  }
-  const text = await res.text();
-  let data: any = null;
-  if (text) {
-    try {
-      data = JSON.parse(text);
-    } catch {
-      data = null;
-    }
   }
   if (!res.ok) {
     const msg = (data && (data.detail || data.message)) || `Request failed (${res.status})`;

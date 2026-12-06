@@ -94,8 +94,8 @@ The iOS privacy manifest is declared in `frontend/app.json` (`privacyManifests`)
    (`docs/PRIVACY_FACTS.md`). The in-app texts need the owner's (or a lawyer's) review.
 2. ~~In-app account deletion~~: done (Phase 6). A public web page describing how to
    delete an account is still needed for the Play listing.
-3. A hosted HTTPS backend. The preview APK has no built-in server address and
-   asks for one in "Server settings".
+3. A hosted HTTPS backend. Done: the app has the Render address built in
+   (`PRODUCTION_API_URL`). The staging service is on the Starter plan.
 4. Developer accounts (Apple, Google Play) and an Expo account; see
    `docs/MOBILE_RELEASE.md`. Play release signing is separate from the
    debug-signed preview APK.

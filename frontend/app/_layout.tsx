@@ -1,5 +1,5 @@
 import 'react-native-gesture-handler';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, ActivityIndicator, Text, Pressable } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -48,20 +48,55 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
 }
 
 function Loading() {
+  // If startup is slow (cold server, weak signal) say so instead of spinning silently.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 6000);
+    return () => clearTimeout(t);
+  }, []);
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface }}>
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, padding: 32 }}>
       <ActivityIndicator color={colors.brand} />
+      {slow ? (
+        <Text style={{ marginTop: 16, fontSize: 14, color: colors.muted, textAlign: 'center' }}>Still connecting…</Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** Shown when startup could not reach the server. The saved sign-in is kept. */
+function ConnectionError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <View
+      testID="connection-error"
+      style={{ flex: 1, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', padding: 32 }}
+    >
+      <Text style={{ fontSize: 20, fontWeight: '600', color: colors.onSurface, marginBottom: 8, textAlign: 'center' }}>
+        No connection
+      </Text>
+      <Text style={{ fontSize: 15, color: colors.muted, textAlign: 'center', marginBottom: 24 }}>
+        Unable to connect. Check your internet connection and try again.
+      </Text>
+      <Pressable
+        testID="connection-retry"
+        accessibilityRole="button"
+        accessibilityLabel="Retry"
+        onPress={onRetry}
+        style={{ backgroundColor: colors.brand, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 }}
+      >
+        <Text style={{ color: colors.onBrand, fontSize: 16, fontWeight: '600' }}>Retry</Text>
+      </Pressable>
     </View>
   );
 }
 
 function RootNav() {
-  const { user, loading } = useAuth();
+  const { user, status, retry } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
   useEffect(() => {
-    if (loading) return;
+    if (status !== 'ready') return;
     const root = segments[0];
     const inAuth = root === '(auth)';
     const inOnboarding = root === 'onboarding';
@@ -72,9 +107,10 @@ function RootNav() {
     } else if (user && user.onboarded && (inAuth || inOnboarding)) {
       router.replace('/(tabs)/home');
     }
-  }, [user, loading, segments, router]);
+  }, [user, status, segments, router]);
 
-  if (loading) return <Loading />;
+  if (status === 'booting') return <Loading />;
+  if (status === 'unreachable') return <ConnectionError onRetry={retry} />;
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
@@ -92,17 +128,19 @@ function RootNav() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     'PlusJakartaSans-Regular': require('../assets/fonts/PlusJakartaSans-Regular.ttf'),
     'PlusJakartaSans-Medium': require('../assets/fonts/PlusJakartaSans-Medium.ttf'),
     'PlusJakartaSans-SemiBold': require('../assets/fonts/PlusJakartaSans-SemiBold.ttf'),
   });
 
+  // A font failure must not leave the splash/blank screen up forever; fall back to system fonts.
+  const fontsReady = fontsLoaded || !!fontError;
   useEffect(() => {
-    if (fontsLoaded) SplashScreen.hideAsync().catch(() => {});
-  }, [fontsLoaded]);
+    if (fontsReady) SplashScreen.hideAsync().catch(() => {});
+  }, [fontsReady]);
 
-  if (!fontsLoaded) return null;
+  if (!fontsReady) return null;
 
   return (
     <ErrorBoundary>

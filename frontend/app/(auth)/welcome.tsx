@@ -7,7 +7,7 @@ import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
 import { Icon } from '@/src/components/Icon';
 import { GoogleSignInButton } from '@/src/auth/GoogleSignInButton';
-import { apiConfigured, currentServer } from '@/src/api/client';
+import { apiConfigured, currentServer, serverOverrideEnabled } from '@/src/api/client';
 import { useFocusEffect, type Href } from 'expo-router';
 
 const SERVER_ROUTE = '/(auth)/server' as Href;
@@ -20,6 +20,8 @@ export default function Welcome() {
   const [server, setServer] = React.useState(currentServer());
   useFocusEffect(React.useCallback(() => { setServer(currentServer()); }, []));
   const connected = apiConfigured() && !!server;
+  // Release builds always use the built-in server; the Server screen is for development builds.
+  const canChangeServer = serverOverrideEnabled();
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
@@ -45,7 +47,7 @@ export default function Welcome() {
       </View>
 
       <View style={styles.actions}>
-        {!connected ? (
+        {!connected && canChangeServer ? (
           <Pressable testID="server-not-set" onPress={() => router.push(SERVER_ROUTE)} style={styles.serverWarn}
                      accessibilityRole="button" accessibilityLabel="Set the server address">
             <Icon name="lan-disconnect" size={18} color={colors.error} />
@@ -60,6 +62,7 @@ export default function Welcome() {
           <AppText size={15} color={colors.muted}>Already have an account? </AppText>
           <AppText size={15} weight="medium" color={colors.brand}>Log in</AppText>
         </Pressable>
+        {canChangeServer ? (
         <Pressable testID="server-settings-link" onPress={() => router.push(SERVER_ROUTE)} style={styles.serverLink}
                    accessibilityRole="button" accessibilityLabel="Server settings">
           <Icon name="server-network" size={14} color={colors.muted} />
@@ -67,6 +70,7 @@ export default function Welcome() {
             {connected ? server.replace(/^https?:\/\//, '') : 'Server settings'}
           </AppText>
         </Pressable>
+        ) : null}
       </View>
     </View>
   );
