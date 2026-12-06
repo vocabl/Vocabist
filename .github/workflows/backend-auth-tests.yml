@@ -65,6 +65,7 @@ jobs:
           tests/test_content_quality.py
           tests/test_admin_publish_api.py
           tests/test_smart_review.py
+          tests/test_smart_review_api.py
           tests/test_sentence_feedback.py
           tests/test_password_reset.py
           tests/test_daily_plan.py

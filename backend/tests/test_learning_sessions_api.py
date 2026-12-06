@@ -280,3 +280,25 @@ def test_servers_without_stored_sessions_keep_the_old_behaviour(monkeypatch):
         assert r.status_code == 200 and "session" not in r.json()
     finally:
         server.app.dependency_overrides.clear()
+
+
+def test_time_zone_change_during_an_unfinished_session(env):
+    """Started in Kolkata, continued after flying to London, finished in Los Angeles:
+    every answer counts once, the session keeps its learning day, completion once."""
+    client, repo = env
+    s = start(client, repo, n=3)
+    sid, qs = s["session_id"], s["questions"]
+    day = repo.ls[sid]["learning_day"]
+    london = {"tz": "Europe/London", "tz_offset": 0}
+    la = {"tz": "America/Los_Angeles", "tz_offset": 480}
+    r0 = client.post("/api/practice/answer", json={**answer_body(qs[0], sid, qs[0]["answer"]), **london})
+    assert r0.status_code == 200 and r0.json()["session"]["next_position"] == 1
+    act = client.get("/api/practice/sessions/active", params=la).json()["session"]
+    assert act["session_id"] == sid and act["next_position"] == 1           # same place after the trip
+    for q in qs[1:]:
+        assert client.post("/api/practice/answer", json={**answer_body(q, sid), **la}).status_code == 200
+    done = client.post("/api/practice/complete", json={"session_id": sid, "source": "list", **la}).json()
+    again = client.post("/api/practice/complete", json={"session_id": sid, "source": "list", **london}).json()
+    assert done["recorded"] is True and again.get("already_completed") is True
+    assert repo.xp == 10 + 2 + 2                                             # one right, two wrong, once each
+    assert repo.ls[sid]["learning_day"] == day and repo.ls[sid]["answered_count"] == 3

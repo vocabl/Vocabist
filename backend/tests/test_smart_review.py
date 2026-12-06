@@ -190,3 +190,39 @@ def test_memory_summary_is_labelled_and_separates_current_from_past_mastery():
     assert m["mastered_now"] == 1 and m["mastered_ever"] == 2
     assert sum(m["upcoming"]) == 1 and m["upcoming"][2] == 1          # c is due in exactly 48 h: window 2 (48-72 h)
     assert sr.memory_summary([], T0)["estimated_recall"] is None
+
+
+# ---------------------------------------------------------------------------- clocks
+
+def test_schedules_are_utc_and_unaffected_by_daylight_saving():
+    """FSRS works on absolute UTC time: an answer just before a DST change gets the same
+    interval as one a week earlier, and review dates never land on a non-existent or
+    repeated local hour. Local days are applied only when counting, not scheduling."""
+    from zoneinfo import ZoneInfo
+    berlin_switch = datetime(2026, 3, 29, 0, 30, tzinfo=timezone.utc)           # 01:30 CET, clocks jump at 02:00
+    ny_switch = datetime(2026, 11, 1, 5, 30, tzinfo=timezone.utc)               # 01:30 EDT, clocks fall back
+    base = {"word_id": "w", "status": "LEARNING", "times_seen": 2, "times_correct": 1, "srs_stability": 6.0,
+            "srs_difficulty": 5.0, "srs_state": 2, "scheduler_version": 2, "recent_results": [1]}
+    for t in (berlin_switch, ny_switch):
+        a = sr.review_update({**base, "last_reviewed_at": t - timedelta(days=6)}, True, 4000, META, t,
+                             mode="spelling", fuzz_key="k")
+        b = sr.review_update({**base, "last_reviewed_at": t - timedelta(days=13)}, True, 4000, META,
+                             t - timedelta(days=7), mode="spelling", fuzz_key="k")
+        assert a["next_review_at"] - t == b["next_review_at"] - (t - timedelta(days=7))
+        assert a["next_review_at"].utcoffset() == timedelta(0)
+        assert (a["next_review_at"] - t) % timedelta(days=1) == timedelta(0)     # whole UTC days
+    # the local wall-clock time of the due date may move by the DST hour; the instant does not
+    due = sr.review_update({**base, "last_reviewed_at": berlin_switch - timedelta(days=6)}, True, 4000, META,
+                           berlin_switch, mode="spelling", fuzz_key="k")["next_review_at"]
+    assert due.astimezone(ZoneInfo("Europe/Berlin")).utcoffset() == timedelta(hours=2)
+
+
+def test_due_exactly_at_midnight_and_naive_times():
+    midnight = datetime(2026, 6, 1, tzinfo=timezone.utc)
+    row = _row("m", "LEARNING", 5, 5.0, 0)
+    row["next_review_at"] = midnight
+    assert sr.is_due(row, midnight) and not sr.is_due(row, midnight - timedelta(microseconds=1))
+    row["next_review_at"] = midnight.replace(tzinfo=None)                       # naive values are UTC
+    assert sr.is_due(row, midnight)
+    with pytest.raises(ValueError):
+        fs.Scheduler().review_card(fs.Card(), fs.Rating.Good, datetime(2026, 6, 1))   # naive "now" refused
