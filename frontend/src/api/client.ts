@@ -1,7 +1,10 @@
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { storage } from '@/src/utils/storage';
-import { isHttpUrl, normalizeBase, resolveApiConfig, TimeoutError, withTimeout } from '@/src/startup/startup';
+import {
+  exchange, isHttpUrl, NetworkFailure, normalizeBase, resolveApiConfig, TimeoutError, withTimeout,
+  type FetchLike,
+} from '@/src/startup/startup';
 
 // Public API base URL. It is not a secret: the app never holds NVIDIA or
 // Supabase keys; every AI and database call goes through the API.
@@ -177,43 +180,20 @@ export async function api<T = any>(path: string, opts: Options = {}): Promise<T>
     const token = await loadToken().catch(() => null);
     if (token) headers.Authorization = `Bearer ${token}`;
   }
-  // One deadline covers the whole exchange: connecting, headers AND reading the body.
-  // (Clearing the timer once headers arrived left a stalled body read waiting forever.)
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const started = Date.now();
-  const timedOut = () => new ApiError(0, 'The server took too long to respond.', true, 'timeout');
-  let res!: Response;
-  let data: any = null;
+  // One deadline covers connecting, headers AND the response body (see exchange()).
+  let res: { status: number; ok: boolean; data: any };
   try {
-    try {
-      res = await fetch(`${API}${path}`, {
-        method,
-        headers,
-        body: body !== undefined ? JSON.stringify(body) : undefined,
-        signal: controller.signal,
-      });
-    } catch (e: any) {
-      throw e?.name === 'AbortError' ? timedOut() : new ApiError(0, 'No connection. Check your internet and try again.', true);
-    }
-    let text: string;
-    try {
-      text = await withTimeout(res.text(), Math.max(1000, timeoutMs - (Date.now() - started)), 'read response');
-    } catch (e: any) {
-      throw e?.name === 'AbortError' || e instanceof TimeoutError
-        ? timedOut()
-        : new ApiError(0, 'No connection. Check your internet and try again.', true);
-    }
-    if (text) {
-      try {
-        data = JSON.parse(text);
-      } catch {
-        data = null;
-      }
-    }
-  } finally {
-    clearTimeout(timer);
+    res = await exchange(
+      fetch as unknown as FetchLike,
+      `${API}${path}`,
+      { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined },
+      timeoutMs,
+    );
+  } catch (e) {
+    if (e instanceof NetworkFailure) throw new ApiError(0, e.message, true, e.code);
+    throw e;
   }
+  const data = res.data;
   if (!res.ok) {
     const msg = (data && (data.detail || data.message)) || `Request failed (${res.status})`;
     throw new ApiError(res.status, typeof msg === 'string' ? msg : 'Request failed');

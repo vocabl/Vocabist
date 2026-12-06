@@ -1,5 +1,52 @@
 # Android startup: blank screen with a green spinner
 
+## Update: the actual cause of the second-launch spinner (found after the first fix)
+
+The first round of fixes (below) hardened session restore, but the spinner on the
+**second launch** had a different cause, which that round missed.
+
+**Cause.** `app/index.tsx` is the screen for the root URL `/` and is only a spinner.
+The root layout's guard (`RootNav` in `app/_layout.tsx`) decided where to go with
+three rules:
+
+1. no user and not in `(auth)` -> Welcome
+2. user not onboarded and not in `onboarding` -> Onboarding
+3. user onboarded and in `(auth)` or `onboarding` -> Home
+
+A signed-in, onboarded user opening the app at `/` matched none of them, so nothing
+ever navigated away from the spinner. `loading` was already false at that point, so
+no timeout, retry or "Still connecting" hint could apply.
+
+**Why it fit the symptoms.**
+
+- First launch: no token, rule 1 sends the user to Welcome. Login happens inside
+  `(auth)`, so rule 3 sends the user Home. Works.
+- Second launch: the session restores correctly (`/auth/me` succeeds), the user is
+  signed in and onboarded, the app starts at `/`, and no rule matches. Endless spinner.
+- Clearing app data removes the token, which returns to the first-launch path.
+- The screenshot shows a bare spinner. The boot spinner would show "Still connecting..."
+  after 6 s, so it was the `Index` placeholder.
+
+This logic was already in the original app; the earlier report (that the boot
+sequence was the stuck step) was incomplete.
+
+**Fix.** `routeFor()` in `src/startup/startup.ts` is a pure function that gives a
+destination for every (status, user, location) pair, including the root URL. The guard
+uses it, and `app/index.tsx` now redirects with the same function, so the placeholder
+cannot stay on screen once the session is known. `tests/lifecycle.test.mjs` includes
+the failing case and checks that every ready state at `/` resolves.
+
+**Also added:** a fixed 4 s limit on the native splash screen (`createSplashGuard`,
+created at module load), a 3.5 s limit on font loading, one shared HTTP deadline
+(`exchange()`) covering the response body even if the platform ignores abort,
+single-flight bootstrap/refresh, and a timestamped startup trace
+(`[startup] +123ms <phase> {...}` in `adb logcat`; after 15 s on the loading screen the
+last phase name is shown). Trace fields named like token/password/key/secret are dropped.
+
+---
+
+# First-round analysis (session restore hardening)
+
 Branch `fix/android-startup-render-api`, based on `main` at `4762d00`.
 
 ## How this was investigated, and its limits

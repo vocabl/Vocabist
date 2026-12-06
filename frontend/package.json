@@ -8,7 +8,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "eslint .",
-    "test:startup": "node --test tests/startup.test.mjs"
+    "test:startup": "node --test tests/startup.test.mjs tests/lifecycle.test.mjs"
   },
   "packageManager": "yarn@1.22.22",
   "dependencies": {

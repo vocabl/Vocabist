@@ -189,3 +189,207 @@ export async function bootstrapSession<U>(deps: BootDeps<U>, options: BootOption
   }
   return { kind: 'unreachable', reason: last.reason };
 }
+
+// ---------------------------------------------------------------------------
+// 4. Routing decision
+// ---------------------------------------------------------------------------
+
+export type RouteUser = { onboarded: boolean } | null;
+export type AuthStatus = 'booting' | 'ready' | 'unreachable';
+
+export const ROUTE_WELCOME = '/(auth)/welcome';
+export const ROUTE_ONBOARDING = '/onboarding';
+export const ROUTE_HOME = '/(tabs)/home';
+
+/**
+ * Where the app must go, given the auth state and the current first path segment
+ * (`undefined` or 'index' at the root URL '/').
+ * Returns null when the user is already somewhere valid.
+ *
+ * Every (user, location) pair resolves. In particular a signed-in, onboarded user
+ * at the root goes Home. The root screen is only a placeholder, so any state that
+ * leaves it unresolved is an infinite spinner.
+ */
+export function routeFor(status: AuthStatus, user: RouteUser, firstSegment: string | undefined): string | null {
+  if (status !== 'ready') return null;
+  const inAuth = firstSegment === '(auth)';
+  const inOnboarding = firstSegment === 'onboarding';
+  const atRoot = firstSegment === undefined || firstSegment === '' || firstSegment === 'index';
+  if (!user) return inAuth ? null : ROUTE_WELCOME;
+  if (!user.onboarded) return inOnboarding ? null : ROUTE_ONBOARDING;
+  if (inAuth || inOnboarding || atRoot) return ROUTE_HOME;
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// 5. HTTP exchange with one deadline
+// ---------------------------------------------------------------------------
+
+export class NetworkFailure extends Error {
+  code?: 'timeout';
+  constructor(message: string, code?: 'timeout') {
+    super(message);
+    this.name = 'NetworkFailure';
+    this.code = code;
+  }
+}
+
+export type FetchLike = (
+  url: string,
+  init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal },
+) => Promise<{ status: number; ok: boolean; text: () => Promise<string> }>;
+
+/**
+ * One request, one deadline covering connecting, headers AND the response body.
+ * Abort is requested when time runs out, and the call is also raced against the
+ * deadline in case the platform ignores the abort signal. Throws NetworkFailure
+ * (never hangs). HTTP error statuses are returned, not thrown.
+ */
+export async function exchange(
+  fetchImpl: FetchLike,
+  url: string,
+  init: { method: string; headers: Record<string, string>; body?: string },
+  timeoutMs: number,
+): Promise<{ status: number; ok: boolean; data: any }> {
+  const controller = new AbortController();
+  const run = (async () => {
+    let res;
+    try {
+      res = await fetchImpl(url, { ...init, signal: controller.signal });
+    } catch (e) {
+      if ((e as Error)?.name === 'AbortError') throw new NetworkFailure('The server took too long to respond.', 'timeout');
+      throw new NetworkFailure('No connection. Check your internet and try again.');
+    }
+    let text: string;
+    try {
+      text = await res.text();
+    } catch (e) {
+      if ((e as Error)?.name === 'AbortError') throw new NetworkFailure('The server took too long to respond.', 'timeout');
+      throw new NetworkFailure('No connection. Check your internet and try again.');
+    }
+    let data: any = null;
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = null;
+      }
+    }
+    return { status: res.status, ok: res.ok, data };
+  })();
+  try {
+    return await withTimeout(run, timeoutMs, 'request');
+  } catch (e) {
+    if (e instanceof TimeoutError) throw new NetworkFailure('The server took too long to respond.', 'timeout');
+    throw e;
+  } finally {
+    controller.abort();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 6. Single flight, resume policy, splash guard
+// ---------------------------------------------------------------------------
+
+/** Concurrent calls share one in-flight run; a new run starts only after it ends. */
+export function createSingleFlight<T>(fn: () => Promise<T>): () => Promise<T> {
+  let inflight: Promise<T> | null = null;
+  return () => {
+    if (inflight) return inflight;
+    const run = fn().finally(() => {
+      inflight = null;
+    });
+    inflight = run;
+    return run;
+  };
+}
+
+export type ResumeAction = 'boot' | 'refresh' | null;
+
+/**
+ * What to do when the app state changes. `leftAt` is when it last left the foreground
+ * (null if it has not). Returning to the foreground retries a failed startup, or
+ * re-validates a signed-in session that has been away longer than `revalidateAfterMs`.
+ */
+export function resumeAction(
+  next: string,
+  leftAt: number | null,
+  now: number,
+  status: AuthStatus,
+  signedIn: boolean,
+  revalidateAfterMs: number,
+): ResumeAction {
+  if (next !== 'active') return null;
+  if (status === 'unreachable') return 'boot';
+  if (status === 'ready' && signedIn && leftAt !== null && now - leftAt > revalidateAfterMs) return 'refresh';
+  return null;
+}
+
+/**
+ * Hides the native splash screen exactly once, no matter what. `release()` hides it
+ * now; otherwise it hides itself after `maxMs`. Create it at module load so it
+ * runs even if React never renders.
+ */
+export function createSplashGuard(hide: () => void | Promise<unknown>, maxMs: number, onTimeout?: () => void) {
+  let done = false;
+  const finish = () => {
+    if (done) return false;
+    done = true;
+    clearTimeout(timer);
+    try {
+      const r = hide();
+      if (r && typeof (r as Promise<unknown>).catch === 'function') (r as Promise<unknown>).catch(() => {});
+    } catch {
+      /* already hidden or unavailable */
+    }
+    return true;
+  };
+  const timer = setTimeout(() => {
+    if (finish()) onTimeout?.();
+  }, maxMs);
+  return { release: () => void finish(), isDone: () => done };
+}
+
+// ---------------------------------------------------------------------------
+// 7. Startup trace (diagnostics)
+// ---------------------------------------------------------------------------
+
+export type TraceFields = Record<string, string | number | boolean | null | undefined>;
+export type TraceEntry = { t: number; phase: string; fields: TraceFields };
+
+const SECRET_KEY = /token|password|passwd|secret|authorization|api[-_]?key|bearer|credential|cookie/i;
+
+/** Keep only plain, non-secret values; anything with a secret-looking key is dropped. */
+export function sanitizeFields(fields: TraceFields = {}): TraceFields {
+  const out: TraceFields = {};
+  for (const [k, v] of Object.entries(fields)) {
+    if (SECRET_KEY.test(k)) continue;
+    if (typeof v === 'string') out[k] = v.length > 80 ? `${v.slice(0, 80)}...` : v;
+    else if (v === null || v === undefined || typeof v === 'number' || typeof v === 'boolean') out[k] = v;
+  }
+  return out;
+}
+
+/**
+ * Timestamped startup phases. `t` is ms since the trace was created. Lines go to
+ * `sink` (console, so visible with `adb logcat`) and the last entries are kept so
+ * the UI can show which phase is stuck.
+ */
+export function createTrace(now: () => number, sink: (line: string) => void, keep = 100) {
+  const t0 = now();
+  const entries: TraceEntry[] = [];
+  return {
+    mark(phase: string, fields?: TraceFields) {
+      const entry = { t: now() - t0, phase, fields: sanitizeFields(fields) };
+      entries.push(entry);
+      if (entries.length > keep) entries.shift();
+      try {
+        sink(`[startup] +${entry.t}ms ${phase} ${JSON.stringify(entry.fields)}`);
+      } catch {
+        /* logging must never break startup */
+      }
+    },
+    entries: () => entries.slice(),
+    last: () => (entries.length ? entries[entries.length - 1] : null),
+  };
+}

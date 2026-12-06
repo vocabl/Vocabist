@@ -1,10 +1,13 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, apiConfigured, initServer, loadToken, setToken } from '@/src/api/client';
 import { clearRecentSearches } from '@/src/utils/recentSearches';
 import { clearResume } from '@/src/utils/resume';
-import { bootstrapSession, withTimeout, type BootResult, type FailureReason } from '@/src/startup/startup';
+import {
+  bootstrapSession, createSingleFlight, resumeAction, withTimeout, type BootResult, type FailureReason,
+} from '@/src/startup/startup';
+import { trace } from '@/src/startup/trace';
 
 export type User = {
   user_id: string;
@@ -38,9 +41,9 @@ type AuthState = {
 const AuthContext = createContext<AuthState>({} as AuthState);
 export const useAuth = () => useContext(AuthContext);
 
-/** Startup/diagnostic log line. Never receives tokens, passwords or keys. */
+/** Startup phase log. Never receives tokens, passwords or keys. */
 function logStartup(event: string, fields: Record<string, string | number | boolean> = {}) {
-  console.log(`[startup] ${event} ${JSON.stringify(fields)}`);
+  trace.mark(event, fields);
 }
 
 /** Hard ceiling for the whole cold start, on top of each step's own limit. */
@@ -55,8 +58,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<AuthState['status']>('booting');
   const [failure, setFailure] = useState<FailureReason | null>(null);
   const qc = useQueryClient();
-  const bootRun = useRef<Promise<void> | null>(null);
-  const refreshRun = useRef<Promise<void> | null>(null);
   const alive = useRef(true);
   // Latest values for the AppState listener, which is registered once.
   const statusRef = useRef(status);
@@ -89,18 +90,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   /** Cold start (and Retry). Concurrent calls share one run. */
-  const boot = useCallback((): Promise<void> => {
-    if (bootRun.current) return bootRun.current;
-    setStatus('booting');
-    const run = (async () => {
+  const boot = useMemo(
+    () => createSingleFlight(async () => {
+      trace.mark('auth.bootstrap.start');
+      setStatus('booting');
       let result: BootResult<User>;
       try {
         result = await withTimeout(
           bootstrapSession<User>({
             initServer,
             isConfigured: apiConfigured,
-            loadToken,
-            fetchMe: async () => (await api<{ user: User }>('/auth/me', { timeoutMs: ME_TIMEOUT_MS })).user,
+            loadToken: async () => {
+              trace.mark('session.read.start');
+              try {
+                const t = await loadToken();
+                trace.mark('session.read.end', { hasSession: !!t });
+                return t;
+              } catch (e) {
+                trace.mark('session.read.failed', { error: (e as Error)?.name ?? 'Error' });
+                throw e;
+              }
+            },
+            fetchMe: async () => {
+              const t0 = Date.now();
+              trace.mark('auth.me.start');
+              try {
+                const user = (await api<{ user: User }>('/auth/me', { timeoutMs: ME_TIMEOUT_MS })).user;
+                trace.mark('auth.me.end', { ok: true, ms: Date.now() - t0 });
+                return user;
+              } catch (e) {
+                trace.mark('auth.me.end', {
+                  ok: false, ms: Date.now() - t0,
+                  status: e instanceof ApiError ? e.status : 0,
+                  timeout: e instanceof ApiError && e.code === 'timeout',
+                });
+                throw e;
+              }
+            },
             clearToken: () => setToken(null),
             sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
             log: logStartup,
@@ -109,20 +135,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           'startup',
         );
       } catch (e) {
-        logStartup('boot.ceiling', { error: (e as Error)?.name ?? 'Error' });
+        trace.mark('auth.bootstrap.ceiling', { error: (e as Error)?.name ?? 'Error' });
         result = { kind: 'unreachable', reason: 'timeout' };
       }
+      trace.mark('auth.bootstrap.end', {
+        result: result.kind,
+        reason: result.kind === 'signed-in' ? undefined : result.reason,
+      });
       apply(result);
-    })().finally(() => {
-      bootRun.current = null;
-    });
-    bootRun.current = run;
-    return run;
-  }, [apply]);
+    }),
+    [apply],
+  );
 
   useEffect(() => {
     alive.current = true;
-    boot();
+    trace.mark('auth.provider.mounted');
+    void boot();
     return () => {
       alive.current = false;
     };
@@ -132,9 +160,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    * Re-read the signed-in user (after onboarding, a purchase, or returning to the app).
    * Only an explicit 401/403 signs the user out; any other failure keeps the session.
    */
-  const refresh = useCallback((): Promise<void> => {
-    if (refreshRun.current) return refreshRun.current;
-    const run = (async () => {
+  const refresh = useMemo(
+    () => createSingleFlight(async () => {
       try {
         const token = await loadToken();
         if (!token) {
@@ -148,17 +175,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await setToken(null).catch(() => {});
           if (alive.current) setUser(null);
         } else {
-          logStartup('refresh.failed', { status: e instanceof ApiError ? e.status : 0 });
+          trace.mark('auth.refresh.failed', { status: e instanceof ApiError ? e.status : 0 });
         }
       }
-    })().finally(() => {
-      refreshRun.current = null;
-    });
-    refreshRun.current = run;
-    return run;
-  }, []);
+    }),
+    [],
+  );
 
   // Returning to the app: retry a failed startup, or re-check a session that has been idle a while.
+  // boot/refresh are single-flight, so repeated foreground/background changes never stack up.
   useEffect(() => {
     let leftAt: number | null = null;
     const sub = AppState.addEventListener('change', (next) => {
@@ -166,10 +191,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (leftAt === null) leftAt = Date.now();
         return;
       }
-      const away = leftAt === null ? 0 : Date.now() - leftAt;
+      const action = resumeAction(next, leftAt, Date.now(), statusRef.current, !!userRef.current, RESUME_REVALIDATE_MS);
       leftAt = null;
-      if (statusRef.current === 'unreachable') void boot();
-      else if (statusRef.current === 'ready' && userRef.current && away > RESUME_REVALIDATE_MS) void refresh();
+      if (action === 'boot') void boot();
+      else if (action === 'refresh') void refresh();
     });
     return () => sub.remove();
   }, [boot, refresh]);

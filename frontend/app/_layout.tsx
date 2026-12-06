@@ -1,7 +1,7 @@
 import 'react-native-gesture-handler';
 import React, { useEffect, useState } from 'react';
 import { View, ActivityIndicator, Text, Pressable } from 'react-native';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { Stack, useRouter, useSegments, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -12,8 +12,21 @@ import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider, useAuth } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/Toast';
 import { colors } from '@/src/theme';
+import { createSplashGuard, routeFor } from '@/src/startup/startup';
+import { trace } from '@/src/startup/trace';
 
-SplashScreen.preventAutoHideAsync().catch(() => {});
+trace.mark('app.init');
+SplashScreen.preventAutoHideAsync().then(
+  () => trace.mark('splash.prevent'),
+  () => trace.mark('splash.prevent.failed'),
+);
+/** Hard limit for the native splash screen: it is hidden by this time whatever else happens. */
+const SPLASH_MAX_MS = 4000;
+const splash = createSplashGuard(
+  () => SplashScreen.hideAsync().then(() => trace.mark('splash.hide'), () => trace.mark('splash.hide.failed')),
+  SPLASH_MAX_MS,
+  () => trace.mark('splash.hide.timeout'),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000, refetchOnWindowFocus: false } },
@@ -50,15 +63,24 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
 function Loading() {
   // If startup is slow (cold server, weak signal) say so instead of spinning silently.
   const [slow, setSlow] = useState(false);
+  const [stuckAt, setStuckAt] = useState<string | null>(null);
   useEffect(() => {
     const t = setTimeout(() => setSlow(true), 6000);
-    return () => clearTimeout(t);
+    // After a long wait show the last startup phase (no secrets) so a stuck device can be diagnosed.
+    const t2 = setTimeout(() => setStuckAt(trace.last()?.phase ?? 'none'), 15000);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(t2);
+    };
   }, []);
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, padding: 32 }}>
       <ActivityIndicator color={colors.brand} />
       {slow ? (
         <Text style={{ marginTop: 16, fontSize: 14, color: colors.muted, textAlign: 'center' }}>Still connecting…</Text>
+      ) : null}
+      {stuckAt ? (
+        <Text style={{ marginTop: 8, fontSize: 12, color: colors.muted, textAlign: 'center' }}>Startup phase: {stuckAt}</Text>
       ) : null}
     </View>
   );
@@ -95,19 +117,18 @@ function RootNav() {
   const segments = useSegments();
   const router = useRouter();
 
+  const first = segments[0] as string | undefined;
   useEffect(() => {
     if (status !== 'ready') return;
-    const root = segments[0];
-    const inAuth = root === '(auth)';
-    const inOnboarding = root === 'onboarding';
-    if (!user && !inAuth) {
-      router.replace('/(auth)/welcome');
-    } else if (user && !user.onboarded && !inOnboarding) {
-      router.replace('/onboarding');
-    } else if (user && user.onboarded && (inAuth || inOnboarding)) {
-      router.replace('/(tabs)/home');
-    }
-  }, [user, status, segments, router]);
+    const target = routeFor(status, user, first);
+    trace.mark('nav.decision', { at: first ?? '/', to: target ?? 'stay', signedIn: !!user });
+    if (target) router.replace(target as Href);
+  }, [user, status, first, router]);
+
+  useEffect(() => {
+    if (status === 'ready') trace.mark('startup.complete', { signedIn: !!user });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
 
   if (status === 'booting') return <Loading />;
   if (status === 'unreachable') return <ConnectionError onRetry={retry} />;
@@ -134,11 +155,20 @@ export default function RootLayout() {
     'PlusJakartaSans-SemiBold': require('../assets/fonts/PlusJakartaSans-SemiBold.ttf'),
   });
 
-  // A font failure must not leave the splash/blank screen up forever; fall back to system fonts.
-  const fontsReady = fontsLoaded || !!fontError;
+  // Fonts must never keep the app blank: a font error, or waiting too long, falls back to
+  // system fonts. The native splash screen is also force-hidden by `splash` after SPLASH_MAX_MS.
+  const [fontWaitOver, setFontWaitOver] = useState(false);
   useEffect(() => {
-    if (fontsReady) SplashScreen.hideAsync().catch(() => {});
-  }, [fontsReady]);
+    const t = setTimeout(() => setFontWaitOver(true), SPLASH_MAX_MS - 500);
+    return () => clearTimeout(t);
+  }, []);
+  const fontsReady = fontsLoaded || !!fontError || fontWaitOver;
+  useEffect(() => {
+    if (fontsLoaded) trace.mark('fonts.loaded');
+    else if (fontError) trace.mark('fonts.error');
+    else if (fontWaitOver) trace.mark('fonts.timeout');
+    if (fontsReady) splash.release();
+  }, [fontsLoaded, fontError, fontWaitOver, fontsReady]);
 
   if (!fontsReady) return null;
 
