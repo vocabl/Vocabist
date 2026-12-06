@@ -54,7 +54,7 @@ keywords = ["pass"]
 [[rules]]
 id = "markdown-password-field"
 description = "Password written as a field in Markdown notes (e.g. '- **Password:** value')"
-regex = '''(?i)^\s*[-*]?\s*\*{0,2}password\*{0,2}\s*:\s*\*{0,2}\s*`?([^\s`*<>{}]{6,})'''
+regex = '''(?im)^[+\s]*[-*]?\s*\*{0,2}password\*{0,2}\s*:\s*\*{0,2}\s*`?([^\s`*<>{}]{6,})'''
 secretGroup = 1
 keywords = ["password"]
 path = '''\.md$'''
