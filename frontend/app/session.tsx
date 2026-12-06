@@ -381,8 +381,8 @@ export default function Session() {
       actions.push({ label: `Practise ${missed.length} missed ${missed.length === 1 ? 'word' : 'words'}`, testID: 'completion-practise-missed',
         onPress: () => router.replace(`/session?source=list&ref=${missed.slice(0, 15).join(',')}` as Href) });
     }
-    if (source !== 'review' && source !== 'plan') {
-      actions.push({ label: 'Review due words', testID: 'completion-open-review', onPress: () => router.replace('/session?source=review' as Href) });
+    if (source !== 'review' && source !== 'smart' && source !== 'plan') {
+      actions.push({ label: 'Smart Review', testID: 'completion-open-review', onPress: () => router.replace('/session?source=smart' as Href) });
     }
     actions.push({ label: 'Back to Practice', testID: 'completion-practice', onPress: () => router.replace(tabHref('practice')) });
     return (

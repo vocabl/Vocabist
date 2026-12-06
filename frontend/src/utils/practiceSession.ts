@@ -102,7 +102,11 @@ const SOURCES: Record<string, SourceMeta> = {
     emptyTitle: 'No new words right now', emptyText: "You've reached today's new-word limit or learned everything available at the moment.",
   },
   review: {
-    title: 'Review due words', objective: 'Recall words that are due, starting with the most overdue.',
+    title: 'Review due words', objective: 'Recall words that are due, starting with the ones you are most likely to forget.',
+    emptyTitle: 'No reviews due', emptyText: 'Words come back here when it is time to review them.',
+  },
+  smart: {
+    title: 'Smart Review', objective: 'Words you are most likely to forget come first. Mastered words come back now and then to stay fresh.',
     emptyTitle: 'No reviews due', emptyText: 'Words come back here when it is time to review them.',
   },
   slipping: {

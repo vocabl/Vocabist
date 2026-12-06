@@ -21,7 +21,9 @@ import { sourceMeta } from '@/src/utils/practiceSession';
 
 type Topic = { slug: string; name: string; icon: string; word_count: number };
 type Overview = {
-  new_available: number; reviews: { due: number; overdue: number };
+  new_available: number;
+  // learning_due / maintenance_* come from Smart Review (API with migration 017); older APIs omit them
+  reviews: { due: number; overdue: number; learning_due?: number; maintenance_due?: number; maintenance_today?: number };
   weak_count: number; saved_count: number; practised_count: number;
 };
 type Summary = { goal: { target: number; done: number }; today: { answered: number; new_words: number; reviews: number } };
@@ -122,11 +124,11 @@ export default function Practice() {
             testID="mode-review"
             icon={ov && ov.reviews.overdue > 0 ? 'clock-alert-outline' : 'clock-outline'}
             tone={ov && ov.reviews.overdue > 0 ? 'warning' : 'brand'}
-            title="Review due words"
-            text="Recall words before you forget them. Overdue words come first."
-            meta={ov ? (ov.reviews.due ? `${ov.reviews.due} due${ov.reviews.overdue ? ` · ${ov.reviews.overdue} overdue` : ''}` : 'Nothing due right now') : undefined}
+            title="Smart Review"
+            text="Words you are most likely to forget come first. Mastered words come back now and then."
+            meta={ov ? reviewMeta(ov.reviews) : undefined}
             disabled={!!ov && ov.reviews.due === 0}
-            onPress={() => go('/session?source=review')}
+            onPress={() => go('/session?source=smart')}
           />
           <ModeCard
             testID="mode-new"
@@ -216,6 +218,14 @@ function DailyStat({ value, label, warn }: { value: number; label: string; warn?
       <AppText variant="caption" color={colors.muted}>{label}</AppText>
     </View>
   );
+}
+
+function reviewMeta(r: Overview['reviews']): string {
+  if (!r.due) return 'Nothing due right now';
+  const parts = [`${r.due} due`];
+  if (r.overdue) parts.push(`${r.overdue} overdue`);
+  if (r.maintenance_today) parts.push(`${r.maintenance_today} mastered ${r.maintenance_today === 1 ? 'check' : 'checks'}`);
+  return parts.join(' · ');
 }
 
 function ModeCard({ icon, tone = 'brand', title, text, meta, onPress, disabled, testID }: {
