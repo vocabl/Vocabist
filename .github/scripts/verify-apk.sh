@@ -54,8 +54,10 @@ say "lib_dirs:     $LIBDIRS"
 # 3. Signature
 SIGN="$("$APKSIGNER" verify --verbose --print-certs "$APK")" || fail "apksigner verify failed"
 echo "$SIGN" | grep -q "Verifies" || fail "apksigner did not report Verifies"
-DN="$(sed -n 's/^Signer #1 certificate DN: //p' <<<"$SIGN" | head -1)"
-CERT256="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<<"$SIGN" | head -1)"
+# Line format differs by scheme ("Signer #1 certificate DN:" / "Signer (minSdkVersion=..) certificate DN:").
+DN="$(sed -n 's/^Signer .*certificate DN: //p' <<<"$SIGN" | head -1)"
+CERT256="$(sed -n 's/^Signer .*certificate SHA-256 digest: //p' <<<"$SIGN" | head -1)"
+[ -n "$DN" ] || { echo "$SIGN" >&2; fail "could not read the signer certificate from apksigner output"; }
 say "signature:    verified (v1/v2/v3 as reported by apksigner)"
 say "signer_dn:    $DN"
 say "signer_sha256:$CERT256"
