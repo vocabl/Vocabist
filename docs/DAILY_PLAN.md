@@ -155,6 +155,31 @@ The plan is composed in the API before the call (no transaction is open while co
 caller gets the stored plan; `/plan/today` returns its `plan_id` (the event id). A stored plan in an
 older plan format is shown as a fresh, unstored plan.
 
+### Session completion (migration 014)
+
+`/practice/complete` with `DB_BACKEND=supabase` goes through `public.complete_session` (one RPC call =
+one transaction).
+
+| | |
+|---|---|
+| Eligibility (API, before the call) | Only answers this student recorded in this session count (never client counts). No recorded answers (not started, empty, expired, or another student's session id): `recorded: false`, nothing written. The learning day and whether the day qualifies for the streak use the existing rules (learning day, 5 distinct words or the whole plan) |
+| Transaction | Lock the student's `users` row, then `profiles` row (`FOR UPDATE`; the same order as `record_answer`, so they cannot deadlock); if the session already has a completion → `duplicate`; else apply the streak rule (`daily_plan.next_streak`) to the locked row, update `profiles` and `users.streak`, insert the `study_sessions` row and the `learning_session_completed` event with the stored `result` |
+| Unique key | `analytics_session_completed_unique`: `(user_id, props->>'session_id')` for completion events with a stored `result`; older completion events are found by lookup (`analytics_session_completed_lookup`) under the same lock and are never changed |
+| Idempotency key | (signed-in student, session id). The session id is issued by `/practice/start`; older apps send it too. The user id always comes from the session token |
+| Retry | Any instance, after a timeout, an app restart or a server restart: the stored result is returned unchanged (`streak`, `summary`, `day_counted`, original `completed_at`) with `already_completed: true`. A completion stored before 014 returns the current streak, as before |
+| Rollback | Any failed write undoes the streak update, the session row and the event |
+| Failure response | `503` "Your session could not be finished right now. Please try again." when answers, the learning day or the database result cannot be established; nothing was written |
+| Serialisation | One student's completions run one at a time (their streak is one row); other students never wait. `lock_timeout = 5s` |
+
+Guarantees: at most one persisted completion (one `study_sessions` row, one completion event, one
+streak update) per (student, session); idempotent retries; one stored result. Completion awards no XP.
+Plan progress and weekly activity are not written by completion: they are derived from the recorded
+answers and started sessions, so a repeated completion cannot change them. The streak still advances
+at most once per learning day, and an earlier learning day (after flying west) never changes it.
+
+The app does not retry a failed completion by itself (it shows its local summary); a later completed
+session on the same learning day still counts the day.
+
 ### Deployment order
 
 1. Apply, in the Supabase SQL Editor, in order (each is additive and can be run again safely;
@@ -163,10 +188,13 @@ older plan format is shown as a fresh, unstored plan.
    2. `backend/migrations/013_atomic_answers_xp_and_daily_plans.sql`. It stops without changing
       anything if a student already has two stored plans for one day; the message gives the query
       to inspect them.
+   3. `backend/migrations/014_atomic_session_completion.sql`. Historical duplicate completion events
+      are reported with a NOTICE and kept unchanged; they do not block it.
 2. Check: `SELECT proname FROM pg_proc WHERE proname IN ('start_new_word', 'record_answer',
-   'get_or_create_daily_plan');` returns 3 rows. Supabase reloads the API schema cache after DDL;
-   if an RPC is reported missing, run `NOTIFY pgrst, 'reload schema';`.
-3. Then deploy the API. This release without 012 and 013 refuses answers and new plans with `503`.
+   'get_or_create_daily_plan', 'complete_session');` returns 4 rows. Supabase reloads the API schema
+   cache after DDL; if an RPC is reported missing, run `NOTIFY pgrst, 'reload schema';`.
+3. Then deploy the API. This release without 012–014 refuses answers, new plans and session
+   completions with `503`.
 
 ## Plan storage and integrity
 
@@ -177,16 +205,12 @@ older plan format is shown as a fresh, unstored plan.
 - Missed days: reviews are capped at the daily target; the rest stays due (`review_backlog`),
   and new words are only added while there is room.
 - Words that already have progress (including mastered ones) are never planned as new.
-- Completing a session twice records it once on one API instance (session-completion guard; see
-  limitations).
+- Completing a session twice records it once, on any number of API instances (above).
 - After an app or server restart, the stored plan and the recorded answers give the same plan
   and progress.
 
 ### Remaining limitations
 
-- Session completion (`/practice/complete`) is guarded per process and by the recorded completion
-  event; two instances completing the same session at the same instant could store it twice. It
-  awards no XP, and the streak advances at most once per learning day.
 - Older apps without attempt ids: see above.
 - MongoDB / dual backends keep the in-process locks (one API process only).
 

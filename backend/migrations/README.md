@@ -25,6 +25,7 @@ application, designed to faithfully represent the existing MongoDB data model.
 | `011_profile_preferences.sql` | profiles.preferences JSONB (additive, default `{}`) | — |
 | `012_atomic_new_word_allowance.sql` | user_word_progress.first_learning_day DATE (additive, backfilled where NULL), two indexes, `public.start_new_word()` (atomic daily new-word allowance) | — |
 | `013_atomic_answers_xp_and_daily_plans.sql` | Unique attempt ids for ledger answer events, one daily plan per (user, day), `public.record_answer()` (answer + XP in one transaction), `public.get_or_create_daily_plan()` (additive; stops if existing plans already collide) | — |
+| `014_atomic_session_completion.sql` | One stored completion per (user, session id), `public.complete_session()` (streak, study_sessions row and completion event in one transaction; additive; historical duplicates reported, kept) | — |
 
 ---
 
@@ -49,7 +50,7 @@ your shell environment only:
 # the password (for example @ becomes %40).
 export SUPABASE_DB_URL='postgresql://<DB_USER>:<DB_PASSWORD>@<DB_HOST>:<DB_PORT>/<DB_NAME>'
 
-for n in 001 002 003 004 005 006 007 008 009 010 011 012 013; do
+for n in 001 002 003 004 005 006 007 008 009 010 011 012 013 014; do
   echo "Running migration ${n}..."
   psql "$SUPABASE_DB_URL" -f ${n}_*.sql
 done

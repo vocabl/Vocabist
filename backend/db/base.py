@@ -20,6 +20,9 @@ class DatabaseRepository:
     # (migration 013); and when get_or_create_daily_plan stores one plan per learning day.
     ATOMIC_ANSWERS = False
     ATOMIC_PLANS = False
+    # True when complete_session finishes a practice session once per (user, session id)
+    # in one database transaction (migration 014).
+    ATOMIC_COMPLETION = False
 
     # ------------------------------------------------------------------ #
     # AUTH — sessions + users
@@ -249,6 +252,13 @@ class DatabaseRepository:
 
     async def get_or_create_daily_plan(self, user_id: str, plan_date: Any, plan: Dict[str, Any]) -> Dict[str, Any]:
         """{"status": "created" | "existing", "plan_id", "plan", ...} (migration 013)."""
+        raise NotImplementedError
+
+    async def complete_session(
+        self, user_id: str, session_id: str, learning_day: Any, counted: bool, answered: int,
+        correct: int, duration_ms: int, source: str, result: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """{"status": "completed", "result"} or {"status": "duplicate", "prior"} (migration 014)."""
         raise NotImplementedError
 
     # ------------------------------------------------------------------ #

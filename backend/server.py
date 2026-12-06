@@ -1480,9 +1480,88 @@ async def practice_complete(body: SessionCompleteBody, user: dict = Depends(get_
         prof = await get_or_create_profile(uid)
         return {"streak": prof.get("streak", 0), "longest_streak": prof.get("longest_streak", 0),
                 "summary": None, "recorded": False}
+    if getattr(repo, "ATOMIC_COMPLETION", False):
+        return await _complete_session_atomic(body, user, uid, sid)
     lock = _COMPLETE_LOCKS.setdefault((uid, sid), _asyncio.Lock())
     async with lock:
         return await _complete_session(body, user, uid, sid)
+
+
+COMPLETION_NOT_SAVED_MESSAGE = "Your session could not be finished right now. Please try again."
+
+
+def _completion_response(res: dict, already: bool) -> dict:
+    out = {"streak": int(res.get("streak") or 0), "longest_streak": int(res.get("longest_streak") or 0),
+           "summary": res.get("summary"), "recorded": True, "completed_at": res.get("completed_at")}
+    if "day_counted" in res:
+        out["day_counted"] = bool(res["day_counted"])
+    if already:
+        out["already_completed"] = True
+    return out
+
+
+async def _complete_session_atomic(body: SessionCompleteBody, user: dict, uid: str, sid: str) -> dict:
+    """Finish a session through public.complete_session (migration 014): the streak,
+    the study_sessions row and the completion event are written once per (student,
+    session id), in one transaction, on every API instance. A retry (any instance, after
+    a restart or an unknown response) returns the stored result, with its original
+    completed_at. Eligibility and the learning day are decided here, from this
+    student's recorded answers only (never client counts); if they cannot be read, or
+    the database cannot decide, nothing is written and the request fails with 503."""
+    import daily_plan as dp
+    from practice_session import session_events, session_started_at, summarize_session
+    log = logging.getLogger("vocabist")
+    now = now_utc()
+    since = session_started_at(sid, now)
+    try:
+        events = session_events(await repo.get_answer_events_since(uid, since), sid) if since else []
+        words = {w["id"]: w for w in await repo.find_words_by_ids(
+            list({(e.get("props") or {}).get("word_id") for e in events} - {None}))} if events else {}
+        prof = await get_or_create_profile(uid)
+    except Exception as e:
+        log.warning("complete_session: answers unavailable: %s", type(e).__name__)
+        raise HTTPException(status_code=503, detail=COMPLETION_NOT_SAVED_MESSAGE)
+    summary = summarize_session(events, words)
+    if summary["answered"] == 0:
+        # Nothing recorded by this student in this session (not started, empty, expired
+        # or someone else's id): not a study session, nothing is written.
+        return {"streak": prof.get("streak", 0), "longest_streak": prof.get("longest_streak", 0),
+                "summary": summary, "recorded": False}
+
+    result: Dict[str, Any] = {"summary": summary}
+    if body.tz_offset is None and body.tz is None:
+        # Older apps: server date, any recorded session counts (unchanged rule).
+        day, counted = date.today(), True
+    else:
+        tz = await body_clock(user, body)
+        try:
+            day, answers, plans = await learning_day(uid, tz, now)
+        except Exception as e:
+            log.warning("complete_session: learning day unavailable: %s", type(e).__name__)
+            raise HTTPException(status_code=503, detail=COMPLETION_NOT_SAVED_MESSAGE)
+        todays_plan = dp.pick_stored_plan(plans, day)
+        plan_total = sum(len(a.get("word_ids", [])) for a in todays_plan["activities"]) if todays_plan else None
+        counted = dp.day_qualifies(dp.distinct_words_by_day(answers, tz).get(day, 0), plan_total)
+        result["day_counted"] = counted
+    try:
+        r = await repo.complete_session(uid, sid, day, counted, summary["answered"], summary["correct"],
+                                        body.duration_ms, body.source, result)
+    except Exception as e:
+        log.warning("complete_session failed: %s", type(e).__name__)
+        raise HTTPException(status_code=503, detail=COMPLETION_NOT_SAVED_MESSAGE)
+    status = (r or {}).get("status")
+    if status == "completed" and isinstance(r.get("result"), dict):
+        return _completion_response(r["result"], already=False)
+    if status == "duplicate":
+        prior = (r or {}).get("prior") or {}
+        if isinstance(prior.get("result"), dict):
+            return _completion_response(prior["result"], already=True)
+        # Completed before migration 014 (no stored result): report the current streak.
+        prof = await get_or_create_profile(uid)
+        return {"streak": prof.get("streak", 0), "longest_streak": prof.get("longest_streak", 0),
+                "summary": summary, "recorded": True, "already_completed": True}
+    log.warning("complete_session: unexpected result")
+    raise HTTPException(status_code=503, detail=COMPLETION_NOT_SAVED_MESSAGE)
 
 
 async def _complete_session(body: SessionCompleteBody, user: dict, uid: str, sid: str) -> dict:

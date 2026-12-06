@@ -142,6 +142,22 @@ def daily_plan_params(user_id: str, plan_date: Any, plan: Dict[str, Any]) -> Dic
             "p_plan": plan}
 
 
+def complete_session_params(user_id: str, session_id: str, learning_day: Any, counted: bool, answered: int,
+                            correct: int, duration_ms: int, source: str, result: Dict[str, Any]) -> Dict[str, Any]:
+    """Arguments for public.complete_session (migration 014)."""
+    return {
+        "p_user_id": user_id,
+        "p_session_id": session_id,
+        "p_learning_day": learning_day.isoformat() if hasattr(learning_day, "isoformat") else str(learning_day),
+        "p_counted": bool(counted),
+        "p_answered": int(answered),
+        "p_correct": int(correct),
+        "p_duration_ms": max(0, min(int(duration_ms or 0), 2_000_000_000)),
+        "p_source": str(source or "mission")[:40],
+        "p_result": _serialize_doc(result),
+    }
+
+
 def _rpc_object(r: Any, name: str) -> Dict[str, Any]:
     data = r.data if r is not None else None
     if isinstance(data, list):          # some PostgREST versions wrap scalar results
@@ -675,6 +691,18 @@ class SupabaseRepository(DatabaseRepository):
         sb = await self._client()
         r = await sb.rpc("get_or_create_daily_plan", daily_plan_params(user_id, plan_date, plan)).execute()
         return _rpc_object(r, "get_or_create_daily_plan")
+
+    # Session completion once per (user, session id), in one transaction (014).
+    ATOMIC_COMPLETION = True
+
+    async def complete_session(
+        self, user_id: str, session_id: str, learning_day: Any, counted: bool, answered: int,
+        correct: int, duration_ms: int, source: str, result: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        sb = await self._client()
+        r = await sb.rpc("complete_session", complete_session_params(
+            user_id, session_id, learning_day, counted, answered, correct, duration_ms, source, result)).execute()
+        return _rpc_object(r, "complete_session")
 
     # ------------------------------------------------------------------ #
     # DOMAIN: ATOMIC XP  (single RPC — prevents dual-write divergence)

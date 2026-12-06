@@ -45,6 +45,63 @@ def call_record_answer(conn, p: dict) -> dict:
         return c.fetchone()[0]
 
 
+def call_complete_session(conn, p: dict) -> dict:
+    with conn.cursor() as c:
+        c.execute("SELECT public.complete_session(%s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)", (
+            p["p_user_id"], p["p_session_id"], p["p_learning_day"], p["p_counted"], p["p_answered"],
+            p["p_correct"], p["p_duration_ms"], p["p_source"], json.dumps(p["p_result"])))
+        return c.fetchone()[0]
+
+
+def completion_worker(dsn, barrier, jobs, out):
+    """Process entry: each job = one complete_session call on its own connection."""
+    from db.supabase_repo import complete_session_params
+    results = [None] * len(jobs)
+
+    def run(i, j):
+        conn = connect(dsn)
+        try:
+            p = complete_session_params(j["user_id"], j["session_id"], date.fromisoformat(j["day"]),
+                                        j.get("counted", True), j.get("answered", 3), j.get("correct", 2),
+                                        1000, "word", {"summary": {"answered": j.get("answered", 3)}})
+            barrier.wait(timeout=60)
+            r = call_complete_session(conn, p)
+            res = r.get("result") or (r.get("prior") or {}).get("result") or {}
+            results[i] = {"status": r["status"], "completed_at": res.get("completed_at"), "streak": res.get("streak")}
+        except Exception as e:
+            results[i] = {"status": f"error:{type(e).__name__}:{e}"}
+        finally:
+            conn.close()
+    threads = [threading.Thread(target=run, args=(i, j)) for i, j in enumerate(jobs)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    out.put(results)
+
+
+def complete_api_worker(dsn, barrier, user_id, bodies, out):
+    """Process entry: one API instance (migration 013/014 mode) posting the given
+    /practice/complete bodies at once, one thread each. Returns [(status_code, json)]."""
+    try:
+        server, TestClient = _api_client(dsn, user_id, True)
+        res = [None] * len(bodies)
+
+        def run(i, body):
+            c = TestClient(server.app)
+            barrier.wait(timeout=60)
+            r = c.post("/api/practice/complete", json=copy.deepcopy(body))
+            res[i] = (r.status_code, r.json())
+        threads = [threading.Thread(target=run, args=(i, b)) for i, b in enumerate(bodies)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        out.put(res)
+    except Exception as e:
+        out.put([(0, f"error:{type(e).__name__}:{e}")])
+
+
 def call_daily_plan(conn, p: dict) -> dict:
     with conn.cursor() as c:
         c.execute("SELECT public.get_or_create_daily_plan(%s, %s, %s::jsonb)",
@@ -197,6 +254,7 @@ def make_pg_repo(dsn: str, atomic_answers: bool = False):
         ATOMIC_NEW_WORDS = True
         ATOMIC_ANSWERS = atomic_answers
         ATOMIC_PLANS = atomic_answers
+        ATOMIC_COMPLETION = atomic_answers
 
         def __init__(self, user_id):
             super().__init__()
@@ -242,6 +300,11 @@ def make_pg_repo(dsn: str, atomic_answers: bool = False):
             from db.supabase_repo import record_answer_params
             return call_record_answer(conn(), record_answer_params(uid, wid, aid, day, limit, expected, doc,
                                                                    props, xp, mastered))
+
+        async def complete_session(self, uid, sid, day, counted, answered, correct, dur, source, result):
+            from db.supabase_repo import complete_session_params
+            return call_complete_session(conn(), complete_session_params(
+                uid, sid, day, counted, answered, correct, dur, source, result))
 
         async def get_or_create_daily_plan(self, uid, day, plan):
             from db.supabase_repo import daily_plan_params
