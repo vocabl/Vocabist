@@ -1,0 +1,108 @@
+name: Android preview APK (arm64)
+
+# Builds an installable, arm64-only release APK on a GitHub-hosted runner, without
+# EAS or any Expo account. The APK is signed with the debug key that the Expo
+# prebuild template ships (see docs/MOBILE_RELEASE.md): installable on a phone,
+# not a Play Store signature. No secrets are used.
+#
+# Start it from GitHub (web or mobile): Actions -> "Android preview APK (arm64)"
+# -> Run workflow. (The manual button appears once this file is on the default
+# branch.) It also runs on every push to the branch below.
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/android-startup-render-api]
+    paths:
+      - frontend/**
+      - .github/workflows/android-apk.yml
+      - .github/scripts/verify-apk.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: "1"
+  EXPO_NO_TELEMETRY: "1"
+  EXPO_NO_DOTENV: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies (lockfile)
+        run: npm ci
+
+      - name: Startup tests
+        run: npm run test:startup
+
+      - name: TypeScript check
+        run: npx tsc --noEmit
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Android SDK licences
+        working-directory: .
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+
+      - name: Generate the native Android project
+        # android/ is git-ignored and not customised by hand, so it is generated fresh
+        # from app.json. Dependencies are already installed (--no-install).
+        run: npx expo prebuild --platform android --no-install
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Build release APK (arm64-v8a only)
+        working-directory: frontend/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace
+
+      - name: Collect APK
+        working-directory: .
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          APKS=(frontend/android/app/build/outputs/apk/release/*.apk)
+          [ "${#APKS[@]}" -eq 1 ] || { echo "expected exactly one APK, found: ${APKS[*]}"; exit 1; }
+          cp "${APKS[0]}" dist/vocabist-preview-arm64.apk
+
+      - name: Verify APK
+        working-directory: .
+        run: .github/scripts/verify-apk.sh dist/vocabist-preview-arm64.apk dist/build-report.txt
+
+      - name: Report
+        if: always()
+        working-directory: .
+        run: |
+          [ -f dist/build-report.txt ] && { echo '```'; cat dist/build-report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+          echo "commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vocabist-preview-arm64
+          path: |
+            dist/vocabist-preview-arm64.apk
+            dist/build-report.txt
+          if-no-files-found: error
+          retention-days: 30

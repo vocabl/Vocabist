@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Verify a built Vocabist APK. Usage: verify-apk.sh <apk> <report-file>
+# Expected package/version come from frontend/app.json so they cannot drift.
+set -euo pipefail
+
+APK="${1:?apk path}"
+REPORT="${2:?report path}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+PROD_URL_HOST="vocabist-api-staging.onrender.com"
+
+fail() { echo "VERIFY FAILED: $*" >&2; exit 1; }
+say() { echo "$*" | tee -a "$REPORT"; }
+
+: >"$REPORT"
+[ -s "$APK" ] || fail "APK missing or empty: $APK"
+
+latest() { ls -d "$SDK"/build-tools/*/"$1" 2>/dev/null | sort -V | tail -1; }
+AAPT2="$(latest aapt2)"; APKSIGNER="$(latest apksigner)"
+[ -x "$AAPT2" ] || fail "aapt2 not found under $SDK/build-tools"
+[ -x "$APKSIGNER" ] || fail "apksigner not found under $SDK/build-tools"
+
+EXPECT_PKG="$(node -p "require('$ROOT/frontend/app.json').expo.android.package")"
+EXPECT_VER="$(node -p "require('$ROOT/frontend/app.json').expo.version")"
+EXPECT_CODE="$(node -p "require('$ROOT/frontend/app.json').expo.android.versionCode")"
+
+say "file:         $APK"
+say "size_bytes:   $(stat -c %s "$APK")"
+say "sha256:       $(sha256sum "$APK" | cut -d' ' -f1)"
+
+# 1. Archive integrity
+unzip -tq "$APK" >/dev/null || fail "zip archive is corrupt"
+say "archive:      valid"
+
+# 2. Package, version, architecture
+BADGING="$("$AAPT2" dump badging "$APK")"
+PKG_LINE="$(grep -m1 '^package:' <<<"$BADGING")"
+PKG="$(sed -n "s/.*name='\([^']*\)'.*/\1/p" <<<"$PKG_LINE")"
+CODE="$(sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" <<<"$PKG_LINE")"
+VER="$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<<"$PKG_LINE")"
+NATIVE="$(sed -n "s/^native-code: *//p" <<<"$BADGING" | tr -d "'")"
+say "package:      $PKG"
+say "versionName:  $VER"
+say "versionCode:  $CODE"
+say "native-code:  $NATIVE"
+[ "$PKG" = "$EXPECT_PKG" ] || fail "package '$PKG' != '$EXPECT_PKG'"
+[ "$VER" = "$EXPECT_VER" ] || fail "versionName '$VER' != '$EXPECT_VER'"
+[ "$CODE" = "$EXPECT_CODE" ] || fail "versionCode '$CODE' != '$EXPECT_CODE'"
+[ "$NATIVE" = "arm64-v8a" ] || fail "native-code is '$NATIVE', expected only arm64-v8a"
+LIBDIRS="$(unzip -Z1 "$APK" | sed -n 's#^lib/\([^/]*\)/.*#\1#p' | sort -u | tr '\n' ' ')"
+say "lib_dirs:     $LIBDIRS"
+[ "$LIBDIRS" = "arm64-v8a " ] || fail "unexpected lib ABIs: $LIBDIRS"
+
+# 3. Signature
+SIGN="$("$APKSIGNER" verify --verbose --print-certs "$APK")" || fail "apksigner verify failed"
+echo "$SIGN" | grep -q "Verifies" || fail "apksigner did not report Verifies"
+DN="$(sed -n 's/^Signer #1 certificate DN: //p' <<<"$SIGN" | head -1)"
+CERT256="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<<"$SIGN" | head -1)"
+say "signature:    verified (v1/v2/v3 as reported by apksigner)"
+say "signer_dn:    $DN"
+say "signer_sha256:$CERT256"
+if grep -q "CN=Android Debug" <<<"$DN"; then
+  say "signing:      DEBUG key (installable preview, NOT a Play Store release signature)"
+else
+  say "signing:      non-debug key"
+fi
+
+# 4. Embedded configuration
+WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
+unzip -q "$APK" 'assets/*' -d "$WORK" || true
+BUNDLE="$WORK/assets/index.android.bundle"
+[ -s "$BUNDLE" ] || fail "JS bundle assets/index.android.bundle not found"
+grep -aq "https://$PROD_URL_HOST" "$BUNDLE" || fail "production API URL not found in the JS bundle"
+say "api_url:      https://$PROD_URL_HOST found in bundle"
+
+# Hard failures: development tunnels / private LAN addresses / secrets.
+BAD='trycloudflare\.com|ngrok|(^|[^0-9])192\.168\.[0-9]+\.[0-9]+|nvapi-[A-Za-z0-9_-]{10,}|SUPABASE_SERVICE_ROLE|service_role|emergentagent'
+if grep -raEl "$BAD" "$WORK/assets" >/dev/null; then
+  grep -raEo "$BAD" "$WORK/assets" | sort | uniq -c | head -20 >&2
+  fail "development address or secret-like string embedded in assets"
+fi
+say "forbidden:    none of (tunnel hosts, 192.168.x.x, API-key/service-role strings) in assets"
+# Informational: framework code may legitimately mention these words.
+say "info_localhost_mentions_in_bundle: $(grep -ao 'localhost' "$BUNDLE" | wc -l)"
+say "info_10.0.2.2_mentions_in_bundle:  $(grep -ao '10\.0\.2\.2' "$BUNDLE" | wc -l)"
+say "RESULT: all checks passed"
