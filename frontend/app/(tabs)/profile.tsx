@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { clockQuery } from '@/src/utils/dailyPlan';
+import { usePreferences } from '@/src/i18n/PreferencesProvider';
 import { View, Pressable, TextInput, Linking, Platform } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -32,7 +34,7 @@ type Summary = { goal: { target: number; done: number } };
 
 const MINUTES = [5, 10, 15, 20, 30];
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-const REASONS = ['School', 'Competitive exams', 'IELTS', 'TOEFL', 'SAT', 'GRE', 'Study abroad', 'Career', 'Everyday English', 'Academic English'];
+const REASONS = ['School', 'English test', 'IELTS', 'TOEFL', 'SAT', 'GRE', 'Study abroad', 'Career', 'Everyday English', 'Academic English'];
 const LANG_KEY = 'vocabist.translationLanguage';
 
 /** Words per day for a time budget: the same rule the daily plan uses. */
@@ -53,9 +55,10 @@ export default function Profile() {
   const ent = useEntitlement();
   const { isAdmin } = useIsAdmin();
   const tz = new Date().getTimezoneOffset();
+  const { fmt } = usePreferences();
 
   const profQ = useQuery({ queryKey: ['profile'], queryFn: () => api<ProfileData>('/profile') });
-  const sumQ = useQuery({ queryKey: ['home-summary', tz], queryFn: () => api<Summary>(`/home/summary?tz_offset=${tz}`) });
+  const sumQ = useQuery({ queryKey: ['home-summary', tz], queryFn: () => api<Summary>(`/home/summary?${clockQuery()}`) });
   const prof = profQ.data?.profile;
 
   // ---- device preferences ----
@@ -140,7 +143,7 @@ export default function Profile() {
               <AppText variant="heading" testID="profile-name">{name || 'Add your name'}</AppText>
               {user?.email ? <AppText variant="caption" color={colors.muted}>{user.email}</AppText> : null}
               {joined && !isNaN(joined.getTime()) ? (
-                <AppText variant="caption" color={colors.muted}>Learning since {joined.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</AppText>
+                <AppText variant="caption" color={colors.muted}>Learning since {fmt.longDate(joined, { month: 'long', year: 'numeric' })}</AppText>
               ) : null}
               <Pressable onPress={() => { setNameDraft(name); setEditingName(true); }} accessibilityRole="button" hitSlop={8} style={styles.textBtn} testID="name-edit">
                 <AppText variant="label" color={colors.brand}>Edit name</AppText>
@@ -151,6 +154,8 @@ export default function Profile() {
       </View>
 
       {/* Progress entry */}
+      <ListRow testID="profile-preferences" icon="earth" title="Preferences"
+        subtitle="Country, language, English, time zone and reminders" onPress={() => router.push('/preferences' as Href)} style={{ marginTop: 14 }} />
       <ListRow testID="profile-progress" icon="chart-line" title="Your progress"
         subtitle="Words learned, recall, levels and topics" onPress={() => router.push('/progress' as Href)} style={{ marginTop: 20 }} />
 

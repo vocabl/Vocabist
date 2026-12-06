@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { clockQuery } from '@/src/utils/dailyPlan';
 import { View, Pressable } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -34,8 +35,8 @@ export default function Practice() {
   const go = (href: string) => router.push(href as Href);
 
   const tz = new Date().getTimezoneOffset();
-  const overviewQ = useQuery({ queryKey: ['practice-overview'], queryFn: () => api<Overview>('/practice/overview') });
-  const summaryQ = useQuery({ queryKey: ['home-summary', tz], queryFn: () => api<Summary>(`/home/summary?tz_offset=${tz}`) });
+  const overviewQ = useQuery({ queryKey: ['practice-overview'], queryFn: () => api<Overview>(`/practice/overview?${clockQuery()}`) });
+  const summaryQ = useQuery({ queryKey: ['home-summary', tz], queryFn: () => api<Summary>(`/home/summary?${clockQuery()}`) });
   const topicsQ = useQuery({ queryKey: ['topics'], queryFn: () => api<{ topics: Topic[] }>('/topics'), staleTime: 10 * 60_000 });
 
   const [resume, setResume] = useState<ResumeState | null>(null);

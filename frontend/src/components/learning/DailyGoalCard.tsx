@@ -18,6 +18,14 @@ type Props = {
   primaryAction: Action;
   secondaryAction?: Action;
   testID?: string;
+  /** What `done` and `target` count. Default "words"; the daily plan counts "steps". */
+  unit?: string;
+  /** Replaces the "Up next" line built from `remaining`. */
+  nextText?: string | null;
+  /** Streak status line, e.g. "3 days in a row. Today counts." */
+  streakText?: string | null;
+  /** Title once the target is reached. */
+  completeTitle?: string;
 };
 
 function plural(n: number, one: string, many = `${one}s`) {
@@ -34,23 +42,26 @@ function remainingLine(r: Props['remaining']): string | null {
 }
 
 /** Today's target, progress toward it and the main action to keep learning. */
-export function DailyGoalCard({ done, target, newToday, reviewsToday, remaining, primaryAction, secondaryAction, testID }: Props) {
+export function DailyGoalCard({
+  done, target, newToday, reviewsToday, remaining, primaryAction, secondaryAction, testID,
+  unit = 'words', nextText, streakText, completeTitle = "Today's goal is done",
+}: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const complete = target > 0 && done >= target;
-  const next = remainingLine(remaining);
+  const next = nextText !== undefined ? nextText : remainingLine(remaining);
   return (
     <View style={styles.card} testID={testID}>
       <AppText variant="overline" color={colors.brand}>Your daily learning</AppText>
       <View style={styles.titleRow}>
         <AppText variant="title" accessibilityRole="header">
-          {complete ? "Today's goal is done" : `${done} of ${target} words`}
+          {complete ? completeTitle : `${done} of ${target} ${unit}`}
         </AppText>
         {complete ? null : <AppText variant="caption" color={colors.muted}>today</AppText>}
       </View>
       <ProgressBar
         value={target ? done / target : 0}
-        accessibilityLabel={`Daily goal: ${done} of ${target} words practised today`}
+        accessibilityLabel={`Daily goal: ${done} of ${target} ${unit} done today`}
         style={{ marginTop: 12 }}
         testID="daily-goal-progress"
       />
@@ -67,7 +78,10 @@ export function DailyGoalCard({ done, target, newToday, reviewsToday, remaining,
         </View>
       </View>
 
-      {next ? <AppText variant="caption" color={colors.onSurfaceTertiary} style={{ marginTop: 16 }}>{next}</AppText> : null}
+      {next ? <AppText variant="caption" color={colors.onSurfaceTertiary} style={{ marginTop: 16 }} testID="daily-goal-next">{next}</AppText> : null}
+      {streakText ? (
+        <AppText variant="caption" color={colors.muted} style={{ marginTop: 4 }} testID="daily-goal-streak">{streakText}</AppText>
+      ) : null}
 
       <Button label={primaryAction.label} onPress={primaryAction.onPress} testID={primaryAction.testID} style={{ marginTop: 12 }} />
       {secondaryAction ? (

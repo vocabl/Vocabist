@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator } from 'react-native';
+import { storage } from '@/src/utils/storage';
+import { DRAFT_KEY, draftToOnboardingBody, usableDraft } from '@/src/i18n/preferences';
 import { View, Pressable, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,11 +12,11 @@ import { Button } from '@/src/components/Button';
 import { Icon } from '@/src/components/Icon';
 import { useAuth } from '@/src/auth/AuthContext';
 import { useToast } from '@/src/components/Toast';
-import { api } from '@/src/api/client';
+import { api, ApiError } from '@/src/api/client';
 
 const REASONS = [
   { key: 'School', icon: 'school-outline' },
-  { key: 'Competitive exams', icon: 'trophy-outline' },
+  { key: 'English test', icon: 'trophy-outline' },
   { key: 'IELTS', icon: 'earth' },
   { key: 'TOEFL', icon: 'airplane' },
   { key: 'SAT', icon: 'book-education-outline' },
@@ -55,6 +58,30 @@ export default function Onboarding() {
   const [examSlug, setExamSlug] = useState<string | null>(null);
   const [timeline, setTimeline] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Choices made before sign-up (app/(auth)/get-started): applied once, without asking again.
+  const [applyingDraft, setApplyingDraft] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const draft = await storage.getJSON(DRAFT_KEY).catch(() => null);
+      if (!usableDraft(draft)) {
+        if (alive) setApplyingDraft(false);
+        return;
+      }
+      try {
+        await api('/onboarding', { method: 'POST', body: draftToOnboardingBody(draft) });
+        await storage.removeItem(DRAFT_KEY).catch(() => {});
+        await refresh();
+        router.replace('/(tabs)/home');
+      } catch {
+        // Keep the draft; let the student finish here instead.
+        if (alive) setApplyingDraft(false);
+      }
+    })();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const totalSteps = 4;
   const canNext = [reason, level, minutes, true][step];
@@ -73,17 +100,25 @@ export default function Onboarding() {
         d.setMonth(d.getMonth() + tl.months);
         examDate = d.toISOString().slice(0, 10);
       }
-      await api('/onboarding', {
-        method: 'POST',
-        body: {
-          reason,
-          level: level === 'Not sure' ? 'B1' : level,
-          daily_minutes: minutes,
-          exam_slug: examSlug,
-          exam_date: examDate,
-          target_score: null,
-        },
-      });
+      // Choices made before sign-up are kept even when they could not be applied automatically.
+      const draft = await storage.getJSON(DRAFT_KEY).catch(() => null);
+      const fromDraft = usableDraft(draft) ? draftToOnboardingBody(draft).preferences : undefined;
+      const body = {
+        reason,
+        level: level === 'Not sure' ? 'B1' : level,
+        daily_minutes: minutes,
+        exam_slug: examSlug,
+        exam_date: examDate,
+        target_score: null,
+      };
+      try {
+        await api('/onboarding', { method: 'POST', body: fromDraft ? { ...body, preferences: fromDraft } : body });
+      } catch (e) {
+        // Choices rejected (e.g. an option this server no longer supports): finish without them.
+        if (!fromDraft || !(e instanceof ApiError) || e.status !== 422) throw e;
+        await api('/onboarding', { method: 'POST', body });
+      }
+      await storage.removeItem(DRAFT_KEY).catch(() => {});
       await refresh();
       router.replace('/(tabs)/home');
     } catch {
@@ -97,6 +132,15 @@ export default function Onboarding() {
     if (step === 0) router.back();
     else setStep((s) => s - 1);
   };
+
+  if (applyingDraft) {
+    return (
+      <View style={[styles.container, { paddingTop: insets.top + 8, alignItems: 'center', justifyContent: 'center' }]} testID="onboarding-applying">
+        <ActivityIndicator color={colors.brand} />
+        <AppText size={15} color={colors.muted} style={{ marginTop: 12 }}>Setting up your plan…</AppText>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>

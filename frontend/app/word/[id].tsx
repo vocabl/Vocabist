@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { regionalBlocks, type Regional } from '@/src/i18n/regional';
+import { usePreferences } from '@/src/i18n/PreferencesProvider';
 import { View, Pressable, ActivityIndicator, Keyboard, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useLocalSearchParams, useRouter, useFocusEffect, type Href } from 'expo-router';
@@ -34,6 +36,8 @@ type Detail = {
   word: Word;
   graph: { synonyms?: WordRef[]; antonyms?: WordRef[]; related?: WordRef[]; confusing_words?: WordRef[] };
   exams: { slug: string; name: string }[];
+  /** Regional English notes (backend/english_variants.py); absent for most words. */
+  regional?: Regional;
   saved: boolean;
   progress: { status: string; mastery_score: number } | null;
   examples?: string[];
@@ -58,6 +62,7 @@ function WordLesson({ id }: { id: string }) {
   const go = (href: string) => router.push(href as Href);
 
   const q = useQuery({ queryKey: ['word', id], queryFn: () => api<Detail>(`/words/${id}`) });
+  const { prefs } = usePreferences();
   const d = q.data;
   const w = d?.word;
 
@@ -289,6 +294,21 @@ function WordLesson({ id }: { id: string }) {
         </LessonSection>
 
         {/* C. Examples */}
+        {regionalBlocks(d?.regional, prefs.english_variant).length ? (
+          <LessonSection title="Regional English" hint="Both are correct; usage differs by region" testID="section-regional">
+            {regionalBlocks(d?.regional, prefs.english_variant).map((b, bi) => (
+              <View key={bi} style={{ marginBottom: 12 }} testID={`regional-${b.kind}`}>
+                <AppText variant="label">{b.title}</AppText>
+                {b.lines.map((l) => (
+                  <AppText key={l.region} variant="body" color={l.isYours ? colors.brand : colors.onSurface} style={{ marginTop: 4 }}>
+                    {l.label}: <AppText variant="bodyStrong" color={l.isYours ? colors.brand : colors.onSurface}>{l.form}</AppText>{l.isYours ? ' (your English)' : ''}
+                  </AppText>
+                ))}
+                {b.note ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 4 }}>{b.note}</AppText> : null}
+              </View>
+            ))}
+          </LessonSection>
+        ) : null}
         {lesson.examples.length ? (
           <LessonSection title="Examples" hint="See how the word is used in real sentences" testID="section-examples">
             <ExampleList wordId={w.id} headword={w.headword} examples={lesson.examples} />

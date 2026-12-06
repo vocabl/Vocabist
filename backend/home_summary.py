@@ -10,6 +10,8 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional
 
+from daily_plan import LocalTZ, event_local_day, local_day as _plan_local_day, local_midnight_utc
+
 WEEK_DAYS = 7
 OVERDUE_AFTER = timedelta(days=1)
 
@@ -32,17 +34,16 @@ def daily_target(daily_minutes: Optional[int]) -> int:
     return max(5, round((daily_minutes or 10) * 1.2))
 
 
-def _local_day(dt: Any, offset: timedelta) -> Optional[date]:
-    d = _aware(dt)
-    return (d + offset).date() if d else None
+def _local_day(dt: Any, tz: LocalTZ) -> Optional[date]:
+    """Same local-day rule as the daily plan and streak (daily_plan.local_day)."""
+    return _plan_local_day(dt, tz)
 
 
-def window_start(now: datetime, tz_offset_minutes: int) -> datetime:
-    """UTC instant at which the 7-day local window starts (local midnight, 6 days ago)."""
-    offset = timedelta(minutes=-tz_offset_minutes)
-    local_today = (now + offset).date()
-    first = local_today - timedelta(days=WEEK_DAYS - 1)
-    return datetime(first.year, first.month, first.day, tzinfo=timezone.utc) - offset
+def window_start(now: datetime, tz_offset_minutes: LocalTZ) -> datetime:
+    """UTC instant at which the 7-day local window starts (local midnight, 6 days ago).
+    Accepts an IANA zone or a getTimezoneOffset() value."""
+    local_today = _plan_local_day(now, tz_offset_minutes)
+    return local_midnight_utc(local_today - timedelta(days=WEEK_DAYS - 1), tz_offset_minutes)
 
 
 def _current_streak(profile: Dict[str, Any], server_today: date) -> int:
@@ -63,14 +64,16 @@ def build_home_summary(
     progresses: Iterable[Dict[str, Any]],
     answer_events: Optional[Iterable[Dict[str, Any]]],
     now: datetime,
-    tz_offset_minutes: int = 0,
+    tz_offset_minutes: LocalTZ = 0,
     server_today: Optional[date] = None,
+    today: Optional[date] = None,
 ) -> Dict[str, Any]:
     """`answer_events=None` means the activity log could not be read; the response
     then says so (`activity_available: False`) instead of reporting zeros."""
     now = _aware(now) or datetime.now(timezone.utc)
-    offset = timedelta(minutes=-tz_offset_minutes)
-    today = (now + offset).date()
+    tz = tz_offset_minutes  # IANA zone or getTimezoneOffset() minutes
+    # `today` is the learning day from the server (never earlier than a recorded day).
+    today = today or _plan_local_day(now, tz)
     days = [today - timedelta(days=i) for i in range(WEEK_DAYS - 1, -1, -1)]
     per_day = {d: {"date": d.isoformat(), "answered": 0, "correct": 0, "new_words": 0} for d in days}
     progresses = list(progresses)
@@ -81,11 +84,11 @@ def build_home_summary(
     learned = mastered = 0
     for p in progresses:
         wid = p.get("word_id")
-        created = _local_day(p.get("created_at"), offset)
+        created = _local_day(p.get("created_at"), tz)
         first_seen[wid] = created
         if created in per_day:
             per_day[created]["new_words"] += 1
-        if _local_day(p.get("last_reviewed_at"), offset) == today:
+        if _local_day(p.get("last_reviewed_at"), tz) == today:
             practiced_today.add(wid)
         status = p.get("status")
         if status in ("LEARNING", "RECALLING", "MASTERED"):
@@ -101,7 +104,7 @@ def build_home_summary(
     activity_available = answer_events is not None
     answered_today = correct_today = 0
     for e in answer_events or []:
-        d = _local_day(e.get("created_at"), offset)
+        d = event_local_day(e, tz)   # the day stamped when answered (travel-safe)
         if d not in per_day:
             continue
         props = e.get("props") or {}
@@ -150,7 +153,8 @@ def build_home_summary(
         "totals": {
             "words_learned": learned,
             "words_mastered": mastered,
-            "streak": _current_streak(profile, server_today or date.today()),
+            # Local day (same clock as the plan), so the streak matches the day the app shows.
+            "streak": _current_streak(profile, server_today or today),
             "longest_streak": int(profile.get("longest_streak") or 0),
         },
     }

@@ -53,7 +53,7 @@ _SB_COLS: Dict[str, frozenset] = {
                         "onboarded","tier","xp","streak","created_at","updated_at"]),
     "profiles": frozenset(["user_id","reason","level","daily_minutes","exam_slug",
                             "exam_date","target_score","streak","longest_streak",
-                            "xp","last_active_date","created_at","updated_at"]),
+                            "xp","last_active_date","preferences","created_at","updated_at"]),
     "user_sessions": frozenset(["session_token","user_id","created_at","expires_at"]),
     "subscriptions": frozenset(["user_id","plan","status","platform",
                                  "started_at","cancelled_at","updated_at"]),

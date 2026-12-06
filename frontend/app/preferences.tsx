@@ -1,0 +1,293 @@
+import React, { useCallback, useState } from 'react';
+import { View, Pressable, Switch } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { makeStyles, useTheme } from '@/src/theme';
+import { Screen } from '@/src/components/Screen';
+import { AppText } from '@/src/components/AppText';
+import { Button } from '@/src/components/Button';
+import { Chip } from '@/src/components/Chip';
+import { Icon } from '@/src/components/Icon';
+import { SectionHeader } from '@/src/components/SectionHeader';
+import { SearchPicker, type PickerSection } from '@/src/components/SearchPicker';
+import { useToast } from '@/src/components/Toast';
+import { tabHref } from '@/src/navigation';
+import { usePreferences } from '@/src/i18n/PreferencesProvider';
+import { appTranslationStatus, EXPLANATION_LANGUAGES, formatShortDate, INTERFACE_LOCALES, type DateFormat } from '@/src/i18n/core';
+import type { MessageKey } from '@/src/i18n/messages/en';
+import { countryName, flagEmoji, popularCountries, searchCountries, sortedCountries } from '@/src/i18n/countries';
+import { allTimeZones, deviceTimeZone, searchTimeZones, zoneLabel } from '@/src/i18n/timezones';
+import { DAILY_MINUTES, ENGLISH_VARIANTS, LEARNING_GOALS, type Preferences } from '@/src/i18n/preferences';
+
+const REMINDER_TIMES = ['07:00', '08:00', '12:00', '18:00', '19:00', '20:00', '21:00'];
+const SAMPLE_DATE = new Date(Date.UTC(2026, 11, 31, 12));
+
+/**
+ * Preferences. Every change saves at once (device first, then the server). Nothing here
+ * touches progress, streaks, saved words or plans. `?setup=1` shows only the regional part
+ * (the light confirmation offered to existing users).
+ */
+export default function PreferencesScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const router = useRouter();
+  const toast = useToast();
+  const { setup } = useLocalSearchParams<{ setup?: string }>();
+  const setupMode = setup === '1';
+  const { prefs, dailyMinutes, locale, t, fmt, update, effectiveTimeZone } = usePreferences();
+  const [picker, setPicker] = useState<'country' | 'explanation' | 'timezone' | null>(null);
+
+  const save = useCallback(async (patch: Partial<Preferences>, minutes?: number) => {
+    try {
+      await update(patch, minutes);
+    } catch {
+      toast.show(t('prefs.saveError'), 'error');
+    }
+  }, [update, toast, t]);
+
+  const countrySections = useCallback((q: string): PickerSection[] => {
+    const row = (c: { code: string; name: string }) => ({ key: c.code, label: c.name, sublabel: c.code, leading: flagEmoji(c.code) });
+    if (q.trim()) return [{ title: '', data: searchCountries(q, locale).map(row) }];
+    return [{ title: t('country.popular'), data: popularCountries(locale).map(row) },
+      { title: t('country.all'), data: sortedCountries(locale).map(row) }];
+  }, [locale, t]);
+  const explanationSections = useCallback((q: string): PickerSection[] => {
+    const ql = q.trim().toLowerCase();
+    return [{ title: '', data: EXPLANATION_LANGUAGES
+      .filter((l) => !ql || l.englishName.toLowerCase().includes(ql) || l.nativeName.toLowerCase().includes(ql))
+      .map((l) => ({ key: l.code, label: l.nativeName, sublabel: l.englishName })) }];
+  }, []);
+  const zoneSections = useCallback((q: string): PickerSection[] => {
+    const zones = searchTimeZones(q, allTimeZones()).slice(0, 400);
+    return [{ title: '', data: zones.map((z) => ({ key: z, label: zoneLabel(z), sublabel: z })) }];
+  }, []);
+
+  const device = deviceTimeZone();
+  const zoneShown = effectiveTimeZone ?? 'UTC';
+  const updated = prefs.timezone_updated_at ? new Date(prefs.timezone_updated_at) : null;
+
+  const regional = (
+    <View>
+      <SectionHeader title={t('prefs.regional')} />
+      <Row testID="pref-country" icon="map-marker-outline" label={t('prefs.country')}
+        value={prefs.country_code ? `${flagEmoji(prefs.country_code)}  ${countryName(prefs.country_code, locale)}` : t('common.notSet')}
+        onPress={() => setPicker('country')} />
+
+      <AppText variant="label" style={styles.label}>{t('prefs.english')}</AppText>
+      <View style={styles.chips}>
+        {ENGLISH_VARIANTS.map((v) => (
+          <Chip key={v} label={t(`english.${v}` as MessageKey)} selected={prefs.english_variant === v}
+            onPress={() => save({ english_variant: v })} testID={`pref-english-${v}`} />
+        ))}
+      </View>
+      <AppText variant="caption" color={colors.muted} style={styles.hint}>{t(`english.${prefs.english_variant}Desc` as MessageKey)}</AppText>
+
+      <AppText variant="label" style={styles.label}>{t('prefs.interface')}</AppText>
+      <View style={styles.chips}>
+        {INTERFACE_LOCALES.map((l) => (
+          <Chip key={l.code} label={appTranslationStatus(l.code) === 'partial' ? `${l.nativeName} · ${t('language.partial')}` : l.nativeName}
+            selected={prefs.interface_locale === l.code} onPress={() => save({ interface_locale: l.code })} testID={`pref-locale-${l.code}`} />
+        ))}
+      </View>
+
+      <Row testID="pref-explanation" icon="translate" label={t('prefs.explanation')}
+        value={EXPLANATION_LANGUAGES.find((l) => l.code === prefs.explanation_language)?.nativeName ?? 'English'}
+        onPress={() => setPicker('explanation')} />
+
+      <AppText variant="label" style={styles.label}>{t('prefs.timezone')}</AppText>
+      <View style={styles.card} testID="pref-timezone">
+        <View style={styles.switchRow}>
+          <AppText variant="body" style={{ flex: 1 }}>{t('prefs.timezoneDevice')}</AppText>
+          <Switch
+            testID="pref-timezone-device"
+            value={prefs.timezone_mode === 'device'}
+            onValueChange={(v) => (v
+              ? save({ timezone_mode: 'device', timezone: device ?? prefs.timezone })
+              : save({ timezone_mode: 'manual', timezone: prefs.timezone ?? device ?? 'UTC' }))}
+            trackColor={{ true: colors.brand, false: colors.borderStrong }}
+          />
+        </View>
+        <AppText variant="bodyStrong" style={{ marginTop: 10 }}>{t('prefs.timezoneCurrent', { zone: zoneLabel(zoneShown) })}</AppText>
+        {updated ? <AppText variant="caption" color={colors.muted}>{t('prefs.timezoneUpdated', { date: `${fmt.shortDate(updated)} ${fmt.time(updated)}` })}</AppText> : null}
+        {prefs.timezone_mode === 'manual' ? (
+          <Pressable onPress={() => setPicker('timezone')} style={styles.inlineLink} accessibilityRole="button" testID="pref-timezone-choose">
+            <AppText variant="label" color={colors.brand}>{t('prefs.timezoneManual')}</AppText>
+          </Pressable>
+        ) : null}
+        <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }}>{t('prefs.timezoneHint')}</AppText>
+      </View>
+    </View>
+  );
+
+  return (
+    <Screen testID="preferences-screen">
+      <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace(tabHref('profile')))}
+        hitSlop={10} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back} testID="prefs-back">
+        <Icon name="chevron-left" size={28} color={colors.onSurface} />
+      </Pressable>
+      <AppText variant="display" accessibilityRole="header">{setupMode ? t('setup.title') : t('prefs.title')}</AppText>
+      <AppText variant="body" color={colors.muted} style={{ marginTop: 4, marginBottom: 20 }}>
+        {setupMode ? t('setup.body') : t('prefs.historySafe')}
+      </AppText>
+
+      {regional}
+
+      {setupMode ? (
+        <Button testID="setup-confirm" label={t('setup.confirm')} style={{ marginTop: 24 }}
+          onPress={async () => { await save({ regional_confirmed: true, timezone: prefs.timezone ?? device }); router.back(); }} />
+      ) : (
+        <>
+          <View style={styles.section}>
+            <SectionHeader title={t('prefs.display')} />
+            <AppText variant="label" style={styles.label}>{t('prefs.appearance')}</AppText>
+            <View style={styles.chips}>
+              {(['system', 'light', 'dark'] as const).map((a) => (
+                <Chip key={a} label={t(`appearance.${a}` as MessageKey)} selected={prefs.appearance === a}
+                  onPress={() => save({ appearance: a })} testID={`pref-appearance-${a}`} />
+              ))}
+            </View>
+            <AppText variant="caption" color={colors.muted} style={styles.hint}>{t('prefs.appearanceNote')}</AppText>
+
+            <AppText variant="label" style={styles.label}>{t('prefs.timeFormat')}</AppText>
+            <View style={styles.chips}>
+              {(['auto', '12h', '24h'] as const).map((f) => (
+                <Chip key={f} label={`${t(`time.${f}` as MessageKey)} · ${fmtTimeSample(f)}`} selected={prefs.time_format === f}
+                  onPress={() => save({ time_format: f })} testID={`pref-time-${f}`} />
+              ))}
+            </View>
+
+            <AppText variant="label" style={styles.label}>{t('prefs.dateFormat')}</AppText>
+            <View style={styles.chips}>
+              {(['auto', 'dmy', 'mdy', 'ymd'] as DateFormat[]).map((f) => (
+                <Chip key={f} label={f === 'auto' ? `${t('date.auto')} · ${formatShortDate(SAMPLE_DATE, { locale, dateFormat: 'auto', timeZone: 'UTC' })}`
+                  : formatShortDate(SAMPLE_DATE, { locale, dateFormat: f, timeZone: 'UTC' })}
+                  selected={prefs.date_format === f} onPress={() => save({ date_format: f })} testID={`pref-date-${f}`} />
+              ))}
+            </View>
+            <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-date-note">{t('prefs.dateFormatNote')}</AppText>
+
+            <AppText variant="label" style={styles.label}>{t('prefs.weekStart')}</AppText>
+            <View style={styles.chips}>
+              {(['auto', 'monday', 'sunday', 'saturday'] as const).map((w) => (
+                <Chip key={w} label={t(`week.${w}` as MessageKey)} selected={prefs.week_start === w}
+                  onPress={() => save({ week_start: w })} testID={`pref-week-${w}`} />
+              ))}
+            </View>
+            <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-week-note">{t('prefs.savedNotActive')}</AppText>
+          </View>
+
+          <View style={styles.section}>
+            <SectionHeader title={t('prefs.learning')} />
+            <AppText variant="label" style={styles.label}>{t('prefs.dailyGoal')}</AppText>
+            <View style={styles.chips}>
+              {DAILY_MINUTES.map((m) => (
+                <Chip key={m} label={t('daily.minutes', { count: m })} selected={dailyMinutes === m}
+                  onPress={() => save({}, m)} testID={`pref-daily-${m}`} />
+              ))}
+            </View>
+
+            <AppText variant="label" style={styles.label}>{t('prefs.goals')}</AppText>
+            <View style={styles.chips}>
+              {LEARNING_GOALS.map((g) => {
+                const on = prefs.learning_goals.includes(g);
+                return (
+                  <Chip key={g} label={t(`goal.${g}` as MessageKey)} selected={on} testID={`pref-goal-${g}`}
+                    onPress={() => save({ learning_goals: on ? prefs.learning_goals.filter((x) => x !== g) : [...prefs.learning_goals, g] })} />
+                );
+              })}
+            </View>
+
+            <AppText variant="label" style={styles.label}>{t('prefs.difficulty')}</AppText>
+            <View style={styles.chips}>
+              {(['gentle', 'balanced', 'challenging'] as const).map((d) => (
+                <Chip key={d} label={t(`difficulty.${d}` as MessageKey)} selected={prefs.difficulty === d}
+                  onPress={() => save({ difficulty: d })} testID={`pref-difficulty-${d}`} />
+              ))}
+            </View>
+            <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-difficulty-note">{t('prefs.savedNotActive')}</AppText>
+
+            <AppText variant="label" style={styles.label}>{t('prefs.notifications')}</AppText>
+            <View style={styles.card}>
+              {(['daily_reminder', 'review_reminder', 'streak_reminder'] as const).map((k) => (
+                <View key={k} style={styles.switchRow}>
+                  <AppText variant="body" style={{ flex: 1 }}>
+                    {t(k === 'daily_reminder' ? 'notify.daily' : k === 'review_reminder' ? 'notify.review' : 'notify.streak')}
+                  </AppText>
+                  <Switch testID={`pref-notify-${k}`} value={prefs.notifications[k]}
+                    onValueChange={(v) => save({ notifications: { ...prefs.notifications, [k]: v } })}
+                    trackColor={{ true: colors.brand, false: colors.borderStrong }} />
+                </View>
+              ))}
+              <AppText variant="label" style={{ marginTop: 12 }}>{t('prefs.reminderTime')}</AppText>
+              <View style={[styles.chips, { marginTop: 8 }]}>
+                {REMINDER_TIMES.map((tm) => (
+                  <Chip key={tm} label={fmt.clock(tm)} selected={prefs.notifications.reminder_time === tm}
+                    onPress={() => save({ notifications: { ...prefs.notifications, reminder_time: tm } })} testID={`pref-reminder-${tm}`} />
+                ))}
+              </View>
+              <AppText variant="caption" color={colors.muted} style={{ marginTop: 10 }}>{t('notify.note')}</AppText>
+            </View>
+          </View>
+        </>
+      )}
+
+      <SearchPicker testID="pref-country-picker" visible={picker === 'country'} title={t('prefs.country')}
+        placeholder={t('country.search')} emptyText={t('common.noMatches')} closeLabel={t('common.cancel')}
+        sectionsFor={countrySections} selectedKey={prefs.country_code}
+        onSelect={(c) => { setPicker(null); void save({ country_code: c }); }} onClose={() => setPicker(null)} />
+      <SearchPicker testID="pref-explanation-picker" visible={picker === 'explanation'} title={t('prefs.explanation')}
+        placeholder={t('common.search')} emptyText={t('common.noMatches')} closeLabel={t('common.cancel')}
+        sectionsFor={explanationSections} selectedKey={prefs.explanation_language}
+        onSelect={(c) => { setPicker(null); void save({ explanation_language: c }); }} onClose={() => setPicker(null)} />
+      <SearchPicker testID="pref-timezone-picker" visible={picker === 'timezone'} title={t('prefs.timezoneManual')}
+        placeholder={t('common.search')} emptyText={t('common.noMatches')} closeLabel={t('common.cancel')}
+        sectionsFor={zoneSections} selectedKey={prefs.timezone}
+        onSelect={(z) => { setPicker(null); void save({ timezone_mode: 'manual', timezone: z }); }} onClose={() => setPicker(null)} />
+    </Screen>
+  );
+
+  function fmtTimeSample(f: 'auto' | '12h' | '24h') {
+    const d = new Date(Date.UTC(2026, 0, 1, 19, 30));
+    try {
+      return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', hour12: f === 'auto' ? undefined : f === '12h', timeZone: 'UTC' }).format(d);
+    } catch {
+      return f === '12h' ? '7:30 PM' : '19:30';
+    }
+  }
+}
+
+function Row({ icon, label, value, onPress, testID }: {
+  icon: React.ComponentProps<typeof Icon>['name']; label: string; value: string; onPress: () => void; testID: string;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <Pressable onPress={onPress} testID={testID} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`}
+      style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}>
+      <Icon name={icon} size={22} color={colors.muted} />
+      <View style={{ flex: 1 }}>
+        <AppText variant="caption" color={colors.muted}>{label}</AppText>
+        <AppText variant="bodyStrong" numberOfLines={2}>{value}</AppText>
+      </View>
+      <Icon name="chevron-right" size={22} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+const useStyles = makeStyles((t) => ({
+  back: { width: 40, height: 40, justifyContent: 'center', marginLeft: -t.spacing.sm, marginBottom: t.spacing.sm },
+  section: { marginTop: t.spacing.xxl },
+  label: { marginTop: t.spacing.lg, marginBottom: t.spacing.sm },
+  hint: { marginTop: t.spacing.xs },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  card: {
+    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1,
+    borderColor: t.colors.border, padding: t.spacing.lg,
+  },
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, padding: t.spacing.lg, marginTop: t.spacing.md,
+    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.border,
+  },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingVertical: 6 },
+  inlineLink: { paddingVertical: 8 },
+}));
+

@@ -7,11 +7,11 @@ name: Android preview APK (arm64)
 #
 # Start it from GitHub (web or mobile): Actions -> "Android preview APK (arm64)"
 # -> Run workflow. (The manual button appears once this file is on the default
-# branch.) It also runs on every push to the branch below.
+# branch.) It also runs on every push to main that touches the paths below.
 on:
   workflow_dispatch:
   push:
-    branches: [fix/android-startup-render-api]
+    branches: [main]
     paths:
       - frontend/**
       - .github/workflows/android-apk.yml
@@ -49,13 +49,12 @@ jobs:
         run: npm ci
 
       - name: Build identifier
-        # Inlined into the JS bundle (EXPO_PUBLIC_*), shown on the diagnostic banner and
-        # checked in the APK, which proves the APK holds this commit's bundle.
-        # EXPO_PUBLIC_STARTUP_DIAGNOSTICS=1 is TEMPORARY: remove it once the
-        # second-launch issue is confirmed fixed on a device.
+        # Inlined into the JS bundle (EXPO_PUBLIC_*) and checked in the APK, which proves the
+        # APK holds this commit's bundle. The temporary startup diagnostic banner is OFF in
+        # release builds; to get a diagnostic build, run this workflow with an extra step that
+        # sets EXPO_PUBLIC_STARTUP_DIAGNOSTICS=1. The stall panel (with Retry) is always built in.
         run: |
-          echo "EXPO_PUBLIC_BUILD_ID=${GITHUB_SHA::7}-diagnostic" >> "$GITHUB_ENV"
-          echo "EXPO_PUBLIC_STARTUP_DIAGNOSTICS=1" >> "$GITHUB_ENV"
+          echo "EXPO_PUBLIC_BUILD_ID=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
 
       - name: Startup source audit (what can draw a spinner)
         # Evidence for the startup investigation; never fails the build.

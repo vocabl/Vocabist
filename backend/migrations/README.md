@@ -21,6 +21,8 @@ application, designed to faithfully represent the existing MongoDB data model.
 | `005_create_ai_and_tts_tables.sql` | ai_coach_content, ai_coach_usage, tts_cache | db.ai_coach_content (4), db.ai_coach_usage (4), db.tts_cache (1) |
 | `006_create_analytics_table.sql` | analytics_events | db.analytics_events (63) |
 | `007_create_indexes_and_constraints.sql` | All indexes + updated_at trigger | — |
+| `010_password_reset_tokens.sql` | password_reset_tokens (additive) | — |
+| `011_profile_preferences.sql` | profiles.preferences JSONB (additive, default `{}`) | — |
 
 ---
 

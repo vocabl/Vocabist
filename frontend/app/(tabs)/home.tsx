@@ -1,5 +1,5 @@
-import React, { useCallback, useRef, useState } from 'react';
-import { View, ScrollView } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, ScrollView, Pressable } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/src/theme';
@@ -20,6 +20,10 @@ import { api, ApiError } from '@/src/api/client';
 import { tabHref } from '@/src/navigation';
 import { loadResume, resumeHref, type ResumeState } from '@/src/utils/resume';
 import { sourceMeta } from '@/src/utils/practiceSession';
+import { usePreferences } from '@/src/i18n/PreferencesProvider';
+import { SETUP_DISMISSED_KEY } from '@/src/i18n/preferences';
+import { storage } from '@/src/utils/storage';
+import { clockQuery, nextLine, planPath, planQueryKey, primaryPlanAction, streakLine, type DailyPlan } from '@/src/utils/dailyPlan';
 
 type Mission = {
   total_words: number; review_count: number; new_count: number; estimated_minutes: number;
@@ -49,13 +53,7 @@ function greeting(d = new Date()) {
   return 'Good evening';
 }
 
-function todayLabel() {
-  try {
-    return new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-  } catch {
-    return '';
-  }
-}
+
 
 function timeAgo(ms: number) {
   const mins = Math.round((Date.now() - ms) / 60000);
@@ -73,13 +71,22 @@ export default function Home() {
   const router = useRouter();
   const { user } = useAuth();
   const go = (href: string) => router.push(href as Href);
+  const { fmt, t, needsRegionalSetup } = usePreferences();
+  const todayLabel = () => fmt.longDate(new Date());
+  // Existing users: a light, dismissible check of country / English / time zone.
+  const [setupDismissed, setSetupDismissed] = useState(true);
+  useEffect(() => {
+    storage.getItem(SETUP_DISMISSED_KEY).then((v) => setSetupDismissed(v === '1')).catch(() => setSetupDismissed(false));
+  }, []);
 
   const tzOffset = new Date().getTimezoneOffset();
   const summaryQ = useQuery({
     queryKey: ['home-summary', tzOffset],
-    queryFn: () => api<Summary>(`/home/summary?tz_offset=${tzOffset}`),
+    queryFn: () => api<Summary>(`/home/summary?${clockQuery()}`),
   });
-  const missionQ = useQuery({ queryKey: ['mission'], queryFn: () => api<Mission>('/mission') });
+  const missionQ = useQuery({ queryKey: ['mission'], queryFn: () => api<Mission>(`/mission?${clockQuery()}`) });
+  // Today's plan (stable for the day). If it can't load, the card falls back to summary + mission.
+  const planQ = useQuery({ queryKey: planQueryKey(), queryFn: () => api<DailyPlan>(planPath()) });
   const topicsQ = useQuery({
     queryKey: ['topics'],
     queryFn: () => api<{ topics: Collection[] }>('/topics'),
@@ -100,18 +107,20 @@ export default function Home() {
       // Returning from a session: show the latest numbers.
       summaryQ.refetch();
       missionQ.refetch();
+      planQ.refetch();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user?.user_id]),
   );
 
-  const refreshing = summaryQ.isRefetching || missionQ.isRefetching;
+  const refreshing = summaryQ.isRefetching || missionQ.isRefetching || planQ.isRefetching;
   const onRefresh = () => {
-    summaryQ.refetch(); missionQ.refetch(); topicsQ.refetch(); examsQ.refetch();
+    summaryQ.refetch(); missionQ.refetch(); planQ.refetch(); topicsQ.refetch(); examsQ.refetch();
     loadResume(user?.user_id).then(setResume);
   };
 
   const s = summaryQ.data;
   const m = missionQ.data;
+  const plan = planQ.data;
   const firstName = (user?.name || '').trim().split(/\s+/)[0];
   const topics = (topicsQ.data?.topics ?? []).filter((t) => t.word_count > 0).sort((a, b) => b.word_count - a.word_count);
   const activeExam = examsQ.data?.exams?.find((e) => e.active);
@@ -135,8 +144,8 @@ export default function Home() {
   );
 
   // Nothing reachable at all: one clear offline state instead of a wall of errors.
-  const allFailed = summaryQ.isError && missionQ.isError && topicsQ.isError;
-  if (allFailed && !s && !m) {
+  const allFailed = summaryQ.isError && missionQ.isError && planQ.isError && topicsQ.isError;
+  if (allFailed && !s && !m && !plan) {
     const offline = isNetwork(summaryQ.error) || isNetwork(missionQ.error);
     return (
       <Screen refreshing={refreshing} onRefresh={onRefresh} testID="home-screen">
@@ -187,7 +196,31 @@ export default function Home() {
       {header}
 
       {/* B. Daily learning */}
-      {summaryQ.isLoading || (missionQ.isLoading && !s) ? (
+      {planQ.isLoading || summaryQ.isLoading ? (
+        <Skeleton height={300} rounded={20} />
+      ) : plan && s ? (
+        (() => {
+          const action = primaryPlanAction(plan);
+          return (
+            <DailyGoalCard
+              testID="today-mission-card"
+              done={plan.done_items}
+              target={plan.total_items}
+              unit="steps"
+              completeTitle="Today's plan is done"
+              newToday={s.today.new_words}
+              reviewsToday={s.today.reviews}
+              remaining={null}
+              nextText={plan.completed ? 'Come back tomorrow for your next plan.' : plan.total_items ? nextLine(plan) : "Nothing planned today."}
+              streakText={streakLine(plan)}
+              primaryAction={action.href
+                ? { label: action.label, onPress: () => go(action.href!), testID: 'start-plan-button' }
+                : { label: 'Practise more words', onPress: () => router.push(tabHref('practice')), testID: 'practise-more-button' }}
+              secondaryAction={{ label: "See today's plan", onPress: () => go('/plan'), testID: 'see-plan-button' }}
+            />
+          );
+        })()
+      ) : summaryQ.isLoading || (missionQ.isLoading && !s) ? (
         <Skeleton height={300} rounded={20} />
       ) : s ? (
         <DailyGoalCard
@@ -220,6 +253,22 @@ export default function Home() {
           ) : null}
         </View>
       )}
+
+      {needsRegionalSetup && !setupDismissed ? (
+        <View style={styles.section} testID="regional-setup-card">
+          <ListRow
+            icon="earth"
+            eyebrow={t('setup.title')}
+            title={t('setup.body')}
+            onPress={() => go('/preferences?setup=1')}
+            accessibilityHint={t('setup.cta')}
+          />
+          <Pressable onPress={() => { setSetupDismissed(true); storage.setItem(SETUP_DISMISSED_KEY, '1').catch(() => {}); }}
+            accessibilityRole="button" testID="regional-setup-dismiss" style={{ alignSelf: 'flex-end', paddingVertical: 8 }}>
+            <AppText variant="caption" color={colors.muted}>{t('setup.dismiss')}</AppText>
+          </Pressable>
+        </View>
+      ) : null}
 
       {/* C. Continue learning */}
       {resume ? (

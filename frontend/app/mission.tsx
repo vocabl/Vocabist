@@ -1,4 +1,5 @@
 import React from 'react';
+import { clockQuery } from '@/src/utils/dailyPlan';
 import { View, ScrollView, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -38,7 +39,7 @@ export default function MissionOverview() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
-  const mQ = useQuery({ queryKey: ['mission'], queryFn: () => api<Mission>('/mission') });
+  const mQ = useQuery({ queryKey: ['mission'], queryFn: () => api<Mission>(`/mission?${clockQuery()}`) });
   const sQ = useQuery({ queryKey: ['slipping'], queryFn: () => api<Slipping>('/review/slipping') });
 
   const m = mQ.data;

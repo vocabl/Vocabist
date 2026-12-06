@@ -32,6 +32,8 @@ export type StartResponse = {
   scored_count?: number;
   source: string;
   session_id: string;
+  /** Unseen words were left out: today's new-word limit is used. */
+  new_limit_reached?: boolean;
 };
 
 export type AnswerResult = {
@@ -110,7 +112,24 @@ const SOURCES: Record<string, SourceMeta> = {
   list: { title: 'Practice set', objective: 'Practise a small set of related words.', emptyTitle: 'Nothing to practise', emptyText: 'These words could not be loaded.' },
 };
 
+const PLAN_STEPS: Record<string, SourceMeta> = {
+  review: { title: 'Review due words', objective: "Today's plan: recall the words that are due.",
+    emptyTitle: 'Reviews done for today', emptyText: 'This part of your plan is finished.' },
+  weak: { title: 'Strengthen weak words', objective: "Today's plan: words you missed recently.",
+    emptyTitle: 'Weak words done', emptyText: 'This part of your plan is finished.' },
+  new: { title: 'Learn new words', objective: "Today's plan: meet each word, then check it makes sense.",
+    emptyTitle: 'New words done for today', emptyText: 'This part of your plan is finished.' },
+  context: { title: 'Use words in context', objective: "Today's plan: choose the word that fits the sentence.",
+    emptyTitle: 'Context practice done', emptyText: 'This part of your plan is finished.' },
+  recall: { title: 'Quick recall check', objective: "Today's plan: recall recent words from memory.",
+    emptyTitle: 'Recall check done', emptyText: 'This part of your plan is finished.' },
+};
+
 export function sourceMeta(source: string, ref?: string): SourceMeta {
+  if (source === 'plan') {
+    return PLAN_STEPS[ref ?? ''] ?? { title: "Today's plan", objective: 'Your personal plan for today.',
+      emptyTitle: 'Nothing left here', emptyText: 'This part of your plan is finished.' };
+  }
   const m = SOURCES[source] ?? SOURCES.list;
   if (source === 'level' && ref) return { ...m, title: `${ref.toUpperCase()} practice` };
   return m;

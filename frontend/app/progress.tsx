@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { usePreferences } from '@/src/i18n/PreferencesProvider';
 import { View, Pressable } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -42,18 +43,19 @@ const LEVEL_NAMES: Record<string, string> = {
   A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Proficient',
 };
 
-function niceDate(iso: string) {
+function niceDate(iso: string, locale?: string) {
   const [y, m, d] = iso.split('-').map(Number);
   const dt = new Date(y, (m || 1) - 1, d || 1);
   const today = new Date();
   const diff = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() - dt.getTime()) / 86400000);
   if (diff === 0) return 'Today';
   if (diff === 1) return 'Yesterday';
-  try { return dt.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }); } catch { return iso; }
+  try { return dt.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' }); } catch { return iso; }
 }
 
 export default function ProgressScreen() {
   const styles = useStyles();
+  const { locale } = usePreferences();
   const { colors } = useTheme();
   const router = useRouter();
   const go = (href: string) => router.push(href as Href);
@@ -280,11 +282,11 @@ export default function ProgressScreen() {
           <View style={styles.list} testID="progress-sessions">
             {o.sessions.map((s, i) => (
               <View key={i} style={[styles.sessionRow, i > 0 && styles.divider]} accessible
-                accessibilityLabel={`${s.label}, ${niceDate(s.date)}, ${s.correct} of ${s.answered} correct`}>
+                accessibilityLabel={`${s.label}, ${niceDate(s.date, locale)}, ${s.correct} of ${s.answered} correct`}>
                 <View style={{ flex: 1 }}>
                   <AppText variant="bodyStrong">{s.label}</AppText>
                   <AppText variant="caption" color={colors.muted}>
-                    {niceDate(s.date)}{s.words != null ? ` · ${s.words} ${s.words === 1 ? 'word' : 'words'}` : ''}{s.minutes ? ` · ${s.minutes} min` : ''}
+                    {niceDate(s.date, locale)}{s.words != null ? ` · ${s.words} ${s.words === 1 ? 'word' : 'words'}` : ''}{s.minutes ? ` · ${s.minutes} min` : ''}
                   </AppText>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>

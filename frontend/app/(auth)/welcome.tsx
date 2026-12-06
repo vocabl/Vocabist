@@ -9,6 +9,7 @@ import { Icon } from '@/src/components/Icon';
 import { GoogleSignInButton } from '@/src/auth/GoogleSignInButton';
 import { apiConfigured, currentServer, serverOverrideEnabled } from '@/src/api/client';
 import { useFocusEffect, type Href } from 'expo-router';
+import { usePreferences } from '@/src/i18n/PreferencesProvider';
 
 const SERVER_ROUTE = '/(auth)/server' as Href;
 
@@ -17,6 +18,7 @@ export default function Welcome() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { t } = usePreferences();
   const [server, setServer] = React.useState(currentServer());
   useFocusEffect(React.useCallback(() => { setServer(currentServer()); }, []));
   const connected = apiConfigured() && !!server;
@@ -30,9 +32,8 @@ export default function Welcome() {
           <Icon name="book-open-page-variant" size={34} color={colors.onBrand} />
         </View>
         <AppText weight="semibold" size={40} style={styles.title}>Vocabist</AppText>
-        <AppText size={17} color={colors.muted} style={styles.tagline}>
-          Learn the words that matter. A calm, personalized path to a powerful vocabulary.
-        </AppText>
+        <AppText weight="semibold" size={22} style={styles.headline} testID="welcome-title">{t('welcome.title')}</AppText>
+        <AppText size={17} color={colors.muted} style={styles.tagline}>{t('welcome.subtitle')}</AppText>
 
         <View style={styles.loopRow}>
           {['Discover', 'Recall', 'Master'].map((s, i) => (
@@ -56,11 +57,11 @@ export default function Welcome() {
             </AppText>
           </Pressable>
         ) : null}
-        <Button testID="get-started-button" label="Get started" disabled={!connected} onPress={() => router.push('/(auth)/register')} />
+        {/* Onboarding works offline; the account is created at the end. */}
+        <Button testID="get-started-button" label={t('welcome.getStarted')} onPress={() => router.push('/(auth)/get-started' as Href)} />
         {connected ? <GoogleSignInButton key={server} /> : null}
         <Pressable testID="go-to-login-button" onPress={() => router.push('/(auth)/login')} style={styles.loginLink}>
-          <AppText size={15} color={colors.muted}>Already have an account? </AppText>
-          <AppText size={15} weight="medium" color={colors.brand}>Log in</AppText>
+          <AppText size={15} weight="medium" color={colors.brand}>{t('welcome.haveAccount')}</AppText>
         </Pressable>
         {canChangeServer ? (
         <Pressable testID="server-settings-link" onPress={() => router.push(SERVER_ROUTE)} style={styles.serverLink}
@@ -84,6 +85,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center', justifyContent: 'center', marginBottom: t.spacing.xl, ...t.shadow.md,
   },
   title: { marginBottom: t.spacing.sm },
+  headline: { marginBottom: t.spacing.sm, lineHeight: 30 },
   tagline: { lineHeight: 25, maxWidth: 340 },
   loopRow: { flexDirection: 'row', gap: t.spacing.xl, marginTop: t.spacing.xxxl },
   loopItem: { alignItems: 'center', gap: t.spacing.sm },

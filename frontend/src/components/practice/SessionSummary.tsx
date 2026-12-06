@@ -16,10 +16,12 @@ type Props = {
   actions: NextAction[];
   onDone: () => void;
   onOpenWord: (id: string) => void;
+  /** Optional block under the numbers (e.g. today's plan progress). */
+  extra?: React.ReactNode;
 };
 
 /** End-of-session summary built from recorded answers only. */
-export function SessionSummary({ title, summary: s, localOnly, actions, onDone, onOpenWord }: Props) {
+export function SessionSummary({ title, summary: s, localOnly, actions, onDone, onOpenWord, extra }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const needs = s.words.filter((w) => w.needs_review);
@@ -53,6 +55,7 @@ export function SessionSummary({ title, summary: s, localOnly, actions, onDone, 
         <WordGroup title="Getting stronger" icon="trending-up" tone={colors.success} words={improved} onOpenWord={onOpenWord} />
       ) : null}
 
+      {extra}
       <View style={{ gap: 10, marginTop: 28 }}>
         {actions.map((a, i) => (
           <Button key={a.testID} label={a.label} onPress={a.onPress} testID={a.testID} variant={i === 0 ? 'primary' : 'secondary'} />

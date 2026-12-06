@@ -90,10 +90,16 @@ s = sys.argv[2]
 sys.exit(0 if s.encode('utf-8') in data or s.encode('utf-16-le') in data else 1)
 PY
 }
-for s in "VOCABIST DIAGNOSTIC" "Vocabist is taking too long to start" "Still connecting" "nav.decision" "react.root.mounted"; do
+for s in "Vocabist is taking too long to start" "Still connecting" "nav.decision" "react.root.mounted"; do
   has_str "$s" || fail "expected startup string missing from bundle: $s"
 done
-say "diagnostics:  banner, stall panel and startup trace strings present"
+say "startup:      stall panel, loading text and startup trace present"
+if [ "${EXPO_PUBLIC_STARTUP_DIAGNOSTICS:-}" = "1" ]; then
+  has_str "VOCABIST DIAGNOSTIC" || fail "diagnostic build without the diagnostic banner"
+  say "diagnostics:  banner ENABLED (diagnostic build)"
+else
+  say "diagnostics:  banner disabled (release build)"
+fi
 # Expo Router routes compiled in (require.context keys).
 for r in "./_layout.tsx" "./index.tsx" "./(tabs)/home.tsx" "./(auth)/welcome.tsx"; do
   grep -aqF "$r" "$BUNDLE" || fail "route $r missing from bundle"

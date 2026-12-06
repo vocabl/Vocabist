@@ -14,10 +14,10 @@ import json
 import secrets
 import hashlib
 from datetime import datetime, timezone, timedelta, date
-from typing import Optional, List, Any
+from typing import Optional, List, Any, Dict
 
 import httpx
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Query, Response, UploadFile, File
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Query, Response, UploadFile, File, Body
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field
 from pydantic import field_validator
@@ -164,6 +164,9 @@ class OnboardingBody(BaseModel):
     exam_slug: Optional[str] = None
     exam_date: Optional[str] = None
     target_score: Optional[float] = None
+    # Choices from the pre-sign-up onboarding (country, languages, English, goals, ...),
+    # validated by preferences.validate_patch. Optional: older apps do not send it.
+    preferences: Optional[Dict[str, Any]] = None
 
 
 class AnswerBody(BaseModel):
@@ -176,6 +179,9 @@ class AnswerBody(BaseModel):
     session_id: Optional[str] = None
     # one id per question attempt; a repeated id is answered from the record, not re-applied
     attempt_id: Optional[str] = None
+    # Student's clock (IANA zone, plus getTimezoneOffset() fallback) for the daily new-word limit.
+    tz: Optional[str] = Field(default=None, max_length=64)
+    tz_offset: Optional[int] = Field(default=None, ge=-840, le=840)
 
 
 class SessionCompleteBody(BaseModel):
@@ -184,6 +190,10 @@ class SessionCompleteBody(BaseModel):
     duration_ms: int = 0
     source: str = "mission"
     session_id: Optional[str] = None
+    # App's Date.getTimezoneOffset(). Sent by current apps: the streak then uses the
+    # student's local day and counts only days with enough real practice.
+    tz_offset: Optional[int] = Field(default=None, ge=-840, le=840)
+    tz: Optional[str] = Field(default=None, max_length=64)
 
 
 class AnalyticsBody(BaseModel):
@@ -366,8 +376,19 @@ async def get_profile(user: dict = Depends(get_current_user)):
 
 @api.post("/onboarding")
 async def onboarding(body: OnboardingBody, user: dict = Depends(get_current_user)):
-    await get_or_create_profile(user["user_id"])
+    import preferences as prefs_mod
+    prof0 = await get_or_create_profile(user["user_id"])
+    extra: Dict[str, Any] = {}
+    if body.preferences is not None:
+        try:
+            patch = prefs_mod.validate_patch(body.preferences)
+        except prefs_mod.PreferenceError as e:
+            raise HTTPException(status_code=422, detail=e.message if e.field == "preferences" else str(e))
+        patch.setdefault("regional_confirmed", True)
+        patch.setdefault("onboarding_version", 2)
+        extra["preferences"] = {**(prof0.get("preferences") or {}), **patch}
     await repo.update_profile(user["user_id"], {
+        **extra,
         "reason": body.reason,
         "level": body.level,
         "daily_minutes": body.daily_minutes,
@@ -444,7 +465,9 @@ async def word_detail(word_id: str, user: dict = Depends(get_current_user)):
     except Exception:
         fam_found = []
     await repo.log_event(user["user_id"], "word_viewed", {"word_id": word_id})
+    import english_variants
     return {"word": word_public(w), "graph": graph, "exams": exams,
+            "regional": english_variants.regional_info(w.get("headword")),
             "saved": bool(saved), "progress": prog,
             # additive, read-only presentation fields
             "examples": word_examples(w), "family": resolve_family(fam, fam_found)}
@@ -554,7 +577,160 @@ async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
 # ---------------------------------------------------------------------------
 
 
-async def select_mission_words(user: dict) -> dict:
+async def _clock_for(user: dict, tz: Optional[str], tz_offset: Optional[int]):
+    """The learning-day clock for this user and request (preferences.learning_clock):
+    a manual zone from Settings wins; otherwise the device zone sent by the app, then the
+    last known zone, then the offset, then UTC. In device mode a new device zone is
+    remembered (travel), so other devices and server-side jobs use it too."""
+    import daily_plan as dp
+    import preferences as prefs_mod
+    prof = await get_or_create_profile(user["user_id"])
+    stored = prof.get("preferences") or {}
+    p = prefs_mod.merged(stored)
+    source, zone, offset, _ = prefs_mod.learning_clock(p, tz, tz_offset)
+    change = prefs_mod.device_zone_update(p, tz, now_utc())
+    if change:
+        try:
+            await repo.update_profile(user["user_id"], {"preferences": {**stored, **change}})
+        except Exception:
+            logging.getLogger("vocabist").warning("could not store the device time zone")
+    return dp.resolve_tz(zone, offset)[0]
+
+
+async def user_clock(
+    user: dict = Depends(get_current_user),
+    tz: Optional[str] = Query(None, max_length=64, description="IANA time zone, e.g. Europe/London"),
+    tz_offset: Optional[int] = Query(None, ge=-840, le=840, description="Date.getTimezoneOffset()"),
+):
+    return await _clock_for(user, tz, tz_offset)
+
+
+async def body_clock(user: dict, body) -> Any:
+    """Same clock, from a request body's optional `tz` / `tz_offset` fields."""
+    return await _clock_for(user, getattr(body, "tz", None), getattr(body, "tz_offset", None))
+
+
+def _public_preferences(prof: dict) -> dict:
+    import preferences as prefs_mod
+    p = prefs_mod.merged(prof.get("preferences") or {})
+    if not p["learning_goals"]:
+        p["learning_goals"] = prefs_mod.goals_from_reason(prof.get("reason"))   # existing users
+    return p
+
+
+@api.get("/preferences")
+async def get_preferences(user: dict = Depends(get_current_user)):
+    """Regional, display, learning and notification preferences (defaults filled in)."""
+    import preferences as prefs_mod
+    try:
+        prof = await get_or_create_profile(user["user_id"])
+    except Exception:
+        logging.getLogger("vocabist").warning("preferences: profile read failed")
+        raise HTTPException(status_code=503, detail="Your preferences could not be loaded right now. Please try again.")
+    p = _public_preferences(prof)
+    return {"preferences": p, "daily_minutes": int(prof.get("daily_minutes") or 10),
+            "needs_regional_setup": prefs_mod.needs_regional_setup(p)}
+
+
+PREFS_SAVE_FAILED = "Your preferences could not be saved right now. Nothing was changed. Please try again."
+
+
+@api.patch("/preferences")
+async def patch_preferences(body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
+    """Update some preferences. Body: {"preferences": {...}, "daily_minutes": 10}. Only the
+    preference record (and the daily goal) changes: progress, streaks and plans stay."""
+    import preferences as prefs_mod
+    if not isinstance(body, dict) or set(body) - {"preferences", "daily_minutes"}:
+        raise HTTPException(status_code=422, detail="Send {\"preferences\": {...}} and/or {\"daily_minutes\": n}.")
+    try:
+        patch = prefs_mod.validate_patch(body.get("preferences") or {})
+    except prefs_mod.PreferenceError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    update: Dict[str, Any] = {"updated_at": now_utc()}
+    if "daily_minutes" in body:
+        if body["daily_minutes"] not in prefs_mod.DAILY_MINUTES:
+            raise HTTPException(status_code=422, detail="daily_minutes: must be one of 5, 10, 15, 20, 30")
+        update["daily_minutes"] = int(body["daily_minutes"])
+    try:
+        prof = await get_or_create_profile(user["user_id"])
+    except Exception:
+        raise HTTPException(status_code=503, detail=PREFS_SAVE_FAILED)
+    stored = prof.get("preferences") or {}
+    if patch:
+        new = {**stored, **patch}
+        if "notifications" in patch:
+            new["notifications"] = {**(stored.get("notifications") or {}), **patch["notifications"]}
+        if patch.get("timezone_mode") == "manual" and not prefs_mod.valid_timezone(new.get("timezone")):
+            raise HTTPException(status_code=422, detail="timezone: choose a time zone for manual mode")
+        if "timezone" in patch or "timezone_mode" in patch:
+            new["timezone_updated_at"] = now_utc().isoformat()
+        update["preferences"] = new
+    try:
+        await repo.update_profile(user["user_id"], update)
+    except Exception:
+        logging.getLogger("vocabist").warning("preferences: profile update failed")
+        raise HTTPException(status_code=503, detail=PREFS_SAVE_FAILED)
+    await repo.log_event(user["user_id"], "preferences_updated", {"fields": sorted(patch) + (["daily_minutes"] if "daily_minutes" in body else [])})
+    prof = await repo.get_profile(user["user_id"]) or {**prof, **update}
+    p = _public_preferences(prof)
+    return {"preferences": p, "daily_minutes": int(prof.get("daily_minutes") or 10),
+            "needs_regional_setup": prefs_mod.needs_regional_setup(p)}
+
+
+def client_clock(
+    tz: Optional[str] = Query(None, max_length=64, description="IANA time zone, e.g. Asia/Kolkata"),
+    tz_offset: Optional[int] = Query(None, ge=-840, le=840, description="Date.getTimezoneOffset()"),
+):
+    """The student's clock for local days (see daily_plan.resolve_tz). UTC only if the app sent nothing."""
+    import daily_plan as dp
+    return dp.resolve_tz(tz, tz_offset)[0]
+
+
+def new_word_limit(user: dict) -> Optional[int]:
+    """Daily new-word allowance for the user's plan; None = unlimited."""
+    ent = entitlements_for(user.get("tier"))
+    return None if ent.get("unlimited") else int(ent["daily_new_words"])
+
+
+EVENT_WINDOW = timedelta(days=8)   # recent events read for learning-day decisions
+
+
+async def learning_day(uid: str, clock, now: datetime, answers: Optional[List[dict]] = None,
+                       plans: Optional[List[dict]] = None):
+    """Today's learning day for this user (daily_plan.effective_learning_day): the clock's
+    date, never earlier than a learning day already recorded. Returns (day, answers, plans)
+    so callers can reuse the events (read since now - EVENT_WINDOW)."""
+    import daily_plan as dp
+    since = now - EVENT_WINDOW
+    if answers is None:
+        answers = await repo.get_answer_events_since(uid, since)
+    if plans is None:
+        plans = await repo.get_events_since(uid, "daily_plan_created", since)
+    day = dp.effective_learning_day(dp.local_day(now, clock), dp.recorded_learning_days(answers, plans))
+    return day, answers, plans
+
+
+async def new_words_left(user: dict, progresses: List[dict], clock, now: Optional[datetime] = None,
+                         day=None, answers: Optional[List[dict]] = None) -> Optional[int]:
+    """New words the user may still start on today's learning day. None = unlimited.
+    Counted by the learning day stamped on each word's first answer (daily_plan.new_words_started)."""
+    import daily_plan as dp
+    limit = new_word_limit(user)
+    if limit is None:
+        return None
+    now = now or now_utc()
+    if day is None or answers is None:
+        day, answers, _ = await learning_day(user["user_id"], clock, now, answers=answers)
+    return max(0, limit - dp.new_words_started(day, answers, progresses, clock))
+
+
+def cap_new_words(word_ids: List[str], seen_ids: set, left: Optional[int]) -> tuple:
+    """See daily_plan.cap_new_words."""
+    import daily_plan as dp
+    return dp.cap_new_words(word_ids, seen_ids, left)
+
+
+async def select_mission_words(user: dict, clock=0) -> dict:
     prof = await get_or_create_profile(user["user_id"])
     target = max(5, round(prof.get("daily_minutes", 10) * 1.2))
     now = now_utc()
@@ -578,8 +754,11 @@ async def select_mission_words(user: dict) -> dict:
     candidates.sort(key=lambda w: (-(w.get("academic_importance") or 0), -(w.get("frequency") or 0)))
     remaining = max(0, target - len(due_ids))
     new_ids = [w["id"] for w in candidates][:max(remaining, min(5, len(candidates)))]
-    ent = entitlements_for(user.get("tier"))
-    new_ids = new_ids[:ent["daily_new_words"]]
+    # Today's remaining allowance (local day), not the raw daily cap: learning new
+    # words elsewhere today uses the same allowance.
+    left = await new_words_left(user, progresses, clock, now)
+    if left is not None:
+        new_ids = new_ids[:left]
 
     return {"target": target, "due_ids": due_ids, "new_ids": new_ids,
             "review_count": len(due_ids), "new_count": len(new_ids),
@@ -587,8 +766,8 @@ async def select_mission_words(user: dict) -> dict:
 
 
 @api.get("/mission")
-async def mission(user: dict = Depends(get_current_user)):
-    sel = await select_mission_words(user)
+async def mission(user: dict = Depends(get_current_user), clock=Depends(user_clock)):
+    sel = await select_mission_words(user, clock)
     prof = await get_or_create_profile(user["user_id"])
     total = sel["review_count"] + sel["new_count"]
     # continue card = most recent LEARNING/RECALLING word
@@ -622,35 +801,178 @@ async def mission(user: dict = Depends(get_current_user)):
 PRACTICE_SET_SIZE = 15
 
 
-async def due_review_ids(user: dict, limit: int = PRACTICE_SET_SIZE) -> List[str]:
-    """Due (not mastered) words ranked by the existing priority engine, overdue first."""
-    prof = await get_or_create_profile(user["user_id"])
-    now = now_utc()
-    progresses = await repo.get_all_progress(user["user_id"])
+async def rank_due(progresses: List[dict], prof: dict, now: datetime) -> List[dict]:
+    """Due (not mastered) rows ranked by the existing priority engine, overdue first."""
     due = [p for p in progresses if ensure_aware(p.get("next_review_at"))
            and ensure_aware(p["next_review_at"]) <= now and p.get("status") != "MASTERED"]
     meta = {w["id"]: w for w in await repo.find_words_by_ids([p["word_id"] for p in due])} if due else {}
     for p in due:
         p["_priority"] = select_learning_priority(p, meta.get(p["word_id"], {}), now, prof.get("exam_slug"))["priority"]
     due.sort(key=lambda p: (-p["_priority"], ensure_aware(p["next_review_at"])))
+    return due
+
+
+def rank_weak(progresses: List[dict]) -> List[dict]:
+    """Practised, not-yet-mastered rows with the most recent misses / lowest mastery first."""
+    rows = [p for p in progresses
+            if p.get("status") in ("SEEN", "LEARNING", "RECALLING") and int(p.get("times_seen", 0) or 0) > 0]
+
+    def rank(p):
+        recent = list(p.get("recent_results") or [])[-3:]
+        return (-recent.count(0), float(p.get("mastery_score", 0) or 0))
+    rows.sort(key=rank)
+    return rows
+
+
+async def due_review_ids(user: dict, limit: int = PRACTICE_SET_SIZE) -> List[str]:
+    """Due (not mastered) words ranked by the existing priority engine, overdue first."""
+    prof = await get_or_create_profile(user["user_id"])
+    due = await rank_due(await repo.get_all_progress(user["user_id"]), prof, now_utc())
     return [p["word_id"] for p in due][:limit]
 
 
 async def weak_word_ids(user_id: str, limit: int = PRACTICE_SET_SIZE) -> List[str]:
     """Practised, not-yet-mastered words with the lowest mastery / recent misses."""
-    progresses = [p for p in await repo.get_all_progress(user_id)
-                  if p.get("status") in ("SEEN", "LEARNING", "RECALLING") and int(p.get("times_seen", 0) or 0) > 0]
-
-    def rank(p):
-        recent = list(p.get("recent_results") or [])[-3:]
-        return (-recent.count(0), float(p.get("mastery_score", 0) or 0))
-    progresses.sort(key=rank)
-    return [p["word_id"] for p in progresses][:limit]
+    return [p["word_id"] for p in rank_weak(await repo.get_all_progress(user_id))][:limit]
 
 
-SESSION_SOURCES = {"mission", "new", "review", "slipping", "weak", "saved", "topic", "level",
+# ---------------------------------------------------------------------------
+# daily learning plan (daily_plan.py holds the rules; this is the I/O)
+# ---------------------------------------------------------------------------
+
+
+_PLAN_LOCKS: dict = {}   # (user_id, local date) -> lock: one stored plan per day
+
+
+async def _create_plan(user: dict, prof: dict, progresses: List[dict], day, now: datetime, tz,
+                       started_today: Optional[int] = None) -> dict:
+    """Compose today's plan from current data and store it (daily_plan_created event)."""
+    import daily_plan as dp
+    seen_ids = {p["word_id"] for p in progresses}
+    candidates = await repo.find_words_for_mission(seen_ids, prof.get("exam_slug"))
+    candidates.sort(key=lambda w: (-(w.get("academic_importance") or 0), -(w.get("frequency") or 0), w.get("id") or ""))
+    limit = new_word_limit(user)
+    plan = dp.compose_plan(
+        day=day, now=now, tz=tz, daily_minutes=prof.get("daily_minutes"),
+        due_ranked=await rank_due(progresses, prof, now), weak_ranked=rank_weak(progresses),
+        progresses=progresses, new_candidates=candidates,
+        daily_new_allowance=limit if limit is not None else 10**6,
+        new_started=started_today,
+    )
+    await repo.log_event(user["user_id"], "daily_plan_created", {"plan_date": day.isoformat(), "plan": plan})
+    return plan
+
+
+async def today_plan_state(user: dict, clock, create: bool = True) -> dict:
+    """Today's frozen plan with progress. Creates (and stores) the plan on first use.
+
+    The plan is stored as a `daily_plan_created` analytics event (no new table). If
+    storing fails, the plan is rebuilt on the next call; the per-day new-word
+    allowance is still enforced from progress rows, so it cannot refill."""
+    import daily_plan as dp
+
+    uid = user["user_id"]
+    tz = clock
+    now = now_utc()
+    since = now - EVENT_WINDOW
+    prof = await get_or_create_profile(uid)
+    progresses = await repo.get_all_progress(uid)
+    day, answers_week, plan_events = await learning_day(uid, tz, now)
+    plan = dp.pick_stored_plan(plan_events, day)
+    if plan is None and create:
+        lock = _PLAN_LOCKS.setdefault((uid, day.isoformat()), _asyncio.Lock())
+        if len(_PLAN_LOCKS) > 5000:
+            for k, lk in list(_PLAN_LOCKS.items()):
+                if not lk.locked() and k != (uid, day.isoformat()):
+                    _PLAN_LOCKS.pop(k, None)
+        async with lock:
+            # Another request may have stored today's plan while this one waited.
+            plan_events = await repo.get_events_since(uid, "daily_plan_created", since)
+            plan = dp.pick_stored_plan(plan_events, day)
+            if plan is None:
+                started_today = dp.new_words_started(day, answers_week, progresses, tz)
+                plan = await _create_plan(user, prof, progresses, day, now, tz, started_today)
+                plan_events = await repo.get_events_since(uid, "daily_plan_created", since)
+                plan = dp.pick_stored_plan(plan_events, day) or plan
+    if plan is None:
+        return {"day": day, "tz": tz, "plan": None, "progress": None, "prof": prof,
+                "progresses": progresses, "plan_events": plan_events, "answers_week": answers_week,
+                "new_words_left": await new_words_left(user, progresses, tz, now, day, answers_week)}
+
+    plan = dp.drop_unavailable_words(plan, {w["id"] for w in await all_words_cache()})
+    # plan_sessions() keeps only sessions started for this plan date.
+    started = await repo.get_events_since(uid, "learning_session_started", since)
+    left = await new_words_left(user, progresses, tz, now, day, answers_week)
+    progress = dp.plan_progress(plan, answers_week, dp.plan_sessions(started, day), tz,
+                                seen_ids={p["word_id"] for p in progresses}, new_allowance_left=left)
+    return {"day": day, "tz": tz, "plan": plan, "progress": progress, "prof": prof,
+            "progresses": progresses, "plan_events": plan_events, "answers_week": answers_week,
+            "new_words_left": left}
+
+
+def _plan_totals(plan_events: List[dict]) -> Dict[str, int]:
+    import daily_plan as dp
+    totals: Dict[str, int] = {}
+    for d in {(e.get("props") or {}).get("plan_date") for e in plan_events} - {None}:
+        try:
+            p = dp.pick_stored_plan(plan_events, date.fromisoformat(d))
+        except ValueError:
+            continue
+        if p:
+            totals[d] = sum(len(a.get("word_ids", [])) for a in p.get("activities", []))
+    return totals
+
+
+@api.get("/plan/today")
+async def plan_today(
+    user: dict = Depends(get_current_user),
+    clock=Depends(user_clock),
+):
+    """Today's personal plan: activities, progress, streak and weekly consistency.
+    Send `tz` (IANA zone) and `tz_offset` (Date.getTimezoneOffset()); see client_clock."""
+    import daily_plan as dp
+
+    st = await today_plan_state(user, clock)
+    day, prof, progresses, plan, prog = st["day"], st["prof"], st["progresses"], st["plan"], st["progress"]
+    now = now_utc()
+    learned = sum(1 for p in progresses if p.get("status") in ("LEARNING", "RECALLING", "MASTERED"))
+    mastered = sum(1 for p in progresses if p.get("status") == "MASTERED")
+    due_total = sum(1 for p in progresses if ensure_aware(p.get("next_review_at"))
+                    and ensure_aware(p["next_review_at"]) <= now and p.get("status") != "MASTERED")
+    streak = dp.current_streak(prof.get("streak"), prof.get("last_active_date"), day)
+    longest = int(prof.get("longest_streak") or 0)
+    achievements = compute_achievements(learned, mastered, longest)
+    next_milestone = next((a for a in achievements if not a["unlocked"]), None)
+    week = dp.week_consistency(st["answers_week"], _plan_totals(st["plan_events"]), day, st["tz"])
+    return {
+        "date": day.isoformat(),
+        "timezone": dp.tz_label(st["tz"]),
+        "is_new_student": len(progresses) == 0,
+        "target": plan["target"] if plan else dp.daily_target(prof.get("daily_minutes")),
+        "estimated_minutes": plan["estimated_minutes"] if plan else 0,
+        "review_backlog": plan["review_backlog"] if plan else 0,
+        "activities": prog["activities"] if prog else [],
+        "done_items": prog["done_items"] if prog else 0,
+        "total_items": prog["total_items"] if prog else 0,
+        "completed": bool(prog and prog["completed"]),
+        "deferred_items": prog["deferred_items"] if prog else 0,
+        "new_words_left": st["new_words_left"],
+        "next_activity": prog["next_activity"] if prog else None,
+        "minutes_left": prog["minutes_left"] if prog else 0,
+        "accuracy": prog["accuracy"] if prog else None,
+        "reviews_due": due_total,
+        "streak": {"current": streak, "longest": max(longest, streak),
+                   "today_counted": dp._as_date(prof.get("last_active_date")) == day,
+                   "min_words": dp.STREAK_MIN_WORDS},
+        "week": week,
+        "mastery": {"learned": learned, "mastered": mastered},
+        "next_milestone": next_milestone,
+    }
+
+
+SESSION_SOURCES = {"mission", "new", "review", "slipping", "weak", "saved", "topic", "level", "plan",
                    "exam", "word", "list"}
-TEACH_SOURCES = {"mission", "new", "exam", "topic", "level"}
+TEACH_SOURCES = {"mission", "new", "exam", "topic", "level", "plan"}
 STRENGTHEN_SOURCES = {"saved", "topic", "level", "weak", "word", "list", "exam"}
 
 
@@ -661,16 +983,27 @@ async def practice_start(
     mode: Optional[str] = None,
     audio: bool = Query(True),
     user: dict = Depends(get_current_user),
+    clock=Depends(user_clock),
 ):
     """Build a practice set. Starting (or abandoning) a session never changes
     progress; only answers submitted to /practice/answer do."""
     from practice_session import new_session_id
     pool = await all_words_cache()
     pool_by_id = {w["id"]: w for w in pool}
+    plan_date = None
 
-    if source == "new":
-        sel = await select_mission_words(user)
-        word_ids = sel["new_ids"]          # already capped by the daily entitlement
+    if source == "plan":
+        # One activity of today's plan: only its items not yet done, in its own mode.
+        st = await today_plan_state(user, clock)
+        act = next((a for a in (st["progress"] or {}).get("activities", []) if a["id"] == ref), None)
+        if ref and act is None and st["progress"]:
+            raise HTTPException(status_code=404, detail="That activity is not in today's plan.")
+        word_ids = (act["remaining_word_ids"] if act else [])[:PRACTICE_SET_SIZE]
+        mode = (act or {}).get("mode") or mode
+        plan_date = st["day"].isoformat()
+    elif source == "new":
+        sel = await select_mission_words(user, clock)
+        word_ids = sel["new_ids"]          # already capped by today's remaining allowance
     elif source == "review":
         word_ids = await due_review_ids(user)
     elif source == "weak":
@@ -683,10 +1016,9 @@ async def practice_start(
                            key=lambda w: float(prog_all[w["id"]].get("mastery_score", 0) or 0))
         fresh = sorted([w for w in at_level if w["id"] not in prog_all],
                        key=lambda w: (-(w.get("academic_importance") or 0), -(w.get("frequency") or 0), w["headword"]))
-        new_cap = entitlements_for(user.get("tier"))["daily_new_words"]
-        word_ids = ([w["id"] for w in practised] + [w["id"] for w in fresh[:new_cap]])[:PRACTICE_SET_SIZE]
+        word_ids = ([w["id"] for w in practised] + [w["id"] for w in fresh])[:PRACTICE_SET_SIZE]
     elif source == "mission":
-        sel = await select_mission_words(user)
+        sel = await select_mission_words(user, clock)
         word_ids = sel["due_ids"] + sel["new_ids"]
     elif source == "exam" and ref:
         if ref in entitlements_for(user.get("tier"))["locked_exams"]:
@@ -709,12 +1041,19 @@ async def practice_start(
         saved_list = await repo.get_saved_words_sorted(user["user_id"])
         word_ids = saved_list[:15]
     else:
-        sel = await select_mission_words(user)
+        sel = await select_mission_words(user, clock)
         word_ids = sel["due_ids"] + sel["new_ids"]
+
+    # Daily new-word limit for every source (topic, exam, list, word, saved, ...): unseen
+    # words beyond today's remaining allowance are left out of the session.
+    all_progress = await repo.get_all_progress(user["user_id"])
+    word_ids, held_back = cap_new_words(
+        word_ids, {p["word_id"] for p in all_progress}, await new_words_left(user, all_progress, clock))
 
     session_id = new_session_id()
     if not word_ids:
-        return {"questions": [], "count": 0, "source": source, "session_id": session_id}
+        return {"questions": [], "count": 0, "source": source, "session_id": session_id,
+                "new_limit_reached": held_back > 0}
 
     progresses = {p["word_id"]: p for p in await repo.find_progress_by_words(
         user["user_id"], word_ids
@@ -761,10 +1100,13 @@ async def practice_start(
 
     for i, q in enumerate(questions):
         q["attempt_key"] = f"{session_id}:{i}"
-    await repo.log_event(user["user_id"], "learning_session_started",
-                         {"source": source, "count": len(questions), "session_id": session_id})
+    started = {"source": source, "count": len(questions), "session_id": session_id}
+    if plan_date:
+        started.update({"ref": ref, "plan_date": plan_date})
+    await repo.log_event(user["user_id"], "learning_session_started", started)
     return {"questions": questions, "count": len(questions), "source": source, "session_id": session_id,
-            "scored_count": sum(1 for q in questions if q["mode"] != "sentence_usage")}
+            "scored_count": sum(1 for q in questions if q["mode"] != "sentence_usage"),
+            "new_limit_reached": held_back > 0}
 
 
 _RECENT_ATTEMPTS: dict = {}     # (user_id, attempt_id) -> response; first line of duplicate defence
@@ -772,9 +1114,9 @@ _RECENT_ATTEMPTS_MAX = 5000
 
 
 @api.get("/practice/overview")
-async def practice_overview(user: dict = Depends(get_current_user)):
+async def practice_overview(user: dict = Depends(get_current_user), clock=Depends(user_clock)):
     """Counts for the Practice tab (read-only, real data only)."""
-    sel = await select_mission_words(user)
+    sel = await select_mission_words(user, clock)
     progresses = await repo.get_all_progress(user["user_id"])
     now = now_utc()
     due = [p for p in progresses if ensure_aware(p.get("next_review_at"))
@@ -843,6 +1185,8 @@ async def practice_answer(body: AnswerBody, user: dict = Depends(get_current_use
         raise HTTPException(status_code=409, detail="This question can no longer be checked. It was skipped.")
     correct = score_answer(q, body.answer, body.response_time_ms)["correct"]
     correct_answer = q["answer"]
+    clock = await body_clock(user, body)
+    day, _, _ = await learning_day(uid, clock, now)
 
     if aid:
         # Two identical requests in flight: the second waits and gets the recorded result.
@@ -851,15 +1195,50 @@ async def practice_answer(body: AnswerBody, user: dict = Depends(get_current_use
             cached = _RECENT_ATTEMPTS.get((uid, aid))
             if cached:
                 return {**cached, "duplicate": True}
-            return await _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now)
-    return await _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now)
+            return await _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now,
+                                        limit=new_word_limit(user), clock=clock, day=day)
+    return await _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now,
+                                limit=new_word_limit(user), clock=clock, day=day)
 
 
 _ATTEMPT_LOCKS: dict = {}
+_NEW_WORD_LOCKS: dict = {}    # user_id -> lock: daily new-word limit check + first write
+NEW_WORD_LIMIT_MESSAGE = "You've reached today's new-word limit. This word will be waiting for you tomorrow."
 
 
-async def _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now) -> dict:
+def _new_word_lock(uid: str):
+    if len(_NEW_WORD_LOCKS) > 5000:
+        for k, lk in list(_NEW_WORD_LOCKS.items()):
+            if not lk.locked():
+                _NEW_WORD_LOCKS.pop(k, None)
+    return _NEW_WORD_LOCKS.setdefault(uid, _asyncio.Lock())
+
+
+async def _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now,
+                         limit: Optional[int] = None, clock=0, day=None) -> dict:
+    """First answer on an unseen word makes it a new word for today. With a daily limit,
+    that check and the write happen under a per-user lock, so concurrent answers cannot
+    start more new words than allowed (single API process; see daily_plan.py)."""
+    import daily_plan as dp
+    if day is None:
+        day = dp.local_day(now, clock)
     prev = await repo.get_word_progress(uid, body.word_id)
+    if prev is None and limit is not None:
+        async with _new_word_lock(uid):
+            prev = await repo.get_word_progress(uid, body.word_id)
+            if prev is None:
+                # Same rule as every other endpoint: words started on this learning day,
+                # by the day stamped on their first answer (daily_plan.new_words_started).
+                used = dp.new_words_started(day, await repo.get_answer_events_since(uid, now - EVENT_WINDOW),
+                                            await repo.get_all_progress(uid), clock)
+                if used >= limit:
+                    raise HTTPException(status_code=409, detail=NEW_WORD_LIMIT_MESSAGE)
+            return await _apply_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now, prev, clock, day)
+    return await _apply_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now, prev, clock, day)
+
+
+async def _apply_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now, prev, clock=0, day=None) -> dict:
+    import daily_plan as dp
     updated = adaptive_update_progress(prev, correct, body.response_time_ms, word_meta, now)
     updated_full = {"user_id": uid, "word_id": body.word_id, **updated}
     if not prev:
@@ -878,6 +1257,13 @@ async def _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid
         "mastery_before": round(float((prev or {}).get("mastery_score", 0) or 0), 1),
         "mastery_after": round(float(updated["mastery_score"]), 1),
         "status_before": (prev or {}).get("status", "NEW"), "status_after": updated["status"],
+        # Recorded for future analysis (e.g. implausibly fast answers); not used for decisions yet.
+        "response_time_ms": max(0, min(int(body.response_time_ms or 0), 600_000)),
+        # The learning day of this answer (kept if they later travel); see daily_plan.event_local_day.
+        "local_date": (day or dp.local_day(now, clock)).isoformat(),
+        "tz": dp.tz_label(clock),
+        # First answer on this word = a new word started on that learning day (allowance).
+        "new_word": prev is None,
     })
 
     result = {"correct": correct, "correct_answer": correct_answer,
@@ -964,17 +1350,34 @@ async def _complete_session(body: SessionCompleteBody, user: dict, uid: str, sid
 
 
 async def _complete_session_legacy(body: SessionCompleteBody, user: dict) -> dict:
+    import daily_plan as dp
     prof = await get_or_create_profile(user["user_id"])
-    today = date.today().isoformat()
-    last = prof.get("last_active_date")
-    # last_active_date might come back as a date object or string
-    if hasattr(last, "isoformat"):
-        last = last.isoformat()
-    streak = prof.get("streak", 0)
-    if last != today:
-        yesterday = (date.today() - timedelta(days=1)).isoformat()
-        streak = streak + 1 if last == yesterday else 1
-    longest = max(prof.get("longest_streak", 0), streak)
+    counted = None
+    if body.tz_offset is None and body.tz is None:
+        # Older apps: unchanged behaviour (server date, any recorded session counts).
+        today = date.today().isoformat()
+        last = prof.get("last_active_date")
+        # last_active_date might come back as a date object or string
+        if hasattr(last, "isoformat"):
+            last = last.isoformat()
+        streak = prof.get("streak", 0)
+        if last != today:
+            yesterday = (date.today() - timedelta(days=1)).isoformat()
+            streak = streak + 1 if last == yesterday else 1
+        longest = max(prof.get("longest_streak", 0), streak)
+    else:
+        tz = await body_clock(user, body)
+        try:
+            day, answers, plans = await learning_day(user["user_id"], tz, now_utc())
+            words_today = dp.distinct_words_by_day(answers, tz).get(day, 0)
+            todays_plan = dp.pick_stored_plan(plans, day)
+        except Exception:
+            day = dp.local_day(now_utc(), tz)
+            words_today, todays_plan = 0, None
+        plan_total = sum(len(a.get("word_ids", [])) for a in todays_plan["activities"]) if todays_plan else None
+        counted = dp.day_qualifies(words_today, plan_total)
+        streak, longest, today = dp.next_streak(prof.get("streak", 0), prof.get("longest_streak", 0),
+                                                prof.get("last_active_date"), day, counted)
     session_doc = {
         "user_id": user["user_id"], "answered": body.answered, "correct": body.correct,
         "duration_ms": body.duration_ms, "source": body.source, "created_at": now_utc(),
@@ -985,7 +1388,10 @@ async def _complete_session_legacy(body: SessionCompleteBody, user: dict) -> dic
     await repo.log_event(user["user_id"], "learning_session_completed",
                     {"answered": body.answered, "correct": body.correct, "source": body.source,
                      "session_id": body.session_id})
-    return {"streak": streak, "longest_streak": longest}
+    out = {"streak": streak, "longest_streak": longest}
+    if counted is not None:
+        out["day_counted"] = counted
+    return out
 
 # ---------------------------------------------------------------------------
 # progress
@@ -1094,22 +1500,22 @@ async def progress(user: dict = Depends(get_current_user)):
 
 @api.get("/home/summary")
 async def home_summary(
-    tz_offset: int = Query(0, ge=-840, le=840),
     user: dict = Depends(get_current_user),
+    clock=Depends(user_clock),
 ):
     """Today's goal, reviews due and the last 7 days for the Home screen.
     `tz_offset` is the app's Date.getTimezoneOffset() (minutes, UTC minus local)."""
-    from home_summary import build_home_summary, window_start
+    from home_summary import build_home_summary
 
     prof = await get_or_create_profile(user["user_id"])
     progresses = await repo.get_all_progress(user["user_id"])
     now = now_utc()
     try:
-        events = await repo.get_answer_events_since(user["user_id"], window_start(now, tz_offset))
+        day, events, _ = await learning_day(user["user_id"], clock, now)
     except Exception as e:  # activity log unavailable: say so instead of reporting zeros
         logging.getLogger("vocabist").warning("home summary: answer events unavailable: %s", e)
-        events = None
-    return build_home_summary(prof, progresses, events, now, tz_offset)
+        events, day = None, None
+    return build_home_summary(prof, progresses, events, now, clock, today=day)
 
 
 @api.get("/progress/overview")
@@ -1175,7 +1581,7 @@ async def progress_overview(
 
 DAILY_MINUTE_CHOICES = (5, 10, 15, 20, 30)
 CEFR_CHOICES = ("A1", "A2", "B1", "B2", "C1", "C2")
-REASON_CHOICES = ("School", "Competitive exams", "IELTS", "TOEFL", "SAT", "GRE", "Study abroad",
+REASON_CHOICES = ("School", "English test", "Competitive exams", "IELTS", "TOEFL", "SAT", "GRE", "Study abroad",
                   "Career", "Everyday English", "Academic English")
 
 
@@ -1684,6 +2090,8 @@ class ImportBody(BaseModel):
 
 class BuildBody(BaseModel):
     word_ids: List[str]
+    tz: Optional[str] = Field(default=None, max_length=64)
+    tz_offset: Optional[int] = Field(default=None, ge=-840, le=840)
 
 
 async def slipping_word_ids(user_id: str) -> List[str]:
@@ -1905,6 +2313,11 @@ async def practice_build(body: BuildBody, user: dict = Depends(get_current_user)
             resolved.append(wid)
     if not resolved:
         return {"questions": [], "count": 0}
+    all_progress = await repo.get_all_progress(user["user_id"])
+    resolved, held_back = cap_new_words(
+        resolved, {p["word_id"] for p in all_progress}, await new_words_left(user, all_progress, await body_clock(user, body)))
+    if not resolved:
+        return {"questions": [], "count": 0, "new_limit_reached": True}
     pool = await all_words_cache()
     pool_by_id = {w["id"]: w for w in pool}
     progresses = {p["word_id"]: p for p in await repo.find_progress_by_words(

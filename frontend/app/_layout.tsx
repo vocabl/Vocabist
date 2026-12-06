@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider, useAuth } from '@/src/auth/AuthContext';
+import { PreferencesProvider } from '@/src/i18n/PreferencesProvider';
 import { ToastProvider } from '@/src/components/Toast';
 import { colors } from '@/src/theme';
 import { createSplashGuard, isLanded, isStalled, navTarget, routeFor } from '@/src/startup/startup';
@@ -216,6 +217,7 @@ function RootNav({ fontsReady }: { fontsReady: boolean }) {
         <Stack.Screen name="exam/[slug]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="exams" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="progress" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="preferences" options={{ animation: 'slide_from_right' }} />
       </Stack>
       {status === 'booting' || !fontsReady ? <Loading /> : null}
       {status === 'unreachable' ? <ConnectionError onRetry={retry} /> : null}
@@ -269,10 +271,13 @@ export default function RootLayout() {
           <KeyboardProvider>
             <QueryClientProvider client={queryClient}>
               <AuthProvider>
-                <ToastProvider>
-                  <StatusBar style="dark" />
-                  <RootNav fontsReady={fontsReady} />
-                </ToastProvider>
+                {/* Renders children immediately with defaults; never delays startup. */}
+                <PreferencesProvider>
+                  <ToastProvider>
+                    <StatusBar style="dark" />
+                    <RootNav fontsReady={fontsReady} />
+                  </ToastProvider>
+                </PreferencesProvider>
               </AuthProvider>
             </QueryClientProvider>
           </KeyboardProvider>

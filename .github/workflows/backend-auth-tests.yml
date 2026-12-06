@@ -1,11 +1,16 @@
-name: Backend auth tests
+name: Backend tests
 
-# Password hashing and password reset tests. In-memory repository and a fake email
+# Every backend test that runs in process (in-memory repositories, fake providers): no
+# database, no network, no secrets. Not run here, because they need a live API, real
+# databases or credentials: test_adaptive_learning, test_canonical_vocab,
+# test_content_pipeline, test_graph_relationships, test_iter3_features, test_monetization,
+# test_new_features, test_practice_engine, test_progress_insights_v2, test_vocably_api,
+# test_dual_write_failure_injection (manual script; also switches DB_BACKEND at import). In-memory repository and a fake email
 # sender: no database, no email provider, no secrets.
 on:
   workflow_dispatch:
   push:
-    branches: [fix/android-startup-render-api]
+    branches: [main]
     paths:
       - backend/**
       - .github/workflows/backend-auth-tests.yml
@@ -33,9 +38,31 @@ jobs:
         run: pip install -r requirements.txt pytest==9.1.1
 
       - name: Compile check
-        run: python -m py_compile server.py password_reset.py email_delivery.py db/*.py
+        run: python -m py_compile server.py password_reset.py email_delivery.py daily_plan.py home_summary.py preferences.py english_variants.py db/*.py
 
       - name: Tests
         env:
           DB_BACKEND: mongo   # never contacted: the tests replace server.repo
-        run: python -m pytest -q tests/test_passwords.py tests/test_password_reset.py
+        run: >-
+          python -m pytest -q
+          tests/test_passwords.py
+          tests/test_password_reset.py
+          tests/test_daily_plan.py
+          tests/test_daily_plan_api.py
+          tests/test_preferences.py
+          tests/test_preferences_api.py
+          tests/test_travel.py
+          tests/test_practice_flow.py
+          tests/test_practice_quality.py
+          tests/test_home_summary.py
+          tests/test_progress_insights.py
+          tests/test_account_integrity.py
+          tests/test_discover_overview.py
+          tests/test_word_lesson.py
+          tests/test_visual_capture_offline.py
+          tests/test_ai_platform.py
+          tests/test_ai_reliability.py
+          tests/test_admin_ai_platform_integration.py
+          tests/test_gateway_nvidia.py
+          tests/test_embedding_calibration_v2.py
+          tests/test_embedding_v2_integration.py

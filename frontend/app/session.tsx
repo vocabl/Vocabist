@@ -18,9 +18,11 @@ import { ListenPrompt } from '@/src/components/practice/ListenPrompt';
 import { SessionHeader } from '@/src/components/practice/SessionHeader';
 import { SessionSummary, type NextAction } from '@/src/components/practice/SessionSummary';
 import { api, ApiError } from '@/src/api/client';
+import { useToast } from '@/src/components/Toast';
 import { useAuth } from '@/src/auth/AuthContext';
 import { tabHref } from '@/src/navigation';
 import { clearResume, loadResume, saveResume } from '@/src/utils/resume';
+import { afterSession, clientClock, clockBody, planPath, type DailyPlan } from '@/src/utils/dailyPlan';
 import {
   MODE_LABEL, isScored, sourceMeta,
   type AnswerResult, type Question, type ServerSummary, type SessionResult, type StartResponse,
@@ -65,6 +67,7 @@ export default function Session() {
   const router = useRouter();
   const qc = useQueryClient();
   const { user } = useAuth();
+  const toast = useToast();
   const params = useLocalSearchParams<{ source?: string; ref?: string; mode?: string; resume?: string }>();
   const source = String(params.source ?? 'mission');
   const ref = params.ref ? String(params.ref) : undefined;
@@ -83,6 +86,11 @@ export default function Session() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [summary, setSummary] = useState<{ data: ServerSummary; localOnly: boolean } | null>(null);
+  // Plan sessions: today's plan after this session, and whether the day counted toward the streak.
+  const [planAfter, setPlanAfter] = useState<DailyPlan | null>(null);
+  const [dayCounted, setDayCounted] = useState<boolean | null>(null);
+  // The server left unseen words out because today's new-word limit is used.
+  const [newLimitReached, setNewLimitReached] = useState(false);
   const shownAt = useRef(0);
   const startedAt = useRef(0);
 
@@ -106,10 +114,14 @@ export default function Session() {
     }
     try {
       const sp = new URLSearchParams({ source, audio: '1' });
+      const clock = clientClock();
+      if (clock.tz) sp.set('tz', clock.tz);
+      sp.set('tz_offset', String(clock.tz_offset));
       if (ref) sp.set('ref', ref);
       if (params.mode) sp.set('mode', String(params.mode));
       const res = await api<StartResponse>(`/practice/start?${sp.toString()}`, { method: 'POST' });
       setSessionId(res.session_id);
+      setNewLimitReached(!!res.new_limit_reached);
       setQuestions(res.questions);
       setResults([]);
       setIndex(0);
@@ -164,7 +176,7 @@ export default function Session() {
         method: 'POST',
         body: {
           word_id: q.word_id, mode: q.mode, answer: answerText, session_id: sessionId,
-          attempt_id: q.attempt_key, response_time_ms: Date.now() - shownAt.current,
+          attempt_id: q.attempt_key, response_time_ms: Date.now() - shownAt.current, ...clockBody(),
         },
       });
       if (Platform.OS !== 'web') {
@@ -181,6 +193,13 @@ export default function Session() {
       setPhase('feedback');
       persist(index + 1, nextResults);
     } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        // The server will not record this question (today's new-word limit, or it can no
+        // longer be checked). Retrying cannot help: skip it. Nothing was recorded.
+        toast.show(e.message, 'info');
+        advance();
+        return;
+      }
       // Not saved: keep the answer on screen so the student can retry. Nothing is recorded.
       setSubmitError(errorText(e, 'save your answer'));
     } finally {
@@ -201,19 +220,25 @@ export default function Session() {
     setPhase('finishing');
     let data: ServerSummary | null = null;
     try {
-      const res = await api<{ summary?: ServerSummary | null }>('/practice/complete', {
+      const res = await api<{ summary?: ServerSummary | null; day_counted?: boolean }>('/practice/complete', {
         method: 'POST',
         body: {
           session_id: sessionId, source, answered: finalResults.length,
           correct: finalResults.filter((r) => r.correct).length, duration_ms: Date.now() - startedAt.current,
+          ...clockBody(),
         },
       });
       data = res.summary ?? null;
+      setDayCounted(typeof res.day_counted === 'boolean' ? res.day_counted : null);
     } catch {
       data = null;
     }
     await clearResume();
-    for (const key of ['home-summary', 'mission', 'progress', 'slipping', 'discover-overview', 'practice-overview', 'words', 'saved', 'exams']) {
+    if (source === 'plan') {
+      // Optional: the summary still shows if this fails.
+      setPlanAfter(await api<DailyPlan>(planPath()).catch(() => null));
+    }
+    for (const key of ['plan-today', 'home-summary', 'mission', 'progress', 'slipping', 'discover-overview', 'practice-overview', 'words', 'saved', 'exams']) {
       qc.invalidateQueries({ queryKey: [key] });
     }
     setSummary({ data: data ?? localSummary(finalResults, questions), localOnly: !data });
@@ -259,11 +284,16 @@ export default function Session() {
   if (phase === 'done' && summary) {
     const missed = summary.data.needs_review;
     const actions: NextAction[] = [];
+    const planState = source === 'plan' ? afterSession(planAfter) : null;
+    if (planState?.action?.href) {
+      const href = planState.action.href;
+      actions.push({ label: planState.action.label, testID: 'completion-plan-next', onPress: () => router.replace(href as Href) });
+    }
     if (missed.length) {
       actions.push({ label: `Practise ${missed.length} missed ${missed.length === 1 ? 'word' : 'words'}`, testID: 'completion-practise-missed',
         onPress: () => router.replace(`/session?source=list&ref=${missed.slice(0, 15).join(',')}` as Href) });
     }
-    if (source !== 'review') {
+    if (source !== 'review' && source !== 'plan') {
       actions.push({ label: 'Review due words', testID: 'completion-open-review', onPress: () => router.replace('/session?source=review' as Href) });
     }
     actions.push({ label: 'Back to Practice', testID: 'completion-practice', onPress: () => router.replace(tabHref('practice')) });
@@ -276,6 +306,22 @@ export default function Session() {
           actions={actions}
           onDone={() => router.replace(tabHref('home'))}
           onOpenWord={(id) => router.push(`/word/${id}` as Href)}
+          extra={planState && planAfter ? (
+            <View style={styles.planBox} testID="completion-plan">
+              <AppText variant="bodyStrong">{planState.title}</AppText>
+              {planAfter.completed ? (
+                <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>
+                  {planAfter.accuracy != null ? `${planAfter.accuracy}% correct across today's plan. ` : ''}
+                  {planAfter.streak.current > 0 ? `${planAfter.streak.current}-day streak.` : ''}
+                </AppText>
+              ) : null}
+              {dayCounted === false ? (
+                <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>
+                  Practise {planAfter.streak.min_words} different words today to count it toward your streak.
+                </AppText>
+              ) : null}
+            </View>
+          ) : null}
         />
       </KeyboardAwareScrollView>
     );
@@ -288,8 +334,10 @@ export default function Session() {
           <EmptyState
             testID="session-empty"
             icon="check-circle-outline"
-            title={meta.emptyTitle}
-            description={meta.emptyText}
+            title={newLimitReached ? "Today's new words are done" : meta.emptyTitle}
+            description={newLimitReached
+              ? "You've reached today's new-word limit. These words will be waiting for you tomorrow. You can still review words you know."
+              : meta.emptyText}
             action={{ label: 'Back to Practice', onPress: () => router.replace(tabHref('practice')), testID: 'session-empty-back' }}
           />
         </View>
@@ -466,6 +514,10 @@ function IntroStat({ value, label }: { value: number; label: string }) {
 }
 
 const useStyles = makeStyles((t) => ({
+  planBox: {
+    marginTop: t.spacing.lg, padding: t.spacing.md, borderRadius: t.radius.md,
+    backgroundColor: t.colors.brandTertiary,
+  },
   container: { flex: 1, backgroundColor: t.colors.surface },
   inner: { paddingHorizontal: t.layout.screenPadding, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center' },
   introClose: { alignSelf: 'flex-end', minHeight: t.layout.minTouch, justifyContent: 'center' },
