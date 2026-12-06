@@ -31,6 +31,12 @@ Environment variables:
 | `SUPABASE_SERVICE_ROLE_KEY` | `sync: false` | Secret (Dashboard only) |
 | `NVIDIA_API_KEY` | `sync: false` | Secret (Dashboard only) |
 | `ADMIN_EMAILS` | `sync: false` | Server-side admin allowlist, comma-separated |
+| `ADMIN_USER_IDS` | `sync: false` | Optional second allowlist: an admin must match both (`docs/SUBSCRIPTIONS.md`) |
+| `REVENUECAT_SECRET_API_KEY` | `sync: false` | Secret. Enables server-to-server purchase checks. Set only with an app release that purchases through RevenueCat |
+| `REVENUECAT_WEBHOOK_AUTH` | `sync: false` | Secret. RevenueCat webhook `Authorization` header value |
+| `REVENUECAT_ENTITLEMENT_ID` | `sync: false` | Optional, default `pro` |
+| `FSRS_DESIRED_RETENTION` | `sync: false` | Optional, default `0.9` (bounded 0.80-0.97; `docs/SMART_REVIEW.md`) |
+| `FSRS_MAX_INTERVAL_DAYS` | `sync: false` | Optional, default `1825` |
 | `GOOGLE_OAUTH_CLIENT_IDS` | `sync: false` | Optional: Google sign-in audiences |
 | `CORS_ORIGINS` | `sync: false` | Optional, default `*`. Needed only for browser clients such as the web admin |
 | `PUBLIC_API_URL` | `sync: false` | Optional: absolute base for generated audio URLs |

@@ -38,6 +38,20 @@ services:
       # --- optional, read by backend/server.py and backend/admin_routes.py ---
       - key: ADMIN_EMAILS              # server-side admin allowlist (comma-separated)
         sync: false
+      - key: ADMIN_USER_IDS            # optional second admin allowlist (docs/SUBSCRIPTIONS.md)
+        sync: false
+      # --- Pro via RevenueCat (docs/SUBSCRIPTIONS.md); set only with an app that purchases ---
+      - key: REVENUECAT_SECRET_API_KEY # secret
+        sync: false
+      - key: REVENUECAT_WEBHOOK_AUTH   # secret: webhook Authorization header value
+        sync: false
+      - key: REVENUECAT_ENTITLEMENT_ID # default "pro"
+        sync: false
+      # --- Smart Review (docs/SMART_REVIEW.md); defaults 0.9 and 1825 ---
+      - key: FSRS_DESIRED_RETENTION
+        sync: false
+      - key: FSRS_MAX_INTERVAL_DAYS
+        sync: false
       - key: GOOGLE_OAUTH_CLIENT_IDS   # accepted Google ID-token audiences
         sync: false
       - key: CORS_ORIGINS              # default "*" (bearer tokens, no cookies)
