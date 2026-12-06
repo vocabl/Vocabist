@@ -13,7 +13,8 @@ name: Backend tests
 # concurrent connections, threads and separate processes (tests/test_pg_new_word_allowance.py,
 # migration 012; tests/test_pg_answers_and_plans.py, migration 013;
 # tests/test_pg_session_completion.py, migration 014; tests/test_pg_learning_continuity.py,
-# migration 015; tests/test_pg_entitlements.py, migration 016).
+# migration 015; tests/test_pg_entitlements.py, migration 016; tests/test_pg_smart_review.py,
+# migration 017, including measured queue timings at 1,000 / 10,000 / 50,000 rows).
 on:
   workflow_dispatch:
   push:
@@ -47,7 +48,7 @@ jobs:
         run: pip install -r requirements.txt pytest==9.1.1 fsrs==6.3.4
 
       - name: Compile check
-        run: python -m py_compile server.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py fsrs_scheduler.py db/*.py
+        run: python -m py_compile server.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py fsrs_scheduler.py smart_review.py db/*.py
 
       - name: Tests
         env:
@@ -133,12 +134,15 @@ jobs:
             psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f "$f"
           done
 
-      - name: Migrations 012-016, each twice (must be idempotent)
+      - name: Migrations 012-017, each twice (must be idempotent)
         run: |
-          for f in migrations/012_atomic_new_word_allowance.sql migrations/013_atomic_answers_xp_and_daily_plans.sql migrations/014_atomic_session_completion.sql migrations/015_universal_learning_continuity.sql migrations/016_entitlement_security.sql; do
+          for f in migrations/012_atomic_new_word_allowance.sql migrations/013_atomic_answers_xp_and_daily_plans.sql migrations/014_atomic_session_completion.sql migrations/015_universal_learning_continuity.sql migrations/016_entitlement_security.sql migrations/017_fsrs_review_state.sql; do
             psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f "$f"
             psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f "$f"
           done
 
       - name: PostgreSQL tests (real connections, threads, processes)
-        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py tests/test_pg_answers_and_plans.py tests/test_pg_session_completion.py tests/test_pg_learning_continuity.py tests/test_pg_entitlements.py
+        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py tests/test_pg_answers_and_plans.py tests/test_pg_session_completion.py tests/test_pg_learning_continuity.py tests/test_pg_entitlements.py tests/test_pg_smart_review.py -k "not perf"
+
+      - name: Smart Review queue timings (1k / 10k / 50k rows; printed as SMART_REVIEW_PERF)
+        run: python -m pytest -q -rs -s tests/test_pg_smart_review.py -k perf

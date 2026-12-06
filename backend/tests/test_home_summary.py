@@ -41,7 +41,7 @@ def test_today_goal_reviews_and_week_counts():
         # overdue by 3 days
         {"word_id": "d", "status": "SEEN", "created_at": NOW - timedelta(days=20),
          "last_reviewed_at": NOW - timedelta(days=10), "next_review_at": NOW - timedelta(days=3)},
-        # mastered words are never "due"
+        # mastered and due: maintenance review (counted in due, never "overdue")
         {"word_id": "e", "status": "MASTERED", "created_at": NOW - timedelta(days=30),
          "last_reviewed_at": NOW - timedelta(days=30), "next_review_at": NOW - timedelta(days=5)},
     ]
@@ -58,7 +58,7 @@ def test_today_goal_reviews_and_week_counts():
     assert s["goal"]["target"] == 6  # same rule as the mission
     assert s["today"] == {"words_practiced": 2, "new_words": 1, "reviews": 1, "answered": 3, "correct": 2}
     assert s["goal"]["done"] == 2
-    assert s["reviews"] == {"due": 2, "overdue": 1}
+    assert s["reviews"] == {"due": 3, "overdue": 1}
     assert s["week"]["answered"] == 4 and s["week"]["correct"] == 3 and s["week"]["accuracy"] == 75
     assert s["week"]["words_learned"] == 3  # a (today), b (3 days ago), c (2 days ago)
     # learned = LEARNING + RECALLING + MASTERED (same definition as /progress)

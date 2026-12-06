@@ -84,11 +84,13 @@ def test_seen_and_mastered_words_are_never_new():
     assert a["new"][0] == "new03"
 
 
-def test_mastered_words_are_not_reviewed_or_weak():
+def test_due_mastered_words_are_maintenance_review_never_weak():
+    # Smart Review (017): a mastered word that is due stays in review (maintenance; the
+    # server's queue already caps how many); it is never offered as a weak word.
     due = [prog("m1", status="MASTERED", due_in=-timedelta(days=1)), prog("d1", due_in=-timedelta(days=1))]
     weak = [prog("m1", status="MASTERED")]
     a = acts(compose(progresses=due, due=due, weak=weak))
-    assert a["review"] == ["d1"] and "weak" not in a
+    assert a["review"] == ["m1", "d1"] and "weak" not in a
 
 
 # ---------------------------------------------------------------- due reviews / missed days

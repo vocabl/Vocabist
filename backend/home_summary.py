@@ -14,6 +14,8 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional
 
+import smart_review
+
 from daily_plan import (LocalTZ, event_local_day, first_learning_days, local_day as _plan_local_day,
                         local_midnight_utc)
 
@@ -101,11 +103,11 @@ def build_home_summary(
             learned += 1
         if status == "MASTERED":
             mastered += 1
-        nr = _aware(p.get("next_review_at"))
-        if nr and nr <= now and status != "MASTERED":
-            due += 1
-            if now - nr >= OVERDUE_AFTER:
-                overdue += 1
+
+    # Same numbers as /today and the Smart Review queue: words still being learned
+    # that are due, plus mastered words in maintenance up to the daily cap.
+    bd = smart_review.breakdown(progresses, now)
+    due, overdue = bd["due"], bd["overdue"]
 
     activity_available = answer_events is not None
     answered_today = correct_today = 0

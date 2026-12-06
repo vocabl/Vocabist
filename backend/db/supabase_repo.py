@@ -640,21 +640,51 @@ class SupabaseRepository(DatabaseRepository):
         ).eq("word_id", word_id).maybe_single().execute()
         return _normalize_doc(r.data if r is not None else None)
 
+    # PostgREST returns at most `max-rows` rows (1,000 on Supabase) per request and
+    # truncates silently, so reads that must see every row are fetched in pages,
+    # ordered by word_id so pages never overlap or skip.
+    PROGRESS_PAGE = 1000
+    PROGRESS_MAX_ROWS = 200_000
+
+    async def _paged_progress(self, build) -> List[Dict[str, Any]]:
+        out: List[Dict[str, Any]] = []
+        start = 0
+        while start < self.PROGRESS_MAX_ROWS:
+            r = await build().order("word_id").range(start, start + self.PROGRESS_PAGE - 1).execute()
+            rows = r.data or []
+            out.extend(rows)
+            if len(rows) < self.PROGRESS_PAGE:
+                break
+            start += self.PROGRESS_PAGE
+        return _normalize_docs(out)
+
     async def get_all_progress(self, user_id: str) -> List[Dict[str, Any]]:
         sb = await self._client()
-        r = await sb.table("user_word_progress").select("*").eq(
-            "user_id", user_id
-        ).execute()
-        return _normalize_docs(r.data or [])
+        return await self._paged_progress(
+            lambda: sb.table("user_word_progress").select("*").eq("user_id", user_id))
 
     async def get_progress_by_statuses(
         self, user_id: str, statuses: List[str]
     ) -> List[Dict[str, Any]]:
         sb = await self._client()
-        r = await sb.table("user_word_progress").select("*").eq(
-            "user_id", user_id
-        ).in_("status", statuses).execute()
+        return await self._paged_progress(
+            lambda: sb.table("user_word_progress").select("*").eq("user_id", user_id).in_("status", statuses))
+
+    # Smart Review queue in SQL (migration 017): bounded, ordered by FSRS retrievability.
+    REVIEW_QUEUE_SQL = True
+
+    async def review_queue(self, user_id: str, now: datetime, limit: int, offset: int,
+                           maintenance_cap: int) -> List[Dict[str, Any]]:
+        sb = await self._client()
+        r = await sb.rpc("review_queue", {
+            "p_user_id": user_id, "p_now": now.isoformat(), "p_limit": int(limit),
+            "p_offset": int(offset), "p_maintenance_cap": int(maintenance_cap)}).execute()
         return _normalize_docs(r.data or [])
+
+    async def review_counts(self, user_id: str, now: datetime) -> Dict[str, int]:
+        sb = await self._client()
+        r = await sb.rpc("review_counts", {"p_user_id": user_id, "p_now": now.isoformat()}).execute()
+        return _rpc_object(r, "review_counts")
 
     async def find_progress_by_words(
         self, user_id: str, word_ids: List[str]

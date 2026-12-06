@@ -361,8 +361,8 @@ def compose_plan(
 ) -> Dict[str, Any]:
     """Build the frozen plan for `day`.
 
-    due_ranked:      due, not-mastered progress rows, best first (server ranks them
-                     with adaptive_learning.select_learning_priority).
+    due_ranked:      due progress rows in Smart Review order, mastered words capped
+                     (server: smart_review.build_queue).
     weak_ranked:     practised, not-mastered rows, weakest first.
     progresses:      all of the user's progress rows.
     new_candidates:  published words, best first; may include seen words (filtered).
@@ -372,8 +372,10 @@ def compose_plan(
     by_word = {p.get("word_id"): p for p in progresses if p.get("word_id")}
     seen: Set[str] = set(by_word)
 
-    review = _ids(due_ranked, exclude=set(), limit=target, skip_status={"MASTERED"})
-    backlog = max(0, len(_ids(due_ranked, exclude=set(), limit=10**9, skip_status={"MASTERED"})) - len(review))
+    # due_ranked is the Smart Review queue: mastered words in it are maintenance review,
+    # already capped (smart_review.build_queue), so they are kept.
+    review = _ids(due_ranked, exclude=set(), limit=target, skip_status=set())
+    backlog = max(0, len(_ids(due_ranked, exclude=set(), limit=10**9, skip_status=set())) - len(review))
     taken = set(review)
 
     room = max(0, target - len(review))

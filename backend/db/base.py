@@ -29,6 +29,8 @@ class DatabaseRepository:
     # True when Pro access is managed by the migration 016 functions (grants, provider
     # syncs, audit log). False: entitlements cannot be granted through the API.
     ENTITLEMENT_GRANTS = False
+    # Smart Review queue and counts in SQL (migration 017): review_queue / review_counts.
+    REVIEW_QUEUE_SQL = False
 
     # ------------------------------------------------------------------ #
     # AUTH — sessions + users

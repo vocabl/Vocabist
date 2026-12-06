@@ -160,15 +160,20 @@ def test_duplicate_attempt_is_applied_once(env):
     assert r3.json()["duplicate"] is True and repo.progress["abate"]["times_seen"] == 1 and repo.xp == 10
 
 
-def test_scheduler_is_the_existing_engine(env):
+def test_scheduler_is_smart_review_fsrs6(env):
     client, repo = env
     s = _start(client, source="word", ref="abate", mode="multiple_choice")
     q = s["questions"][0]
     body = _answer(client, q, s["session_id"], q["answer"]).json()
     p = repo.progress["abate"]
-    expected = server.adaptive_update_progress(None, True, 3000, repo.words["abate"], p["last_reviewed_at"])
+    expected = server.smart_review.review_update(None, True, 3000, repo.words["abate"], p["last_reviewed_at"],
+                                                 mode="multiple_choice")
     assert p["status"] == expected["status"] and p["review_interval"] == expected["review_interval"]
+    assert p["srs_stability"] == expected["srs_stability"] and p["scheduler_version"] == 2
+    # a correct multiple-choice answer right after the lesson card is "hard", never "easy"
+    assert body["rating"] == "hard" and body["stage"] == "recognition"
     assert body["next_review_at"] == p["next_review_at"].isoformat()
+    assert "srs_rating" not in p                                  # not a stored column
 
 
 def test_complete_uses_recorded_answers_and_is_idempotent(env):
@@ -216,22 +221,36 @@ def test_sentence_usage_is_never_scored(env):
     assert r.status_code == 400 and repo.progress == {}
 
 
-def test_review_source_orders_overdue_first_and_skips_mastered(env):
+def test_review_source_is_smart_review_order_with_mastered_maintenance(env):
     client, repo = env
     now = datetime.now(timezone.utc)
-    repo.progress = {
+    repo.progress = {     # FSRS-6 recall estimates now: wander 0.865, gather 0.870, argue 0.888
         "gather": {"word_id": "gather", "status": "LEARNING", "mastery_score": 40, "confidence_score": 40,
+                   "times_seen": 2, "srs_stability": 2.0, "srs_difficulty": 5.0, "srs_state": 2,
+                   "last_reviewed_at": now - timedelta(days=3, hours=1),
                    "next_review_at": now - timedelta(hours=1), "recent_results": [1]},
         "wander": {"word_id": "wander", "status": "LEARNING", "mastery_score": 40, "confidence_score": 40,
+                   "times_seen": 3, "srs_stability": 10.0, "srs_difficulty": 6.0, "srs_state": 2,
+                   "last_reviewed_at": now - timedelta(days=16, hours=1),
                    "next_review_at": now - timedelta(days=6), "recent_results": [0]},
         "argue": {"word_id": "argue", "status": "MASTERED", "mastery_score": 95, "confidence_score": 90,
+                  "times_seen": 9, "srs_stability": 51.0, "srs_difficulty": 3.0, "srs_state": 2,
+                  "last_reviewed_at": now - timedelta(days=60, hours=1),
                   "next_review_at": now - timedelta(days=9), "recent_results": [1]},
         "borrow": {"word_id": "borrow", "status": "LEARNING", "mastery_score": 40, "next_review_at": now + timedelta(days=2)},
     }
-    ids = [q["word_id"] for q in _start(client, source="review")["questions"]]
-    assert ids[:2] == ["wander", "gather"] and "argue" not in ids and "borrow" not in ids
+    for src in ("review", "smart"):
+        ids = [q["word_id"] for q in _start(client, source=src)["questions"]]
+        assert ids[:3] == ["wander", "gather", "argue"] and "borrow" not in ids   # mastered stays in review
     ov = client.get("/api/practice/overview").json()
-    assert ov["reviews"] == {"due": 2, "overdue": 1}
+    assert ov["reviews"] == {"due": 3, "overdue": 1, "learning_due": 2, "maintenance_due": 1,
+                             "maintenance_today": 1}
+    rq = client.get("/api/review/queue?limit=2").json()
+    assert [i["id"] for i in rq["items"]] == ["wander", "gather"] and rq["has_more"] is True
+    assert rq["items"][0]["retrievability"] == 0.865 and rq["counts"]["due"] == 3
+    rq2 = client.get("/api/review/queue?limit=2&offset=2").json()
+    assert [i["id"] for i in rq2["items"]] == ["argue"] and rq2["items"][0]["maintenance"] is True
+    assert client.get("/api/review/queue?limit=1000").status_code == 422
 
 
 def test_new_words_respect_daily_entitlement(env, monkeypatch):

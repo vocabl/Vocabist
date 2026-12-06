@@ -14,7 +14,7 @@ import json
 import secrets
 import hashlib
 from datetime import datetime, timezone, timedelta, date
-from typing import Optional, List, Any, Dict
+from typing import Optional, List, Any, Dict, Literal
 
 import httpx
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Query, Response, UploadFile, File, Body
@@ -185,6 +185,11 @@ class AnswerBody(BaseModel):
     # Student's clock (IANA zone, plus getTimezoneOffset() fallback) for the daily new-word limit.
     tz: Optional[str] = Field(default=None, max_length=64)
     tz_offset: Optional[int] = Field(default=None, ge=-840, le=840)
+    # Smart Review rating inputs (smart_review.rating_for). Optional; older apps send none.
+    hint_used: bool = False
+    # Only the learner's own statement can make an answer "easy" (never speed alone);
+    # "hard" lets them say a correct answer was a struggle. Ignored on wrong answers.
+    self_rating: Optional[Literal["hard", "easy"]] = None
 
 
 class SessionCompleteBody(BaseModel):
@@ -226,6 +231,9 @@ from adaptive_learning import (
     select_learning_priority,
     calculate_slipping,
 )
+# Smart Review (FSRS-6): when a word is due and its mastery stage. The scores above
+# (mastery, confidence) are still computed by adaptive_learning for display.
+import smart_review  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # question generation
@@ -751,13 +759,9 @@ async def select_mission_words(user: dict, clock) -> dict:
     seen_ids = {p["word_id"] for p in progresses}
 
     # due for review — ranked by the adaptive priority engine
-    due = [p for p in progresses if ensure_aware(p.get("next_review_at")) and ensure_aware(p["next_review_at"]) <= now and p.get("status") != "MASTERED"]
-    active_exam = prof.get("exam_slug")
-    due_meta = {w["id"]: w for w in await repo.find_words_by_ids([p["word_id"] for p in due])} if due else {}
-    for p in due:
-        pr = select_learning_priority(p, due_meta.get(p["word_id"], {}), now, active_exam)
-        p["_priority"] = pr["priority"]
-    due.sort(key=lambda p: -p["_priority"])
+    # due for review: Smart Review order (lowest predicted recall first), mastered
+    # words included as capped maintenance (smart_review.build_queue)
+    due = smart_review.build_queue(progresses, now, limit=target)
     due_ids = [p["word_id"] for p in due][:target]
 
     # new words filtered by exam/level
@@ -817,14 +821,38 @@ PRACTICE_SET_SIZE = 15
 
 
 async def rank_due(progresses: List[dict], prof: dict, now: datetime) -> List[dict]:
-    """Due (not mastered) rows ranked by the existing priority engine, overdue first."""
-    due = [p for p in progresses if ensure_aware(p.get("next_review_at"))
-           and ensure_aware(p["next_review_at"]) <= now and p.get("status") != "MASTERED"]
-    meta = {w["id"]: w for w in await repo.find_words_by_ids([p["word_id"] for p in due])} if due else {}
-    for p in due:
-        p["_priority"] = select_learning_priority(p, meta.get(p["word_id"], {}), now, prof.get("exam_slug"))["priority"]
-    due.sort(key=lambda p: (-p["_priority"], ensure_aware(p["next_review_at"])))
-    return due
+    """Due rows in Smart Review order (lowest FSRS-6 predicted recall first); mastered
+    words are included as maintenance, at most smart_review.MAINTENANCE_MAX."""
+    return smart_review.build_queue(progresses, now)
+
+
+async def smart_queue(user_id: str, limit: int, offset: int = 0) -> List[dict]:
+    """The Smart Review queue: in SQL when the database has migration 017
+    (public.review_queue, bounded, no full progress read), else the same order in Python."""
+    now = now_utc()
+    cap = smart_review.maintenance_cap(limit)
+    if getattr(repo, "REVIEW_QUEUE_SQL", False):
+        try:
+            return await repo.review_queue(user_id, now, limit, offset, cap)
+        except Exception as e:
+            logging.getLogger("vocabist").warning("review_queue failed, using the Python queue: %s",
+                                                  type(e).__name__)
+    return smart_review.build_queue(await repo.get_all_progress(user_id), now, limit, offset, cap)
+
+
+async def smart_counts(user_id: str, progresses: Optional[List[dict]] = None) -> Dict[str, int]:
+    now = now_utc()
+    if progresses is None and getattr(repo, "REVIEW_QUEUE_SQL", False):
+        try:
+            r = await repo.review_counts(user_id, now)
+            return {k: int(r.get(k) or 0) for k in
+                    ("due", "learning_due", "maintenance_due", "maintenance_today", "overdue")}
+        except Exception as e:
+            logging.getLogger("vocabist").warning("review_counts failed, counting in Python: %s",
+                                                  type(e).__name__)
+    if progresses is None:
+        progresses = await repo.get_all_progress(user_id)
+    return smart_review.breakdown(progresses, now)
 
 
 def rank_weak(progresses: List[dict]) -> List[dict]:
@@ -840,10 +868,8 @@ def rank_weak(progresses: List[dict]) -> List[dict]:
 
 
 async def due_review_ids(user: dict, limit: int = PRACTICE_SET_SIZE) -> List[str]:
-    """Due (not mastered) words ranked by the existing priority engine, overdue first."""
-    prof = await get_or_create_profile(user["user_id"])
-    due = await rank_due(await repo.get_all_progress(user["user_id"]), prof, now_utc())
-    return [p["word_id"] for p in due][:limit]
+    """Due words in Smart Review order (see smart_queue)."""
+    return [p["word_id"] for p in await smart_queue(user["user_id"], limit)][:limit]
 
 
 async def weak_word_ids(user_id: str, limit: int = PRACTICE_SET_SIZE) -> List[str]:
@@ -994,8 +1020,8 @@ async def plan_today(
     now = now_utc()
     learned = sum(1 for p in progresses if p.get("status") in ("LEARNING", "RECALLING", "MASTERED"))
     mastered = sum(1 for p in progresses if p.get("status") == "MASTERED")
-    due_total = sum(1 for p in progresses if ensure_aware(p.get("next_review_at"))
-                    and ensure_aware(p["next_review_at"]) <= now and p.get("status") != "MASTERED")
+    review_breakdown = smart_review.breakdown(progresses, now)
+    due_total = review_breakdown["due"]
     streak = dp.current_streak(prof.get("streak"), prof.get("last_active_date"), day)
     longest = int(prof.get("longest_streak") or 0)
     achievements = compute_achievements(learned, mastered, longest)
@@ -1021,6 +1047,8 @@ async def plan_today(
         "minutes_left": prog["minutes_left"] if prog else 0,
         "accuracy": prog["accuracy"] if prog else None,
         "reviews_due": due_total,
+        # Smart Review split: words still being learned vs mastered words in maintenance
+        "review_breakdown": review_breakdown,
         "streak": {"current": streak, "longest": max(longest, streak),
                    "today_counted": dp._as_date(prof.get("last_active_date")) == day,
                    "min_words": dp.STREAK_MIN_WORDS},
@@ -1030,7 +1058,7 @@ async def plan_today(
     }
 
 
-SESSION_SOURCES = {"mission", "new", "review", "slipping", "weak", "saved", "topic", "level", "plan",
+SESSION_SOURCES = {"mission", "new", "review", "smart", "slipping", "weak", "saved", "topic", "level", "plan",
                    "exam", "word", "list"}
 TEACH_SOURCES = {"mission", "new", "exam", "topic", "level", "plan"}
 STRENGTHEN_SOURCES = {"saved", "topic", "level", "weak", "word", "list", "exam"}
@@ -1100,7 +1128,8 @@ async def practice_start(
         sel = await select_mission_words(user, clock)
         word_ids = sel["new_ids"]          # already capped by today's remaining allowance
         mission_held_back = sel["new_held_back"]
-    elif source == "review":
+    elif source in ("review", "smart"):
+        # Smart Review: due words, lowest predicted recall first, maintenance capped
         word_ids = await due_review_ids(user)
     elif source == "weak":
         word_ids = await weak_word_ids(user["user_id"])
@@ -1237,14 +1266,13 @@ async def practice_overview(user: dict = Depends(get_current_user), clock=Depend
     sel = await select_mission_words(user, clock)
     progresses = await repo.get_all_progress(user["user_id"])
     now = now_utc()
-    due = [p for p in progresses if ensure_aware(p.get("next_review_at"))
-           and ensure_aware(p["next_review_at"]) <= now and p.get("status") != "MASTERED"]
-    overdue = [p for p in due if (now - ensure_aware(p["next_review_at"])) >= timedelta(days=1)]
+    bd = smart_review.breakdown(progresses, now)
     weak = await weak_word_ids(user["user_id"], limit=1000)
     saved = await repo.get_saved_words_sorted(user["user_id"])
     return {
         "new_available": sel["new_count"],
-        "reviews": {"due": len(due), "overdue": len(overdue)},
+        "reviews": {"due": bd["due"], "overdue": bd["overdue"], "learning_due": bd["learning_due"],
+                    "maintenance_due": bd["maintenance_due"], "maintenance_today": bd["maintenance_today"]},
         "weak_count": len(weak),
         "saved_count": len(saved),
         "practised_count": sum(1 for p in progresses if int(p.get("times_seen", 0) or 0) > 0),
@@ -1340,7 +1368,17 @@ async def _recorded_result(uid: str, word_id: str, p: dict) -> dict:
             "mastery_score": cur.get("mastery_score", p.get("mastery_after")),
             "confidence_score": cur.get("confidence_score"), "difficulty": cur.get("difficulty"),
             "xp_gain": 0, "just_mastered": False, "reason_codes": [],
-            "next_review_at": ensure_aware(cur["next_review_at"]).isoformat() if cur.get("next_review_at") else None}
+            "next_review_at": ensure_aware(cur["next_review_at"]).isoformat() if cur.get("next_review_at") else None,
+            "rating": p.get("rating"), "stage": smart_review.stage_of(cur) if cur else None}
+
+
+def _progress_update(uid, body, prev, correct, word_meta, now, aid) -> dict:
+    """One answer's progress update (smart_review.review_update). The fuzz key makes a
+    retried attempt get the same due date on every instance."""
+    return smart_review.review_update(
+        prev, correct, body.response_time_ms, word_meta, now, mode=body.mode,
+        hint_used=bool(getattr(body, "hint_used", False)), self_rating=getattr(body, "self_rating", None),
+        fuzz_key=f"{uid}:{body.word_id}:{aid or now.isoformat()}")
 
 
 def _answer_props(body, correct, correct_answer, sid, aid, prev, updated, day, clock) -> dict:
@@ -1360,6 +1398,8 @@ def _answer_props(body, correct, correct_answer, sid, aid, prev, updated, day, c
         "tz": dp.tz_label(clock),
         # First answer on this word = a new word started on that learning day (allowance).
         "new_word": prev is None,
+        # Smart Review: the FSRS rating this answer was given and the skill it showed
+        "rating": updated.get("srs_rating"), "skill": smart_review.skill_of(body.mode),
     }
 
 
@@ -1369,7 +1409,8 @@ def _answer_result(correct, correct_answer, updated, xp_gain, just_mastered) -> 
             "confidence_score": updated["confidence_score"], "difficulty": updated["difficulty"],
             "xp_gain": xp_gain, "xp_awarded": xp_gain, "just_mastered": just_mastered,
             "reason_codes": updated["last_reason_codes"],
-            "next_review_at": updated["next_review_at"].isoformat(), "duplicate": False}
+            "next_review_at": updated["next_review_at"].isoformat(), "duplicate": False,
+            "rating": updated.get("srs_rating"), "stage": smart_review.stage_of(updated)}
 
 
 def _remember_attempt(uid, aid, result) -> None:
@@ -1441,8 +1482,8 @@ async def _record_answer_atomic(uid, body, word_meta, correct, correct_answer, s
         except Exception as e:
             log.warning("record_answer: progress read failed: %s", type(e).__name__)
             raise HTTPException(status_code=503, detail=ANSWER_NOT_SAVED_MESSAGE)
-        updated = adaptive_update_progress(prev, correct, body.response_time_ms, word_meta, now)
-        doc = {"user_id": uid, "word_id": body.word_id, **updated}
+        updated = _progress_update(uid, body, prev, correct, word_meta, now, aid)
+        doc = {"user_id": uid, "word_id": body.word_id, **smart_review.storable(updated)}
         if not prev:
             doc["created_at"] = now
         just_mastered = updated["status"] == "MASTERED" and not (prev and prev.get("status") == "MASTERED")
@@ -1491,8 +1532,8 @@ async def _record_answer_atomic(uid, body, word_meta, correct, correct_answer, s
 async def _start_new_word_atomic(uid, body, word_meta, correct, correct_answer, sid, aid, now,
                                  limit, clock, day) -> dict:
     log = logging.getLogger("vocabist")
-    updated = adaptive_update_progress(None, correct, body.response_time_ms, word_meta, now)
-    doc = {"user_id": uid, "word_id": body.word_id, **updated, "created_at": now}
+    updated = _progress_update(uid, body, None, correct, word_meta, now, aid)
+    doc = {"user_id": uid, "word_id": body.word_id, **smart_review.storable(updated), "created_at": now}
     props = _answer_props(body, correct, correct_answer, sid, aid, None, updated, day, clock)
     try:
         r = await repo.start_new_word(uid, body.word_id, day, limit, doc, props, aid)
@@ -1526,8 +1567,8 @@ async def _start_new_word_atomic(uid, body, word_meta, correct, correct_answer, 
 async def _apply_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now, prev, clock=0, day=None) -> dict:
     import daily_plan as dp
     day = day or dp.local_day(now, clock)
-    updated = adaptive_update_progress(prev, correct, body.response_time_ms, word_meta, now)
-    updated_full = {"user_id": uid, "word_id": body.word_id, **updated}
+    updated = _progress_update(uid, body, prev, correct, word_meta, now, aid)
+    updated_full = {"user_id": uid, "word_id": body.word_id, **smart_review.storable(updated)}
     if not prev:
         updated_full["created_at"] = now
         updated_full["first_learning_day"] = day.isoformat()     # the word's new-word day, set once
@@ -2706,6 +2747,40 @@ async def review_slipping(user: dict = Depends(get_current_user)):
             "overdue_days": overdue_days,
         })
     return {"count": len(items), "words": items}
+
+
+REVIEW_QUEUE_MAX = 100
+
+
+@api.get("/review/queue")
+async def review_queue(limit: int = Query(20, ge=1, le=REVIEW_QUEUE_MAX),
+                       offset: int = Query(0, ge=0, le=10_000),
+                       user: dict = Depends(get_current_user)):
+    """Smart Review: the words due now, lowest predicted recall first (FSRS-6), one page.
+    Mastered words appear as maintenance review, capped per page. `retrievability` is the
+    model's estimate of the chance of recalling the word now, not a measurement."""
+    uid = user["user_id"]
+    rows = await smart_queue(uid, limit, offset)
+    counts = await smart_counts(uid)
+    now = now_utc()
+    words = {w["id"]: w for w in await repo.find_words_by_ids([p["word_id"] for p in rows])} if rows else {}
+    items = []
+    for p in rows:
+        w = words.get(p["word_id"])
+        if not w:
+            continue
+        nr = ensure_aware(p.get("next_review_at"))
+        items.append({
+            "id": p["word_id"], "headword": w.get("headword"), "cefr": w.get("cefr"),
+            "simple_definition": w.get("simple_definition"),
+            "status": p.get("status", "SEEN"), "stage": smart_review.stage_of(p),
+            "maintenance": smart_review.is_maintenance(p),
+            "retrievability": round(smart_review.retrievability(p, now), 3),
+            "due_since": nr.isoformat() if nr else None,
+        })
+    return {"items": items, "count": len(items), "limit": limit, "offset": offset,
+            "has_more": len(rows) == limit, "counts": counts, "estimate_note":
+            "Recall chances are model estimates (FSRS-6), not test results."}
 
 
 @api.get("/articles")
