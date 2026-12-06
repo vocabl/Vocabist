@@ -58,6 +58,7 @@ The free plan allows 8 per local day; Pro has no limit.
 | Where | What happens |
 |---|---|
 | `/mission`, `/practice/overview` | Counts show today's remaining allowance |
+| `/plan/today`, `/home/summary`, `/progress/overview` | `new_words_left`: today's remaining allowance (`null` = unlimited), the same value on all three for the same clock. Home and Progress omit it when the answer log cannot be read |
 | `/practice/start` (every source: plan, mission, new, level, topic, exam, list, word, saved, ...) and `/practice/build` | Unseen words beyond the remaining allowance are left out; the response has `new_limit_reached: true` |
 | `/practice/answer` | A first answer on an unseen word when the limit is used is refused with `409`; nothing is recorded. The check and the write run under a per-user lock, so concurrent answers cannot exceed the limit. The app skips the question and explains why |
 | `/plan/today` | Planned new items beyond the remaining allowance (for example after learning topic words first) are `deferred` and not offered, so the plan can still be completed |

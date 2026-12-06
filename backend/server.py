@@ -730,7 +730,9 @@ def cap_new_words(word_ids: List[str], seen_ids: set, left: Optional[int]) -> tu
     return dp.cap_new_words(word_ids, seen_ids, left)
 
 
-async def select_mission_words(user: dict, clock=0) -> dict:
+async def select_mission_words(user: dict, clock) -> dict:
+    """Due reviews and new words for a mission. `clock` is required (user_clock /
+    body_clock): today's new-word allowance depends on the user's learning day."""
     prof = await get_or_create_profile(user["user_id"])
     target = max(5, round(prof.get("daily_minutes", 10) * 1.2))
     now = now_utc()
@@ -1512,7 +1514,9 @@ async def home_summary(
     clock=Depends(user_clock),
 ):
     """Today's goal, reviews due and the last 7 days for the Home screen.
-    `tz_offset` is the app's Date.getTimezoneOffset() (minutes, UTC minus local)."""
+    `tz_offset` is the app's Date.getTimezoneOffset() (minutes, UTC minus local).
+    `new_words_left` is today's remaining new-word allowance (null = unlimited), the same
+    value as /plan/today; it is omitted when the activity log cannot be read."""
     from home_summary import build_home_summary
 
     prof = await get_or_create_profile(user["user_id"])
@@ -1523,20 +1527,29 @@ async def home_summary(
     except Exception as e:  # activity log unavailable: say so instead of reporting zeros
         logging.getLogger("vocabist").warning("home summary: answer events unavailable: %s", e)
         events, day = None, None
-    return build_home_summary(prof, progresses, events, now, clock, today=day)
+    out = build_home_summary(prof, progresses, events, now, clock, today=day)
+    if day is not None:
+        out["new_words_left"] = await new_words_left(user, progresses, clock, now, day, events)
+    return out
 
 
 @api.get("/progress/overview")
 async def progress_overview(
-    tz_offset: int = Query(0, ge=-840, le=840),
     user: dict = Depends(get_current_user),
+    clock=Depends(user_clock),
 ):
-    """Everything the Progress screen shows, in one read-only request for the
-    signed-in student only. Each section degrades on its own: if the answer log
-    cannot be read, activity/recall/sessions come back null instead of zero."""
+    """Everything the Progress screen shows, in one request for the signed-in student
+    only. Each section degrades on its own: if the answer log cannot be read,
+    activity/recall/sessions come back null instead of zero.
+
+    The clock is the shared learning clock (user_clock: `tz` and/or `tz_offset`, as on
+    /plan/today), so today's new-word allowance (`new_words_left`, null = unlimited,
+    omitted when unknown) is the one /plan/today, /home/summary and practice use."""
+    import daily_plan as dp
     import progress_insights as pi
     uid = user["user_id"]
     now = now_utc()
+    tz_offset = dp.offset_minutes(clock, now)   # charts work with a fixed offset
     prof = await get_or_create_profile(uid)
     progresses = await repo.get_all_progress(uid)
     published = await all_words_cache()
@@ -1567,12 +1580,16 @@ async def progress_overview(
             weak.append({"word_id": wid, "headword": w.get("headword") or wid, "cefr": w.get("cefr"),
                          "simple_definition": w.get("simple_definition"),
                          "reasons": pi.strengthen_reasons(p, now)})
+    left_known, left = False, None
     try:
-        new_available = (await select_mission_words(user))["new_count"]
-    except Exception:
+        day, answers, _ = await learning_day(uid, clock, now)
+        left, left_known = await new_words_left(user, progresses, clock, now, day, answers), True
+        new_available = (await select_mission_words(user, clock))["new_count"]
+    except Exception as e:
+        logging.getLogger("vocabist").warning("progress overview: new-word allowance unavailable: %s", e)
         new_available = 0
 
-    return {
+    out = {
         "is_new_student": counts["encountered"] == 0,
         "counts": counts,
         "activity": pi.activity(events, progresses, now, tz_offset) if events is not None else None,
@@ -1585,6 +1602,9 @@ async def progress_overview(
         "streak": {"current": prof.get("streak", 0), "longest": prof.get("longest_streak", 0)},
         "student_level": prof.get("level"),
     }
+    if left_known:
+        out["new_words_left"] = left
+    return out
 
 
 DAILY_MINUTE_CHOICES = (5, 10, 15, 20, 30)

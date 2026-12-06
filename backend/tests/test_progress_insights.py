@@ -192,7 +192,7 @@ def test_profile_update_persists_valid_values_only(env):
 def test_daily_goal_changes_target_but_not_entitlement(env):
     client, repo, who = env
     client.patch("/api/profile", json={"daily_minutes": 30})
-    sel = __import__("asyncio").run(server.select_mission_words(repo.users["u1"]))
+    sel = __import__("asyncio").run(server.select_mission_words(repo.users["u1"], 0))
     assert sel["target"] == 36 and sel["new_count"] <= server.ENTITLEMENTS["free"]["daily_new_words"]
 
 

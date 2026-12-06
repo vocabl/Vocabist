@@ -146,6 +146,13 @@ test('Home uses the plan for the daily card and keeps the previous card as a fal
   assert.match(h, /: summaryQ\.isLoading \|\| \(missionQ\.isLoading && !s\) \?/); // old path still there
 });
 
+test('Progress sends the same clock as Home and the plan (zone + offset)', () => {
+  const p = src('app/progress.tsx');
+  assert.match(p, /\/progress\/overview\?\$\{clockQuery\(clock\)\}/);
+  assert.match(p, /queryKey: \['progress-overview', clock\.tz \?\? '', clock\.tz_offset\]/);
+  assert.ok(!/getTimezoneOffset\(\)/.test(p));
+});
+
 test('plan screen exists with progress, activities and consistency', () => {
   const p = src('app/plan.tsx');
   for (const id of ['plan-progress', 'plan-primary', 'plan-consistency', 'plan-error', 'plan-backlog']) {

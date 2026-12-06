@@ -16,6 +16,7 @@ import { WeeklyActivity, type ActivityDay } from '@/src/components/learning/Week
 import { CoverageRow, MeasureRow, RateRow } from '@/src/components/progress/ProgressParts';
 import { api, ApiError } from '@/src/api/client';
 import { tabHref } from '@/src/navigation';
+import { clientClock, clockQuery } from '@/src/utils/dailyPlan';
 
 type Rate = { correct: number; answered?: number; wrong?: number; accuracy: number | null };
 type Overview = {
@@ -59,8 +60,13 @@ export default function ProgressScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const go = (href: string) => router.push(href as Href);
-  const tz = new Date().getTimezoneOffset();
-  const q = useQuery({ queryKey: ['progress-overview', tz], queryFn: () => api<Overview>(`/progress/overview?tz_offset=${tz}`) });
+  // Same clock as Home and the daily plan (device zone + offset), so the server resolves
+  // the same learning day and new-word allowance.
+  const clock = clientClock();
+  const q = useQuery({
+    queryKey: ['progress-overview', clock.tz ?? '', clock.tz_offset],
+    queryFn: () => api<Overview>(`/progress/overview?${clockQuery(clock)}`),
+  });
   const [allTopics, setAllTopics] = useState(false);
   const o = q.data;
 

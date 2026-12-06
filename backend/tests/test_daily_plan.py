@@ -324,6 +324,17 @@ def test_resolve_tz_prefers_the_zone_then_the_offset_then_utc():
     assert dp.resolve_tz(None, None) == (0, "UTC")
     assert dp.resolve_tz("", "abc") == (0, "UTC")
     assert dp.tz_label(NY) == "America/New_York" and dp.tz_label(-330) == "UTC+05:30"
+    assert dp.tz_label(0) == "UTC"
+
+
+def test_offset_minutes_follows_the_zone_at_that_instant():
+    # getTimezoneOffset() form: UTC minus local. New York moved to EDT on 2030-03-10.
+    assert dp.offset_minutes(NY, datetime(2030, 3, 10, 6, 0, tzinfo=timezone.utc)) == 300
+    assert dp.offset_minutes(NY, datetime(2030, 3, 11, 4, 30, tzinfo=timezone.utc)) == 240
+    assert dp.offset_minutes(ZoneInfo("Asia/Kolkata"), datetime(2030, 1, 1, tzinfo=timezone.utc)) == IST
+    assert dp.offset_minutes(ZoneInfo("Europe/London"), datetime(2030, 7, 1, tzinfo=timezone.utc)) == -60
+    assert dp.offset_minutes(-330, datetime(2030, 1, 1, tzinfo=timezone.utc)) == -330
+    assert dp.offset_minutes(0, datetime(2030, 1, 1, tzinfo=timezone.utc)) == 0
 
 
 def test_dst_spring_forward_uses_the_offset_in_force_at_each_moment():

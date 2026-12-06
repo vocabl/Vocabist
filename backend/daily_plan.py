@@ -138,6 +138,15 @@ def resolve_tz(name: Optional[str], offset_minutes: Any = None) -> Tuple[LocalTZ
     return 0, "UTC"
 
 
+def offset_minutes(tz: LocalTZ, at: datetime) -> int:
+    """The clock's UTC offset at instant `at`, in getTimezoneOffset() form (UTC minus
+    local, minutes), for code that works with a fixed offset (progress charts)."""
+    if isinstance(tz, int):
+        return clamp_offset(tz)
+    off = (aware(at) or datetime.now(timezone.utc)).astimezone(tz).utcoffset() or timedelta(0)
+    return clamp_offset(-int(off.total_seconds() // 60))
+
+
 def tz_label(tz: LocalTZ) -> str:
     if isinstance(tz, int):
         return "UTC" if tz == 0 else resolve_tz(None, tz)[1]

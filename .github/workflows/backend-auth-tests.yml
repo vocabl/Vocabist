@@ -56,6 +56,7 @@ jobs:
           tests/test_practice_quality.py
           tests/test_home_summary.py
           tests/test_progress_insights.py
+          tests/test_progress_overview_tz.py
           tests/test_account_integrity.py
           tests/test_discover_overview.py
           tests/test_word_lesson.py
