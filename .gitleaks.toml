@@ -37,6 +37,28 @@ description = "Supabase secret API key"
 regex = '''\bsb_secret_[A-Za-z0-9_\-]{20,}'''
 keywords = ["sb_secret_"]
 
+[[rules]]
+id = "password-literal"
+description = "Quoted password literal in code or docs (test fixtures excluded)"
+regex = '''(?i)\b(?:db_?)?pass(?:word|wd)?\s*[:=]\s*["']([^"'\s<>{}$]{8,})["']'''
+secretGroup = 1
+keywords = ["pass"]
+  [rules.allowlist]
+  paths = [
+    '''(^|/)(tests?|__tests__|fixtures)/''',
+    '''(^|/)test_[^/]*\.py$''',
+    '''\.test\.[mc]?[jt]sx?$''',
+  ]
+  regexes = ['''(?i)^(x{3,}|\*{3,}|changeme|example|placeholder|redacted|your[-_].*)$''']
+
+[[rules]]
+id = "markdown-password-field"
+description = "Password written as a field in Markdown notes (e.g. '- **Password:** value')"
+regex = '''(?i)^\s*[-*]?\s*\*{0,2}password\*{0,2}\s*:\s*\*{0,2}\s*`?([^\s`*<>{}]{6,})'''
+secretGroup = 1
+keywords = ["password"]
+path = '''\.md$'''
+
 [allowlist]
 description = "Generated lockfiles (integrity hashes) and binary assets"
 paths = [
