@@ -81,8 +81,17 @@ if [ -n "${EXPO_PUBLIC_BUILD_ID:-}" ]; then
   grep -aqF "$EXPO_PUBLIC_BUILD_ID" "$BUNDLE" || fail "build id $EXPO_PUBLIC_BUILD_ID not in bundle (stale bundle?)"
   say "build_id:     $EXPO_PUBLIC_BUILD_ID found in bundle"
 fi
+# Hermes stores strings with non-ASCII characters as UTF-16LE, so search both encodings.
+has_str() {
+  python3 - "$BUNDLE" "$1" <<'PY'
+import sys
+data = open(sys.argv[1], 'rb').read()
+s = sys.argv[2]
+sys.exit(0 if s.encode('utf-8') in data or s.encode('utf-16-le') in data else 1)
+PY
+}
 for s in "VOCABIST DIAGNOSTIC" "Vocabist is taking too long to start" "Still connecting" "nav.decision" "react.root.mounted"; do
-  grep -aqF "$s" "$BUNDLE" || fail "expected startup string missing from bundle: $s"
+  has_str "$s" || fail "expected startup string missing from bundle: $s"
 done
 say "diagnostics:  banner, stall panel and startup trace strings present"
 # Expo Router routes compiled in (require.context keys).
