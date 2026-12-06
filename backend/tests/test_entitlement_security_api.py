@@ -14,10 +14,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import pytest  # noqa: E402
+from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 import entitlements as ents  # noqa: E402
 import server  # noqa: E402
+from admin_routes import build_admin_router  # noqa: E402
 
 NOW = datetime.now(timezone.utc)
 ALICE, BOB, ADMIN = "user_aaaaaaaaaaaa", "user_bbbbbbbbbbbb", "user_cccccccccccc"
@@ -125,7 +127,12 @@ def env(monkeypatch):
         return provider.answer
     provider.answer = (False, None, None)
     monkeypatch.setattr(ents, "fetch_provider_entitlement", provider)
-    yield TestClient(server.app), repo, provider, calls, monkeypatch
+    # server.app's admin router captured the real repository when it was built, so
+    # mount one bound to this test repository in front of the server's routes.
+    app = FastAPI()
+    app.include_router(build_admin_router(repo, server.get_current_user))
+    app.mount("/", server.app)
+    yield TestClient(app), repo, provider, calls, monkeypatch
 
 
 def h(token):

@@ -42,19 +42,23 @@ jobs:
           cache-dependency-path: backend/requirements.txt
 
       - name: Install dependencies
-        run: pip install -r requirements.txt pytest==9.1.1
+        # fsrs==6.3.4 is the official py-fsrs, installed here only so tests/test_fsrs.py can
+        # compare backend/fsrs_scheduler.py with it; the app itself does not depend on it.
+        run: pip install -r requirements.txt pytest==9.1.1 fsrs==6.3.4
 
       - name: Compile check
-        run: python -m py_compile server.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py db/*.py
+        run: python -m py_compile server.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py fsrs_scheduler.py db/*.py
 
       - name: Tests
         env:
           DB_BACKEND: mongo   # never contacted: the tests replace server.repo
+          FSRS_REFERENCE_REQUIRED: "1"   # test_fsrs.py must compare with py-fsrs, not skip
         run: >-
           python -m pytest -q
           tests/test_passwords.py
           tests/test_entitlement_security_api.py
           tests/test_adaptive_learning_pure.py
+          tests/test_fsrs.py
           tests/test_password_reset.py
           tests/test_daily_plan.py
           tests/test_daily_plan_api.py
