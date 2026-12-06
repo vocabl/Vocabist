@@ -121,6 +121,23 @@ def test_login_wrong_and_overlong_passwords_are_401_not_500(api):
     assert client.post("/api/auth/login", json={"email": "legacy@x.org", "password": "x" * 200}).status_code == 401
 
 
+def test_repeated_failed_sign_ins_are_limited_per_address(api):
+    import password_reset
+    client, _ = api
+    password_reset.reset_rate_limits()
+    try:
+        for _ in range(10):
+            assert client.post("/api/auth/login", json={"email": "legacy@x.org", "password": "guess"}).status_code == 401
+        r = client.post("/api/auth/login", json={"email": "legacy@x.org", "password": LEGACY_PASSWORD})
+        assert r.status_code == 429 and int(r.headers["Retry-After"]) > 0     # even the right password waits
+        assert "sign-in attempts" in r.json()["detail"]
+        # another address is not affected by this one's failures
+        assert client.post("/api/auth/login", json={"email": "new@x.org", "password": "guess"}).status_code == 401
+    finally:
+        password_reset.reset_rate_limits()
+    assert client.post("/api/auth/login", json={"email": "legacy@x.org", "password": LEGACY_PASSWORD}).status_code == 200
+
+
 def test_register_hashes_with_bcrypt_and_rejects_overlong(api):
     client, repo = api
     r = client.post("/api/auth/register", json={"email": "new@x.org", "password": "brand-new-1", "name": "N"})

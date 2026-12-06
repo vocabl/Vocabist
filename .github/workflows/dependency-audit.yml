@@ -1,0 +1,47 @@
+name: Dependency audit
+
+# Known-vulnerability check of the runtime dependencies: pip-audit for
+# backend/requirements.txt (the packages the API image installs) and npm audit for
+# the app's production dependencies. Read the job log for the findings.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 4 * * 1"   # weekly
+  push:
+    branches: [main]
+    paths:
+      - backend/requirements.txt
+      - frontend/package.json
+      - frontend/package-lock.json
+      - .github/workflows/dependency-audit.yml
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"   # same as backend/Dockerfile
+      - name: pip-audit (backend/requirements.txt)
+        run: |
+          pip install pip-audit==2.9.0
+          pip-audit -r backend/requirements.txt --desc on --progress-spinner off
+
+  npm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm audit (production dependencies, high and critical)
+        run: npm audit --omit=dev --audit-level=high

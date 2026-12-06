@@ -119,6 +119,16 @@ class SlidingWindowLimiter:
                 self._hits.pop(k, None)
         return None
 
+    def peek(self, key: str) -> Optional[int]:
+        """Like hit() without recording: seconds until allowed, or None."""
+        now = self.clock()
+        q = self._hits.get(key)
+        while q and now - q[0] >= self.window_s:
+            q.popleft()
+        if q and len(q) >= self.limit:
+            return max(1, math.ceil(self.window_s - (now - q[0])))
+        return None
+
     def reset(self) -> None:
         self._hits.clear()
 
@@ -131,6 +141,10 @@ LIMITS = {
     # infeasible anyway; this bounds load and noise).
     "validate_ip": SlidingWindowLimiter(30, 15 * 60),
     "confirm_ip": SlidingWindowLimiter(10, 15 * 60),
+    # Failed sign-ins (server.login): per address and per client IP. Only failures
+    # count, so a student who signs in correctly is never slowed down.
+    "login_fail_email": SlidingWindowLimiter(10, 15 * 60),
+    "login_fail_ip": SlidingWindowLimiter(50, 15 * 60),
 }
 
 

@@ -274,9 +274,22 @@ async def register(body: RegisterBody):
 
 
 @api.post("/auth/login")
-async def login(body: LoginBody):
-    user = await repo.get_user_by_email(body.email.lower())
+async def login(body: LoginBody, request: Request):
+    """Email sign-in. Repeated failures are limited per address (10 per 15 minutes) and
+    per client IP (50 per 15 minutes) on each API instance: 429 with Retry-After."""
+    import password_reset as pr
+    email = body.email.lower()
+    keys = (("login_fail_email", pr._key(email)), ("login_fail_ip", pr._key(pr.client_ip(request))))
+    for name, key in keys:
+        retry = pr.LIMITS[name].peek(key)
+        if retry is not None:
+            minutes = max(1, -(-retry // 60))
+            raise HTTPException(status_code=429, headers={"Retry-After": str(retry)},
+                                detail=f"Too many sign-in attempts. Try again in {minutes} minute{'s' if minutes != 1 else ''}.")
+    user = await repo.get_user_by_email(email)
     if not user or not user.get("password_hash") or not verify_password(body.password, user["password_hash"]):
+        for name, key in keys:
+            pr.LIMITS[name].hit(key)
         raise HTTPException(status_code=401, detail="Invalid email or password")
     token = await create_session(user["user_id"])
     return {"token": token, "user": public_user(user)}
