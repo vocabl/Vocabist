@@ -113,7 +113,8 @@ only correct for one API process.
 2. Then deploy the API. An API with this release and no migration 012 refuses every first answer
    on a new word with `503`.
 3. Check after step 1, before step 2:
-   `SELECT count(*) FROM pg_proc WHERE proname = 'start_new_word';` returns 1.
+   `SELECT count(*) FROM pg_proc WHERE proname = 'start_new_word';` returns 1. Supabase reloads the
+   API schema cache after DDL; if the RPC is reported missing, run `NOTIFY pgrst, 'reload schema';`.
 
 ## Plan storage and integrity
 
