@@ -721,6 +721,37 @@ class SupabaseRepository(DatabaseRepository):
     # Session completion once per (user, session id), in one transaction (014).
     ATOMIC_COMPLETION = True
 
+    # Entitlements (016).
+    ENTITLEMENT_GRANTS = True
+
+    async def admin_grant_entitlement(self, user_id, admin_id, days, reason):
+        sb = await self._client()
+        r = await sb.rpc("admin_grant_entitlement", {"p_user_id": user_id, "p_admin_id": admin_id,
+                                                      "p_days": int(days), "p_reason": reason}).execute()
+        return _rpc_object(r, "admin_grant_entitlement")
+
+    async def admin_revoke_entitlement(self, user_id, admin_id, reason):
+        sb = await self._client()
+        r = await sb.rpc("admin_revoke_entitlement", {"p_user_id": user_id, "p_admin_id": admin_id,
+                                                       "p_reason": reason}).execute()
+        return _rpc_object(r, "admin_revoke_entitlement")
+
+    async def apply_provider_entitlement(self, user_id, provider, event_id, event_type, active, expires_at, reference):
+        sb = await self._client()
+        r = await sb.rpc("apply_provider_entitlement", {
+            "p_user_id": user_id, "p_provider": provider, "p_event_id": event_id, "p_event_type": event_type,
+            "p_active": bool(active), "p_expires_at": _day(expires_at) if expires_at else None,
+            "p_reference": reference}).execute()
+        return _rpc_object(r, "apply_provider_entitlement")
+
+    async def get_entitlement_history(self, user_id):
+        sb = await self._client()
+        g = await sb.table("entitlement_grants").select("*").eq("user_id", user_id).order(
+            "created_at", desc=True).limit(50).execute()
+        a = await sb.table("entitlement_audit_log").select("*").eq("user_id", user_id).order(
+            "created_at", desc=True).limit(100).execute()
+        return {"grants": g.data or [], "audit": a.data or []}
+
     # Resumable sessions (015).
     ATOMIC_SESSIONS = True
 

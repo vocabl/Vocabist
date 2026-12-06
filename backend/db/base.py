@@ -26,6 +26,9 @@ class DatabaseRepository:
     # True when practice sessions are stored and resumable on the server (migration 015):
     # create/record/skip/abandon/complete/touch_learning_session and the two reads below.
     ATOMIC_SESSIONS = False
+    # True when Pro access is managed by the migration 016 functions (grants, provider
+    # syncs, audit log). False: entitlements cannot be granted through the API.
+    ENTITLEMENT_GRANTS = False
 
     # ------------------------------------------------------------------ #
     # AUTH — sessions + users
@@ -262,6 +265,22 @@ class DatabaseRepository:
         correct: int, duration_ms: int, source: str, result: Dict[str, Any],
     ) -> Dict[str, Any]:
         """{"status": "completed", "result"} or {"status": "duplicate", "prior"} (migration 014)."""
+        raise NotImplementedError
+
+    # ---- entitlements (migration 016) ----
+    async def admin_grant_entitlement(self, user_id: str, admin_id: str, days: int, reason: str) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    async def admin_revoke_entitlement(self, user_id: str, admin_id: str, reason: str) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    async def apply_provider_entitlement(self, user_id: str, provider: str, event_id: Optional[str],
+                                         event_type: Optional[str], active: bool, expires_at: Any,
+                                         reference: Optional[str]) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    async def get_entitlement_history(self, user_id: str) -> Dict[str, Any]:
+        """{"grants": [...], "audit": [...]} newest first."""
         raise NotImplementedError
 
     # ---- resumable sessions (migration 015) ----

@@ -119,6 +119,9 @@ async def get_current_user(request: Request) -> dict:
     user = await repo.get_user_by_id(session["user_id"])
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
+    # Grant-based Pro that has passed pro_until reads as free at once (migration 016).
+    from entitlements import effective_tier
+    user["tier"] = effective_tier(user, now_utc())
     return user
 
 
@@ -197,8 +200,15 @@ class SessionCompleteBody(BaseModel):
 
 
 class AnalyticsBody(BaseModel):
-    event: str
+    event: str = Field(min_length=3, max_length=40)
     props: dict = {}
+
+
+# Telemetry the app may send. Everything else in analytics_events is written by the
+# server (answers, plans, completions, XP...) and feeds learning decisions, so a client
+# must never be able to add such rows. App-defined events use the "client_" prefix.
+CLIENT_ANALYTICS_EVENTS = {"paywall_viewed"}
+_CLIENT_EVENT = re.compile(r"^client_[a-z0-9_]{1,33}$")
 
 
 class ExamGoalBody(BaseModel):
@@ -2203,7 +2213,11 @@ def compute_achievements(learned: int, mastered: int, streak: int) -> List[dict]
 
 @api.post("/analytics")
 async def analytics(body: AnalyticsBody, user: dict = Depends(get_current_user)):
-    await repo.log_event(user["user_id"], body.event, body.props)
+    if body.event not in CLIENT_ANALYTICS_EVENTS and not _CLIENT_EVENT.match(body.event):
+        raise HTTPException(status_code=422, detail="Unknown analytics event")
+    if len(json.dumps(body.props, default=str)) > 2000:
+        raise HTTPException(status_code=422, detail="Analytics properties are too large")
+    await repo.log_event(user["user_id"], body.event, {**body.props, "client": True})
     return {"ok": True}
 
 
@@ -2217,47 +2231,45 @@ PRICING = {
     "monthly": {"price_display": "$7.99", "period": "month", "interval_months": 1},
     "annual":  {"price_display": "$49.99", "period": "year", "interval_months": 12},
 }
-PAYMENT_PROVIDER_CONNECTED = False  # flip to True when a real provider is wired
-
-
 class SubscribeBody(BaseModel):
+    # Accepted for older apps and ignored: Pro is never granted from request fields.
     plan: str = "monthly"
 
 
+PAYMENT_UNAVAILABLE = {"code": "PAYMENT_UNAVAILABLE",
+                       "message": "Purchases are not available yet. Nothing was charged and nothing changed."}
+
+
 async def get_subscription_state(user_id: str) -> dict:
-    """Canonical server-side entitlement check. Single source of truth."""
-    from db import get_db
-    _repo = get_db()
-    user = await _repo.get_user_by_id(user_id)
-    tier = (user or {}).get("tier", "free")
-
-    # Look up the latest subscription record
-    sb = await _repo._client() if hasattr(_repo, "_client") else None
+    """Canonical server-side entitlement state. Pro comes only from verified provider
+    purchases, administrator grants or legacy access (see entitlements.py)."""
+    import entitlements as ents
+    user = await repo.get_user_by_id(user_id) or {}
+    now = now_utc()
+    tier = ents.effective_tier(user, now)
+    source = ents.access_source(user, now)
     sub_record = None
-    if sb:
-        r = await sb.table("subscriptions").select("*").eq(
-            "user_id", user_id
-        ).order("started_at", desc=True).limit(1).maybe_single().execute()
-        sub_record = r.data if r is not None else None
-
-    status = (sub_record or {}).get("status", "none")
-    platform = (sub_record or {}).get("platform", "none")
-    plan = (sub_record or {}).get("plan")
-    started_at = (sub_record or {}).get("started_at")
-    cancelled_at = (sub_record or {}).get("cancelled_at")
-
-    is_pro = tier == "pro" and status == "active"
-
+    if hasattr(repo, "_client"):
+        try:
+            sb = await repo._client()
+            r = await sb.table("subscriptions").select("*").eq(
+                "user_id", user_id
+            ).order("started_at", desc=True).limit(1).maybe_single().execute()
+            sub_record = r.data if r is not None else None
+        except Exception:
+            sub_record = None
+    is_pro = tier == "pro"
     return {
         "plan": "pro" if is_pro else "free",
         "tier": tier,
         "is_pro": is_pro,
-        "status": status,
-        "source": platform,
-        "subscription_plan": plan,
-        "started_at": started_at,
-        "cancelled_at": cancelled_at,
-        "provider_connected": PAYMENT_PROVIDER_CONNECTED,
+        "status": "active" if is_pro else ((sub_record or {}).get("status") or "none"),
+        "source": source if source != "legacy" else ((sub_record or {}).get("platform") or "legacy"),
+        "pro_until": user.get("pro_until") if is_pro else None,
+        "subscription_plan": (sub_record or {}).get("plan") if is_pro else None,
+        "started_at": (sub_record or {}).get("started_at"),
+        "cancelled_at": (sub_record or {}).get("cancelled_at"),
+        "provider_connected": ents.provider_configured() or ents.dev_mock_payments(),
     }
 
 
@@ -2289,22 +2301,63 @@ async def get_entitlements(user: dict = Depends(get_current_user)):
     }
 
 
+async def _sync_provider_entitlement(user_id: str, event_id: Optional[str] = None,
+                                     event_type: Optional[str] = None) -> dict:
+    """Ask the payment provider (server-to-server) and record what it says."""
+    import entitlements as ents
+    try:
+        active, expires_at, reference = await ents.fetch_provider_entitlement(user_id)
+    except Exception as e:
+        logging.getLogger("vocabist").warning("provider entitlement check failed: %s", type(e).__name__)
+        raise HTTPException(status_code=503, detail={"code": "PROVIDER_UNAVAILABLE",
+                                                     "message": "Your purchase could not be checked right now. Please try again."})
+    try:
+        return await repo.apply_provider_entitlement(user_id, ents.PROVIDER, event_id, event_type,
+                                                     active, expires_at, reference)
+    except Exception as e:
+        logging.getLogger("vocabist").warning("apply_provider_entitlement failed: %s", type(e).__name__)
+        raise HTTPException(status_code=503, detail={"code": "ENTITLEMENT_UNAVAILABLE",
+                                                     "message": "Your access could not be updated right now. Please try again."})
+
+
 @api.post("/subscription/activate")
 async def activate_subscription_endpoint(body: SubscribeBody, user: dict = Depends(get_current_user)):
-    if PAYMENT_PROVIDER_CONNECTED:
-        # Future: validate receipt/token from real provider here
-        pass
-    # Mock activation — only allowed when no real provider is connected
-    # In production with a real provider, this would verify the purchase first
-    await repo.activate_subscription(user["user_id"], body.plan, now_utc())
-    await repo.log_event(user["user_id"], "subscription_started", {
-        "plan": body.plan, "source": "mock" if not PAYMENT_PROVIDER_CONNECTED else "provider",
-    })
-    return {"tier": "pro", "source": "mock" if not PAYMENT_PROVIDER_CONNECTED else "provider"}
+    """Older apps call this after a purchase. Nothing in the request is trusted: with a
+    payment provider the purchase is checked with the provider (same as /sync);
+    without one, 503 and nothing changes."""
+    import entitlements as ents
+    if ents.provider_configured() and getattr(repo, "ENTITLEMENT_GRANTS", False):
+        r = await _sync_provider_entitlement(user["user_id"])
+        state = await get_subscription_state(user["user_id"])
+        return {"tier": state["tier"], "source": state["source"], "verified": True, "status": r.get("status")}
+    if ents.dev_mock_payments():
+        plan = body.plan if body.plan in PRICING else "monthly"
+        await repo.activate_subscription(user["user_id"], plan, now_utc())
+        await repo.log_event(user["user_id"], "subscription_started", {"plan": plan, "source": "dev_mock"})
+        return {"tier": "pro", "source": "dev_mock", "verified": False}
+    raise HTTPException(status_code=503, detail=PAYMENT_UNAVAILABLE)
+
+
+@api.post("/subscription/sync")
+async def sync_subscription(user: dict = Depends(get_current_user)):
+    """Re-check the signed-in student's purchase with the payment provider."""
+    import entitlements as ents
+    if not (ents.provider_configured() and getattr(repo, "ENTITLEMENT_GRANTS", False)):
+        raise HTTPException(status_code=503, detail=PAYMENT_UNAVAILABLE)
+    r = await _sync_provider_entitlement(user["user_id"])
+    state = await get_subscription_state(user["user_id"])
+    return {"tier": state["tier"], "is_pro": state["is_pro"], "pro_until": state["pro_until"],
+            "status": r.get("status")}
 
 
 @api.post("/subscription/cancel")
 async def cancel_subscription_endpoint(user: dict = Depends(get_current_user)):
+    """Ends legacy (preview) access only. Paid subscriptions are cancelled in the app
+    store and end at the provider's expiry; administrator grants by an administrator."""
+    if user.get("pro_until"):
+        raise HTTPException(status_code=409, detail={
+            "code": "MANAGED_ELSEWHERE",
+            "message": "Manage your subscription in the App Store or Google Play. Access stays until it ends."})
     await repo.cancel_subscription(user["user_id"])
     await repo.log_event(user["user_id"], "subscription_cancelled", {})
     return {"tier": "free"}
@@ -2312,10 +2365,42 @@ async def cancel_subscription_endpoint(user: dict = Depends(get_current_user)):
 
 @api.post("/subscription/restore")
 async def restore_subscription(user: dict = Depends(get_current_user)):
-    if not PAYMENT_PROVIDER_CONNECTED:
+    import entitlements as ents
+    if not (ents.provider_configured() and getattr(repo, "ENTITLEMENT_GRANTS", False)):
         return {"restored": False, "message": "Payment provider is not connected yet. Purchases will be restorable once billing is configured."}
-    # Future: query provider for existing purchases
+    r = await _sync_provider_entitlement(user["user_id"])
+    if r.get("status") == "active":
+        return {"restored": True, "message": "Your Pro access is active."}
     return {"restored": False, "message": "No active subscription found."}
+
+
+@api.post("/billing/revenuecat/webhook")
+async def revenuecat_webhook(request: Request):
+    """RevenueCat notification. Authorised by the configured Authorization header;
+    the event only triggers a server-to-server check of that customer (its body is
+    never trusted for the grant). Each event id is handled once."""
+    import entitlements as ents
+    if not (ents.webhook_configured() and getattr(repo, "ENTITLEMENT_GRANTS", False)):
+        raise HTTPException(status_code=503, detail="Billing webhooks are not configured")
+    if not ents.webhook_authorized(request.headers.get("Authorization")):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON")
+    event = (payload or {}).get("event") if isinstance(payload, dict) else None
+    if not isinstance(event, dict):
+        raise HTTPException(status_code=400, detail="Missing event")
+    event_id = str(event.get("id") or "")[:200]
+    event_type = str(event.get("type") or "")[:60] or None
+    app_user_id = event.get("app_user_id")
+    if not event_id:
+        raise HTTPException(status_code=400, detail="Missing event id")
+    if not ents.valid_app_user_id(app_user_id):
+        # Anonymous or foreign ids cannot be matched to a Vocabist account: acknowledge, change nothing.
+        return {"ok": True, "applied": False, "reason": "unknown_user"}
+    r = await _sync_provider_entitlement(app_user_id, event_id=event_id, event_type=event_type)
+    return {"ok": True, "applied": r.get("status") not in ("duplicate", "no_user"), "status": r.get("status")}
 
 
 # ---------------------------------------------------------------------------

@@ -593,3 +593,28 @@ def api_worker(dsn, barrier, user_id, word_ids, tz, out):
         out.put(codes)
     except Exception as e:
         out.put([f"error:{type(e).__name__}:{e}"])
+
+
+def entitlement_worker(dsn, barrier, jobs, out):
+    """Process entry: each job = one apply_provider_entitlement call (migration 016)."""
+    from datetime import timedelta, timezone
+    results = [None] * len(jobs)
+
+    def run(i, j):
+        conn = connect(dsn)
+        try:
+            barrier.wait(timeout=60)
+            with conn.cursor() as c:
+                c.execute("SELECT public.apply_provider_entitlement(%s, 'revenuecat', %s, 'RENEWAL', TRUE, %s, 'p')",
+                          (j["user_id"], j["event_id"], datetime.now(timezone.utc) + timedelta(days=j["days"])))
+                results[i] = c.fetchone()[0]["status"]
+        except Exception as e:
+            results[i] = f"error:{type(e).__name__}:{e}"
+        finally:
+            conn.close()
+    threads = [threading.Thread(target=run, args=(i, j)) for i, j in enumerate(jobs)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    out.put(results)

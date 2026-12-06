@@ -37,6 +37,22 @@ def _admin_emails() -> set:
     return {e.strip().lower() for e in raw.split(",") if e.strip()}
 
 
+def _admin_user_ids() -> set:
+    """Optional second allowlist. Email ownership is not verified at sign-up, so a listed
+    address that was never registered could be claimed by anyone; when ADMIN_USER_IDS
+    is set, an administrator must match both lists."""
+    raw = os.environ.get("ADMIN_USER_IDS", "")
+    return {e.strip() for e in raw.split(",") if e.strip()}
+
+
+def is_admin_user(user: dict) -> bool:
+    email = (user.get("email") or "").lower()
+    if not email or email not in _admin_emails():
+        return False
+    ids = _admin_user_ids()
+    return not ids or user.get("user_id") in ids
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -46,8 +62,7 @@ def build_admin_router(repo, get_current_user):
 
     async def get_current_admin(request: Request) -> dict:
         user = await get_current_user(request)
-        email = (user.get("email") or "").lower()
-        if email not in _admin_emails():
+        if not is_admin_user(user):
             raise HTTPException(status_code=403, detail="Admin access required")
         return user
 
@@ -56,8 +71,58 @@ def build_admin_router(repo, get_current_user):
     # ------------------------------------------------------------------ #
     @router.get("/me")
     async def admin_me(user: dict = Depends(get_current_user)):
-        email = (user.get("email") or "").lower()
-        return {"is_admin": email in _admin_emails(), "email": user.get("email")}
+        return {"is_admin": is_admin_user(user), "email": user.get("email")}
+
+    # ------------------------------------------------------------------ #
+    # ENTITLEMENTS (migration 016): grants, revocations, history. Admin only;
+    # the acting administrator's user id is recorded with every change.
+    # ------------------------------------------------------------------ #
+    def _entitlements_supported():
+        if not getattr(repo, "ENTITLEMENT_GRANTS", False):
+            raise HTTPException(status_code=501, detail="Entitlement grants need the PostgreSQL backend")
+
+    async def _target_user(body: dict) -> dict:
+        uid = (body.get("user_id") or "").strip()
+        email = (body.get("email") or "").strip().lower()
+        u = await repo.get_user_by_id(uid) if uid else (await repo.get_user_by_email(email) if email else None)
+        if not u:
+            raise HTTPException(status_code=404, detail="User not found")
+        return u
+
+    @router.post("/entitlements/grant")
+    async def grant_entitlement(body: dict, admin: dict = Depends(get_current_admin)):
+        _entitlements_supported()
+        try:
+            days = int(body.get("days"))
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="days must be a whole number (1-366)")
+        reason = str(body.get("reason") or "").strip()
+        if not 1 <= days <= 366:
+            raise HTTPException(status_code=422, detail="days must be 1-366")
+        if not 3 <= len(reason) <= 500:
+            raise HTTPException(status_code=422, detail="A reason (3-500 characters) is required")
+        u = await _target_user(body)
+        r = await repo.admin_grant_entitlement(u["user_id"], admin["user_id"], days, reason)
+        return {"user_id": u["user_id"], **r}
+
+    @router.post("/entitlements/revoke")
+    async def revoke_entitlement(body: dict, admin: dict = Depends(get_current_admin)):
+        _entitlements_supported()
+        reason = str(body.get("reason") or "").strip()
+        if not 3 <= len(reason) <= 500:
+            raise HTTPException(status_code=422, detail="A reason (3-500 characters) is required")
+        u = await _target_user(body)
+        r = await repo.admin_revoke_entitlement(u["user_id"], admin["user_id"], reason)
+        return {"user_id": u["user_id"], **r}
+
+    @router.get("/entitlements/{user_id}")
+    async def entitlement_history(user_id: str, admin: dict = Depends(get_current_admin)):
+        _entitlements_supported()
+        u = await repo.get_user_by_id(user_id)
+        if not u:
+            raise HTTPException(status_code=404, detail="User not found")
+        hist = await repo.get_entitlement_history(user_id)
+        return {"user_id": user_id, "tier": u.get("tier"), "pro_until": u.get("pro_until"), **hist}
 
     # ------------------------------------------------------------------ #
     # DASHBOARD
