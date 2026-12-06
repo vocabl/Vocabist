@@ -452,9 +452,10 @@ def _ids(rows: Iterable[Dict[str, Any]], exclude: Set[str], limit: int, skip_sta
     return out
 
 
-def pick_stored_plan(events: Iterable[Dict[str, Any]], day: date) -> Optional[Dict[str, Any]]:
-    """The first plan stored for `day` (two concurrent creations resolve to the same one)."""
-    best, best_at = None, None
+def pick_stored_plan_event(events: Iterable[Dict[str, Any]], day: date) -> Optional[Dict[str, Any]]:
+    """The first stored `daily_plan_created` event for `day` with a usable plan (two
+    concurrent creations without a database guard resolve to the same one)."""
+    best, best_key = None, None
     for e in events:
         props = e.get("props") or {}
         plan = props.get("plan")
@@ -463,9 +464,16 @@ def pick_stored_plan(events: Iterable[Dict[str, Any]], day: date) -> Optional[Di
         if plan.get("version") != PLAN_VERSION or not isinstance(plan.get("activities"), list):
             continue
         at = aware(e.get("created_at")) or datetime.max.replace(tzinfo=timezone.utc)
-        if best_at is None or at < best_at:
-            best, best_at = plan, at
+        key = (at, e.get("id") if isinstance(e.get("id"), int) else 0)
+        if best_key is None or key < best_key:
+            best, best_key = e, key
     return best
+
+
+def pick_stored_plan(events: Iterable[Dict[str, Any]], day: date) -> Optional[Dict[str, Any]]:
+    """The first plan stored for `day` (see pick_stored_plan_event)."""
+    e = pick_stored_plan_event(events, day)
+    return (e.get("props") or {}).get("plan") if e else None
 
 
 def drop_unavailable_words(plan: Dict[str, Any], available: Set[str]) -> Dict[str, Any]:

@@ -109,15 +109,16 @@ def concurrently(jobs):
     return out
 
 
-def in_processes(groups, target, extra=()):
-    """One OS process per group (a simulated API instance), all released together."""
+def in_processes(groups, target):
+    """One OS process per group (a simulated API instance), all released together.
+    A group is a list of jobs (target(dsn, barrier, jobs, out)) or a tuple whose second
+    item is the list of work items (target(dsn, barrier, *group, out))."""
     ctx = mp.get_context("spawn")
-    barrier = ctx.Barrier(sum(len(g) for g in groups) if target.__name__ == "sql_worker" else
-                          sum(len(g[1]) for g in groups))
+    barrier = ctx.Barrier(sum(len(g) if isinstance(g, list) else len(g[1]) for g in groups))
     out = ctx.Queue()
     procs = []
     for g in groups:
-        args = (DSN, barrier, g, out) if target.__name__ == "sql_worker" else (DSN, barrier, *g, out)
+        args = (DSN, barrier, g, out) if isinstance(g, list) else (DSN, barrier, *g, out)
         procs.append(ctx.Process(target=target, args=args))
     for p in procs:
         p.start()

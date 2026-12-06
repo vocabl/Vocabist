@@ -849,31 +849,65 @@ async def weak_word_ids(user_id: str, limit: int = PRACTICE_SET_SIZE) -> List[st
 _PLAN_LOCKS: dict = {}   # (user_id, local date) -> lock: one stored plan per day
 
 
-async def _create_plan(user: dict, prof: dict, progresses: List[dict], day, now: datetime, tz,
-                       started_today: Optional[int] = None) -> dict:
-    """Compose today's plan from current data and store it (daily_plan_created event)."""
+async def _compose_plan(user: dict, prof: dict, progresses: List[dict], day, now: datetime, tz,
+                        started_today: Optional[int] = None) -> dict:
+    """Compose today's plan from current data (deterministic for the same data)."""
     import daily_plan as dp
     seen_ids = {p["word_id"] for p in progresses}
     candidates = await repo.find_words_for_mission(seen_ids, prof.get("exam_slug"))
     candidates.sort(key=lambda w: (-(w.get("academic_importance") or 0), -(w.get("frequency") or 0), w.get("id") or ""))
     limit = new_word_limit(user)
-    plan = dp.compose_plan(
+    return dp.compose_plan(
         day=day, now=now, tz=tz, daily_minutes=prof.get("daily_minutes"),
         due_ranked=await rank_due(progresses, prof, now), weak_ranked=rank_weak(progresses),
         progresses=progresses, new_candidates=candidates,
         daily_new_allowance=limit if limit is not None else 10**6,
         new_started=started_today,
     )
+
+
+async def _create_plan(user: dict, prof: dict, progresses: List[dict], day, now: datetime, tz,
+                       started_today: Optional[int] = None) -> dict:
+    """Compose today's plan and store it (daily_plan_created event). Repositories without
+    get_or_create_daily_plan only; see today_plan_state."""
+    plan = await _compose_plan(user, prof, progresses, day, now, tz, started_today)
     await repo.log_event(user["user_id"], "daily_plan_created", {"plan_date": day.isoformat(), "plan": plan})
     return plan
+
+
+PLAN_NOT_LOADED_MESSAGE = "Today's plan could not be loaded right now. Please try again."
+
+
+async def _get_or_create_plan_atomic(user: dict, prof: dict, progresses: List[dict], day, now: datetime, tz,
+                                     started_today: int):
+    """One plan per (student, learning day), decided by PostgreSQL (migration 013): the
+    plan is composed here, outside any transaction, and get_or_create_daily_plan stores
+    it unless a plan already exists; every caller gets the stored plan. Returns
+    (plan, plan_id). If the database cannot answer, the request fails (503) rather than
+    showing a plan that might differ from the stored one."""
+    import daily_plan as dp
+    composed = await _compose_plan(user, prof, progresses, day, now, tz, started_today)
+    try:
+        r = await repo.get_or_create_daily_plan(user["user_id"], day, composed)
+    except Exception as e:
+        logging.getLogger("vocabist").warning("get_or_create_daily_plan failed: %s", type(e).__name__)
+        raise HTTPException(status_code=503, detail=PLAN_NOT_LOADED_MESSAGE)
+    stored = (r or {}).get("plan")
+    if not isinstance(stored, dict) or stored.get("version") != dp.PLAN_VERSION \
+            or not isinstance(stored.get("activities"), list):
+        # A plan from an older plan format holds today's slot: show a fresh one, unstored.
+        logging.getLogger("vocabist").warning("stored plan for %s has another format", day.isoformat())
+        return composed, None
+    return stored, (r or {}).get("plan_id")
 
 
 async def today_plan_state(user: dict, clock, create: bool = True) -> dict:
     """Today's frozen plan with progress. Creates (and stores) the plan on first use.
 
-    The plan is stored as a `daily_plan_created` analytics event (no new table). If
-    storing fails, the plan is rebuilt on the next call; the per-day new-word
-    allowance is still enforced from progress rows, so it cannot refill."""
+    The plan is stored as a `daily_plan_created` analytics event (no new table). With
+    PostgreSQL (repo.ATOMIC_PLANS) the database keeps exactly one per learning day.
+    Other repositories use an in-process lock (one API process only); if storing fails
+    there, the plan is rebuilt on the next call."""
     import daily_plan as dp
 
     uid = user["user_id"]
@@ -883,8 +917,14 @@ async def today_plan_state(user: dict, clock, create: bool = True) -> dict:
     prof = await get_or_create_profile(uid)
     progresses = await repo.get_all_progress(uid)
     day, answers_week, plan_events = await learning_day(uid, tz, now)
-    plan = dp.pick_stored_plan(plan_events, day)
-    if plan is None and create:
+    stored_event = dp.pick_stored_plan_event(plan_events, day)
+    plan = (stored_event or {}).get("props", {}).get("plan") if stored_event else None
+    plan_id = (stored_event or {}).get("id")
+    if plan is None and create and getattr(repo, "ATOMIC_PLANS", False):
+        started_today = dp.new_words_started(day, answers_week, progresses, tz)
+        plan, plan_id = await _get_or_create_plan_atomic(user, prof, progresses, day, now, tz, started_today)
+        plan_events = await repo.get_events_since(uid, "daily_plan_created", since)
+    elif plan is None and create:
         lock = _PLAN_LOCKS.setdefault((uid, day.isoformat()), _asyncio.Lock())
         if len(_PLAN_LOCKS) > 5000:
             for k, lk in list(_PLAN_LOCKS.items()):
@@ -898,9 +938,11 @@ async def today_plan_state(user: dict, clock, create: bool = True) -> dict:
                 started_today = dp.new_words_started(day, answers_week, progresses, tz)
                 plan = await _create_plan(user, prof, progresses, day, now, tz, started_today)
                 plan_events = await repo.get_events_since(uid, "daily_plan_created", since)
-                plan = dp.pick_stored_plan(plan_events, day) or plan
+                stored_event = dp.pick_stored_plan_event(plan_events, day)
+                plan = (stored_event or {}).get("props", {}).get("plan") or plan
+                plan_id = (stored_event or {}).get("id")
     if plan is None:
-        return {"day": day, "tz": tz, "plan": None, "progress": None, "prof": prof,
+        return {"day": day, "tz": tz, "plan": None, "plan_id": None, "progress": None, "prof": prof,
                 "progresses": progresses, "plan_events": plan_events, "answers_week": answers_week,
                 "new_words_left": await new_words_left(user, progresses, tz, now, day, answers_week)}
 
@@ -910,7 +952,7 @@ async def today_plan_state(user: dict, clock, create: bool = True) -> dict:
     left = await new_words_left(user, progresses, tz, now, day, answers_week)
     progress = dp.plan_progress(plan, answers_week, dp.plan_sessions(started, day), tz,
                                 seen_ids={p["word_id"] for p in progresses}, new_allowance_left=left)
-    return {"day": day, "tz": tz, "plan": plan, "progress": progress, "prof": prof,
+    return {"day": day, "tz": tz, "plan": plan, "plan_id": plan_id, "progress": progress, "prof": prof,
             "progresses": progresses, "plan_events": plan_events, "answers_week": answers_week,
             "new_words_left": left}
 
@@ -951,6 +993,9 @@ async def plan_today(
     week = dp.week_consistency(st["answers_week"], _plan_totals(st["plan_events"]), day, st["tz"])
     return {
         "date": day.isoformat(),
+        # The stored plan's id (the same for every request on this learning day); null
+        # when the repository does not expose one.
+        "plan_id": str(st["plan_id"]) if st.get("plan_id") is not None else None,
         "timezone": dp.tz_label(st["tz"]),
         "is_new_student": len(progresses) == 0,
         "target": plan["target"] if plan else dp.daily_target(prof.get("daily_minutes")),
@@ -1166,7 +1211,7 @@ async def practice_answer(body: AnswerBody, user: dict = Depends(get_current_use
         cached = _RECENT_ATTEMPTS.get((uid, aid))
         if cached:
             return {**cached, "duplicate": True}
-        if sid:
+        if sid and not getattr(repo, "ATOMIC_ANSWERS", False):   # the database checks attempts itself
             since = session_started_at(sid, now)
             try:
                 prior = find_attempt(await repo.get_answer_events_since(uid, since), sid, aid) if since else None
@@ -1219,9 +1264,13 @@ def _new_word_lock(uid: str):
 
 
 async def _recorded_result(uid: str, word_id: str, p: dict) -> dict:
-    """Response for an attempt that was already recorded (retry / double submit)."""
+    """Response for an attempt that was already recorded (retry / double submit).
+    `xp_gain` is the XP added by this request (0); `xp_awarded` is the XP the attempt
+    earned when it was recorded (null if it was recorded before XP was stored with it)."""
     cur = await repo.get_word_progress(uid, word_id) or {}
+    xp = p.get("xp_gain")
     return {"duplicate": True, "correct": bool(p.get("correct")), "correct_answer": p.get("correct_answer"),
+            "xp_awarded": int(xp) if isinstance(xp, (int, float)) else None,
             "status": cur.get("status", p.get("status_after")),
             "mastery_score": cur.get("mastery_score", p.get("mastery_after")),
             "confidence_score": cur.get("confidence_score"), "difficulty": cur.get("difficulty"),
@@ -1253,7 +1302,7 @@ def _answer_result(correct, correct_answer, updated, xp_gain, just_mastered) -> 
     return {"correct": correct, "correct_answer": correct_answer,
             "status": updated["status"], "mastery_score": updated["mastery_score"],
             "confidence_score": updated["confidence_score"], "difficulty": updated["difficulty"],
-            "xp_gain": xp_gain, "just_mastered": just_mastered,
+            "xp_gain": xp_gain, "xp_awarded": xp_gain, "just_mastered": just_mastered,
             "reason_codes": updated["last_reason_codes"],
             "next_review_at": updated["next_review_at"].isoformat(), "duplicate": False}
 
@@ -1279,6 +1328,9 @@ async def _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid
     import daily_plan as dp
     if day is None:
         day = dp.local_day(now, clock)
+    if getattr(repo, "ATOMIC_ANSWERS", False):
+        return await _record_answer_atomic(uid, body, word_meta, correct, correct_answer, sid, aid, now,
+                                           limit, clock, day)
     prev = await repo.get_word_progress(uid, body.word_id)
     if prev is None and getattr(repo, "ATOMIC_NEW_WORDS", False):
         return await _start_new_word_atomic(uid, body, word_meta, correct, correct_answer, sid, aid, now,
@@ -1295,6 +1347,57 @@ async def _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid
                     raise HTTPException(status_code=409, detail=NEW_WORD_LIMIT_MESSAGE)
             return await _apply_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now, prev, clock, day)
     return await _apply_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now, prev, clock, day)
+
+
+ANSWER_ATTEMPTS = 5   # re-read and recompute when another answer on the word landed first
+
+
+async def _record_answer_atomic(uid, body, word_meta, correct, correct_answer, sid, aid, now,
+                                limit, clock, day) -> dict:
+    """Every scored answer through public.record_answer (migration 013): the progress
+    update, the answer event with its XP (the ledger row, unique per attempt id), the XP
+    balance and, for a new word, the daily allowance, in one transaction.
+
+    The update is computed here from the progress row just read; the database applies it
+    only if the row still has the same number of answers, otherwise ('stale') it is read
+    and computed again. A repeated attempt id is answered from the recorded event on
+    every instance. If the database cannot decide, nothing is recorded and the request
+    fails with 503 (retrying the same attempt is safe)."""
+    log = logging.getLogger("vocabist")
+    for _ in range(ANSWER_ATTEMPTS):
+        try:
+            prev = await repo.get_word_progress(uid, body.word_id)
+        except Exception as e:
+            log.warning("record_answer: progress read failed: %s", type(e).__name__)
+            raise HTTPException(status_code=503, detail=ANSWER_NOT_SAVED_MESSAGE)
+        updated = adaptive_update_progress(prev, correct, body.response_time_ms, word_meta, now)
+        doc = {"user_id": uid, "word_id": body.word_id, **updated}
+        if not prev:
+            doc["created_at"] = now
+        just_mastered = updated["status"] == "MASTERED" and not (prev and prev.get("status") == "MASTERED")
+        xp_gain = 10 if correct else 2
+        props = _answer_props(body, correct, correct_answer, sid, aid, prev, updated, day, clock)
+        expected = int(prev.get("times_seen") or 0) if prev else None
+        try:
+            r = await repo.record_answer(uid, body.word_id, aid, day, limit, expected, doc, props,
+                                         xp_gain, just_mastered)
+        except Exception as e:
+            log.warning("record_answer failed: %s", type(e).__name__)
+            raise HTTPException(status_code=503, detail=ANSWER_NOT_SAVED_MESSAGE)
+        status = (r or {}).get("status")
+        if status == "recorded":
+            result = _answer_result(correct, correct_answer, updated, xp_gain, just_mastered)
+            _remember_attempt(uid, aid, result)
+            return result
+        if status == "duplicate":
+            return await _recorded_result(uid, body.word_id, (r or {}).get("prior") or {})
+        if status == "limit":
+            raise HTTPException(status_code=409, detail=NEW_WORD_LIMIT_MESSAGE)
+        if status != "stale":
+            log.warning("record_answer: unexpected result")
+            raise HTTPException(status_code=503, detail=ANSWER_NOT_SAVED_MESSAGE)
+    log.warning("record_answer: still stale after %d attempts", ANSWER_ATTEMPTS)
+    raise HTTPException(status_code=503, detail=ANSWER_NOT_SAVED_MESSAGE)
 
 
 async def _start_new_word_atomic(uid, body, word_meta, correct, correct_answer, sid, aid, now,

@@ -10,7 +10,8 @@ name: Backend tests
 #
 # Job `postgres`: the daily new-word allowance in a real PostgreSQL server (a throwaway
 # CI service container, never Supabase): migrations 001-012 as on Supabase, then
-# concurrent connections, threads and separate processes (tests/test_pg_new_word_allowance.py).
+# concurrent connections, threads and separate processes (tests/test_pg_new_word_allowance.py,
+# migration 012; tests/test_pg_answers_and_plans.py, migration 013).
 on:
   workflow_dispatch:
   push:
@@ -63,6 +64,7 @@ jobs:
           tests/test_progress_overview_tz.py
           tests/test_learning_day_counts.py
           tests/test_new_word_atomic_api.py
+          tests/test_answer_atomic_api.py
           tests/test_account_integrity.py
           tests/test_discover_overview.py
           tests/test_word_lesson.py
@@ -120,10 +122,12 @@ jobs:
             psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f "$f"
           done
 
-      - name: Migration 012, twice (must be idempotent)
+      - name: Migrations 012 and 013, each twice (must be idempotent)
         run: |
-          psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f migrations/012_atomic_new_word_allowance.sql
-          psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f migrations/012_atomic_new_word_allowance.sql
+          for f in migrations/012_atomic_new_word_allowance.sql migrations/013_atomic_answers_xp_and_daily_plans.sql; do
+            psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f "$f"
+            psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f "$f"
+          done
 
       - name: PostgreSQL tests (real connections, threads, processes)
-        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py
+        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py tests/test_pg_answers_and_plans.py

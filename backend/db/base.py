@@ -15,6 +15,11 @@ class DatabaseRepository:
     # (atomic across API instances). False: the API uses an in-process lock instead,
     # which is only correct for a single API process.
     ATOMIC_NEW_WORDS = False
+    # True when record_answer records every scored answer (progress, answer event with
+    # its XP, XP balance, allowance) in one database transaction, unique per attempt id
+    # (migration 013); and when get_or_create_daily_plan stores one plan per learning day.
+    ATOMIC_ANSWERS = False
+    ATOMIC_PLANS = False
 
     # ------------------------------------------------------------------ #
     # AUTH — sessions + users
@@ -232,6 +237,18 @@ class DatabaseRepository:
         """First scored answer on a word with no progress row, decided atomically:
         {"status": "started" | "limit" | "exists" | "duplicate", ...}. Only for
         repositories with ATOMIC_NEW_WORDS = True (see migration 012)."""
+        raise NotImplementedError
+
+    async def record_answer(
+        self, user_id: str, word_id: str, attempt_id: Optional[str], learning_day: Any,
+        daily_limit: Optional[int], expected_times_seen: Optional[int], progress_doc: Dict[str, Any],
+        answer_props: Dict[str, Any], xp_gain: int, just_mastered: bool,
+    ) -> Dict[str, Any]:
+        """{"status": "recorded" | "duplicate" | "stale" | "limit", ...} (migration 013)."""
+        raise NotImplementedError
+
+    async def get_or_create_daily_plan(self, user_id: str, plan_date: Any, plan: Dict[str, Any]) -> Dict[str, Any]:
+        """{"status": "created" | "existing", "plan_id", "plan", ...} (migration 013)."""
         raise NotImplementedError
 
     # ------------------------------------------------------------------ #

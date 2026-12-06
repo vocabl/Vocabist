@@ -90,8 +90,8 @@ word the student has no progress row for. One RPC call is one transaction:
 
 The API passes the learning day it computed with the shared clock; the function only accepts days
 from UTC today − 1 to UTC today + 3 and invents no time-zone rule of its own. The unique
-`(user_id, word_id)` constraint stops a word from being started twice. XP is added after the commit
-(as before, a separate call). The database is the source of truth: there is no in-memory fallback
+`(user_id, word_id)` constraint stops a word from being started twice. Since migration 013 the same
+steps run inside `record_answer`, together with the answer's XP (next section). The database is the source of truth: there is no in-memory fallback
 when it cannot decide.
 
 Tested against a real PostgreSQL 16 server in CI (`tests/test_pg_new_word_allowance.py`): 20
@@ -106,30 +106,89 @@ instance uses this function (all instances must run the same release; see deploy
 Other repositories (`DB_BACKEND=mongo`, `dual`, tests) keep the previous in-process lock, which is
 only correct for one API process.
 
+### Answers, XP and attempt ids (migration 013)
+
+With `DB_BACKEND=supabase` every scored answer, on a new or an already started word, goes through
+`public.record_answer` (one RPC call = one transaction). `start_new_word` (012) is no longer called
+by this release; it stays in the database for API instances still running the previous release.
+
+| | |
+|---|---|
+| Transaction | One call: progress row (insert or update), `answer_submitted` event with `xp_gain`, `users.xp` and `profiles.xp`, `word_mastered` event when mastered |
+| Lock | `pg_advisory_xact_lock` per student (same key as 012, so both functions serialise during a rolling deploy); other students never wait. `lock_timeout = 5s` |
+| Unique key | `analytics_answer_attempt_unique`: `(user_id, props->>'attempt_id')` for answer events that carry `xp_gain` (written only by `record_answer`); older events are checked by lookup under the same lock |
+| Idempotency key | The attempt id the server issues with each question (`{session_id}:{n}`), validated (`^[A-Za-z0-9:_.-]{6,120}$`) and scoped to the signed-in student. The app already sends it and keeps it across app restarts |
+| Lost updates | The API computes the update from the row it read and passes its `times_seen`; if another answer landed first the database returns `stale` and the API re-reads and recomputes (up to 5 times) |
+| Retry | Same attempt again (any instance, after a timeout or a restart): `duplicate`, the recorded answer is returned, nothing is written. Response: `duplicate: true`, `xp_gain: 0` (added by this request), `xp_awarded` (what the attempt earned) |
+| Rollback | Any failed write (progress, ledger row, either XP balance) undoes all of them |
+| Failure response | `503` "Your answer could not be saved right now. Please try again."; nothing was recorded. `409` for the new-word limit |
+| Recovery | None needed: there is no partial state. A retry of the same attempt either finds it recorded or records it once |
+
+**XP.** The answer event's `xp_gain` is the XP ledger; the balances are updated in the same transaction,
+so they cannot diverge for answers recorded by `record_answer`. XP from before migration 013 has no
+ledger rows. For any student, `profiles.xp` = XP before 013 + the ledger sum since:
+
+```sql
+SELECT COALESCE(sum((props->>'xp_gain')::int), 0) FROM analytics_events
+WHERE user_id = $1 AND event = 'answer_submitted' AND props ? 'xp_gain';
+```
+
+XP values are unchanged (10 correct, 2 incorrect). Session completion awards no XP.
+
+**Older apps** that send no attempt id: each request is a separate answer. Updates are never lost
+(the `times_seen` check), but a network retry from such an app can be recorded twice, as before.
+
+### Daily plan creation (migration 013)
+
+`public.get_or_create_daily_plan(user, learning_day, plan)` with the unique index
+`analytics_daily_plan_unique` on `(user_id, props->>'plan_date')` for `daily_plan_created` events:
+
+| | |
+|---|---|
+| Transaction | One call: `INSERT … ON CONFLICT DO NOTHING`, then read the stored plan |
+| Lock | The unique index: a concurrent second insert waits for the first, then does nothing. `lock_timeout = 5s` |
+| Unique key / idempotency key | (student, learning day). The learning day is the API's (`effective_learning_day`), so different ways of sending the same clock and westward travel resolve to the same plan |
+| Retry | Returns the stored plan (`status: existing`); the stored plan is never changed |
+| Failure response | `503` "Today's plan could not be loaded right now. Please try again." (no unstored plan is shown) |
+
+The plan is composed in the API before the call (no transaction is open while composing). Every
+caller gets the stored plan; `/plan/today` returns its `plan_id` (the event id). A stored plan in an
+older plan format is shown as a fresh, unstored plan.
+
 ### Deployment order
 
-1. Apply `backend/migrations/012_atomic_new_word_allowance.sql` in the Supabase SQL Editor (it is
-   additive and can be run again safely). Migrations 010 and 011 must already be applied.
-2. Then deploy the API. An API with this release and no migration 012 refuses every first answer
-   on a new word with `503`.
-3. Check after step 1, before step 2:
-   `SELECT count(*) FROM pg_proc WHERE proname = 'start_new_word';` returns 1. Supabase reloads the
-   API schema cache after DDL; if the RPC is reported missing, run `NOTIFY pgrst, 'reload schema';`.
+1. Apply, in the Supabase SQL Editor, in order (each is additive and can be run again safely;
+   010 and 011 must already be applied):
+   1. `backend/migrations/012_atomic_new_word_allowance.sql`
+   2. `backend/migrations/013_atomic_answers_xp_and_daily_plans.sql`. It stops without changing
+      anything if a student already has two stored plans for one day; the message gives the query
+      to inspect them.
+2. Check: `SELECT proname FROM pg_proc WHERE proname IN ('start_new_word', 'record_answer',
+   'get_or_create_daily_plan');` returns 3 rows. Supabase reloads the API schema cache after DDL;
+   if an RPC is reported missing, run `NOTIFY pgrst, 'reload schema';`.
+3. Then deploy the API. This release without 012 and 013 refuses answers and new plans with `503`.
 
 ## Plan storage and integrity
 
-- The plan is frozen per local day and stored as a `daily_plan_created` analytics event: no
+- The plan is frozen per learning day and stored as a `daily_plan_created` analytics event: no
   new table, deleted with the account.
-- Creation runs under a per-user, per-day lock and re-reads before writing, so concurrent first
-  requests store one plan. Across processes, the earliest stored plan wins for everyone.
-- If storing fails, the next request rebuilds the plan. New words still cannot refill, because
-  the allowance is counted from progress rows.
+- With PostgreSQL the database keeps exactly one per (student, learning day) on every API instance
+  (above). Other repositories (MongoDB, tests) use an in-process lock and the earliest stored plan.
 - Missed days: reviews are capped at the daily target; the rest stays due (`review_backlog`),
   and new words are only added while there is room.
 - Words that already have progress (including mastered ones) are never planned as new.
-- Completing a session twice records it once (existing session-completion guard).
+- Completing a session twice records it once on one API instance (session-completion guard; see
+  limitations).
 - After an app or server restart, the stored plan and the recorded answers give the same plan
   and progress.
+
+### Remaining limitations
+
+- Session completion (`/practice/complete`) is guarded per process and by the recorded completion
+  event; two instances completing the same session at the same instant could store it twice. It
+  awards no XP, and the streak advances at most once per learning day.
+- Older apps without attempt ids: see above.
+- MongoDB / dual backends keep the in-process locks (one API process only).
 
 ## Session persistence (assessment)
 

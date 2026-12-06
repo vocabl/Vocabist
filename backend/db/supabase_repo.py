@@ -114,6 +114,43 @@ def start_new_word_params(user_id: str, word_id: str, learning_day: Any, daily_l
     }
 
 
+def record_answer_params(user_id: str, word_id: str, attempt_id: Optional[str], learning_day: Any,
+                         daily_limit: Optional[int], expected_times_seen: Optional[int],
+                         progress_doc: Dict[str, Any], answer_props: Dict[str, Any],
+                         xp_gain: int, just_mastered: bool) -> Dict[str, Any]:
+    """Arguments for public.record_answer (migration 013), JSON-serialisable."""
+    progress = _serialize_doc(progress_doc)
+    progress.pop("id", None)
+    return {
+        "p_user_id": user_id,
+        "p_word_id": word_id,
+        "p_attempt_id": attempt_id or None,
+        "p_learning_day": learning_day.isoformat() if hasattr(learning_day, "isoformat") else str(learning_day),
+        "p_daily_limit": None if daily_limit is None else int(daily_limit),
+        "p_expected_times_seen": None if expected_times_seen is None else int(expected_times_seen),
+        "p_progress": progress,
+        "p_answer_props": _serialize_doc(answer_props),
+        "p_xp_gain": int(xp_gain),
+        "p_just_mastered": bool(just_mastered),
+    }
+
+
+def daily_plan_params(user_id: str, plan_date: Any, plan: Dict[str, Any]) -> Dict[str, Any]:
+    """Arguments for public.get_or_create_daily_plan (migration 013)."""
+    return {"p_user_id": user_id,
+            "p_plan_date": plan_date.isoformat() if hasattr(plan_date, "isoformat") else str(plan_date),
+            "p_plan": plan}
+
+
+def _rpc_object(r: Any, name: str) -> Dict[str, Any]:
+    data = r.data if r is not None else None
+    if isinstance(data, list):          # some PostgREST versions wrap scalar results
+        data = data[0] if data else None
+    if not isinstance(data, dict) or "status" not in data:
+        raise RuntimeError(f"{name} returned no decision")
+    return data
+
+
 # ------------------------------------------------------------------ #
 # BYTEA helpers
 # ------------------------------------------------------------------ #
@@ -617,12 +654,27 @@ class SupabaseRepository(DatabaseRepository):
         sb = await self._client()
         r = await sb.rpc("start_new_word", start_new_word_params(
             user_id, word_id, learning_day, daily_limit, progress_doc, answer_props, attempt_id)).execute()
-        data = r.data if r is not None else None
-        if isinstance(data, list):          # some PostgREST versions wrap scalar results
-            data = data[0] if data else None
-        if not isinstance(data, dict) or "status" not in data:
-            raise RuntimeError("start_new_word returned no decision")
-        return data
+        return _rpc_object(r, "start_new_word")
+
+    # Every scored answer and its XP in one transaction; one plan per learning day (013).
+    ATOMIC_ANSWERS = True
+    ATOMIC_PLANS = True
+
+    async def record_answer(
+        self, user_id: str, word_id: str, attempt_id: Optional[str], learning_day: Any,
+        daily_limit: Optional[int], expected_times_seen: Optional[int], progress_doc: Dict[str, Any],
+        answer_props: Dict[str, Any], xp_gain: int, just_mastered: bool,
+    ) -> Dict[str, Any]:
+        sb = await self._client()
+        r = await sb.rpc("record_answer", record_answer_params(
+            user_id, word_id, attempt_id, learning_day, daily_limit, expected_times_seen,
+            progress_doc, answer_props, xp_gain, just_mastered)).execute()
+        return _rpc_object(r, "record_answer")
+
+    async def get_or_create_daily_plan(self, user_id: str, plan_date: Any, plan: Dict[str, Any]) -> Dict[str, Any]:
+        sb = await self._client()
+        r = await sb.rpc("get_or_create_daily_plan", daily_plan_params(user_id, plan_date, plan)).execute()
+        return _rpc_object(r, "get_or_create_daily_plan")
 
     # ------------------------------------------------------------------ #
     # DOMAIN: ATOMIC XP  (single RPC — prevents dual-write divergence)
@@ -691,7 +743,7 @@ class SupabaseRepository(DatabaseRepository):
         self, user_id: str, event: str, since: datetime
     ) -> List[Dict[str, Any]]:
         sb = await self._client()
-        r = await sb.table("analytics_events").select("props,created_at").eq(
+        r = await sb.table("analytics_events").select("id,props,created_at").eq(
             "user_id", user_id
         ).eq("event", event).gte(
             "created_at", since.isoformat()

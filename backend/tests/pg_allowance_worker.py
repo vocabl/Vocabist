@@ -36,6 +36,93 @@ def call_start_new_word(conn, params: dict) -> dict:
         return c.fetchone()[0]
 
 
+def call_record_answer(conn, p: dict) -> dict:
+    with conn.cursor() as c:
+        c.execute("SELECT public.record_answer(%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s)", (
+            p["p_user_id"], p["p_word_id"], p["p_attempt_id"], p["p_learning_day"], p["p_daily_limit"],
+            p["p_expected_times_seen"], json.dumps(p["p_progress"]), json.dumps(p["p_answer_props"]),
+            p["p_xp_gain"], p["p_just_mastered"]))
+        return c.fetchone()[0]
+
+
+def call_daily_plan(conn, p: dict) -> dict:
+    with conn.cursor() as c:
+        c.execute("SELECT public.get_or_create_daily_plan(%s, %s, %s::jsonb)",
+                  (p["p_user_id"], p["p_plan_date"], json.dumps(p["p_plan"])))
+        return c.fetchone()[0]
+
+
+def answer_once(conn, user_id, word_id, attempt_id, day, correct=True, limit=None, retries=60):
+    """What the API does for one answer (server._record_answer_atomic): read the row,
+    compute the update with the real engine, record it; recompute on 'stale'."""
+    from adaptive_learning import update_progress
+    from db.supabase_repo import record_answer_params
+    from psycopg2.extras import RealDictCursor
+    from datetime import timezone
+    for _ in range(retries):
+        with conn.cursor(cursor_factory=RealDictCursor) as c:
+            c.execute("SELECT * FROM public.user_word_progress WHERE user_id = %s AND word_id = %s", (user_id, word_id))
+            r = c.fetchone()
+        prev = {k: _plain(v) for k, v in r.items()} if r else None
+        now = datetime.now(timezone.utc)
+        upd = update_progress(prev, correct, 3000, {"cefr": "B1"}, now)
+        doc = {"user_id": user_id, "word_id": word_id, **upd}
+        if not prev:
+            doc["created_at"] = now
+        props = {"word_id": word_id, "correct": correct, "mode": "meaning_mcq", "attempt_id": attempt_id,
+                 "local_date": str(day), "tz": "UTC", "new_word": prev is None}
+        res = call_record_answer(conn, record_answer_params(
+            user_id, word_id, attempt_id, day, limit, int(prev["times_seen"]) if prev else None, doc, props,
+            10 if correct else 2, False))
+        if res["status"] != "stale":
+            return res
+    return {"status": "gave-up"}
+
+
+def answer_worker(dsn, barrier, jobs, out):
+    """Process entry: each job = one answer (answer_once) on its own connection."""
+    results = [None] * len(jobs)
+
+    def run(i, job):
+        conn = connect(dsn)
+        try:
+            barrier.wait(timeout=60)
+            results[i] = answer_once(conn, job["user_id"], job["word_id"], job.get("attempt_id"),
+                                     date.fromisoformat(job["day"]), job.get("correct", True), job.get("limit"))["status"]
+        except Exception as e:
+            results[i] = f"error:{type(e).__name__}:{e}"
+        finally:
+            conn.close()
+    threads = [threading.Thread(target=run, args=(i, j)) for i, j in enumerate(jobs)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    out.put(results)
+
+
+def plan_worker(dsn, barrier, jobs, out):
+    """Process entry: each job = one get_or_create_daily_plan call on its own connection."""
+    results = [None] * len(jobs)
+
+    def run(i, job):
+        conn = connect(dsn)
+        try:
+            barrier.wait(timeout=60)
+            r = call_daily_plan(conn, {"p_user_id": job["user_id"], "p_plan_date": job["day"], "p_plan": job["plan"]})
+            results[i] = {"status": r["status"], "plan_id": r["plan_id"], "plan": r["plan"]}
+        except Exception as e:
+            results[i] = {"status": f"error:{type(e).__name__}:{e}"}
+        finally:
+            conn.close()
+    threads = [threading.Thread(target=run, args=(i, j)) for i, j in enumerate(jobs)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    out.put(results)
+
+
 def sql_params(user_id, word_id, day, limit, attempt_id=None, now=None, props=None) -> dict:
     """The arguments the API sends (db.supabase_repo.start_new_word_params), with a real
     first-answer progress row from the adaptive engine."""
@@ -84,9 +171,11 @@ def _plain(v):
     return v
 
 
-def make_pg_repo(dsn: str):
-    """FakeRepo (words, profile, XP in memory) whose progress rows and answer events
-    live in PostgreSQL, and which uses public.start_new_word like SupabaseRepository."""
+def make_pg_repo(dsn: str, atomic_answers: bool = False):
+    """FakeRepo (words and profile in memory) whose progress rows, answer events and
+    daily plans live in PostgreSQL. atomic_answers=False: public.start_new_word for new
+    words (migration 012). True: public.record_answer and get_or_create_daily_plan for
+    everything, like SupabaseRepository (migration 013)."""
     from psycopg2.extras import RealDictCursor
     from test_practice_flow import FakeRepo
     from db.supabase_repo import start_new_word_params
@@ -106,6 +195,8 @@ def make_pg_repo(dsn: str):
 
     class PgRepo(FakeRepo):
         ATOMIC_NEW_WORDS = True
+        ATOMIC_ANSWERS = atomic_answers
+        ATOMIC_PLANS = atomic_answers
 
         def __init__(self, user_id):
             super().__init__()
@@ -147,8 +238,17 @@ def make_pg_repo(dsn: str):
         async def start_new_word(self, uid, wid, day, limit, doc, props, aid):
             return call_start_new_word(conn(), start_new_word_params(uid, wid, day, limit, doc, props, aid))
 
+        async def record_answer(self, uid, wid, aid, day, limit, expected, doc, props, xp, mastered):
+            from db.supabase_repo import record_answer_params
+            return call_record_answer(conn(), record_answer_params(uid, wid, aid, day, limit, expected, doc,
+                                                                   props, xp, mastered))
+
+        async def get_or_create_daily_plan(self, uid, day, plan):
+            from db.supabase_repo import daily_plan_params
+            return call_daily_plan(conn(), daily_plan_params(uid, day, plan))
+
         async def log_event(self, uid, event, props):
-            if event == "answer_submitted":
+            if event in ("answer_submitted", "daily_plan_created"):
                 with conn().cursor() as c:
                     c.execute("INSERT INTO public.analytics_events (user_id, event, props) VALUES (%s, %s, %s::jsonb)",
                               (uid, event, json.dumps(props, default=str)))
@@ -160,11 +260,66 @@ def make_pg_repo(dsn: str):
                         "AND event = 'answer_submitted' AND created_at >= %s", (uid, since))
 
         async def get_events_since(self, uid, event, since):
-            if event == "answer_submitted":
-                return await self.get_answer_events_since(uid, since)
+            if event in ("answer_submitted", "daily_plan_created"):
+                return rows("SELECT id, props, created_at FROM public.analytics_events WHERE user_id = %s "
+                            "AND event = %s AND created_at >= %s", (uid, event, since))
             return await super().get_events_since(uid, event, since)
 
     return PgRepo
+
+
+def _api_client(dsn, user_id, atomic_answers):
+    from fastapi.testclient import TestClient
+    import server
+    from test_practice_flow import USER
+    server.repo = make_pg_repo(dsn, atomic_answers)(user_id)
+    server.app.dependency_overrides[server.get_current_user] = lambda: {**USER, "user_id": user_id}
+    return server, TestClient
+
+
+def answer_bodies_worker(dsn, barrier, user_id, bodies, out):
+    """Process entry: one API instance (migration 013 mode) submitting the given answer
+    bodies at once, one thread each. Returns [(status_code, json)]."""
+    try:
+        server, TestClient = _api_client(dsn, user_id, True)
+        res = [None] * len(bodies)
+
+        def run(i, body):
+            c = TestClient(server.app)
+            barrier.wait(timeout=60)
+            r = c.post("/api/practice/answer", json=copy.deepcopy(body))
+            res[i] = (r.status_code, r.json())
+        threads = [threading.Thread(target=run, args=(i, b)) for i, b in enumerate(bodies)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        out.put(res)
+    except Exception as e:
+        out.put([(0, f"error:{type(e).__name__}:{e}")])
+
+
+def plan_api_worker(dsn, barrier, user_id, clocks, out):
+    """Process entry: one API instance (migration 013 mode) requesting /plan/today at
+    once from one thread per clock. Returns [(status_code, plan_id, date, activities)]."""
+    try:
+        server, TestClient = _api_client(dsn, user_id, True)
+        res = [None] * len(clocks)
+
+        def run(i, clock):
+            c = TestClient(server.app)
+            barrier.wait(timeout=60)
+            r = c.get("/api/plan/today", params=clock)
+            j = r.json()
+            res[i] = (r.status_code, j.get("plan_id"), j.get("date"), j.get("activities"))
+        threads = [threading.Thread(target=run, args=(i, k)) for i, k in enumerate(clocks)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        out.put(res)
+    except Exception as e:
+        out.put([(0, f"error:{type(e).__name__}:{e}", None, None)])
 
 
 def api_worker(dsn, barrier, user_id, word_ids, tz, out):
