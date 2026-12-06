@@ -16,6 +16,18 @@
 -- ============================================================
 
 -- ------------------------------------------------------------
+-- 013-guard. Dependency guard: stop before changing anything when an earlier
+--       migration is missing (function bodies are not checked at creation).
+-- ------------------------------------------------------------
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'user_word_progress' AND column_name = 'first_learning_day') THEN
+        RAISE EXCEPTION 'migration 013: run 012 first (user_word_progress.first_learning_day is missing)' USING ERRCODE = '55000';
+    END IF;
+END
+$$;
+
+-- ------------------------------------------------------------
 -- 013a. Pre-checks: never build a unique index over rows that violate it.
 --   Answer events written by record_answer carry props.xp_gain (the XP ledger);
 --   no earlier code wrote that key, so the attempt rule only covers new rows and

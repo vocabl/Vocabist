@@ -231,7 +231,7 @@ def review_update(prev: Optional[Dict[str, Any]], correct: bool, response_time_m
                            list(out.get("recent_results") or []), lapsed)
     first_mastered = (prev or {}).get("first_mastered_at")
     if not first_mastered and was_legacy_mastered and prev:
-        first_mastered = _aware(prev.get("updated_at")) or _aware(prev.get("last_reviewed_at")) or now
+        first_mastered = _aware(prev.get("last_reviewed_at")) or _aware(prev.get("updated_at")) or now
     if status == "MASTERED" and not first_mastered:
         first_mastered = now
 

@@ -29,6 +29,24 @@
 -- ============================================================
 
 -- ------------------------------------------------------------
+-- 017-guard. Dependency guard: stop before changing anything when an earlier
+--       migration is missing (function bodies are not checked at creation).
+-- ------------------------------------------------------------
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'user_word_progress' AND column_name = 'first_learning_day') THEN
+        RAISE EXCEPTION 'migration 017: run 012 first (user_word_progress.first_learning_day is missing)' USING ERRCODE = '55000';
+    END IF;
+    IF to_regprocedure('public.record_answer(text,text,text,date,integer,integer,jsonb,jsonb,integer,boolean)') IS NULL THEN
+        RAISE EXCEPTION 'migration 017: run 013 first (public.record_answer is missing)' USING ERRCODE = '55000';
+    END IF;
+    IF to_regclass('public.learning_sessions') IS NULL THEN
+        RAISE EXCEPTION 'migration 017: run 015 first (public.learning_sessions is missing)' USING ERRCODE = '55000';
+    END IF;
+END
+$$;
+
+-- ------------------------------------------------------------
 -- 017a. Columns
 -- ------------------------------------------------------------
 ALTER TABLE public.user_word_progress
@@ -94,8 +112,10 @@ UPDATE public.user_word_progress p SET
                             'context', COALESCE(ev.context, 0),
                             'listening', COALESCE(ev.listening, 0),
                             'legacy_mastered', p.status = 'MASTERED'),
+    -- last_reviewed_at first: updated_at is rewritten by the 007 trigger on every
+    -- UPDATE (012's backfill included), so it may hold the migration time
     first_mastered_at = CASE WHEN p.status = 'MASTERED'
-                             THEN COALESCE(p.first_mastered_at, p.updated_at, p.last_reviewed_at, now())
+                             THEN COALESCE(p.first_mastered_at, p.last_reviewed_at, p.updated_at, now())
                              ELSE p.first_mastered_at END,
     -- kept when set; a row with no date gets one interval after its last review
     next_review_at    = COALESCE(p.next_review_at,

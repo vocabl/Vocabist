@@ -21,6 +21,21 @@
 -- ============================================================
 
 -- ------------------------------------------------------------
+-- 015-guard. Dependency guard: stop before changing anything when an earlier
+--       migration is missing (function bodies are not checked at creation).
+-- ------------------------------------------------------------
+DO $$
+BEGIN
+    IF to_regprocedure('public.record_answer(text,text,text,date,integer,integer,jsonb,jsonb,integer,boolean)') IS NULL THEN
+        RAISE EXCEPTION 'migration 015: run 013 first (public.record_answer is missing)' USING ERRCODE = '55000';
+    END IF;
+    IF to_regprocedure('public.complete_session(text,text,date,boolean,integer,integer,integer,text,jsonb)') IS NULL THEN
+        RAISE EXCEPTION 'migration 015: run 014 first (public.complete_session is missing)' USING ERRCODE = '55000';
+    END IF;
+END
+$$;
+
+-- ------------------------------------------------------------
 -- 015a. learning_sessions: one row per practice session (same id as before:
 --       "s<13-digit ms>_<8 hex>"). Answer outcomes, XP, streaks and completion
 --       history stay where they are; this row only makes the session resumable.

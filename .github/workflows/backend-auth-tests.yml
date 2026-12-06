@@ -15,7 +15,8 @@ name: Backend tests
 # tests/test_pg_session_completion.py, migration 014; tests/test_pg_learning_continuity.py,
 # migration 015; tests/test_pg_entitlements.py, migration 016; tests/test_pg_smart_review.py,
 # migration 017, including measured queue timings at 1,000 / 10,000 / 50,000 rows;
-# tests/test_pg_content_audit.py, migration 018).
+# tests/test_pg_content_audit.py, migration 018; tests/test_pg_upgrade_path.py, upgrade from
+# pre-012 data; tests/test_pg_security_baseline.py, RLS / grants / RPC contract, migration 019).
 on:
   workflow_dispatch:
   push:
@@ -114,6 +115,7 @@ jobs:
     env:
       VOCABIST_PG_TEST_DSN: postgresql://vocabist@localhost:5432/vocabist_test
       DB_BACKEND: mongo   # never contacted: the tests replace server.repo
+      VOCABIST_PG_LEGACY_FIXTURE: "1"   # tests/test_pg_upgrade_path.py: the fixture step below ran
     steps:
       - uses: actions/checkout@v4
 
@@ -126,11 +128,20 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt pytest==9.1.1 psycopg2-binary==2.9.10
 
-      - name: Supabase roles (names only, no login)
+      - name: Supabase roles and default privileges (as on a Supabase project)
+        # Supabase grants anon / authenticated ALL on new tables and EXECUTE on new
+        # functions in public. Reproduce that so the permission tests cannot pass only
+        # because CI is stricter than production. service_role bypasses RLS there too.
         run: |
-          for r in anon authenticated service_role; do
-            psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE $r NOLOGIN"
-          done
+          psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
+          SQL
 
       - name: Migrations 001-011 (as applied on Supabase)
         run: |
@@ -139,15 +150,38 @@ jobs:
             psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f "$f"
           done
 
-      - name: Migrations 012-018, each twice (must be idempotent)
+      - name: Representative pre-012 data (upgrade path, tests/pg_legacy_fixture.py)
+        run: python tests/pg_legacy_fixture.py
+
+      - name: Migrations 012-019 in order, each twice, each in one transaction (psql -1)
         run: |
-          for f in migrations/012_atomic_new_word_allowance.sql migrations/013_atomic_answers_xp_and_daily_plans.sql migrations/014_atomic_session_completion.sql migrations/015_universal_learning_continuity.sql migrations/016_entitlement_security.sql migrations/017_fsrs_review_state.sql migrations/018_vocabulary_content_enrichment.sql; do
-            psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f "$f"
-            psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f "$f"
+          for n in 012 013 014 015 016 017 018 019; do
+            f=$(ls migrations/${n}_*.sql)
+            echo "== $f"
+            psql "$VOCABIST_PG_TEST_DSN" -1 -v ON_ERROR_STOP=1 -q -f "$f"
+            psql "$VOCABIST_PG_TEST_DSN" -1 -v ON_ERROR_STOP=1 -q -f "$f"
           done
 
-      - name: PostgreSQL tests (real connections, threads, processes)
-        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py tests/test_pg_answers_and_plans.py tests/test_pg_session_completion.py tests/test_pg_learning_continuity.py tests/test_pg_entitlements.py tests/test_pg_smart_review.py tests/test_pg_content_audit.py -k "not perf"
+      - name: Out-of-order migrations stop before changing anything
+        run: |
+          psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE vocabist_dep_test"
+          DEP="postgresql://vocabist@localhost:5432/vocabist_dep_test"
+          for f in migrations/00[1-9]_*.sql migrations/01[01]_*.sql; do
+            psql "$DEP" -v ON_ERROR_STOP=1 -q -f "$f" > /dev/null
+          done
+          for n in 013 015 017; do
+            f=$(ls migrations/${n}_*.sql)
+            if psql "$DEP" -1 -v ON_ERROR_STOP=1 -q -f "$f" 2> err.txt; then
+              echo "::error::$f applied without its dependencies"; exit 1
+            fi
+            grep -q "migration $n: run 01" err.txt || { cat err.txt; exit 1; }
+            echo "$f refused: $(grep -o 'migration [0-9]*: [^(]*' err.txt)"
+          done
+          # the refused 017 left no column behind (single transaction)
+          test "$(psql "$DEP" -tAc "SELECT count(*) FROM information_schema.columns WHERE table_name = 'user_word_progress' AND column_name LIKE 'srs_%'")" = "0"
 
-      - name: Smart Review queue timings (1k / 10k / 50k rows; printed as SMART_REVIEW_PERF)
+      - name: PostgreSQL tests (real connections, threads, processes)
+        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py tests/test_pg_answers_and_plans.py tests/test_pg_session_completion.py tests/test_pg_learning_continuity.py tests/test_pg_entitlements.py tests/test_pg_smart_review.py tests/test_pg_content_audit.py tests/test_pg_upgrade_path.py tests/test_pg_security_baseline.py -k "not perf"
+
+      - name: Smart Review queue timings (1k / 10k / 50k rows; 1,000 / 10,000 students; printed as SMART_REVIEW_PERF*)
         run: python -m pytest -q -rs -s tests/test_pg_smart_review.py -k perf

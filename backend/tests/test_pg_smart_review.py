@@ -307,3 +307,70 @@ def test_perf_queue_and_counts_at_scale(pg):
         with pg.cursor() as c:
             c.execute("DELETE FROM public.user_word_progress WHERE user_id = %s", (uid,))
     sys.stderr.write("\nSMART_REVIEW_PERF " + json.dumps(report, indent=1) + "\n")
+
+
+def test_perf_queue_with_many_users_and_concurrent_readers(pg):
+    """1,000 and then 10,000 students with 20 progress rows each (200,000 rows), plus
+    whatever earlier tests left: one student's queue must still come from the index,
+    and 8 concurrent readers (separate connections) must not serialise. Real timings,
+    printed as JSON; the ceilings only catch a full-table or quadratic regression."""
+    import threading
+    from pg_allowance_worker import connect
+    report = {}
+    with pg.cursor() as c:
+        c.execute("INSERT INTO public.words (id, headword, canonical_key) "
+                  "SELECT 'pm_' || g, 'pm_' || g, 'pm_' || g FROM generate_series(1, 20) g ON CONFLICT (id) DO NOTHING")
+    made = 0
+    for target in (1_000, 10_000):
+        with pg.cursor() as c:
+            c.execute("INSERT INTO public.users (user_id, email) SELECT 'user_pm_' || g, 'pm' || g || '@example.test' "
+                      "FROM generate_series(%s, %s) g", (made + 1, target))
+            c.execute("""
+                INSERT INTO public.user_word_progress (user_id, word_id, status, times_seen, srs_stability,
+                    srs_difficulty, srs_state, scheduler_version, last_reviewed_at, next_review_at)
+                SELECT 'user_pm_' || u, 'pm_' || w,
+                       CASE WHEN (u + w) %% 6 = 0 THEN 'MASTERED' ELSE 'LEARNING' END, 3,
+                       1 + ((u * w) %% 60), 5, 2, 2, now() - make_interval(days => (u + w) %% 40),
+                       now() + make_interval(days => ((u * 7 + w * 3) %% 30) - 10)
+                FROM generate_series(%s, %s) u, generate_series(1, 20) w""", (made + 1, target))
+            c.execute("ANALYZE public.user_word_progress")
+            total = one(pg, "SELECT count(*) FROM public.user_word_progress")
+        made = target
+        uid = f"user_pm_{target // 2}"
+        q_med, q_max = _time(lambda: _sql_queue(pg, uid, datetime.now(timezone.utc), 20, 0, 5))
+        c_med, c_max = _time(lambda: one(pg, "SELECT public.review_counts(%s, now())", uid))
+        with pg.cursor() as c:
+            c.execute("EXPLAIN (ANALYZE, FORMAT TEXT) SELECT p.id FROM public.user_word_progress p "
+                      "WHERE p.user_id = %s AND p.next_review_at <= now()", (uid,))
+            plan = "\n".join(r[0] for r in c.fetchall())
+
+        out, errors = [], []
+
+        def reader(i):
+            conn = connect(DSN)
+            try:
+                t = time.perf_counter()
+                for k in range(25):
+                    _sql_queue(conn, f"user_pm_{(i * 97 + k * 13) % target + 1}", datetime.now(timezone.utc), 20, 0, 5)
+                out.append((time.perf_counter() - t) * 1000 / 25)
+            except Exception as e:
+                errors.append(type(e).__name__)
+            finally:
+                conn.close()
+        ts = [threading.Thread(target=reader, args=(i,)) for i in range(8)]
+        t0 = time.perf_counter()
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+        wall = (time.perf_counter() - t0) * 1000
+        assert not errors, errors
+        report[target] = {"students": target, "progress_rows_in_table": total,
+                          "one_student_queue_ms": {"median": q_med, "max": q_max},
+                          "one_student_counts_ms": {"median": c_med, "max": c_max},
+                          "concurrent_8x25_queue_calls_wall_ms": round(wall, 1),
+                          "concurrent_mean_ms_per_call": round(statistics.mean(out), 2),
+                          "plan": plan}
+        assert "Seq Scan" not in plan, plan                     # one student out of many: index only
+        assert q_med < 1000 and c_med < 1000
+    sys.stderr.write("\nSMART_REVIEW_PERF_MANY_USERS " + json.dumps(report, indent=1) + "\n")
