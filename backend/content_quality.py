@@ -72,6 +72,15 @@ IRREGULAR = {
     "meet": {"met"}, "put": {"put"}, "run": {"ran"}, "say": {"said", "says"}, "see": {"saw", "seen"},
     "send": {"sent"}, "set": {"set"}, "speak": {"spoke", "spoken"}, "take": {"took", "taken"},
     "tell": {"told"}, "think": {"thought"}, "write": {"wrote", "written"},
+    "begin": {"began", "begun"}, "choose": {"chose", "chosen"}, "drive": {"drove", "driven"},
+    "eat": {"ate", "eaten"}, "fall": {"fell", "fallen"}, "fly": {"flew", "flown"}, "forget": {"forgot", "forgotten"},
+    "freeze": {"froze", "frozen"}, "grow": {"grew", "grown"}, "hold": {"held"}, "lead": {"led"}, "lose": {"lost"},
+    "pay": {"paid"}, "rise": {"rose", "risen"}, "sell": {"sold"}, "sit": {"sat"}, "sleep": {"slept"},
+    "spend": {"spent"}, "stand": {"stood"}, "teach": {"taught"}, "understand": {"understood"}, "win": {"won"},
+    "wear": {"wore", "worn"},
+    # irregular plurals of nouns in the word bank
+    "phenomenon": {"phenomena"}, "criterion": {"criteria"}, "analysis": {"analyses"}, "hypothesis": {"hypotheses"},
+    "child": {"children"}, "person": {"people"},
 }
 MAX_SEPARATION = 3       # words allowed between verb and particle ("turn the music down")
 

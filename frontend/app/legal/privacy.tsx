@@ -23,6 +23,7 @@ export default function Privacy() {
           title: 'Text and photos you send for help',
           body: [
             'Sentences you write, text you translate, and photos or documents you scan are sent to our server and processed by AI language services from NVIDIA to give feedback, translations or word lists. We keep a record that you wrote a sentence, not the sentence itself. Photos and documents are processed and not stored. Translations are kept for up to 7 days in the server’s memory to avoid repeating work; they are not linked to your account.',
+            'Speaking practice: when pronunciation feedback is available, a recording is made only while you tap Record (at most 30 seconds). It is sent to our server and to Microsoft Azure AI Speech to compare it with the text you read, then deleted from your phone. Neither we nor the speech service store the recording. We keep the scores and which word or text you practised, not the recording or what was heard. You need to allow microphone access the first time; you can turn it off in your phone settings at any time.',
             'Words you import from text or photos may be added to the shared word library for review. They are not linked to your name.',
             'AI feedback can be wrong. It is guidance, not a grade.',
           ],

@@ -38,6 +38,10 @@ The texts are a factual draft, not legal advice, and make no compliance claims
 | Google sign-in stores email, name, picture; no Google password | `server.py` `/auth/google` |
 | Learning data: answers, progress, saved words, sessions, profile settings | `db/base.py` `USER_DATA_TABLES` |
 | Sentence text not stored, only a `sentence_written` event | `server.py` sentence feedback route |
+| Conversation replies not stored, only a `scenario_response` event | `server.py` `/scenarios/{id}/respond` |
+| Speaking: recording only after tapping Record, max 30 s, deleted from the phone after upload | `frontend/app/speaking/index.tsx` (`discard`) |
+| Speaking: audio converted in memory, sent to Azure AI Speech, not stored or logged; only scores kept (`speaking_attempt`) | `backend/ai/speech_assessment.py`, `server.py` `/speaking/assess` |
+| Azure real-time speech to text / pronunciation assessment does not store request audio | Microsoft "Data, privacy, and security for Speech to text" (learn.microsoft.com) |
 | Photos/documents processed in memory, not stored | `ai/tasks/multimodal.py`, Visual Capture routes |
 | Translations cached in process memory up to 7 days, not linked to a user | `server.py` translation cache |
 | Device-only: session token (SecureStore), language, accent, recent searches, unfinished session | `frontend/src/auth`, `src/utils/storage.ts`, `src/utils/resume.ts` |

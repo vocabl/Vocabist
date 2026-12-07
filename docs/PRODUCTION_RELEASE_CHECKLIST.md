@@ -11,7 +11,7 @@ commits carry `[skip render]`, so Render has not built them automatically.
 
 ## 2. Migration order and prerequisites
 
-Order: **010, 011, 012, 013, 014, 015, 016, 017, 018, 019, 021, 022** (020 comes after the deploy;
+Order: **010, 011, 012, 013, 014, 015, 016, 017, 018, 019, 021, 022, 023** (020 comes after the deploy;
 see `SECURITY_RELEASE_CHECKLIST.md`). Skip files already applied
 (re-running is safe). Details, dependency guards and test evidence:
 `docs/PRODUCTION_READINESS_DATABASE.md`.

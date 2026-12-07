@@ -31,7 +31,7 @@ whose commit equals the `main` HEAD you deploy).
 
 | Order | When | Files |
 |---|---|---|
-| 1 | before deploying the API | 010-019, 021 and 022, skipping those already applied (`PRODUCTION_READINESS_DATABASE.md`, `LEARNING_PLATFORM.md`) |
+| 1 | before deploying the API | 010-019 and 021-023, skipping those already applied (`PRODUCTION_READINESS_DATABASE.md`, `LEARNING_PLATFORM.md`) |
 | 2 | after the API is live and an existing session still works | 020 |
 
 ## Your manual steps
@@ -40,7 +40,7 @@ whose commit equals the `main` HEAD you deploy).
 
 1. Backup or point-in-time-recovery window.
 2. Run the read-only queries in `SUPABASE_SECURITY_VERIFICATION.md` and keep the output.
-3. Apply 010-019, 021 and 022 as needed, then `NOTIFY pgrst, 'reload schema';`.
+3. Apply 010-019 and 021-023 as needed, then `NOTIFY pgrst, 'reload schema';`.
 4. Re-run the verification queries: queries 1-6 return no rows (query 5: only
    `match_word_embeddings`).
 
@@ -71,7 +71,7 @@ in N minutes.").
 - **Before 020:** roll the API back on Render to the previous deploy. Every session the
   new API created or upgraded (any device used since the deploy) is hashed and stops
   working: those users sign in again. Sessions not used since the deploy keep working.
-  Migrations 010-019, 021 and 022 are additive and safe with the previous API.
+  Migrations 010-019 and 021-023 are additive and safe with the previous API.
 - **After 020:** roll back only to this release or later. An older API cannot read hashed
   tokens and would sign everyone out. If an older release is unavoidable, accept that all
   users sign in again; no data is lost.
