@@ -34,8 +34,12 @@ workflow and in the backend workflow's `e2e-api` job.
 
 ## Results
 
-Final run: [Android emulator smoke test, run 47875105089](https://github.com/vocabl/Vocabist/actions/runs/47875105089),
-on commit `340cdc7`, the last commit that changed code or tests. Later commits change only `docs/`.
+Final run: [Android emulator smoke test, run 47882767633](https://github.com/vocabl/Vocabist/actions/runs/47882767633),
+on commit `0c07a03`, the last commit that changed code, tests or build scripts. Later
+commits change only `docs/`. The workflow was then run again on the final commit (see the
+completion report). `0c07a03` differs from `340cdc7` only in the Android build scripts
+(reproducible builds), not in app or test code. The `340cdc7` run
+(47875105089) gave the same results: 28/28, 5/5 extra cycles, no crash.
 
 | Test | Result |
 |---|---|
@@ -87,12 +91,14 @@ What changed in `340cdc7`:
 - The workflow fails if any crash report or native-crash marker appears anywhere in the run.
 - Five extra terminate-and-relaunch cycles run as a diagnostic.
 
-Result on `340cdc7`: 7 cold relaunches in the authenticated build (1 gated, 5 extra, 1 in the
-`nvidia` phase), all signed in, with no crash.
+Result on `340cdc7` and again on `0c07a03`: each run had 7 cold relaunches in the
+authenticated build (1 gated, 5 extra, 1 in the `nvidia` phase), all signed in, with no
+crash.
 
 **Open defect:** one native Hermes crash at cold start. It happened in 1 of the 4 cold starts
 of the end-to-end build in the `dc946a1` run. Earlier runs had no crash in their 4 cold
-starts each, and the `340cdc7` run had none in 8 (the 7 relaunches plus the first start). It has been seen only on the
+starts each. The `340cdc7` and `0c07a03` runs had none in 8 cold starts each (the 7
+relaunches plus the first start). It has been seen only on the
 x86_64 emulator. It has not been reproduced on a phone, and its root cause is unknown.
 Section 13 of the completion report covers it.
 

@@ -186,8 +186,8 @@ which parts a person reviewed, so this is for you to decide (section 14).
 ## 8. Feature validation
 
 Details are in `docs/PHASE_7_1_MOBILE_VALIDATION.md`. The final run is
-[Android emulator smoke test, run 47875105089](https://github.com/vocabl/Vocabist/actions/runs/47875105089),
-on `340cdc7`, the last commit with code or test changes.
+[Android emulator smoke test, run 47882767633](https://github.com/vocabl/Vocabist/actions/runs/47882767633),
+on `0c07a03`, the last commit with code, test or build-script changes.
 
 | Test | Result |
 |---|---|
@@ -205,7 +205,7 @@ JavaScript engine (Hermes, `libhermesvm.so`) about 0.3 s after start, **not** a 
 the restart command. The UI driver now relaunches with the same `am start` command as the
 smoke test. It verifies that the process was terminated, requires the signed-in tab bar
 after relaunch, and fails on any crash report. The crash did not recur in the 8 cold starts
-on `340cdc7`, and it remains an open, intermittent defect (section 13).
+on `340cdc7` or the 8 on `0c07a03`, and it remains an open, intermittent defect (section 13).
 
 All 24 requested items were exercised at the API level, the UI level or both. The validation
 document lists the parts that were not covered, such as answering practice questions through
@@ -250,15 +250,15 @@ FSRS-6, session, plan, path and continuity suites all pass (805 backend tests), 
 
 ## 11. Android build and emulator
 
-[Android preview APK (arm64), run 47875105217](https://github.com/vocabl/Vocabist/actions/runs/47875105217),
-from source commit `340cdc7`:
+[Android preview APK (arm64), run 47882767572](https://github.com/vocabl/Vocabist/actions/runs/47882767572),
+from source commit `0c07a03`:
 
 | Check | Result |
 |---|---|
 | arm64 release APK build | passed |
-| `verify-apk.sh` (signature, package id, versions, arm64-only, permissions, API URL, embedded build id `340cdc7`, no secrets) | all checks passed |
+| `verify-apk.sh` (signature, package id, versions, arm64-only, permissions, API URL, embedded build id `0c07a03`, dev-server IP pinned, no secrets) | all checks passed |
 | Artifact SHA-256 equals the build report | yes |
-| Install on an x86_64 API 34 emulator | `Success`, registered as `primaryCpuAbi=arm64-v8a`. Attempt 2: the first attempt failed while downloading the emulator image, before the APK was used |
+| Install on an x86_64 API 34 emulator | `Success`, registered as `primaryCpuAbi=arm64-v8a`. Attempt 2: the first attempt failed while downloading the emulator, before the APK was used |
 | Launch of the arm64 APK | **not validated.** On the x86_64 image React Native's SoLoader looks for `lib/x86_64` (`SoLoaderDSONotFoundError`). No ARM64 emulator or phone was available, so the arm64 APK has not been started anywhere |
 | x86_64 builds of the same code | launched on the emulator: production smoke and 28/28 authenticated checks passed (section 8) |
 
@@ -268,18 +268,19 @@ Details are in `docs/PHASE_7_1_APK_BUILD.md`.
 
 | Field | Value |
 |---|---|
-| Location | run 47875105217 → artifact `vocabist-preview-arm64` (APK + `build-report.txt`, available until 2027-01-06) |
-| File size | 51,110,896 bytes |
-| SHA-256 | `5bc17d330375ee059aee5b9be52d86df5390bc31570f252e4da39cc53102ed46` |
+| Location | run 47882767572 → artifact `vocabist-preview-arm64` (APK + `build-report.txt`, available until 2027-01-06) |
+| File size | 51,110,932 bytes |
+| SHA-256 | `1de5dda00d227a768a002ce2682ef3a2633af82c822ddbeefb035d34e5542b84` |
 | Architecture | arm64-v8a |
 | Build type | release, debug-signed (signer SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`) |
 | Application id | `com.vocabist.app` 1.0.0 (1) |
 | API | `https://vocabist-api-staging.onrender.com` |
-| Source commit (embedded) | `340cdc7` |
+| Source commit (embedded) | `0c07a03` |
 
-Commits after `340cdc7` change only `docs/`. The build id is the last commit that changed
+Commits after `0c07a03` change only `docs/`. The build id is the last commit that changed
 anything outside `docs/`, so an APK built at the final reports commit uses the same source
-and embeds the same id. Its checksum is compared in the delivery message.
+and embeds the same id. Builds are now reproducible (`0c07a03`). The APK rebuilt at the final
+commit and its emulator re-run are recorded in the delivery message.
 
 ## 13. Limitations
 
@@ -291,7 +292,7 @@ and embeds the same id. Its checksum is compared in the delivery message.
 - **Intermittent native crash at cold start (open defect).** Hermes (`libhermesvm.so`)
   crashed once, about 0.3 s after the JavaScript bundle started, in 1 of the 4 cold starts of
   the end-to-end build on `dc946a1`. It has not recurred since, including 8 cold starts on
-  `340cdc7`. It has been seen only on the x86_64 emulator, and its root cause is unknown. The
+  `340cdc7` and 8 on `0c07a03`. It has been seen only on the x86_64 emulator, and its root cause is unknown. The
   run did not capture the signal and top frames; the e2e workflow now saves full crash
   reports (`smoke/crash-*.txt`) if it happens again. Watch for it on a phone.
 - No UI test answers practice questions, picks a PDF, takes a photo or runs offline.
@@ -339,5 +340,7 @@ and embeds the same id. Its checksum is compared in the delivery message.
 | `cfeab7e`, `985e68d` | arm64 install check and logcat on failure |
 | `6d90036` | The emulator step stops the API and the stand-in so it can finish |
 | `dc946a1` | First version of these reports |
-| `340cdc7` | Relaunch with `am start`, verified termination, crash capture; APK build id from the last non-docs commit. **Last code commit**: the APK and emulator results above come from it |
+| `340cdc7` | Relaunch with `am start`, verified termination, crash capture; APK build id from the last non-docs commit |
+| `722f717` | Reports updated (docs only). Its rebuild showed the APK was not reproducible |
+| `0c07a03` | Reproducible APK: pin the build-machine IP resource; `verify-apk.sh` checks it. **Last non-docs commit**: the APK and emulator results above come from it |
 | final commit | Report updates only (`docs/`). The hash is in the delivery message |

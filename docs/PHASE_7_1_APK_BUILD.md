@@ -39,38 +39,49 @@ containing the APK and `build-report.txt`, kept for 30 days.
 
 ## Delivered APK
 
-Built by [Android preview APK (arm64), run 47875105217](https://github.com/vocabl/Vocabist/actions/runs/47875105217)
-from commit `340cdc7`. That is the last commit that changes anything outside `docs/`; every
+Built by [Android preview APK (arm64), run 47882767572](https://github.com/vocabl/Vocabist/actions/runs/47882767572)
+from commit `0c07a03`. That is the last commit that changes anything outside `docs/`; every
 later commit adds only reports.
 
 | Field | Value |
 |---|---|
-| Artifact | `vocabist-preview-arm64` (artifact id 16083739199): `vocabist-preview-arm64.apk` + `build-report.txt`, available until 2027-01-06 |
-| File size | 51,110,896 bytes |
-| SHA-256 | `5bc17d330375ee059aee5b9be52d86df5390bc31570f252e4da39cc53102ed46` |
+| Artifact | `vocabist-preview-arm64` (artifact id 16088729033): `vocabist-preview-arm64.apk` + `build-report.txt`, available until 2027-01-06 |
+| File size | 51,110,932 bytes |
+| SHA-256 | `1de5dda00d227a768a002ce2682ef3a2633af82c822ddbeefb035d34e5542b84` |
 | Package | `com.vocabist.app`, versionName 1.0.0, versionCode 1 |
 | Architecture | arm64-v8a only (`native-code` and `lib/` both arm64-v8a) |
 | Build type | release; signature verified by apksigner; signed with the Expo prebuild debug key (signer SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`). Not a Play Store signature |
 | API URL | `https://vocabist-api-staging.onrender.com`, found in the JS bundle |
-| Embedded build id | `340cdc7`, found in the JS bundle |
+| Embedded build id | `0c07a03`, found in the JS bundle |
+| Reproducible | the `react_native_dev_server_ip` resource is pinned to `localhost` (see below) |
 | Secrets | none: no tunnel hosts, private LAN addresses, `nvapi-` keys or service-role strings in the assets |
 | Permissions | ACCESS_NETWORK_STATE, CAMERA, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK, INTERNET, MODIFY_AUDIO_SETTINGS, READ_MEDIA_IMAGES, RECORD_AUDIO, USE_BIOMETRIC, USE_FINGERPRINT, VIBRATE, WAKE_LOCK, plus two package-internal ones. READ/WRITE_EXTERNAL_STORAGE and SYSTEM_ALERT_WINDOW are absent |
 | Install check | the downloaded artifact's SHA-256 matched the build report; `adb install` returned `Success`; Android registered `primaryCpuAbi=arm64-v8a` |
 | Launch | **not validated on ARM64.** See the limitation below |
 
-The install job's first attempt failed before the APK was touched: the emulator system-image
-download was corrupt ("Error on ZipFile unknown archive"). The job was re-run as attempt 2,
-which passed.
+The install job's first attempt failed before the APK was touched: the emulator download was
+corrupt ("Error on ZipFile unknown archive"). The job was re-run as attempt 2, which passed.
+The same infrastructure error had also hit the previous build's install job.
 
-The build id comes from the last commit that changed anything outside `docs/` (since
-`340cdc7`). A commit that only adds reports therefore builds from the same source and embeds
-the same id. The delivery message confirms whether the APK rebuilt at the final reports
-commit is byte-identical, meaning the same SHA-256.
+### Reproducible builds
+
+The build id is the last commit that changed anything outside `docs/`. A commit that only
+adds reports therefore builds from the same source and embeds the same id.
+
+The first two builds of identical source (`340cdc7` and the docs-only `722f717`) still
+differed, in one resource string only: React Native's Gradle plugin writes the build
+machine's IP address into `react_native_dev_server_ip` (`10.1.1.0` vs `10.0.140.37`). Every
+other file in the two APKs was identical.
+
+`0c07a03` pins that value to `localhost` (`.github/scripts/android-reproducible.sh`, run
+after `expo prebuild`), and `verify-apk.sh` now fails if it holds anything else. The
+completion report records whether the APK rebuilt at the final reports commit has the
+same SHA-256.
 
 To download it, open the run link → Artifacts → `vocabist-preview-arm64`.
 
 To check the download, run `sha256sum vocabist-preview-arm64.apk`. The result must be
-`5bc17d33…102ed46`.
+`1de5dda0…5542b84`.
 
 To install it, copy the APK to an arm64 Android phone and allow installing from that source.
 Uninstall any copy signed with a different key first.
