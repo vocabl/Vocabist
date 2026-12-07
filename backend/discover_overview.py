@@ -135,3 +135,110 @@ def build_discover_overview(
         "recommended": {"reason": reason, "words": [_card(w) for w in picks]},
         "published_total": len(published),
     }
+
+
+# --------------------------------------------------------------------------- #
+# Personal suggestions: every word comes with the reason it was picked.
+SUGGEST_LIMIT = 8
+_ANCHORS = 6           # recent words whose relations are explored
+_PER_SOURCE = {"connected": 4, "reading": 3}
+_RELATION_REASON = {
+    "synonyms": "Similar in meaning to “{hw}”",
+    "antonyms": "The opposite of “{hw}”",
+    "confusing_words": "Often confused with “{hw}”",
+    "related": "Connected to “{hw}”",
+}
+
+
+def _key(h: Any) -> str:
+    return " ".join(str(h or "").lower().split())
+
+
+def _relation_entries(w: Dict[str, Any], field: str) -> List[Dict[str, Any]]:
+    rels = w.get("relations") if isinstance(w.get("relations"), dict) else {}
+    out = []
+    for e in rels.get(field) or []:
+        if isinstance(e, dict) and (e.get("ref") or e.get("headword")):
+            out.append(e)
+        elif isinstance(e, str) and e.strip():
+            out.append({"headword": e})
+    return out
+
+
+def build_suggestions(
+    profile: Dict[str, Any],
+    published: Iterable[Dict[str, Any]],
+    progresses: Iterable[Dict[str, Any]],
+    saved_ids_recent_first: Optional[Iterable[str]] = None,
+    read_articles: Optional[Iterable[Dict[str, Any]]] = None,
+    limit: int = SUGGEST_LIMIT,
+) -> List[Dict[str, Any]]:
+    """New published words for this student, each with a `reason`:
+    1. connected: synonyms/opposites/confusables of words they recently practised or saved;
+    2. reading: vocabulary notes of articles they finished (most recent first);
+    3. level: unseen words at their CEFR level.
+    Words already practised or saved are never suggested. Pure and deterministic."""
+    published = [w for w in published if w.get("id")]
+    by_id = {w["id"]: w for w in published}
+    by_key = {_key(w.get("headword")): w for w in published}
+    progresses = [p for p in progresses if p.get("word_id")]
+    saved = list(dict.fromkeys(saved_ids_recent_first or []))
+    known = {p["word_id"] for p in progresses} | set(saved)
+    out: List[Dict[str, Any]] = []
+    taken = set()
+
+    def add(w: Optional[Dict[str, Any]], source: str, reason: str, via: Optional[Dict[str, Any]] = None) -> bool:
+        if not w or w["id"] in known or w["id"] in taken or len(out) >= limit:
+            return False
+        taken.add(w["id"])
+        item = {**_card(w), "source": source, "reason": reason}
+        if via:
+            item["via"] = via
+        out.append(item)
+        return True
+
+    # 1. connected words: anchors = recently practised (newest first), then saved
+    recent = sorted(progresses, key=lambda p: -(_ts(p.get("last_reviewed_at")) or _ts(p.get("updated_at"))))
+    anchors: List[tuple] = []
+    for p in recent:
+        if p["word_id"] in by_id:
+            anchors.append((by_id[p["word_id"]], "practised"))
+    for sid in saved:
+        if sid in by_id and all(a[0]["id"] != sid for a in anchors):
+            anchors.append((by_id[sid], "saved"))
+    n = 0
+    for anchor, how in anchors[:_ANCHORS]:
+        for field in ("antonyms", "synonyms", "confusing_words", "related"):
+            for e in _relation_entries(anchor, field):
+                target = by_id.get(e.get("ref")) or by_key.get(_key(e.get("headword")))
+                if target and target["id"] == anchor["id"]:
+                    continue
+                reason = _RELATION_REASON[field].format(hw=anchor.get("headword")) + \
+                    (", which you practised" if how == "practised" else ", which you saved")
+                if add(target, "connected", reason, {"id": anchor["id"], "headword": anchor.get("headword"),
+                                                     "relation": field}):
+                    n += 1
+                if n >= _PER_SOURCE["connected"]:
+                    break
+            if n >= _PER_SOURCE["connected"]:
+                break
+        if n >= _PER_SOURCE["connected"]:
+            break
+
+    # 2. vocabulary from finished articles
+    n = 0
+    for art in read_articles or []:
+        for v in art.get("vocabulary") or []:
+            if n >= _PER_SOURCE["reading"]:
+                break
+            if isinstance(v, dict) and add(by_key.get(_key(v.get("headword"))), "reading",
+                                           f"From “{art.get('title')}”, which you read",
+                                           {"article_id": art.get("id"), "title": art.get("title")}):
+                n += 1
+
+    # 3. fill with unseen words at the student's level
+    level = (profile.get("level") or "").upper()
+    if level in CEFR_LEVELS:
+        for w in sorted((w for w in published if (w.get("cefr") or "").upper() == level), key=_rank):
+            add(w, "level", f"New at your level ({level})")
+    return out

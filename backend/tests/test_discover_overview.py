@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from discover_overview import build_discover_overview  # noqa: E402
+from discover_overview import build_discover_overview, build_suggestions  # noqa: E402
 
 NOW = datetime(2026, 12, 3, 10, 0, tzinfo=timezone.utc)
 TOPICS = [{"slug": "everyday", "name": "Everyday English"}, {"slug": "science", "name": "Science & Nature"}]
@@ -63,3 +63,35 @@ def test_continue_topic_and_topic_progress():
 def test_nothing_to_recommend_is_reported_as_empty():
     o = build_discover_overview({"level": "C2"}, PUB, [], TOPICS, EXAMS)
     assert o["recommended"] == {"reason": None, "words": []}
+
+
+def _rel(w, **fields):
+    return {**w, "relations": {f: [{"ref": None, "headword": h} for h in hs] for f, hs in fields.items()}}
+
+
+def test_suggestions_explain_why_and_never_repeat_known_words():
+    calm = _rel(W("calm", "B1", "everyday"), antonyms=["anxious"], synonyms=["peaceful", "saved1"])
+    pub = [calm, W("anxious", "B1", "everyday"), W("peaceful", "B2", "everyday"), W("saved1", "B1", "everyday"),
+           W("harbour", "A2", "everyday"), W("lvl", "B1", "science", imp=9), W("gone", "B1", "science")]
+    prog = [{"word_id": "calm", "status": "LEARNING", "last_reviewed_at": NOW},
+            {"word_id": "gone", "status": "SEEN", "last_reviewed_at": NOW - timedelta(days=3)}]
+    read = [{"id": "art1", "title": "A Busy Saturday", "vocabulary": [{"headword": "Harbour"}, {"headword": "calm"}]}]
+    s = build_suggestions({"level": "B1"}, pub, prog, ["saved1"], read)
+    by = {x["id"]: x for x in s}
+    assert not {"calm", "gone", "saved1"} & set(by)                           # practised or saved: never suggested
+    assert by["anxious"]["source"] == "connected" and by["anxious"]["via"]["relation"] == "antonyms"
+    assert by["anxious"]["reason"] == "The opposite of “calm”, which you practised"
+    assert by["peaceful"]["reason"].startswith("Similar in meaning to “calm”")
+    assert by["harbour"]["source"] == "reading" and by["harbour"]["reason"] == "From “A Busy Saturday”, which you read"
+    assert by["lvl"]["source"] == "level" and by["lvl"]["reason"] == "New at your level (B1)"
+    assert [x["source"] for x in s] == sorted((x["source"] for x in s), key=["connected", "reading", "level"].index)
+    assert all(x["reason"] for x in s) and len(s) == len(by)
+
+
+def test_saved_words_are_anchors_and_limits_hold():
+    star = _rel(W("star", "B1", "science"), related=[f"r{i}" for i in range(10)])
+    pub = [star] + [W(f"r{i}", "B1", "science") for i in range(10)]
+    s = build_suggestions({"level": None}, pub, [], ["star"], [])
+    assert len(s) == 4 and all(x["reason"] == "Connected to “star”, which you saved" for x in s)
+    assert len(build_suggestions({"level": "B1"}, pub, [], [], [], limit=3)) == 3
+    assert build_suggestions({}, [], [], [], []) == []

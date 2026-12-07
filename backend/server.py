@@ -585,17 +585,25 @@ async def get_exams(user: dict = Depends(get_current_user)):
 async def discover_overview(user: dict = Depends(get_current_user)):
     """Level counts, topic progress and recommended words for the Discover screen.
     Read-only; computed from published words and the student's own progress."""
-    from discover_overview import build_discover_overview
+    from discover_overview import build_discover_overview, build_suggestions
 
-    prof = await get_or_create_profile(user["user_id"])
-    return build_discover_overview(
-        prof,
-        await all_words_cache(),
-        await repo.get_all_progress(user["user_id"]),
-        await repo.get_topics(),
-        await repo.get_exams(),
-        await repo.get_saved_word_ids(user["user_id"]),
-    )
+    uid = user["user_id"]
+    prof = await get_or_create_profile(uid)
+    published = await all_words_cache()
+    progresses = await repo.get_all_progress(uid)
+    saved_recent = await repo.get_saved_words_sorted(uid)
+    out = build_discover_overview(prof, published, progresses, await repo.get_topics(), await repo.get_exams(),
+                                  saved_recent)
+    # Articles the student finished, newest first (at most 5 are looked up).
+    done = sorted(await repo.get_events_since(uid, "article_completed", now_utc() - timedelta(days=90)),
+                  key=lambda e: e.get("created_at") or 0, reverse=True)
+    read = []
+    for aid in list(dict.fromkeys((e.get("props") or {}).get("article_id") for e in done))[:5]:
+        art = await repo.get_article_by_id(aid) if aid else None
+        if _article_published(art):
+            read.append(art)
+    out["suggestions"] = build_suggestions(prof, published, progresses, saved_recent, read)
+    return out
 
 
 @api.get("/exams/{slug}")
