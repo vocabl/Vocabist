@@ -19,6 +19,7 @@ import { TranslatePanel } from '@/src/components/TranslatePanel';
 import { UseItPanel } from '@/src/components/UseItPanel';
 import { ExampleList } from '@/src/components/word/ExampleList';
 import { LessonSection } from '@/src/components/word/LessonSection';
+import { naturalUse } from '@/src/utils/learning';
 import { PronunciationControls } from '@/src/components/word/PronunciationControls';
 import { RelatedWordList, type WordRef } from '@/src/components/word/RelatedWordList';
 import { api, ApiError } from '@/src/api/client';
@@ -31,6 +32,8 @@ type Word = {
   usage_notes?: string | null; example?: string | null; mnemonic?: string | null; common_mistakes?: string | null;
   meanings?: Meaning[] | null; roots?: string[] | null; prefixes?: string[] | null; suffixes?: string[] | null;
   translations?: Record<string, string> | { language?: string; text?: string }[] | null;
+  /** Content model fields (migration 021); most words do not have them yet. */
+  collocations?: string[] | null; grammar_patterns?: string[] | null; register?: string | null;
 };
 type Detail = {
   word: Word;
@@ -222,6 +225,7 @@ function WordLesson({ id }: { id: string }) {
   const hasRemember = !!(w.mnemonic || w.common_mistakes);
   const hasRelated = lesson.syn.length + lesson.ant.length + lesson.conf.length + lesson.related.length > 0;
   const hasFamily = (d?.family?.length ?? 0) > 0 || lesson.parts.length > 0;
+  const natural = naturalUse(w);
 
   return (
     <View style={styles.container}>
@@ -312,6 +316,42 @@ function WordLesson({ id }: { id: string }) {
         {lesson.examples.length ? (
           <LessonSection title="Examples" hint="See how the word is used in real sentences" testID="section-examples">
             <ExampleList wordId={w.id} headword={w.headword} examples={lesson.examples} />
+          </LessonSection>
+        ) : null}
+
+        {/* C2. Use it naturally: stored collocations, grammar patterns and register only */}
+        {natural ? (
+          <LessonSection title="Use it naturally" hint="Words it often goes with, and where it fits" testID="section-natural">
+            {natural.collocations.length ? (
+              <View style={{ gap: 6 }} testID="natural-collocations">
+                <AppText variant="overline" color={colors.onSurfaceTertiary}>Common word partners</AppText>
+                {natural.collocations.map((c) => (
+                  <AppText key={c} variant="body" style={{ lineHeight: 22 }}>{`• ${c}`}</AppText>
+                ))}
+              </View>
+            ) : null}
+            {natural.patterns.length ? (
+              <View style={{ gap: 6, marginTop: natural.collocations.length ? 12 : 0 }} testID="natural-patterns">
+                <AppText variant="overline" color={colors.onSurfaceTertiary}>Grammar patterns</AppText>
+                {natural.patterns.map((p) => (
+                  <AppText key={p} variant="body" style={{ lineHeight: 22 }}>{`• ${p}`}</AppText>
+                ))}
+              </View>
+            ) : null}
+            {natural.register ? (
+              <View style={{ marginTop: natural.collocations.length || natural.patterns.length ? 12 : 0 }} testID="natural-register">
+                <AppText variant="overline" color={colors.onSurfaceTertiary}>{`Style: ${natural.register.label}`}</AppText>
+                <AppText variant="body" style={{ marginTop: 2, lineHeight: 22 }}>{natural.register.text}</AppText>
+              </View>
+            ) : null}
+            {natural.canPractiseCollocation ? (
+              <Pressable onPress={() => go(`/session?source=word&ref=${encodeURIComponent(w.id)}&mode=collocation`)}
+                accessibilityRole="button" accessibilityLabel={`Practise word partners for ${w.headword}`}
+                style={styles.textAction} testID="natural-practise">
+                <Icon name="puzzle-outline" size={18} color={colors.brand} />
+                <AppText variant="label" color={colors.brand}>Practise word partners</AppText>
+              </Pressable>
+            ) : null}
           </LessonSection>
         ) : null}
 

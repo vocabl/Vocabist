@@ -129,3 +129,53 @@ export function readingLine(r: Reading | null | undefined): string | null {
   if (r.comprehension != null) parts.push(`${r.comprehension}% of comprehension questions right`);
   return parts.join(' · ');
 }
+
+// ---------------------------------------------------------------- Word detail: use it naturally
+export type NaturalUseInput = {
+  headword: string;
+  collocations?: unknown; grammar_patterns?: unknown; register?: unknown;
+};
+export type NaturalUse = {
+  collocations: string[]; patterns: string[]; register: { label: string; text: string } | null;
+  canPractiseCollocation: boolean;
+};
+
+const REGISTER_TEXT: Record<string, { label: string; text: string }> = {
+  formal: { label: 'Formal', text: 'Used in writing, at work and in official situations.' },
+  informal: { label: 'Informal', text: 'Used with friends and in relaxed conversation; avoid it in formal writing.' },
+  technical: { label: 'Technical', text: 'Used mainly by specialists in a subject.' },
+  neutral: { label: 'Neutral', text: 'Fine in most situations, spoken or written.' },
+};
+
+const strings = (v: unknown, max: number): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim()))].slice(0, max) : [];
+
+/** Only stored fields are shown (usage notes stay in Meaning); nothing is generated on the device. Returns null when
+ *  the word has none of them, so the section is hidden instead of showing placeholders. */
+export function naturalUse(w: NaturalUseInput): NaturalUse | null {
+  const collocations = strings(w.collocations, 6);
+  const patterns = strings(w.grammar_patterns, 4);
+  const register = typeof w.register === 'string' ? REGISTER_TEXT[w.register] ?? null : null;
+  if (!collocations.length && !patterns.length && !register) return null;
+  const hw = w.headword.toLowerCase();
+  // Same rule as the backend collocation question: the exact headword appears once.
+  const canPractiseCollocation = !hw.includes(' ') && collocations.some((c) =>
+    c.split(/\s+/).filter((t) => t.toLowerCase().replace(/[.,;:!?]/g, '') === hw).length === 1 && c.split(/\s+/).length >= 2);
+  return { collocations, patterns, register, canPractiseCollocation };
+}
+
+// ---------------------------------------------------------------- Reading: comprehension check
+export type ArticleQuestion = { question: string; options: string[] };
+export type CheckResult = { results: { correct: boolean; answer: number; explanation?: string | null }[]; correct: number; total: number };
+
+/** Answers in question order, or null until every question has one (the server needs all). */
+export function answersReady(questions: ArticleQuestion[], picked: Record<number, number>): number[] | null {
+  if (!questions.length) return null;
+  const out = questions.map((_, i) => picked[i]);
+  return out.every((x) => Number.isInteger(x) && x >= 0) ? out : null;
+}
+
+export function checkSummary(r: CheckResult): string {
+  if (r.correct === r.total) return `All ${r.total} right. You understood the text well.`;
+  return `${r.correct} of ${r.total} right. Read the explanations, then look at the text again.`;
+}

@@ -11,7 +11,7 @@ import { CefrBadge } from '@/src/components/CefrBadge';
 import { Skeleton } from '@/src/components/Skeleton';
 import { api } from '@/src/api/client';
 
-type Article = { id: string; title: string; level: string; topic: string; minutes: number; excerpt: string };
+type Article = { id: string; title: string; level: string; topic: string; minutes: number; excerpt: string; read?: boolean };
 const LEVELS = ['All', 'A2', 'B1', 'B2', 'C1'];
 
 export default function ReadList() {
@@ -54,6 +54,9 @@ export default function ReadList() {
               <View style={styles.cardTop}>
                 <CefrBadge level={a.level} small />
                 <View style={styles.metaPill}><Icon name="clock-outline" size={13} color={colors.muted} /><AppText size={12} color={colors.muted}>{a.minutes} min</AppText></View>
+                {a.read ? (
+                  <View style={styles.metaPill} testID={`article-read-${a.id}`}><Icon name="check-circle-outline" size={13} color={colors.success} /><AppText size={12} color={colors.success}>Read</AppText></View>
+                ) : null}
               </View>
               <AppText weight="medium" size={18} style={{ marginTop: 10 }}>{a.title}</AppText>
               <AppText size={14} color={colors.muted} style={{ marginTop: 4, lineHeight: 20 }}>{a.excerpt}</AppText>

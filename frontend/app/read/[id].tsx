@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, ScrollView, Pressable, Modal, ActivityIndicator, Text } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { makeStyles, useTheme, fontFamily } from '@/src/theme';
@@ -12,8 +12,14 @@ import { Skeleton } from '@/src/components/Skeleton';
 import { useToast } from '@/src/components/Toast';
 import { api } from '@/src/api/client';
 import { playWordPronunciation, speakOnDevice } from '@/src/utils/audio';
+import { answersReady, checkSummary, type ArticleQuestion, type CheckResult } from '@/src/utils/learning';
 
-type Article = { id: string; title: string; level: string; minutes: number; body: string };
+type Article = {
+  id: string; title: string; level: string; minutes: number; body: string;
+  /** Reviewed extras (migration 021); answers stay on the server until checked. */
+  questions?: ArticleQuestion[]; key_expressions?: string[];
+  vocabulary?: { headword: string; note?: string; word_id?: string | null }[];
+};
 type Lookup = { in_bank: boolean; found?: boolean; id?: string; headword: string; phonetic?: string; simple_definition?: string | null; example?: string; cefr?: string; saved?: boolean };
 
 export default function Reader() {
@@ -32,6 +38,22 @@ export default function Reader() {
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const [looking, setLooking] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [picked, setPicked] = useState<Record<number, number>>({});
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState<CheckResult | null>(null);
+
+  const questions = a?.questions ?? [];
+  const ready = answersReady(questions, picked);
+  const check = async () => {
+    if (!ready || checking) return;
+    setChecking(true);
+    try {
+      setResult(await api<CheckResult>(`/articles/${id}/check`, { method: 'POST', body: { answers: ready } }));
+      qc.invalidateQueries({ queryKey: ['articles'] });
+      qc.invalidateQueries({ queryKey: ['progress-overview'] });
+    } catch { toast.show('Could not check your answers. Please try again.', 'error'); }
+    finally { setChecking(false); }
+  };
 
   const onWord = async (raw: string) => {
     const word = raw.toLowerCase().replace(/[^a-z]/g, '');
@@ -103,6 +125,69 @@ export default function Reader() {
               )
             )}
           </Text>
+
+          {a.vocabulary?.length ? (
+            <View style={styles.block} testID="reader-vocabulary">
+              <AppText variant="overline" color={colors.onSurfaceTertiary}>Words from this text</AppText>
+              {a.vocabulary.map((v) => (
+                <Pressable key={v.headword} disabled={!v.word_id} onPress={() => v.word_id && router.push(`/word/${v.word_id}` as Href)}
+                  accessibilityRole={v.word_id ? 'link' : undefined} style={styles.vocabRow}>
+                  <AppText variant="bodyStrong" color={v.word_id ? colors.brand : colors.onSurface}>{v.headword}</AppText>
+                  {v.note ? <AppText variant="body" color={colors.onSurfaceTertiary} style={{ flex: 1 }}>{v.note}</AppText> : null}
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+
+          {a.key_expressions?.length ? (
+            <View style={styles.block} testID="reader-expressions">
+              <AppText variant="overline" color={colors.onSurfaceTertiary}>Useful expressions</AppText>
+              {a.key_expressions.map((e) => <AppText key={e} variant="body">{`• ${e}`}</AppText>)}
+            </View>
+          ) : null}
+
+          {questions.length ? (
+            <View style={styles.block} testID="reader-questions">
+              <AppText variant="overline" color={colors.onSurfaceTertiary}>Check your understanding</AppText>
+              {questions.map((qq, qi) => {
+                const r = result?.results[qi];
+                return (
+                  <View key={qi} style={{ gap: 6, marginTop: 8 }} testID={`reader-q-${qi}`}>
+                    <AppText variant="bodyStrong">{`${qi + 1}. ${qq.question}`}</AppText>
+                    {qq.options.map((opt, oi) => {
+                      const sel = picked[qi] === oi;
+                      const isAnswer = r && r.answer === oi;
+                      const wrongPick = r && sel && !r.correct;
+                      return (
+                        <Pressable key={oi} testID={`reader-q-${qi}-${oi}`} disabled={!!result}
+                          onPress={() => setPicked((p) => ({ ...p, [qi]: oi }))}
+                          accessibilityRole="radio" accessibilityState={{ selected: sel, disabled: !!result }}
+                          style={[styles.option, sel && styles.optionSel, isAnswer && styles.optionRight, wrongPick && styles.optionWrong]}>
+                          <AppText variant="body" style={{ flex: 1 }}>{opt}</AppText>
+                          {isAnswer ? <Icon name="check" size={18} color={colors.success} /> : null}
+                          {wrongPick ? <Icon name="close" size={18} color={colors.warning} /> : null}
+                        </Pressable>
+                      );
+                    })}
+                    {r?.explanation ? <AppText variant="caption" color={colors.muted}>{r.explanation}</AppText> : null}
+                  </View>
+                );
+              })}
+              {result ? (
+                <View style={{ gap: 8, marginTop: 12 }} accessibilityLiveRegion="polite">
+                  <AppText variant="bodyStrong" testID="reader-score">{checkSummary(result)}</AppText>
+                  <Button label="Try the questions again" variant="secondary" size="md"
+                    onPress={() => { setResult(null); setPicked({}); }} testID="reader-retry" />
+                </View>
+              ) : (
+                <Button label="Check answers" size="md" style={{ marginTop: 12 }} disabled={!ready} loading={checking}
+                  onPress={check} testID="reader-check" />
+              )}
+              <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }}>
+                Reading is recorded in your progress. It does not change word mastery.
+              </AppText>
+            </View>
+          ) : null}
         </ScrollView>
       )}
 
@@ -149,4 +234,11 @@ const useStyles = makeStyles((t) => ({
   handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: t.colors.borderStrong, alignSelf: 'center', marginBottom: t.spacing.lg },
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
   sheetActions: { flexDirection: 'row', gap: t.spacing.md, marginTop: t.spacing.xl },
+  block: { marginTop: t.spacing.xl, paddingTop: t.spacing.lg, borderTopWidth: 1, borderTopColor: t.colors.divider, gap: 6 },
+  vocabRow: { flexDirection: 'row', gap: t.spacing.sm, alignItems: 'baseline', minHeight: 32 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, minHeight: 44, paddingHorizontal: t.spacing.md,
+    borderRadius: t.radius.sm, borderWidth: 1, borderColor: t.colors.border },
+  optionSel: { borderColor: t.colors.brand },
+  optionRight: { borderColor: t.colors.success, backgroundColor: t.colors.successSoft },
+  optionWrong: { borderColor: t.colors.warning, backgroundColor: t.colors.warningSoft },
 }));

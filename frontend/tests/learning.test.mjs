@@ -81,3 +81,38 @@ test('Practice and Progress screens use the shared helpers', () => {
   const prog = src('app/progress.tsx');
   for (const id of ['progress-skills', 'progress-reading', 'progress-memory-insights']) assert.ok(prog.includes(id), id);
 });
+
+import { naturalUse } from '../src/utils/learning.ts';
+
+test('use-it-naturally shows only stored fields and hides when there are none', () => {
+  assert.equal(naturalUse({ headword: 'abate' }), null);
+  assert.equal(naturalUse({ headword: 'abate', collocations: [], grammar_patterns: null, register: 'slangy' }), null);
+  const n = naturalUse({ headword: 'abate', collocations: ['the storm abated', 'abate the noise', 'abate the noise', ' '],
+    grammar_patterns: ['abate something'], register: 'formal' });
+  assert.deepEqual(n.collocations, ['the storm abated', 'abate the noise']);
+  assert.deepEqual(n.patterns, ['abate something']);
+  assert.equal(n.register.label, 'Formal');
+  assert.equal(n.canPractiseCollocation, true);                       // "abate the noise" has the exact word
+  assert.equal(naturalUse({ headword: 'abate', collocations: ['the storm abated'] }).canPractiseCollocation, false);
+});
+
+test('word screen renders the section from naturalUse', () => {
+  const screen = src('app/word/[id].tsx');
+  assert.match(screen, /const natural = naturalUse\(w\)/);
+  assert.match(screen, /testID="section-natural"/);
+  assert.match(screen, /mode=collocation/);
+});
+
+import { answersReady, checkSummary } from '../src/utils/learning.ts';
+
+test('reading check needs every answer and summarises honestly', () => {
+  const qs = [{ question: 'a', options: ['x', 'y'] }, { question: 'b', options: ['x', 'y'] }];
+  assert.equal(answersReady(qs, { 0: 1 }), null);
+  assert.deepEqual(answersReady(qs, { 0: 1, 1: 0 }), [1, 0]);
+  assert.equal(answersReady([], {}), null);
+  assert.match(checkSummary({ results: [], correct: 3, total: 3 }), /^All 3 right/);
+  assert.match(checkSummary({ results: [], correct: 1, total: 3 }), /^1 of 3 right/);
+  const reader = src('app/read/[id].tsx');
+  for (const id of ['reader-questions', 'reader-check', 'reader-vocabulary', 'reader-expressions']) assert.ok(reader.includes(id), id);
+  assert.match(reader, /\/articles\/\$\{id\}\/check/);
+});
