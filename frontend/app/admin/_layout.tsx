@@ -13,7 +13,7 @@ export default function AdminLayout() {
   const { colors: c } = useTheme();
   if (loading) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', backgroundColor: c.background }} testID="admin-guard-loading">
+      <View style={{ flex: 1, justifyContent: 'center', backgroundColor: c.surface }} testID="admin-guard-loading">
         <Loading />
         <AppText size={12} color={c.muted} style={{ textAlign: 'center' }}>Checking access…</AppText>
       </View>

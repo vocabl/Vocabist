@@ -262,7 +262,7 @@ export default function SpeakingScreen() {
             </View>
           ) : null}
           <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }}>
-            Recording starts only when you tap Record and stops after {maxSeconds} seconds. {status.note}
+            Recording starts only when you tap Record and stops after {maxSeconds} seconds. {status?.note}
           </AppText>
         </View>
       ) : target ? (

@@ -79,6 +79,13 @@ export default function AdminReview() {
   const words = q.data?.words ?? [];
   const batchesQ = useQuery({ queryKey: ['admin-content-batches'], enabled: showBatches, queryFn: adminApi.contentBatches });
 
+
+  const fail = (id: string, e: unknown, fallback: string) => {
+    const codes = e instanceof ApiError ? gateCodes(e.detail) : [];
+    const text = e instanceof Error && e.message ? e.message : fallback;
+    setMsg((m) => ({ ...m, [id]: codes.length ? `${text}: ${codes.map(qualityText).join('; ')}` : text }));
+  };
+
   const importBatch = async (b: ContentBatch) => {
     setBusy('batch:' + b.name);
     try {
@@ -89,12 +96,6 @@ export default function AdminReview() {
       await q.refetch();
     } catch (e) { fail('import', e, 'Import failed'); }
     finally { setBusy(null); }
-  };
-
-  const fail = (id: string, e: unknown, fallback: string) => {
-    const codes = e instanceof ApiError ? gateCodes(e.detail) : [];
-    const text = e instanceof Error && e.message ? e.message : fallback;
-    setMsg((m) => ({ ...m, [id]: codes.length ? `${text}: ${codes.map(qualityText).join('; ')}` : text }));
   };
 
   const importExpressions = async () => {
