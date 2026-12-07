@@ -20,7 +20,7 @@ import httpx
 from contextlib import asynccontextmanager as _asynccontextmanager
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Query, Response, UploadFile, File, Body
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, PrivateAttr
 from pydantic import field_validator
 from passwords import hash_password, verify_password, check_password_length
 from dotenv import load_dotenv
@@ -205,6 +205,9 @@ class AnswerBody(BaseModel):
     # Only the learner's own statement can make an answer "easy" (never speed alone);
     # "hard" lets them say a correct answer was a struggle. Ignored on wrong answers.
     self_rating: Optional[Literal["hard", "easy"]] = None
+    # Set by the server (never by the client): the published word whose headword the learner
+    # chose instead of the right answer, for "often confused" evidence.
+    _confused_with: Optional[str] = PrivateAttr(default=None)
 
 
 class SessionCompleteBody(BaseModel):
@@ -255,6 +258,7 @@ import smart_review  # noqa: E402
 # ---------------------------------------------------------------------------
 
 from practice_engine import generate_question
+from practice_recommendations import question_why  # noqa: E402
 
 
 async def all_words_cache() -> List[dict]:
@@ -1320,6 +1324,8 @@ async def practice_start(
         # short lesson card first: new words in learning sessions, or words missed repeatedly
         q["teach"] = (status == "NEW" and source in TEACH_SOURCES) or bool(q.get("reinforce"))
         q["status"] = status
+        # why this kind of question (adaptive choice only; never reveals the answer)
+        q["why"] = question_why((q.get("metadata") or {}).get("reason_codes") or [])
         q["card"] = {
             "headword": w["headword"], "phonetic": w.get("phonetic"),
             "simple_definition": w.get("simple_definition"), "easy_meaning": w.get("easy_meaning"),
@@ -1373,6 +1379,38 @@ async def practice_start(
 
 _RECENT_ATTEMPTS: dict = {}     # (user_id, attempt_id) -> response; first line of duplicate defence
 _RECENT_ATTEMPTS_MAX = 5000
+
+
+@api.get("/practice/recommendations")
+async def practice_recommendations(minutes: Optional[int] = Query(None, ge=1, le=120), audio: bool = True,
+                                   user: dict = Depends(get_current_user)):
+    """What to practise next and why, from this learner's own evidence (progress, answer
+    events, Smart Review due dates, active path). Read-only; never changes progress."""
+    import practice_recommendations as pr
+    import progress_insights as pi
+    uid = user["user_id"]
+    now = now_utc()
+    published = await all_words_cache()
+    words = {w["id"]: w for w in published if w.get("id")}
+    progresses = await repo.get_all_progress(uid)
+    try:
+        events = pi.dedupe_answers(await repo.get_answer_events_since(uid, now - timedelta(days=30)))
+    except Exception:
+        events = []
+    path_view = None
+    if getattr(repo, "LEARNING_PATHS_SQL", False):
+        try:
+            active = next((r for r in await repo.list_learning_paths(uid) if r.get("status") == "active"), None)
+            if active:
+                prof = await get_or_create_profile(uid)
+                path_view = _path_view(active, await _path_context(uid), prof.get("daily_minutes") or 10)
+        except Exception as e:
+            logging.getLogger("vocabist").warning("recommendations: path unavailable: %s", type(e).__name__)
+    sentence_ids = await _event_ids(uid, "sentence_written", "word_id", where=lambda p: p.get("uses_word"))
+    recs = pr.recommendations(progresses, events, words, now, sentence_ids=sentence_ids, path=path_view,
+                              minutes=minutes, audio=audio)
+    return {"recommendations": recs[:6], "primary": pr.primary(recs),
+            "note": "Based on your answers and reviews. Smart Review still schedules every word."}
 
 
 def _with_headwords(insights: dict, by_id: dict) -> dict:
@@ -1456,6 +1494,8 @@ async def practice_answer(body: AnswerBody, user: dict = Depends(get_current_use
         raise HTTPException(status_code=409, detail="This question can no longer be checked. It was skipped.")
     correct = score_answer(q, body.answer, body.response_time_ms)["correct"]
     correct_answer = q["answer"]
+    if not correct and body.answer in (q.get("options") or []):
+        body._confused_with = await _confused_word_id(body.answer, body.word_id, correct_answer)
     clock = await body_clock(user, body)
     day, _, _ = await learning_day(uid, clock, now)
 
@@ -1513,6 +1553,18 @@ def _progress_update(uid, body, prev, correct, word_meta, now, aid) -> dict:
         fuzz_key=f"{uid}:{body.word_id}:{aid or now.isoformat()}")
 
 
+async def _confused_word_id(chosen: str, word_id: str, correct_answer: Any) -> Optional[str]:
+    """The published word whose headword is the option the learner chose by mistake
+    (only option questions whose options are words; definitions never match)."""
+    key = normalize_headword(chosen)
+    if not key or key == normalize_headword(str(correct_answer or "")):
+        return None
+    for w in await all_words_cache():
+        if w.get("id") != word_id and normalize_headword(w.get("headword")) == key:
+            return w["id"]
+    return None
+
+
 def _answer_props(body, correct, correct_answer, sid, aid, prev, updated, day, clock) -> dict:
     """The answer_submitted event payload (same fields on every path)."""
     import daily_plan as dp
@@ -1532,6 +1584,7 @@ def _answer_props(body, correct, correct_answer, sid, aid, prev, updated, day, c
         "new_word": prev is None,
         # Smart Review: the FSRS rating this answer was given and the skill it showed
         "rating": updated.get("srs_rating"), "skill": smart_review.skill_of(body.mode),
+        **({"confused_with": body._confused_with} if getattr(body, "_confused_with", None) else {}),
     }
 
 
