@@ -51,7 +51,7 @@ jobs:
         run: pip install -r requirements.txt -c constraints.txt pytest==9.1.1 fsrs==6.3.4
 
       - name: Compile check
-        run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py content_ingest.py vocab_schema.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py knowledge_graph.py learning_paths.py scenarios.py scenario_content.py practice_recommendations.py db/*.py
+        run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py content_ingest.py vocab_schema.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py knowledge_graph.py learning_paths.py scenarios.py scenario_content.py practice_recommendations.py reading_intelligence.py db/*.py
 
       - name: Tests
         env:
@@ -78,6 +78,7 @@ jobs:
           tests/test_paths_api.py
           tests/test_practice_recommendations.py
           tests/test_recommendations_api.py
+          tests/test_reading_intelligence.py
           tests/test_smart_review.py
           tests/test_smart_review_api.py
           tests/test_sentence_feedback.py

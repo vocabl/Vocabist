@@ -88,3 +88,18 @@ def test_vocabulary_notes_link_to_published_words(client):
     repo.words["busy"] = {**copy.deepcopy(next(iter(repo.words.values()))), "id": "busy", "headword": "busy"}
     voc = c.get("/api/articles/a-busy-saturday").json()["article"]["vocabulary"]
     assert {v["headword"]: v["word_id"] for v in voc} == {"busy": "busy", "noisy": None}
+
+
+def test_recommended_articles_and_article_words(client):
+    c, repo = client
+    rec = c.get("/api/articles/recommended")
+    assert rec.status_code == 200                                    # not captured by /articles/{id}
+    ids = [a["id"] for a in rec.json()["articles"]]
+    assert ids and "draft" not in ids and len(ids) <= 3
+    assert all(a["reasons"] for a in rec.json()["articles"])
+    c.post("/api/articles/a-busy-saturday/check", json={"answers": [0, 0, 0]})
+    assert "a-busy-saturday" not in [a["id"] for a in c.get("/api/articles/recommended").json()["articles"]]
+    words = c.get("/api/articles/a-busy-saturday/words").json()
+    assert set(words) >= {"new", "learning", "known", "practice_ids", "unlinked_notes"}
+    assert repo.progress == {} and repo.xp == 0                      # read-only
+    assert c.get("/api/articles/draft/words").status_code == 404

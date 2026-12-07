@@ -2998,6 +2998,41 @@ async def list_articles(level: Optional[str] = None, topic: Optional[str] = None
     return {"articles": arts}
 
 
+@api.get("/articles/recommended")
+async def recommended_articles(user: dict = Depends(get_current_user)):
+    """Up to three unread published articles for this learner (level, goals, words they are
+    learning, not too many unknown words), each with the reasons it was chosen."""
+    import learning_paths as lp
+    import reading_intelligence as ri
+    uid = user["user_id"]
+    prof = await get_or_create_profile(uid)
+    goals = (prof.get("preferences") or {}).get("learning_goals") or []
+    topics = sorted({t for g in goals for t in lp.GOALS.get(g, {}).get("article_topics", [])})
+    full = []
+    for a in [a for a in await repo.get_articles(None, None) if _article_published(a)][:40]:
+        d = await repo.get_article_by_id(a["id"])
+        if _article_published(d):
+            full.append(d)
+    prog = {p["word_id"]: p for p in await repo.get_all_progress(uid) if p.get("word_id")}
+    read = await _event_ids(uid, "article_completed", "article_id")
+    return {"articles": ri.recommend_articles(full, await all_words_cache(), prog,
+                                              (prof.get("level") or "").upper() or None, topics, read)}
+
+
+@api.get("/articles/{article_id}/words")
+async def article_vocabulary(article_id: str, user: dict = Depends(get_current_user)):
+    """Published words in this article split into new / learning / known for this learner,
+    with a practice link. Read-only: nothing is added to the dictionary or to progress."""
+    import reading_intelligence as ri
+    uid = user["user_id"]
+    art = await repo.get_article_by_id(article_id)
+    if not _article_published(art):
+        raise HTTPException(status_code=404, detail="Article not found")
+    prog = {p["word_id"]: p for p in await repo.get_all_progress(uid) if p.get("word_id")}
+    saved = set(await repo.get_saved_words_sorted(uid))
+    return ri.article_words(art, await all_words_cache(), prog, saved)
+
+
 @api.get("/articles/{article_id}")
 async def get_article(article_id: str, user: dict = Depends(get_current_user)):
     """One published article. Comprehension questions come without their answers
