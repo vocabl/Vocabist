@@ -1,0 +1,5 @@
+# SEC-05 benchmark result (8-core sandbox, Python 3.11, bcrypt 4.1.3 cost 12), run 2026-12-07 after the fix
+BEFORE  8 concurrent logins: total   2022 ms | median login    253 ms | p-max    255 ms | LONGEST EVENT-LOOP STALL   2025 ms
+AFTER   8 concurrent logins: total   1017 ms | median login    635 ms | p-max   1015 ms | LONGEST EVENT-LOOP STALL      6 ms
+# Reading: logins still queue (2 at a time by design: BCRYPT_CONCURRENCY), but other requests are no longer frozen.
+# A 0.5 vCPU Render instance will be slower in absolute terms; the ratio is what matters.

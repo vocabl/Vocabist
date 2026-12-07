@@ -105,6 +105,27 @@ async def embed_query(
     }
 
 
+# A repeated query (the same word typed again, another student searching the same thing) does
+# not pay for a second embedding. Bounded, per process, one hour.
+_QUERY_CACHE: Dict[Any, Any] = {}
+_QUERY_CACHE_MAX = 2000
+_QUERY_CACHE_TTL_S = 3600
+
+
+async def embed_query_cached(query: str, *, user_id: Optional[str] = None) -> Dict[str, Any]:
+    import time as _t
+    key = " ".join(query.lower().split())[:200]
+    hit = _QUERY_CACHE.get(key)
+    if hit and _t.monotonic() - hit[0] < _QUERY_CACHE_TTL_S:
+        return hit[1]
+    out = await embed_query(key, user_id=user_id)
+    if out.get("vector"):
+        if len(_QUERY_CACHE) >= _QUERY_CACHE_MAX:
+            _QUERY_CACHE.clear()
+        _QUERY_CACHE[key] = (_t.monotonic(), out)
+    return out
+
+
 # ------------------------------------------------------------------ #
 # Passage embedding (batch)
 # ------------------------------------------------------------------ #
@@ -238,6 +259,7 @@ async def hybrid_search(
     limit: int = 20,
     cefr: Optional[str] = None,
     user_id: Optional[str] = None,
+    allow_semantic: bool = True,
 ) -> Dict[str, Any]:
     """Perform hybrid exact + semantic search.
 
@@ -258,9 +280,9 @@ async def hybrid_search(
 
     # 2. Semantic search — only for queries ≥ 3 chars
     semantic_available = False
-    if len(query.strip()) >= 3:
+    if allow_semantic and len(query.strip()) >= 3:
         try:
-            qr = await embed_query(query, user_id=user_id)
+            qr = await embed_query_cached(query, user_id=user_id)
             vector = qr.get("vector")
             # Search ONLY vectors of the identity that produced the query vector,
             # with the floor calibrated for that identity and query shape.

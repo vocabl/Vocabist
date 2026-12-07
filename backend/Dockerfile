@@ -29,4 +29,10 @@ EXPOSE 8080
 # One worker per instance: Cloud Run scales instances horizontally, and the AI state
 # store and translation cache are per-process. --timeout-keep-alive above the Google
 # front end's 600 s idle timeout avoids dropped keep-alive connections.
-CMD ["sh", "-c", "exec uvicorn server:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*' --timeout-keep-alive 620 --no-access-log"]
+#
+# --no-proxy-headers (SEC-02): the server must NOT rewrite the client address from
+# X-Forwarded-For. With `--forwarded-allow-ips='*'` it took the FIRST entry, which any caller
+# can forge, so every per-IP rate limit could be bypassed. The application derives the client
+# IP itself (backend/rate_limit.py client_ip): it counts TRUSTED_PROXY_HOPS entries from the
+# right, which only our own proxy can have written. Do not re-enable proxy headers.
+CMD ["sh", "-c", "exec uvicorn server:app --host 0.0.0.0 --port ${PORT} --no-proxy-headers --timeout-keep-alive 620 --no-access-log"]

@@ -87,6 +87,25 @@ class DatabaseRepository:
         raise NotImplementedError
 
     # ------------------------------------------------------------------ #
+    # EMAIL VERIFICATION — only SHA-256 hashes of tokens are stored (migration 023)
+    # ------------------------------------------------------------------ #
+    async def create_email_verification(self, doc: Dict[str, Any]) -> None:
+        """doc: token_hash, user_id, email, created_at, expires_at, used_at=None."""
+        raise NotImplementedError
+
+    async def consume_email_verification(self, token_hash: str, now: Any) -> Optional[Dict[str, Any]]:
+        """Atomically mark an unused, unexpired token used. Returns it, or None."""
+        raise NotImplementedError
+
+    async def invalidate_email_verifications(self, user_id: str, now: Any) -> None:
+        raise NotImplementedError
+
+    # Optional capabilities, looked up with getattr by backend/rate_limit.py (not declared
+    # here on purpose: a repository without them simply keeps the in-process layer only):
+    #   async def rate_limit_hit(self, key, limit, window_s, cost) -> {"allowed", "hits", "retry_after", ...}
+    #   async def purge_expired_security_rows(self) -> dict
+
+    # ------------------------------------------------------------------ #
     # PROFILE
     # ------------------------------------------------------------------ #
     async def get_profile(self, user_id: str) -> Optional[Dict[str, Any]]:

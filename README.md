@@ -24,8 +24,11 @@ Core learning loop: **Discover → Understand → Recall → Use → Review → 
 ### Backend (`backend/.env` locally, Secret Manager in production; never commit)
 - `DB_BACKEND=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
 - `NVIDIA_API_KEY`
-- optional: `GOOGLE_OAUTH_CLIENT_IDS`, `ADMIN_EMAILS`, `CORS_ORIGINS`, `PUBLIC_API_URL`,
-  `TTS_VOICE`, `REQUEST_TIMEOUT_S`, `LONG_REQUEST_TIMEOUT_S`, `VOCABIST_AI_STATE_DIR`
+- optional: `GOOGLE_OAUTH_CLIENT_IDS`, `ADMIN_EMAILS`, `ADMIN_USER_IDS`, `CORS_ORIGINS` (default: none),
+  `PUBLIC_API_URL`, `TTS_VOICE`, `REQUEST_TIMEOUT_S`, `LONG_REQUEST_TIMEOUT_S`, `VOCABIST_AI_STATE_DIR`
+- security (docs/security/PRODUCTION_SECURITY_RUNBOOK.md): `TRUSTED_PROXY_HOPS` (default 1), `VOCABIST_ENV`
+  (`development`/`test` enables `/docs`), `RL_<NAME>[_FREE|_PRO]` limit overrides, `EMAIL_VERIFICATION_TTL_HOURS`
+- Apply `backend/migrations/023_security_hardening.sql` before deploying the 2026-12 security release.
 
 ## Key API routes (all under `/api`)
 - Auth: `POST /auth/register`, `POST /auth/login`, `POST /auth/google`, `GET /auth/providers`, `GET /auth/me`, `POST /auth/logout`

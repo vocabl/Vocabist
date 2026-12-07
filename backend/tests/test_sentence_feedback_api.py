@@ -20,7 +20,7 @@ from test_practice_flow import FakeRepo, USER  # noqa: E402
 def env(monkeypatch):
     repo = FakeRepo()
     monkeypatch.setattr(server, "repo", repo)
-    server._sentence_hits.clear()
+    import rate_limit; rate_limit.reset_local()
     calls = []
 
     async def fake_run_json(task, messages, **kw):

@@ -25,7 +25,7 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
 
   const submit = async () => {
-    if (!name || !email || password.length < 6) {
+    if (!name || !email || password.length < 8) {
       toast.show('Fill all fields (password 6+ chars).', 'error');
       return;
     }
@@ -56,7 +56,7 @@ export default function Register() {
         <View style={styles.form}>
           <Input testID="name-input" label="Name" icon="account-outline" placeholder="Your name" value={name} onChangeText={setName} />
           <Input testID="email-input" label="Email" icon="email-outline" placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
-          <Input testID="password-input" label="Password" icon="lock-outline" placeholder="At least 6 characters" isPassword value={password} onChangeText={setPassword} />
+          <Input testID="password-input" label="Password" icon="lock-outline" placeholder="At least 8 characters" isPassword value={password} onChangeText={setPassword} />
           <Button testID="register-submit-button" label="Create account" loading={loading} onPress={submit} style={{ marginTop: 8 }} />
         </View>
 

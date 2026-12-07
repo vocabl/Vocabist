@@ -21,7 +21,9 @@ to Supabase. Therefore:
   is no database-level admin role for clients.
 
 Migrations that establish this: 009 (embeddings), 010, 012-018 (each new object),
-**019** (all tables, sequences, two helper functions), 020 (session tokens hashed).
+**019** (all tables, sequences, two helper functions), 020 (session tokens hashed), 022, and
+**023** (security hardening, 2026-12: `rate_limit_counters`, `email_verification_tokens`, `rate_limit_hit()`,
+`purge_expired_security_rows()`; each created with RLS on, no policies, client roles revoked).
 
 ## Isolated test evidence (GitHub Actions `postgres` job, PostgreSQL 16)
 
@@ -45,6 +47,21 @@ Cross-user access through the API: every learner route derives the student from 
 session (`get_current_user`); ids in requests are ignored or checked (tests:
 `test_progress_insights.py` foreign `user_id` ignored, `test_learning_sessions_api.py`
 another student's session id is "not found", entitlement and admin routes 401/403).
+
+## What this model does and does not protect (2026-12 review)
+
+| Question | Answer | Evidence |
+|---|---|---|
+| Which role does the API use? | `service_role` over HTTPS (PostgREST via supabase-py). It has `BYPASSRLS`, so RLS never filters the API's own queries. | `db/supabase_repo.py` creates one `AsyncClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)`. No Postgres driver is imported by any runtime module (`psycopg2` only in dev tooling `migrations/enable_rls.py`). |
+| Who else can reach the data? | `anon` / `authenticated` (the roles behind the public API keys): nothing. RLS is on, there are no policies and every grant is revoked. A direct Postgres login with the `postgres` password (SEC-01) bypasses all of this. | Queries 1-6 below, `test_pg_security_baseline.py`, `test_pg_security_hardening.py` |
+| Is the database reachable from the internet? | The Supabase Postgres host and the PostgREST URL are public by default. Network restrictions are a project setting that this repository cannot show. | UNVERIFIED: operator checklist item N1 in docs/security/PRODUCTION_SECURITY_RUNBOOK.md |
+| Where is per-student ownership enforced? | Only in the API: every route takes the student from the session token and every query filters on that `user_id` (tests: `test_security_route_sweep.py`, `test_learning_sessions_api.py`, `test_progress_insights.py`). RLS is a second wall against the public keys, not against the API. | code + tests |
+| Should RLS policies be added? | Not for this architecture. Policies need a per-student identity in the database (`auth.uid()` / a JWT claim), and the app does not use Supabase Auth. Adding policies that compare `user_id` to something the API cannot supply would either change nothing (service_role bypasses them) or break the API. The compensating controls are: service-role key kept only in the server environment, deny-all RLS, no client grants, and the application-level tests above. If the app ever calls Supabase directly (Supabase Auth, Realtime, Storage), design policies per table at that point, with tests. | design decision |
+| SECURITY DEFINER functions? | One: `match_word_embeddings` (`search_path=''`, EXECUTE for `service_role` only). | Query 5 |
+| Do grants expose sensitive data? | No grant to `anon`/`authenticated` on any table, sequence or function (queries 3, 4, 6). `service_role` has full access by design. | Queries 3, 4, 6 |
+
+Consequence: the two credentials that matter are the `service_role` key and the `postgres` password. Anyone
+holding either has every student's data; neither may appear in the app, in logs, or in Git.
 
 ## Read-only verification queries
 
@@ -143,6 +160,26 @@ SELECT to_regprocedure('public.start_new_word(text,text,date,integer,jsonb,jsonb
 | Query 5 shows other SECURITY DEFINER functions | created outside the migrations | check their owner and body before keeping them |
 | Query 7 `raw` > 0 | sessions from before hashing | after the new API is live, run 020 |
 | Query 8 any `false` | migration not applied | apply in order (`docs/PRODUCTION_READINESS_DATABASE.md`) |
+
+**9. Objects added by migration 023** (expected: two `true` rows in the first query, `false`/`false` in the second, 0 policies)
+
+```sql
+SELECT relname, relrowsecurity FROM pg_class
+WHERE relname IN ('rate_limit_counters', 'email_verification_tokens') AND relnamespace = 'public'::regnamespace;
+
+SELECT has_function_privilege('anon', 'public.rate_limit_hit(text,integer,integer,integer)', 'EXECUTE') AS anon,
+       has_function_privilege('authenticated', 'public.rate_limit_hit(text,integer,integer,integer)', 'EXECUTE') AS authenticated;
+
+SELECT count(*) AS policies FROM pg_policies WHERE schemaname = 'public'
+  AND tablename IN ('rate_limit_counters', 'email_verification_tokens');
+```
+
+**10. Email verification state** (informational: how many students still need to verify)
+
+```sql
+SELECT count(*) FILTER (WHERE email_verified) AS verified, count(*) FILTER (WHERE NOT email_verified) AS unverified
+FROM public.users;
+```
 
 Also check in the dashboard: Settings -> API keys: the `service_role` key is used only in
 Render; the `anon` key is not used by the app (nothing breaks if it can read nothing).

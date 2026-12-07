@@ -1,0 +1,11 @@
+== 1. DB with migrations 001-023 applied, OLD application code (main) test-suite
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+119 passed, 2 deselected, 2 warnings in 36.53s
+== 2. migration fails cleanly when 010 is missing (single transaction, nothing left behind)
+psql:wt_pr/backend/migrations/023_security_hardening.sql:35: ERROR:  migration 023: run 010 first (public.password_reset_tokens is missing)
+tables left behind: 0; column left: 0
+== 3. NEW code, full PostgreSQL suite incl. 023
+132 passed, 2 deselected, 2 warnings in 36.80s
+== 4. ROLLBACK of 023 on a populated database (fresh DB, 2 users inserted), then OLD code (main) suite
+rolled back; rows preserved: 2
+119 passed, 2 deselected, 2 warnings in 36.53s

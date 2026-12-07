@@ -15,7 +15,7 @@ Status: **plan only.** Nothing has been built, deployed or changed in the live a
 - `GET /api/admin/me` returns `{is_admin, email}` so a client can decide whether to *show* admin UI. Access is still enforced per request.
 - **Verified live (read-only):** `GET https://vocabist-api-staging.onrender.com/api/admin/me` without a token returns **401**.
 - **Not verified:**
-  - That `imsunil0202@gmail.com` exists in the Supabase `users` table. The read-only database query was blocked by Kiro's security policy, because it needs the service-role key.
+  - That `<ADMIN_EMAIL>` exists in the Supabase `users` table. The read-only database query was blocked by Kiro's security policy, because it needs the service-role key.
   - That this address is in `ADMIN_EMAILS` on Render. Dashboard values aren't readable from here, and the local `backend/.env` doesn't define `ADMIN_EMAILS`.
   - Check both under Render → `vocabist-api-staging` → Environment.
 

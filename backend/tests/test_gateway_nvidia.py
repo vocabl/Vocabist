@@ -351,7 +351,7 @@ def test_word_audio_validates_dictionary_links():
     assert "classify_recordings([stored.get(\"us_url\"), stored.get(\"uk_url\"), stored.get(\"url\")])" in body
     assert body.count("audio_url_ok(rec[k])") >= 2   # stored + freshly discovered links
     j = src.index("async def audio_url_ok")
-    check = src[j:j + 1200]
+    check = src[j:j + 2500]      # SEC-16: the function grew (redirect hops are validated by hand)
     assert "status_code in (200, 206)" in check and "audio_media_type" in check
 
 

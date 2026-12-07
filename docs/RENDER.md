@@ -38,7 +38,7 @@ Environment variables:
 | `FSRS_DESIRED_RETENTION` | `sync: false` | Optional, default `0.9` (bounded 0.80-0.97; `docs/SMART_REVIEW.md`) |
 | `FSRS_MAX_INTERVAL_DAYS` | `sync: false` | Optional, default `1825` |
 | `GOOGLE_OAUTH_CLIENT_IDS` | `sync: false` | Optional: Google sign-in audiences |
-| `CORS_ORIGINS` | `sync: false` | Optional, default `*`. Needed only for browser clients such as the web admin |
+| `CORS_ORIGINS` | `sync: false` | Optional. Default (since the 2026-12 security release): **no cross-origin access**; set it to exact origins only for a browser client such as a future web admin. Never `*` |
 | `PUBLIC_API_URL` | `sync: false` | Optional: absolute base for generated audio URLs |
 | `EMAIL_PROVIDER` | `sync: false` | Password-reset email. `resend` to send; unset means no email is sent (see `docs/PASSWORD_RESET.md`) |
 | `RESEND_API_KEY` | `sync: false` | Secret (Dashboard only). Resend API key |

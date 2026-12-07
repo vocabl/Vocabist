@@ -143,7 +143,7 @@ export default function ResetPassword() {
           <View testID="reset-form">
             <AppText weight="semibold" size={30} style={styles.title}>Choose a new password</AppText>
             <AppText size={16} color={colors.muted} style={styles.subtitle}>
-              Use at least 6 characters. You'll be signed out on all your devices.
+              Use at least 8 characters. You'll be signed out on all your devices.
             </AppText>
             <View style={styles.form}>
               <Input

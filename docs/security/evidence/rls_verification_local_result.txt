@@ -1,0 +1,22 @@
+--- Query 1: Tables without RLS
+    (0 row(s))
+--- Query 2: Policies
+    (0 row(s))
+--- Query 3: Client-role table privileges
+    (0 row(s))
+--- Query 4: Client-role function privileges
+    (0 row(s))
+--- Query 5: Security definer functions and search_path
+    ('match_word_embeddings(vector,double precision,integer,text,text)', ['search_path=""'], 'vocabist')
+    (1 row(s))
+    (0 row(s))
+--- Query 6: Sequences
+    (0 row(s))
+--- Query 7: Session tokens at rest
+    (1, 0, 1)
+    (1 row(s))
+--- Query 8: Which migrations look applied
+    (True, True, True, True, True, True, True, True)
+    (1 row(s))
+
+RESULT: all checks as expected

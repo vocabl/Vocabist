@@ -117,5 +117,5 @@ Additive build on the existing Supabase/custom-auth/monetization app. No DB migr
 - **Usage tracking** (`ai/usage.py`): per-request task/provider/model/success/fallback/latency/tokens (no keys/secrets); aggregation for the dashboard. Token cost shown as "Unavailable" when unknown (never invented).
 - **AI Coach** now routes through the gateway (`AI_COACH` task, NVIDIA Super VL primary) — contract {explanation,example,mnemonic} + free quota preserved.
 - **Admin UI** (`frontend/app/admin/*`): admin-only entry in Progress tab; dashboard, models, routing, jobs, usage, review screens (internal SaaS style).
-- **Tests**: `backend/tests/test_ai_platform.py` (11 unit tests pass) + `backend/tests/test_admin_ai_platform_integration.py` (testing agent). Admin email = imsunil0202@gmail.com.
+- **Tests**: `backend/tests/test_ai_platform.py` (11 unit tests pass) + `backend/tests/test_admin_ai_platform_integration.py` (testing agent). Admin email = <ADMIN_EMAIL> (configured in ADMIN_EMAILS).
 

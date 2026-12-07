@@ -25,11 +25,11 @@ test('email validation and normalisation', () => {
   assert.equal(normalizeEmail(' Learner@Example.ORG '), 'learner@example.org');
 });
 
-test('new password rules match the server (6 chars, 72 UTF-8 bytes, confirmation)', () => {
+test('new password rules match the server (8 chars, 72 UTF-8 bytes, confirmation)', () => {
   assert.deepEqual(newPasswordErrors('', ''), { password: 'Enter a new password.', confirm: 'Type the new password again.' });
-  assert.equal(newPasswordErrors('12345', '12345').password, 'Use at least 6 characters.');
-  assert.equal(newPasswordErrors('abcdef', 'abcdeg').confirm, 'The passwords do not match.');
-  assert.equal(passwordFormValid('abcdef', 'abcdef'), true);
+  assert.equal(newPasswordErrors('1234567', '1234567').password, 'Use at least 8 characters.');
+  assert.equal(newPasswordErrors('abcdefgh', 'abcdefgi').confirm, 'The passwords do not match.');
+  assert.equal(passwordFormValid('abcdefgh', 'abcdefgh'), true);
   assert.equal(passwordFormValid('a'.repeat(72), 'a'.repeat(72)), true);
   assert.equal(passwordFormValid('a'.repeat(73), 'a'.repeat(73)), false);
   // 36 x 'é' = 72 bytes (allowed); 37 = 74 bytes (rejected), as in backend/passwords.py
