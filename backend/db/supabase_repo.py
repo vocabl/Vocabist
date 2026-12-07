@@ -696,6 +696,26 @@ class SupabaseRepository(DatabaseRepository):
             "p_expected_status": expected_status}).execute()
         return _rpc_object(r, "set_word_status")
 
+    async def add_content_audit(self, subject_id: str, action: str, actor: str, reason: Optional[str],
+                                details: Dict[str, Any]) -> None:
+        sb = await self._client()
+        await sb.table("content_audit_log").insert({
+            "word_id": subject_id, "action": action, "actor": actor, "reason": (reason or None) and reason[:500],
+            "details": json.loads(json.dumps(details or {}, default=str))}).execute()
+
+    async def update_article(self, article_id: str, updates: Dict[str, Any]) -> None:
+        sb = await self._client()
+        await sb.table("articles").update(_serialize_doc(updates)).eq("id", article_id).execute()
+
+    async def set_article_status(self, article_id: str, to_status: str, actor: str, reason: Optional[str],
+                                 details: Dict[str, Any], expected_status: Optional[str] = None) -> Dict[str, Any]:
+        sb = await self._client()
+        r = await sb.rpc("set_article_status", {
+            "p_article_id": article_id, "p_to_status": to_status, "p_actor": actor, "p_reason": reason,
+            "p_details": json.loads(json.dumps(details or {}, default=str)),
+            "p_expected_status": expected_status}).execute()
+        return _rpc_object(r, "set_article_status")
+
     async def get_content_audit(self, word_id: str, limit: int = 50) -> Optional[List[Dict[str, Any]]]:
         sb = await self._client()
         r = await sb.table("content_audit_log").select("*").eq("word_id", word_id).order(
@@ -1064,7 +1084,7 @@ class SupabaseRepository(DatabaseRepository):
     ) -> List[Dict[str, Any]]:
         sb = await self._client()
         q = sb.table("articles").select(
-            "id,title,level,topic,minutes,excerpt,created_at"
+            "id,title,level,topic,minutes,excerpt,created_at,status"
         )
         if level:
             q = q.eq("level", level)
@@ -1181,11 +1201,17 @@ class SupabaseRepository(DatabaseRepository):
         search: Optional[str] = None,
         offset: int = 0,
         limit: int = 50,
+        cefr: Optional[str] = None,
+        part_of_speech: Optional[str] = None,
     ) -> Tuple[int, List[Dict[str, Any]]]:
         sb = await self._client()
         q = sb.table("words").select("*", count="exact").eq("status", status)
         if provenance:
             q = q.eq("provenance", provenance)
+        if cefr:
+            q = q.eq("cefr", cefr)
+        if part_of_speech:
+            q = q.eq("part_of_speech", part_of_speech)
         if search:
             q = q.ilike("headword", f"%{search}%")
         end = offset + limit - 1

@@ -12,7 +12,7 @@ import os
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 
 from ai import registry, router as ai_router, usage as ai_usage, state_store, jobs
 from ai.gateway import gateway
@@ -28,7 +28,7 @@ from ai import embedding_jobs
 from ai import insights as ai_insights
 from ai.errors import AIError
 from content_validation import validate_word
-from content_quality import publish_readiness
+from content_quality import publish_readiness, article_readiness, model_field_problems
 from content_ingest import bulk_ingest
 from vocab_schema import normalize_headword
 
@@ -270,12 +270,25 @@ def build_admin_router(repo, get_current_user):
     # ------------------------------------------------------------------ #
     @router.get("/vocabulary/review")
     async def review_queue(
-        search: Optional[str] = None, offset: int = 0, limit: int = 50,
+        search: Optional[str] = None, cefr: Optional[str] = None, part_of_speech: Optional[str] = None,
+        provenance: Optional[str] = None,
+        offset: int = Query(0, ge=0, le=100_000), limit: int = Query(50, ge=1, le=200),
         admin: dict = Depends(get_current_admin),
     ):
+        """Words awaiting review, with each word's automated quality summary (codes only;
+        the full report is GET /vocabulary/{id})."""
+        cefr = cefr.upper() if cefr else None
+        if cefr and cefr not in {"A1", "A2", "B1", "B2", "C1", "C2"}:
+            raise HTTPException(status_code=422, detail="Invalid CEFR level")
         total, words = await repo.list_words_by_status(
-            "REVIEW", provenance=None, search=search, offset=offset, limit=limit,
+            "REVIEW", provenance=provenance.upper() if provenance else None, search=search,
+            offset=offset, limit=limit, cefr=cefr, part_of_speech=part_of_speech,
         )
+        known = set((await _id_by_key()).keys())
+        for w in words:
+            r = publish_readiness(w, known_headwords=known)
+            w["quality"] = {"blocking": [x["code"] for x in r["blocking"]],
+                            "warnings": [x["code"] for x in r["warnings"]]}
         return {"total": total, "words": words}
 
     @router.get("/vocabulary/all")
@@ -340,6 +353,128 @@ def build_admin_router(repo, get_current_user):
         return {"reviewed": reviewed,
                 "warnings": [x["code"] for x in check["readiness"]["warnings"]][:50],
                 "validation_warnings": [x["code"] for x in check["validation"]["warnings"]][:50]}
+
+    EDITABLE_WORD_FIELDS = {
+        "simple_definition", "easy_meaning", "detailed_definition", "example", "easy_example",
+        "contextual_examples", "collocations", "synonyms", "antonyms", "related", "confusing_words",
+        "word_family", "common_mistakes", "usage_notes", "part_of_speech", "cefr", "topic",
+        "phonetic", "phonetic_us", "phonetic_uk", "register", "grammar_patterns", "domains", "meanings",
+        "human_reviewed",
+    }
+
+    @router.patch("/vocabulary/{word_id}")
+    async def edit_word(word_id: str, body: Dict[str, Any] = Body(...), admin: dict = Depends(get_current_admin)):
+        """Edit a word before (or after) publishing. Only content fields; status changes go
+        through publish / reject. The edited word must still be structurally valid; a
+        published word must also still pass the publish gate. Audited (field names only)."""
+        from vocab_schema import build_relations, WORD_RELATION_FIELDS
+        if not isinstance(body, dict) or not body:
+            raise HTTPException(status_code=422, detail="Send the fields to change")
+        unknown = sorted(set(body) - EDITABLE_WORD_FIELDS)
+        if unknown:
+            raise HTTPException(status_code=422, detail=f"These fields cannot be edited here: {unknown}")
+        w = await repo.get_word(word_id)
+        if not w:
+            raise HTTPException(status_code=404, detail="Word not found")
+        changes = {k: v for k, v in body.items() if w.get(k) != v}
+        if not changes:
+            return {"word": w, "changed": []}
+        merged = {**w, **changes}
+        id_by_key = await _id_by_key()
+        if set(changes) & (set(WORD_RELATION_FIELDS) | {"word_family"}):
+            merged.pop("relations", None)
+            changes["relations"] = merged["relations"] = build_relations(merged, id_by_key)
+        problems = model_field_problems(merged)
+        validation = await _validate(word_id, merged, id_by_key)
+        if not validation["valid"] or problems:
+            raise HTTPException(status_code=422, detail={"message": "The edited word is not valid",
+                                                         "validation": validation, "problems": problems})
+        readiness = publish_readiness(merged, known_headwords=set(id_by_key.keys()))
+        if w.get("status") == "PUBLISHED" and not readiness["ready"]:
+            raise HTTPException(status_code=422, detail={"message": "A published word must keep passing the publish checks",
+                                                         "readiness": readiness})
+        await repo.update_word(word_id, {**changes, "updated_at": _now_iso()})
+        fields = sorted(k for k in changes if k != "relations")
+        await repo.add_content_audit(word_id, "edit", admin["user_id"], None, {"fields": fields})
+        return {"word": await repo.get_word(word_id), "changed": fields, "readiness": readiness}
+
+    # ------------------------------------------------------------------ #
+    # READING ARTICLES — same review lifecycle as words (migration 021)
+    # ------------------------------------------------------------------ #
+    async def _topics() -> set:
+        from seed_data import TOPICS
+        return {t["slug"] for t in TOPICS}
+
+    @router.get("/articles")
+    async def admin_articles(status: Optional[str] = None, admin: dict = Depends(get_current_admin)):
+        arts = await repo.get_articles(None, None)
+        if status:
+            arts = [a for a in arts if (a.get("status") or "PUBLISHED") == status.upper()]
+        return {"articles": arts, "total": len(arts)}
+
+    @router.get("/articles/{article_id}")
+    async def admin_article(article_id: str, admin: dict = Depends(get_current_admin)):
+        a = await repo.get_article_by_id(article_id)
+        if not a:
+            raise HTTPException(status_code=404, detail="Article not found")
+        return {"article": a, "readiness": article_readiness(a, topics=await _topics())}
+
+    EDITABLE_ARTICLE_FIELDS = {"title", "level", "topic", "minutes", "excerpt", "body", "questions",
+                               "key_expressions", "vocabulary", "human_reviewed"}
+
+    @router.patch("/articles/{article_id}")
+    async def edit_article(article_id: str, body: Dict[str, Any] = Body(...), admin: dict = Depends(get_current_admin)):
+        unknown = sorted(set(body or {}) - EDITABLE_ARTICLE_FIELDS)
+        if not body or unknown:
+            raise HTTPException(status_code=422, detail=f"Editable fields: {sorted(EDITABLE_ARTICLE_FIELDS)}")
+        a = await repo.get_article_by_id(article_id)
+        if not a:
+            raise HTTPException(status_code=404, detail="Article not found")
+        merged = {**a, **body}
+        readiness = article_readiness(merged, topics=await _topics())
+        if (a.get("status") or "PUBLISHED") == "PUBLISHED" and not readiness["ready"]:
+            raise HTTPException(status_code=422, detail={"message": "A published article must keep passing the checks",
+                                                         "readiness": readiness})
+        await repo.update_article(article_id, {**body, "updated_at": _now_iso()})
+        await repo.add_content_audit("article:" + article_id, "edit", admin["user_id"], None,
+                                     {"fields": sorted(body)})
+        return {"article": await repo.get_article_by_id(article_id), "readiness": readiness}
+
+    async def _article_status(article_id: str, to: str, admin: dict, reason: Optional[str],
+                              details: Dict[str, Any], expected: Optional[str] = None) -> Dict[str, Any]:
+        r = await repo.set_article_status(article_id, to, admin["user_id"], reason, details, expected)
+        st = (r or {}).get("status")
+        if st == "not_found":
+            raise HTTPException(status_code=404, detail="Article not found")
+        if st == "conflict":
+            raise HTTPException(status_code=409, detail="The article changed status meanwhile. Reload and try again.")
+        if st not in ("changed", "unchanged"):
+            raise HTTPException(status_code=503, detail="The status could not be changed. Please try again.")
+        return r
+
+    @router.post("/articles/{article_id}/publish")
+    async def publish_article(article_id: str, body: Optional[Dict[str, Any]] = Body(default=None),
+                              admin: dict = Depends(get_current_admin)):
+        body = body if isinstance(body, dict) else {}
+        reviewed = body.get("reviewed") is True
+        a = await repo.get_article_by_id(article_id)
+        if not a:
+            raise HTTPException(status_code=404, detail="Article not found")
+        readiness = article_readiness(a, topics=await _topics(), reviewed=reviewed)
+        if not readiness["ready"]:
+            raise HTTPException(status_code=400, detail={"message": "This article is not ready to publish",
+                                                         "readiness": readiness})
+        r = await _article_status(article_id, "PUBLISHED", admin, str(body.get("reason") or "")[:500] or None,
+                                  {"reviewed": reviewed, "warnings": [x["code"] for x in readiness["warnings"]]},
+                                  expected=a.get("status") or "PUBLISHED")
+        return {"article": await repo.get_article_by_id(article_id), "changed": r["status"] == "changed"}
+
+    @router.post("/articles/{article_id}/archive")
+    async def archive_article(article_id: str, body: Optional[Dict[str, Any]] = Body(default=None),
+                              admin: dict = Depends(get_current_admin)):
+        reason = str((body or {}).get("reason") or "")[:500] or None
+        await _article_status(article_id, "ARCHIVED", admin, reason, {"action": "archive"})
+        return {"article": await repo.get_article_by_id(article_id)}
 
     @router.get("/vocabulary/{word_id}/readiness")
     async def readiness(word_id: str, admin: dict = Depends(get_current_admin)):

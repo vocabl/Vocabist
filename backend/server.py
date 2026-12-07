@@ -2844,19 +2844,64 @@ async def review_queue(limit: int = Query(20, ge=1, le=REVIEW_QUEUE_MAX),
             "Recall chances are model estimates (FSRS-6), not test results."}
 
 
+def _article_published(a: Optional[dict]) -> bool:
+    # Articles from before migration 021 have no status: they were all published.
+    return bool(a) and (a.get("status") or "PUBLISHED") == "PUBLISHED"
+
+
 @api.get("/articles")
 async def list_articles(level: Optional[str] = None, topic: Optional[str] = None,
                         user: dict = Depends(get_current_user)):
-    arts = await repo.get_articles(level, topic)
+    """Published reading articles. `read` marks those the student has finished
+    (comprehension check submitted), from their own answer events."""
+    arts = [a for a in await repo.get_articles(level, topic) if _article_published(a)]
+    done = {e.get("props", {}).get("article_id")
+            for e in await repo.get_events_since(user["user_id"], "article_completed", now_utc() - timedelta(days=365))}
+    for a in arts:
+        a["read"] = a.get("id") in done
+    order = {lvl: i for i, lvl in enumerate(("A1", "A2", "B1", "B2", "C1", "C2"))}
+    arts.sort(key=lambda a: (order.get(a.get("level"), 9), a.get("title") or ""))
     return {"articles": arts}
 
 
 @api.get("/articles/{article_id}")
 async def get_article(article_id: str, user: dict = Depends(get_current_user)):
+    """One published article. Comprehension questions come without their answers
+    (checked by POST /articles/{id}/check); vocabulary notes link to published words."""
     art = await repo.get_article_by_id(article_id)
-    if not art:
+    if not _article_published(art):
         raise HTTPException(status_code=404, detail="Article not found")
+    art = {k: v for k, v in art.items() if k not in ("reviewed_by", "human_reviewed")}
+    art["questions"] = [{"question": q.get("question"), "options": q.get("options")}
+                        for q in (art.get("questions") or []) if isinstance(q, dict)]
+    by_key = {normalize_headword(w["headword"]): w["id"] for w in await all_words_cache()}
+    art["vocabulary"] = [{**v, "word_id": by_key.get(normalize_headword(v.get("headword")))}
+                         for v in (art.get("vocabulary") or []) if isinstance(v, dict)]
     return {"article": art}
+
+
+class ArticleCheckBody(BaseModel):
+    answers: List[int] = Field(min_length=1, max_length=20)
+
+
+@api.post("/articles/{article_id}/check")
+async def check_article(article_id: str, body: ArticleCheckBody, user: dict = Depends(get_current_user)):
+    """Score the comprehension questions. Reading never changes word progress or XP;
+    the result is recorded as reading activity (article_completed) for Progress."""
+    art = await repo.get_article_by_id(article_id)
+    if not _article_published(art):
+        raise HTTPException(status_code=404, detail="Article not found")
+    qs = [q for q in (art.get("questions") or []) if isinstance(q, dict)]
+    if not qs:
+        raise HTTPException(status_code=400, detail="This article has no questions")
+    if len(body.answers) != len(qs):
+        raise HTTPException(status_code=422, detail=f"Send one answer per question ({len(qs)})")
+    results = [{"correct": a == q.get("answer"), "answer": q.get("answer"), "explanation": q.get("explanation")}
+               for a, q in zip(body.answers, qs)]
+    correct = sum(r["correct"] for r in results)
+    await repo.log_event(user["user_id"], "article_completed", {
+        "article_id": article_id, "level": art.get("level"), "correct": correct, "total": len(qs)})
+    return {"results": results, "correct": correct, "total": len(qs)}
 
 
 async def ai_define(word: str) -> Optional[dict]:

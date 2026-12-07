@@ -520,6 +520,9 @@ class MongoRepository(DatabaseRepository):
             q, {"_id": 0, "body": 0}
         ).to_list(100)
 
+    async def update_article(self, article_id: str, updates: Dict[str, Any]) -> None:
+        await self._db.articles.update_one({"id": article_id}, {"$set": updates})
+
     async def get_article_by_id(self, article_id: str) -> Optional[Dict[str, Any]]:
         return await self._db.articles.find_one(
             {"id": article_id}, _PROJ_NO_ID

@@ -66,6 +66,7 @@ jobs:
           tests/test_fsrs.py
           tests/test_content_quality.py
           tests/test_admin_publish_api.py
+          tests/test_reading_api.py
           tests/test_smart_review.py
           tests/test_smart_review_api.py
           tests/test_sentence_feedback.py
@@ -156,9 +157,9 @@ jobs:
       - name: Representative pre-012 data (upgrade path, tests/pg_legacy_fixture.py)
         run: python tests/pg_legacy_fixture.py
 
-      - name: Migrations 012-020 in order, each twice, each in one transaction (psql -1)
+      - name: Migrations 012-021 in order, each twice, each in one transaction (psql -1)
         run: |
-          for n in 012 013 014 015 016 017 018 019 020; do
+          for n in 012 013 014 015 016 017 018 019 020 021; do
             f=$(ls migrations/${n}_*.sql)
             echo "== $f"
             psql "$VOCABIST_PG_TEST_DSN" -1 -v ON_ERROR_STOP=1 -q -f "$f"
@@ -184,7 +185,7 @@ jobs:
           test "$(psql "$DEP" -tAc "SELECT count(*) FROM information_schema.columns WHERE table_name = 'user_word_progress' AND column_name LIKE 'srs_%'")" = "0"
 
       - name: PostgreSQL tests (real connections, threads, processes)
-        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py tests/test_pg_answers_and_plans.py tests/test_pg_session_completion.py tests/test_pg_learning_continuity.py tests/test_pg_entitlements.py tests/test_pg_smart_review.py tests/test_pg_content_audit.py tests/test_pg_upgrade_path.py tests/test_pg_security_baseline.py tests/test_pg_session_tokens.py -k "not perf"
+        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py tests/test_pg_answers_and_plans.py tests/test_pg_session_completion.py tests/test_pg_learning_continuity.py tests/test_pg_entitlements.py tests/test_pg_smart_review.py tests/test_pg_content_audit.py tests/test_pg_upgrade_path.py tests/test_pg_security_baseline.py tests/test_pg_session_tokens.py tests/test_pg_content_model.py -k "not perf"
 
       - name: Smart Review queue timings (1k / 10k / 50k rows; 1,000 / 10,000 students; printed as SMART_REVIEW_PERF*)
         run: python -m pytest -q -rs -s tests/test_pg_smart_review.py -k perf

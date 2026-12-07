@@ -127,9 +127,29 @@ def test_reading_articles_cover_every_level_with_valid_topics():
         assert 1 <= a["minutes"] <= max(1, round(n / 40) + 1), a["id"]        # reading time is plausible
 
 
-def test_family_and_noun_antonym_warnings():
+def test_family_and_relation_rules():
     w = {**GOOD, "headword": "corollary", "part_of_speech": "noun", "example": "A corollary follows.",
          "collocations": ["a natural corollary"], "word_family": ["corollary"], "antonyms": ["cause"]}
     r = publish_readiness(w)
-    assert r["ready"] and {"FAMILY_INCLUDES_WORD", "CHECK_NOUN_ANTONYMS"} <= codes(r, "warnings")
-    assert "CHECK_NOUN_ANTONYMS" not in codes(publish_readiness(GOOD), "warnings")       # a verb
+    assert not r["ready"] and "FAMILY_INCLUDES_WORD" in codes(r, "blocking")       # the word is not its own family
+    assert "CHECK_NOUN_ANTONYMS" in codes(r, "warnings")
+    assert "CHECK_NOUN_ANTONYMS" not in codes(publish_readiness(GOOD), "warnings")  # a verb
+    infl = publish_readiness({**GOOD, "part_of_speech": "verb", "word_family": ["abated", "abatement"]})
+    assert infl["ready"] and "FAMILY_INFLECTION" in codes(infl, "warnings")
+    assert "abatement" not in next(x["message"] for x in infl["warnings"] if x["code"] == "FAMILY_INFLECTION")
+    noun = publish_readiness({**GOOD, "headword": "class", "part_of_speech": "noun", "example": "Our class meets.",
+                              "collocations": ["a large class"], "word_family": ["classes", "classroom"]})
+    assert "FAMILY_INFLECTION" in codes(noun, "warnings")
+    assert "NON_ENGLISH_TEXT" in codes(publish_readiness({**GOOD, "synonyms": ["lessen", "幅"]}), "blocking")
+    assert "SELF_SYNONYM" in codes(publish_readiness({**GOOD, "synonyms": ["abate"]}), "blocking")
+    approx = {**GOOD, "relations": {"synonyms": [{"headword": "lessen", "approximate": True}]}}
+    assert publish_readiness(approx)["ready"]                                        # near-synonyms may be labelled
+
+
+def test_word_bank_has_no_family_self_references_or_forced_noun_antonyms():
+    for w in BANK:
+        r = publish_readiness(w)
+        assert not {"FAMILY_INCLUDES_WORD", "NON_ENGLISH_TEXT", "SELF_SYNONYM"} & codes(r, "blocking"), w["headword"]
+        assert "FAMILY_INFLECTION" not in codes(r, "warnings"), w["headword"]
+    nouns_with_antonyms = [w["headword"] for w in BANK if w["part_of_speech"] == "noun" and w.get("antonyms")]
+    assert len(nouns_with_antonyms) == 22                                            # reviewed true opposites only

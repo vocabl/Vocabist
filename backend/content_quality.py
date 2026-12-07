@@ -21,8 +21,11 @@ adds the teaching-quality rules a word must pass before learners see it:
     PRONUNCIATION_ACCENT_UNVERIFIED (US and UK IPA identical, or only an IPA with no
     accent), RELATION_OVERLAP (synonym also listed as confusing word),
     RELATION_UNRESOLVED (relation headword not in the word bank, when known),
-    FAMILY_INCLUDES_WORD, CHECK_NOUN_ANTONYMS (a noun with antonyms: often a contrast,
-    not an opposite, in generated content)
+    CHECK_NOUN_ANTONYMS (a noun with antonyms: often a contrast, not an opposite, in
+    generated content), FAMILY_INFLECTION (a plural or -ed/-ing form listed as family)
+
+  also blocking: FAMILY_INCLUDES_WORD, SELF_SYNONYM, NON_ENGLISH_TEXT (relations or
+    collocations containing non-English characters, e.g. a stray CJK character)
 """
 from __future__ import annotations
 
@@ -69,6 +72,41 @@ def uses_word(sentence: Optional[str], headword: str, family: Iterable[str] = ()
         return True
     toks = _tokens(text)
     return any(t == s or (t.startswith(s) and len(t) - len(s) <= 4) for t in toks for s in stems if " " not in s)
+
+
+LATIN_TEXT = re.compile(r"[a-z0-9][a-z0-9'’ .\-]*")
+
+
+def _inflections(hw: str, pos: str) -> Set[str]:
+    """Regular inflections (noun plurals; verb -s and -ed forms): the same word, not a
+    family member. -ing forms are not flagged: many are established nouns (learning,
+    opening) and belong to the family."""
+    if not hw or " " in hw:
+        return set()
+    pos = pos.lower()
+    out = set()
+    if pos == "noun":
+        out |= {hw + "s", hw + "es"} | ({hw[:-1] + "ies"} if hw.endswith("y") else set())
+    if pos == "verb":
+        base = hw[:-1] if hw.endswith("e") else hw
+        out |= {hw + "s", hw + "es", hw + "ed", hw + "d", base + "ed"}
+        if hw.endswith("y"):
+            out |= {hw[:-1] + "ied", hw[:-1] + "ies"}
+        if len(hw) >= 3 and hw[-1] not in "aeiouwxy" and hw[-2] in "aeiou" and hw[-3] not in "aeiou":
+            out |= {hw + hw[-1] + "ed"}
+    return out - {hw}
+
+
+def _raw_texts(word: Dict[str, Any], fld: str) -> Set[str]:
+    """Entries of a relation (or collocation) field as written, before normalisation."""
+    rels = word.get("relations") if isinstance(word.get("relations"), dict) else {}
+    entries = rels.get(fld) if rels.get(fld) is not None else word.get(fld)
+    out = set()
+    for e in entries or []:
+        t = e if isinstance(e, str) else (e or {}).get("headword") if isinstance(e, dict) else None
+        if isinstance(t, str) and t.strip():
+            out.add(t)
+    return out
 
 
 def _relation_keys(word: Dict[str, Any], fld: str) -> Set[str]:
@@ -195,7 +233,17 @@ def publish_readiness(word: Dict[str, Any], *, known_headwords: Optional[Set[str
     hw_key = normalize_headword(hw)
     fam = {normalize_headword(f if isinstance(f, str) else (f or {}).get("headword")) for f in family}
     if hw_key and hw_key in fam:
-        warn("FAMILY_INCLUDES_WORD", "word_family", f"the word family lists '{hw}' itself")
+        block("FAMILY_INCLUDES_WORD", "word_family", f"the word family lists '{hw}' itself")
+    infl = sorted(f for f in fam if f and f in _inflections(hw_key, str(word.get("part_of_speech") or "")))
+    if infl:
+        warn("FAMILY_INFLECTION", "word_family",
+             f"{', '.join(infl)}: an inflection of '{hw}', not a different word of the family")
+    for fld in ("synonyms", "antonyms", "related", "word_family", "collocations"):
+        bad = sorted(k for k in _raw_texts(word, fld) if not LATIN_TEXT.fullmatch(k.strip().lower()))
+        if bad:
+            block("NON_ENGLISH_TEXT", fld, f"{fld} contains text that is not English words: {', '.join(bad)}")
+    for k in sorted(syn & {hw_key}):
+        block("SELF_SYNONYM", "synonyms", f"'{hw}' is listed as its own synonym")
     if ant and str(word.get("part_of_speech") or "").lower() == "noun":
         warn("CHECK_NOUN_ANTONYMS", "antonyms",
              "most nouns have no true antonym; check that these are opposites, not just contrasts")
@@ -208,4 +256,95 @@ def publish_readiness(word: Dict[str, Any], *, known_headwords: Optional[Set[str
     if prov == "AI_GENERATED" and not (reviewed or word.get("human_reviewed")):
         block("AI_NOT_REVIEWED", "provenance", "AI-generated content must be reviewed by a person before publishing")
 
+    return {"ready": not blocking, "blocking": blocking, "warnings": warnings}
+
+
+# --------------------------------------------------------------------------- new word fields
+REGISTERS = {"formal", "neutral", "informal", "technical"}
+DOMAINS = {"everyday", "work", "business", "education", "academic", "travel", "social", "technology",
+           "science", "health", "society", "emotions", "writing", "reading"}
+
+
+def model_field_problems(word: Dict[str, Any]) -> List[Dict[str, str]]:
+    """register / grammar_patterns / domains (migration 021), when present."""
+    out = []
+    reg = word.get("register")
+    if reg not in (None, "") and reg not in REGISTERS:
+        out.append({"code": "INVALID_REGISTER", "field": "register",
+                    "message": f"register must be one of {sorted(REGISTERS)}"})
+    pats = word.get("grammar_patterns")
+    if pats not in (None, []):
+        hw = str(word.get("headword") or "")
+        if not isinstance(pats, list) or any(
+                not isinstance(p, str) or not (2 <= len(p.split()) <= 8) or not uses_word(p, hw, word.get("word_family") or [])
+                for p in pats):
+            out.append({"code": "MALFORMED_GRAMMAR_PATTERNS", "field": "grammar_patterns",
+                        "message": "grammar patterns are short phrases with the word, e.g. 'decide to do something'"})
+    doms = word.get("domains")
+    if doms not in (None, []) and (not isinstance(doms, list) or any(d not in DOMAINS for d in doms)):
+        out.append({"code": "INVALID_DOMAIN", "field": "domains", "message": f"domains must be from {sorted(DOMAINS)}"})
+    return out
+
+
+# --------------------------------------------------------------------------- articles
+CEFR_LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
+ARTICLE_WORDS = {"A1": (60, 160), "A2": (70, 200), "B1": (70, 240), "B2": (90, 300), "C1": (90, 340), "C2": (90, 360)}
+
+
+def article_readiness(article: Dict[str, Any], *, topics: Optional[Set[str]] = None,
+                      reviewed: bool = False) -> Dict[str, Any]:
+    """Publish gate for reading articles (same idea as publish_readiness for words)."""
+    blocking: List[Dict[str, str]] = []
+    warnings: List[Dict[str, str]] = []
+
+    def block(code, fld, msg):
+        blocking.append({"code": code, "field": fld, "message": msg})
+
+    def warn(code, fld, msg):
+        warnings.append({"code": code, "field": fld, "message": msg})
+
+    body = str(article.get("body") or "")
+    low = " ".join(body.lower().split())
+    level = article.get("level")
+    if not str(article.get("title") or "").strip():
+        block("MISSING_TITLE", "title", "a title is required")
+    if level not in CEFR_LEVELS:
+        block("INVALID_LEVEL", "level", f"level must be one of {CEFR_LEVELS}")
+    if topics is not None and article.get("topic") not in topics:
+        block("INVALID_TOPIC", "topic", "topic must be an existing topic")
+    n = len(body.split())
+    lo, hi = ARTICLE_WORDS.get(level, (60, 400))
+    if not lo <= n <= hi:
+        block("BODY_LENGTH", "body", f"{n} words; {level or 'this'} articles should have {lo}-{hi}")
+    if not str(article.get("excerpt") or "").strip():
+        warn("MISSING_EXCERPT", "excerpt", "an introduction helps learners choose")
+
+    qs = article.get("questions")
+    if not isinstance(qs, list):
+        block("MALFORMED_QUESTIONS", "questions", "questions must be a list")
+        qs = []
+    for i, q in enumerate(qs):
+        ok = isinstance(q, dict) and str(q.get("question") or "").strip() and isinstance(q.get("options"), list)
+        opts = [str(o).strip() for o in (q.get("options") or [])] if ok else []
+        if not ok or not 2 <= len(opts) <= 5 or len(set(o.lower() for o in opts)) != len(opts) or not all(opts) \
+                or not isinstance(q.get("answer"), int) or not 0 <= q["answer"] < len(opts) \
+                or not str(q.get("explanation") or "").strip():
+            block("MALFORMED_QUESTION", f"questions[{i}]",
+                  "each question needs text, 2-5 different options, the index of the right one and an explanation")
+    if len(qs) < 2:
+        warn("FEW_QUESTIONS", "questions", "add at least two comprehension questions")
+
+    for e in article.get("key_expressions") or []:
+        if not isinstance(e, str) or " ".join(e.lower().split()) not in low:
+            block("EXPRESSION_NOT_IN_TEXT", "key_expressions", f"'{e}' does not appear in the text")
+    for v in article.get("vocabulary") or []:
+        hw = v.get("headword") if isinstance(v, dict) else None
+        if not hw or not str(v.get("note") or "").strip():
+            block("MALFORMED_VOCABULARY", "vocabulary", "each vocabulary note needs a headword and a note")
+        elif not uses_word(body, hw):
+            block("VOCABULARY_NOT_IN_TEXT", "vocabulary", f"'{hw}' does not appear in the text")
+
+    prov = str(article.get("provenance") or "").upper()
+    if prov == "AI_GENERATED" and not (reviewed or article.get("human_reviewed")):
+        block("AI_NOT_REVIEWED", "provenance", "AI-generated articles must be reviewed by a person before publishing")
     return {"ready": not blocking, "blocking": blocking, "warnings": warnings}

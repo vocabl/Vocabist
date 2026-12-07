@@ -183,9 +183,43 @@ class DatabaseRepository:
             return {"status": "conflict", "current": cur}
         if cur == to_status:
             return {"status": "unchanged", "current": cur}
-        await self.update_word(word_id, {"status": to_status, "updated_at": datetime.now(timezone.utc).isoformat()})
+        now = datetime.now(timezone.utc).isoformat()
+        upd = {"status": to_status, "updated_at": now}
+        if to_status == "PUBLISHED":
+            upd.update({"reviewed_by": actor, "reviewed_at": now})   # as set_word_status (021)
+        await self.update_word(word_id, upd)
         await self.log_event(actor, "content_status_changed", {
             "word_id": word_id, "from_status": cur, "to_status": to_status,
+            "reason": (reason or None) and reason[:500], "details": details})
+        return {"status": "changed", "from": cur, "to": to_status}
+
+    async def add_content_audit(self, subject_id: str, action: str, actor: str, reason: Optional[str],
+                                details: Dict[str, Any]) -> None:
+        """An audit entry that is not a status change (an edit). Default: analytics event."""
+        await self.log_event(actor, "content_" + action, {"subject": subject_id, "reason": reason, "details": details})
+
+    async def update_article(self, article_id: str, updates: Dict[str, Any]) -> None:
+        raise NotImplementedError
+
+    async def set_article_status(self, article_id: str, to_status: str, actor: str, reason: Optional[str],
+                                 details: Dict[str, Any], expected_status: Optional[str] = None) -> Dict[str, Any]:
+        """Like set_word_status (migration 021: one transaction). Default, not atomic."""
+        from datetime import datetime, timezone
+        a = await self.get_article_by_id(article_id)
+        if not a:
+            return {"status": "not_found"}
+        cur = a.get("status") or "PUBLISHED"
+        if expected_status is not None and cur != expected_status:
+            return {"status": "conflict", "current": cur}
+        if cur == to_status:
+            return {"status": "unchanged", "current": cur}
+        now = datetime.now(timezone.utc).isoformat()
+        upd = {"status": to_status, "updated_at": now}
+        if to_status == "PUBLISHED":
+            upd.update({"reviewed_by": actor, "reviewed_at": now})
+        await self.update_article(article_id, upd)
+        await self.log_event(actor, "content_status_changed", {
+            "word_id": "article:" + article_id, "from_status": cur, "to_status": to_status,
             "reason": (reason or None) and reason[:500], "details": details})
         return {"status": "changed", "from": cur, "to": to_status}
 
@@ -516,5 +550,7 @@ class DatabaseRepository:
         search: Optional[str] = None,
         offset: int = 0,
         limit: int = 50,
+        cefr: Optional[str] = None,
+        part_of_speech: Optional[str] = None,
     ) -> Tuple[int, List[Dict[str, Any]]]:
         raise NotImplementedError

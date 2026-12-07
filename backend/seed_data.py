@@ -420,7 +420,7 @@ ARTICLES = [
         "topic": "academic",
         "minutes": 3,
         "excerpt": "Does the language you speak change the way you perceive the world?",
-        "body": "Linguists have long debated whether language influences thought. The hypothesis suggests that the structure of a language affects how its speakers conceptualise the world. Some languages, for instance, have numerous precise words for colours, while others use only a few broad categories. Speakers of languages with detailed spatial vocabulary may navigate more accurately. Critics argue that thought is universal and that language merely labels pre-existing concepts. Nevertheless, growing evidence indicates that language and cognition are deeply intertwined. Learning a new language, then, is not simply acquiring vocabulary; it is adopting a subtly different lens through which to interpret reality.",
+        "body": "Linguists have long debated whether language influences thought. The hypothesis suggests that the structure of a language affects how its speakers conceptualise the world. Some languages, for instance, have numerous precise words for colours, while others use only a few broad categories. Speakers of languages that describe space with compass directions may keep track of where north is surprisingly well. Critics argue that thought is universal and that language merely labels pre-existing concepts. Nevertheless, some careful studies suggest that language can shape certain kinds of thinking, such as how people remember colours or keep track of direction, even if the effects are often modest. Learning a new language, then, is not simply acquiring vocabulary; it is adopting a subtly different lens through which to interpret reality.",
     },
     {
         "id": "a-busy-saturday",
@@ -438,7 +438,7 @@ ARTICLES = [
         "topic": "academic",
         "minutes": 2,
         "excerpt": "Children are not the only good language learners. Adults have strengths too.",
-        "body": "Many people believe that only children can learn a new language well. It is true that young children often copy sounds very accurately. However, adults have advantages of their own. They already understand grammar in their first language, so they can notice patterns faster. They can also plan their learning, use dictionaries and ask clear questions. Research suggests that the biggest difference is not age but practice. Learners who use the language a little every day usually make steady progress. A diligent adult who reviews new words regularly, reads short texts and is not afraid of mistakes can become a confident speaker. The key is to keep going, even when progress feels slow.",
+        "body": "Many people believe that only children can learn a new language well. It is true that young children often copy sounds very accurately. However, adults have advantages of their own. They already understand grammar in their first language, so they can notice patterns faster. They can also plan their learning, use dictionaries and ask clear questions. Many researchers point out that regular practice matters at least as much as age. Learners who use the language a little every day usually make steady progress. A diligent adult who reviews new words regularly, reads short texts and is not afraid of mistakes can become a confident speaker. The key is to keep going, even when progress feels slow.",
     },
     {
         "id": "the-paradox-of-choice",
@@ -450,3 +450,203 @@ ARTICLES = [
         "body": "Received wisdom holds that freedom of choice is an unqualified good: the more options we have, the likelier we are to find exactly what we want. Yet a growing body of research complicates this assumption. When the range of alternatives becomes vast, deliberation turns burdensome, and people frequently defer decisions altogether. Those who do choose are often plagued by the suspicion that a better option was overlooked, so that satisfaction is eroded by counterfactual regret. The phenomenon is not ubiquitous; for experts who know precisely what they are looking for, abundance poses little difficulty. For most of us, however, a prudent strategy may be to settle deliberately for what is good enough, rather than exhaust ourselves pursuing an elusive optimum.",
     },
 ]
+
+# Four more original articles, so most levels have two.
+ARTICLES += [
+    {
+        "id": "my-new-neighbour",
+        "title": "My New Neighbour",
+        "level": "A1",
+        "topic": "everyday",
+        "minutes": 1,
+        "excerpt": "Leo meets the woman who lives next door, and they find something in common.",
+        "body": "A new woman lives next door to Leo. Her name is Ana, and she is from Portugal. She is his new neighbour. On Monday, Leo sees her in the garden. She has a small dog and a big box of plants. \"Hello! I'm Leo,\" he says. \"Do you need help?\" Ana smiles and says yes. They carry the plants together. Ana is a nurse at the hospital. She works at night and sleeps in the morning. Leo is a teacher, so he works in the day. They both like cooking. On Friday, Ana makes soup and invites Leo for dinner. Now they are good friends.",
+    },
+    {
+        "id": "a-weekend-by-train",
+        "title": "A Weekend by Train",
+        "level": "A2",
+        "topic": "everyday",
+        "minutes": 2,
+        "excerpt": "Sara takes the train to the coast and learns that a slower journey can be a better one.",
+        "body": "Last month, Sara decided to visit the coast for the weekend. She did not want to drive, so she booked a train ticket online. The journey took three hours, but it was not boring. She read a book, looked at the fields and villages, and talked to an older man who was travelling to see his grandchildren. When she arrived, the weather was cold but sunny. She walked along the beach, ate fish for lunch and visited a small museum about the history of the town. On Sunday evening, she took the train home. She was tired, but she felt relaxed. Next time, she wants to stay longer.",
+    },
+    {
+        "id": "working-from-home",
+        "title": "Working from Home: Freedom and Its Costs",
+        "level": "B2",
+        "topic": "business",
+        "minutes": 2,
+        "excerpt": "Remote work saves time and offers flexibility, but it also changes how people collaborate.",
+        "body": "For many office workers, remote work has changed what a normal working day looks like. Without a daily commute, employees can save hours every week and organise their time more flexibly. Many say they find it easier to concentrate on demanding tasks at home. However, the benefits come with trade-offs. Spontaneous conversations, which often spark new ideas, happen less often on video calls. New employees, in particular, may find it harder to learn from experienced colleagues. Some people also struggle to switch off when their kitchen table is also their desk. As a result, many organisations now combine the two: people work from home on some days and meet in the office on others. The challenge is to decide which tasks genuinely benefit from being in the same room.",
+    },
+    {
+        "id": "spacing-your-practice",
+        "title": "Why Spacing Your Practice Works",
+        "level": "C1",
+        "topic": "academic",
+        "minutes": 3,
+        "excerpt": "Reviewing material at increasing intervals is one of the most reliable findings in learning research.",
+        "body": "If you have ever crammed for an exam, you may have noticed how quickly the information vanished afterwards. Psychologists have studied this pattern for well over a century. Their conclusion is remarkably consistent: we remember far more when practice is spread out over time than when it is concentrated in a single session. This is known as the spacing effect. One explanation is that recalling something after a delay requires effort, and that effort strengthens the memory. Testing yourself, rather than simply rereading notes, amplifies the benefit. The practical implication is counterintuitive. Reviewing a word just as you are about to forget it feels harder and less productive than reviewing it while it is still fresh, yet it leads to more durable learning. Well-designed review systems exploit this by scheduling each item at the moment it is most likely to slip away.",
+    },
+]
+
+# Comprehension questions, key expressions and vocabulary notes, written and checked
+# by hand (content_quality.article_readiness). "answer" is the index of the right option.
+ARTICLE_EXTRAS = {
+    "a-busy-saturday": {
+        "questions": [
+            {"question": "Where does Mia go after breakfast?", "options": ["To a cafe", "To the market", "To her grandmother's house"],
+             "answer": 1, "explanation": "\"Then she walks to the market.\""},
+            {"question": "Who does Mia meet at twelve o'clock?", "options": ["Her brother", "Her grandmother", "Her friend Sam"],
+             "answer": 2, "explanation": "\"At twelve o'clock she meets her friend Sam at a small cafe.\""},
+            {"question": "How does Mia feel in the evening?", "options": ["Tired", "Bored", "Angry"],
+             "answer": 0, "explanation": "\"In the evening she is tired.\""},
+        ],
+        "key_expressions": ["gets up", "goes to bed early"],
+        "vocabulary": [{"headword": "busy", "note": "full of activity; with a lot to do"},
+                       {"headword": "noisy", "note": "making a lot of noise"}],
+    },
+    "my-new-neighbour": {
+        "questions": [
+            {"question": "What does Ana have in the garden?", "options": ["A cat and some books", "A small dog and a box of plants", "A bicycle"],
+             "answer": 1, "explanation": "\"She has a small dog and a big box of plants.\""},
+            {"question": "When does Ana work?", "options": ["At night", "In the morning", "At the weekend"],
+             "answer": 0, "explanation": "\"She works at night and sleeps in the morning.\""},
+            {"question": "What do Leo and Ana both like?", "options": ["Gardening", "Cooking", "Teaching"],
+             "answer": 1, "explanation": "\"They both like cooking.\""},
+        ],
+        "key_expressions": ["lives next door", "Do you need help?"],
+        "vocabulary": [{"headword": "neighbour", "note": "a person who lives near you; American spelling: neighbor"},
+                       {"headword": "invites", "note": "invite: ask someone to come to your home or an event"}],
+    },
+    "why-we-sleep": {
+        "questions": [
+            {"question": "According to the text, what does the brain do during sleep?",
+             "options": ["It stops working", "It sorts memories and removes waste", "It plans the next day"],
+             "answer": 1, "explanation": "\"While we sleep, the brain sorts memories and removes waste.\""},
+            {"question": "How many hours of sleep do adults usually need?", "options": ["Five to six", "Seven to nine", "Ten to twelve"],
+             "answer": 1, "explanation": "\"Adults usually need seven to nine hours each night.\""},
+            {"question": "What can improve sleep quality?", "options": ["Avoiding bright screens before bed", "Eating late", "Sleeping at different times"],
+             "answer": 0, "explanation": "\"Avoiding bright screens before bed can also improve sleep quality.\""},
+        ],
+        "key_expressions": ["sleep schedule", "sleep quality"],
+        "vocabulary": [{"headword": "essential", "note": "absolutely necessary"},
+                       {"headword": "irritable", "note": "easily annoyed"}],
+    },
+    "a-weekend-by-train": {
+        "questions": [
+            {"question": "Why did Sara take the train?", "options": ["She did not want to drive", "The train was cheaper than the bus", "Her car was broken"],
+             "answer": 0, "explanation": "\"She did not want to drive, so she booked a train ticket online.\""},
+            {"question": "What was the weather like at the coast?", "options": ["Warm and rainy", "Cold but sunny", "Hot and windy"],
+             "answer": 1, "explanation": "\"The weather was cold but sunny.\""},
+            {"question": "How did Sara feel at the end of the weekend?", "options": ["Bored", "Tired but relaxed", "Disappointed"],
+             "answer": 1, "explanation": "\"She was tired, but she felt relaxed.\""},
+        ],
+        "key_expressions": ["booked a train ticket", "for the weekend"],
+        "vocabulary": [{"headword": "journey", "note": "the act of travelling from one place to another"},
+                       {"headword": "coast", "note": "the land next to the sea"}],
+    },
+    "morning-routines": {
+        "questions": [
+            {"question": "What is the main idea of the text?", "options": ["Mornings should be perfect", "A consistent morning routine can make the day calmer", "Phones are the best way to start the day"],
+             "answer": 1, "explanation": "The text says a consistent routine reduces stress, and \"the goal is not perfection but consistency.\""},
+            {"question": "What do some people do instead of reaching for a phone?", "options": ["Meditate, stretch or write in a journal", "Watch the news", "Go back to sleep"],
+             "answer": 0, "explanation": "\"Some people meditate, stretch, or write in a journal.\""},
+            {"question": "What does \"build momentum\" mean here?", "options": ["Stop suddenly", "Gradually create energy that keeps you going", "Become very fast"],
+             "answer": 1, "explanation": "Small habits create progress that makes the next steps easier."},
+        ],
+        "key_expressions": ["reduce stress", "build momentum"],
+        "vocabulary": [{"headword": "deliberate", "note": "done on purpose, after thinking about it"},
+                       {"headword": "consistent", "note": "done in the same way over time"}],
+    },
+    "learning-at-any-age": {
+        "questions": [
+            {"question": "What advantage do adult learners have, according to the text?", "options": ["They copy sounds better than children", "They already understand grammar in their first language", "They never make mistakes"],
+             "answer": 1, "explanation": "\"They already understand grammar in their first language, so they can notice patterns faster.\""},
+            {"question": "What matters at least as much as age?", "options": ["Regular practice", "Expensive courses", "Living abroad"],
+             "answer": 0, "explanation": "\"Regular practice matters at least as much as age.\""},
+            {"question": "What should learners do when progress feels slow?", "options": ["Stop for a while", "Keep going", "Change language"],
+             "answer": 1, "explanation": "\"The key is to keep going, even when progress feels slow.\""},
+        ],
+        "key_expressions": ["make steady progress", "keep going"],
+        "vocabulary": [{"headword": "diligent", "note": "working carefully and regularly"},
+                       {"headword": "confident", "note": "sure of your ability"}],
+    },
+    "power-of-habits": {
+        "questions": [
+            {"question": "Where does lasting change come from, according to the text?", "options": ["Dramatic action", "Small, consistent habits", "Strong motivation alone"],
+             "answer": 1, "explanation": "\"In reality, lasting change comes from small, consistent habits.\""},
+            {"question": "What does the author compare small daily improvements to?", "options": ["Compounding in finance", "A race", "Building a house"],
+             "answer": 0, "explanation": "\"This is the principle of compounding, familiar from finance.\""},
+            {"question": "Which matters more, according to the author?", "options": ["Motivation", "Environment", "Talent"],
+             "answer": 1, "explanation": "\"Environment matters more than motivation.\""},
+        ],
+        "key_expressions": ["lasting change", "the gains accumulate"],
+        "vocabulary": [{"headword": "accumulate", "note": "gradually increase in amount"},
+                       {"headword": "surroundings", "note": "the place and things around you"}],
+    },
+    "working-from-home": {
+        "questions": [
+            {"question": "What is one benefit of remote work mentioned in the text?", "options": ["More spontaneous conversations", "No daily commute", "Easier training for new employees"],
+             "answer": 1, "explanation": "\"Without a daily commute, employees can save hours every week.\""},
+            {"question": "Who may find remote work especially difficult?", "options": ["Experienced managers", "New employees", "People who live far from the office"],
+             "answer": 1, "explanation": "\"New employees, in particular, may find it harder to learn from experienced colleagues.\""},
+            {"question": "What do many organisations do now?", "options": ["Ban remote work", "Combine home and office days", "Close their offices"],
+             "answer": 1, "explanation": "\"People work from home on some days and meet in the office on others.\""},
+        ],
+        "key_expressions": ["trade-offs", "switch off"],
+        "vocabulary": [{"headword": "commute", "note": "the regular journey between home and work"},
+                       {"headword": "spontaneous", "note": "happening naturally, without planning"},
+                       {"headword": "flexibly", "note": "in a way that can change easily"}],
+    },
+    "climate-language": {
+        "questions": [
+            {"question": "What do critics of the hypothesis argue?", "options": ["Language controls every thought", "Thought is universal and language only labels concepts", "Colour words are not important"],
+             "answer": 1, "explanation": "\"Critics argue that thought is universal and that language merely labels pre-existing concepts.\""},
+            {"question": "How does the author describe the evidence?", "options": ["Language shapes some kinds of thinking, often modestly", "Language has no effect at all", "Language completely determines how we see the world"],
+             "answer": 0, "explanation": "\"Some careful studies suggest that language can shape certain kinds of thinking... even if the effects are often modest.\""},
+            {"question": "What does the author say learning a new language involves?", "options": ["Only memorising vocabulary", "Adopting a slightly different way of interpreting reality", "Forgetting your first language"],
+             "answer": 1, "explanation": "\"It is adopting a subtly different lens through which to interpret reality.\""},
+        ],
+        "key_expressions": ["have long debated", "keep track of"],
+        "vocabulary": [{"headword": "hypothesis", "note": "an idea that has not yet been proven"},
+                       {"headword": "conceptualise", "note": "form an idea of something in your mind; American spelling: conceptualize"},
+                       {"headword": "modest", "note": "here: small, not large"}],
+    },
+    "spacing-your-practice": {
+        "questions": [
+            {"question": "What is the spacing effect?", "options": ["Forgetting information after an exam", "Remembering more when practice is spread out over time", "Studying in a large, quiet room"],
+             "answer": 1, "explanation": "\"We remember far more when practice is spread out over time... This is known as the spacing effect.\""},
+            {"question": "Which study method does the text say increases the benefit?", "options": ["Rereading notes", "Testing yourself", "Studying all night"],
+             "answer": 1, "explanation": "\"Testing yourself, rather than simply rereading notes, amplifies the benefit.\""},
+            {"question": "Why is the practical implication described as counterintuitive?", "options": ["Harder reviews just before forgetting feel less productive but work better", "Spaced practice takes much longer", "Nobody has studied it"],
+             "answer": 0, "explanation": "Reviewing just before you forget \"feels harder and less productive... yet it leads to more durable learning.\""},
+        ],
+        "key_expressions": ["spread out over time", "slip away"],
+        "vocabulary": [{"headword": "counterintuitive", "note": "the opposite of what you would expect"},
+                       {"headword": "durable", "note": "lasting a long time"},
+                       {"headword": "amplify", "note": "make something stronger"}],
+    },
+    "the-paradox-of-choice": {
+        "questions": [
+            {"question": "What assumption does the text question?", "options": ["That more options always make us happier", "That experts make bad choices", "That choices should be made quickly"],
+             "answer": 0, "explanation": "The text challenges the \"received wisdom\" that more options are always better."},
+            {"question": "Why may people be less satisfied after choosing from many options?", "options": ["They regret options they did not choose", "The options are always poor", "They choose too slowly"],
+             "answer": 0, "explanation": "\"Satisfaction is eroded by counterfactual regret\": they suspect a better option was overlooked."},
+            {"question": "Who has little difficulty with abundance?", "options": ["Beginners", "Experts who know precisely what they want", "Everyone"],
+             "answer": 1, "explanation": "\"For experts who know precisely what they are looking for, abundance poses little difficulty.\""},
+        ],
+        "key_expressions": ["received wisdom", "good enough"],
+        "vocabulary": [{"headword": "burdensome", "note": "difficult and tiring to deal with"},
+                       {"headword": "elusive", "note": "difficult to find or achieve"},
+                       {"headword": "prudent", "note": "careful and sensible"}],
+    },
+}
+
+for _a in ARTICLES:
+    _a.setdefault("status", "PUBLISHED")
+    _a.setdefault("provenance", "CURATED")
+    for _k, _v in ARTICLE_EXTRAS.get(_a["id"], {}).items():
+        _a.setdefault(_k, _v)
+del _a
