@@ -32,9 +32,11 @@ bash "$ROOT/.github/scripts/e2e-stack.sh" restart-api stub || status=1
 python3 "$ROOT/.github/scripts/ui_e2e.py" nvidia || status=1
 python3 "$ROOT/.github/scripts/ui_e2e.py" admin || status=1
 
+adb logcat -d -b crash > smoke/logcat-crash-buffer.txt || true
 adb logcat -d > smoke/logcat-e2e-full.txt || true
-if grep -E "FATAL EXCEPTION|ANR in $PKG" smoke/logcat-e2e-full.txt; then echo "[e2e] crash or ANR"; status=1; fi
-grep -E "$PKG|ReactNativeJS|AndroidRuntime" smoke/logcat-e2e-full.txt > smoke/logcat-e2e-app.txt || true
+if grep -E "FATAL EXCEPTION|ANR in $PKG|>>> $PKG <<<" smoke/logcat-e2e-full.txt; then echo "[e2e] crash or ANR (Java or native)"; status=1; fi
+if ls smoke/crash-*.txt >/dev/null 2>&1; then echo "[e2e] crash reports: $(ls smoke/crash-*.txt | tr '\n' ' ')"; status=1; fi
+grep -E "$PKG|ReactNativeJS|AndroidRuntime| F DEBUG | F libc " smoke/logcat-e2e-full.txt > smoke/logcat-e2e-app.txt || true
 rm -f smoke/logcat-e2e-full.txt
 cp "$ROOT/e2e-work/api-results.json" smoke/ 2>/dev/null || true
 # Leave no process behind: the emulator step waits for every child it started.

@@ -27,6 +27,7 @@ LEARNER = ("e2e-learner@example.com", "e2e-learner-pass-1")
 ADMIN = ("e2e-admin@example.com", "e2e-admin-pass-1")
 os.makedirs(OUT, exist_ok=True)
 results: list = []
+diagnostics: list = []
 step = {"n": 0, "phase": "x"}
 _size = {}
 
@@ -130,8 +131,53 @@ def permission_dialog(root):
 
 
 def launch():
-    adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
-    time.sleep(3)
+    """Start the launcher activity and wait for it (same command as emulator-smoke.sh)."""
+    out = adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
+    time.sleep(2)
+    return out
+
+
+def app_pid():
+    return adb("shell", "pidof", PKG).strip()
+
+
+def new_crashes(tag):
+    """Native/Java crash reports since the last call (logcat crash buffer), saved as evidence."""
+    out = adb("logcat", "-d", "-b", "crash")
+    adb("logcat", "-b", "crash", "-c")
+    if out.strip():
+        with open(os.path.join("smoke", f"crash-{step['phase']}-{tag}.txt"), "w") as f:
+            f.write(out)
+    return out
+
+
+def crash_summary(text):
+    keep = [l for l in text.splitlines() if re.search(r"signal \d+|Abort message|Cause:|#0[0-4] |FATAL EXCEPTION|Exception:", l)]
+    return " / ".join(x.split(": ", 1)[-1].strip() for x in keep[:6])
+
+
+def restart_and_check_signed_in(tag, secs=90):
+    """Terminate the app (verified: no process left), start it again and require the signed-in
+    tab bar, with no welcome screen. Returns (ok, detail)."""
+    new_crashes(tag + "-before")
+    adb("shell", "am", "force-stop", PKG)
+    time.sleep(2)
+    if app_pid():
+        return False, "the app process was still running after force-stop"
+    out = launch()
+    if "Status: ok" not in out:
+        return False, "am start did not report Status: ok: " + out.strip()[-200:]
+    n, root = wait_for(["Practice", "Get started"], secs, tag)
+    crashed = new_crashes(tag)
+    if crashed.strip():
+        return False, "app crashed after relaunch: " + crash_summary(crashed)
+    if n is None or not foreground_is_app(root):
+        return False, "app not in the foreground after relaunch (pid %s)" % (app_pid() or "none")
+    if find(root, "Get started") is not None:
+        return False, "signed out after relaunch (welcome screen shown)"
+    if find(root, "Practice", exact=True) is None:
+        return False, "tab bar not shown after relaunch"
+    return True, ""
 
 
 def type_into(n, text):
@@ -255,17 +301,21 @@ def base():
     open_link("admin")
     n, root = wait_for(["Sign out", "Profile"], 30, "admin-as-learner")
     record("non-admin is redirected away from admin screens", find(root, "Admin Control Center") is None and n is not None)
-    adb("shell", "am", "force-stop", PKG)
-    time.sleep(2)
-    launch()
-    n, root = wait_for(["Practice", "Get started"], 90, "relaunch")
-    record("still signed in after the app restarts", n is not None and find(root, "Get started") is None)
+    ok, detail = restart_and_check_signed_in("relaunch")
+    record("still signed in after the app restarts", ok, detail)
+    # Diagnostics (not one of the gated checks): more terminate/relaunch cycles, so an
+    # intermittent start-up crash shows up with its crash report instead of hiding.
+    cycles = int(os.environ.get("UI_RESTART_CYCLES", "5"))
+    outcomes = [restart_and_check_signed_in(f"restart-loop-{i}") for i in range(cycles)]
+    diagnostics.append({"check": f"extra terminate/relaunch cycles: {sum(o for o, _ in outcomes)}/{cycles} signed in",
+                        "failures": [d for o, d in outcomes if not o]})
+    print(f"INFO {diagnostics[-1]['check']}" + (f" — {diagnostics[-1]['failures']}" if diagnostics[-1]['failures'] else ""))
 
 
 def nvidia():
-    adb("shell", "am", "force-stop", PKG)
-    launch()
-    wait_for(["Practice"], 60, "relaunch-nvidia")
+    ok, detail = restart_and_check_signed_in("relaunch-nvidia")
+    if not ok:
+        record("app restarts signed in before the NVIDIA checks", False, detail)
     open_link("word/meticulous")
     n, root = scroll_to("Explain it another way", name="coach-button")
     if record("AI Coach offered when NVIDIA is configured", n is not None):
@@ -298,6 +348,7 @@ def admin():
 def main():
     phase = sys.argv[1]
     step["phase"] = phase
+    adb("logcat", "-b", "crash", "-c")
     t0 = time.time()
     try:
         {"base": base, "nvidia": nvidia, "admin": admin}[phase]()
@@ -305,6 +356,10 @@ def main():
         record(f"{phase}: unexpected error", False, f"{type(e).__name__}: {e}")
     prev = json.load(open(RESULTS)) if os.path.exists(RESULTS) else []
     json.dump(prev + [{**r, "phase": phase} for r in results], open(RESULTS, "w"), indent=1)
+    if diagnostics:
+        dpath = os.path.join("smoke", "ui-diagnostics.json")
+        dprev = json.load(open(dpath)) if os.path.exists(dpath) else []
+        json.dump(dprev + [{**d, "phase": phase} for d in diagnostics], open(dpath, "w"), indent=1)
     failed = [r for r in results if not r["ok"]]
     print(f"ui {phase}: {len(results) - len(failed)} passed, {len(failed)} failed in {time.time() - t0:.0f}s")
     return 1 if failed else 0

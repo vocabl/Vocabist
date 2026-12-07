@@ -22,6 +22,7 @@ on:
       - .github/scripts/e2e-stack.sh
       - .github/scripts/ui_e2e.py
       - .github/scripts/nvidia_stub.py
+      - .github/scripts/test_ui_e2e_restart.py
 
 permissions:
   contents: read
@@ -69,6 +70,9 @@ jobs:
       - name: Backend dependencies
         working-directory: backend
         run: pip install -r requirements.txt -c constraints.txt
+
+      - name: UI driver self-test (restart check, fake adb)
+        run: python3 .github/scripts/test_ui_e2e_restart.py
 
       - name: End-to-end API stack (PostgreSQL + PostgREST + API, no providers)
         run: bash .github/scripts/e2e-stack.sh up

@@ -39,6 +39,8 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the build identifier needs history (see "Build identifier")
 
       - uses: actions/setup-node@v4
         with:
@@ -51,11 +53,18 @@ jobs:
 
       - name: Build identifier
         # Inlined into the JS bundle (EXPO_PUBLIC_*) and checked in the APK, which proves the
-        # APK holds this commit's bundle. The temporary startup diagnostic banner is OFF in
-        # release builds; to get a diagnostic build, run this workflow with an extra step that
-        # sets EXPO_PUBLIC_STARTUP_DIAGNOSTICS=1. The stall panel (with Retry) is always built in.
+        # APK holds this source's bundle. It is the newest commit that changed anything outside
+        # docs/, so a commit that only adds reports builds the same APK (byte-for-byte when the
+        # build is reproducible) and the reports can quote that APK's checksum. The commit the
+        # run was started from is recorded separately in the report. The temporary startup
+        # diagnostic banner is OFF in release builds; to get a diagnostic build, run this
+        # workflow with an extra step that sets EXPO_PUBLIC_STARTUP_DIAGNOSTICS=1. The stall
+        # panel (with Retry) is always built in.
+        working-directory: .
         run: |
-          echo "EXPO_PUBLIC_BUILD_ID=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          SRC="$(git log -1 --format=%h --abbrev=7 -- . ':(exclude)docs')"
+          echo "EXPO_PUBLIC_BUILD_ID=$SRC" >> "$GITHUB_ENV"
+          echo "source commit (last change outside docs/): $SRC; run commit: ${GITHUB_SHA::7}"
 
       - name: Startup source audit (what can draw a spinner)
         # Evidence for the startup investigation; never fails the build.
@@ -120,7 +129,9 @@ jobs:
         working-directory: .
         run: |
           [ -f dist/build-report.txt ] && { echo '```'; cat dist/build-report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
-          echo "commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "run commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "source commit (embedded build id): $EXPO_PUBLIC_BUILD_ID" >> "$GITHUB_STEP_SUMMARY"
+          echo "run_commit:   ${GITHUB_SHA::7}" >> dist/build-report.txt
 
       - uses: actions/upload-artifact@v4
         with:
