@@ -13,8 +13,13 @@ sessions were changed. All commits carry `[skip render]`.
 | Speaking practice with optional pronunciation assessment (Azure AI Speech) | `PRONUNCIATION_STUDIO.md` |
 | Expansion plan | `VOCABULARY_EXPANSION_PLAN.md` |
 
-**Fixed along the way:** when the publish gate refused a freshly imported word, the API answered 500 (a datetime in
-the error detail) instead of the reasons. It now returns 400 with the blocking codes.
+**Fixed along the way:**
+- When the publish gate refused a freshly imported word, the API answered 500 (a datetime in the error detail)
+  instead of the reasons. It now returns 400 with the blocking codes.
+- `expo-image-picker` was configured with `microphonePermission: false`, which strips `RECORD_AUDIO` from the Android
+  manifest even when another plugin needs it. It now uses the same microphone text as expo-audio.
+  `.github/scripts/verify-apk.sh` now fails the build if `RECORD_AUDIO` is missing, or if a blocked permission
+  (`SYSTEM_ALERT_WINDOW`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`) appears.
 
 ## Database: migration 023
 
