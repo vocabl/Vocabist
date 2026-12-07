@@ -88,6 +88,10 @@ class AuthRepo:
     async def get_session(self, token):
         return copy.deepcopy(self.sessions.get(token))
 
+    async def delete_user_sessions_except(self, uid, keep):
+        for t in [t for t, s in self.sessions.items() if s["user_id"] == uid and t != keep]:
+            del self.sessions[t]
+
     async def log_event(self, uid, ev, props):
         self.events.append((uid, ev))
 
@@ -111,7 +115,9 @@ def test_existing_user_logs_in_with_legacy_hash(api):
     client, repo = api
     r = client.post("/api/auth/login", json={"email": "legacy@x.org", "password": LEGACY_PASSWORD})
     assert r.status_code == 200 and r.json()["token"]
-    s = repo.sessions[r.json()["token"]]
+    import session_tokens
+    s = repo.sessions[session_tokens.hash_token(r.json()["token"])]     # only the hash is stored
+    assert r.json()["token"] not in repo.sessions
     assert (s["expires_at"] - s["created_at"]).days == 7  # 7-day sessions preserved
 
 

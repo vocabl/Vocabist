@@ -265,6 +265,19 @@ class SupabaseRepository(DatabaseRepository):
         sb = await self._client()
         await sb.table("user_sessions").insert(_serialize_doc(doc)).execute()
 
+    async def delete_user_sessions_except(self, user_id: str, keep_token: str) -> None:
+        sb = await self._client()
+        await sb.table("user_sessions").delete().eq("user_id", user_id).neq(
+            "session_token", keep_token).execute()
+
+    async def rehash_session(self, raw_token: str, hashed: str) -> None:
+        """Replace a legacy raw token by its hash (one conditional UPDATE; a concurrent
+        second upgrade matches no row)."""
+        sb = await self._client()
+        await sb.table("user_sessions").update({"session_token": hashed}).eq(
+            "session_token", raw_token
+        ).execute()
+
     async def delete_session(self, token: str) -> None:
         sb = await self._client()
         await sb.table("user_sessions").delete().eq(

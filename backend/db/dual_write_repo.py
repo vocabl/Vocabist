@@ -189,6 +189,25 @@ class DualWriteRepository:  # intentionally NOT inheriting DatabaseRepository
                                    payload, payload.get("session_token"),
                                    payload.get("user_id"))
 
+    async def delete_user_sessions_except(self, user_id: str, keep_token: str) -> None:
+        await self._mongo.delete_user_sessions_except(user_id, keep_token)
+        # the mirror keeps the other rows until they expire; Mongo is authoritative here
+
+    async def rehash_session(self, raw_token: str, hashed: str) -> None:
+        await self._mongo.rehash_session(raw_token, hashed)
+        doc = await self._mongo.get_session(hashed)
+        await self._mirror_delete("user_sessions", "session_token", raw_token)
+        if doc:
+            await self.create_session_mirror_only(doc)
+
+    async def create_session_mirror_only(self, doc: Dict[str, Any]) -> None:
+        payload = _filter("user_sessions", doc)
+        if hasattr(payload.get("expires_at"), "isoformat"):
+            payload["expires_at"] = payload["expires_at"].isoformat()
+        await self._mirror_upsert("user_sessions", "session_token",
+                                   payload, payload.get("session_token"),
+                                   payload.get("user_id"))
+
     async def delete_session(self, token: str) -> None:
         await self._mongo.delete_session(token)
         await self._mirror_delete("user_sessions", "session_token", token)

@@ -73,6 +73,19 @@ BEGIN
         EXECUTE 'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO service_role';
     END IF;
 
+    -- Fixed search_path for the two helpers created without one (007, 015), like
+    -- every other function in public.
+    IF to_regprocedure('public.set_updated_at()') IS NOT NULL THEN
+        EXECUTE 'ALTER FUNCTION public.set_updated_at() SET search_path = public, pg_temp';
+    END IF;
+    IF to_regprocedure('public.learning_session_state(public.learning_sessions)') IS NOT NULL THEN
+        EXECUTE 'ALTER FUNCTION public.learning_session_state(public.learning_sessions) SET search_path = public, pg_temp';
+        EXECUTE 'REVOKE EXECUTE ON FUNCTION public.learning_session_state(public.learning_sessions) FROM PUBLIC';
+        FOREACH r IN ARRAY roles LOOP
+            EXECUTE format('REVOKE EXECUTE ON FUNCTION public.learning_session_state(public.learning_sessions) FROM %I', r);
+        END LOOP;
+    END IF;
+
     -- Trigger helper of 007 (the other functions revoke their own grants)
     IF to_regprocedure('public.set_updated_at()') IS NOT NULL THEN
         EXECUTE 'REVOKE EXECUTE ON FUNCTION public.set_updated_at() FROM PUBLIC';

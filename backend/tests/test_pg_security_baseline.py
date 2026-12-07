@@ -161,3 +161,80 @@ def test_every_rpc_the_api_sends_matches_a_database_function(pg):
             if set(params) <= set(inputs) and required <= set(params):
                 ok = True
         assert ok, (name, sorted(params), sigs)
+
+
+# ---------------------------------------------------------------------------- acting as the roles
+
+SENSITIVE = ["users", "user_sessions", "profiles", "user_word_progress", "analytics_events", "learning_sessions",
+             "study_sessions", "saved_words", "subscriptions", "entitlement_grants", "billing_events",
+             "entitlement_audit_log", "content_audit_log", "password_reset_tokens", "words"]
+
+
+def as_role(pg, role, sql, *args):
+    """Run one statement as `role` inside a transaction that is always rolled back."""
+    import psycopg2
+    pg.autocommit = False
+    try:
+        with pg.cursor() as c:
+            c.execute(f"SET LOCAL ROLE {role}")
+            c.execute(sql, args)
+            return "ok", (c.fetchall() if c.description else c.rowcount)
+    except psycopg2.Error as e:
+        return "denied" if e.pgcode == "42501" else f"error:{e.pgcode}", None
+    finally:
+        pg.rollback()
+        pg.autocommit = True
+
+
+@pytest.mark.parametrize("role", ["anon", "authenticated"])
+def test_client_roles_are_refused_every_statement(pg, role):
+    uid = "user_" + os.urandom(6).hex()
+    with pg.cursor() as c:
+        c.execute("INSERT INTO public.users (user_id, email) VALUES (%s, %s)", (uid, f"{uid}@example.test"))
+        c.execute("INSERT INTO public.user_sessions (session_token, user_id, expires_at) "
+                  "VALUES (%s, %s, now() + interval '1 day')", ("h1:" + "ab" * 32, uid))
+    for t in SENSITIVE:
+        col = fetch(pg, "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' "
+                        "AND table_name = %s ORDER BY ordinal_position LIMIT 1", t)[0][0]
+        for sql in (f"SELECT * FROM public.{t} LIMIT 1",
+                    f"DELETE FROM public.{t} WHERE false",
+                    f"UPDATE public.{t} SET {col} = {col} WHERE false"):
+            status, _ = as_role(pg, role, sql)
+            assert status == "denied", (role, t, sql, status)
+    status, _ = as_role(pg, role, "INSERT INTO public.user_sessions (session_token, user_id, expires_at) "
+                                  "VALUES ('h1:x', %s, now())", uid)
+    assert status == "denied"
+    # functions: even a read-only one is not callable
+    for sql in ("SELECT public.review_counts(%s, now())", "SELECT * FROM public.review_queue(%s, now(), 5, 0, 5)",
+                "SELECT public.refresh_user_entitlement(%s)"):
+        assert as_role(pg, role, sql, uid)[0] == "denied", (role, sql)
+
+
+def test_service_role_reads_and_writes_and_rls_has_no_client_policies(pg):
+    uid = "user_" + os.urandom(6).hex()
+    with pg.cursor() as c:
+        c.execute("INSERT INTO public.users (user_id, email) VALUES (%s, %s)", (uid, f"{uid}@example.test"))
+    status, rows = as_role(pg, "service_role", "SELECT user_id FROM public.users WHERE user_id = %s", uid)
+    assert status == "ok" and rows == [(uid,)]                  # BYPASSRLS, as on Supabase
+    assert as_role(pg, "service_role", "SELECT public.review_counts(%s, now())", uid)[0] == "ok"
+    # no policy exists that could open a table to a client role
+    assert fetch(pg, "SELECT count(*) FROM pg_policies WHERE schemaname = 'public'")[0][0] == 0
+
+
+def test_security_definer_functions_pin_search_path_and_are_server_only(pg):
+    rows = fetch(pg, f"""
+        SELECT p.oid::regprocedure::text, p.proconfig FROM pg_proc p
+        WHERE p.pronamespace = 'public'::regnamespace AND p.prosecdef
+          AND {EXTENSION_OWNED.format(oid='p.oid')}""")
+    assert [r[0].split("(")[0] for r in rows] == ["match_word_embeddings"], rows   # the only one
+    for sig, cfg in rows:
+        assert any(c.startswith("search_path=") for c in (cfg or [])), sig
+        for role in ("anon", "authenticated"):
+            assert one(pg, "SELECT has_function_privilege(%s, %s, 'EXECUTE')", role, f"public.{sig}") is False
+    # every other function runs with the caller's rights and a fixed search_path
+    loose = fetch(pg, f"""
+        SELECT p.oid::regprocedure::text FROM pg_proc p
+        WHERE p.pronamespace = 'public'::regnamespace AND NOT p.prosecdef
+          AND NOT EXISTS (SELECT 1 FROM unnest(coalesce(p.proconfig, '{{}}')) c WHERE c LIKE 'search_path=%%')
+          AND {EXTENSION_OWNED.format(oid='p.oid')}""")
+    assert loose == [], loose

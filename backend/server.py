@@ -17,6 +17,7 @@ from datetime import datetime, timezone, timedelta, date
 from typing import Optional, List, Any, Dict, Literal
 
 import httpx
+from contextlib import asynccontextmanager as _asynccontextmanager
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Query, Response, UploadFile, File, Body
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field
@@ -58,7 +59,17 @@ repo = get_db()
 
 # Passwords: direct bcrypt, cost 12 (see passwords.py; existing $2b$12$ hashes stay valid).
 
-app = FastAPI(title="Vocabist API")
+@_asynccontextmanager
+async def _lifespan(_app):
+    # Starlette 1.0 removed on_event; FastAPI keeps it only as a deprecated shim.
+    await startup()
+    yield
+
+
+# max_body_size: FastAPI/Starlette enforce it while the body streams in (chunked uploads
+# included). Visual capture sends images of up to ~10 MB as JSON; /extract-pdf has its own
+# lower limit. body_limit_error() below also refuses early on Content-Length.
+app = FastAPI(title="Vocabist API", lifespan=_lifespan, max_body_size=12 * 1024 * 1024)
 api = APIRouter(prefix="/api")
 
 # ---------------------------------------------------------------------------
@@ -78,7 +89,8 @@ def make_user_id() -> str:
 
 
 def make_token() -> str:
-    return secrets.token_urlsafe(32)
+    import session_tokens
+    return session_tokens.new_token()
 
 
 def ensure_aware(dt: Optional[datetime]) -> Optional[datetime]:
@@ -110,8 +122,10 @@ async def get_current_user(request: Request) -> dict:
     auth = request.headers.get("Authorization", "")
     if not auth.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Not authenticated")
-    token = auth[7:]
-    session = await repo.get_session(token)
+    import session_tokens
+    token = auth[7:].strip()
+    # Only the token's SHA-256 is stored; sessions from before that are upgraded on use.
+    session = await session_tokens.lookup_session(repo, token)
     if not session:
         raise HTTPException(status_code=401, detail="Invalid session")
     if ensure_aware(session.get("expires_at")) < now_utc():
@@ -127,8 +141,9 @@ async def get_current_user(request: Request) -> dict:
 
 async def create_session(user_id: str) -> str:
     token = make_token()
+    import session_tokens
     await repo.create_session({
-        "session_token": token,
+        "session_token": session_tokens.hash_token(token),   # the raw token is never stored
         "user_id": user_id,
         "created_at": now_utc(),
         "expires_at": now_utc() + timedelta(days=7),
@@ -370,7 +385,10 @@ async def me(user: dict = Depends(get_current_user)):
 async def logout(request: Request, user: dict = Depends(get_current_user)):
     auth = request.headers.get("Authorization", "")
     if auth.startswith("Bearer "):
-        await repo.delete_session(auth[7:])
+        import session_tokens
+        token = auth[7:].strip()
+        await repo.delete_session(session_tokens.hash_token(token))
+        await repo.delete_session(token)        # a session from before hashing, if any
     return {"ok": True}
 
 # ---------------------------------------------------------------------------
@@ -2256,8 +2274,9 @@ class PasswordChangeBody(BaseModel):
 
 
 @api.post("/auth/password")
-async def change_password(body: PasswordChangeBody, user: dict = Depends(get_current_user)):
-    """Change the password of an email account (requires the current password)."""
+async def change_password(body: PasswordChangeBody, request: Request, user: dict = Depends(get_current_user)):
+    """Change the password of an email account (requires the current password). Every
+    other session of the account is ended; this device stays signed in."""
     if not user.get("password_hash"):
         raise HTTPException(status_code=400, detail="This account signs in with Google, so it has no password to change.")
     if not verify_password(body.current_password, user["password_hash"]):
@@ -2265,6 +2284,12 @@ async def change_password(body: PasswordChangeBody, user: dict = Depends(get_cur
     if body.new_password == body.current_password:
         raise HTTPException(status_code=400, detail="Choose a password you haven't used here.")
     await repo.update_user(user["user_id"], {"password_hash": hash_password(body.new_password)})
+    import session_tokens
+    keep = session_tokens.hash_token(request.headers.get("Authorization", "")[7:].strip())
+    try:
+        await repo.delete_user_sessions_except(user["user_id"], keep)
+    except Exception as e:      # the password is changed; report it without failing the change
+        logging.getLogger("vocabist").warning("password change: other sessions not ended: %s", type(e).__name__)
     await repo.log_event(user["user_id"], "password_changed", {})
     return {"ok": True}
 
@@ -2973,7 +2998,7 @@ async def extract_text(body: TextBody, user: dict = Depends(get_current_user)):
     return await classify_words(user["user_id"], tokenize_vocab(body.text))
 
 
-@api.post("/extract-pdf")
+@api.post("/extract-pdf", max_body_size=9 * 1024 * 1024)
 async def extract_pdf(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
     from pypdf import PdfReader
     import io
@@ -3427,7 +3452,6 @@ async def readyz():
                     media_type="application/json", status_code=200 if ok else 503)
 
 
-@app.on_event("startup")
 async def startup():
     """Lightweight startup: index creation + conditional seed only.
 
@@ -3484,8 +3508,9 @@ _LONG_PATHS = ("/api/visual-capture", "/api/admin/")
 # Request-body limits, checked before the body is read. Starlette 0.37 (FastAPI 0.110)
 # parses multipart and urlencoded forms without size limits, before route
 # dependencies such as authentication run. So: form bodies only on the one upload
-# route, and a declared size above the limit is refused. (The full fix is Starlette
-# >= 1.3.1; see docs/PRODUCTION_RELEASE_CHECKLIST.md, "Known limitations".)
+# route, and a declared size above the limit is refused before the body is read. Since
+# Starlette 1.3.1 form limits are also enforced by the parser, and max_body_size (app and
+# /extract-pdf) bounds bodies without Content-Length; see docs/SECURITY_BACKEND_DEPENDENCIES.md.
 _FORM_TYPES = ("multipart/form-data", "application/x-www-form-urlencoded")
 _FORM_PATHS = ("/api/extract-pdf",)
 MAX_FORM_BYTES = 9 * 1024 * 1024        # extract-pdf accepts 8 MB files

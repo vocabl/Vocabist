@@ -50,7 +50,7 @@ jobs:
         run: pip install -r requirements.txt pytest==9.1.1 fsrs==6.3.4
 
       - name: Compile check
-        run: python -m py_compile server.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py content_ingest.py vocab_schema.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py db/*.py
+        run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py content_ingest.py vocab_schema.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py db/*.py
 
       - name: Tests
         env:
@@ -60,6 +60,7 @@ jobs:
           python -m pytest -q
           tests/test_passwords.py
           tests/test_request_limits.py
+          tests/test_session_tokens.py
           tests/test_entitlement_security_api.py
           tests/test_adaptive_learning_pure.py
           tests/test_fsrs.py
@@ -155,9 +156,9 @@ jobs:
       - name: Representative pre-012 data (upgrade path, tests/pg_legacy_fixture.py)
         run: python tests/pg_legacy_fixture.py
 
-      - name: Migrations 012-019 in order, each twice, each in one transaction (psql -1)
+      - name: Migrations 012-020 in order, each twice, each in one transaction (psql -1)
         run: |
-          for n in 012 013 014 015 016 017 018 019; do
+          for n in 012 013 014 015 016 017 018 019 020; do
             f=$(ls migrations/${n}_*.sql)
             echo "== $f"
             psql "$VOCABIST_PG_TEST_DSN" -1 -v ON_ERROR_STOP=1 -q -f "$f"
@@ -183,7 +184,7 @@ jobs:
           test "$(psql "$DEP" -tAc "SELECT count(*) FROM information_schema.columns WHERE table_name = 'user_word_progress' AND column_name LIKE 'srs_%'")" = "0"
 
       - name: PostgreSQL tests (real connections, threads, processes)
-        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py tests/test_pg_answers_and_plans.py tests/test_pg_session_completion.py tests/test_pg_learning_continuity.py tests/test_pg_entitlements.py tests/test_pg_smart_review.py tests/test_pg_content_audit.py tests/test_pg_upgrade_path.py tests/test_pg_security_baseline.py -k "not perf"
+        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py tests/test_pg_answers_and_plans.py tests/test_pg_session_completion.py tests/test_pg_learning_continuity.py tests/test_pg_entitlements.py tests/test_pg_smart_review.py tests/test_pg_content_audit.py tests/test_pg_upgrade_path.py tests/test_pg_security_baseline.py tests/test_pg_session_tokens.py -k "not perf"
 
       - name: Smart Review queue timings (1k / 10k / 50k rows; 1,000 / 10,000 students; printed as SMART_REVIEW_PERF*)
         run: python -m pytest -q -rs -s tests/test_pg_smart_review.py -k perf

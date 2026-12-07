@@ -41,6 +41,14 @@ class DatabaseRepository:
     async def create_session(self, doc: Dict[str, Any]) -> None:
         raise NotImplementedError
 
+    async def delete_user_sessions_except(self, user_id: str, keep_token: str) -> None:
+        """End every session of the user except the stored token `keep_token`."""
+        raise NotImplementedError
+
+    async def rehash_session(self, raw_token: str, hashed: str) -> None:
+        """Store a legacy raw session token as its hash (session_tokens.lookup_session)."""
+        raise NotImplementedError
+
     async def delete_session(self, token: str) -> None:
         raise NotImplementedError
 

@@ -45,6 +45,13 @@ class MongoRepository(DatabaseRepository):
     async def create_session(self, doc: Dict[str, Any]) -> None:
         await self._db.user_sessions.insert_one(doc)
 
+    async def delete_user_sessions_except(self, user_id: str, keep_token: str) -> None:
+        await self._db.user_sessions.delete_many({"user_id": user_id, "session_token": {"$ne": keep_token}})
+
+    async def rehash_session(self, raw_token: str, hashed: str) -> None:
+        await self._db.user_sessions.update_one({"session_token": raw_token},
+                                                {"$set": {"session_token": hashed}})
+
     async def delete_session(self, token: str) -> None:
         await self._db.user_sessions.delete_one({"session_token": token})
 
