@@ -25,9 +25,9 @@ API = os.environ.get("E2E_API", "http://127.0.0.1:8000") + "/api"
 WORK = os.environ.get("E2E_WORK", "e2e-work")
 STATE = os.path.join(WORK, "api-state.json")
 RESULTS = os.path.join(WORK, "api-results.json")
-LEARNER = {"email": "e2e-learner@example.test", "password": "e2e-learner-pass-1", "name": "E2E Learner"}
-ADMIN = {"email": "e2e-admin@example.test", "password": "e2e-admin-pass-1", "name": "E2E Admin"}
-NEWBIE = {"email": "e2e-new@example.test", "password": "e2e-new-pass-1", "name": "E2E New"}
+LEARNER = {"email": "e2e-learner@example.com", "password": "e2e-learner-pass-1", "name": "E2E Learner"}
+ADMIN = {"email": "e2e-admin@example.com", "password": "e2e-admin-pass-1", "name": "E2E Admin"}
+NEWBIE = {"email": "e2e-new@example.com", "password": "e2e-new-pass-1", "name": "E2E New"}
 
 results: list = []
 

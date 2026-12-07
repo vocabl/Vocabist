@@ -20,7 +20,7 @@ api_env() {
   # shellcheck disable=SC1091
   source "$WORK/env"
   export DB_BACKEND=supabase SUPABASE_URL="http://127.0.0.1:54321" SUPABASE_SERVICE_ROLE_KEY="$E2E_SERVICE_JWT"
-  export ADMIN_EMAILS="e2e-admin@example.test" VOCABIST_AI_STATE_DIR="$WORK/ai-state" PYTHONUNBUFFERED=1
+  export ADMIN_EMAILS="e2e-admin@example.com" VOCABIST_AI_STATE_DIR="$WORK/ai-state" PYTHONUNBUFFERED=1
   unset NVIDIA_API_KEY NVIDIA_API_BASE_URL AZURE_SPEECH_KEY AZURE_SPEECH_REGION || true
   if [ "${1:-}" = "stub" ]; then
     export NVIDIA_API_KEY="e2e-stub-key-not-real" NVIDIA_API_BASE_URL="http://127.0.0.1:9911/v1"  # secret-check: allow (local stub, not a key)

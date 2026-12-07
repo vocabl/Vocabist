@@ -23,8 +23,8 @@ import xml.etree.ElementTree as ET
 PKG = "com.vocabist.app"
 OUT = os.path.join("smoke", "ui")
 RESULTS = os.path.join("smoke", "ui-results.json")
-LEARNER = ("e2e-learner@example.test", "e2e-learner-pass-1")
-ADMIN = ("e2e-admin@example.test", "e2e-admin-pass-1")
+LEARNER = ("e2e-learner@example.com", "e2e-learner-pass-1")
+ADMIN = ("e2e-admin@example.com", "e2e-admin-pass-1")
 os.makedirs(OUT, exist_ok=True)
 results: list = []
 step = {"n": 0}
