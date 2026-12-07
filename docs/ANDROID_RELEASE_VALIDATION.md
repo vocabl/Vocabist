@@ -78,5 +78,5 @@ installs from this source; uninstall an older build with a different signature f
 8. Optional: sign in on a second device and confirm the same unfinished session is offered.
 9. Sign out, then enter a wrong password 11 times: the 11th attempt shows "Too many
    sign-in attempts. Try again in N minutes." (the correct password also waits).
-10. Settings -> change password: this phone stays signed in; a second device signed in to
+10. Profile -> change password: this phone stays signed in; a second device signed in to
     the same account is signed out on its next request.
