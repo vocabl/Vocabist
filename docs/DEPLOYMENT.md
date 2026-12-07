@@ -50,7 +50,7 @@ Plain env vars set by the script: `DB_BACKEND=supabase`, `CORS_ORIGINS`,
 
 ## One-time external requirement (current blocker)
 
-On 2026-12-02 the gcloud account on this machine (`imsunil0202@gmail.com`) was
+On 2026-12-02 the gcloud account on this machine (`<ADMIN_EMAIL>`) was
 authenticated, but enabling Cloud Run failed with:
 
 ```

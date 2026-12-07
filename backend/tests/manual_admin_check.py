@@ -3,8 +3,9 @@ import asyncio, json, time
 import httpx
 
 BASE = "http://localhost:8001/api"
-ADMIN_EMAIL = "qa_admin@vocabist.com"
-ADMIN_PW = "adminpass123"
+import os
+ADMIN_EMAIL = os.environ.get("VOCABIST_QA_ADMIN_EMAIL", "qa_admin@example.invalid")
+ADMIN_PW = os.environ["VOCABIST_QA_ADMIN_PASSWORD"]   # SEC-13: never commit a password (localhost only)
 
 
 async def main():

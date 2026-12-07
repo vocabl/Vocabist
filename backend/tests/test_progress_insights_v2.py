@@ -16,12 +16,15 @@ from dotenv import load_dotenv
 load_dotenv('/app/frontend/.env')
 BASE_URL = os.environ.get("VOCABIST_API_URL") or os.environ.get("EXPO_PUBLIC_BACKEND_URL") or "http://127.0.0.1:8001".rstrip('/')
 
+TEST_PASSWORD = os.environ.get("VOCABIST_TEST_PASSWORD", "") or "Tmp-" + os.urandom(6).hex()   # SEC-13: random per run, never committed
+
+
 @pytest.fixture(scope="module")
 def test_user():
     """Register a fresh test user for progress testing"""
     payload = {
         "email": "e2e_progress@vocabist.app",
-        "password": "test1234",
+        "password": TEST_PASSWORD,
         "name": "E2E Tester"
     }
     # Clean up if exists (ignore errors)

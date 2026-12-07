@@ -3,6 +3,7 @@
 Vocabist Backend Acceptance Tests
 Tests all critical backend endpoints with Supabase + RLS enabled
 """
+import os
 import requests
 import json
 import sys
@@ -10,8 +11,8 @@ from typing import Optional
 
 # Test configuration
 BASE_URL = "http://localhost:8001"
-TEST_EMAIL = "demo@vocably.app"
-TEST_PASSWORD = "demo1234"
+TEST_EMAIL = os.environ.get("VOCABIST_TEST_EMAIL", "student@example.invalid")
+TEST_PASSWORD = os.environ["VOCABIST_TEST_PASSWORD"]  # SEC-13: never commit a password
 
 class Colors:
     GREEN = '\033[92m'

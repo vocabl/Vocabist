@@ -70,3 +70,42 @@ def test_sec01_service_role_key_never_appears_in_frontend_sources():
             if re.search(r"SERVICE_ROLE|service_role|NVIDIA_API_KEY|nvapi-|sb_secret_", read(path)):
                 hits.append(path)
     assert not hits, hits
+
+
+# ---- SEC-13: test credentials -------------------------------------------------------------
+# The password that was committed in test_result.md / test scripts is detected by its SHA-256, so
+# this test does not itself contain it.
+LEAKED_SHA256 = {"937e8d5fbb48bd4949536cd65b8d35c426b80d2f830c5c308e2cdec422ae2244"}
+TOKEN = re.compile(r"[A-Za-z0-9!@#$%^&*_.-]{6,40}")
+
+
+def test_sec13_the_leaked_test_password_is_gone_from_tracked_files():
+    import hashlib
+    hits = []
+    for path in tracked():
+        if path.endswith((".lock", "package-lock.json", ".png", ".ttf", ".json")) or path.startswith("backend/tests/test_security_repo_hygiene"):
+            continue
+        text = read(path)
+        if len(text) > 400_000:
+            continue
+        for n, line in enumerate(text.splitlines(), 1):
+            for tok in TOKEN.findall(line):
+                if hashlib.sha256(tok.encode()).hexdigest() in LEAKED_SHA256:
+                    hits.append(f"{path}:{n}")
+    assert not hits, f"leaked test password still present in: {hits}"
+
+
+def test_sec13_test_documentation_uses_placeholders_only():
+    text = read("test_result.md")
+    assert "<TEST_PASSWORD>" in text and "<TEST_EMAIL>" in text
+    for line in text.splitlines():
+        if "Account" in line:
+            for tok in re.findall(r"`([^`]*)`", line):
+                assert tok.startswith("<") or tok.startswith("VOCABIST_"), f"real-looking value on: {line[:40]}"
+
+
+def test_sec13_scripts_take_credentials_from_the_environment():
+    for path in ("backend_test.py", "backend_test_p2.py", "backend/tests/manual_admin_check.py"):
+        src = read(path)
+        assert re.search(r"os\.environ\[", src), path
+        assert not re.search(r"""(?i)(PASSWORD|_PW)\s*=\s*["'][^"']{4,}["']""", src), path

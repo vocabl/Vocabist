@@ -16,6 +16,8 @@ with open("/app/frontend/.env") as fh:
         if line.startswith("EXPO_PUBLIC_BACKEND_URL="):
             BASE_URL = line.strip().split("=", 1)[1].rstrip("/")
             break
+TEST_PASSWORD = os.environ.get("VOCABIST_TEST_PASSWORD", "") or "Tmp-" + os.urandom(6).hex()   # SEC-13: random per run, never committed
+
 API = f"{BASE_URL}/api"
 
 
@@ -23,7 +25,7 @@ def _register():
     """Register a new test user and onboard them."""
     email = f"test_monetize_{uuid.uuid4().hex[:8]}@vocabist.app"
     r = requests.post(f"{API}/auth/register", json={
-        "email": email, "password": "test1234", "name": "Monetize Tester"
+        "email": email, "password": TEST_PASSWORD, "name": "Monetize Tester"
     }, timeout=30)
     assert r.status_code == 200, f"Register failed: {r.text}"
     tok = r.json()["token"]

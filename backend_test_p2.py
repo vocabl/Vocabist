@@ -3,6 +3,7 @@
 Vocabist Backend P2 Features Test
 Tests newly implemented P2 features: Hybrid Search, Visual Capture, Admin Security
 """
+import os
 import requests
 import json
 import sys
@@ -10,8 +11,8 @@ from typing import Optional
 
 # Test configuration
 BASE_URL = "http://localhost:8001"
-STUDENT_EMAIL = "test@vocabist.com"
-STUDENT_PASSWORD = "test1234"
+STUDENT_EMAIL = os.environ.get("VOCABIST_TEST_EMAIL", "student@example.invalid")
+STUDENT_PASSWORD = os.environ["VOCABIST_TEST_PASSWORD"]  # SEC-13: never commit a password
 
 class Colors:
     GREEN = '\033[92m'

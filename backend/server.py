@@ -2890,24 +2890,66 @@ _AUDIO_URL_CHECKS: dict = {}           # url -> (ok, checked_at); in-process cac
 _AUDIO_URL_TTL_S = 24 * 3600
 
 
+def safe_public_https_url(url: Optional[str]) -> bool:
+    """SEC-16: only https URLs to a named public host. No IP literals (private ranges, cloud
+    metadata addresses), no localhost or internal-looking names, no credentials in the URL,
+    no unusual port. (Resolving names and rejecting private results would need a custom
+    resolver; this closes the direct cases for links that come from a third-party API.)"""
+    from urllib.parse import urlsplit
+    import ipaddress
+    try:
+        u = urlsplit(url or "")
+        host = (u.hostname or "").lower()
+        port = u.port
+    except ValueError:
+        return False
+    if u.scheme != "https" or not host or u.username or u.password:
+        return False
+    if port not in (None, 443):
+        return False
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+        return False
+    except ValueError:
+        pass
+    if host == "localhost" or "." not in host or host.endswith((".local", ".internal", ".localhost", ".lan", ".home", ".corp")):
+        return False
+    return True
+
+
+_AUDIO_URL_CHECKS_MAX = 2000
+
+
 async def audio_url_ok(url: Optional[str]) -> bool:
     """True if `url` really serves audio (dictionary links can go dead: 404/403
-    HTML pages). Cached per process so playback is not slowed on every request."""
+    HTML pages). Cached per process (bounded) so playback is not slowed on every request.
+    Redirects are followed by hand, at most 3, and every hop must pass safe_public_https_url."""
     import time as _t
+    from urllib.parse import urljoin
     from ai.audio import audio_media_type
-    if not url or not url.startswith("https://"):
+    if not safe_public_https_url(url):
         return False
     hit = _AUDIO_URL_CHECKS.get(url)
     if hit and _t.monotonic() - hit[1] < _AUDIO_URL_TTL_S:
         return hit[0]
     ok = False
     try:
-        async with httpx.AsyncClient(timeout=4, follow_redirects=True) as http:
-            r = await http.get(url, headers={"Range": "bytes=0-1023", "User-Agent": "Vocabist/1.0"})
-        ctype = (r.headers.get("content-type") or "").lower()
-        ok = r.status_code in (200, 206) and (ctype.startswith("audio/") or audio_media_type(r.content) is not None)
+        current = url
+        async with httpx.AsyncClient(timeout=4, follow_redirects=False) as http:
+            for _ in range(4):
+                r = await http.get(current, headers={"Range": "bytes=0-1023", "User-Agent": "Vocabist/1.0"})
+                if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
+                    current = urljoin(current, r.headers["location"])
+                    if not safe_public_https_url(current):
+                        break
+                    continue
+                ctype = (r.headers.get("content-type") or "").lower()
+                ok = r.status_code in (200, 206) and (ctype.startswith("audio/") or audio_media_type(r.content) is not None)
+                break
     except Exception:
         ok = False
+    if len(_AUDIO_URL_CHECKS) >= _AUDIO_URL_CHECKS_MAX:
+        _AUDIO_URL_CHECKS.clear()
     _AUDIO_URL_CHECKS[url] = (ok, _t.monotonic())
     return ok
 
@@ -4424,12 +4466,13 @@ async def request_context(request: Request, call_next):
 # build and the admin web view. Auth uses Bearer tokens (no cookies), so
 # credentials are not allowed with the wildcard origin.
 _cors_origins = [o.strip() for o in CORS_ORIGINS.split(",") if o.strip()]
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=_cors_origins,
-    allow_credentials="*" not in _cors_origins,
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
-    expose_headers=["X-Request-ID"],
-    max_age=600,
-)
+if _cors_origins:      # SEC-11: no CORS middleware at all unless origins are configured
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins,
+        allow_credentials="*" not in _cors_origins,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        expose_headers=["X-Request-ID"],
+        max_age=600,
+    )

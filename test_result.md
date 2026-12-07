@@ -1,8 +1,8 @@
 # Vocabist AI Platform P2 — Test Results
 
 ## Test Credentials
-- **Student Account**: `test@vocabist.com` / `test1234`
-- **Admin Account**: `imsunil0202@gmail.com` (password not known to agent; admin only via ADMIN_EMAILS env)
+- **Student Account**: `<TEST_EMAIL>` / `<TEST_PASSWORD>` (create a throwaway account locally and export `VOCABIST_TEST_EMAIL` / `VOCABIST_TEST_PASSWORD`; never commit real values)
+- **Admin Account**: `<ADMIN_EMAIL>` (password not known to agent; admin only via ADMIN_EMAILS env)
 
 ## Features Implemented
 
