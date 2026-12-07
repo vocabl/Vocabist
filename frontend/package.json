@@ -8,8 +8,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "eslint .",
-    "test:startup": "node --test tests/startup.test.mjs tests/lifecycle.test.mjs tests/early-startup.test.mjs tests/password-reset.test.mjs tests/daily-plan.test.mjs tests/i18n.test.mjs tests/phase1.test.mjs tests/continuity.test.mjs",
-    "test": "node --test tests/startup.test.mjs tests/lifecycle.test.mjs tests/early-startup.test.mjs tests/password-reset.test.mjs tests/daily-plan.test.mjs tests/i18n.test.mjs tests/phase1.test.mjs tests/continuity.test.mjs",
+    "test:startup": "node --test tests/startup.test.mjs tests/lifecycle.test.mjs tests/early-startup.test.mjs tests/password-reset.test.mjs tests/daily-plan.test.mjs tests/i18n.test.mjs tests/phase1.test.mjs tests/continuity.test.mjs tests/learning.test.mjs",
+    "test": "node --test tests/startup.test.mjs tests/lifecycle.test.mjs tests/early-startup.test.mjs tests/password-reset.test.mjs tests/daily-plan.test.mjs tests/i18n.test.mjs tests/phase1.test.mjs tests/continuity.test.mjs tests/learning.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "packageManager": "yarn@1.22.22",

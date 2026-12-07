@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { View, TextInput, Pressable } from 'react-native';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Icon } from '@/src/components/Icon';
 import { Button } from '@/src/components/Button';
 import { api, ApiError } from '@/src/api/client';
+import { feedbackSections, sourceLabel, tryAgainKeepsText, type StructuredFeedback } from '@/src/utils/learning';
 
 type Feedback = {
   verified: { uses_word: boolean };
@@ -12,6 +13,8 @@ type Feedback = {
   ai_unavailable_reason?: string;
   /** Per-check results; "verified" ones are decided by the server, "ai" ones are model opinions. */
   categories?: { category: string; source: 'verified' | 'ai'; status: 'ok' | 'issue' | 'unknown'; message: string | null }[];
+  /** Teacher-style parts; each says whether the server checked it or a model suggested it. */
+  feedback?: StructuredFeedback;
 };
 
 /**
@@ -22,6 +25,7 @@ type Feedback = {
 export function UseItPanel({ wordId, headword }: { wordId: string; headword: string }) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const inputRef = useRef<TextInput>(null);
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
   const [fb, setFb] = useState<Feedback | null>(null);
@@ -54,6 +58,7 @@ export function UseItPanel({ wordId, headword }: { wordId: string; headword: str
   return (
     <View style={{ gap: 12 }}>
       <TextInput
+        ref={inputRef}
         testID="use-it-input"
         value={text}
         onChangeText={(v) => { setText(v); if (fb) setFb(null); if (error) setError(null); }}
@@ -83,7 +88,55 @@ export function UseItPanel({ wordId, headword }: { wordId: string; headword: str
         <AppText variant="caption" color={colors.onErrorSoft} accessibilityLiveRegion="polite">{error}</AppText>
       ) : null}
 
-      {fb ? (
+      {fb?.feedback ? (
+        <View style={styles.feedback} testID="use-it-feedback" accessibilityLiveRegion="polite">
+          {fb.ai ? (
+            <View style={styles.checks}>
+              <Check ok={fb.ai.meaning_fits} label={fb.ai.meaning_fits ? 'Meaning fits' : 'Check the meaning'} />
+              <Check ok={fb.ai.grammar_ok} label={fb.ai.grammar_ok ? 'Grammar looks right' : 'Check the grammar'} />
+              <AppText variant="caption" color={colors.muted} style={{ alignSelf: 'center' }}>AI opinion</AppText>
+            </View>
+          ) : null}
+          {feedbackSections(fb.feedback).map((sec) => {
+            const label = sourceLabel(sec.source);
+            return (
+              <View key={sec.key} testID={`use-it-${sec.key}`}
+                    style={sec.key === 'natural_version' ? styles.suggestion : undefined}>
+                <AppText variant="overline" color={colors.onSurfaceTertiary}>{sec.title}</AppText>
+                <AppText variant="body" style={{ marginTop: 4, lineHeight: 22 }}>
+                  {sec.key === 'your_sentence' ? `“${sec.text}”` : sec.text}
+                </AppText>
+                {label ? <AppText variant="caption" color={colors.muted}>{label}</AppText> : null}
+              </View>
+            );
+          })}
+          {!fb.ai && fb.verified.uses_word && fb.ai_unavailable_reason ? (
+            <AppText variant="caption" color={colors.muted}>
+              {fb.ai_unavailable_reason}. The checks marked “Checked by Vocabist” are still accurate.
+            </AppText>
+          ) : null}
+          <View style={styles.tryAgain}>
+            <AppText variant="overline" color={colors.onSurfaceTertiary}>Try again</AppText>
+            <AppText variant="body" style={{ lineHeight: 22 }}>{fb.feedback.try_again.prompt}</AppText>
+            <Pressable
+              testID="use-it-try-again"
+              onPress={() => {
+                if (!tryAgainKeepsText(fb.feedback)) setText('');
+                setFb(null);
+                inputRef.current?.focus();
+              }}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Try again"
+              style={styles.again}
+            >
+              <AppText variant="label" color={colors.brand}>
+                {tryAgainKeepsText(fb.feedback) ? 'Edit my sentence' : 'Write another sentence'}
+              </AppText>
+            </Pressable>
+          </View>
+        </View>
+      ) : fb ? (
         <View style={styles.feedback} testID="use-it-feedback" accessibilityLiveRegion="polite">
           <View style={styles.row}>
             <Icon name={fb.verified.uses_word ? 'check-circle' : 'alert-circle'} size={20}
@@ -168,4 +221,5 @@ const useStyles = makeStyles((t) => ({
   check: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: t.radius.pill },
   suggestion: { backgroundColor: t.colors.surfaceTertiary, borderRadius: t.radius.sm, padding: t.spacing.md },
   again: { minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' },
+  tryAgain: { gap: 4, borderTopWidth: 1, borderTopColor: t.colors.border, paddingTop: t.spacing.md },
 }));

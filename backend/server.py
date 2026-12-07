@@ -3408,7 +3408,8 @@ async def sentence_feedback(word_id: str, body: SentenceBody, user: dict = Depen
     sentence = " ".join(body.sentence.split())
     uses = sentence_uses_word(sentence, w["headword"])
     verified = sf.verified_categories(sentence, w, uses)
-    result = {"verified": {"uses_word": uses}, "ai": None, "categories": verified + sf.ai_categories(None)}
+    result = {"verified": {"uses_word": uses}, "ai": None, "categories": verified + sf.ai_categories(None),
+              "feedback": sf.structured_feedback(sentence, w, verified, None)}
     if not sf.should_ask_ai(verified):
         return result
     now = _t.monotonic()
@@ -3423,22 +3424,23 @@ async def sentence_feedback(word_id: str, body: SentenceBody, user: dict = Depen
         {"role": "user", "content": (
             f'Target word: "{w["headword"]}" ({w.get("part_of_speech") or ""}; meaning: {w.get("simple_definition") or ""}).\n'
             f'Learner sentence: "{sentence}"\n'
-            'Judge only this sentence. Return JSON {"meaning_fits": true|false, "grammar_ok": true|false, '
-            '"feedback": "one or two short, specific sentences", '
-            '"suggestion": "a corrected or more natural version of the learner sentence that keeps their idea"}'
+            "Judge only this sentence. Give at most ONE improvement, the most useful one. "
+            "Do not invent problems: if the sentence is already correct and natural, set improvement to \"\" "
+            "and natural_version to the learner sentence unchanged.\n"
+            'Return JSON {"meaning_fits": true|false, "grammar_ok": true|false, '
+            '"did_well": "one short sentence on something specific the learner did well", '
+            '"improvement": "one short, specific improvement, or empty", '
+            '"natural_version": "a corrected or more natural version that keeps the learner\'s idea", '
+            '"why": "one short sentence explaining why the change sounds more natural, or empty"}'
         )},
     ]
     try:
-        res = await ai_gateway.run_json(AITask.AI_COACH, messages, max_tokens=300, user_id=user["user_id"])
-        d = res.data if isinstance(res.data, dict) else {}
-        if isinstance(d.get("feedback"), str) and d["feedback"].strip():
-            result["ai"] = {
-                "meaning_fits": bool(d.get("meaning_fits")),
-                "grammar_ok": bool(d.get("grammar_ok")),
-                "feedback": d["feedback"].strip()[:400],
-                "suggestion": (d.get("suggestion") or "").strip()[:400] or None,
-            }
-            result["categories"] = verified + sf.ai_categories(result["ai"])
+        res = await ai_gateway.run_json(AITask.AI_COACH, messages, max_tokens=400, user_id=user["user_id"])
+        ai = sf.parse_ai_feedback(res.data, sentence)
+        if ai:
+            result["ai"] = ai
+            result["categories"] = verified + sf.ai_categories(ai)
+            result["feedback"] = sf.structured_feedback(sentence, w, verified, ai)
         else:
             result["ai_unavailable_reason"] = "AI feedback was not usable this time"
     except _AIError:

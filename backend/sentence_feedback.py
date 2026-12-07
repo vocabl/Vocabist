@@ -59,3 +59,70 @@ def should_ask_ai(categories: List[Dict[str, Any]]) -> bool:
     not the copied example."""
     bad = {c["category"] for c in categories if c["status"] == "issue"}
     return not bad & {"target_word", "length", "originality"}
+
+
+# --------------------------------------------------------------------------- #
+# Teacher-style feedback: Your sentence / What you did well / One improvement /
+# A more natural version / Why / Try again. Each part says where it came from.
+AI_TEXT_MAX = 300
+_VERIFIED_ORDER = ("target_word", "length", "originality", "mechanics")
+
+
+def _text(v: Any) -> Optional[str]:
+    if not isinstance(v, str):
+        return None
+    v = " ".join(v.split())
+    return v[:AI_TEXT_MAX] or None
+
+
+def parse_ai_feedback(d: Any, sentence: str) -> Optional[Dict[str, Any]]:
+    """Normalise the model's JSON. Returns None when there is nothing usable.
+    A "natural version" identical to the learner's sentence is dropped (nothing to change).
+    Legacy keys feedback/suggestion are kept for older app builds."""
+    if not isinstance(d, dict):
+        return None
+    did_well = _text(d.get("did_well"))
+    improvement = _text(d.get("improvement"))
+    natural = _text(d.get("natural_version")) or _text(d.get("suggestion"))
+    why = _text(d.get("why"))
+    legacy = _text(d.get("feedback"))
+    if natural and _norm(natural) == _norm(sentence):
+        natural = None
+    if not (did_well or improvement or legacy):
+        return None
+    meaning, grammar = bool(d.get("meaning_fits")), bool(d.get("grammar_ok"))
+    if not improvement and legacy and not (meaning and grammar):
+        improvement = legacy
+    return {
+        "meaning_fits": meaning, "grammar_ok": grammar,
+        "did_well": did_well, "improvement": improvement, "natural_version": natural,
+        "why": why if (improvement or natural) else None,
+        "feedback": legacy or improvement or did_well,
+        "suggestion": natural,
+    }
+
+
+def structured_feedback(sentence: str, word: Dict[str, Any], verified: List[Dict[str, Any]],
+                        ai: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Assemble the six parts. A server-verified problem always comes first as the one
+    improvement (it is certain); otherwise the AI's suggestion is used, labelled "ai"."""
+    hw = word.get("headword") or "the word"
+    issues = {c["category"]: c for c in verified if c["status"] == "issue" and c.get("message")}
+    uses = "target_word" not in issues
+
+    def part(text, source):
+        return {"text": text, "source": source} if text else None
+
+    did_well = part(ai and ai.get("did_well"), "ai") or (
+        part(f"You used “{hw}” in a sentence of your own.", "verified")
+        if uses and "originality" not in issues else None)
+    first = next((issues[c] for c in _VERIFIED_ORDER if c in issues), None)
+    improvement = part(first["message"], "verified") if first else part(ai and ai.get("improvement"), "ai")
+    natural = part(ai and ai.get("natural_version"), "ai") if ai else None
+    why = part(ai.get("why"), "ai") if ai and (ai.get("improvement") or ai.get("natural_version")) else None
+    if improvement or natural:
+        prompt = "Rewrite your sentence with the improvement, in your own words."
+    else:
+        prompt = f"Write a new sentence with “{hw}” about a different situation."
+    return {"your_sentence": sentence, "did_well": did_well, "improvement": improvement,
+            "natural_version": natural, "why": why, "try_again": {"prompt": prompt}}
