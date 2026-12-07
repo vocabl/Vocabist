@@ -1,0 +1,42 @@
+name: npm lockfile refresh
+
+# Manual helper: regenerate frontend/package-lock.json after a change to package.json
+# (dependency versions or "overrides"), on the same Node as the builds, and upload it with
+# before/after npm audit reports. Nothing is committed by this workflow: review the
+# artifact and commit the lockfile yourself.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Audit with the committed lockfile
+        run: |
+          mkdir -p ../out
+          npm audit --omit=dev --json > ../out/audit-before.json || true
+          npm audit --json > ../out/audit-before-all.json || true
+      - name: Regenerate the lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Audit with the new lockfile
+        run: |
+          npm audit --omit=dev --json > ../out/audit-after.json || true
+          npm audit --json > ../out/audit-after-all.json || true
+          cp package-lock.json ../out/package-lock.json
+          for f in ../out/audit-*.json; do echo "$f: $(jq -c '.metadata.vulnerabilities' "$f")"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-lock-refresh
+          path: out/
+          retention-days: 7

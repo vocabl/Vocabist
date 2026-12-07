@@ -1,0 +1,8 @@
+{
+  "name": "decode-uri-component",
+  "version": "0.5.1",
+  "description": "decode-uri-component 0.5.1 as CommonJS (vendored by Vocabist, see index.js)",
+  "license": "MIT",
+  "main": "index.js",
+  "engines": { "node": ">=14.16" }
+}
