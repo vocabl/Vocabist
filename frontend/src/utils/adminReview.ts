@@ -32,7 +32,7 @@ export const QUALITY_TEXT: Record<string, string> = {
   INVALID_REGISTER: 'Unknown style (register)',
   INVALID_DOMAIN: 'Unknown subject area',
   INVALID_IPA: 'Pronunciation (IPA) looks wrong',
-  PRONUNCIATION_ACCENT_UNVERIFIED: 'Accent of the recording is not verified',
+  PRONUNCIATION_ACCENT_UNVERIFIED: 'US/UK IPA missing or identical: check both accents',
 };
 
 export function qualityText(code: string): string {

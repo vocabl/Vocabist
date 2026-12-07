@@ -2667,65 +2667,56 @@ async def audio_url_ok(url: Optional[str]) -> bool:
     return ok
 
 
+AUDIO_KEYS = ("us_url", "uk_url", "url", "tts_url")
+
+
 @api.get("/words/{word_id}/audio")
 async def word_audio(word_id: str, user: dict = Depends(get_current_user)):
-    """Pronunciation sources, best first: dictionary recordings (us/uk), then
-    generated speech (tts_url). Recording links are checked to really serve audio;
-    dead ones are dropped and replaced by generated speech. When nothing is
-    available `available` is false and the app falls back to on-device speech; that
-    outcome is not persisted, so a later request can still succeed."""
+    """Pronunciation sources, best first: dictionary recordings, then generated speech
+    (tts_url, en-US voice). `us_url` / `uk_url` are recordings the source labels with that
+    accent; `url` is a recording of unknown accent and must not be shown as US or UK.
+    Recording links are checked to really serve audio; dead ones are dropped and replaced
+    by generated speech. When nothing is available `available` is false and the app falls
+    back to on-device speech; that outcome is not persisted, so a later request can
+    still succeed."""
     import asyncio as _aio
+    from english_variants import classify_recordings
     w = await repo.get_word(word_id)
     if not w:
         raise HTTPException(status_code=404, detail="Word not found")
     stored = dict(w.get("audio") or {})
-    if stored.get("us_url") or stored.get("uk_url") or stored.get("tts_url"):
-        us_ok, uk_ok = await _aio.gather(audio_url_ok(stored.get("us_url")), audio_url_ok(stored.get("uk_url")))
-        audio = {"us_url": stored.get("us_url") if us_ok else None,
-                 "uk_url": stored.get("uk_url") if uk_ok else None,
-                 "tts_url": normalize_tts_url(stored.get("tts_url"))}
-        if not (audio["us_url"] or audio["uk_url"] or audio["tts_url"]):
-            try:
-                audio["tts_url"] = tts_path(await make_tts(w["headword"]))
-            except Exception:
-                audio["tts_url"] = None
-        changed = (audio["us_url"], audio["uk_url"]) != (stored.get("us_url"), stored.get("uk_url")) \
-            or (audio["tts_url"] and not stored.get("tts_url"))
-        if changed and (audio["us_url"] or audio["uk_url"] or audio["tts_url"]):
-            await repo.update_word(word_id, {"audio": {k: audio[k] for k in ("us_url", "uk_url", "tts_url")}})
-        return {**audio, "available": bool(audio["us_url"] or audio["uk_url"] or audio["tts_url"])}
 
-    us_url = uk_url = None
-    try:
-        async with httpx.AsyncClient(timeout=4) as http:
-            r = await http.get(f"https://api.dictionaryapi.dev/api/v2/entries/en/{w['headword']}")
-        if r.status_code == 200:
-            for entry in r.json():
-                for ph in entry.get("phonetics", []):
-                    a = ph.get("audio") or ""
-                    if a.endswith("-us.mp3") and not us_url:
-                        us_url = a
-                    elif a.endswith("-uk.mp3") and not uk_url:
-                        uk_url = a
-                    elif a and not us_url:
-                        us_url = a
-    except Exception:
-        pass
-    if us_url or uk_url:
-        us_ok, uk_ok = await _aio.gather(audio_url_ok(us_url), audio_url_ok(uk_url))
-        us_url, uk_url = (us_url if us_ok else None), (uk_url if uk_ok else None)
-
-    tts_url = None
-    if not us_url and not uk_url:
+    if any(stored.get(k) for k in AUDIO_KEYS):
+        # Re-label stored recordings (rows saved before `url` existed kept unknown accents as us_url).
+        rec = classify_recordings([stored.get("us_url"), stored.get("uk_url"), stored.get("url")])
+        oks = await _aio.gather(*(audio_url_ok(rec[k]) for k in ("us_url", "uk_url", "url")))
+        audio = {k: (rec[k] if ok else None) for k, ok in zip(("us_url", "uk_url", "url"), oks)}
+        audio["tts_url"] = normalize_tts_url(stored.get("tts_url"))
+    else:
+        urls = []
         try:
-            tts_url = tts_path(await make_tts(w["headword"]))
+            async with httpx.AsyncClient(timeout=4) as http:
+                r = await http.get(f"https://api.dictionaryapi.dev/api/v2/entries/en/{w['headword']}")
+            if r.status_code == 200:
+                urls = [ph.get("audio") for entry in r.json() for ph in entry.get("phonetics", [])]
         except Exception:
-            tts_url = None
+            urls = []
+        rec = classify_recordings(urls)
+        if any(rec.values()):
+            oks = await _aio.gather(*(audio_url_ok(rec[k]) for k in ("us_url", "uk_url", "url")))
+            rec = {k: (rec[k] if ok else None) for k, ok in zip(("us_url", "uk_url", "url"), oks)}
+        audio = {**rec, "tts_url": None}
 
-    audio = {"us_url": us_url, "uk_url": uk_url, "tts_url": tts_url}
-    if us_url or uk_url or tts_url:
-        await repo.update_word(word_id, {"audio": audio})
-    return {**audio, "available": bool(us_url or uk_url or tts_url)}
+    recorded = audio["us_url"] or audio["uk_url"] or audio["url"]
+    if not recorded and not audio["tts_url"]:
+        try:
+            audio["tts_url"] = tts_path(await make_tts(w["headword"]))
+        except Exception:
+            audio["tts_url"] = None
+    available = bool(recorded or audio["tts_url"])
+    if available and any(audio[k] != stored.get(k) for k in AUDIO_KEYS):
+        await repo.update_word(word_id, {"audio": {k: audio[k] for k in AUDIO_KEYS}})
+    return {**audio, "available": available}
 
 
 # ---------------------------------------------------------------------------

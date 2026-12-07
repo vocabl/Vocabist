@@ -294,7 +294,7 @@ def test_tts_cache_key_and_wav_only():
     assert 'hashlib.sha256(f"{text}|{voice}|{TTS_MODEL_TAG}|wav".encode()).hexdigest()' in src
     assert "ai_gateway.run_speech(" in src and "is_wav(audio)" in src
     # a failed lookup is not persisted (so the app can retry / use device speech)
-    assert "if us_url or uk_url or tts_url:\n        await repo.update_word" in src
+    assert "if available and any(audio[k] != stored.get(k) for k in AUDIO_KEYS):\n        await repo.update_word" in src
 
 
 def test_google_sign_in_is_verified_server_side():
@@ -348,8 +348,8 @@ def test_word_audio_validates_dictionary_links():
     src = _server_src()
     i = src.index("async def word_audio")
     body = src[i:i + 4000]
-    assert "audio_url_ok(stored.get(\"us_url\"))" in body
-    assert body.count("audio_url_ok(") >= 3   # stored + freshly discovered links
+    assert "classify_recordings([stored.get(\"us_url\"), stored.get(\"uk_url\"), stored.get(\"url\")])" in body
+    assert body.count("audio_url_ok(rec[k])") >= 2   # stored + freshly discovered links
     j = src.index("async def audio_url_ok")
     check = src[j:j + 1200]
     assert "status_code in (200, 206)" in check and "audio_media_type" in check

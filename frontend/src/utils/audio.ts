@@ -2,6 +2,7 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer, type AudioStatu
 import * as Speech from 'expo-speech';
 import { api, mediaUrl } from '@/src/api/client';
 import { storage } from '@/src/utils/storage';
+import { pickRecording } from '@/src/utils/pronunciation';
 
 let player: AudioPlayer | null = null;
 let configured = false;
@@ -106,8 +107,12 @@ export async function speakOnDevice(text: string, accent: 'us' | 'uk' = 'us'): P
 }
 
 export type WordAudio = {
+  /** Recordings the dictionary source labels as US / UK. */
   us_url?: string | null;
   uk_url?: string | null;
+  /** A recording whose accent is not known: never labelled US or UK. */
+  url?: string | null;
+  /** Generated speech (en-US voice). */
   tts_url?: string | null;
   available?: boolean;
 };
@@ -151,7 +156,7 @@ export async function playWordPronunciation(
       a = null;
     }
   }
-  const recorded = accent === 'uk' ? a?.uk_url || a?.us_url : a?.us_url || a?.uk_url;
+  const recorded = pickRecording(a, accent);
   if (recorded) {
     try {
       await playAudioUrl(mediaUrl(recorded));

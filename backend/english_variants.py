@@ -169,3 +169,27 @@ def accent_for(variant: str) -> Optional[str]:
     """Pronunciation recording to prefer, or None when there is no recording for that
     variety (international, Australian, Canadian: the user's own accent choice applies)."""
     return ACCENT_FOR_VARIANT.get(variant)
+
+
+# --------------------------------------------------------------------------- recordings
+def recording_accent(url: Optional[str]) -> Optional[str]:
+    """'us' / 'uk' only when the dictionary source names the file that way
+    (…-us.mp3 / …-uk.mp3); any other recording has no verified accent."""
+    u = (url or "").lower().split("?")[0]
+    if u.endswith("-us.mp3"):
+        return "us"
+    if u.endswith("-uk.mp3"):
+        return "uk"
+    return None
+
+
+def classify_recordings(urls) -> Dict[str, Optional[str]]:
+    """First US, first UK and first other recording. 'Other' (e.g. -au.mp3 or no suffix)
+    is served as `url` and is never labelled with an accent."""
+    out: Dict[str, Optional[str]] = {"us_url": None, "uk_url": None, "url": None}
+    for u in urls:
+        if not u:
+            continue
+        key = {"us": "us_url", "uk": "uk_url"}.get(recording_accent(u), "url")
+        out[key] = out[key] or u
+    return out

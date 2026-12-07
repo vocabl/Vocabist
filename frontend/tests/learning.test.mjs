@@ -159,3 +159,17 @@ test('admin edit sends only changed fields', () => {
   assert.match(screen, /publishReviewed\(w\.id, isReviewed\)/);
   assert.match(screen, /disabled=\{!!busy \|\| blocking\.length > 0/);
 });
+
+import { pickRecording } from '../src/utils/pronunciation.ts';
+
+test('pronunciation: unknown-accent recordings play but are never behind a US/UK label', () => {
+  assert.equal(pickRecording({ us_url: 'u', uk_url: 'k', url: 'x' }, 'uk'), 'k');
+  assert.equal(pickRecording({ us_url: null, uk_url: null, url: 'x' }, 'us'), 'x');
+  assert.equal(pickRecording({ us_url: 'u' }, 'uk'), 'u');
+  assert.equal(pickRecording(null, 'us'), null);
+  const controls = src('src/components/word/PronunciationControls.tsx');
+  assert.match(controls, /\{audio\?\.us_url \? \(/);
+  assert.match(controls, /\{audio\?\.uk_url \? \(/);
+  assert.doesNotMatch(controls, /audio\?\.url \?/);
+  assert.match(src('src/utils/audio.ts'), /const recorded = pickRecording\(a, accent\)/);
+});
