@@ -224,7 +224,7 @@ def test_compare_and_accept_a_suggestion_without_approving(env):
     assert w["example"] == new_example and w["status"] == "REVIEW" and w["provenance"] == "AI_GENERATED"
     assert not w.get("human_reviewed")
     assert (wid, "prereview_accept", "admin-1") in repo.audit
-    assert any(e["event"] == "content_edit" for e in repo.events)                # the normal audited edit
+    assert (wid, "edit", "admin-1") in repo.audit                                # the normal audited edit
     stale = admin.get(f"/api/admin/prereview/word/{wid}", headers=A).json()
     assert stale["review"] is None and stale["older_reviews"]                    # content changed -> re-review
     assert admin.post(f"/api/admin/vocabulary/{wid}/publish", headers=A).status_code == 400   # still needs a person

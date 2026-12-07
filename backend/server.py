@@ -4080,6 +4080,13 @@ async def visual_capture_import(
 
 
 async def seed_content():
+    # Topics and exams first: words.topic references topics.slug (PostgreSQL foreign key),
+    # so seeding words into an empty database before the topics failed (found by the
+    # Phase 7.1 end-to-end stack; production was migrated, not seeded, and never hit it).
+    if await repo.count_collection("topics") == 0:
+        await repo.seed_topics([dict(t) for t in TOPICS])
+    if await repo.count_collection("exams") == 0:
+        await repo.seed_exams([dict(e) for e in EXAMS])
     if await repo.count_collection("words") == 0:
         docs = []
         for w in WORDS:
@@ -4091,10 +4098,6 @@ async def seed_content():
                          "status": "PUBLISHED", "provenance": "CURATED", "created_at": now_utc()})
         if docs:
             await repo.seed_words(docs)
-    if await repo.count_collection("topics") == 0:
-        await repo.seed_topics([dict(t) for t in TOPICS])
-    if await repo.count_collection("exams") == 0:
-        await repo.seed_exams([dict(e) for e in EXAMS])
     if await repo.count_collection("articles") == 0:
         await repo.seed_articles([dict(a) for a in ARTICLES])
 
