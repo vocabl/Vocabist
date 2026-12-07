@@ -17,6 +17,8 @@ import { Button } from '@/src/components/Button';
 import { Icon } from '@/src/components/Icon';
 import { useToast } from '@/src/components/Toast';
 import { api } from '@/src/api/client';
+import { useCapabilities } from '@/src/api/capabilities';
+import { UNAVAILABLE_TEXT } from '@/src/utils/capabilities';
 
 type SimilarWord = {
   id: string;
@@ -63,6 +65,7 @@ export default function VisualCapture() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { unavailable } = useCapabilities();
   const toast = useToast();
 
   const [imageUri, setImageUri] = useState<string | null>(null);
@@ -223,6 +226,7 @@ export default function VisualCapture() {
 
   /* ---------- derived ---------- */
 
+  const captureOff = unavailable('visual_capture_ai');
   const newCandidates = candidates.filter((c) => !c.already_exists);
   const selectedCount = newCandidates.filter((c) => c.selected).length;
   const existingCount = candidates.filter((c) => c.already_exists).length;
@@ -258,6 +262,17 @@ export default function VisualCapture() {
               Take a photo or upload an image of a textbook page, notes, or any
               study material.
             </AppText>
+            {captureOff ? (
+              <View style={{ marginTop: 12, alignItems: 'center', gap: 4 }} testID="visual-unavailable">
+                <AppText size={13} color={colors.onSurfaceTertiary} style={{ textAlign: 'center' }}>
+                  {UNAVAILABLE_TEXT.visual_capture_ai}
+                </AppText>
+                <Pressable onPress={() => router.push('/import')} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}
+                  testID="visual-unavailable-import">
+                  <AppText size={14} weight="medium" color={colors.brand}>Paste text or upload a PDF</AppText>
+                </Pressable>
+              </View>
+            ) : null}
             <View style={styles.btnRow}>
               <Button
                 testID="visual-camera"

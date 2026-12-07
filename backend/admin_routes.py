@@ -183,6 +183,12 @@ def build_admin_router(repo, get_current_user):
             bucket["models"].append(m)
         return {"providers": list(by_provider.values())}
 
+    @router.get("/providers/readiness")
+    async def providers_readiness(admin: dict = Depends(get_current_admin)):
+        """Which external providers are configured (setting names only, never values)."""
+        import provider_readiness
+        return provider_readiness.admin_readiness()
+
     @router.get("/ai/models")
     async def ai_models(admin: dict = Depends(get_current_admin)):
         cfg = await state_store.load_config()
@@ -278,23 +284,34 @@ def build_admin_router(repo, get_current_user):
     async def review_queue(
         search: Optional[str] = None, cefr: Optional[str] = None, part_of_speech: Optional[str] = None,
         provenance: Optional[str] = None,
+        entry_type: Optional[str] = Query(None, pattern="^(word|phrasal_verb|idiom|expression)$"),
+        quality: Optional[str] = Query(None, max_length=60, pattern="^[A-Z_]+$"),
         offset: int = Query(0, ge=0, le=100_000), limit: int = Query(50, ge=1, le=200),
         admin: dict = Depends(get_current_admin),
     ):
         """Words awaiting review, with each word's automated quality summary (codes only;
-        the full report is GET /vocabulary/{id})."""
+        the full report is GET /vocabulary/{id}). entry_type and quality (a quality code such
+        as MISSING_COLLOCATIONS) are applied after loading, over the newest 1000 matching rows."""
         cefr = cefr.upper() if cefr else None
         if cefr and cefr not in {"A1", "A2", "B1", "B2", "C1", "C2"}:
             raise HTTPException(status_code=422, detail="Invalid CEFR level")
+        post = bool(entry_type or quality)
         total, words = await repo.list_words_by_status(
             "REVIEW", provenance=provenance.upper() if provenance else None, search=search,
-            offset=offset, limit=limit, cefr=cefr, part_of_speech=part_of_speech,
+            offset=0 if post else offset, limit=1000 if post else limit, cefr=cefr, part_of_speech=part_of_speech,
         )
         known = set((await _id_by_key()).keys())
         for w in words:
             r = publish_readiness(w, known_headwords=known)
             w["quality"] = {"blocking": [x["code"] for x in r["blocking"]],
                             "warnings": [x["code"] for x in r["warnings"]]}
+        if post:
+            scanned = len(words)
+            words = [w for w in words
+                     if (not entry_type or (w.get("entry_type") or "word") == entry_type)
+                     and (not quality or quality in w["quality"]["blocking"] or quality in w["quality"]["warnings"])]
+            return {"total": len(words), "words": words[offset:offset + limit],
+                    "scanned": scanned, "scan_complete": scanned >= total}
         return {"total": total, "words": words}
 
     @router.get("/vocabulary/all")
@@ -592,6 +609,87 @@ def build_admin_router(repo, get_current_user):
                 await repo.add_content_audit(r["id"], "import", admin["user_id"], None,
                                              {"provenance": "CURATED", "status": r["status"]})
         return out
+
+    # ------------------------------------------------------------------ #
+    # PHASE 7 CONTENT BATCHES — AI-assisted drafts, imported as REVIEW only
+    # ------------------------------------------------------------------ #
+    @router.get("/content-batches")
+    async def content_batches(admin: dict = Depends(get_current_admin)):
+        """What each repository batch holds, by CEFR level. Read-only."""
+        from content_batches import WORD_BATCHES, PROVENANCE
+        from content_batches.articles_p7 import ARTICLES_P7
+        from content_batches.scenarios_p7 import SCENARIOS_P7
+
+        def levels(items):
+            out: Dict[str, int] = {}
+            for i in items:
+                lv = i.get("level") or "?"
+                out[lv] = out.get(lv, 0) + 1
+            return dict(sorted(out.items()))
+
+        batches = [{"name": n, "kind": "words", "count": len(b), "by_level": levels(b)}
+                   for n, b in WORD_BATCHES.items()]
+        batches.append({"name": "p7-articles", "kind": "articles", "count": len(ARTICLES_P7),
+                        "by_level": levels(ARTICLES_P7)})
+        batches.append({"name": "p7-scenarios", "kind": "scenarios", "count": len(SCENARIOS_P7),
+                        "by_level": levels(SCENARIOS_P7)})
+        return {"provenance": PROVENANCE, "import_status": "REVIEW", "batches": batches}
+
+    @router.post("/vocabulary/import-batch")
+    async def import_word_batch(body: Dict[str, Any] = Body(...), admin: dict = Depends(get_current_admin)):
+        """Add one Phase 7 word or expression batch as REVIEW, provenance AI_GENERATED.
+        Existing headwords are never overwritten and nothing is published."""
+        from content_ingest import ingest_word, _load_context
+        from content_batches import WORD_BATCHES, PROVENANCE
+        name = str((body or {}).get("batch") or "")
+        if name not in WORD_BATCHES:
+            raise HTTPException(status_code=422, detail=f"batch must be one of {sorted(WORD_BATCHES)}")
+        ctx = await _load_context(repo)
+        out: Dict[str, Any] = {"batch": name, "created": [], "exists": [], "rejected": []}
+        for e in WORD_BATCHES[name]:
+            r = await ingest_word(repo, dict(e), provenance=PROVENANCE, requested_status="REVIEW", context=ctx)
+            out.get(r["action"], out["rejected"]).append(e["headword"])
+            if r["action"] == "created":
+                await repo.add_content_audit(r["id"], "import", admin["user_id"], None,
+                                             {"provenance": PROVENANCE, "status": r["status"], "batch": name})
+        return out
+
+    @router.post("/articles/import-batch")
+    async def import_article_batch(admin: dict = Depends(get_current_admin)):
+        """Insert the Phase 7 articles that are not in the database yet, as REVIEW.
+        Existing articles (same id) are left untouched."""
+        from content_batches.articles_p7 import ARTICLES_P7
+        topics = await _topics()
+        added, skipped = [], []
+        for a in ARTICLES_P7:
+            if await repo.get_article_by_id(a["id"]) or not article_readiness(a, topics=topics, reviewed=True)["ready"]:
+                skipped.append(a["id"])
+                continue
+            await repo.seed_articles([{**a, "status": "REVIEW", "provenance": "AI_GENERATED"}])
+            added.append(a["id"])
+            await repo.add_content_audit("article:" + a["id"], "import", admin["user_id"], None,
+                                         {"provenance": "AI_GENERATED", "status": "REVIEW", "batch": "p7-articles"})
+        return {"added": added, "skipped": skipped}
+
+    @router.post("/scenarios/import-batch")
+    async def import_scenario_batch(admin: dict = Depends(get_current_admin)):
+        """Insert the Phase 7 scenarios that are not in the table yet, as REVIEW."""
+        import scenarios as sc
+        from content_batches.scenarios_p7 import SCENARIOS_P7
+        _scenarios_on()
+        added, skipped = [], []
+        for s in SCENARIOS_P7:
+            if not sc.readiness(s, reviewed=True)["ready"]:
+                skipped.append(s["id"])
+                continue
+            if await repo.insert_scenario({**s, "status": "REVIEW", "provenance": "AI_GENERATED"}):
+                added.append(s["id"])
+                await repo.add_content_audit("scenario:" + s["id"], "import", admin["user_id"], None,
+                                             {"provenance": "AI_GENERATED", "status": "REVIEW",
+                                              "batch": "p7-scenarios"})
+            else:
+                skipped.append(s["id"])
+        return {"added": added, "skipped": skipped}
 
     # ------------------------------------------------------------------ #
     # CONFUSED-WORD COMPARISONS — article lifecycle (migration 023)

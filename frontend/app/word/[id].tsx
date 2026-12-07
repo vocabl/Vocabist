@@ -25,6 +25,8 @@ import { VARIANT_LABEL } from '@/src/utils/paths';
 import { PronunciationControls } from '@/src/components/word/PronunciationControls';
 import { RelatedWordList, type WordRef } from '@/src/components/word/RelatedWordList';
 import { api, ApiError } from '@/src/api/client';
+import { useCapabilities } from '@/src/api/capabilities';
+import { UNAVAILABLE_TEXT } from '@/src/utils/capabilities';
 
 type Meaning = { part_of_speech?: string; definition?: string; easy_definition?: string; detailed_definition?: string };
 type Word = {
@@ -112,6 +114,8 @@ function WordLesson({ id }: { id: string }) {
   // ---- "explain another way" (existing coach endpoint) ---------------------
   const [coach, setCoach] = useState<Coach | null>(null);
   const [coachLoading, setCoachLoading] = useState(false);
+  const { unavailable } = useCapabilities();
+  const coachOff = unavailable('ai_coach');
   const runCoach = async () => {
     setCoachLoading(true);
     try {
@@ -122,7 +126,9 @@ function WordLesson({ id }: { id: string }) {
         toast.show(e.message, 'info');
         router.push('/paywall');
       } else {
-        toast.show(e instanceof ApiError && e.network ? "You're offline." : 'Could not load an explanation right now.', 'error');
+        toast.show(e instanceof ApiError && e.network ? "You're offline."
+          : e instanceof ApiError && e.status === 503 ? 'AI explanations are not available right now.'
+            : 'Could not load an explanation right now.', 'error');
       }
     } finally {
       setCoachLoading(false);
@@ -430,6 +436,10 @@ function WordLesson({ id }: { id: string }) {
                 ) : null}
                 <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }}>Generated to help you learn; check with a dictionary if unsure.</AppText>
               </View>
+            ) : coachOff ? (
+              <AppText variant="caption" color={colors.muted} style={[{ marginTop: 10 }]} testID="ai-coach-unavailable">
+                {UNAVAILABLE_TEXT.ai_coach}
+              </AppText>
             ) : (
               <Pressable
                 testID="ai-coach-button"

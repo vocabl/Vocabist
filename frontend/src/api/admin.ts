@@ -1,6 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/src/api/client';
-import { reviewQuery, type ReviewFilters } from '@/src/utils/adminReview';
+import { reviewQuery, type ContentBatch, type ReviewFilters } from '@/src/utils/adminReview';
+
+export type ProviderItem = {
+  id: string; label: string; configured: boolean; missing: string[]; requirements: string[];
+  affects: string[]; without_it: string;
+};
+export type ProviderReadiness = { providers: ProviderItem[]; summary: { configured: number; total: number }; note: string };
 
 // ── Types ───────────────────────────────────────────────
 export type AdminMe = { is_admin: boolean; email: string };
@@ -93,7 +99,7 @@ export const adminApi = {
   createJob: (body: any) => api<Job>('/admin/ai/jobs', { method: 'POST', body }),
   cancelJob: (id: string) => api<Job>(`/admin/ai/jobs/${id}/cancel`, { method: 'POST' }),
   reviewQueue: (f: string | ReviewFilters = '') =>
-    api<{ total: number; words: ReviewWord[] }>(`/admin/vocabulary/review?${reviewQuery(typeof f === 'string' ? { search: f } : f)}`),
+    api<{ total: number; words: ReviewWord[]; scanned?: number; scan_complete?: boolean }>(`/admin/vocabulary/review?${reviewQuery(typeof f === 'string' ? { search: f } : f)}`),
   /** Edit content fields (server allows only EDITABLE_WORD_FIELDS); audited. */
   editWord: (id: string, changes: Partial<ReviewWord>) =>
     api<{ word: ReviewWord; changed: string[] }>(`/admin/vocabulary/${id}`, { method: 'PATCH', body: changes }),
@@ -110,6 +116,13 @@ export const adminApi = {
   // Phrasal verbs / idioms / expressions (words) and comparisons (migration 023)
   importExpressions: () => api<{ created: string[]; exists: string[]; rejected: string[] }>(
     '/admin/vocabulary/import-expressions', { method: 'POST' }),
+  // Phase 7 repository batches: imported as REVIEW (AI_GENERATED), never published
+  contentBatches: () => api<{ provenance: string; import_status: string; batches: ContentBatch[] }>('/admin/content-batches'),
+  importWordBatch: (batch: string) => api<{ batch: string; created: string[]; exists: string[]; rejected: string[] }>(
+    '/admin/vocabulary/import-batch', { method: 'POST', body: { batch } }),
+  importArticleBatch: () => api<{ added: string[]; skipped: string[] }>('/admin/articles/import-batch', { method: 'POST' }),
+  importScenarioBatch: () => api<{ added: string[]; skipped: string[] }>('/admin/scenarios/import-batch', { method: 'POST' }),
+  providerReadiness: () => api<ProviderReadiness>('/admin/providers/readiness'),
   comparisons: () => api<{ comparisons: AdminComparison[]; total: number }>('/admin/comparisons'),
   comparison: (id: string) => api<{ comparison: any; readiness: any; audit: any[] | null }>(`/admin/comparisons/${id}`),
   importComparisons: () => api<{ added: string[]; skipped: string[] }>('/admin/comparisons/import-curated', { method: 'POST' }),

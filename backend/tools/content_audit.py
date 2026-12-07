@@ -112,7 +112,11 @@ def load_sources() -> Dict[str, List[Dict[str, Any]]]:
     seed = [{**w, "status": "PUBLISHED", "provenance": "CURATED"} for w in WORDS]
     bank = [{**w, "status": "REVIEW", "provenance": "AI_GENERATED"} for w in bank]
     expr = [{**w, "status": "REVIEW", "provenance": "CURATED"} for w in EXPRESSIONS]
-    return {"seed_data.WORDS": seed, "word_bank.json": bank, "expression_content.EXPRESSIONS": expr}
+    from content_batches import WORD_BATCHES, PROVENANCE
+    out = {"seed_data.WORDS": seed, "word_bank.json": bank, "expression_content.EXPRESSIONS": expr}
+    for name, items in WORD_BATCHES.items():
+        out[f"content_batches/{name}"] = [{**w, "status": "REVIEW", "provenance": PROVENANCE} for w in items]
+    return out
 
 
 def duplicates(sources: Dict[str, List[Dict[str, Any]]]) -> Dict[str, List[str]]:

@@ -83,6 +83,8 @@ jobs:
           tests/test_expressions.py
           tests/test_speech_assessment.py
           tests/test_phase6_api.py
+          tests/test_phase7_content.py
+          tests/test_phase7_api.py
           tests/test_smart_review.py
           tests/test_smart_review_api.py
           tests/test_sentence_feedback.py

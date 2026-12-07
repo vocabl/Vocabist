@@ -1,10 +1,39 @@
 // Pure helpers for the admin review screen. No React or network imports (tested with node --test).
 
-export type ReviewFilters = { search?: string; cefr?: string; part_of_speech?: string; provenance?: string };
+export type ReviewFilters = {
+  search?: string; cefr?: string; part_of_speech?: string; provenance?: string; entry_type?: string; quality?: string;
+};
+
+/** Content types (words.entry_type) and the quality codes most worth filtering by. */
+export const ENTRY_TYPES = ['', 'word', 'phrasal_verb', 'idiom', 'expression'];
+export const PROVENANCES = ['', 'AI_GENERATED', 'CURATED', 'ADMIN'];
+export const QUALITY_FILTERS = [
+  '', 'AI_NOT_REVIEWED', 'MISSING_COLLOCATIONS', 'FEW_EXAMPLES', 'PRONUNCIATION_ACCENT_UNVERIFIED',
+  'RELATION_UNRESOLVED', 'EXAMPLE_LACKS_WORD', 'CIRCULAR_DEFINITION',
+];
+
+export type ContentBatch = { name: string; kind: 'words' | 'articles' | 'scenarios'; count: number; by_level: Record<string, number> };
+
+/** "p7-words-b1 · 75 (B1 75)" */
+export function batchLabel(b: ContentBatch): string {
+  const lv = Object.entries(b.by_level).map(([k, v]) => `${k} ${v}`).join(', ');
+  return `${b.name} · ${b.count}${lv ? ` (${lv})` : ''}`;
+}
+
+/** Result line after an import. Imports never publish, so the message says where the items went. */
+export function importSummary(r: { created?: string[]; exists?: string[]; rejected?: string[]; added?: string[]; skipped?: string[] }): string {
+  const added = (r.created ?? r.added ?? []).length;
+  const present = (r.exists ?? []).length;
+  const skipped = (r.rejected ?? []).length + (r.skipped ?? []).length;
+  const parts = [`${added} added for review`];
+  if (present) parts.push(`${present} already present`);
+  if (skipped) parts.push(`${skipped} skipped`);
+  return `${parts.join(', ')}. Nothing was published.`;
+}
 
 export function reviewQuery(f: ReviewFilters, limit = 50): string {
   const p = [`limit=${limit}`];
-  for (const k of ['search', 'cefr', 'part_of_speech', 'provenance'] as const) {
+  for (const k of ['search', 'cefr', 'part_of_speech', 'provenance', 'entry_type', 'quality'] as const) {
     const v = f[k]?.trim();
     if (v) p.push(`${k}=${encodeURIComponent(v)}`);
   }

@@ -20,8 +20,8 @@ import { api, ApiError } from '@/src/api/client';
 import { playExampleSentence, playWordPronunciation } from '@/src/utils/audio';
 import { newRequestId } from '@/src/utils/serverSession';
 import {
-  audioDataUrl, languageLabel, metricRows, resultSummary, speakingError, wordIssues,
-  type RecordState, type SpeakingResult, type SpeakingStatus,
+  audioDataUrl, canRecord, languageLabel, metricRows, resultSummary, speakingChoices, speakingError, wordIssues,
+  type PickWord, type RecordState, type SpeakingResult, type SpeakingStatus,
 } from '@/src/utils/speaking';
 
 type Kind = 'word' | 'sentence' | 'reply';
@@ -57,6 +57,12 @@ export default function SpeakingScreen() {
   const [kind, setKind] = useState<Kind>(params.kind === 'reply' ? 'reply' : params.kind === 'sentence' ? 'sentence' : 'word');
   const statusQ = useQuery({ queryKey: ['speaking-status'], queryFn: () => api<SpeakingStatus>('/speaking/status') });
   const wordQ = useQuery({ queryKey: ['word', wordId], enabled: !!wordId, queryFn: () => api<WordDetail>(`/words/${wordId}`) });
+  // Opened from the Practice tab without a word: offer saved words, then other published words.
+  const pickNeeded = !wordId && params.kind !== 'reply';
+  const savedQ = useQuery({ queryKey: ['saved'], enabled: pickNeeded, queryFn: () => api<{ words: PickWord[] }>('/saved') });
+  const othersQ = useQuery({ queryKey: ['speaking-words'], enabled: pickNeeded,
+    queryFn: () => api<{ words: PickWord[] }>('/words?limit=12') });
+  const choices = speakingChoices(savedQ.data?.words, othersQ.data?.words);
   const recorder = useAudioRecorder(RECORDING);
   const [state, setState] = useState<RecordState>('idle');
   const [result, setResult] = useState<SpeakingResult | null>(null);
@@ -68,6 +74,7 @@ export default function SpeakingScreen() {
   const elapsed = useRef(0);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const status = statusQ.data;
+  const recordable = canRecord(status);
   const maxSeconds = status?.max_seconds ?? 30;
 
   const w = wordQ.data?.word;
@@ -184,9 +191,31 @@ export default function SpeakingScreen() {
         </View>
       ) : null}
 
-      {!target ? (
-        <AppText variant="body" color={colors.muted} style={{ marginTop: 16 }} testID="speaking-pick">
-          Open a word and choose “Practise saying it” to start.
+      {!target && pickNeeded ? (
+        <View style={styles.section} testID="speaking-pick">
+          <SectionHeader title="Choose a word" subtitle="Your saved words come first" />
+          {savedQ.isLoading || othersQ.isLoading ? <Skeleton height={64} /> : choices.length ? (
+            <View style={styles.pickWrap}>
+              {choices.map((c) => (
+                <Chip key={c.id} label={c.cefr ? `${c.headword} · ${c.cefr}` : c.headword}
+                  onPress={() => { setResult(null); setKind('word'); router.setParams({ word: c.id }); }}
+                  accessibilityLabel={`Practise saying ${c.headword}`} testID={`speaking-choice-${c.id}`} />
+              ))}
+            </View>
+          ) : (
+            <AppText variant="body" color={colors.muted} testID="speaking-pick-empty">
+              {savedQ.isError || othersQ.isError ? 'Words could not be loaded. Check your connection and try again.'
+                : 'No words yet. Open any word and choose “Practise saying it”.'}
+            </AppText>
+          )}
+          <Pressable onPress={() => router.push('/expressions' as Href)} style={{ minHeight: 44, justifyContent: 'center' }}
+            accessibilityRole="button" testID="speaking-pick-expressions">
+            <AppText variant="label" color={colors.brand}>Practise phrasal verbs and expressions</AppText>
+          </Pressable>
+        </View>
+      ) : !target ? (
+        <AppText variant="body" color={colors.muted} style={{ marginTop: 16 }} testID="speaking-no-target">
+          There is nothing to say yet. Go back and write your reply first.
         </AppText>
       ) : (
         <View style={styles.card} testID="speaking-target">
@@ -201,7 +230,7 @@ export default function SpeakingScreen() {
         </View>
       )}
 
-      {target && status?.available ? (
+      {target && recordable ? (
         <View style={styles.section}>
           {state === 'recording' ? (
             <View style={{ gap: 8 }} accessibilityLiveRegion="polite">
@@ -239,8 +268,11 @@ export default function SpeakingScreen() {
       ) : target ? (
         <View style={styles.section} testID="speaking-unavailable">
           <AppText variant="body">Listen, say it aloud, then listen again and compare.</AppText>
+          {kind !== 'reply' && w ? (
+            <Button label="Listen" icon="volume-high" variant="secondary" onPress={listen} style={{ marginTop: 8 }} testID="speaking-listen-again" />
+          ) : null}
           <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }}>
-            Automatic pronunciation feedback is not available yet, so nothing is recorded.
+            Automatic pronunciation feedback is not available yet, so nothing is recorded and no score is shown.
           </AppText>
         </View>
       ) : null}
@@ -271,9 +303,17 @@ export default function SpeakingScreen() {
           <AppText variant="label" color={colors.brand}>Back to the conversation</AppText>
         </Pressable>
       ) : w ? (
-        <Pressable onPress={() => router.push(`/word/${w.id}` as Href)} style={{ marginTop: 16, minHeight: 40 }} accessibilityRole="button">
-          <AppText variant="label" color={colors.brand}>{`Open “${w.headword}”`}</AppText>
-        </Pressable>
+        <View style={{ marginTop: 16, flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
+          <Pressable onPress={() => router.push(`/word/${w.id}` as Href)} style={{ minHeight: 40, justifyContent: 'center' }} accessibilityRole="button">
+            <AppText variant="label" color={colors.brand}>{`Open “${w.headword}”`}</AppText>
+          </Pressable>
+          {state === 'recording' || state === 'checking' ? null : (
+            <Pressable onPress={() => { setResult(null); setError(null); setState('idle'); router.setParams({ word: '' }); }}
+              style={{ minHeight: 40, justifyContent: 'center' }} accessibilityRole="button" testID="speaking-choose-another">
+              <AppText variant="label" color={colors.brand}>Choose another word</AppText>
+            </Pressable>
+          )}
+        </View>
       ) : null}
     </Screen>
   );
@@ -286,4 +326,5 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1, borderColor: t.colors.border, gap: 4 },
   listen: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, marginTop: 8 },
   section: { marginTop: t.spacing.xl, gap: 4 },
+  pickWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
 }));

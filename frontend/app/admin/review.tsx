@@ -11,7 +11,8 @@ import { ApiError } from '@/src/api/client';
 import { adminApi, ReviewWord } from '@/src/api/admin';
 import { AdminHeader, Loading, Tag, StatusBadge, adminStyles } from '@/src/components/admin/AdminUI';
 import {
-  blockingAfterReview, editChanges, formatList, gateCodes, qualityText, type EditDraft,
+  ENTRY_TYPES, PROVENANCES, QUALITY_FILTERS, batchLabel, blockingAfterReview, editChanges, formatList, gateCodes,
+  importSummary, qualityText, type ContentBatch, type EditDraft,
 } from '@/src/utils/adminReview';
 
 const FIELD_BUTTONS: { field: string; label: string }[] = [
@@ -61,6 +62,10 @@ export default function AdminReview() {
   const [search, setSearch] = useState('');
   const [cefr, setCefr] = useState('');
   const [pos, setPos] = useState('');
+  const [entryType, setEntryType] = useState('');
+  const [provenance, setProvenance] = useState('');
+  const [quality, setQuality] = useState('');
+  const [showBatches, setShowBatches] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<Record<string, string>>({});
@@ -68,10 +73,23 @@ export default function AdminReview() {
   const [editing, setEditing] = useState<Record<string, EditDraft>>({});
 
   const q = useQuery({
-    queryKey: ['admin-review', search, cefr, pos],
-    queryFn: () => adminApi.reviewQueue({ search, cefr, part_of_speech: pos }),
+    queryKey: ['admin-review', search, cefr, pos, entryType, provenance, quality],
+    queryFn: () => adminApi.reviewQueue({ search, cefr, part_of_speech: pos, entry_type: entryType, provenance, quality }),
   });
   const words = q.data?.words ?? [];
+  const batchesQ = useQuery({ queryKey: ['admin-content-batches'], enabled: showBatches, queryFn: adminApi.contentBatches });
+
+  const importBatch = async (b: ContentBatch) => {
+    setBusy('batch:' + b.name);
+    try {
+      const r = b.kind === 'articles' ? await adminApi.importArticleBatch()
+        : b.kind === 'scenarios' ? await adminApi.importScenarioBatch()
+          : await adminApi.importWordBatch(b.name);
+      setMsg((m) => ({ ...m, import: `${b.name}: ${importSummary(r)}` }));
+      await q.refetch();
+    } catch (e) { fail('import', e, 'Import failed'); }
+    finally { setBusy(null); }
+  };
 
   const fail = (id: string, e: unknown, fallback: string) => {
     const codes = e instanceof ApiError ? gateCodes(e.detail) : [];
@@ -121,9 +139,39 @@ export default function AdminReview() {
       <Pressable onPress={importExpressions} disabled={!!busy} style={rStyles.fieldBtn} testID="import-expressions">
         <AppText size={12} color={c.brand}>Import curated phrasal verbs & expressions (as REVIEW)</AppText>
       </Pressable>
-      {msg.import ? <AppText size={11} color={c.muted}>{msg.import}</AppText> : null}
+      <Pressable onPress={() => setShowBatches((s) => !s)} style={rStyles.fieldBtn} testID="toggle-batches"
+        accessibilityRole="button" accessibilityState={{ expanded: showBatches }}>
+        <AppText size={12} color={c.brand}>{showBatches ? 'Hide content batches' : 'Import Phase 7 content batches…'}</AppText>
+      </Pressable>
+      {showBatches ? (
+        <Card padded style={{ gap: 8 }} testID="content-batches">
+          <AppText size={12} color={c.muted}>
+            AI-assisted drafts stored in the repository. Each import adds missing items as REVIEW with provenance
+            AI_GENERATED. Existing items are never changed and nothing is published: each item needs your review.
+          </AppText>
+          {batchesQ.isLoading ? <Loading /> : (batchesQ.data?.batches ?? []).map((b) => (
+            <Pressable key={b.name} onPress={() => importBatch(b)} disabled={!!busy} style={rStyles.fieldBtn}
+              accessibilityRole="button" testID={`import-batch-${b.name}`}>
+              <AppText size={12} color={c.brand}>{busy === 'batch:' + b.name ? 'Importing…' : `Import ${batchLabel(b)}`}</AppText>
+            </Pressable>
+          ))}
+          {batchesQ.isError ? <AppText size={12} color={c.error}>Could not load the batch list.</AppText> : null}
+        </Card>
+      ) : null}
+      {msg.import ? <AppText size={11} color={c.muted} accessibilityLiveRegion="polite">{msg.import}</AppText> : null}
+      <AppText size={12} weight="medium" color={c.onSurfaceTertiary}>Level</AppText>
       <Chips values={CEFR} value={cefr} onChange={setCefr} testPrefix="review-cefr" />
+      <AppText size={12} weight="medium" color={c.onSurfaceTertiary}>Part of speech</AppText>
       <Chips values={POS} value={pos} onChange={setPos} testPrefix="review-pos" />
+      <AppText size={12} weight="medium" color={c.onSurfaceTertiary}>Content type</AppText>
+      <Chips values={ENTRY_TYPES} value={entryType} onChange={setEntryType} testPrefix="review-type" />
+      <AppText size={12} weight="medium" color={c.onSurfaceTertiary}>Source</AppText>
+      <Chips values={PROVENANCES} value={provenance} onChange={setProvenance} testPrefix="review-provenance" />
+      <AppText size={12} weight="medium" color={c.onSurfaceTertiary}>Quality issue</AppText>
+      <Chips values={QUALITY_FILTERS} value={quality} onChange={setQuality} testPrefix="review-quality" />
+      {q.data?.scan_complete === false ? (
+        <AppText size={11} color={c.muted}>{`Type and quality filters looked at the newest ${q.data.scanned} words only.`}</AppText>
+      ) : null}
       <AppText size={12} color={c.muted}>
         Publishing runs the same quality checks every time. Ticking “I reviewed this word” records that you checked
         AI-written content; it does not skip any other check.

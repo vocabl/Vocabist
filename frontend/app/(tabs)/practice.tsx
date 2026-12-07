@@ -53,7 +53,6 @@ export default function Practice() {
   });
   const [resume, setResume] = useState<ResumeState | null>(null);
   const [showTopics, setShowTopics] = useState(false);
-  const [showMore, setShowMore] = useState(false);
   useFocusEffect(useCallback(() => {
     loadResume(user?.user_id).then(setResume);
     activeQ.refetch();
@@ -242,20 +241,15 @@ export default function Practice() {
         )}
       </View>
 
-      {/* More ways to learn (existing features, collapsed) */}
+      {/* Learn from anything: always visible (Phase 7) */}
       <View style={styles.section}>
-        <Pressable onPress={() => setShowMore((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: showMore }} style={styles.disclosure} testID="more-ways-toggle">
-          <AppText variant="heading">More ways to learn</AppText>
-          <Icon name={showMore ? 'chevron-up' : 'chevron-down'} size={22} color={colors.muted} />
-        </Pressable>
-        {showMore ? (
-          <View style={[styles.list, { marginTop: 12 }]}>
-            <ListRow testID="read-learn-card" icon="book-open-page-variant" title="Read and learn" subtitle="Tap words in short articles" onPress={() => go('/read')} />
-            <ListRow testID="learn-anything-card" icon="file-import-outline" tone="neutral" title="Learn from your text" subtitle="Paste text or upload a PDF" onPress={() => go('/import')} />
-            <ListRow testID="visual-capture-card" icon="camera-outline" tone="neutral" title="Capture words" subtitle="Scan a textbook page or your notes" onPress={() => go('/visual-capture')} />
-            <ListRow testID="exams-card" icon="school-outline" tone="neutral" title="Exam preparation" subtitle="Word lists for your target exam" onPress={() => go('/exams')} />
-          </View>
-        ) : null}
+        <SectionHeader title="Learn from anything" subtitle="Your own texts, photos, articles and exams" />
+        <View style={styles.list}>
+          <ListRow testID="read-learn-card" icon="book-open-page-variant" title="Read and learn" subtitle="Tap words in short articles" onPress={() => go('/read')} />
+          <ListRow testID="learn-anything-card" icon="file-import-outline" tone="neutral" title="Learn from your text" subtitle="Paste text or upload a PDF" onPress={() => go('/import')} />
+          <ListRow testID="visual-capture-card" icon="camera-outline" tone="neutral" title="Capture words" subtitle="Scan a textbook page or your notes" onPress={() => go('/visual-capture')} />
+          <ListRow testID="exams-card" icon="school-outline" tone="neutral" title="Exam preparation" subtitle="Word lists for your target exam" onPress={() => go('/exams')} />
+        </View>
       </View>
     </Screen>
   );
@@ -314,5 +308,4 @@ const useStyles = makeStyles((t) => ({
   sub: { marginTop: 20, marginBottom: 10 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm },
   more: { minHeight: t.layout.minTouch, alignItems: 'center', justifyContent: 'center' },
-  disclosure: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: t.layout.minTouch },
 }));

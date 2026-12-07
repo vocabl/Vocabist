@@ -3587,6 +3587,14 @@ async def _speaking_variant(uid: str) -> Optional[str]:
         return None
 
 
+@api.get("/capabilities")
+async def capabilities(user: dict = Depends(get_current_user)):
+    """Which provider-backed features are available, so the app can show an honest state
+    and its fallback instead of failing. Booleans only; no configuration details."""
+    import provider_readiness
+    return {"capabilities": provider_readiness.learner_capabilities()}
+
+
 @api.get("/speaking/status")
 async def speaking_status(user: dict = Depends(get_current_user)):
     """Whether pronunciation feedback is available, and which English model would be used."""

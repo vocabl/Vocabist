@@ -78,3 +78,25 @@ export function speakingError(status: number | null, message?: string): string {
   if (status === 504) return 'Checking took too long. Please try again.';
   return 'Your recording could not be checked. Please try again.';
 }
+
+export type PickWord = { id: string; headword: string; cefr?: string | null };
+
+/** Words offered when Speaking practice is opened without one: saved words first, then other
+ * published words, without duplicates. */
+export function speakingChoices(saved: PickWord[] | null | undefined, others: PickWord[] | null | undefined, max = 8): PickWord[] {
+  const seen = new Set<string>();
+  const out: PickWord[] = [];
+  for (const w of [...(saved ?? []), ...(others ?? [])]) {
+    if (!w?.id || !w.headword || seen.has(w.id)) continue;
+    seen.add(w.id);
+    out.push({ id: w.id, headword: w.headword, cefr: w.cefr ?? null });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** The microphone is offered (and its permission requested) only when the server can assess
+ * pronunciation. Without a provider the screen is listen-and-repeat and never records. */
+export function canRecord(status: Pick<SpeakingStatus, 'available'> | null | undefined): boolean {
+  return status?.available === true;
+}
