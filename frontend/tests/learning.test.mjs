@@ -116,3 +116,18 @@ test('reading check needs every answer and summarises honestly', () => {
   for (const id of ['reader-questions', 'reader-check', 'reader-vocabulary', 'reader-expressions']) assert.ok(reader.includes(id), id);
   assert.match(reader, /\/articles\/\$\{id\}\/check/);
 });
+
+import { pickedForYou, withoutIds } from '../src/utils/learning.ts';
+
+test('discover shows personal picks with reasons and does not repeat them', () => {
+  const s = [
+    { id: 'a', headword: 'a', source: 'connected', reason: 'The opposite of “b”, which you practised' },
+    { id: 'c', headword: 'c', source: 'reading', reason: 'From “X”, which you read' },
+    { id: 'd', headword: 'd', source: 'level', reason: 'New at your level (B1)' },
+  ];
+  assert.deepEqual(pickedForYou(s).map((x) => x.id), ['a', 'c']);
+  assert.deepEqual(pickedForYou(undefined), []);
+  assert.deepEqual(withoutIds([{ id: 'a' }, { id: 'd' }], pickedForYou(s)).map((x) => x.id), ['d']);
+  const screen = src('app/(tabs)/discover.tsx');
+  assert.match(screen, /testID=\{`picked-reason-\$\{w\.id\}`\}/);
+});

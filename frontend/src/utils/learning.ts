@@ -179,3 +179,20 @@ export function checkSummary(r: CheckResult): string {
   if (r.correct === r.total) return `All ${r.total} right. You understood the text well.`;
   return `${r.correct} of ${r.total} right. Read the explanations, then look at the text again.`;
 }
+
+// ---------------------------------------------------------------- Discover: picked for you
+export type Suggestion = {
+  id: string; headword: string; cefr?: string | null; part_of_speech?: string | null;
+  simple_definition?: string | null; source: 'connected' | 'reading' | 'level'; reason: string;
+};
+
+/** Personal picks (connected to their words or from what they read). Level-only picks are
+ *  already covered by "Recommended for you", so they are not repeated here. */
+export function pickedForYou(s: Suggestion[] | null | undefined): Suggestion[] {
+  return (s ?? []).filter((x) => x.source !== 'level' && x.reason);
+}
+
+export function withoutIds<T extends { id: string }>(items: T[], shown: { id: string }[]): T[] {
+  const ids = new Set(shown.map((x) => x.id));
+  return items.filter((x) => !ids.has(x.id));
+}

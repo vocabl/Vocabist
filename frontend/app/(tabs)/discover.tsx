@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { pickedForYou, withoutIds, type Suggestion } from '@/src/utils/learning';
 import { View, ScrollView, FlatList, Pressable, RefreshControl, BackHandler, Keyboard } from 'react-native';
 import { useRouter, useLocalSearchParams, useFocusEffect, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -44,6 +45,8 @@ type Overview = {
   continue_topic: { slug: string; name: string; practised: number; total: number } | null;
   active_exam: { slug: string; name: string; word_count: number; practised: number } | null;
   recommended: { reason: string | null; words: WordRowItem[] };
+  /** Newer APIs: personal suggestions, each with the reason it was picked. */
+  suggestions?: Suggestion[];
 };
 
 function levelFromParam(v: string | string[] | undefined): string | undefined {
@@ -184,6 +187,8 @@ export default function Discover() {
 
   // ---- derived browse data ------------------------------------------------
   const ov = overviewQ.data;
+  const picked = pickedForYou(ov?.suggestions);
+  const recommended = withoutIds(ov?.recommended.words ?? [], picked);
   const levels: LevelInfo[] = ov?.levels ?? CEFR.map((c) => ({ cefr: c, name: LEVEL_NAMES[c], word_count: null }));
   const topics = useMemo(
     () => (topicsQ.data?.topics ?? []).filter((t) => t.word_count > 0).sort((a, b) => b.word_count - a.word_count),
@@ -492,12 +497,33 @@ export default function Discover() {
               </View>
             ) : null}
 
-            {/* F. Recommended for you (from level, exam and progress) */}
-            {ov && ov.recommended.words.length ? (
+            {/* F1. Picked for you: connected to their words or from articles they read */}
+            {ov && picked.length ? (
+              <View style={styles.section}>
+                <SectionHeader title="Picked for you" subtitle="Based on words you practised, saved or read" />
+                <View style={{ gap: 12 }} testID="picked-words">
+                  {picked.map((w) => (
+                    <View key={w.id} style={{ gap: 4 }}>
+                      <WordRow
+                        item={withSaved(w)}
+                        onPress={() => go(`/word/${w.id}`)}
+                        onToggleSave={() => toggleSave(withSaved(w))}
+                        trailing="save"
+                        testID={`picked-${w.id}`}
+                      />
+                      <AppText variant="caption" color={colors.muted} testID={`picked-reason-${w.id}`}>{w.reason}</AppText>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {/* F2. Recommended for you (from level, exam and progress) */}
+            {ov && recommended.length ? (
               <View style={styles.section}>
                 <SectionHeader title="Recommended for you" subtitle={ov.recommended.reason ?? undefined} />
                 <View style={{ gap: 10 }} testID="recommended-words">
-                  {ov.recommended.words.map((w) => (
+                  {recommended.map((w) => (
                     <WordRow
                       key={w.id}
                       item={withSaved(w)}
