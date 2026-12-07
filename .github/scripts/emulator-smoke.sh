@@ -8,7 +8,19 @@ PKG="com.vocabist.app"
 OUT="smoke"
 mkdir -p "$OUT"
 
+START_SECS="${SMOKE_START_SECS:-120}"
 log() { echo "[smoke] $*"; }
+
+save_logcat() {   # keep the app's log lines as evidence (also on failure)
+  adb logcat -d > "$OUT/logcat-full.txt" 2>/dev/null || true
+  grep -E "$PKG|ReactNativeJS|AndroidRuntime|FATAL|libc|DEBUG" "$OUT/logcat-full.txt" > "$OUT/logcat-app.txt" || true
+  rm -f "$OUT/logcat-full.txt"
+}
+trap 'rc=$?; [ $rc -ne 0 ] && { save_logcat; grep -E "FATAL|AndroidRuntime" "$OUT/logcat-app.txt" | head -20; }; exit $rc' EXIT
+
+start_app() {
+  adb shell am start -W -n "$PKG/.MainActivity" 2>&1 | sed 's/^/[smoke] am: /' || true
+}
 
 dump() {   # dump <name>: UI hierarchy + screenshot
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -52,8 +64,8 @@ log "installing $(du -h "$APK" | cut -f1) APK"
 adb install -r "$APK" >/dev/null
 
 log "1. cold start"
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-wait_for_text "Get started" 120 "01-welcome"
+start_app
+wait_for_text "Get started" "$START_SECS" "01-welcome"
 wait_for_text "I already have an account" 10 "01-welcome"
 
 log "2. navigation without network writes"
@@ -74,8 +86,8 @@ log "sign-in screen shown"
 log "3. force-stop and relaunch"
 adb shell am force-stop "$PKG"
 sleep 2
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-wait_for_text "Get started" 90 "05-relaunch"
+start_app
+wait_for_text "Get started" "$START_SECS" "05-relaunch"
 
 log "4. crash check"
 adb logcat -d > "$OUT/logcat-full.txt" || true

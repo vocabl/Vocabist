@@ -154,6 +154,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Install and launch the arm64 APK on an emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SMOKE_START_SECS: "300"     # ARM code is translated on this x86_64 image: slower start
         with:
           api-level: 34
           arch: x86_64
