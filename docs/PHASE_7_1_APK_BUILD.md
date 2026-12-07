@@ -39,29 +39,28 @@ containing the APK and `build-report.txt`, kept for 30 days.
 
 ## Delivered APK
 
-Built by [Android preview APK (arm64), run 47882767572](https://github.com/vocabl/Vocabist/actions/runs/47882767572)
-from commit `0c07a03`. That is the last commit that changes anything outside `docs/`; every
-later commit adds only reports.
+Built by [Android preview APK (arm64), run 47890138309](https://github.com/vocabl/Vocabist/actions/runs/47890138309)
+from commit `4bc9f21`. That is the last commit that changes anything outside `docs/`; every
+later commit adds only reports. The handover (`docs/PHASE_7_1_FINAL_RELEASE_HANDOVER.md`)
+records the rebuild at the final reports commit and its checksum comparison.
 
 | Field | Value |
 |---|---|
-| Artifact | `vocabist-preview-arm64` (artifact id 16088729033): `vocabist-preview-arm64.apk` + `build-report.txt`, available until 2027-01-06 |
-| File size | 51,110,932 bytes |
-| SHA-256 | `1de5dda00d227a768a002ce2682ef3a2633af82c822ddbeefb035d34e5542b84` |
+| Artifact | `vocabist-preview-arm64` (artifact id 16092980627): `vocabist-preview-arm64.apk` + `build-report.txt`, available until 2027-01-06 |
+| File size | 51,098,388 bytes |
+| SHA-256 | `2a3d6373686b86f4147f098a8b3ae17593460d36f51adaad63812d848a61dd96` |
 | Package | `com.vocabist.app`, versionName 1.0.0, versionCode 1 |
 | Architecture | arm64-v8a only (`native-code` and `lib/` both arm64-v8a) |
 | Build type | release; signature verified by apksigner; signed with the Expo prebuild debug key (signer SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`). Not a Play Store signature |
 | API URL | `https://vocabist-api-staging.onrender.com`, found in the JS bundle |
-| Embedded build id | `0c07a03`, found in the JS bundle |
-| Reproducible | the `react_native_dev_server_ip` resource is pinned to `localhost` (see below) |
+| Embedded build id | `4bc9f21`, found in the JS bundle |
+| Reproducible | `react_native_dev_server_ip` pinned to `localhost`; no per-build dependency-info block (see below) |
 | Secrets | none: no tunnel hosts, private LAN addresses, `nvapi-` keys or service-role strings in the assets |
 | Permissions | ACCESS_NETWORK_STATE, CAMERA, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK, INTERNET, MODIFY_AUDIO_SETTINGS, READ_MEDIA_IMAGES, RECORD_AUDIO, USE_BIOMETRIC, USE_FINGERPRINT, VIBRATE, WAKE_LOCK, plus two package-internal ones. READ/WRITE_EXTERNAL_STORAGE and SYSTEM_ALERT_WINDOW are absent |
 | Install check | the downloaded artifact's SHA-256 matched the build report; `adb install` returned `Success`; Android registered `primaryCpuAbi=arm64-v8a` |
 | Launch | **not validated on ARM64.** See the limitation below |
 
-The install job's first attempt failed before the APK was touched: the emulator download was
-corrupt ("Error on ZipFile unknown archive"). The job was re-run as attempt 2, which passed.
-The same infrastructure error had also hit the previous build's install job.
+Earlier builds' install jobs hit the same infrastructure error twice and passed on re-run. The `4bc9f21` install job passed on its first attempt.
 
 ### Reproducible builds
 
@@ -74,14 +73,23 @@ machine's IP address into `react_native_dev_server_ip` (`10.1.1.0` vs `10.0.140.
 other file in the two APKs was identical.
 
 `0c07a03` pins that value to `localhost` (`.github/scripts/android-reproducible.sh`, run
-after `expo prebuild`), and `verify-apk.sh` now fails if it holds anything else. The
-completion report records whether the APK rebuilt at the final reports commit has the
-same SHA-256.
+after `expo prebuild`), and `verify-apk.sh` now fails if it holds anything else.
+
+The next pair of builds of identical source (`0c07a03` and the docs-only `4897d98`,
+SHA-256 `1de5dda0…` and `96e50fca…`) had byte-identical entries and the same
+size. They differed only inside the APK signing block, in the Android Gradle plugin's
+"dependency info" block (id `0x504b4453`, 13,620 bytes). That block holds dependency
+metadata for the Play Console, encrypted with a fresh key on every build. `4bc9f21` leaves it
+out of this sideloaded preview APK (`dependenciesInfo { includeInApk = false }`), and
+`verify-apk.sh` fails if it is present.
+
+The rebuild at the final reports commit and its checksum comparison are in
+`docs/PHASE_7_1_FINAL_RELEASE_HANDOVER.md`.
 
 To download it, open the run link → Artifacts → `vocabist-preview-arm64`.
 
 To check the download, run `sha256sum vocabist-preview-arm64.apk`. The result must be
-`1de5dda0…5542b84`.
+`2a3d6373…a61dd96`.
 
 To install it, copy the APK to an arm64 Android phone and allow installing from that source.
 Uninstall any copy signed with a different key first.

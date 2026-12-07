@@ -2,27 +2,30 @@
 
 ## Summary
 
-This report is up to date as of commit `0c07a03`, the last non-docs commit of Phase 7.1. Nothing
+This report is up to date as of commit `4bc9f21`, the last non-docs commit of Phase 7.1. Nothing
 in the pre-review changed after `ac9634f`, and no backend file changed after `dc946a1`.
 Backend unit and API tests, the PostgreSQL job and the `e2e-api` job passed on `dc946a1`
 (Backend tests run 47869735392). The emulator workflow, which repeats the API checks against
-its own stack, passed on `0c07a03` (run
-[47882767633](https://github.com/vocabl/Vocabist/actions/runs/47882767633)).
+its own stack, passed on `4bc9f21` (run
+[47890138308](https://github.com/vocabl/Vocabist/actions/runs/47890138308)). Every "NVIDIA configured" result in this
+report comes from a mocked endpoint or a local stand-in (simulated provider), not from NVIDIA.
+The results on the final commit are in `docs/PHASE_7_1_FINAL_RELEASE_HANDOVER.md`.
 
 The NVIDIA editorial pre-review is built and tested. It runs through the existing AI Gateway
 as the new task `content_review`. The route tries `nemotron-super-vl` first, then
 `nemotron-lightning`, then `nemotron-bolt`.
 
-**No real NVIDIA review of the content has been run yet.** Two things were missing:
+**No real NVIDIA review of the content has been run yet.** There were three reasons:
 
 - The GitHub repository has no `NVIDIA_API_KEY` secret. The workflow
   "NVIDIA content pre-review (repository batches)" ran on `ac9634f`, found the secret empty,
   and ran only the rules-only check.
 - This development sandbox has no internet access, so it cannot reach NVIDIA either.
+- The NVIDIA key you configured is on the Render backend. That backend is not deployed with
+  Phase 7.1 and does not have migration 024, so the admin pre-review screen cannot run there
+  yet.
 
-The NVIDIA key you configured is on the Render backend. That backend is not deployed with
-Phase 7.1 and does not have migration 024, so the admin pre-review screen cannot run there
-yet.
+All Phase 7.1 content stays in REVIEW. Nothing was published.
 
 Everything below that mentions model answers was tested against a mocked NVIDIA endpoint
 (unit tests) or a local stand-in (end-to-end tests). None of those answers came from NVIDIA,
