@@ -339,7 +339,7 @@ def _quota_error(feature: str, tier: str, limit: int, window_s: int, retry_after
 
 
 async def reserve_quota(repo: Any, user: Dict[str, Any], quota: str, *, cost: int = 1,
-                        raise_on_exceed: bool = True) -> bool:
+                        raise_on_exceed: bool = True, limit: Optional[int] = None) -> bool:
     """Take `cost` units of quota `quota` (policy name "q_...") for this user, atomically.
 
     Returns True when granted. When exhausted: raises QuotaExceeded (default) or returns
@@ -347,7 +347,8 @@ async def reserve_quota(repo: Any, user: Dict[str, Any], quota: str, *, cost: in
     Tier comes from the server-side user record (`get_current_user`), never from the request.
     """
     tier = "pro" if user.get("tier") == "pro" else "free"
-    limit, window = policy(quota, tier)
+    p_limit, window = policy(quota, tier)
+    limit = p_limit if limit is None else limit      # `limit`: the caller's own source of truth (entitlements)
     uid = user["user_id"]
 
     # local layer: check-and-increment with no await in between (atomic on the event loop)
@@ -375,10 +376,12 @@ async def reserve_quota(repo: Any, user: Dict[str, Any], quota: str, *, cost: in
     return True
 
 
-async def refund_quota(repo: Any, user: Dict[str, Any], quota: str, *, cost: int = 1) -> None:
+async def refund_quota(repo: Any, user: Dict[str, Any], quota: str, *, cost: int = 1,
+                       limit: Optional[int] = None) -> None:
     """Return units when the paid call did not happen or failed before any cost was incurred."""
     tier = "pro" if user.get("tier") == "pro" else "free"
-    limit, window = policy(quota, tier)
+    p_limit, window = policy(quota, tier)
+    limit = p_limit if limit is None else limit
     uid = user["user_id"]
     day_key = (quota, window, key_hash(uid) + ":" + str(int(datetime.now(timezone.utc).timestamp() // window)))
     if day_key in _daily:

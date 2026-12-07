@@ -65,6 +65,22 @@ def entitlements_for(tier: str) -> dict:
     return ENTITLEMENTS.get(tier or "free", ENTITLEMENTS["free"])
 
 
+def exam_is_locked(user: dict, slug: Optional[str]) -> bool:
+    """SEC-07: True when `slug` is a Pro-only exam for this user. The tier comes from the
+    server-side user record (get_current_user applies expiry), never from the request."""
+    return bool(slug) and slug in entitlements_for(user.get("tier"))["locked_exams"]
+
+
+def content_profile(user: dict, prof: dict) -> dict:
+    """The student's profile as the CONTENT selectors (mission, plan, discover, paths) see it:
+    a locked exam is not used to pick words, so a free student who sets GRE as their goal
+    does not receive the GRE word list through recommendations either. The stored goal is
+    unchanged, so it applies again as soon as they have Pro."""
+    if prof and exam_is_locked(user, prof.get("exam_slug")):
+        return {**prof, "exam_slug": None}
+    return prof
+
+
 # Repository singleton — initialized at module load time (synchronous).
 # The concrete client (Motor / supabase-py) is created lazily on first use.
 repo = get_db()
@@ -577,10 +593,16 @@ async def list_words(
     topic: Optional[str] = None,
     cefr: Optional[str] = None,
     exam: Optional[str] = None,
-    limit: int = Query(30, le=100),
-    offset: int = 0,
+    limit: int = Query(30, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=100_000),
     user: dict = Depends(get_current_user),
 ):
+    if search is not None and len(search) > 100:
+        raise HTTPException(status_code=422, detail="Search text is too long (100 characters at most)")
+    if exam_is_locked(user, exam):
+        # SEC-07: the same rule as /exams/{slug}: a Pro exam's word list is not available by filtering either
+        raise HTTPException(status_code=403, detail={"code": "PRO_REQUIRED", "message": "This exam's word list is part of Vocabist Pro.",
+                                                     "upgrade_url": "/paywall"})
     total, words = await repo.list_words(search, topic, cefr, exam, offset, limit)
     # attach saved + progress status
     saved = await repo.get_saved_word_ids(user["user_id"])
@@ -710,8 +732,8 @@ async def discover_overview(user: dict = Depends(get_current_user)):
     published = await all_words_cache()
     progresses = await repo.get_all_progress(uid)
     saved_recent = await repo.get_saved_words_sorted(uid)
-    out = build_discover_overview(prof, published, progresses, await repo.get_topics(), await repo.get_exams(),
-                                  saved_recent)
+    out = build_discover_overview(content_profile(user, prof), published, progresses, await repo.get_topics(),
+                                  await repo.get_exams(), saved_recent)
     # Articles the student finished, newest first (at most 5 are looked up).
     done = sorted(await repo.get_events_since(uid, "article_completed", now_utc() - timedelta(days=90)),
                   key=lambda e: e.get("created_at") or 0, reverse=True)
@@ -729,6 +751,12 @@ async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
     exam = await repo.get_exam_by_slug(slug)
     if not exam:
         raise HTTPException(status_code=404, detail="Exam not found")
+    if exam_is_locked(user, slug):
+        # SEC-07: no word list, no per-word progress, for a Pro exam. The app shows its
+        # locked state from `locked` and the total; nothing here can be paged into the list.
+        return {"exam": exam, "words": [], "total_words": await repo.count_words_by_exam(slug),
+                "mastered": 0, "learning": 0, "days_left": None, "is_active": False,
+                "target_score": None, "words_per_day": None, "locked": True}
     words = await repo.find_published_words_by_exam(slug)
     prog = {p["word_id"]: p for p in await repo.get_all_progress(user["user_id"])}
     mastered = sum(1 for w in words if prog.get(w["id"], {}).get("status") == "MASTERED")
@@ -753,7 +781,7 @@ async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
         "is_active": prof.get("exam_slug") == slug,
         "target_score": prof.get("target_score") if prof.get("exam_slug") == slug else None,
         "words_per_day": max(5, round(prof.get("daily_minutes", 10) * 1.2)) if prof.get("exam_slug") == slug else None,
-        "locked": slug in entitlements_for(user.get("tier"))["locked_exams"],
+        "locked": False,
     }
 
 # ---------------------------------------------------------------------------
@@ -931,7 +959,7 @@ async def select_mission_words(user: dict, clock) -> dict:
     due_ids = [p["word_id"] for p in due][:target]
 
     # new words filtered by exam/level
-    candidates = await repo.find_words_for_mission(seen_ids, prof.get("exam_slug"))
+    candidates = await repo.find_words_for_mission(seen_ids, content_profile(user, prof).get("exam_slug"))
     # Imported / AI words may store NULL for these fields; treat missing as 0.
     candidates.sort(key=lambda w: (-(w.get("academic_importance") or 0), -(w.get("frequency") or 0)))
     remaining = max(0, target - len(due_ids))
@@ -1068,7 +1096,7 @@ async def _compose_plan(user: dict, prof: dict, progresses: List[dict], day, now
     """Compose today's plan from current data (deterministic for the same data)."""
     import daily_plan as dp
     seen_ids = {p["word_id"] for p in progresses}
-    candidates = await repo.find_words_for_mission(seen_ids, prof.get("exam_slug"))
+    candidates = await repo.find_words_for_mission(seen_ids, content_profile(user, prof).get("exam_slug"))
     candidates.sort(key=lambda w: (-(w.get("academic_importance") or 0), -(w.get("frequency") or 0), w.get("id") or ""))
     limit = new_word_limit(user)
     return dp.compose_plan(
@@ -1348,7 +1376,7 @@ async def practice_start(
         word_ids = sel["due_ids"] + sel["new_ids"]
         mission_held_back = sel["new_held_back"]
     elif source == "exam" and ref:
-        if ref in entitlements_for(user.get("tier"))["locked_exams"]:
+        if exam_is_locked(user, ref):
             raise HTTPException(status_code=402, detail="Upgrade to Pro to practice this exam")
         word_ids = (await repo.find_published_words_by_exam_ids(ref))[:15]
     elif source == "topic" and ref:
@@ -2519,8 +2547,6 @@ async def delete_account(body: AccountDeleteBody, user: dict = Depends(get_curre
     for cache in (_RECENT_ATTEMPTS, _COMPLETED_SESSIONS, _ATTEMPT_LOCKS, _COMPLETE_LOCKS):
         for k in [k for k in cache if k and k[0] == uid]:
             cache.pop(k, None)
-    _sentence_hits.pop(uid, None)
-    _translate_hits.pop(uid, None)
     audit.info('{"event": "account_deleted", "user_ref": "%s", "removed": %s}', ref, json.dumps(removed))
     return {"deleted": True, "removed": removed}
 
@@ -2955,12 +2981,14 @@ async def ai_coach(word_id: str, user: dict = Depends(get_current_user)):
 
     tier = user.get("tier", "free")
     ent = entitlements_for(tier)
-    used = await repo.count_ai_coach_today(user["user_id"])
-    if used >= ent["ai_coach_per_day"]:
-        raise HTTPException(status_code=402, detail="Daily AI Coach limit reached. Upgrade to Pro for unlimited.")
-
     if not os.environ.get("NVIDIA_API_KEY"):
         raise HTTPException(status_code=503, detail="AI is not configured")
+    # SEC-08: take the allowance atomically BEFORE the paid call (the old read-then-write check let
+    # parallel requests all pass). Limit = entitlements (single source of truth); resets 00:00 UTC.
+    try:
+        await rate_limit.reserve_quota(repo, user, "q_ai_coach", limit=ent["ai_coach_per_day"])
+    except rate_limit.QuotaExceeded:
+        raise HTTPException(status_code=402, detail="Daily AI Coach limit reached. Upgrade to Pro for unlimited.")
 
     # Route through the centralized AI Gateway (usage tracked; NVIDIA fallbacks).
     from ai.gateway import gateway as ai_gateway
@@ -2978,9 +3006,8 @@ async def ai_coach(word_id: str, user: dict = Depends(get_current_user)):
     try:
         res = await ai_gateway.run_json(AITask.AI_COACH, messages, max_tokens=600,
                                         user_id=user["user_id"])
-    except _AIError:
-        raise HTTPException(status_code=502, detail="AI Coach is busy, try again")
-    except Exception:
+    except (_AIError, Exception):
+        await rate_limit.refund_quota(repo, user, "q_ai_coach", limit=ent["ai_coach_per_day"])
         raise HTTPException(status_code=502, detail="AI Coach is busy, try again")
 
     parsed = res.data if isinstance(res.data, dict) else {}
@@ -2988,6 +3015,7 @@ async def ai_coach(word_id: str, user: dict = Depends(get_current_user)):
     if all(isinstance(parsed.get(k), str) and parsed[k].strip() for k in ("explanation", "example", "mnemonic")):
         content = {k: parsed[k].strip() for k in ("explanation", "example", "mnemonic")}
     if not content:
+        await rate_limit.refund_quota(repo, user, "q_ai_coach", limit=ent["ai_coach_per_day"])
         raise HTTPException(status_code=502, detail="Could not generate a good explanation, try again")
 
     await repo.insert_ai_coach_content({"word_id": word_id, "content": content,
@@ -3012,15 +3040,11 @@ one two three there here their they're you're we're i'm""".split())
 
 
 class TextBody(BaseModel):
-    text: str
-
-
-class ImportBody(BaseModel):
-    headword: str
+    text: str = Field(max_length=50_000)
 
 
 class BuildBody(BaseModel):
-    word_ids: List[str]
+    word_ids: List[str] = Field(max_length=50)
     tz: Optional[str] = Field(default=None, max_length=64)
     tz_offset: Optional[int] = Field(default=None, ge=-840, le=840)
 
@@ -3338,7 +3362,7 @@ async def create_path(body: PathCreateBody, user: dict = Depends(get_current_use
         raise HTTPException(status_code=429, detail="You have created many paths today. Try again tomorrow.")
     ctx = await _path_context(uid)
     try:
-        doc = lp.build_path(body.goal, prof, ctx["published"], ctx["progresses"], ctx["saved"], ctx["articles"],
+        doc = lp.build_path(body.goal, content_profile(user, prof), ctx["published"], ctx["progresses"], ctx["saved"], ctx["articles"],
                             ctx["scenarios"], ctx["read_ids"], ctx["scenarios_done"])
     except ValueError as e:
         raise HTTPException(status_code=409, detail=f"We can't build this path yet: {e}.")
@@ -3498,9 +3522,24 @@ async def check_scenario(scenario_id: str, body: ArticleCheckBody, user: dict = 
     return out
 
 
-async def ai_define(word: str) -> Optional[dict]:
+_AI_DEFINE_CACHE: Dict[str, Any] = {}      # word -> (monotonic time, result); a repeat lookup costs nothing
+_AI_DEFINE_CACHE_MAX = 500
+_AI_DEFINE_CACHE_TTL_S = 24 * 3600
+
+
+async def ai_define(word: str, user: Optional[dict] = None) -> Optional[dict]:
     """AI dictionary fallback, routed through the centralized AI Gateway
-    (vocabulary_enrichment chain: usage-tracked, retired models excluded)."""
+    (vocabulary_enrichment chain: usage-tracked, retired models excluded).
+
+    SEC-08: a paid call. It is cached per word, and each student has a daily allowance
+    (rate_limit policy q_ai_define: free 20, pro 200). When the allowance is used up this raises
+    QuotaExceeded (429) so callers can say so; a cached answer never costs allowance."""
+    import time as _t
+    hit = _AI_DEFINE_CACHE.get(word)
+    if hit and _t.monotonic() - hit[0] < _AI_DEFINE_CACHE_TTL_S:
+        return hit[1]
+    if user is not None:
+        await rate_limit.reserve_quota(repo, user, "q_ai_define")
     try:
         from ai.gateway import gateway as ai_gateway
         from ai.schemas import Task as AITask
@@ -3511,24 +3550,30 @@ async def ai_define(word: str) -> Optional[dict]:
         res = await ai_gateway.run_json(AITask.VOCABULARY_ENRICHMENT, [
             {"role": "system", "content": "You are a concise English dictionary. Return strict JSON only."},
             {"role": "user", "content": prompt},
-        ], max_tokens=400)
+        ], max_tokens=400, user_id=(user or {}).get("user_id"))
         parsed = res.data if isinstance(res.data, dict) else {}
-        if parsed.get("invalid") or not parsed.get("simple_definition"):
-            return None
-        return {"simple_definition": parsed["simple_definition"].strip(),
-                "phonetic": (parsed.get("phonetic") or "").strip(),
-                "example": (parsed.get("example") or "").strip(),
-                "part_of_speech": (parsed.get("part_of_speech") or "").strip()}
+        out = None
+        if not parsed.get("invalid") and parsed.get("simple_definition"):
+            out = {"simple_definition": parsed["simple_definition"].strip(),
+                   "phonetic": (parsed.get("phonetic") or "").strip(),
+                   "example": (parsed.get("example") or "").strip(),
+                   "part_of_speech": (parsed.get("part_of_speech") or "").strip()}
+        if len(_AI_DEFINE_CACHE) >= _AI_DEFINE_CACHE_MAX:
+            _AI_DEFINE_CACHE.clear()
+        _AI_DEFINE_CACHE[word] = (_t.monotonic(), out)
+        return out
     except Exception:
+        if user is not None:                      # the provider failed before any answer: give the unit back
+            await rate_limit.refund_quota(repo, user, "q_ai_define")
         return None
 
 
-async def dictionary_lookup(word: str) -> Optional[dict]:
+async def dictionary_lookup(word: str, user: Optional[dict] = None) -> Optional[dict]:
     try:
         async with httpx.AsyncClient(timeout=4) as http:
             r = await http.get(f"https://api.dictionaryapi.dev/api/v2/entries/en/{word}")
         if r.status_code != 200:
-            return await ai_define(word)
+            return await ai_define(word, user)
         entry = r.json()[0]
         phonetic = entry.get("phonetic") or ""
         definition = example = pos = ""
@@ -3542,15 +3587,19 @@ async def dictionary_lookup(word: str) -> Optional[dict]:
             if definition:
                 break
         if not definition:
-            return await ai_define(word)
+            return await ai_define(word, user)
         return {"phonetic": phonetic, "simple_definition": definition,
                 "example": example, "part_of_speech": pos}
+    except rate_limit.QuotaExceeded:
+        raise
     except Exception:
-        return await ai_define(word)
+        return await ai_define(word, user)
 
 
 @api.get("/lookup")
-async def lookup(word: str = Query(...), user: dict = Depends(get_current_user)):
+async def lookup(word: str = Query(..., min_length=1, max_length=60), user: dict = Depends(get_current_user)):
+    await rate_limit.consume(repo, "lookup_user", user["user_id"], tier=user.get("tier"),
+                             message="Too many look-ups. Please wait a moment.")
     norm = re.sub(r"[^a-z]", "", word.lower())
     if not norm:
         raise HTTPException(status_code=400, detail="Invalid word")
@@ -3561,13 +3610,18 @@ async def lookup(word: str = Query(...), user: dict = Depends(get_current_user))
                 "phonetic": w.get("phonetic"), "simple_definition": w["simple_definition"],
                 "example": w.get("example"), "cefr": w.get("cefr"),
                 "part_of_speech": w.get("part_of_speech"), "saved": bool(saved)}
-    d = await dictionary_lookup(norm)
+    try:
+        d = await dictionary_lookup(norm, user)
+    except rate_limit.QuotaExceeded:
+        # Words in the bank and the free dictionary still work; only the AI fallback is used up.
+        return {"in_bank": False, "headword": norm, "simple_definition": None, "found": False,
+                "ai_limited": True, "message": "Today's AI dictionary allowance is used up. Try again tomorrow, or upgrade to Pro."}
     if not d:
         return {"in_bank": False, "headword": norm, "simple_definition": None, "found": False}
     return {"in_bank": False, "found": True, "headword": norm, **d, "saved": False}
 
 
-async def ensure_word(headword: str) -> Optional[str]:
+async def ensure_word(headword: str, user: Optional[dict] = None) -> Optional[str]:
     """Return a word id for `headword`, creating an imported entry if needed."""
     norm = re.sub(r"[^a-z]", "", headword.lower())
     if not norm:
@@ -3576,7 +3630,7 @@ async def ensure_word(headword: str) -> Optional[str]:
     existing = await repo.get_word_by_canonical_or_headword(ckey, norm)
     if existing:
         return existing["id"]
-    d = await dictionary_lookup(norm)
+    d = await dictionary_lookup(norm, user)
     if not d:
         return None
     raw = {"headword": norm, "cefr": "B1", "topic": "everyday", "frequency": 3,
@@ -3585,9 +3639,15 @@ async def ensure_word(headword: str) -> Optional[str]:
     return outcome.get("id")
 
 
+class ImportBody(BaseModel):
+    headword: str = Field(min_length=1, max_length=60)
+
+
 @api.post("/words/import")
 async def import_word(body: ImportBody, user: dict = Depends(get_current_user)):
-    wid = await ensure_word(body.headword)
+    await rate_limit.consume(repo, "import_user", user["user_id"], tier=user.get("tier"),
+                             message="Too many imports. Please wait a moment.")
+    wid = await ensure_word(body.headword, user)      # QuotaExceeded -> 429 with the structured body
     if not wid:
         raise HTTPException(status_code=404, detail="No definition found for that word")
     return {"id": wid}
@@ -3632,21 +3692,58 @@ async def classify_words(user_id: str, candidates: List[str]) -> dict:
 
 @api.post("/extract")
 async def extract_text(body: TextBody, user: dict = Depends(get_current_user)):
+    await rate_limit.consume(repo, "extract_text_user", user["user_id"], tier=user.get("tier"),
+                             message="Too many imports this hour. Please try again later.")
     if not body.text or not body.text.strip():
         raise HTTPException(status_code=400, detail="Please paste some text")
     return await classify_words(user["user_id"], tokenize_vocab(body.text))
 
 
-@api.post("/extract-pdf", max_body_size=9 * 1024 * 1024)
-async def extract_pdf(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+PDF_MAX_BYTES = 8 * 1024 * 1024
+PDF_MAX_PAGES = 20
+PDF_EXTRACT_TIMEOUT_S = float(os.environ.get("PDF_EXTRACT_TIMEOUT_S", "20"))
+_pdf_slots: Dict[Any, Any] = {}
+
+
+def _pdf_semaphore() -> "_asyncio.Semaphore":
+    """At most 2 PDFs are parsed at once per process (the parser is CPU-bound)."""
+    import asyncio as _a
+    loop = _a.get_running_loop()
+    sem = _pdf_slots.get(id(loop))
+    if sem is None:
+        _pdf_slots.clear()
+        sem = _pdf_slots[id(loop)] = _a.Semaphore(2)
+    return sem
+
+
+def _extract_pdf_text(data: bytes) -> str:
+    """Runs in a worker thread (SEC-06): parsing is CPU-bound and must not stall the event loop."""
     from pypdf import PdfReader
     import io
-    data = await file.read()
-    if len(data) > 8 * 1024 * 1024:
+    reader = PdfReader(io.BytesIO(data))
+    if getattr(reader, "is_encrypted", False):
+        raise ValueError("encrypted")
+    return " ".join((page.extract_text() or "") for page in reader.pages[:PDF_MAX_PAGES])
+
+
+@api.post("/extract-pdf", max_body_size=9 * 1024 * 1024)
+async def extract_pdf(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    import asyncio as _a
+    await rate_limit.consume(repo, "extract_pdf_user", user["user_id"], tier=user.get("tier"),
+                             message="Too many PDF imports this hour. Please try again later.")
+    # Read at most one byte past the limit, so an oversized upload is never held in memory.
+    data = await file.read(PDF_MAX_BYTES + 1)
+    if len(data) > PDF_MAX_BYTES:
         raise HTTPException(status_code=413, detail="PDF too large (max 8MB)")
+    # Content, not the client's file name or declared type, decides: a PDF starts with %PDF-
+    # (within the first KB, as readers accept). Nothing else reaches the parser.
+    if b"%PDF-" not in data[:1024]:
+        raise HTTPException(status_code=415, detail="That file is not a PDF")
     try:
-        reader = PdfReader(io.BytesIO(data))
-        text = " ".join((page.extract_text() or "") for page in reader.pages[:20])
+        async with _pdf_semaphore():
+            text = await _a.wait_for(_a.to_thread(_extract_pdf_text, data), timeout=PDF_EXTRACT_TIMEOUT_S)
+    except _a.TimeoutError:
+        raise HTTPException(status_code=422, detail="That PDF took too long to read. Try a smaller or simpler file.")
     except Exception:
         raise HTTPException(status_code=400, detail="Could not read that PDF")
     if not text.strip():
@@ -3656,9 +3753,16 @@ async def extract_pdf(file: UploadFile = File(...), user: dict = Depends(get_cur
 
 @api.post("/practice/build")
 async def practice_build(body: BuildBody, user: dict = Depends(get_current_user)):
+    await rate_limit.consume(repo, "practice_build_user", user["user_id"], tier=user.get("tier"),
+                             message="Too many practice sets started. Please wait a moment.")
     resolved: List[str] = []
     for token in body.word_ids[:20]:
-        wid = token if await repo.word_exists(token) else await ensure_word(token)
+        if len(token) > 60:
+            continue
+        try:
+            wid = token if await repo.word_exists(token) else await ensure_word(token, user)
+        except rate_limit.QuotaExceeded:
+            break                      # AI allowance used up: practise the words already resolved
         if wid:
             resolved.append(wid)
     if not resolved:
@@ -3703,17 +3807,31 @@ async def root():
 
 @api.get("/search/hybrid")
 async def hybrid_search(
-    q: str = Query(..., min_length=1),
-    cefr: Optional[str] = None,
-    limit: int = Query(20, le=50),
+    q: str = Query(..., min_length=1, max_length=200),
+    cefr: Optional[str] = Query(None, max_length=3),
+    limit: int = Query(20, ge=1, le=50),
     user: dict = Depends(get_current_user),
 ):
-    """Hybrid search: exact text + semantic meaning search."""
+    """Hybrid search: exact text + semantic meaning search.
+
+    SEC-08: every semantic search is a paid embedding call. Requests are rate limited per
+    student, and semantic matching has an hourly allowance (free 150, pro 1,500). When it is
+    used up the search still works as exact text search (`semantic_limited: true`)."""
     from ai.tasks.semantic_search import hybrid_search as do_hybrid_search
+    await rate_limit.consume(repo, "search_user", user["user_id"], tier=user.get("tier"),
+                             message="Searching too fast. Please wait a moment.")
+    q = q.strip()
+    if not q:
+        raise HTTPException(status_code=422, detail="Search text is empty")
+    allow_semantic = True
+    if len(q) >= 3:
+        allow_semantic = await rate_limit.reserve_quota(repo, user, "q_semantic_search", raise_on_exceed=False)
     try:
         result = await do_hybrid_search(
-            repo, q.strip(), limit=limit, cefr=cefr, user_id=user["user_id"],
+            repo, q, limit=limit, cefr=cefr, user_id=user["user_id"], allow_semantic=allow_semantic,
         )
+        if not allow_semantic:
+            result["semantic_limited"] = True
         # Attach saved status
         saved_ids = await repo.get_saved_word_ids(user["user_id"])
         prog = {p["word_id"]: p.get("status", "NEW")
@@ -3735,6 +3853,33 @@ async def hybrid_search(
 # Visual Capture — image → vocabulary extraction (student-facing)
 # ---------------------------------------------------------------------------
 
+VISUAL_INSTRUCTION_MAX = 300
+VISUAL_IMAGE_MAX_CHARS = 10 * 1024 * 1024     # base64 text; about 7.5 MB of image
+_DATA_URL = re.compile(r"^data:image/(png|jpeg|jpg|webp|heic|heif);base64,", re.I)
+
+
+def _looks_like_image(head: bytes) -> bool:
+    """PNG, JPEG, WebP (RIFF....WEBP), HEIC/HEIF (....ftyp) by their first bytes."""
+    return (head.startswith(b"\x89PNG\r\n\x1a\n") or head.startswith(b"\xff\xd8\xff")
+            or (head[:4] == b"RIFF" and head[8:12] == b"WEBP") or head[4:8] == b"ftyp")
+
+
+def check_image_data_url(image: str) -> None:
+    """400/413 unless `image` is a base64 data URL of an image type whose first bytes really
+    look like one (SEC-05/SEC-08: nothing else is forwarded to the paid vision model)."""
+    import base64 as _b64
+    if not _DATA_URL.match(image):
+        raise HTTPException(status_code=400, detail="Image must be a data URL (data:image/png|jpeg|webp;base64,...)")
+    if len(image) > VISUAL_IMAGE_MAX_CHARS:
+        raise HTTPException(status_code=413, detail="Image is too large (max ~7 MB)")
+    try:
+        head = _b64.b64decode(image.split(",", 1)[1][:64] + "=" * 4, validate=False)[:12]
+    except Exception:
+        raise HTTPException(status_code=400, detail="The image data is not valid base64")
+    if not _looks_like_image(head):
+        raise HTTPException(status_code=400, detail="That does not look like an image")
+
+
 @api.post("/visual-capture/extract")
 async def visual_capture_extract(
     payload: dict,
@@ -3751,16 +3896,20 @@ async def visual_capture_extract(
     from ai.tasks.multimodal import extract_from_image, apply_semantic_hints
     from ai.errors import AIError as _AIError
 
+    # SEC-08: validate everything BEFORE any allowance is taken or any provider is called.
     image = str(payload.get("image", "")).strip()
-    if not image.startswith("data:image"):
-        raise HTTPException(status_code=400, detail="Image must be a data URL (data:image/...)")
-
-    # Rough base64 size guard (~10 MB encoded ≈ ~7.5 MB raw)
-    if len(image) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Image is too large (max ~7 MB)")
-
-    max_words = min(int(payload.get("max_words", 15)), 30)
-    instruction = str(payload.get("instruction", ""))
+    check_image_data_url(image)
+    try:
+        max_words = int(payload.get("max_words", 15))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="max_words must be a whole number")
+    max_words = max(1, min(max_words, 30))
+    instruction = str(payload.get("instruction", "") or "")
+    if len(instruction) > VISUAL_INSTRUCTION_MAX:
+        raise HTTPException(status_code=422, detail=f"The instruction is too long ({VISUAL_INSTRUCTION_MAX} characters at most)")
+    await rate_limit.consume(repo, "visual_extract_rate", user["user_id"],
+                             message="Please wait a moment before scanning another page.")
+    await rate_limit.reserve_quota(repo, user, "q_visual_extract")      # 429 QUOTA_EXCEEDED when used up
 
     try:
         out = await extract_from_image(
@@ -3768,6 +3917,7 @@ async def visual_capture_extract(
             user_id=user["user_id"],
         )
     except _AIError as e:
+        await rate_limit.refund_quota(repo, user, "q_visual_extract")      # the page was not analysed
         code = (e.code or "").lower()
         msg = (e.message or "").lower()
         if "auth" in code or "key" in msg:
@@ -3780,6 +3930,7 @@ async def visual_capture_extract(
             detail = "Visual extraction is temporarily unavailable"
         raise HTTPException(status_code=502, detail=detail)
     except Exception:
+        await rate_limit.refund_quota(repo, user, "q_visual_extract")
         raise HTTPException(status_code=502, detail="Visual extraction is temporarily unavailable")
 
     entries = out.get("entries", [])
@@ -3856,6 +4007,33 @@ async def visual_capture_extract(
     }
 
 
+_IMPORT_FIELDS = {"headword": 60, "cefr": 2, "simple_definition": 400, "easy_meaning": 400, "example": 400,
+                  "part_of_speech": 30, "phonetic": 60, "detected_context": 400}
+
+
+def clean_import_candidate(w: Any) -> Optional[dict]:
+    """SEC-08/SEC-05: the client sends back what it was shown, so only known text fields of
+    bounded length are kept. Anything else (status, provenance, ids, nested data) is dropped, and
+    the server decides status and provenance itself. Returns None for an unusable entry."""
+    if not isinstance(w, dict):
+        return None
+    out: dict = {}
+    for key, cap in _IMPORT_FIELDS.items():
+        v = w.get(key)
+        if isinstance(v, str) and v.strip():
+            out[key] = " ".join(v.split())[:cap]
+    hw = re.sub(r"[^a-z' -]", "", (out.get("headword") or "").lower()).strip()
+    if len(hw) < 2:
+        return None
+    out["headword"] = hw
+    ctx = out.pop("detected_context", None)         # keep the sentence it was seen in as the example
+    if ctx and not out.get("example"):
+        out["example"] = ctx
+    out["is_proper_noun"] = False
+    out["exam_relevance"] = []
+    return out
+
+
 @api.post("/visual-capture/import")
 async def visual_capture_import(
     payload: dict,
@@ -3872,12 +4050,12 @@ async def visual_capture_import(
         raise HTTPException(status_code=400, detail="No words to import")
     if len(words) > 50:
         raise HTTPException(status_code=400, detail="Too many words in one import (max 50)")
-
-    # Preserve detected_context → example if example is absent
-    for w in words:
-        ctx = w.pop("detected_context", None)
-        if ctx and not w.get("example"):
-            w["example"] = ctx
+    await rate_limit.consume(repo, "visual_import_user", user["user_id"], tier=user.get("tier"),
+                             message="Too many imports this hour. Please try again later.")
+    words = [clean_import_candidate(w) for w in words]
+    words = [w for w in words if w]
+    if not words:
+        raise HTTPException(status_code=422, detail="None of the words could be imported")
 
     results = await bulk_ingest(repo, words, provenance="AI_GENERATED")
     await repo.log_event(user["user_id"], "visual_capture_imported", {
@@ -3946,8 +4124,7 @@ class SentenceBody(BaseModel):
     sentence: str = Field(min_length=3, max_length=400)
 
 
-SENTENCE_LIMIT = {"free": 20, "pro": 200}   # AI feedback requests per user per rolling hour
-_sentence_hits: dict = {}
+# AI feedback requests per user per hour: rate_limit policy "sentence_user" (free 20, pro 200)
 
 
 def word_forms(headword: str) -> List[str]:
@@ -3989,13 +4166,11 @@ async def sentence_feedback(word_id: str, body: SentenceBody, user: dict = Depen
               "feedback": sf.structured_feedback(sentence, w, verified, None)}
     if not sf.should_ask_ai(verified):
         return result
-    now = _t.monotonic()
-    hits = [t for t in _sentence_hits.get(user["user_id"], []) if now - t < 3600]
-    if len(hits) >= SENTENCE_LIMIT.get(user.get("tier", "free"), SENTENCE_LIMIT["free"]):
-        _sentence_hits[user["user_id"]] = hits
+    try:
+        await rate_limit.consume(repo, "sentence_user", user["user_id"], tier=user.get("tier"))
+    except HTTPException:
         result["ai_unavailable_reason"] = "Hourly feedback limit reached"
         return result
-    _sentence_hits[user["user_id"]] = hits + [now]
     messages = [
         {"role": "system", "content": "You are a careful, encouraging English teacher. Return ONLY JSON."},
         {"role": "user", "content": (
@@ -4036,28 +4211,15 @@ class TranslateRequest(BaseModel):
     source_language: str = "auto"
 
 
-TRANSLATE_LIMIT = {"free": 40, "pro": 400}   # requests per user per rolling hour
-_translate_hits: dict = {}
-
-
-def _translate_allowed(user_id: str, tier: str) -> bool:
-    import time as _t
-    now = _t.monotonic()
-    window = [t for t in _translate_hits.get(user_id, []) if now - t < 3600]
-    if len(window) >= TRANSLATE_LIMIT.get(tier or "free", TRANSLATE_LIMIT["free"]):
-        _translate_hits[user_id] = window
-        return False
-    window.append(now)
-    _translate_hits[user_id] = window
-    return True
+# Translation requests per user per hour: rate_limit policy "translate_user" (free 40, pro 400)
 
 
 @api.post("/translate")
 async def translate_text(body: TranslateRequest, user: dict = Depends(get_current_user)):
     from ai.tasks import translation as t_translation
     from ai.errors import AIError as _AIError, BadRequest as _BadRequest
-    if not _translate_allowed(user["user_id"], user.get("tier", "free")):
-        raise HTTPException(status_code=429, detail="Translation limit reached for this hour")
+    await rate_limit.consume(repo, "translate_user", user["user_id"], tier=user.get("tier"),
+                             message="Translation limit reached for this hour")
     try:
         out = await t_translation.translate(
             body.text, source_language=body.source_language,

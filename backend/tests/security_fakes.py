@@ -152,3 +152,110 @@ class CapturingSender(email_delivery.EmailSender):
 
 def utcnow():
     return datetime.now(timezone.utc)
+
+
+class ContentRepo(MemRepo):
+    """MemRepo plus a small word bank, exams and the reads the content endpoints make."""
+
+    def __init__(self):
+        super().__init__()
+        self.words = {}
+        for i in range(1, 13):
+            self.words[f"w{i}"] = {
+                "id": f"w{i}", "headword": f"word{chr(96 + i)}", "simple_definition": f"meaning {i}",
+                "cefr": "B2", "topic": "everyday", "status": "PUBLISHED", "frequency": 3, "academic_importance": 2,
+                "exam_relevance": ["gre"] if i <= 6 else (["toefl"] if i <= 9 else []), "synonyms": [], "antonyms": []}
+        self.exams = [{"slug": "gre", "name": "GRE"}, {"slug": "toefl", "name": "TOEFL"}, {"slug": "gmat", "name": "GMAT"}]
+        self.coach = {}
+        self.coach_usage = []
+        self.saved = set()
+        self.progress = []
+
+    # words
+    async def get_word(self, wid):
+        return copy.deepcopy(self.words.get(wid))
+
+    async def word_exists(self, wid):
+        return wid in self.words
+
+    async def get_word_by_headword(self, hw):
+        return next((copy.deepcopy(w) for w in self.words.values() if w["headword"] == hw), None)
+
+    async def get_word_by_canonical_or_headword(self, ckey, hw):
+        return await self.get_word_by_headword(hw)
+
+    async def find_published_words(self):
+        return [copy.deepcopy(w) for w in self.words.values() if w["status"] == "PUBLISHED"]
+
+    async def find_published_words_by_exam(self, slug):
+        return [w for w in await self.find_published_words() if slug in w["exam_relevance"]]
+
+    async def find_published_words_by_exam_ids(self, slug):
+        return [w["id"] for w in await self.find_published_words_by_exam(slug)]
+
+    async def count_words_by_exam(self, slug):
+        return len(await self.find_published_words_by_exam(slug))
+
+    async def list_words(self, search, topic, cefr, exam, offset, limit):
+        rows = await self.find_published_words()
+        if exam:
+            rows = [w for w in rows if exam in w["exam_relevance"]]
+        if search:
+            rows = [w for w in rows if search.lower() in w["headword"]]
+        rows.sort(key=lambda w: w["headword"])
+        return len(rows), rows[offset:offset + limit]
+
+    async def find_words_for_mission(self, seen_ids, exam_slug):
+        c = [w for w in await self.find_published_words() if w["id"] not in seen_ids]
+        if exam_slug:
+            e = [w for w in c if exam_slug in w["exam_relevance"]]
+            if e:
+                return e
+        return c
+
+    async def find_words_by_headwords(self, hws):
+        return [copy.deepcopy(w) for w in self.words.values() if w["headword"] in hws]
+
+    async def find_progress_by_words(self, uid, ids):
+        return []
+
+    async def load_all_words_minimal(self):
+        return [{"id": w["id"], "headword": w["headword"]} for w in self.words.values()]
+
+    # exams / topics / progress
+    async def get_exam_by_slug(self, slug):
+        return next((dict(e) for e in self.exams if e["slug"] == slug), None)
+
+    async def get_exams(self):
+        return [dict(e) for e in self.exams]
+
+    async def get_topics(self):
+        return [{"slug": "everyday", "name": "Everyday"}]
+
+    async def get_all_progress(self, uid):
+        return list(self.progress)
+
+    async def find_saved_word(self, uid, wid):
+        return {"user_id": uid, "word_id": wid} if wid in self.saved else None
+
+    async def get_saved_word_ids(self, uid):
+        return set(self.saved)
+
+    async def get_saved_words_sorted(self, uid):
+        return list(self.saved)
+
+    async def get_events_since(self, uid, ev, since):
+        return []
+
+    # AI coach
+    async def get_ai_coach_content(self, wid):
+        return self.coach.get(wid)
+
+    async def insert_ai_coach_content(self, doc):
+        self.coach[doc["word_id"]] = doc
+
+    async def insert_ai_coach_usage(self, doc):
+        self.coach_usage.append(doc)
+
+    async def count_ai_coach_today(self, uid):
+        return len(self.coach_usage)
