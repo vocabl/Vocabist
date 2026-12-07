@@ -20,6 +20,8 @@ type Article = {
   questions?: ArticleQuestion[]; key_expressions?: string[];
   vocabulary?: { headword: string; note?: string; word_id?: string | null }[];
 };
+type ArticleWord = { id: string; headword: string; status: 'new' | 'learning' | 'known'; saved: boolean; note?: string | null };
+type ArticleWords = { new: ArticleWord[]; learning: ArticleWord[]; known: ArticleWord[]; practice_href: string | null };
 type Lookup = { in_bank: boolean; found?: boolean; id?: string; headword: string; phonetic?: string; simple_definition?: string | null; example?: string; cefr?: string; saved?: boolean };
 
 export default function Reader() {
@@ -41,6 +43,11 @@ export default function Reader() {
   const [picked, setPicked] = useState<Record<number, number>>({});
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<CheckResult | null>(null);
+  // After the check: the text's dictionary words, split by what this learner already knows.
+  const wordsQ = useQuery({
+    queryKey: ['article-words', id], enabled: !!result,
+    queryFn: () => api<ArticleWords>(`/articles/${id}/words`),
+  });
 
   const questions = a?.questions ?? [];
   const ready = answersReady(questions, picked);
@@ -188,6 +195,33 @@ export default function Reader() {
               </AppText>
             </View>
           ) : null}
+
+          {result && wordsQ.data && (wordsQ.data.new.length || wordsQ.data.learning.length) ? (
+            <View style={styles.block} testID="reader-followup">
+              <AppText variant="overline" color={colors.onSurfaceTertiary}>Your words from this text</AppText>
+              {[{ key: 'new', label: 'New to you', list: wordsQ.data.new },
+                { key: 'learning', label: 'You are learning', list: wordsQ.data.learning }].map((g) => g.list.length ? (
+                <View key={g.key} style={{ gap: 4 }}>
+                  <AppText variant="caption" color={colors.muted}>{g.label}</AppText>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {g.list.map((w) => (
+                      <Pressable key={w.id} onPress={() => router.push(`/word/${w.id}` as Href)} style={styles.wordChip}
+                        accessibilityRole="link" testID={`reader-word-${w.id}`}>
+                        <AppText variant="label">{w.headword}</AppText>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+              ) : null)}
+              {wordsQ.data.known.length ? (
+                <AppText variant="caption" color={colors.muted}>{`You already know ${wordsQ.data.known.length} ${wordsQ.data.known.length === 1 ? 'word' : 'words'} in this text.`}</AppText>
+              ) : null}
+              {wordsQ.data.practice_href ? (
+                <Button label="Practise these words" icon="play" variant="secondary" size="md"
+                  onPress={() => router.push(wordsQ.data!.practice_href as Href)} testID="reader-practise" />
+              ) : null}
+            </View>
+          ) : null}
         </ScrollView>
       )}
 
@@ -235,6 +269,7 @@ const useStyles = makeStyles((t) => ({
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
   sheetActions: { flexDirection: 'row', gap: t.spacing.md, marginTop: t.spacing.xl },
   block: { marginTop: t.spacing.xl, paddingTop: t.spacing.lg, borderTopWidth: 1, borderTopColor: t.colors.divider, gap: 6 },
+  wordChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: t.radius.sm, borderWidth: 1, borderColor: t.colors.border, minHeight: 40 },
   vocabRow: { flexDirection: 'row', gap: t.spacing.sm, alignItems: 'baseline', minHeight: 32 },
   option: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, minHeight: 44, paddingHorizontal: t.spacing.md,
     borderRadius: t.radius.sm, borderWidth: 1, borderColor: t.colors.border },

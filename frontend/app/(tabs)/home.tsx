@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { homeRecommendation, pathProgressLabel, RECOMMENDATION_ICON, recommendationTone, type HomeNext } from '@/src/utils/paths';
 import { View, ScrollView, Pressable } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -94,6 +95,8 @@ export default function Home() {
     staleTime: 10 * 60_000,
   });
   const examsQ = useQuery({ queryKey: ['exams'], queryFn: () => api<{ exams: Exam[] }>('/exams'), staleTime: 10 * 60_000 });
+  // Learning intelligence: one recommendation from real evidence, the active path, one article.
+  const nextQ = useQuery({ queryKey: ['home-next'], queryFn: () => api<HomeNext>('/home/next') });
 
   // Unfinished session: the one stored on the server (any device) wins; the copy saved
   // on this device is only used when the server cannot be reached. Re-read on focus.
@@ -115,13 +118,14 @@ export default function Home() {
       summaryQ.refetch();
       missionQ.refetch();
       planQ.refetch();
+      nextQ.refetch();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user?.user_id]),
   );
 
   const refreshing = summaryQ.isRefetching || missionQ.isRefetching || planQ.isRefetching;
   const onRefresh = () => {
-    summaryQ.refetch(); missionQ.refetch(); planQ.refetch(); topicsQ.refetch(); examsQ.refetch(); activeQ.refetch();
+    summaryQ.refetch(); missionQ.refetch(); planQ.refetch(); topicsQ.refetch(); examsQ.refetch(); activeQ.refetch(); nextQ.refetch();
     loadResume(user?.user_id).then(setResume);
   };
 
@@ -173,6 +177,7 @@ export default function Home() {
   }
 
   const isNew = !!s?.is_new_student;
+  const rec = homeRecommendation(nextQ.data);
   const missionLeft = m ? m.review_count + m.new_count : 0;
   const done = s?.goal.done ?? 0;
 
@@ -344,6 +349,49 @@ export default function Home() {
               subtitle="Words you learn come back here when it's time to review them."
             />
           )}
+        </View>
+      ) : null}
+
+      {/* D2. Today's recommendation and learning path (secondary rows: the plan card stays the one primary action) */}
+      {rec ? (
+        <View style={styles.section} testID="home-recommendation">
+          <SectionHeader title="Recommended for you" />
+          <ListRow
+            testID={`home-rec-${rec.kind}`}
+            icon={RECOMMENDATION_ICON[rec.kind] as React.ComponentProps<typeof ListRow>['icon']}
+            tone={recommendationTone(rec.kind)}
+            title={rec.title}
+            subtitle={rec.reason}
+            onPress={rec.href ? () => go(rec.href!) : undefined}
+          />
+        </View>
+      ) : null}
+
+      {nextQ.data?.path ? (
+        <View style={styles.section} testID="home-path">
+          <SectionHeader title="Your learning path" action={{ label: 'Open', onPress: () => go(`/paths/${nextQ.data!.path!.id}`), testID: 'home-path-open' }} />
+          <ListRow
+            testID="home-path-next"
+            icon="map-marker-path"
+            eyebrow={nextQ.data.path.title}
+            title={nextQ.data.path.next_activity ? `Next: ${nextQ.data.path.next_activity.title}` : 'All stages done'}
+            subtitle={pathProgressLabel(nextQ.data.path)}
+            onPress={() => go(nextQ.data!.path!.next_activity?.href ?? `/paths/${nextQ.data!.path!.id}`)}
+          />
+        </View>
+      ) : s && !isNew && nextQ.data ? (
+        <View style={styles.section}>
+          <ListRow testID="home-path-start" icon="map-marker-path" tone="neutral" title="Follow a learning path"
+            subtitle="A step-by-step plan for your goal, from the words you already know" onPress={() => go('/paths')} />
+        </View>
+      ) : null}
+
+      {nextQ.data?.reading ? (
+        <View style={styles.section} testID="home-reading">
+          <ListRow testID="home-read-next" icon="newspaper-variant-outline" tone="neutral"
+            eyebrow="Read next" title={nextQ.data.reading.title}
+            subtitle={`${nextQ.data.reading.level} · ${nextQ.data.reading.minutes} min · ${nextQ.data.reading.reasons[0] ?? ''}`}
+            onPress={() => go(`/read/${nextQ.data!.reading!.id}`)} />
         </View>
       ) : null}
 

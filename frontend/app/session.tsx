@@ -587,6 +587,7 @@ function QuestionPrompt({ q }: { q: Question }) {
         </View>
       ) : null}
       {q.mode === 'spelling' ? <AppText variant="caption" color={colors.muted}>Capital letters and spaces don't matter.</AppText> : null}
+      {q.why ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }} testID="question-why">{q.why}</AppText> : null}
     </View>
   );
 }

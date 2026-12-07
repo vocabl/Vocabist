@@ -1381,6 +1381,37 @@ _RECENT_ATTEMPTS: dict = {}     # (user_id, attempt_id) -> response; first line 
 _RECENT_ATTEMPTS_MAX = 5000
 
 
+@api.get("/home/next")
+async def home_next(user: dict = Depends(get_current_user)):
+    """The learning-intelligence part of Home: one evidence-based recommendation, the active
+    path (if any) and one article to read next. Each part fails independently (null)."""
+    log = logging.getLogger("vocabist")
+    prof = await get_or_create_profile(user["user_id"])
+    out: Dict[str, Any] = {"recommendation": None, "path": None, "reading": None}
+    try:
+        recs = await practice_recommendations(minutes=prof.get("daily_minutes") or 10, audio=True, user=user)
+        # the active path has its own card on Home, so the recommendation is something else
+        out["recommendation"] = next((r for r in recs["recommendations"] if r["kind"] != "path"), None)
+    except Exception as e:
+        log.warning("home next: recommendations unavailable: %s", type(e).__name__)
+    if getattr(repo, "LEARNING_PATHS_SQL", False):
+        try:
+            active = next((r for r in await repo.list_learning_paths(user["user_id"]) if r.get("status") == "active"),
+                          None)
+            if active:
+                v = _path_view(active, await _path_context(user["user_id"]), prof.get("daily_minutes") or 10)
+                out["path"] = {k: v[k] for k in ("id", "title", "goal_name", "progress", "stages_done",
+                                                  "stages_total", "next_activity", "review_due")}
+        except Exception as e:
+            log.warning("home next: path unavailable: %s", type(e).__name__)
+    try:
+        arts = (await recommended_articles(user=user))["articles"]
+        out["reading"] = arts[0] if arts else None
+    except Exception as e:
+        log.warning("home next: reading unavailable: %s", type(e).__name__)
+    return out
+
+
 @api.get("/practice/recommendations")
 async def practice_recommendations(minutes: Optional[int] = Query(None, ge=1, le=120), audio: bool = True,
                                    user: dict = Depends(get_current_user)):

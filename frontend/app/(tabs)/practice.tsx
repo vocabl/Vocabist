@@ -19,6 +19,7 @@ import { loadResume, resumeHref, type ResumeState } from '@/src/utils/resume';
 import { continueHref, continueSubtitle, pickContinue, type ActiveSessionResponse } from '@/src/utils/serverSession';
 import { sourceMeta } from '@/src/utils/practiceSession';
 import { reviewMeta, type ReviewCounts } from '@/src/utils/learning';
+import { RECOMMENDATION_ICON, recommendationTone, type Recommendation } from '@/src/utils/paths';
 
 type Topic = { slug: string; name: string; icon: string; word_count: number };
 type Overview = {
@@ -42,6 +43,8 @@ export default function Practice() {
   const overviewQ = useQuery({ queryKey: ['practice-overview'], queryFn: () => api<Overview>(`/practice/overview?${clockQuery()}`) });
   const summaryQ = useQuery({ queryKey: ['home-summary', tz], queryFn: () => api<Summary>(`/home/summary?${clockQuery()}`) });
   const topicsQ = useQuery({ queryKey: ['topics'], queryFn: () => api<{ topics: Topic[] }>('/topics'), staleTime: 10 * 60_000 });
+  const recsQ = useQuery({ queryKey: ['practice-recommendations'],
+    queryFn: () => api<{ recommendations: Recommendation[] }>('/practice/recommendations') });
 
   // The session stored on the server wins; this device's copy only when it cannot be reached.
   const activeQ = useQuery({
@@ -117,6 +120,20 @@ export default function Practice() {
         </View>
       ) : null}
 
+      {/* C. Recommended from this learner's own evidence */}
+      {recsQ.data?.recommendations.length ? (
+        <View style={styles.section} testID="practice-recommendations">
+          <SectionHeader title="Recommended for you" subtitle="Based on your answers and reviews" />
+          <View style={styles.list}>
+            {recsQ.data.recommendations.slice(0, 3).map((r) => (
+              <ListRow key={r.kind + r.word_ids.join(',')} testID={`rec-${r.kind}`}
+                icon={RECOMMENDATION_ICON[r.kind] as React.ComponentProps<typeof Icon>['name']} tone={recommendationTone(r.kind)}
+                title={r.title} subtitle={r.reason} onPress={r.href ? () => go(r.href!) : undefined} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
       {/* D + E. Learning modes (reviews first when due) */}
       <View style={styles.section}>
         <SectionHeader title="Ways to practise" />
@@ -149,6 +166,20 @@ export default function Practice() {
             disabled={!!ov && ov.weak_count === 0}
             onPress={() => go('/session?source=weak')}
           />
+          <ModeCard
+            testID="mode-paths"
+            icon="map-marker-path"
+            title="Learning paths"
+            text="A step-by-step plan for one goal, built from the words you already know."
+            onPress={() => go('/paths')}
+          />
+          <ModeCard
+            testID="mode-scenarios"
+            icon="forum-outline"
+            title="Real-world English"
+            text="Short situations at work, while travelling or with friends: choose what to say and why."
+            onPress={() => go('/scenarios')}
+          />
         </View>
       </View>
 
@@ -165,7 +196,7 @@ export default function Practice() {
           <ListRow testID="focus-slipping" icon="trending-down" tone="neutral" title="Words slipping away"
             subtitle="Words you are starting to forget" onPress={() => go('/review')} />
           <ListRow testID="focus-related" icon="graph-outline" tone="neutral" title="Related words"
-            subtitle="Open any word and choose “Practise with related words”" onPress={() => router.push('/(tabs)/discover' as Href)} />
+            subtitle="Open any word and choose “Explore connected words”" onPress={() => router.push('/(tabs)/discover' as Href)} />
         </View>
 
         <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>By level</AppText>

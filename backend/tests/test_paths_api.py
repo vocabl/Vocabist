@@ -292,3 +292,16 @@ def test_without_migration_022_the_features_report_unavailable(env, monkeypatch)
     assert c.get("/api/paths").json()["available"] is False
     assert c.post("/api/paths", json={"goal": "everyday", "request_id": "req_000001"}).status_code == 503
     assert c.get("/api/scenarios").json() == {"available": False, "scenarios": [], "categories": []}
+
+
+def test_home_next_combines_path_recommendation_and_reading(env):
+    c, repo, who, _ = env
+    empty = c.get("/api/home/next").json()
+    assert empty["path"] is None and empty["recommendation"] is None          # new learner: nothing invented
+    assert empty["reading"] and empty["reading"]["reasons"]
+    pid = _create(c)["path"]["id"]
+    repo.progress["harbour"] = {"word_id": "harbour", "status": "LEARNING", "times_seen": 3,
+                                "recent_results": [1, 0, 0], "times_correct": 1}
+    out = c.get("/api/home/next").json()
+    assert out["path"]["id"] == pid and out["path"]["next_activity"]["href"]
+    assert out["recommendation"]["kind"] != "path" and out["recommendation"]["reason"]

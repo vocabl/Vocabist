@@ -18,6 +18,8 @@ export type Question = {
   answer?: string;
   explanation?: string | null;
   example?: string | null;
+  /** Why this kind of question was chosen (from the adaptive engine; never contains the answer). */
+  why?: string | null;
   input?: 'text' | 'sentence';
   hint?: string | null;
   audio?: boolean;
@@ -131,6 +133,10 @@ const SOURCES: Record<string, SourceMeta> = {
   exam: { title: 'Exam practice', objective: 'Practise words from your exam list.', emptyTitle: 'No words here yet', emptyText: 'Try another exam.' },
   word: { title: 'Practise this word', objective: 'A short check on one word.', emptyTitle: 'Nothing to practise', emptyText: 'This word could not be loaded.' },
   list: { title: 'Practice set', objective: 'Practise a small set of related words.', emptyTitle: 'Nothing to practise', emptyText: 'These words could not be loaded.' },
+  path: {
+    title: 'Learning path', objective: 'The current stage of your path: unfinished words first.',
+    emptyTitle: 'This stage is done', emptyText: 'Open your path to see the next stage.',
+  },
 };
 
 const PLAN_STEPS: Record<string, SourceMeta> = {

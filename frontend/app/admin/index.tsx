@@ -23,6 +23,7 @@ function StatBox({ value, label, color }: { value: number | string; label: strin
 const NAV = [
   // Vocabulary
   { href: '/admin/review', icon: 'clipboard-check-outline', title: 'Review Queue', sub: 'Approve AI-generated words', section: 'Vocabulary' },
+  { href: '/admin/scenarios', icon: 'forum-outline', title: 'Scenarios', sub: 'Review real-world English situations', section: 'Vocabulary' },
   { href: '/admin/jobs', icon: 'cog-sync-outline', title: 'Vocabulary Generator', sub: 'Bulk AI generation & jobs', section: 'Vocabulary' },
   { href: '/admin/embeddings', icon: 'vector-combine', title: 'Embeddings', sub: 'Semantic search vectors', section: 'Vocabulary' },
   // AI

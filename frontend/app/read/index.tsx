@@ -12,7 +12,8 @@ import { Skeleton } from '@/src/components/Skeleton';
 import { api } from '@/src/api/client';
 
 type Article = { id: string; title: string; level: string; topic: string; minutes: number; excerpt: string; read?: boolean };
-const LEVELS = ['All', 'A2', 'B1', 'B2', 'C1'];
+const LEVELS = ['All', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+type Recommended = { id: string; title: string; level: string; minutes: number; reasons: string[] };
 
 export default function ReadList() {
   const styles = useStyles();
@@ -25,6 +26,8 @@ export default function ReadList() {
     queryKey: ['articles', level],
     queryFn: () => api<{ articles: Article[] }>(`/articles${level !== 'All' ? `?level=${level}` : ''}`),
   });
+  const recQ = useQuery({ queryKey: ['articles-recommended'], queryFn: () => api<{ articles: Recommended[] }>('/articles/recommended') });
+  const recommended = level === 'All' ? recQ.data?.articles ?? [] : [];
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
@@ -46,6 +49,22 @@ export default function ReadList() {
       </ScrollView>
 
       <ScrollView contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
+        {recommended.length ? (
+          <View style={{ gap: 10, marginBottom: 8 }} testID="read-recommended">
+            <AppText weight="semibold" size={16}>Picked for you</AppText>
+            {recommended.map((a) => (
+              <Card key={a.id} style={styles.card} onPress={() => router.push(`/read/${a.id}`)} testID={`recommended-${a.id}`}>
+                <View style={styles.cardTop}>
+                  <CefrBadge level={a.level} small />
+                  <AppText size={12} color={colors.muted}>{a.minutes} min</AppText>
+                </View>
+                <AppText weight="medium" size={17} style={{ marginTop: 8 }}>{a.title}</AppText>
+                <AppText size={13} color={colors.onSurfaceTertiary} style={{ marginTop: 4 }}>{a.reasons.join(' · ')}</AppText>
+              </Card>
+            ))}
+            <AppText weight="semibold" size={16} style={{ marginTop: 8 }}>All articles</AppText>
+          </View>
+        ) : null}
         {q.isLoading ? (
           <View style={{ gap: 12 }}>{[0, 1, 2].map((i) => <Skeleton key={i} height={110} rounded={20} />)}</View>
         ) : (

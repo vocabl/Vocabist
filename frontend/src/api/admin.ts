@@ -55,6 +55,12 @@ export type Job = {
   created_at: string; started_at?: string | null; completed_at?: string | null; log?: string[];
 };
 
+export type AdminScenario = {
+  id: string; title: string; category: string; category_label: string; level: string; objective: string; questions: number;
+  status: string; provenance: string; reviewed_by?: string | null; reviewed_at?: string | null;
+  quality: { blocking: string[]; warnings: string[] };
+};
+
 export type ReviewWord = {
   id: string; headword: string; cefr?: string; part_of_speech?: string;
   simple_definition?: string; example?: string; synonyms?: string[]; antonyms?: string[];
@@ -89,6 +95,13 @@ export const adminApi = {
   /** `reviewed: true` records that a person checked AI-generated content; the gate still applies. */
   publishReviewed: (id: string, reviewed: boolean) =>
     api(`/admin/vocabulary/${id}/publish`, { method: 'POST', body: { reviewed } }),
+  // Scenarios (migration 022): same review lifecycle as articles
+  scenarios: () => api<{ scenarios: AdminScenario[]; total: number }>('/admin/scenarios'),
+  scenario: (id: string) => api<{ scenario: any; readiness: { ready: boolean; blocking: { code: string; message: string }[];
+    warnings: { code: string; message: string }[] } }>(`/admin/scenarios/${id}`),
+  importScenarios: () => api<{ added: string[]; skipped: string[] }>('/admin/scenarios/import-curated', { method: 'POST' }),
+  publishScenario: (id: string, reviewed: boolean) => api(`/admin/scenarios/${id}/publish`, { method: 'POST', body: { reviewed } }),
+  archiveScenario: (id: string) => api(`/admin/scenarios/${id}/archive`, { method: 'POST', body: {} }),
   getWord: (id: string) => api<{ word: ReviewWord; validation: any }>(`/admin/vocabulary/${id}`),
   regenerate: (id: string, field: string, model?: string) =>
     api<{ field: string; value: any; model: string; word: ReviewWord }>(`/admin/vocabulary/${id}/regenerate`, { method: 'POST', body: { field, model } }),

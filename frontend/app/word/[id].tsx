@@ -426,6 +426,11 @@ function WordLesson({ id }: { id: string }) {
             <RelatedWordList label="Also connected" kind="related word" items={lesson.related} onOpen={openRelated} testID="related-words" />
           </LessonSection>
         ) : null}
+        <Pressable onPress={() => go(`/connections/${encodeURIComponent(w.id)}`)} accessibilityRole="button"
+          accessibilityLabel={`Explore words connected to ${w.headword}`} style={styles.textAction} testID="explore-connections">
+          <Icon name="graph-outline" size={18} color={colors.brand} />
+          <AppText variant="label" color={colors.brand}>Explore connected words and what you know</AppText>
+        </Pressable>
 
         {/* F. Word family */}
         {hasFamily ? (
