@@ -17,9 +17,10 @@ databases (`pgvector/pgvector:pg16`) in GitHub Actions.
 | 016 | `016_entitlement_security.sql` | entitlement tables (RLS) and 4 functions | 003 | - |
 | 017 | `017_fsrs_review_state.sql` | FSRS columns + backfill, due index, `record_answer` (same signature), `review_queue`, `review_counts`, `fsrs_retrievability` | 012, 013, 015 | yes |
 | 018 | `018_vocabulary_content_enrichment.sql` | `words.collocations`, `content_audit_log` (RLS), `set_word_status` | 002 | - |
-| 019 | `019_rls_baseline.sql` | RLS on every application table; anon/authenticated grants revoked | none (skips missing tables) | - |
+| 019 | `019_rls_baseline.sql` | RLS on every application table; anon/authenticated grants revoked; fixed `search_path` for `set_updated_at` and `learning_session_state` | none (skips missing tables) | - |
+| 020 | `020_hash_session_tokens.sql` | hashes remaining raw session tokens | **the API release with `session_tokens.py` must be live first** (`docs/SESSION_TOKEN_SECURITY.md`) | - |
 
-Apply strictly in this order. 013, 015 and 017 now refuse to run (and change
+Apply strictly in this order; 010-019 before the API deploy, 020 after it. 013, 015 and 017 now refuse to run (and change
 nothing) when an earlier migration is missing: PL/pgSQL bodies are not checked when a
 function is created, so before this guard 017 could be applied without 012/013 and fail
 only at the first answer.

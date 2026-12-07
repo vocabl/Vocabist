@@ -2,13 +2,22 @@
 
 **No physical device was used.** Evidence comes from CI builds and an Android emulator.
 
-## Builds
+## Release candidate (security hardening release)
 
-| Build | Workflow | Result |
-|---|---|---|
-| Preview APK, arm64-v8a, release build signed with the debug key (installable; not a Play Store signature) | `android-apk.yml`, run `47696803173` on `906a7dc` (artifact `vocabist-preview-arm64`, 30 days) | success: all `verify-apk.sh` checks passed; 30.8 MB artifact; APK SHA-256 `ee87815a8b50b176140b768ab7d814e1083f0c9928d0a0f2625dc5ba73c7d77a`; build id `906a7dc` in the bundle |
-| Previous preview APK with the same app code (the last app change was `1508fa0`) | run `47691987111` | success |
-| x86_64 release build for the emulator | `android-emulator-smoke.yml`, run `47695330531` on `7fa8a60` | success |
+The release candidate is the `vocabist-preview-arm64` artifact of the **Android preview
+APK (arm64)** run on the final `main` commit of this release; that run, its commit SHA,
+build time and SHA-256 are listed in the final release report, because recording them in
+this file would create a newer commit. Earlier builds of the same app code:
+
+| Build | Run | Commit | Result |
+|---|---|---|---|
+| Preview APK, arm64-v8a, release build signed with the debug key (installable; not a Play Store signature) | `47748043364` | `fcf73c3` (last app change: new lockfile) | success, all `verify-apk.sh` checks |
+| x86_64 release build + emulator smoke test (Android 14) | `47748043275` | `fcf73c3` | success |
+| Earlier phase | `47696803173` | `906a7dc` | success (superseded) |
+
+App changes in this release: dependency lockfile only (patched decode-uri-component and
+minimatch, eslint 9.39.5). No screen or API-contract change. The new 429 sign-in message
+is shown by the existing error toast.
 
 `verify-apk.sh` checks every preview APK: package `com.vocabist.app`, version, the
 arm64-only ABI, the signature, `https://vocabist-api-staging.onrender.com` (the live
@@ -17,7 +26,7 @@ activity. It also checks the bundled assets contain no tunnel or LAN hosts, NVID
 or service-role strings. Release builds ignore `EXPO_PUBLIC_BACKEND_URL` and any server
 address saved on the device (`src/startup/startup.ts`, covered by `npm run test:startup`).
 
-## Emulator smoke test (Android 14, API 34, x86_64, run `47695330531`)
+## Emulator smoke test (Android 14, API 34, x86_64; runs `47695330531`, `47748043275` and the final-commit run)
 
 | Step | Result |
 |---|---|
@@ -67,3 +76,7 @@ installs from this source; uninstall an older build with a different signature f
 6. Listening practice (sound on), a reading article, saved words, and a sentence in "Use it".
 7. Restart the phone, open the app: still signed in.
 8. Optional: sign in on a second device and confirm the same unfinished session is offered.
+9. Sign out, then enter a wrong password 11 times: the 11th attempt shows "Too many
+   sign-in attempts. Try again in N minutes." (the correct password also waits).
+10. Settings -> change password: this phone stays signed in; a second device signed in to
+    the same account is signed out on its next request.

@@ -91,22 +91,8 @@ run on `main` and follow the manual checklist in `docs/ANDROID_RELEASE_VALIDATIO
 
 ## 10. Known limitations
 
-- **Framework vulnerabilities:** Starlette 0.37.2 (pinned by FastAPI 0.110.1) has
-  published advisories, including form-parsing DoS and Host-header URL reconstruction
-  (pip-audit). Mitigated in this release: form bodies are accepted only on
-  `/api/extract-pdf` and declared sizes are capped before parsing. A chunked upload
-  without Content-Length to that one route is still unbounded. **Planned fix:** upgrade
-  to FastAPI >= 0.137 / Starlette >= 1.3.1 in its own change (Starlette 1.0 removed
-  `@app.on_event`, which the app uses).
-- pymongo 4.6.3 (legacy MongoDB driver only) has advisories that need client-side field
-  encryption, untrusted connection strings or untrusted BSON. None of these is used on
-  Render; remove the dependency when MongoDB is retired.
-- App dependencies: `decode-uri-component` (via expo-router, high: DoS on malformed URLs)
-  and `minimatch` (via @expo/fingerprint, build tooling). The only fix is an Expo SDK
-  major upgrade.
-- Session tokens are stored unhashed in `user_sessions` (protected by RLS from 019 and by
-  the service-role key). Hashing them without logging everyone out needs a dual-read
-  transition, which is a planned follow-up.
+- Framework vulnerabilities (Starlette 0.37.2) are fixed: FastAPI 0.164.0 / Starlette 1.10.0 (`docs/SECURITY_BACKEND_DEPENDENCIES.md`).
+- pymongo/motor (legacy MongoDB driver) upgraded to 4.18.3 / 3.7.1; app npm findings fixed (`docs/SECURITY_MOBILE_DEPENDENCIES.md`); session tokens are hashed (`docs/SESSION_TOKEN_SECURITY.md`). See `docs/SECURITY_RELEASE_CHECKLIST.md` for this release.
 - Failed-sign-in limits are per API instance (in memory).
 - No background answer queue offline; older apps still receive answers in `/practice/start`;
   learner dictionary imports are published to everyone without review.
