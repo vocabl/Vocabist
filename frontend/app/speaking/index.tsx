@@ -63,7 +63,9 @@ export default function SpeakingScreen() {
   const [error, setError] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
   const requestId = useRef<string | null>(null);
-  const pendingAudio = useRef<string | null>(null);
+  // kept only while an offline retry is possible; state (not a ref) because the retry button depends on it
+  const [pendingAudio, setPendingAudio] = useState<string | null>(null);
+  const elapsed = useRef(0);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const status = statusQ.data;
   const maxSeconds = status?.max_seconds ?? 30;
@@ -96,11 +98,11 @@ export default function SpeakingScreen() {
       const r = await api<SpeakingResult>('/speaking/assess', { method: 'POST', body, timeoutMs: 45000 });
       setResult(r);
       setState('done');
-      pendingAudio.current = null;
+      setPendingAudio(null);
       requestId.current = null;
     } catch (e) {
       const offline = e instanceof ApiError && e.network;
-      if (!offline) { pendingAudio.current = null; requestId.current = null; }   // keep only for an offline retry
+      if (!offline) { setPendingAudio(null); requestId.current = null; }   // keep only for an offline retry
       setError(speakingError(offline ? null : e instanceof ApiError ? e.status : 0, e instanceof Error ? e.message : undefined));
       setState('error');
     }
@@ -121,9 +123,14 @@ export default function SpeakingScreen() {
       setState('error');
       return;
     }
+    elapsed.current = 0;
     setSeconds(0);
     setState('recording');
-    timer.current = setInterval(() => setSeconds((s) => s + 1), 1000);
+    timer.current = setInterval(() => {
+      elapsed.current += 1;
+      setSeconds(elapsed.current);
+      if (elapsed.current >= maxSeconds) finish();     // the provider's limit (30 s)
+    }, 1000);
   };
 
   const stopRecorder = async (): Promise<string | null> => {
@@ -136,24 +143,20 @@ export default function SpeakingScreen() {
   const finish = async () => {
     const uri = await stopRecorder();
     if (!uri) { setState('error'); setError('Nothing was recorded. Please try again.'); return; }
+    let dataUrl: string;
     try {
       const b64 = await new File(uri).base64();
       discard(uri);                                      // the recording leaves the phone only as this request
-      pendingAudio.current = audioDataUrl(b64, uri);
+      dataUrl = audioDataUrl(b64, uri);
+      setPendingAudio(dataUrl);
     } catch {
       discard(uri);
       setState('error');
       setError('The recording could not be read. Please try again.');
       return;
     }
-    await send(pendingAudio.current);
+    await send(dataUrl);
   };
-
-  // stop at the provider's limit (30 s)
-  useEffect(() => {
-    if (state === 'recording' && seconds >= maxSeconds) finish();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seconds, state, maxSeconds]);
 
   const cancel = async () => {
     discard(await stopRecorder());
@@ -224,8 +227,8 @@ export default function SpeakingScreen() {
           {error ? (
             <View style={{ gap: 6, marginTop: 8 }}>
               <AppText variant="caption" color={colors.onErrorSoft} accessibilityLiveRegion="polite" testID="speaking-error">{error}</AppText>
-              {pendingAudio.current ? (
-                <Button label="Try sending again" variant="secondary" size="md" onPress={() => send(pendingAudio.current!)} testID="speaking-retry" />
+              {pendingAudio ? (
+                <Button label="Try sending again" variant="secondary" size="md" onPress={() => send(pendingAudio)} testID="speaking-retry" />
               ) : null}
             </View>
           ) : null}
