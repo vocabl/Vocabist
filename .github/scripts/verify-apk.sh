@@ -59,6 +59,11 @@ LIBDIRS="$(unzip -Z1 "$APK" | sed -n 's#^lib/\([^/]*\)/.*#\1#p' | sort -u | tr '
 say "lib_dirs:     $LIBDIRS"
 [ "$LIBDIRS" = "arm64-v8a " ] || fail "unexpected lib ABIs: $LIBDIRS"
 
+# Reproducible build: no build-machine address in the resources (android-reproducible.sh)
+DEVIP="$("$AAPT2" dump resources "$APK" | grep -A2 "string/react_native_dev_server_ip" | sed -n 's/.*"\(.*\)".*/\1/p' | head -1)"
+say "dev_server_ip_res: ${DEVIP:-absent}"
+[ -z "$DEVIP" ] || [ "$DEVIP" = "localhost" ] || fail "react_native_dev_server_ip is '$DEVIP' (build machine address; build not reproducible)"
+
 # 3. Signature
 SIGN="$("$APKSIGNER" verify --verbose --print-certs "$APK")" || fail "apksigner verify failed"
 echo "$SIGN" | grep -q "Verifies" || fail "apksigner did not report Verifies"

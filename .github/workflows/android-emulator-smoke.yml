@@ -23,6 +23,7 @@ on:
       - .github/scripts/ui_e2e.py
       - .github/scripts/nvidia_stub.py
       - .github/scripts/test_ui_e2e_restart.py
+      - .github/scripts/android-reproducible.sh
 
 permissions:
   contents: read
@@ -94,7 +95,9 @@ jobs:
 
       - name: Generate the native Android project
         working-directory: frontend
-        run: npx expo prebuild --platform android --no-install
+        run: |
+          npx expo prebuild --platform android --no-install
+          bash ../.github/scripts/android-reproducible.sh android/app/build.gradle
 
       - uses: gradle/actions/setup-gradle@v4
 

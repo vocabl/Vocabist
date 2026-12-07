@@ -17,6 +17,7 @@ on:
       - .github/workflows/android-apk.yml
       - .github/scripts/verify-apk.sh
       - .github/scripts/apk-install-check.sh
+      - .github/scripts/android-reproducible.sh
 
 permissions:
   contents: read
@@ -99,7 +100,9 @@ jobs:
       - name: Generate the native Android project
         # android/ is git-ignored and not customised by hand, so it is generated fresh
         # from app.json. Dependencies are already installed (--no-install).
-        run: npx expo prebuild --platform android --no-install
+        run: |
+          npx expo prebuild --platform android --no-install
+          bash ../.github/scripts/android-reproducible.sh android/app/build.gradle
 
       - uses: gradle/actions/setup-gradle@v4
         with:
