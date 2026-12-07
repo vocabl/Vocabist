@@ -86,10 +86,11 @@ Saving environment changes redeploys the service. Make all changes in one save, 
 | `ADMIN_USER_IDS` | **Set** to the `user_id` (`user_xxxxxxxxxxxx`) of each administrator. Find it in the SQL editor: `SELECT user_id, email, email_verified FROM public.users WHERE email = '<ADMIN_EMAIL>';` | SEC-04: pins the administrator to that exact account. Without it, the admin account must have a verified email (and is refused until it has). Check this first or admin access ends at deploy. |
 | `ADMIN_EMAILS` | keep | allow-list |
 | `TRUSTED_PROXY_HOPS` | `1` (default; confirm in A5) | SEC-02 |
-| `FORWARDED_ALLOW_IPS` | **must be unset** (never `*`) | SEC-02 |
+| `FORWARDED_ALLOW_IPS` | should be unset (never `*`); no longer security-relevant, see `PRE_DEPLOYMENT_REVIEW.md` R-10 | SEC-02 |
 | `VOCABIST_ENV` | **unset** (or `production`). Never `development`/`test` | SEC-09: docs stay off |
 | `CORS_ORIGINS` | unset, or the exact web origin(s). **Not `*`** unless a web build really needs it | SEC-11 |
-| `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM`, `PUBLIC_API_URL` | confirm set and the sender domain verified in Resend | verification and reset emails; `PUBLIC_API_URL` builds the links |
+| `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM` | confirm set, sender domain verified, plan quota sufficient (free plan: 100 emails/day) | verification and reset emails |
+| `PUBLIC_API_URL` or `PASSWORD_RESET_URL_BASE` | **required**: `https://` API address | without it, emailed links are built from the request Host (reset-link poisoning) and now use `http` (`PRE_DEPLOYMENT_REVIEW.md` R-1) |
 | `RL_*` | optional, only to change limits (`RL_Q_VISUAL_EXTRACT_FREE=5`, `RL_LOGIN_FAIL_IP=50/900`) | SEC-08, tuning |
 | `ADMIN_USER_IDS` for anyone else | do not add | least privilege |
 

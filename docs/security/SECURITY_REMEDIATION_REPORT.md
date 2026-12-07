@@ -124,7 +124,7 @@ UNRESOLVED. "Production verified" is **No** for every finding: nothing was verif
 
 ### SEC-12 · Low · PostgREST filter built from user text
 - **Fix:** `pgrst_quote()` / `like_contains()` quote and escape every value placed in an `or=`/`in.` filter string (search, graph lookup ids); `%`, `_`, `\` in the search are literal; search limited to 100 characters.
-- **Tests:** 4 in `test_security_hardening.py`: 3 unit tests assert the exact filter string for hostile input (`x%,id.neq.0),(status.eq.DRAFT`). They do not run against a real PostgREST (none available locally).
+- **Tests:** 4 in `test_security_hardening.py`: 3 unit tests assert the exact filter string for hostile input (`x%,id.neq.0),(status.eq.DRAFT`). The pre-deployment review later ran them against a real PostgREST 16.7 (see `PRE_DEPLOYMENT_REVIEW.md` section 1.2): the old code could be made to return every word or fail to parse; the new code cannot.
 - **Status: CODE FIXED / PRODUCTION PENDING:** post-deploy smoke test in runbook A5. Code `fe633b5`, tests `09799da`.
 
 ### SEC-13 · Medium · Test credentials committed

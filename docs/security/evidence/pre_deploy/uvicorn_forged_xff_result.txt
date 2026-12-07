@@ -1,0 +1,3 @@
+uvicorn supports --no-proxy-headers: 1
+OLD flags (--proxy-headers --forwarded-allow-ips=*) + OLD behaviour of taking uvicorn's client -> login statuses with a different forged leftmost IP each time: 401 401 401 429 429 429
+NEW flag (--no-proxy-headers) -> login statuses with a different forged leftmost IP each time: 401 401 401 429 429 429

@@ -1,0 +1,3 @@
+main flags, env UNSET     -> https://evil.example/reset-password#token=<hidden>
+PR flags,   env UNSET     -> http://evil.example/reset-password#token=<hidden>
+PR flags,   PUBLIC_API_URL set -> https://api.example.org/reset-password#token=<hidden>

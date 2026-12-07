@@ -1,0 +1,28 @@
+---- PHASE A: new code, database still at migration 022 (migration NOT applied)
+register: status ok=yes user.email_verified=False
+login: 200
+auth/me with the registration token: 200
+GET /exams/gre (free): locked=True words=0
+admin/me: {"is_admin":false,"email":"newa@example.org"}
+6 wrong passwords (limit 4 per email):  401 401 401 401 429 429
+./e2e_real.sh: line 37: /tmp/e2e_mail.txt: No such file or directory
+verification mail captured: 0
+rate_limit_counters rows: table absent
+log lines about the store:
+      1 "event": "rate_limit_store", "shared": false, "error": "APIError", "advice": "apply migration 023; limits are per-process until then"
+      1 "event": "rate_limit_store_unavailable", "limit": "register_ip", "error": "APIError", "fallback": "local_enforced"
+>>> applying migration 023 to the RUNNING system
+applied
+---- PHASE B: same running process, after migration 023
+register: status ok=yes user.email_verified=False
+login: 200
+auth/me with the registration token: 200
+GET /exams/gre (free): locked=True words=0
+admin/me: {"is_admin":false,"email":"newb@example.org"}
+6 wrong passwords (limit 4 per email):  401 401 401 401 429 429
+verification mail captured: 1
+rate_limit_counters rows: table exists / rows=4
+pre-existing learner 'old' (password account from before the release), verified flag: f
+email_verification_tokens rows: 1
+verification link host/scheme: https://api.example.org 
+6xx errors in server log: 0

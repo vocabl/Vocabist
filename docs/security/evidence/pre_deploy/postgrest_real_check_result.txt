@@ -1,0 +1,43 @@
+NOTICE:  role "authenticator" has already been granted membership in role "anon" by role "vocabist"
+NOTICE:  role "authenticator" has already been granted membership in role "authenticated" by role "vocabist"
+NOTICE:  role "authenticator" has already been granted membership in role "service_role" by role "vocabist"
+=========== main (before)
+code under test: main (unquoted filters)
+  search='abate'                              ->   2 rows ['abate', 'lw_abate']
+  search='x%,id.neq.0),(status.eq.DRAFT'      ->   8 rows ['100%', 'a,b', 'a_t', 'abate']
+  search='a"b'                                ->   0 rows []
+  search='100%'                               ->   1 rows ['100%']
+  search='a,b'                                -> ERROR APIError: {'message': '"failed to parse logic tree ((headword.ilike.%a,b%,simple_definitio
+  search=')('                                 ->   8 rows ['100%', 'a,b', 'a_t', 'abate']
+  search='draftsecret'                        ->   0 rows []
+  search='a_t'                                ->   1 rows ['a_t']
+  search='\\'                                 ->   1 rows ['100%']
+  search='id.eq.1,status.eq.DRAFT'            ->   0 rows []
+=========== PR #2 (after)
+code under test: PR #2 (quoted filters)
+  search='abate'                              ->   2 rows ['abate', 'lw_abate']
+  search='x%,id.neq.0),(status.eq.DRAFT'      ->   0 rows []
+  search='a"b'                                ->   0 rows []
+  search='100%'                               ->   1 rows ['100%']
+  search='a,b'                                ->   1 rows ['a,b']
+  search=')('                                 ->   0 rows []
+  search='draftsecret'                        ->   0 rows []
+  search='a_t'                                ->   1 rows ['a_t']
+  search='\\'                                 ->   0 rows []
+  search='id.eq.1,status.eq.DRAFT'            ->   0 rows []
+rate_limit_hit via PostgREST, 40 concurrent calls, limit 7 -> allowed: 7 | shape: ['allowed', 'hits', 'limit', 'resets_at', 'retry_after']
+peek: 40 | purge: {'counters': 0, 'sessions': 1, 'reset_tokens': 0, 'verification_tokens': 0}
+  anon          GET words                       -> denied (42501 permission denied for table words)
+  anon          GET users                       -> denied (42501 permission denied for table users)
+  anon          GET user_sessions               -> denied (42501 permission denied for table user_session)
+  anon          GET rate_limit_counters         -> denied (42501 permission denied for table rate_limit_c)
+  anon          GET email_verification_tokens   -> denied (42501 permission denied for table email_verifi)
+  anon          GET password_reset_tokens       -> denied (42501 permission denied for table password_res)
+  anon          RPC rate_limit_hit -> denied
+  authenticated GET words                       -> denied (42501 permission denied for table words)
+  authenticated GET users                       -> denied (42501 permission denied for table users)
+  authenticated GET user_sessions               -> denied (42501 permission denied for table user_session)
+  authenticated GET rate_limit_counters         -> denied (42501 permission denied for table rate_limit_c)
+  authenticated GET email_verification_tokens   -> denied (42501 permission denied for table email_verifi)
+  authenticated GET password_reset_tokens       -> denied (42501 permission denied for table password_res)
+  authenticated RPC rate_limit_hit -> denied

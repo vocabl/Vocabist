@@ -293,3 +293,20 @@ def test_sec16_frontend_uses_one_package_manager():
     pkg = json.load(open(os.path.join(BACKEND, "..", "frontend", "package.json")))
     assert "packageManager" not in pkg                       # CI and the lockfile are npm
     assert os.path.exists(os.path.join(BACKEND, "..", "frontend", "package-lock.json"))
+
+
+def test_sec16_the_first_url_is_checked_before_any_request_is_made(monkeypatch):
+    """Found by mutation testing in the pre-deployment review: removing the up-front check on the
+    first URL was not detected, because only redirect hops and the helper were tested."""
+    created = []
+
+    class Client:
+        def __init__(self, *a, **k):
+            created.append(1)               # (an exception here would be swallowed by audio_url_ok)
+            raise RuntimeError("unreachable")
+    monkeypatch.setattr(server.httpx, "AsyncClient", Client)
+    server._AUDIO_URL_CHECKS.clear()
+    for url in ("https://169.254.169.254/latest/meta-data/", "https://127.0.0.1/a.mp3", "http://example.org/a.mp3",
+                "https://localhost/a.mp3", "https://intranet/a.mp3", None, ""):
+        assert asyncio.run(server.audio_url_ok(url)) is False, url
+    assert created == [], "an HTTP client was created for an unsafe address"

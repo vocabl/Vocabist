@@ -68,7 +68,7 @@ against the local database (migrations 001-023, Supabase default privileges repr
 ## What was not tested
 
 - Production anything: RLS and grants, Render headers and proxy layout, environment variables, email delivery, rotation status.
-- Real PostgREST (the filter strings of SEC-12 are asserted, not executed); real NVIDIA calls (the gateway is stubbed); real Google tokens (verification is stubbed); real Resend delivery.
+- (Real PostgREST was added by the pre-deployment review, `PRE_DEPLOYMENT_REVIEW.md` 1.2.) Real NVIDIA calls (the gateway is stubbed); real Google tokens (verification is stubbed); real Resend delivery.
 - Behaviour on a 0.5 vCPU instance and on Python 3.14 (CI runs 3.14).
 - Crafted malicious PDFs against `pypdf`; DNS rebinding for audio URLs.
 - The legacy live-HTTP suites (`test_vocably_api`, `test_iter3_features`, `test_monetization`, `test_new_features`, `backend_test*.py`): they need a running server and, for SEC-13, were only edited to read credentials from the environment (syntax-checked).
