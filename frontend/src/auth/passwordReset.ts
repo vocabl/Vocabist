@@ -4,7 +4,7 @@
  * The server enforces the same rules (backend/password_reset.py).
  */
 
-export const MIN_PASSWORD_LENGTH = 6;
+export const MIN_PASSWORD_LENGTH = 8;
 /** bcrypt reads at most 72 bytes; the server rejects longer passwords. */
 export const MAX_PASSWORD_BYTES = 72;
 /** Wait this long before offering "Resend" (the server also limits to 3 per 30 minutes). */

@@ -101,7 +101,7 @@ export default function Profile() {
   const [pwBusy, setPwBusy] = useState(false);
   const [pwErr, setPwErr] = useState<string | null>(null);
   const changePassword = async () => {
-    if (pwNew.length < 6) { setPwErr('Use at least 6 characters.'); return; }
+    if (pwNew.length < 8) { setPwErr('Use at least 8 characters.'); return; }
     setPwBusy(true);
     setPwErr(null);
     try {

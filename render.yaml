@@ -28,6 +28,11 @@ services:
       # --- plain configuration (value managed here) ---
       - key: DB_BACKEND
         value: supabase        # REQUIRED: unset falls back to the legacy Mongo backend
+      # --- request trust (SEC-02): proxies between the internet and the app. Render's edge adds
+      # the real client address as the LAST X-Forwarded-For entry; confirm this with
+      # docs/PRODUCTION_SECURITY_RUNBOOK.md before relying on it. Default is 1 if unset.
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
       # --- secrets (values live only in the Render Dashboard) ---
       - key: SUPABASE_URL
         sync: false
@@ -54,7 +59,7 @@ services:
         sync: false
       - key: GOOGLE_OAUTH_CLIENT_IDS   # accepted Google ID-token audiences
         sync: false
-      - key: CORS_ORIGINS              # default "*" (bearer tokens, no cookies)
+      - key: CORS_ORIGINS              # default: none (SEC-11). Set only for a real web origin
         sync: false
       - key: PUBLIC_API_URL            # absolute base for generated audio URLs
         sync: false

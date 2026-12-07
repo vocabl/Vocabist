@@ -18,11 +18,15 @@ from typing import Optional, List, Any, Dict, Literal
 
 import httpx
 from contextlib import asynccontextmanager as _asynccontextmanager
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Query, Response, UploadFile, File, Body
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Query, Response, UploadFile, File, Body, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field, PrivateAttr
 from pydantic import field_validator
-from passwords import hash_password, verify_password, check_password_length
+from passwords import (hash_password, verify_password, check_password_length,
+                       hash_password_async, verify_password_async, burn_verification)
+import rate_limit
+from rate_limit import client_ip
+from email_verification import email_is_verified
 from dotenv import load_dotenv
 
 from seed_data import WORDS, TOPICS, EXAMS, ARTICLES
@@ -37,7 +41,15 @@ from db import get_db
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(ROOT_DIR, ".env"))
 
-CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
+# SEC-11: no cross-origin access unless CORS_ORIGINS lists the origins (comma separated). The
+# native apps do not use CORS; the emailed reset / verify pages call the API from the same
+# origin. "*" must now be asked for explicitly.
+CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "")
+
+# SEC-09: interactive docs and the OpenAPI schema (which lists every admin route) exist only
+# in development/test. Administrators can read the schema at GET /api/admin/openapi.json.
+APP_ENV = (os.environ.get("VOCABIST_ENV") or "production").strip().lower()
+DOCS_ENABLED = APP_ENV in ("development", "test")
 # Public base URL of this API (e.g. the Cloud Run service URL). Used only to build
 # absolute audio URLs; when unset, relative /api/... paths are returned.
 APP_URL = (os.environ.get("PUBLIC_API_URL") or os.environ.get("APP_URL", "")).rstrip("/")
@@ -69,7 +81,10 @@ async def _lifespan(_app):
 # max_body_size: FastAPI/Starlette enforce it while the body streams in (chunked uploads
 # included). Visual capture sends images of up to ~10 MB as JSON; /extract-pdf has its own
 # lower limit. body_limit_error() below also refuses early on Content-Length.
-app = FastAPI(title="Vocabist API", lifespan=_lifespan, max_body_size=12 * 1024 * 1024)
+app = FastAPI(title="Vocabist API", lifespan=_lifespan, max_body_size=12 * 1024 * 1024,
+              docs_url="/docs" if DOCS_ENABLED else None,
+              redoc_url="/redoc" if DOCS_ENABLED else None,
+              openapi_url="/openapi.json" if DOCS_ENABLED else None)
 api = APIRouter(prefix="/api")
 
 # ---------------------------------------------------------------------------
@@ -115,6 +130,7 @@ def public_user(u: dict) -> dict:
         "created_at": u.get("created_at"),
         "onboarded": u.get("onboarded", False),
         "tier": u.get("tier", "free"),
+        "email_verified": email_is_verified(u),
     }
 
 
@@ -157,8 +173,8 @@ async def create_session(user_id: str) -> str:
 
 class RegisterBody(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=6)
-    name: str = Field(min_length=1)
+    password: str = Field(min_length=8, max_length=200)
+    name: str = Field(min_length=1, max_length=100)
 
     @field_validator("password")
     @classmethod
@@ -270,16 +286,21 @@ async def all_words_cache() -> List[dict]:
 
 
 @api.post("/auth/register")
-async def register(body: RegisterBody):
+async def register(body: RegisterBody, request: Request, background: BackgroundTasks):
+    # SEC-03: per client address, and across all clients (account-farming brake).
+    await rate_limit.consume(repo, "register_ip", client_ip(request))
+    await rate_limit.consume(repo, "register_global", "all")
     existing = await repo.get_user_by_email(body.email.lower())
     if existing:
+        # Known residual risk (SEC-03): the app shows this message, so it reveals that an address
+        # is registered. Limited by register_ip / register_global above.
         raise HTTPException(status_code=409, detail="Email already registered")
     user_id = make_user_id()
     await repo.create_user({
         "user_id": user_id,
         "email": body.email.lower(),
         "name": body.name,
-        "password_hash": hash_password(body.password),
+        "password_hash": await hash_password_async(body.password),
         "picture": None,
         "onboarded": False,
         "tier": "free",
@@ -289,29 +310,58 @@ async def register(body: RegisterBody):
     })
     token = await create_session(user_id)
     user = await repo.get_user_by_id(user_id)
+    # SEC-04: prove ownership of the address. Never blocks or fails sign-up.
+    from email_verification import issue_in_background
+    from password_reset import public_base_url
+    background.add_task(issue_in_background, lambda: repo, user, public_base_url(request))
     return {"token": token, "user": public_user(user)}
 
 
 @api.post("/auth/login")
 async def login(body: LoginBody, request: Request):
-    """Email sign-in. Repeated failures are limited per address (10 per 15 minutes) and
-    per client IP (50 per 15 minutes) on each API instance: 429 with Retry-After."""
-    import password_reset as pr
+    """Email sign-in. Failed attempts are limited per address (10 per 15 minutes) and per
+    client IP (50 per 15 minutes), in the shared counter store with an in-process layer that
+    keeps enforcing if the store is down: 429 with Retry-After."""
     email = body.email.lower()
-    keys = (("login_fail_email", pr._key(email)), ("login_fail_ip", pr._key(pr.client_ip(request))))
+    ip = client_ip(request)
+    keys = (("login_fail_email", email), ("login_fail_ip", ip))
     for name, key in keys:
-        retry = pr.LIMITS[name].peek(key)
+        retry = await rate_limit.blocked_for(repo, name, key)
         if retry is not None:
             minutes = max(1, -(-retry // 60))
             raise HTTPException(status_code=429, headers={"Retry-After": str(retry)},
                                 detail=f"Too many sign-in attempts. Try again in {minutes} minute{'s' if minutes != 1 else ''}.")
     user = await repo.get_user_by_email(email)
-    if not user or not user.get("password_hash") or not verify_password(body.password, user["password_hash"]):
+    if user and user.get("password_hash"):
+        ok = await verify_password_async(body.password, user["password_hash"])
+    else:
+        # Unknown address or Google-only account: do the same work, so timing does not tell (SEC-03).
+        await burn_verification(body.password)
+        ok = False
+    if not ok:
         for name, key in keys:
-            pr.LIMITS[name].hit(key)
+            await rate_limit.record(repo, name, key)
         raise HTTPException(status_code=401, detail="Invalid email or password")
     token = await create_session(user["user_id"])
+    await maybe_purge_expired()
     return {"token": token, "user": public_user(user)}
+
+
+_last_purge = {"t": 0.0}
+
+
+async def maybe_purge_expired() -> None:
+    """Remove expired sessions, spent tokens and old counters, at most once an hour per
+    process (the audit found no purge for user_sessions). Never fails the caller."""
+    import time as _t
+    fn = getattr(repo, "purge_expired_security_rows", None)
+    if fn is None or _t.monotonic() - _last_purge["t"] < 3600:
+        return
+    _last_purge["t"] = _t.monotonic()
+    try:
+        await fn()
+    except Exception as e:
+        logging.getLogger("vocabist").warning("purge of expired security rows failed: %s", type(e).__name__)
 
 
 def google_client_ids() -> List[str]:
@@ -352,11 +402,46 @@ async def auth_providers():
     return {"email": True, "google": bool(google_client_ids())}
 
 
+async def claim_unverified_account(user: dict, google_claims: dict) -> dict:
+    """SEC-04. A Google sign-in proves ownership of the address (Google verified it). If the
+    existing account has a password but its email was never verified, that password was set by
+    whoever registered the address first, who may not be the owner (pre-registration attack).
+    So the password and every session of the account are discarded; the learning data stays,
+    and the owner can set a new password with "Forgot password" if they want one."""
+    uid = user["user_id"]
+    await repo.update_user(uid, {"password_hash": None})          # critical: do this first
+    await repo.delete_user_sessions(uid)
+    try:
+        await repo.update_user(uid, {"email_verified": True, "email_verified_at": now_utc()})
+    except Exception:
+        logging.getLogger("vocabist").warning("email_verified not recorded (migration 023 pending?)")
+    try:
+        await repo.log_event(uid, "account_claimed_by_google", {})
+    except Exception:
+        pass
+    logging.getLogger("vocabist.audit").info(json.dumps({"event": "unverified_account_claimed_by_google"}))
+    return await repo.get_user_by_id(uid)
+
+
 @api.post("/auth/google")
-async def google_sign_in(body: GoogleSignInBody):
-    """Native Google sign-in. Existing accounts (including ones first created with
-    Google) are matched by verified email, so their progress is preserved."""
-    data = await verify_google_id_token(body.id_token)
+async def google_sign_in(body: GoogleSignInBody, request: Request):
+    """Native Google sign-in. Existing accounts are matched by the Google-verified email, so
+    their progress is preserved. Linking rules (SEC-04):
+      * account created by Google (no password): signs in;
+      * password account with a VERIFIED email: signs in, both methods keep working;
+      * password account with an UNVERIFIED email: claimed, see claim_unverified_account."""
+    ip = client_ip(request)
+    await rate_limit.consume(repo, "google_ip", ip)
+    retry = await rate_limit.blocked_for(repo, "google_fail_ip", ip)
+    if retry is not None:
+        raise HTTPException(status_code=429, headers={"Retry-After": str(retry)},
+                            detail="Too many failed Google sign-in attempts. Try again later.")
+    try:
+        data = await verify_google_id_token(body.id_token)
+    except HTTPException as e:
+        if e.status_code == 401:
+            await rate_limit.record(repo, "google_fail_ip", ip)
+        raise
     email = (data.get("email") or "").lower()
     if not email:
         raise HTTPException(status_code=401, detail="No email in Google token")
@@ -376,6 +461,8 @@ async def google_sign_in(body: GoogleSignInBody):
             "created_at": now_utc(),
         })
         user = await repo.get_user_by_id(user_id)
+    elif user.get("password_hash") and not email_is_verified(user):
+        user = await claim_unverified_account(user, data)
     token = await create_session(user["user_id"])
     return {"token": token, "user": public_user(user)}
 
@@ -2408,7 +2495,8 @@ async def delete_account(body: AccountDeleteBody, user: dict = Depends(get_curre
     import hashlib
     uid = user["user_id"]
     if user.get("password_hash"):
-        if not body.password or not verify_password(body.password, user["password_hash"]):
+        await rate_limit.consume(repo, "password_change_user", user["user_id"])
+        if not body.password or not await verify_password_async(body.password, user["password_hash"]):
             raise HTTPException(status_code=403, detail="Your password is not correct.")
     else:
         if (body.confirm_email or "").strip().lower() != (user.get("email") or "").lower():
@@ -2439,7 +2527,7 @@ async def delete_account(body: AccountDeleteBody, user: dict = Depends(get_curre
 
 class PasswordChangeBody(BaseModel):
     current_password: str = Field(min_length=1, max_length=200)
-    new_password: str = Field(min_length=6, max_length=200)
+    new_password: str = Field(min_length=8, max_length=200)
 
     @field_validator("new_password")
     @classmethod
@@ -2453,11 +2541,12 @@ async def change_password(body: PasswordChangeBody, request: Request, user: dict
     other session of the account is ended; this device stays signed in."""
     if not user.get("password_hash"):
         raise HTTPException(status_code=400, detail="This account signs in with Google, so it has no password to change.")
-    if not verify_password(body.current_password, user["password_hash"]):
+    await rate_limit.consume(repo, "password_change_user", user["user_id"])
+    if not await verify_password_async(body.current_password, user["password_hash"]):
         raise HTTPException(status_code=400, detail="Your current password is not correct.")
     if body.new_password == body.current_password:
         raise HTTPException(status_code=400, detail="Choose a password you haven't used here.")
-    await repo.update_user(user["user_id"], {"password_hash": hash_password(body.new_password)})
+    await repo.update_user(user["user_id"], {"password_hash": await hash_password_async(body.new_password)})
     import session_tokens
     keep = session_tokens.hash_token(request.headers.get("Authorization", "")[7:].strip())
     try:
@@ -4023,6 +4112,29 @@ async def startup():
     """
     await repo.setup_indexes()
     await seed_content()
+    await _security_startup_checks()
+
+
+async def _security_startup_checks() -> None:
+    """Log (never raise) configuration that weakens the protections added for the 2026-12 audit."""
+    log = logging.getLogger("vocabist.security")
+    if os.environ.get("ADMIN_EMAILS") and not os.environ.get("ADMIN_USER_IDS"):
+        log.warning('{"event": "admin_user_ids_not_set", "advice": "set ADMIN_USER_IDS to pin administrator accounts"}')
+    if (os.environ.get("FORWARDED_ALLOW_IPS") or "").strip() == "*":
+        log.warning('{"event": "forwarded_allow_ips_wildcard", "advice": "client IPs can be forged; unset FORWARDED_ALLOW_IPS"}')
+    if "*" in [o.strip() for o in CORS_ORIGINS.split(",")]:
+        log.warning('{"event": "cors_wildcard"}')
+    if rate_limit.trusted_proxy_hops() == 0:
+        log.warning('{"event": "trusted_proxy_hops_zero", "advice": "behind Render/Cloud Run set TRUSTED_PROXY_HOPS=1 or all clients share one rate-limit bucket"}')
+    try:
+        if getattr(repo, "rate_limit_hit", None) is None:
+            raise RuntimeError("repository has no shared counters")
+        await repo.rate_limit_hit("startup_probe", 1, 60, 0)
+        log.info('{"event": "rate_limit_store", "shared": true}')
+    except Exception as e:
+        log.warning(json.dumps({"event": "rate_limit_store", "shared": False, "error": type(e).__name__,
+                                "advice": "apply migration 023; limits are per-process until then"}))
+    await maybe_purge_expired()
 
 
 app.include_router(api)
@@ -4032,6 +4144,11 @@ app.include_router(api)
 from password_reset import build_password_reset_router  # noqa: E402
 
 app.include_router(build_password_reset_router(lambda: repo))
+
+# Email verification (backend/email_verification.py, SEC-04).
+from email_verification import build_email_verification_router  # noqa: E402
+
+app.include_router(build_email_verification_router(lambda: repo, get_current_user))
 
 # Internal Admin API — server-side protected (mounted after repo + auth are defined).
 from admin_routes import build_admin_router  # noqa: E402
@@ -4091,6 +4208,21 @@ def body_limit_error(method: str, path: str, headers) -> Optional[tuple]:
     return None
 
 
+def apply_security_headers(response, path: str) -> None:
+    """SEC-10: baseline headers on every response. setdefault: pages and endpoints that set
+    their own (reset/verify pages, immutable audio) keep them. Browser-only headers are
+    harmless for the native app, which ignores them."""
+    h = response.headers
+    h.setdefault("X-Content-Type-Options", "nosniff")
+    h.setdefault("Referrer-Policy", "no-referrer")
+    h.setdefault("X-Frame-Options", "DENY")
+    h.setdefault("Strict-Transport-Security", "max-age=31536000")     # no includeSubDomains/preload: the host is shared
+    if path.startswith("/api/") and not path.startswith("/api/tts/"):
+        h.setdefault("Cache-Control", "no-store")                       # authenticated JSON is never cached by proxies
+    if not DOCS_ENABLED or path not in ("/docs", "/redoc", "/docs/oauth2-redirect"):
+        h.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+
+
 @app.middleware("http")
 async def request_context(request: Request, call_next):
     rid = request.headers.get("X-Request-ID") or _uuid.uuid4().hex[:16]
@@ -4103,6 +4235,7 @@ async def request_context(request: Request, call_next):
         status = refused[0]
         response = JSONResponse({"detail": refused[1], "request_id": rid}, status_code=status)
         response.headers["X-Request-ID"] = rid
+        apply_security_headers(response, path)
         _log.info(json.dumps({"event": "request", "request_id": rid, "method": request.method,
                               "path": path, "status": status, "latency_ms": 0}))
         return response
@@ -4116,6 +4249,7 @@ async def request_context(request: Request, call_next):
         _log.exception(json.dumps({"event": "unhandled_error", "request_id": rid, "path": path}))
         response = JSONResponse({"detail": "Internal server error", "request_id": rid}, status_code=500)
     response.headers["X-Request-ID"] = rid
+    apply_security_headers(response, path)
     if path not in ("/healthz",):
         # Path + status + latency only: no headers, bodies, tokens or query strings.
         _log.info(json.dumps({"event": "request", "request_id": rid, "method": request.method,
@@ -4127,7 +4261,7 @@ async def request_context(request: Request, call_next):
 # Native iOS/Android clients do not use CORS; it matters only for the Expo web
 # build and the admin web view. Auth uses Bearer tokens (no cookies), so
 # credentials are not allowed with the wildcard origin.
-_cors_origins = [o.strip() for o in CORS_ORIGINS.split(",") if o.strip()] or ["*"]
+_cors_origins = [o.strip() for o in CORS_ORIGINS.split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_origins,

@@ -228,6 +228,20 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def pgrst_quote(value: Any) -> str:
+    """A value inside a PostgREST logic-tree filter string (`or=(...)`, `in.(...)`): wrapped
+    in double quotes with `\\` and `"` escaped, so commas, parentheses, dots and quotes in
+    the value stay data and cannot add or change conditions (SEC-12)."""
+    v = str(value).replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{v}"'
+
+
+def like_contains(term: str) -> str:
+    """`%term%` for ILIKE with the term's own %, _ and backslash treated literally."""
+    esc = str(term).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{esc}%"
+
+
 class SupabaseRepository(DatabaseRepository):
     def __init__(self):
         # Read at construction (not only at module import) so runtimes that
@@ -351,6 +365,55 @@ class SupabaseRepository(DatabaseRepository):
             .execute()
         )
 
+    # ---- email verification (table email_verification_tokens, migration 023) ----
+    async def create_email_verification(self, doc: Dict[str, Any]) -> None:
+        sb = await self._client()
+        await sb.table("email_verification_tokens").insert(_serialize_doc(doc)).execute()
+
+    async def consume_email_verification(self, token_hash: str, now: Any) -> Optional[Dict[str, Any]]:
+        # One conditional UPDATE: only an unused, unexpired row matches (single use, race-free).
+        sb = await self._client()
+        ts = now.isoformat() if hasattr(now, "isoformat") else str(now)
+        r = await (
+            sb.table("email_verification_tokens")
+            .update({"used_at": ts})
+            .eq("token_hash", token_hash)
+            .is_("used_at", "null")
+            .gt("expires_at", ts)
+            .execute()
+        )
+        rows = (r.data if r is not None else None) or []
+        return _normalize_doc(rows[0]) if rows else None
+
+    async def invalidate_email_verifications(self, user_id: str, now: Any) -> None:
+        sb = await self._client()
+        ts = now.isoformat() if hasattr(now, "isoformat") else str(now)
+        await (
+            sb.table("email_verification_tokens")
+            .update({"used_at": ts})
+            .eq("user_id", user_id)
+            .is_("used_at", "null")
+            .execute()
+        )
+
+    # ---- shared rate limits and quotas (migration 023; backend/rate_limit.py) ----
+    async def rate_limit_hit(self, key: str, limit: int, window_s: int, cost: int = 1) -> Dict[str, Any]:
+        """Atomic fixed-window counter. cost 0 reads, a negative cost refunds."""
+        sb = await self._client()
+        r = await sb.rpc("rate_limit_hit", {
+            "p_key": key[:200], "p_limit": int(limit), "p_window_s": int(window_s), "p_cost": int(cost)}).execute()
+        data = r.data if r is not None else None
+        if isinstance(data, list):
+            data = data[0] if data else None
+        if not isinstance(data, dict) or "allowed" not in data:
+            raise RuntimeError("rate_limit_hit returned no decision")
+        return data
+
+    async def purge_expired_security_rows(self) -> Dict[str, Any]:
+        sb = await self._client()
+        r = await sb.rpc("purge_expired_security_rows", {}).execute()
+        return (r.data if r is not None else None) or {}
+
     # ------------------------------------------------------------------ #
     # PROFILE
     # ------------------------------------------------------------------ #
@@ -420,9 +483,10 @@ class SupabaseRepository(DatabaseRepository):
         sb = await self._client()
         q = sb.table("words").select("*", count="exact").eq("status", "PUBLISHED")
         if search:
+            pattern = pgrst_quote(like_contains(search[:100]))
             q = q.or_(
-                f"headword.ilike.%{search}%,"
-                f"simple_definition.ilike.%{search}%"
+                f"headword.ilike.{pattern},"
+                f"simple_definition.ilike.{pattern}"
             )
         if topic:
             q = q.eq("topic", topic)
@@ -561,11 +625,11 @@ class SupabaseRepository(DatabaseRepository):
         # Build PostgREST OR filter string
         parts = []
         if ref_ids:
-            parts.append("id.in.({})".format(",".join(ref_ids)))
+            parts.append("id.in.({})".format(",".join(pgrst_quote(x) for x in ref_ids)))
         if hw_keys:
-            parts.append("canonical_key.in.({})".format(",".join(hw_keys)))
+            parts.append("canonical_key.in.({})".format(",".join(pgrst_quote(x) for x in hw_keys)))
         if headwords_lower:
-            parts.append("headword.in.({})".format(",".join(headwords_lower)))
+            parts.append("headword.in.({})".format(",".join(pgrst_quote(x) for x in headwords_lower)))
 
         or_str = ",".join(parts)
         r = await sb.table("words").select(

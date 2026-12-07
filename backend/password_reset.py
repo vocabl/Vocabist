@@ -19,8 +19,8 @@ Tokens: secrets.token_urlsafe(32) (256 bits). Only SHA-256(token) is stored.
 Lifetime: PASSWORD_RESET_TTL_MINUTES (default 30). A new request cancels earlier
 unused links for that user.
 
-Rate limits are in-process (the API runs as one uvicorn process). They reset on
-restart and would need a shared store if the service is ever scaled out.
+Rate limits: backend/rate_limit.py. Shared counters in PostgreSQL (migration 023) plus an
+in-process layer that still enforces when the shared store is unavailable.
 
 Never log tokens, token hashes, passwords or full email addresses.
 """
@@ -30,20 +30,17 @@ import hashlib
 import html
 import json
 import logging
-import math
 import os
 import secrets
-import time
-from collections import deque
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Deque, Dict, Optional
+from typing import Any, Callable, Optional
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from email_delivery import EmailMessage, EmailNotConfigured, get_email_sender
-from passwords import check_password_length, hash_password
+from passwords import check_password_length, hash_password_async
 
 log = logging.getLogger("vocabist.password_reset")
 
@@ -92,81 +89,20 @@ def _key(value: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# rate limiting
+# rate limiting (shared implementation: backend/rate_limit.py; SEC-02, SEC-03)
 # ---------------------------------------------------------------------------
 
-
-class SlidingWindowLimiter:
-    """At most `limit` hits per `window_s` seconds per key."""
-
-    def __init__(self, limit: int, window_s: float, clock: Callable[[], float] = time.monotonic):
-        self.limit = limit
-        self.window_s = window_s
-        self.clock = clock
-        self._hits: Dict[str, Deque[float]] = {}
-
-    def hit(self, key: str) -> Optional[int]:
-        """Record a hit. Returns None if allowed, else seconds until the next allowed hit."""
-        now = self.clock()
-        q = self._hits.setdefault(key, deque())
-        while q and now - q[0] >= self.window_s:
-            q.popleft()
-        if len(q) >= self.limit:
-            return max(1, math.ceil(self.window_s - (now - q[0])))
-        q.append(now)
-        if len(self._hits) > 50_000:  # bound memory under abuse
-            for k in [k for k, v in self._hits.items() if not v or now - v[-1] >= self.window_s]:
-                self._hits.pop(k, None)
-        return None
-
-    def peek(self, key: str) -> Optional[int]:
-        """Like hit() without recording: seconds until allowed, or None."""
-        now = self.clock()
-        q = self._hits.get(key)
-        while q and now - q[0] >= self.window_s:
-            q.popleft()
-        if q and len(q) >= self.limit:
-            return max(1, math.ceil(self.window_s - (now - q[0])))
-        return None
-
-    def reset(self) -> None:
-        self._hits.clear()
-
-
-LIMITS = {
-    # Requests: per address (whether or not registered) and per client IP.
-    "request_email": SlidingWindowLimiter(3, 30 * 60),
-    "request_ip": SlidingWindowLimiter(10, 60 * 60),
-    # Token checks and completions: per client IP (guessing a 256-bit token is
-    # infeasible anyway; this bounds load and noise).
-    "validate_ip": SlidingWindowLimiter(30, 15 * 60),
-    "confirm_ip": SlidingWindowLimiter(10, 15 * 60),
-    # Failed sign-ins (server.login): per address and per client IP. Only failures
-    # count, so a student who signs in correctly is never slowed down.
-    "login_fail_email": SlidingWindowLimiter(10, 15 * 60),
-    "login_fail_ip": SlidingWindowLimiter(50, 15 * 60),
-}
+import rate_limit  # noqa: E402
+from rate_limit import SlidingWindowLimiter, client_ip, key_hash as _key  # noqa: E402,F401
 
 
 def reset_rate_limits() -> None:
-    for limiter in LIMITS.values():
-        limiter.reset()
+    """Tests: forget every in-process counter."""
+    rate_limit.reset_local()
 
 
-def _enforce(name: str, key: str) -> None:
-    retry = LIMITS[name].hit(_key(key))
-    if retry is not None:
-        minutes = max(1, math.ceil(retry / 60))
-        raise HTTPException(
-            status_code=429,
-            detail=f"Too many attempts. Try again in {minutes} minute{'s' if minutes != 1 else ''}.",
-            headers={"Retry-After": str(retry)},
-        )
-
-
-def client_ip(request: Request) -> str:
-    # uvicorn runs with --proxy-headers, so this is the address Render forwarded.
-    return (request.client.host if request.client else None) or "unknown"
+async def _enforce(repo: Any, name: str, key: str) -> None:
+    await rate_limit.consume(repo, name, key)
 
 
 # ---------------------------------------------------------------------------
@@ -184,7 +120,7 @@ class ResetValidateBody(BaseModel):
 
 class ResetConfirmBody(BaseModel):
     token: str = Field(min_length=1, max_length=512)
-    new_password: str = Field(min_length=6)
+    new_password: str = Field(min_length=8)
 
     @field_validator("new_password")
     @classmethod
@@ -297,6 +233,14 @@ async def token_is_valid(repo: Any, token: str) -> bool:
     return bool(expires and expires > now_utc())
 
 
+async def mark_email_verified(repo: Any, user_id: str, email: Optional[str]) -> None:
+    """Best effort (the column exists once migration 023 is applied): never fails the caller."""
+    try:
+        await repo.update_user(user_id, {"email_verified": True, "email_verified_at": now_utc()})
+    except Exception:
+        log.warning(json.dumps({"event": "email_verified_not_recorded"}))
+
+
 async def complete_reset(repo: Any, token: str, new_password: str) -> str:
     """Consume the token, set the password, end all sessions. Returns the user_id.
 
@@ -310,7 +254,9 @@ async def complete_reset(repo: Any, token: str, new_password: str) -> str:
     user = await repo.get_user_by_id(user_id)
     if not user:
         raise HTTPException(status_code=400, detail=INVALID_TOKEN_MESSAGE)
-    await repo.update_user(user_id, {"password_hash": hash_password(new_password)})
+    await repo.update_user(user_id, {"password_hash": await hash_password_async(new_password)})
+    # The link went to the account's address, so the owner has just proved they control it.
+    await mark_email_verified(repo, user_id, user.get("email"))
     # Whoever had the old password may hold a session: sign out everywhere.
     await repo.delete_user_sessions(user_id)
     await repo.invalidate_password_resets(user_id, now)
@@ -339,19 +285,19 @@ def build_password_reset_router(get_repo: Callable[[], Any]) -> APIRouter:
     @router.post("/api/auth/password-reset/request")
     async def request_reset(body: ResetRequestBody, request: Request, background: BackgroundTasks):
         email = body.email.lower().strip()
-        _enforce("request_ip", client_ip(request))
-        _enforce("request_email", email)
+        await _enforce(get_repo(), "request_ip", client_ip(request))
+        await _enforce(get_repo(), "request_email", email)
         background.add_task(_issue_in_background, email, public_base_url(request))
         return {"ok": True, "message": GENERIC_REQUEST_MESSAGE}
 
     @router.post("/api/auth/password-reset/validate")
     async def validate_reset(body: ResetValidateBody, request: Request):
-        _enforce("validate_ip", client_ip(request))
+        await _enforce(get_repo(), "validate_ip", client_ip(request))
         return {"valid": await token_is_valid(get_repo(), body.token)}
 
     @router.post("/api/auth/password-reset/confirm")
     async def confirm_reset(body: ResetConfirmBody, request: Request):
-        _enforce("confirm_ip", client_ip(request))
+        await _enforce(get_repo(), "confirm_ip", client_ip(request))
         await complete_reset(get_repo(), body.token, body.new_password)
         log.info(json.dumps({"event": "password_reset_completed"}))
         return {"ok": True}
@@ -401,8 +347,8 @@ input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #D6D6D2;bor
 <a id="open" class="btn" href="#">Open in the Vocabist app</a>
 <p>Or set it here:</p>
 <form id="f">
-<label for="p1">New password</label><input id="p1" type="password" autocomplete="new-password" minlength="6" required>
-<label for="p2">Confirm new password</label><input id="p2" type="password" autocomplete="new-password" minlength="6" required>
+<label for="p1">New password</label><input id="p1" type="password" autocomplete="new-password" minlength="8" required>
+<label for="p2">Confirm new password</label><input id="p2" type="password" autocomplete="new-password" minlength="8" required>
 <p id="msg" role="status"></p>
 <button id="go" type="submit">Set new password</button>
 </form></div>
@@ -421,7 +367,7 @@ input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #D6D6D2;bor
   document.getElementById('f').addEventListener('submit',function(ev){
     ev.preventDefault();
     var a=document.getElementById('p1').value,b=document.getElementById('p2').value;
-    if(a.length<6){msg.className='err';msg.textContent='Use at least 6 characters.';return;}
+    if(a.length<8){msg.className='err';msg.textContent='Use at least 8 characters.';return;}
     if(a!==b){msg.className='err';msg.textContent='The passwords do not match.';return;}
     var btn=document.getElementById('go');btn.disabled=true;msg.className='';msg.textContent='Saving...';
     fetch('/api/auth/password-reset/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,new_password:a})})

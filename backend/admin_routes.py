@@ -39,19 +39,29 @@ def _admin_emails() -> set:
 
 
 def _admin_user_ids() -> set:
-    """Optional second allowlist. Email ownership is not verified at sign-up, so a listed
-    address that was never registered could be claimed by anyone; when ADMIN_USER_IDS
-    is set, an administrator must match both lists."""
+    """Optional pin: account ids (not emails) that may be administrators. When set, an
+    administrator must also be on this list. It is how an operator vouches for an existing
+    account (SEC-04) and is recommended in production."""
     raw = os.environ.get("ADMIN_USER_IDS", "")
     return {e.strip() for e in raw.split(",") if e.strip()}
 
 
 def is_admin_user(user: dict) -> bool:
+    """Server-side admin decision (SEC-04). All of:
+      * the email is on the ADMIN_EMAILS allow-list;
+      * the identity is proven: either the account id is pinned in ADMIN_USER_IDS (the
+        operator vouches for that exact account), or - without a pin - the account's email
+        has been verified. Email ownership is not checked at sign-up, so an allow-listed
+        address that nobody had registered yet could otherwise be claimed by anyone.
+    """
+    from email_verification import email_is_verified
     email = (user.get("email") or "").lower()
     if not email or email not in _admin_emails():
         return False
     ids = _admin_user_ids()
-    return not ids or user.get("user_id") in ids
+    if ids:
+        return user.get("user_id") in ids
+    return email_is_verified(user)
 
 
 def _now_iso() -> str:
@@ -70,6 +80,11 @@ def build_admin_router(repo, get_current_user):
     # ------------------------------------------------------------------ #
     # whoami — lets the client decide whether to show the Admin entry
     # ------------------------------------------------------------------ #
+    @router.get("/openapi.json")
+    async def admin_openapi(request: Request, admin: dict = Depends(get_current_admin)):
+        """The API schema for administrators; the public /openapi.json is off in production (SEC-09)."""
+        return request.app.openapi()
+
     @router.get("/me")
     async def admin_me(user: dict = Depends(get_current_user)):
         return {"is_admin": is_admin_user(user), "email": user.get("email")}
