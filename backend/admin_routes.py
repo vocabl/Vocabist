@@ -58,6 +58,12 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _public_validation(v: Dict[str, Any]) -> Dict[str, Any]:
+    """Validation result for an error response: codes and messages only. normalized_data is
+    the whole record (with datetimes, so not JSON-serialisable) and is never needed there."""
+    return {k: val for k, val in (v or {}).items() if k != "normalized_data"}
+
+
 def build_admin_router(repo, get_current_user):
     router = APIRouter(prefix="/api/admin")
 
@@ -390,7 +396,8 @@ def build_admin_router(repo, get_current_user):
         validation = await _validate(word_id, merged, id_by_key)
         if not validation["valid"] or problems:
             raise HTTPException(status_code=422, detail={"message": "The edited word is not valid",
-                                                         "validation": validation, "problems": problems})
+                                                         "validation": _public_validation(validation),
+                                                         "problems": problems})
         readiness = publish_readiness(merged, known_headwords=set(id_by_key.keys()))
         if w.get("status") == "PUBLISHED" and not readiness["ready"]:
             raise HTTPException(status_code=422, detail={"message": "A published word must keep passing the publish checks",
@@ -754,7 +761,7 @@ def build_admin_router(repo, get_current_user):
         check = await _publish_check(word_id, w, reviewed)
         if not check["ok"]:
             raise HTTPException(status_code=400, detail={"message": "This word is not ready to publish",
-                                                         "validation": check["validation"],
+                                                         "validation": _public_validation(check["validation"]),
                                                          "readiness": check["readiness"]})
         # expected = the status just checked: an edit or status change in between is refused
         r = await _change_status(word_id, "PUBLISHED", admin, reason, _publish_details(check, reviewed),

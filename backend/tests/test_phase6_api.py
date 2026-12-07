@@ -103,7 +103,7 @@ def test_expressions_are_imported_for_review_and_published_through_the_word_gate
     r = admin.post("/api/admin/vocabulary/import-expressions", headers=H).json()
     assert len(r["created"]) == len(EXPRESSIONS) and not r["rejected"]
     assert admin.post("/api/admin/vocabulary/import-expressions", headers=H).json()["created"] == []   # never twice
-    pv = repo.words["put-off"]
+    pv = copy.deepcopy(repo.words["put-off"])
     assert pv["status"] == "REVIEW" and pv["entry_type"] == "phrasal_verb" and pv["phrasal"]["separable"] is True
     assert c.get("/api/expressions").json()["expressions"] == []                  # nothing public before review
     q = admin.get("/api/admin/vocabulary/review?part_of_speech=phrasal%20verb", headers=H).json()
@@ -111,7 +111,9 @@ def test_expressions_are_imported_for_review_and_published_through_the_word_gate
     bad = admin.patch("/api/admin/vocabulary/put-off", headers=H,
                       json={"phrasal": {**pv["phrasal"], "separable": None}})
     assert bad.status_code == 200                                                # edits allowed in review ...
-    assert admin.post("/api/admin/vocabulary/put-off/publish", headers=H).status_code == 400   # ... the gate blocks
+    blocked = admin.post("/api/admin/vocabulary/put-off/publish", headers=H)
+    assert blocked.status_code == 400                                           # ... the gate blocks, with reasons
+    assert "MALFORMED_PHRASAL" in {b["code"] for b in blocked.json()["detail"]["readiness"]["blocking"]}
     admin.patch("/api/admin/vocabulary/put-off", headers=H, json={"phrasal": pv["phrasal"]})
     assert admin.post("/api/admin/vocabulary/put-off/publish", headers=H).status_code == 200
     lst = c.get("/api/expressions?type=phrasal_verb").json()["expressions"]
