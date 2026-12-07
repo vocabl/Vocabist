@@ -45,3 +45,87 @@ export function sourceLabel(source: FeedbackSection['source']): string | null {
 export function tryAgainKeepsText(fb: StructuredFeedback | null | undefined): boolean {
   return Boolean(fb && (fb.improvement || fb.natural_version));
 }
+
+// ---------------------------------------------------------------- Smart Review card
+export type ReviewCounts = {
+  due: number; overdue: number; learning_due?: number; maintenance_due?: number; maintenance_today?: number;
+  /** Model estimates (newer APIs only). */
+  estimated_minutes?: number; needs_attention?: number; forget_soon?: number;
+};
+
+/** One line for the Smart Review card: what is due, roughly how long it takes, what is overdue. */
+export function reviewMeta(r: ReviewCounts): string {
+  if (!r.due) {
+    return r.forget_soon ? `Nothing due now · ${r.forget_soon} coming up in the next few days` : 'Nothing due right now';
+  }
+  const parts = [`${r.due} due`];
+  if (r.estimated_minutes) parts.push(`about ${r.estimated_minutes} min`);
+  if (r.overdue) parts.push(`${r.overdue} overdue`);
+  if (r.maintenance_today) parts.push(`${r.maintenance_today} mastered ${r.maintenance_today === 1 ? 'check' : 'checks'}`);
+  return parts.join(' · ');
+}
+
+// ---------------------------------------------------------------- Progress: memory insights
+type WordRef = { word_id: string; headword: string };
+export type MemoryInsights = {
+  is_estimate: true; note: string; due: number; estimated_minutes: number;
+  needs_attention: { count: number; words: WordRef[] };
+  recently_mastered: { count: number; words: WordRef[] };
+  maintained: { count: number };
+  forget_soon: { count: number; words: WordRef[]; days: number };
+};
+export type InsightLine = { key: string; text: string; words: WordRef[] };
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Lines with a count of zero are left out, so nothing is shown that did not happen. */
+export function memoryInsightLines(mi: MemoryInsights | null | undefined): InsightLine[] {
+  if (!mi) return [];
+  const out: InsightLine[] = [];
+  if (mi.needs_attention.count) {
+    out.push({ key: 'attention', words: mi.needs_attention.words,
+      text: `${plural(mi.needs_attention.count, 'word needs', 'words need')} attention: missed last time or fading` });
+  }
+  if (mi.forget_soon.count) {
+    out.push({ key: 'forget_soon', words: mi.forget_soon.words,
+      text: `${plural(mi.forget_soon.count, 'word is', 'words are')} likely to need a review in the next ${mi.forget_soon.days} days` });
+  }
+  if (mi.recently_mastered.count) {
+    out.push({ key: 'mastered', words: mi.recently_mastered.words,
+      text: `${plural(mi.recently_mastered.count, 'word', 'words')} mastered in the last 14 days` });
+  }
+  if (mi.maintained.count) {
+    out.push({ key: 'maintained', words: [],
+      text: `${plural(mi.maintained.count, 'mastered word', 'mastered words')} kept up with a correct review in the last 30 days` });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- Progress: skills and reading
+export type SkillRate = { answered: number; correct: number; accuracy: number | null };
+export type Skills = Record<'recognition' | 'recall' | 'context' | 'listening', SkillRate>;
+export type SkillRow = { key: string; label: string; help: string } & SkillRate;
+
+const SKILL_TEXT: [keyof Skills, string, string][] = [
+  ['recognition', 'Recognising', 'Choosing the right word or meaning'],
+  ['recall', 'Recalling', 'Typing the word or its meaning from memory'],
+  ['context', 'Using in context', 'Completing sentences and word partners'],
+  ['listening', 'Listening', 'Answers to questions you heard'],
+];
+
+/** Listening is shown only once the learner has answered a listening question. */
+export function skillRows(s: Skills | null | undefined): SkillRow[] {
+  if (!s) return [];
+  return SKILL_TEXT
+    .filter(([k]) => s[k] && (k !== 'listening' || s[k].answered > 0))
+    .map(([key, label, help]) => ({ key, label, help, ...s[key] }));
+}
+
+export type Reading = { articles: number; checks: number; comprehension: number | null };
+
+export function readingLine(r: Reading | null | undefined): string | null {
+  if (!r || !r.articles) return null;
+  const parts = [`${plural(r.articles, 'article', 'articles')} read in the last 30 days`];
+  if (r.comprehension != null) parts.push(`${r.comprehension}% of comprehension questions right`);
+  return parts.join(' · ');
+}

@@ -69,6 +69,7 @@ jobs:
           tests/test_reading_api.py
           tests/test_discovery_api.py
           tests/test_sentence_feedback_api.py
+          tests/test_learning_insights.py
           tests/test_smart_review.py
           tests/test_smart_review_api.py
           tests/test_sentence_feedback.py

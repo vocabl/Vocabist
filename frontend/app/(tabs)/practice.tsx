@@ -18,12 +18,13 @@ import { api } from '@/src/api/client';
 import { loadResume, resumeHref, type ResumeState } from '@/src/utils/resume';
 import { continueHref, continueSubtitle, pickContinue, type ActiveSessionResponse } from '@/src/utils/serverSession';
 import { sourceMeta } from '@/src/utils/practiceSession';
+import { reviewMeta, type ReviewCounts } from '@/src/utils/learning';
 
 type Topic = { slug: string; name: string; icon: string; word_count: number };
 type Overview = {
   new_available: number;
-  // learning_due / maintenance_* come from Smart Review (API with migration 017); older APIs omit them
-  reviews: { due: number; overdue: number; learning_due?: number; maintenance_due?: number; maintenance_today?: number };
+  // learning_due / maintenance_* / estimates come from Smart Review; older APIs omit them
+  reviews: ReviewCounts;
   weak_count: number; saved_count: number; practised_count: number;
 };
 type Summary = { goal: { target: number; done: number }; today: { answered: number; new_words: number; reviews: number } };
@@ -221,14 +222,6 @@ function DailyStat({ value, label, warn }: { value: number; label: string; warn?
       <AppText variant="caption" color={colors.muted}>{label}</AppText>
     </View>
   );
-}
-
-function reviewMeta(r: Overview['reviews']): string {
-  if (!r.due) return 'Nothing due right now';
-  const parts = [`${r.due} due`];
-  if (r.overdue) parts.push(`${r.overdue} overdue`);
-  if (r.maintenance_today) parts.push(`${r.maintenance_today} mastered ${r.maintenance_today === 1 ? 'check' : 'checks'}`);
-  return parts.join(' · ');
 }
 
 function ModeCard({ icon, tone = 'brand', title, text, meta, onPress, disabled, testID }: {

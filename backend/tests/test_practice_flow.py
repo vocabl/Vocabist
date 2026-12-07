@@ -244,7 +244,8 @@ def test_review_source_is_smart_review_order_with_mastered_maintenance(env):
         assert ids[:3] == ["wander", "gather", "argue"] and "borrow" not in ids   # mastered stays in review
     ov = client.get("/api/practice/overview").json()
     assert ov["reviews"] == {"due": 3, "overdue": 1, "learning_due": 2, "maintenance_due": 1,
-                             "maintenance_today": 1}
+                             "maintenance_today": 1, "estimated_minutes": 3, "needs_attention": 1,
+                             "forget_soon": 0}   # borrow has no answers yet, so it is not an estimate
     rq = client.get("/api/review/queue?limit=2").json()
     assert [i["id"] for i in rq["items"]] == ["wander", "gather"] and rq["has_more"] is True
     assert rq["items"][0]["retrievability"] == 0.865 and rq["counts"]["due"] == 3

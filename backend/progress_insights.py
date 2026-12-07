@@ -305,3 +305,47 @@ def window_start(now: datetime, tz: LocalTZ, days: int = WINDOW_DAYS, today: Opt
     """UTC instant at which the first chart day begins (local midnight, DST-aware)."""
     first: date = (today or local_day(now, tz)) - timedelta(days=days - 1)
     return local_midnight_utc(first, tz)
+
+
+# --------------------------------------------------------------------------- skills & reading
+SKILLS = ("recognition", "recall", "context")
+LISTENING = {"listening_choice", "listening_spelling"}
+
+
+def skill_accuracy(events: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
+    """Accuracy per skill over the window: recognition (choose the answer), recall (produce
+    it), context (use it in a sentence frame), plus listening answers. Each answer counts
+    once (events are deduped by the caller); a rate needs MIN_ANSWERS_FOR_RATE answers.
+    Uses the event's stored `skill`; older events fall back to their mode."""
+    import smart_review
+    tally = {s: [0, 0] for s in SKILLS + ("listening",)}
+    for e in events:
+        props = e.get("props") or {}
+        if not props.get("word_id"):
+            continue
+        ok = bool(props.get("correct"))
+        sk = props.get("skill") if props.get("skill") in SKILLS else smart_review.skill_of(props.get("mode"))
+        tally[sk][0] += ok
+        tally[sk][1] += 1
+        if props.get("mode") in LISTENING:
+            tally["listening"][0] += ok
+            tally["listening"][1] += 1
+    return {k: {"answered": t, "correct": c, "accuracy": _rate(c, t)} for k, (c, t) in tally.items()}
+
+
+def reading_activity(events: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
+    """Articles finished (comprehension check submitted) in the window. An article read
+    twice counts once in `articles`; the score is the latest attempt per article."""
+    latest: Dict[str, Dict[str, Any]] = {}
+    checks = 0
+    for e in sorted(events, key=lambda e: _aware(e.get("created_at")) or datetime.min.replace(tzinfo=timezone.utc)):
+        props = e.get("props") or {}
+        aid = props.get("article_id")
+        if not aid:
+            continue
+        checks += 1
+        latest[aid] = props
+    correct = sum(int(p.get("correct") or 0) for p in latest.values())
+    total = sum(int(p.get("total") or 0) for p in latest.values())
+    return {"articles": len(latest), "checks": checks,
+            "comprehension": round(100 * correct / total) if total else None}

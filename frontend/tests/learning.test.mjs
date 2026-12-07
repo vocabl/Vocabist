@@ -39,3 +39,45 @@ test('UseItPanel renders the structured feedback and a try-again action', () => 
   assert.match(panel, /testID="use-it-try-again"/);
   assert.match(panel, /AI opinion/);
 });
+
+import { memoryInsightLines, readingLine, reviewMeta, skillRows } from '../src/utils/learning.ts';
+
+test('Smart Review card shows count, time estimate and overdue; older APIs still work', () => {
+  assert.equal(reviewMeta({ due: 5, overdue: 2, maintenance_today: 1, estimated_minutes: 5 }),
+    '5 due · about 5 min · 2 overdue · 1 mastered check');
+  assert.equal(reviewMeta({ due: 3, overdue: 0 }), '3 due');
+  assert.equal(reviewMeta({ due: 0, overdue: 0 }), 'Nothing due right now');
+  assert.equal(reviewMeta({ due: 0, overdue: 0, forget_soon: 2 }), 'Nothing due now · 2 coming up in the next few days');
+});
+
+test('memory insight lines skip zero counts and keep word links', () => {
+  const mi = {
+    is_estimate: true, note: 'n', due: 1, estimated_minutes: 1,
+    needs_attention: { count: 1, words: [{ word_id: 'w', headword: 'wander' }] },
+    recently_mastered: { count: 0, words: [] }, maintained: { count: 3 },
+    forget_soon: { count: 2, words: [], days: 3 },
+  };
+  const lines = memoryInsightLines(mi);
+  assert.deepEqual(lines.map((l) => l.key), ['attention', 'forget_soon', 'maintained']);
+  assert.match(lines[0].text, /^1 word needs attention/);
+  assert.equal(lines[0].words[0].headword, 'wander');
+  assert.match(lines[1].text, /^2 words are likely to need a review in the next 3 days/);
+  assert.deepEqual(memoryInsightLines(undefined), []);
+});
+
+test('skill rows hide listening until it was practised; reading line only when something was read', () => {
+  const r = (answered) => ({ answered, correct: answered, accuracy: answered >= 5 ? 100 : null });
+  const s = { recognition: r(6), recall: r(2), context: r(0), listening: r(0) };
+  assert.deepEqual(skillRows(s).map((x) => x.key), ['recognition', 'recall', 'context']);
+  assert.equal(skillRows({ ...s, listening: r(1) }).length, 4);
+  assert.deepEqual(skillRows(null), []);
+  assert.equal(readingLine({ articles: 2, checks: 3, comprehension: 71 }),
+    '2 articles read in the last 30 days · 71% of comprehension questions right');
+  assert.equal(readingLine({ articles: 0, checks: 0, comprehension: null }), null);
+});
+
+test('Practice and Progress screens use the shared helpers', () => {
+  assert.match(src('app/(tabs)/practice.tsx'), /import \{ reviewMeta, type ReviewCounts \} from '@\/src\/utils\/learning'/);
+  const prog = src('app/progress.tsx');
+  for (const id of ['progress-skills', 'progress-reading', 'progress-memory-insights']) assert.ok(prog.includes(id), id);
+});

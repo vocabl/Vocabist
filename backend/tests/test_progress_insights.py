@@ -177,6 +177,25 @@ def test_overview_survives_unreadable_answer_log(env, monkeypatch):
     assert o["activity"] is None and o["recall"] is None and o["levels"] is not None
 
 
+def test_overview_reports_skills_reading_and_memory_insights(env):
+    client, repo, who = env
+    now = datetime.now(timezone.utc)
+    repo.progress["u1"]["w2"] = P("w2", "LEARNING", nr=now - timedelta(days=2), recent=[1, 0], wrong=1)
+    for i in range(5):
+        repo.events["u1"].append({"event": "answer_submitted", "created_at": now - timedelta(minutes=i),
+                                  "props": {"word_id": "w2", "correct": i < 4, "mode": "spelling", "skill": "recall",
+                                            "attempt_id": f"a{i}"}})
+    repo.events["u1"].append({"event": "article_completed", "created_at": now,
+                              "props": {"article_id": "a-busy-saturday", "correct": 2, "total": 3}})
+    o = client.get("/api/progress/overview").json()
+    assert o["skills"]["recall"] == {"answered": 5, "correct": 4, "accuracy": 80}
+    assert o["skills"]["recognition"]["accuracy"] is None
+    assert o["reading"] == {"articles": 1, "checks": 1, "comprehension": 67}
+    mi = o["memory_insights"]
+    assert mi["is_estimate"] is True and mi["needs_attention"]["count"] == 1
+    assert mi["needs_attention"]["words"][0]["word_id"] == "w2" and "word_ids" not in mi["needs_attention"]
+
+
 def test_profile_update_persists_valid_values_only(env):
     client, repo, who = env
     r = client.patch("/api/profile", json={"name": "  Asha   K ", "daily_minutes": 15, "level": "b2", "reason": "IELTS"})

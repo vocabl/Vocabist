@@ -1329,6 +1329,18 @@ _RECENT_ATTEMPTS: dict = {}     # (user_id, attempt_id) -> response; first line 
 _RECENT_ATTEMPTS_MAX = 5000
 
 
+def _with_headwords(insights: dict, by_id: dict) -> dict:
+    """Replace the word id lists of review_insights with small word cards."""
+    out = dict(insights)
+    for key in ("needs_attention", "recently_mastered", "forget_soon"):
+        if "word_ids" in out.get(key, {}):
+            sec = dict(out[key])
+            sec["words"] = [{"word_id": wid, "headword": (by_id.get(wid) or {}).get("headword") or wid}
+                            for wid in sec.pop("word_ids")]
+            out[key] = sec
+    return out
+
+
 @api.get("/practice/overview")
 async def practice_overview(user: dict = Depends(get_current_user), clock=Depends(user_clock)):
     """Counts for the Practice tab (read-only, real data only)."""
@@ -1336,12 +1348,17 @@ async def practice_overview(user: dict = Depends(get_current_user), clock=Depend
     progresses = await repo.get_all_progress(user["user_id"])
     now = now_utc()
     bd = smart_review.breakdown(progresses, now)
+    ins = smart_review.review_insights(progresses, now)
     weak = await weak_word_ids(user["user_id"], limit=1000)
     saved = await repo.get_saved_words_sorted(user["user_id"])
     return {
         "new_available": sel["new_count"],
         "reviews": {"due": bd["due"], "overdue": bd["overdue"], "learning_due": bd["learning_due"],
-                    "maintenance_due": bd["maintenance_due"], "maintenance_today": bd["maintenance_today"]},
+                    "maintenance_due": bd["maintenance_due"], "maintenance_today": bd["maintenance_today"],
+                    # model estimates for the review card (Smart Review)
+                    "estimated_minutes": ins["estimated_minutes"],
+                    "needs_attention": ins["needs_attention"]["count"],
+                    "forget_soon": ins["forget_soon"]["count"]},
         "weak_count": len(weak),
         "saved_count": len(saved),
         "practised_count": sum(1 for p in progresses if int(p.get("times_seen", 0) or 0) > 0),
@@ -2152,6 +2169,12 @@ async def progress_overview(
     except Exception:
         topics = None
 
+    try:
+        reading = pi.reading_activity(await repo.get_events_since(uid, "article_completed", since))
+    except Exception as e:
+        logging.getLogger("vocabist").warning("progress overview: reading events unavailable: %s", e)
+        reading = None
+
     counts = pi.vocabulary_counts(progresses, now)
     weak = []
     for wid in await weak_word_ids(uid, limit=6):
@@ -2185,6 +2208,10 @@ async def progress_overview(
         "student_level": prof.get("level"),
         # Smart Review model estimates (labelled as such): recall chance, stages, upcoming reviews
         "memory": smart_review.memory_summary(progresses, now),
+        "memory_insights": _with_headwords(smart_review.review_insights(progresses, now), by_id),
+        # recognition / recall / context / listening accuracy over the same window
+        "skills": pi.skill_accuracy(window_events) if events is not None else None,
+        "reading": reading,
     }
     if left_known:
         out["new_words_left"] = left

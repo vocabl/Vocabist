@@ -17,6 +17,9 @@ import { CoverageRow, MeasureRow, RateRow } from '@/src/components/progress/Prog
 import { api, ApiError } from '@/src/api/client';
 import { tabHref } from '@/src/navigation';
 import { clientClock, clockQuery } from '@/src/utils/dailyPlan';
+import {
+  memoryInsightLines, readingLine, skillRows, type MemoryInsights, type Reading, type Skills,
+} from '@/src/utils/learning';
 
 type Rate = { correct: number; answered?: number; wrong?: number; accuracy: number | null };
 type Overview = {
@@ -44,6 +47,10 @@ type Overview = {
     stages: Record<'exposure' | 'recognition' | 'independent_recall' | 'contextual_use' | 'long_term_retention', number>;
     mastered_now: number; mastered_ever: number; upcoming: number[];
   };
+  /** Newer APIs: Smart Review insights, accuracy per skill and reading activity. */
+  memory_insights?: MemoryInsights;
+  skills?: Skills | null;
+  reading?: Reading | null;
 };
 
 const STAGE_LABELS: [keyof NonNullable<Overview['memory']>['stages'], string][] = [
@@ -227,6 +234,20 @@ export default function ProgressScreen() {
         )}
       </View>
 
+      {/* D2. Skills and reading */}
+      {skillRows(o.skills).some((r) => r.answered > 0) || readingLine(o.reading) ? (
+        <View style={styles.section} testID="progress-skills">
+          <SectionHeader title="Skills" subtitle="Accuracy by kind of question, last 30 days" />
+          {skillRows(o.skills).map((r) => (
+            <RateRow key={r.key} label={r.label} help={r.help} accuracy={r.accuracy} correct={r.correct}
+              total={r.answered} minAnswers={o.recall?.min_answers ?? 5} />
+          ))}
+          {readingLine(o.reading) ? (
+            <AppText variant="body" style={{ marginTop: 10 }} testID="progress-reading">{readingLine(o.reading)}</AppText>
+          ) : null}
+        </View>
+      ) : null}
+
       {/* E. Memory: model estimates, labelled as such */}
       {o.memory && o.memory.words_estimated > 0 ? (
         <View style={styles.section} testID="progress-memory">
@@ -247,6 +268,25 @@ export default function ProgressScreen() {
           <AppText variant="caption" color={colors.muted} style={{ marginTop: 10 }} testID="progress-memory-mastered">
             {`${o.memory.mastered_now} mastered now${o.memory.mastered_ever > o.memory.mastered_now ? ` · ${o.memory.mastered_ever} mastered at some point` : ''} · ${o.memory.upcoming.reduce((a, b) => a + b, 0)} reviews in the next 7 days`}
           </AppText>
+          {memoryInsightLines(o.memory_insights).length ? (
+            <View style={{ gap: 8, marginTop: 12 }} testID="progress-memory-insights">
+              {memoryInsightLines(o.memory_insights).map((l) => (
+                <View key={l.key} testID={`progress-insight-${l.key}`}>
+                  <AppText variant="body">{l.text}</AppText>
+                  {l.words.length ? (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+                      {l.words.map((w) => (
+                        <Pressable key={w.word_id} onPress={() => go(`/word/${w.word_id}`)} accessibilityRole="link"
+                          accessibilityLabel={`Open ${w.headword}`} hitSlop={6} style={{ minHeight: 32, justifyContent: 'center' }}>
+                          <AppText variant="label" color={colors.brand}>{w.headword}</AppText>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          ) : null}
         </View>
       ) : null}
 

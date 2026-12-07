@@ -326,6 +326,62 @@ def breakdown(progresses: Iterable[Dict[str, Any]], now: datetime) -> Dict[str, 
             "overdue": overdue}
 
 
+# --------------------------------------------------------------------------- insights
+ITEMS_PER_MINUTE = 1.2            # same pace as the daily target (home_summary.daily_target)
+ATTENTION_RECALL = 0.7            # estimated recall below this: the word needs attention
+RECENT_MASTERED_DAYS = 14
+MAINTAINED_DAYS = 30
+FORGET_SOON_DAYS = 3
+INSIGHT_IDS = 5
+
+
+def estimated_minutes(items: int) -> int:
+    return math.ceil(items / ITEMS_PER_MINUTE) if items > 0 else 0
+
+
+def review_insights(progresses: Iterable[Dict[str, Any]], now: datetime) -> Dict[str, Any]:
+    """Smart Review at a glance (all model estimates, never test results):
+    - needs_attention: words still being learned whose last answer was wrong or whose
+      estimated recall is below 70 %, weakest first;
+    - recently_mastered: mastered for the first time in the last 14 days, newest first;
+    - maintained: mastered words answered correctly in the last 30 days;
+    - forget_soon: not due yet, but due within 3 days: FSRS schedules a review when
+      predicted recall reaches the target, so these are the next likely to slip.
+    Each list holds at most 5 word ids; counts are complete."""
+    now = _utc(now)
+    rows = [p for p in progresses if int(p.get("times_seen") or 0) > 0 and p.get("word_id")]
+    attention, mastered_recent, forget = [], [], []
+    maintained = 0
+    for p in rows:
+        r = retrievability(p, now) if p.get("last_reviewed_at") else 1.0
+        recent = list(p.get("recent_results") or [])
+        last = _aware(p.get("last_reviewed_at"))
+        if p.get("status") == "MASTERED":
+            fm = _aware(p.get("first_mastered_at"))
+            if fm and now - _utc(fm) <= timedelta(days=RECENT_MASTERED_DAYS):
+                mastered_recent.append((-_utc(fm).timestamp(), p["word_id"]))
+            if last and now - _utc(last) <= timedelta(days=MAINTAINED_DAYS) and recent[-1:] == [1]:
+                maintained += 1
+        elif (recent[-1:] == [0]) or r < ATTENTION_RECALL:
+            attention.append((round(r, 9), p["word_id"]))
+        nr = _aware(p.get("next_review_at"))
+        if nr and now < _utc(nr) <= now + timedelta(days=FORGET_SOON_DAYS):
+            forget.append((_utc(nr).timestamp(), p["word_id"]))
+    due = breakdown(rows, now)["due"]
+
+    def top(xs):
+        return [w for _, w in sorted(xs)[:INSIGHT_IDS]]
+
+    return {
+        "is_estimate": True, "model": "FSRS-6", "note": MEMORY_NOTE,
+        "due": due, "estimated_minutes": estimated_minutes(due),
+        "needs_attention": {"count": len(attention), "word_ids": top(attention)},
+        "recently_mastered": {"count": len(mastered_recent), "word_ids": top(mastered_recent)},
+        "maintained": {"count": maintained},
+        "forget_soon": {"count": len(forget), "word_ids": top(forget), "days": FORGET_SOON_DAYS},
+    }
+
+
 # --------------------------------------------------------------------------- progress
 MEMORY_NOTE = ("Estimates from the FSRS-6 memory model, based on your answers. They are "
                "predictions, not test results.")
