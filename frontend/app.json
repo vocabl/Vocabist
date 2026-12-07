@@ -115,7 +115,7 @@
         {
           "photosPermission": "Vocabist lets you choose a photo of study material so it can find vocabulary for you to study. Photos are not stored.",
           "cameraPermission": "Vocabist uses the camera to photograph a page so it can find vocabulary for you to study. Photos are processed to extract words and are not stored.",
-          "microphonePermission": false
+          "microphonePermission": "Vocabist uses the microphone only while you record yourself in Speaking practice. Recordings are checked and not stored."
         }
       ],
       [

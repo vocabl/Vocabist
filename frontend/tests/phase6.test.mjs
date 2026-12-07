@@ -55,6 +55,8 @@ test('speaking records only on tap, deletes the file and has no unknown-accent l
   const audio = app.expo.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-audio');
   assert.match(audio[1].microphonePermission, /only while you record/);
   assert.ok(!app.expo.android.blockedPermissions.includes('android.permission.RECORD_AUDIO'));
+  // a plugin with microphonePermission: false strips RECORD_AUDIO from the manifest (expo-image-picker did)
+  for (const p of app.expo.plugins.filter((x) => Array.isArray(x))) assert.notEqual(p[1]?.microphonePermission, false, p[0]);
 });
 
 test('new screens are wired to server endpoints', () => {

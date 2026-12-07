@@ -47,6 +47,14 @@ say "native-code:  $NATIVE"
 [ "$VER" = "$EXPECT_VER" ] || fail "versionName '$VER' != '$EXPECT_VER'"
 [ "$CODE" = "$EXPECT_CODE" ] || fail "versionCode '$CODE' != '$EXPECT_CODE'"
 [ "$NATIVE" = "arm64-v8a" ] || fail "native-code is '$NATIVE', expected only arm64-v8a"
+# Permissions: the microphone is declared for Speaking practice (requested only when the
+# learner taps Record); permissions blocked in app.json must stay absent.
+PERMS="$(sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" <<<"$BADGING" | sort | tr '\n' ' ')"
+say "permissions:  $PERMS"
+grep -q "android.permission.RECORD_AUDIO" <<<"$PERMS" || fail "RECORD_AUDIO missing: Speaking practice cannot record"
+for p in android.permission.SYSTEM_ALERT_WINDOW android.permission.READ_EXTERNAL_STORAGE android.permission.WRITE_EXTERNAL_STORAGE; do
+  if grep -q "$p " <<<"$PERMS "; then fail "$p must not be in the APK"; fi
+done
 LIBDIRS="$(unzip -Z1 "$APK" | sed -n 's#^lib/\([^/]*\)/.*#\1#p' | sort -u | tr '\n' ' ')"
 say "lib_dirs:     $LIBDIRS"
 [ "$LIBDIRS" = "arm64-v8a " ] || fail "unexpected lib ABIs: $LIBDIRS"
