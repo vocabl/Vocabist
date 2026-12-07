@@ -1,1 +1,4 @@
 .env
+content_review_state.json
+content_review_state.json.tmp
+prereview_report.md

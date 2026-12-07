@@ -1,13 +1,14 @@
 name: Android emulator smoke test
 
-# Builds the release app for x86_64 (the emulator's ABI; the shipped preview APK is
-# arm64-only, see android-apk.yml) and runs it on an Android emulator:
-#   1. cold start reaches the welcome screen ("Get started"),
-#   2. "Get started" opens onboarding, back, "I already have an account" opens sign-in,
-#   3. a force-stop and relaunch reaches the welcome screen again,
-#   4. no FATAL EXCEPTION / ANR for the app in logcat.
-# It never signs in or registers: nothing is written to the API. The welcome screen
-# may make read-only GET requests (e.g. /api/auth/providers) to the configured API.
+# Two release builds for x86_64 (the emulator's ABI) from the same commit:
+#   * production configuration (API https://vocabist-api-staging.onrender.com): cold start,
+#     onboarding, sign-in screen, relaunch, no crash. Never signs in; only read-only GETs.
+#   * end-to-end configuration: the same code with EXPO_PUBLIC_ALLOW_SERVER_OVERRIDE=1 and
+#     the API address http://10.0.2.2:8000 (cleartext allowed in this build only), pointing
+#     at a throwaway API on this runner: PostgreSQL with every migration, PostgREST, the real
+#     backend (DB_BACKEND=supabase). Test accounts exist only in that database. Authenticated
+#     UI checks run without NVIDIA/Azure, then with a local NVIDIA stub, then as an admin.
+# The shipped preview APK (arm64) is built and installed by android-apk.yml.
 # Emulator only: this is not a physical-device test.
 on:
   workflow_dispatch:
@@ -15,7 +16,12 @@ on:
     branches: [main]
     paths:
       - frontend/**
+      - backend/**
       - .github/workflows/android-emulator-smoke.yml
+      - .github/scripts/emulator-*.sh
+      - .github/scripts/e2e-stack.sh
+      - .github/scripts/ui_e2e.py
+      - .github/scripts/nvidia_stub.py
 
 permissions:
   contents: read
@@ -32,7 +38,19 @@ env:
 jobs:
   smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: vocabist
+          POSTGRES_DB: vocabist_e2e
+          POSTGRES_HOST_AUTH_METHOD: trust   # throwaway container on the runner
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vocabist -d vocabist_e2e"
+          --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v4
 
@@ -41,6 +59,25 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Backend dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt -c constraints.txt
+
+      - name: End-to-end API stack (PostgreSQL + PostgREST + API, no providers)
+        run: bash .github/scripts/e2e-stack.sh up
+
+      - name: API end-to-end checks (no NVIDIA, no Azure)
+        working-directory: backend
+        env:
+          E2E_WORK: ${{ github.workspace }}/e2e-work
+        run: python tests/e2e/api_e2e.py --phase base
 
       - name: Install dependencies (lockfile)
         working-directory: frontend
@@ -57,11 +94,32 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build release APK (x86_64, for the emulator)
+      - name: Build release APK (x86_64, production configuration)
         working-directory: frontend/android
         env:
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+          EXPO_PUBLIC_BUILD_ID: ${{ github.sha }}
+        run: |
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+          mkdir -p "$GITHUB_WORKSPACE/dist" && cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist/prod-x86_64.apk"
+
+      - name: Build release APK (x86_64, end-to-end configuration)
+        working-directory: frontend/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false
+          EXPO_PUBLIC_ALLOW_SERVER_OVERRIDE: "1"
+          EXPO_PUBLIC_BACKEND_URL: http://10.0.2.2:8000
+        run: |
+          M=app/src/main/AndroidManifest.xml
+          grep -q 'usesCleartextTraffic' "$M" && sed -i 's/android:usesCleartextTraffic="[a-z]*"/android:usesCleartextTraffic="true"/' "$M" \
+            || sed -i 's/<application /<application android:usesCleartextTraffic="true" /' "$M"
+          grep -o 'usesCleartextTraffic="true"' "$M"
+          # the JS bundle inlines EXPO_PUBLIC_*: drop the first build's bundle and Metro cache
+          rm -rf app/build/generated/assets app/build/generated/res/createBundleReleaseJsAndAssets \
+                 app/build/intermediates/assets ../node_modules/.cache "${TMPDIR:-/tmp}"/metro-* || true
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist/e2e-x86_64.apk"
+          unzip -p "$GITHUB_WORKSPACE/dist/e2e-x86_64.apk" assets/index.android.bundle | grep -aq "10.0.2.2:8000"
 
       - name: Enable KVM
         run: |
@@ -69,15 +127,38 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Smoke test on an API 34 emulator
+      - name: Smoke and authenticated end-to-end tests on an API 34 emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          E2E_WORK: ${{ github.workspace }}/e2e-work
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash .github/scripts/emulator-smoke.sh frontend/android/app/build/outputs/apk/release/app-release.apk
+          script: bash .github/scripts/emulator-e2e.sh dist/prod-x86_64.apk dist/e2e-x86_64.apk
+
+      - name: Results
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os
+          for f, title in (("e2e-work/api-results.json", "API end-to-end"), ("smoke/ui-results.json", "Android UI end-to-end")):
+              if not os.path.exists(f):
+                  print(f"### {title}\n\nno results file\n"); continue
+              rows = json.load(open(f))
+              ok = sum(r["ok"] for r in rows)
+              print(f"### {title}: {ok} passed, {len(rows) - ok} failed\n\n| Phase | Check | Result |\n|---|---|---|")
+              for r in rows:
+                  print(f"| {r.get('phase','')} | {r['check']} | {'PASS' if r['ok'] else 'FAIL ' + r['detail'][:120].replace('|','/')} |")
+              print()
+          PY
+          cp e2e-work/api-results.json smoke/ 2>/dev/null || true
+
+      - name: API log (on failure)
+        if: failure()
+        run: bash .github/scripts/e2e-stack.sh logs
 
       - uses: actions/upload-artifact@v4
         if: always()

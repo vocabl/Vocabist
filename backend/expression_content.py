@@ -1,6 +1,9 @@
-"""Curated phrasal verbs, idioms, expressions and confused-word comparisons.
+"""Phrasal verbs, idioms, expressions and confused-word comparisons.
 
-Written for Vocabist (not AI-generated). Imported as REVIEW by an admin
+Drafted for Vocabist by an AI assistant (Kiro Agent, commit 707dbf5), so they are stored
+with provenance AI_GENERATED and need a person's review ("I reviewed this") before
+publishing. Phase 6 labelled them "curated, not AI-generated"; Phase 7.1 corrected that
+(docs/PHASE_7_1_COMPLETION_REPORT.md). Imported as REVIEW by an admin
 (POST /api/admin/vocabulary/import-expressions, POST /api/admin/comparisons/import-curated)
 and published only after an editor checks each one. Grammar labels follow standard
 learner's dictionaries:
@@ -10,11 +13,14 @@ learner's dictionaries:
                 False -> the object always follows the particle ("look after her")
                 None  -> no object, so the question does not arise
 
-practice_items are hand-written questions with exactly one defensible answer:
+practice_items are drafted questions with exactly one defensible answer:
   particle  {"sentence": "... ____ ...", "options": [...], "answer": i, "explanation"}
   order     {"options": [two or three word orders], "answer": i, "explanation"}
   context   {"sentence": "... ____ ...", "options": [expressions], "answer": i, "explanation"}
 """
+
+PROVENANCE = "AI_GENERATED"
+
 
 _PV = "phrasal verb"
 

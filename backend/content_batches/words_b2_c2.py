@@ -37,7 +37,7 @@ WORDS_B2 = [
       "She is capable of managing the project alone.", "He is very capable.",
       ["capable of", "highly capable"], grammar=["capable of + -ing"],
       mistakes="Use “of”: “capable of doing”, not “capable to do”."),
-    W("clarify", "verb", "B2", B, ["work", "education"], "to make something clearer or easier to understand",
+    W("clarify", "verb", "B2", B, ["work", "education"], "to make something that is confusing or uncertain clearer, usually by giving more details",
       "Could you clarify what you mean by that?", "Please clarify the rules.",
       ["clarify the situation", "clarify a point"]),
     W("collaborate", "verb", "B2", B, ["work"], "to work together with others to create or achieve something",

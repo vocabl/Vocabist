@@ -17,7 +17,7 @@ Repository, December 2026 (after the changes in this release):
 | CEFR | B1 2, B2 10, C1 8 | A1-B2 36 each, C1 33, C2 33 |
 | Pass the automatic checks | 20 | 210 (2 failed before the relation fix below) |
 | Ready to publish | 20 | 0: all are AI-generated and need a person's review (`AI_NOT_REVIEWED`); see `docs/CONTENT_READINESS.md` |
-| Collocations | 20 (hand-written, 3 each) | 0 |
+| Collocations | 20 (written by an AI assistant (Kiro), 3 each) | 0 |
 | Contextual examples | 20 (one each, with a context label) | 0 |
 | US and UK IPA | 1 (`abate`) | 0 (only an IPA with no stated accent) |
 | Recorded audio | 0 | 0 |

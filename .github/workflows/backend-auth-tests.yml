@@ -18,7 +18,12 @@ name: Backend tests
 # tests/test_pg_content_audit.py, migration 018; tests/test_pg_upgrade_path.py, upgrade from
 # pre-012 data; tests/test_pg_security_baseline.py, RLS / grants / RPC contract, migration 019;
 # tests/test_pg_content_model.py, migration 021; tests/test_pg_learning_paths.py, migration 022;
-# tests/test_pg_expressions.py, migration 023).
+# tests/test_pg_expressions.py, migration 023; tests/test_pg_prereviews.py, migration 024).
+#
+# Job `e2e-api`: the real API (DB_BACKEND=supabase) against a throwaway PostgreSQL with every
+# migration and PostgREST (.github/scripts/e2e-stack.sh): accounts, practice, FSRS, XP,
+# sessions, content imports, authorization and pre-review, first without providers, then
+# with a local NVIDIA stub (tests/e2e/api_e2e.py). No real provider, no secrets.
 on:
   workflow_dispatch:
   push:
@@ -26,6 +31,8 @@ on:
     paths:
       - backend/**
       - .github/workflows/backend-auth-tests.yml
+      - .github/scripts/e2e-stack.sh
+      - .github/scripts/nvidia_stub.py
 
 permissions:
   contents: read
@@ -85,6 +92,9 @@ jobs:
           tests/test_phase6_api.py
           tests/test_phase7_content.py
           tests/test_phase7_api.py
+          tests/test_content_review.py
+          tests/test_prereview_api.py
+          tests/test_ai_coach_api.py
           tests/test_smart_review.py
           tests/test_smart_review_api.py
           tests/test_sentence_feedback.py
@@ -175,9 +185,9 @@ jobs:
       - name: Representative pre-012 data (upgrade path, tests/pg_legacy_fixture.py)
         run: python tests/pg_legacy_fixture.py
 
-      - name: Migrations 012-021 in order, each twice, each in one transaction (psql -1)
+      - name: Migrations 012-024 in order, each twice, each in one transaction (psql -1)
         run: |
-          for n in 012 013 014 015 016 017 018 019 020 021 022 023; do
+          for n in 012 013 014 015 016 017 018 019 020 021 022 023 024; do
             f=$(ls migrations/${n}_*.sql)
             echo "== $f"
             psql "$VOCABIST_PG_TEST_DSN" -1 -v ON_ERROR_STOP=1 -q -f "$f"
@@ -203,10 +213,95 @@ jobs:
           test "$(psql "$DEP" -tAc "SELECT count(*) FROM information_schema.columns WHERE table_name = 'user_word_progress' AND column_name LIKE 'srs_%'")" = "0"
 
       - name: PostgreSQL tests (real connections, threads, processes)
-        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py tests/test_pg_answers_and_plans.py tests/test_pg_session_completion.py tests/test_pg_learning_continuity.py tests/test_pg_entitlements.py tests/test_pg_smart_review.py tests/test_pg_content_audit.py tests/test_pg_upgrade_path.py tests/test_pg_security_baseline.py tests/test_pg_session_tokens.py tests/test_pg_content_model.py tests/test_pg_learning_paths.py tests/test_pg_expressions.py -k "not perf"
+        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py tests/test_pg_answers_and_plans.py tests/test_pg_session_completion.py tests/test_pg_learning_continuity.py tests/test_pg_entitlements.py tests/test_pg_smart_review.py tests/test_pg_content_audit.py tests/test_pg_upgrade_path.py tests/test_pg_security_baseline.py tests/test_pg_session_tokens.py tests/test_pg_content_model.py tests/test_pg_learning_paths.py tests/test_pg_expressions.py tests/test_pg_prereviews.py -k "not perf"
 
       - name: Smart Review queue timings (1k / 10k / 50k rows; 1,000 / 10,000 students; printed as SMART_REVIEW_PERF*)
         run: python -m pytest -q -rs -s tests/test_pg_smart_review.py -k perf
+
+  e2e-api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: vocabist
+          POSTGRES_DB: vocabist_e2e
+          POSTGRES_HOST_AUTH_METHOD: trust   # throwaway container on the runner
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vocabist -d vocabist_e2e"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      E2E_WORK: ${{ github.workspace }}/e2e-work
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt -c constraints.txt
+      - name: Stack (PostgreSQL + PostgREST + API, no providers)
+        run: bash .github/scripts/e2e-stack.sh up
+      - name: API checks without NVIDIA or Azure
+        working-directory: backend
+        run: python tests/e2e/api_e2e.py --phase base
+      - name: Phase 6 provenance correction tool on the e2e database
+        working-directory: backend
+        run: |
+          set -e
+          source "$E2E_WORK/env"
+          export DB_BACKEND=supabase SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_SERVICE_ROLE_KEY="$E2E_SERVICE_JWT"
+          P="postgresql://vocabist@127.0.0.1:5432/vocabist_e2e"
+          # rows imported before 7.1 were CURATED: reproduce that, then correct them
+          psql "$P" -q -c "UPDATE words SET provenance='CURATED' WHERE entry_type <> 'word' AND provenance='AI_GENERATED' AND id IN ('put-off','give-up','break-the-ice')"
+          psql "$P" -q -c "UPDATE scenarios SET provenance='CURATED' WHERE id IN (SELECT id FROM scenarios ORDER BY id LIMIT 3)"
+          before=$(psql "$P" -tAc "SELECT string_agg(id||':'||status, ',' ORDER BY id) FROM words WHERE id IN ('put-off','give-up','break-the-ice')")
+          python tools/correct_phase6_provenance.py | tee dry.txt
+          grep -q "'would_change': 6" dry.txt
+          test "$(psql "$P" -tAc "SELECT count(*) FROM words WHERE provenance='CURATED' AND entry_type <> 'word'")" = 3
+          python tools/correct_phase6_provenance.py --apply | tee apply.txt
+          grep -q "'changed': 6" apply.txt
+          test "$(psql "$P" -tAc "SELECT count(*) FROM words WHERE provenance='CURATED' AND entry_type <> 'word'")" = 0
+          test "$(psql "$P" -tAc "SELECT count(*) FROM scenarios WHERE provenance='CURATED'")" = 0
+          after=$(psql "$P" -tAc "SELECT string_agg(id||':'||status, ',' ORDER BY id) FROM words WHERE id IN ('put-off','give-up','break-the-ice')")
+          test "$before" = "$after"    # status (published / review) unchanged
+          test "$(psql "$P" -tAc "SELECT count(*) FROM content_audit_log WHERE action='provenance_correct'")" = 6
+          python tools/correct_phase6_provenance.py --apply | grep -q "'changed': 0"
+          echo "provenance correction verified: 6 rows corrected, statuses unchanged, audited, idempotent"
+      - name: API checks with the local NVIDIA stub
+        working-directory: backend
+        run: |
+          ( python ../.github/scripts/nvidia_stub.py > "$E2E_WORK/stub.log" 2>&1 & )
+          sleep 2
+          bash ../.github/scripts/e2e-stack.sh restart-api stub
+          python tests/e2e/api_e2e.py --phase nvidia
+      - name: Results
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os
+          f = os.path.join(os.environ["E2E_WORK"], "api-results.json")
+          rows = json.load(open(f)) if os.path.exists(f) else []
+          ok = sum(r["ok"] for r in rows)
+          print(f"### API end-to-end: {ok} passed, {len(rows) - ok} failed\n\n| Phase | Check | Result |\n|---|---|---|")
+          for r in rows:
+              print(f"| {r['phase']} | {r['check']} | {'PASS' if r['ok'] else 'FAIL ' + r['detail'][:120].replace('|','/')} |")
+          PY
+      - name: API log (on failure)
+        if: failure()
+        run: bash .github/scripts/e2e-stack.sh logs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-api-results
+          path: e2e-work/api-results.json
+          if-no-files-found: warn
+          retention-days: 14
 
   docker:
     # The production image (backend/Dockerfile) builds with the pinned dependencies and

@@ -138,6 +138,9 @@ def test_content_audit_reports_exact_counts():
     bank = r["word_bank.json"]
     assert bank["total"] == 210 and bank["blocking"].get("AI_NOT_REVIEWED") == 210
     assert bank["publish_ready_now"] == 0
-    assert r["expression_content.EXPRESSIONS"]["publish_ready_now"] == len(EXPRESSIONS)
+    expr = r["expression_content.EXPRESSIONS"]
+    # AI-drafted (provenance corrected in 7.1): blocked only until a person reviews them
+    assert expr["publish_ready_now"] == 0 and expr["blocking"].get("AI_NOT_REVIEWED") == len(EXPRESSIONS)
+    assert expr["publish_ready_if_reviewed"] == len(EXPRESSIONS)
     assert set(bank["audit"]) <= set(__import__("tools.content_audit", fromlist=["AUDIT_CODES"]).AUDIT_CODES) | {
         "DUPLICATE_HEADWORD"}

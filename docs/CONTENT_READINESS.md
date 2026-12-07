@@ -13,7 +13,7 @@ against production to get its numbers.
 | How they reach a database | published into an empty database at startup | only with `SEED_WORD_BANK=1`, as REVIEW, provenance AI_GENERATED |
 | Pass the automatic publish checks | 20 | 210 |
 | Publishable today | 20 | **0**: AI-generated, every entry needs a person's review |
-| Collocations | 20 (3 each, hand-written) | 0 |
+| Collocations | 20 (3 each, written by an AI assistant (Kiro)) | 0 |
 | Contextual examples | 20 (1 each) | 0 |
 | US and UK IPA | 1 (`abate`, identical in both, which is correct for that word) | 0 |
 | IPA with no stated accent | 19 | 210 |

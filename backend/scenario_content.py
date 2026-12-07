@@ -1,10 +1,14 @@
-"""Curated contextual-English scenarios (written for Vocabist, not AI-generated).
+"""Contextual-English scenarios, drafted for Vocabist by an AI assistant (Kiro Agent,
+commit 5f055bb). Stored with provenance AI_GENERATED: Phase 5/6 labelled them "curated,
+not AI-generated"; Phase 7.1 corrected that. Each needs a person's review before publishing.
 
 They are imported into the ``scenarios`` table as REVIEW by an admin
 (POST /api/admin/scenarios/import-curated) and reach learners only after an editor
 publishes each one. International settings, no country-specific assumptions; regional
 differences are labelled in ``regional_notes``.
 """
+
+PROVENANCE = "AI_GENERATED"
 
 SCENARIOS = [
     {

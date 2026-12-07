@@ -1,0 +1,289 @@
+"""Authenticated Android UI checks for the Vocabist release build on an emulator (CI only).
+
+Drives the app with adb (uiautomator dumps, taps, text input, deep links) against the
+throwaway end-to-end API (.github/scripts/e2e-stack.sh), signed in with test accounts
+that exist only in that database. Evidence (screenshots, UI dumps) goes to ./smoke/ui/.
+
+    python ui_e2e.py base      # NVIDIA and Azure not configured
+    python ui_e2e.py nvidia    # API restarted with the local NVIDIA stub
+    python ui_e2e.py admin     # app data cleared, signed in as the test administrator
+
+Each check is recorded in smoke/ui-results.json; a failed check does not stop the others.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+PKG = "com.vocabist.app"
+OUT = os.path.join("smoke", "ui")
+RESULTS = os.path.join("smoke", "ui-results.json")
+LEARNER = ("e2e-learner@example.test", "e2e-learner-pass-1")
+ADMIN = ("e2e-admin@example.test", "e2e-admin-pass-1")
+os.makedirs(OUT, exist_ok=True)
+results: list = []
+step = {"n": 0}
+
+
+def adb(*args, check=False, timeout=60):
+    return subprocess.run(["adb", *args], capture_output=True, text=True, timeout=timeout, check=check).stdout
+
+
+def snap(name):
+    step["n"] += 1
+    base = os.path.join(OUT, f"{step['n']:02d}-{name}")
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+    adb("pull", "/sdcard/ui.xml", base + ".xml")
+    with open(base + ".png", "wb") as f:
+        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
+    try:
+        return ET.parse(base + ".xml").getroot()
+    except (ET.ParseError, FileNotFoundError):
+        return ET.Element("hierarchy")
+
+
+def nodes(root):
+    return list(root.iter("node"))
+
+
+def label(n):
+    return " ".join(x for x in (n.get("text"), n.get("content-desc"), n.get("resource-id")) if x)
+
+
+def find(root, text, exact=False):
+    for n in nodes(root):
+        for v in (n.get("text") or "", n.get("content-desc") or "", (n.get("resource-id") or "").split("/")[-1]):
+            if (v == text) if exact else (text.lower() in v.lower()):
+                return n
+    return None
+
+
+def center(n):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+
+def tap(n):
+    x, y = center(n)
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(1.5)
+
+
+def wait_for(texts, secs=45, name="wait"):
+    texts = [texts] if isinstance(texts, str) else texts
+    end = time.time() + secs
+    root = None
+    while time.time() < end:
+        root = snap(name)
+        for t in texts:
+            n = find(root, t)
+            if n is not None:
+                return n, root
+        time.sleep(2)
+    return None, root
+
+
+def scroll_to(text, tries=8, name="scroll"):
+    for _ in range(tries):
+        root = snap(name)
+        n = find(root, text)
+        if n is not None:
+            return n, root
+        adb("shell", "input", "swipe", "540", "1700", "540", "700", "400")
+        time.sleep(1)
+    return None, root
+
+
+def open_link(path):
+    adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", f"vocabist://{path}", PKG)
+    time.sleep(3)
+
+
+def record(name, ok, detail=""):
+    results.append({"check": name, "ok": bool(ok), "detail": str(detail)[:300]})
+    print(("PASS " if ok else "FAIL ") + name + (f" — {detail}" if detail and not ok else ""))
+    return ok
+
+
+def foreground_is_app(root):
+    return any((n.get("package") or "") == PKG for n in nodes(root))
+
+
+def permission_dialog(root):
+    return any("permissioncontroller" in (n.get("package") or "") for n in nodes(root))
+
+
+def launch():
+    adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+    time.sleep(3)
+
+
+def type_into(n, text):
+    tap(n)
+    adb("shell", "input", "text", text.replace(" ", "%s"))
+    time.sleep(0.5)
+
+
+def sign_in(email, password):
+    n, root = wait_for(["I already have an account", "Log in"], 120, "welcome")
+    if not record("app starts and shows the welcome or sign-in screen", n is not None):
+        return False
+    if find(root, "I already have an account") is not None:
+        tap(find(root, "I already have an account"))
+    _, root = wait_for("Password", 30, "sign-in")
+    fields = [x for x in nodes(root) if x.get("class") == "android.widget.EditText"]
+    if not record("sign-in form shown", len(fields) >= 2, len(fields)):
+        return False
+    type_into(fields[0], email)
+    type_into(fields[1], password)
+    adb("shell", "input", "keyevent", "111")      # ESCAPE: hide the keyboard
+    time.sleep(1)
+    btn = find(snap("sign-in-filled"), "Log in", exact=True) or find(snap("sign-in-filled"), "login-submit-button")
+    if btn is None:
+        return record("log in button", False)
+    tap(btn)
+    n, root = wait_for(["Practice", "Discover"], 60, "home")
+    return record(f"signed in as {email.split('@')[0]} (tab bar shown)", n is not None and find(root, "Get started") is None)
+
+
+def base():
+    adb("shell", "pm", "clear", PKG)
+    launch()
+    if not sign_in(*LEARNER):
+        return
+    _, root = wait_for(["today's plan", "Nothing left in today's plan", "Explore vocabulary"], 30, "home-plan")
+    record("Home shows the daily plan", find(root, "today's plan") is not None or find(root, "Nothing left") is not None)
+
+    tab = find(snap("tabs"), "Discover", exact=True)
+    if tab is not None:
+        tap(tab)
+        n, root = wait_for("Search a word", 20, "discover")
+        record("Discover opens with search", n is not None)
+        field = next((x for x in nodes(root) if x.get("class") == "android.widget.EditText"), None)
+        if field is not None:
+            type_into(field, "resilient")
+            n, _ = wait_for("resilient", 20, "search-results")
+            record("vocabulary search finds a word", n is not None)
+    open_link("word/resilient")
+    n, root = wait_for("resilient", 30, "word")
+    record("word details open", n is not None and foreground_is_app(root))
+    n, root = scroll_to("AI explanations are not available", name="word-coach")
+    record("AI Coach without NVIDIA: honest 'not available' state", n is not None and find(root, "Explain it another way") is None)
+
+    tab = find(snap("tabs2"), "Saved", exact=True)
+    if tab is not None:
+        tap(tab)
+        n, _ = wait_for(["resilient", "Save words"], 20, "saved")
+        record("Saved words tab", n is not None)
+
+    tab = find(snap("tabs3"), "Practice", exact=True)
+    if tab is not None:
+        tap(tab)
+        n, _ = wait_for("Learn new words", 20, "practice")
+        record("Practice tab", n is not None)
+        n, _ = scroll_to("Learn from your text", name="practice-lfa")
+        record("Learn From Anything visible on Practice (not collapsed)", n is not None)
+    open_link("speaking")
+    n, root = wait_for("Choose a word", 30, "speaking")
+    record("Speaking practice opens with a word picker", n is not None)
+    record("no microphone permission prompt without Azure", not permission_dialog(root))
+    chip = next((x for x in nodes(root) if re.search(r" · (A1|A2|B1|B2|C1|C2)$", x.get("text") or "")), None)
+    if chip is not None:
+        tap(chip)
+        n, root = wait_for("no score is shown", 20, "speaking-word")
+        record("listen-and-repeat without Azure (nothing recorded, no score)", n is not None and find(root, "Record") is None
+               and not permission_dialog(root))
+    else:
+        record("listen-and-repeat without Azure (nothing recorded, no score)", False, "no word chip")
+    open_link("visual-capture")
+    n, root = wait_for("not available right now", 30, "visual")
+    record("photo capture without NVIDIA: says so and offers text import", n is not None and find(root, "Paste text or upload a PDF") is not None)
+    open_link("import")
+    n, root = wait_for("Paste your text", 30, "import")
+    field = next((x for x in nodes(root) if x.get("class") == "android.widget.EditText"), None)
+    if field is not None:
+        type_into(field, "A resilient learner stays meticulous")
+        adb("shell", "input", "keyevent", "111")
+        b = find(snap("import-filled"), "Find words")
+        if b is not None:
+            tap(b)
+            n, _ = wait_for(["New", "Known", "Learning"], 30, "import-result")
+            record("text import finds words", n is not None)
+    else:
+        record("text import finds words", False, "no input")
+    open_link("read")
+    n, _ = wait_for(["Morning", "A Busy Saturday", "My New Neighbour", "min"], 30, "read")
+    record("reading list opens", n is not None)
+    open_link("expressions")
+    n, _ = wait_for("put off", 30, "expressions")
+    record("phrasal verbs list shows the published one", n is not None)
+    open_link("paths")
+    n, _ = wait_for("Learning paths", 30, "paths")
+    record("learning paths open", n is not None)
+    open_link("scenarios")
+    n, _ = wait_for("Real-world English", 30, "scenarios")
+    record("scenarios open", n is not None)
+    open_link("admin")
+    n, root = wait_for(["Sign out", "Profile"], 30, "admin-as-learner")
+    record("non-admin is redirected away from admin screens", find(root, "Admin Control Center") is None and n is not None)
+    adb("shell", "am", "force-stop", PKG)
+    time.sleep(2)
+    launch()
+    n, root = wait_for(["Practice", "Get started"], 90, "relaunch")
+    record("still signed in after the app restarts", n is not None and find(root, "Get started") is None)
+
+
+def nvidia():
+    adb("shell", "am", "force-stop", PKG)
+    launch()
+    wait_for(["Practice"], 60, "relaunch-nvidia")
+    open_link("word/meticulous")
+    n, root = scroll_to("Explain it another way", name="coach-button")
+    if record("AI Coach offered when NVIDIA is configured", n is not None):
+        tap(n)
+        n, _ = wait_for("Another explanation", 60, "coach-result")
+        record("AI Coach shows an explanation", n is not None)
+
+
+def admin():
+    adb("shell", "pm", "clear", PKG)
+    launch()
+    if not sign_in(*ADMIN):
+        return
+    open_link("admin")
+    n, _ = wait_for("Admin Control Center", 45, "admin")
+    record("admin dashboard opens for an administrator", n is not None)
+    n, _ = scroll_to("Provider readiness", name="admin-nav")
+    if n is not None:
+        tap(n)
+        n, root = wait_for("Missing settings", 30, "providers")
+        record("provider readiness shows missing settings by name", n is not None and find(root, "AZURE_SPEECH_KEY") is not None)
+        record("provider readiness shows no secret values", find(root, "e2e-stub-key") is None)
+    else:
+        record("provider readiness reachable", False)
+    open_link("admin/prereview")
+    n, _ = wait_for("NVIDIA pre-review", 30, "prereview")
+    record("NVIDIA pre-review screen opens", n is not None)
+
+
+def main():
+    phase = sys.argv[1]
+    t0 = time.time()
+    try:
+        {"base": base, "nvidia": nvidia, "admin": admin}[phase]()
+    except Exception as e:
+        record(f"{phase}: unexpected error", False, f"{type(e).__name__}: {e}")
+    prev = json.load(open(RESULTS)) if os.path.exists(RESULTS) else []
+    json.dump(prev + [{**r, "phase": phase} for r in results], open(RESULTS, "w"), indent=1)
+    failed = [r for r in results if not r["ok"]]
+    print(f"ui {phase}: {len(results) - len(failed)} passed, {len(failed)} failed in {time.time() - t0:.0f}s")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

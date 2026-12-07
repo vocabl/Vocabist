@@ -176,7 +176,7 @@ def test_every_rpc_the_api_sends_matches_a_database_function(pg):
 SENSITIVE = ["users", "user_sessions", "profiles", "user_word_progress", "analytics_events", "learning_sessions",
              "study_sessions", "saved_words", "subscriptions", "entitlement_grants", "billing_events",
              "entitlement_audit_log", "content_audit_log", "password_reset_tokens", "words", "learning_paths",
-             "scenarios", "word_comparisons"]
+             "scenarios", "word_comparisons", "content_prereviews"]
 
 
 def as_role(pg, role, sql, *args):

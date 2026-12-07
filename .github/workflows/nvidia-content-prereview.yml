@@ -1,0 +1,96 @@
+name: NVIDIA content pre-review (repository batches)
+
+# Pre-reviews the repository's AI-drafted content (backend/content_batches/ and the Phase 5/6
+# expressions, comparisons and scenarios) through the AI Gateway's CONTENT_REVIEW route.
+# No database is read or written, nothing is approved or published: the result is a report
+# and a JSON file for the human reviewer, uploaded as the "nvidia-prereview" artifact.
+#
+# Needs the repository secret NVIDIA_API_KEY. Without it the job runs the rules-only check
+# (duplicates, self-references, publish gate) and says that no AI review was possible.
+# Resumable: the state file is cached, so unchanged items are never sent twice.
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: Items to pre-review in this run
+        default: "400"
+  push:
+    branches: [main]
+    paths:
+      - backend/content_batches/**
+      - backend/ai/tasks/content_review.py
+      - backend/tools/nvidia_prereview.py
+      - .github/workflows/nvidia-content-prereview.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nvidia-prereview-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prereview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      VOCABIST_AI_STATE_DIR: ${{ github.workspace }}/ai-state
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -c constraints.txt
+
+      - name: Restore pre-review state (resume)
+        uses: actions/cache/restore@v4
+        with:
+          path: backend/content_review_state.json
+          key: nvidia-prereview-${{ github.run_id }}
+          restore-keys: nvidia-prereview-
+
+      - name: Rules-only check (always)
+        run: python tools/nvidia_prereview.py --dry-run --include-phase6
+
+      - name: Is NVIDIA configured?
+        id: key
+        run: |
+          if [ -n "$NVIDIA_API_KEY" ]; then echo "present=1" >> "$GITHUB_OUTPUT"; echo "NVIDIA_API_KEY is set (value not shown)";
+          else echo "present=0" >> "$GITHUB_OUTPUT"; echo "::warning::NVIDIA_API_KEY secret is not set: no AI pre-review ran"; fi
+
+      - name: NVIDIA pre-review
+        if: steps.key.outputs.present == '1'
+        run: python tools/nvidia_prereview.py --include-phase6 --limit "${{ github.event.inputs.limit || '400' }}" --sleep 1
+
+      - name: Report
+        if: always()
+        run: |
+          python tools/nvidia_prereview.py --report-only --include-phase6 --report prereview_report.md || true
+          [ -f prereview_report.md ] && head -c 60000 prereview_report.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Save pre-review state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: backend/content_review_state.json
+          key: nvidia-prereview-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nvidia-prereview
+          path: |
+            backend/content_review_state.json
+            backend/prereview_report.md
+          if-no-files-found: warn
+          retention-days: 30

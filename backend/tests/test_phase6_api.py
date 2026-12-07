@@ -115,7 +115,11 @@ def test_expressions_are_imported_for_review_and_published_through_the_word_gate
     assert blocked.status_code == 400                                           # ... the gate blocks, with reasons
     assert "MALFORMED_PHRASAL" in {b["code"] for b in blocked.json()["detail"]["readiness"]["blocking"]}
     admin.patch("/api/admin/vocabulary/put-off", headers=H, json={"phrasal": pv["phrasal"]})
-    assert admin.post("/api/admin/vocabulary/put-off/publish", headers=H).status_code == 200
+    assert pv["provenance"] == "AI_GENERATED"                                   # Phase 7.1 correction
+    unreviewed = admin.post("/api/admin/vocabulary/put-off/publish", headers=H)
+    assert unreviewed.status_code == 400                                        # AI-drafted: a person must review
+    assert "AI_NOT_REVIEWED" in {b["code"] for b in unreviewed.json()["detail"]["readiness"]["blocking"]}
+    assert admin.post("/api/admin/vocabulary/put-off/publish", headers=H, json={"reviewed": True}).status_code == 200
     lst = c.get("/api/expressions?type=phrasal_verb").json()["expressions"]
     assert [x["headword"] for x in lst] == ["put off"] and lst[0]["grammar"].startswith("Separable")
     s = c.post("/api/practice/start", params={"source": "word", "ref": "put-off"}).json()
@@ -130,7 +134,9 @@ def test_comparisons_need_review_and_are_scored_on_the_server(env):
     repo.cmp["ai-one"] = {**copy.deepcopy(COMPARISONS[0]), "id": "ai-one", "status": "REVIEW", "provenance": "AI_GENERATED"}
     assert admin.post("/api/admin/comparisons/ai-one/publish", headers=H).status_code == 400
     assert admin.post("/api/admin/comparisons/ai-one/publish", headers=H, json={"reviewed": True}).status_code == 200
-    assert admin.post("/api/admin/comparisons/say-vs-tell/publish", headers=H).status_code == 200
+    assert repo.cmp["say-vs-tell"]["provenance"] == "AI_GENERATED"                 # Phase 7.1 correction
+    assert admin.post("/api/admin/comparisons/say-vs-tell/publish", headers=H).status_code == 400
+    assert admin.post("/api/admin/comparisons/say-vs-tell/publish", headers=H, json={"reviewed": True}).status_code == 200
     assert ("comparison:say-vs-tell", "REVIEW", "PUBLISHED", "admin-1", None) in repo.audit
     assert admin.patch("/api/admin/comparisons/say-vs-tell", headers=H, json={"questions": []}).status_code == 422
     assert admin.patch("/api/admin/comparisons/say-vs-tell", headers=H, json={"status": "X"}).status_code == 422

@@ -268,7 +268,9 @@ def test_scenarios_need_review_before_learners_see_them(env):
     assert c.get("/api/scenarios").json()["scenarios"] == []
     sid = SCENARIOS[0]["id"]
     assert c.get(f"/api/scenarios/{sid}").status_code == 404
-    pub = admin.post(f"/api/admin/scenarios/{sid}/publish", headers=H)
+    assert repo.scen[sid]["provenance"] == "AI_GENERATED"                           # Phase 7.1 correction
+    assert admin.post(f"/api/admin/scenarios/{sid}/publish", headers=H).status_code == 400
+    pub = admin.post(f"/api/admin/scenarios/{sid}/publish", headers=H, json={"reviewed": True})
     assert pub.status_code == 200 and repo.scen[sid]["reviewed_by"] == "admin-1"
     assert ("scenario:" + sid, "REVIEW", "PUBLISHED", "admin-1") in repo.audit
     repo.scen["ai-made"] = {**copy.deepcopy(SCENARIOS[1]), "id": "ai-made", "status": "REVIEW",

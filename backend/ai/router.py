@@ -45,6 +45,9 @@ DEFAULT_ROUTING: Dict[str, List[str]] = {
     # Generated pronunciation audio. /words/{id}/audio prefers dictionary recordings;
     # the app falls back to on-device speech when this route fails.
     Task.SPEECH_SYNTHESIS: ["magpie-tts"],
+    # Editorial pre-review (admin): the strongest reasoning model first. Results are
+    # suggestions for a person; they never change or publish content.
+    Task.CONTENT_REVIEW: ["nemotron-super-vl", "nemotron-lightning", "nemotron-bolt"],
 }
 
 

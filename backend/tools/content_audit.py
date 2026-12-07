@@ -111,7 +111,7 @@ def load_sources() -> Dict[str, List[Dict[str, Any]]]:
     bank = json.load(open(os.path.join(BACKEND, "word_bank.json"), encoding="utf-8"))
     seed = [{**w, "status": "PUBLISHED", "provenance": "CURATED"} for w in WORDS]
     bank = [{**w, "status": "REVIEW", "provenance": "AI_GENERATED"} for w in bank]
-    expr = [{**w, "status": "REVIEW", "provenance": "CURATED"} for w in EXPRESSIONS]
+    expr = [{**w, "status": "REVIEW", "provenance": "AI_GENERATED"} for w in EXPRESSIONS]   # corrected in 7.1
     from content_batches import WORD_BATCHES, PROVENANCE
     out = {"seed_data.WORDS": seed, "word_bank.json": bank, "expression_content.EXPRESSIONS": expr}
     for name, items in WORD_BATCHES.items():

@@ -837,6 +837,36 @@ class SupabaseRepository(DatabaseRepository):
             "p_expected_status": expected_status}).execute()
         return _rpc_object(r, "set_comparison_status")
 
+    # Editorial pre-reviews (migration 024) ------------------------------------
+    CONTENT_PREREVIEW_SQL = True
+
+    async def save_prereview(self, doc: Dict[str, Any]) -> bool:
+        sb = await self._client()
+        row = {k: doc[k] for k in ("subject", "content_hash", "prompt_version", "outcome", "provider", "model",
+                                   "created_by") if k in doc}
+        row["result"] = json.loads(json.dumps(doc.get("result") or {}, default=str))
+        r = await sb.table("content_prereviews").upsert(
+            row, on_conflict="subject,content_hash,prompt_version", ignore_duplicates=True).execute()
+        return bool(r.data)
+
+    async def get_prereviews(self, subject: str, limit: int = 10) -> List[Dict[str, Any]]:
+        sb = await self._client()
+        r = await sb.table("content_prereviews").select("*").eq("subject", subject).order(
+            "created_at", desc=True).limit(max(1, min(int(limit), 50))).execute()
+        return _normalize_docs(r.data or [])
+
+    async def list_prereviews(self, kind: Optional[str] = None, outcome: Optional[str] = None,
+                              limit: int = 200) -> List[Dict[str, Any]]:
+        sb = await self._client()
+        q = sb.table("content_prereviews").select("id,subject,content_hash,prompt_version,outcome,provider,model,"
+                                                  "created_by,created_at,result")
+        if kind:
+            q = q.like("subject", f"{kind}:%")
+        if outcome:
+            q = q.eq("outcome", outcome)
+        r = await q.order("created_at", desc=True).limit(max(1, min(int(limit), 1000))).execute()
+        return _normalize_docs(r.data or [])
+
     # Smart Review queue in SQL (migration 017): bounded, ordered by FSRS retrievability.
     REVIEW_QUEUE_SQL = True
 

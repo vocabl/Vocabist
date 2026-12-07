@@ -297,6 +297,24 @@ class DatabaseRepository:
                                     details: Dict[str, Any], expected_status: Optional[str] = None) -> Dict[str, Any]:
         raise NotImplementedError
 
+    # ------------------------------------------------------------------ #
+    # Editorial pre-reviews (migration 024): AI advice stored apart from content.
+    # ------------------------------------------------------------------ #
+    CONTENT_PREREVIEW_SQL = False
+
+    async def save_prereview(self, doc: Dict[str, Any]) -> bool:
+        """Insert one pre-review; False when (subject, content_hash, prompt_version) exists."""
+        raise NotImplementedError
+
+    async def get_prereviews(self, subject: str, limit: int = 10) -> List[Dict[str, Any]]:
+        """Newest first."""
+        raise NotImplementedError
+
+    async def list_prereviews(self, kind: Optional[str] = None, outcome: Optional[str] = None,
+                              limit: int = 200) -> List[Dict[str, Any]]:
+        """Newest first; `kind` filters on the subject prefix."""
+        raise NotImplementedError
+
     async def load_all_words_minimal(self) -> List[Dict[str, Any]]:
         """All words with id + headword — for index building."""
         raise NotImplementedError

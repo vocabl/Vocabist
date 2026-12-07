@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/src/api/client';
 import { reviewQuery, type ContentBatch, type ReviewFilters } from '@/src/utils/adminReview';
+import type { PrereviewKind, PrereviewResult, PrereviewSummary } from '@/src/utils/prereview';
 
 export type ProviderItem = {
   id: string; label: string; configured: boolean; missing: string[]; requirements: string[];
@@ -123,6 +124,25 @@ export const adminApi = {
   importArticleBatch: () => api<{ added: string[]; skipped: string[] }>('/admin/articles/import-batch', { method: 'POST' }),
   importScenarioBatch: () => api<{ added: string[]; skipped: string[] }>('/admin/scenarios/import-batch', { method: 'POST' }),
   providerReadiness: () => api<ProviderReadiness>('/admin/providers/readiness'),
+  // NVIDIA editorial pre-review (migration 024): advice only, never approval
+  prereviewStatus: () => api<{ nvidia_configured: boolean; storage_available: boolean; prompt_version: string;
+    max_per_run: number; note: string }>('/admin/prereview/status'),
+  prereviewRun: (kind: PrereviewKind, opts: { ids?: string[]; limit?: number } = {}) =>
+    api<{ reviewed: { id: string; outcome: string }[]; failed: { id: string; reason: string }[]; remaining: number;
+      stopped?: string | null; skipped_unchanged: string[] }>(
+      '/admin/prereview/run', { method: 'POST', body: { kind, ...opts }, timeoutMs: 280000 }),
+  prereviewList: (kind?: PrereviewKind, outcome?: string) => {
+    const sp = new URLSearchParams();
+    if (kind) sp.set('kind', kind);
+    if (outcome) sp.set('outcome', outcome);
+    return api<{ items: PrereviewSummary[]; counts: Record<string, number>; total: number }>(`/admin/prereview?${sp.toString()}`);
+  },
+  prereviewDetail: (kind: string, id: string) =>
+    api<{ kind: string; id: string; status?: string; provenance?: string; original: Record<string, unknown>;
+      content_hash: string; review: PrereviewResult | null; older_reviews: { outcome: string; created_at: string }[] }>(
+      `/admin/prereview/${kind}/${encodeURIComponent(id)}`),
+  prereviewAccept: (id: string, fields: string[], contentHash: string) =>
+    api(`/admin/prereview/word/${encodeURIComponent(id)}/accept`, { method: 'POST', body: { fields, content_hash: contentHash } }),
   comparisons: () => api<{ comparisons: AdminComparison[]; total: number }>('/admin/comparisons'),
   comparison: (id: string) => api<{ comparison: any; readiness: any; audit: any[] | null }>(`/admin/comparisons/${id}`),
   importComparisons: () => api<{ added: string[]; skipped: string[] }>('/admin/comparisons/import-curated', { method: 'POST' }),

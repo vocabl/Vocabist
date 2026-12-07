@@ -415,7 +415,11 @@ def build_admin_router(repo, get_current_user):
             raise HTTPException(status_code=422, detail={"message": "The edited word is not valid",
                                                          "validation": _public_validation(validation),
                                                          "problems": problems})
-        readiness = publish_readiness(merged, known_headwords=set(id_by_key.keys()))
+        # The editor making this change is a person: for a word that is already published
+        # (an editor approved it) the edit counts as reviewed, so AI_NOT_REVIEWED does not
+        # make every later correction of an AI-assisted published word impossible.
+        readiness = publish_readiness(merged, known_headwords=set(id_by_key.keys()),
+                                      reviewed=w.get("status") == "PUBLISHED")
         if w.get("status") == "PUBLISHED" and not readiness["ready"]:
             raise HTTPException(status_code=422, detail={"message": "A published word must keep passing the publish checks",
                                                          "readiness": readiness})
@@ -423,6 +427,10 @@ def build_admin_router(repo, get_current_user):
         fields = sorted(k for k in changes if k != "relations")
         await repo.add_content_audit(word_id, "edit", admin["user_id"], None, {"fields": fields})
         return {"word": await repo.get_word(word_id), "changed": fields, "readiness": readiness}
+
+    # NVIDIA editorial pre-review (migration 024): advice stored apart from content.
+    from admin_prereview import register_prereview_routes
+    register_prereview_routes(router, repo, get_current_admin, edit_word)
 
     # ------------------------------------------------------------------ #
     # READING ARTICLES — same review lifecycle as words (migration 021)
@@ -532,21 +540,22 @@ def build_admin_router(repo, get_current_user):
 
     @router.post("/scenarios/import-curated")
     async def import_curated_scenarios(admin: dict = Depends(get_current_admin)):
-        """Insert the repository's curated scenarios that are not in the table yet, as REVIEW.
+        """Insert the repository's scenarios that are not in the table yet, as REVIEW with
+        provenance AI_GENERATED (they were drafted by an AI assistant; Phase 7.1 correction).
         Never overwrites or publishes; an editor publishes each one after reading it."""
         import scenarios as sc
-        from scenario_content import SCENARIOS
+        from scenario_content import PROVENANCE as SCENARIO_PROVENANCE, SCENARIOS
         _scenarios_on()
         added, skipped = [], []
         for s in SCENARIOS:
-            if not sc.readiness(s)["ready"]:
+            doc = {**s, "status": "REVIEW", "provenance": SCENARIO_PROVENANCE}
+            if not sc.readiness(doc, reviewed=True)["ready"]:
                 skipped.append(s["id"])
                 continue
-            doc = {**s, "status": "REVIEW", "provenance": "CURATED"}
             if await repo.insert_scenario(doc):
                 added.append(s["id"])
                 await repo.add_content_audit("scenario:" + s["id"], "import", admin["user_id"], None,
-                                             {"provenance": "CURATED", "status": "REVIEW"})
+                                             {"provenance": SCENARIO_PROVENANCE, "status": "REVIEW"})
             else:
                 skipped.append(s["id"])
         return {"added": added, "skipped": skipped}
@@ -595,19 +604,20 @@ def build_admin_router(repo, get_current_user):
     # ------------------------------------------------------------------ #
     @router.post("/vocabulary/import-expressions")
     async def import_expressions(admin: dict = Depends(get_current_admin)):
-        """Add the repository's curated phrasal verbs, idioms and expressions as REVIEW.
+        """Add the repository's phrasal verbs, idioms and expressions as REVIEW, provenance
+        AI_GENERATED (drafted by an AI assistant; corrected in Phase 7.1).
         Never overwrites an existing word and never publishes; editors publish each one
         through the normal word publish gate."""
         from content_ingest import ingest_word, _load_context
-        from expression_content import EXPRESSIONS
+        from expression_content import EXPRESSIONS, PROVENANCE as EXPR_PROVENANCE
         ctx = await _load_context(repo)
         out = {"created": [], "exists": [], "rejected": []}
         for e in EXPRESSIONS:
-            r = await ingest_word(repo, dict(e), provenance="CURATED", requested_status="REVIEW", context=ctx)
+            r = await ingest_word(repo, dict(e), provenance=EXPR_PROVENANCE, requested_status="REVIEW", context=ctx)
             out.get(r["action"], out["rejected"]).append(e["headword"])
             if r["action"] == "created":
                 await repo.add_content_audit(r["id"], "import", admin["user_id"], None,
-                                             {"provenance": "CURATED", "status": r["status"]})
+                                             {"provenance": EXPR_PROVENANCE, "status": r["status"]})
         return out
 
     # ------------------------------------------------------------------ #
@@ -721,17 +731,18 @@ def build_admin_router(repo, get_current_user):
     @router.post("/comparisons/import-curated")
     async def import_curated_comparisons(admin: dict = Depends(get_current_admin)):
         import expressions as ex
-        from expression_content import COMPARISONS
+        from expression_content import COMPARISONS, PROVENANCE as EXPR_PROVENANCE
         _comparisons_on()
         added, skipped = [], []
         for c in COMPARISONS:
-            if not ex.comparison_readiness(c)["ready"]:
+            doc = {**c, "status": "REVIEW", "provenance": EXPR_PROVENANCE}
+            if not ex.comparison_readiness(doc, reviewed=True)["ready"]:
                 skipped.append(c["id"])
                 continue
-            if await repo.insert_comparison({**c, "status": "REVIEW", "provenance": "CURATED"}):
+            if await repo.insert_comparison(doc):
                 added.append(c["id"])
                 await repo.add_content_audit("comparison:" + c["id"], "import", admin["user_id"], None,
-                                             {"provenance": "CURATED", "status": "REVIEW"})
+                                             {"provenance": EXPR_PROVENANCE, "status": "REVIEW"})
             else:
                 skipped.append(c["id"])
         return {"added": added, "skipped": skipped}

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '@/src/theme';
@@ -59,6 +60,7 @@ export default function AdminReview() {
   const styles = adminStyles();
   const { colors: c } = useTheme();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const [search, setSearch] = useState('');
   const [cefr, setCefr] = useState('');
   const [pos, setPos] = useState('');
@@ -244,9 +246,15 @@ export default function AdminReview() {
                     ) : null}
                     {w.mnemonic ? <AppText size={12} color={c.muted}>Hook: {w.mnemonic}</AppText> : null}
                     {w.common_mistakes ? <AppText size={12} color={c.muted}>Mistake: {w.common_mistakes}</AppText> : null}
-                    <Pressable onPress={() => setEditing((e) => ({ ...e, [w.id]: draftOf(w) }))} style={rStyles.fieldBtn} testID={`edit-open-${w.id}`}>
-                      <AppText size={12} color={c.brand}>Edit content</AppText>
-                    </Pressable>
+                    <View style={rStyles.tags}>
+                      <Pressable onPress={() => setEditing((e) => ({ ...e, [w.id]: draftOf(w) }))} style={rStyles.fieldBtn} testID={`edit-open-${w.id}`}>
+                        <AppText size={12} color={c.brand}>Edit content</AppText>
+                      </Pressable>
+                      <Pressable onPress={() => router.push(`/admin/prereview?kind=word&id=${encodeURIComponent(w.id)}` as Href)}
+                        style={rStyles.fieldBtn} testID={`prereview-open-${w.id}`}>
+                        <AppText size={12} color={c.brand}>NVIDIA pre-review</AppText>
+                      </Pressable>
+                    </View>
                   </>
                 )}
 

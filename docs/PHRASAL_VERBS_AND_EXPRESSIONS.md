@@ -12,7 +12,7 @@
 | `phrasal` | `{verb, particles, transitivity: transitive, intransitive or both, separable: true, false or null}`; phrasal verbs only (DB constraint) |
 | `meanings` | separate senses, each with its own example (the existing field) |
 | `literal_meaning`, `dialogue`, `regional_notes` | idioms and expressions; regional notes are labelled american, british, canadian, australian or international |
-| `practice_items` | hand-written questions: `particle`, `order` (object position) and `context` |
+| `practice_items` | drafted questions: `particle`, `order` (object position) and `context` |
 | `register`, `collocations`, `grammar_patterns`, `common_mistakes` | existing fields |
 
 - Confused-word comparisons (borrow and lend, say and tell, …) compare two to four words, so they get their own
@@ -41,7 +41,10 @@ Comparisons (`comparison_readiness`) block on:
 - valid regional notes;
 - `AI_NOT_REVIEWED`.
 
-## Curated content (`backend/expression_content.py`, written for Vocabist)
+## Repository content (`backend/expression_content.py`, AI-drafted, provenance AI_GENERATED)
+
+These entries were drafted by an AI assistant. Phase 6 called them curated; Phase 7.1 corrected the
+provenance to AI_GENERATED, so each needs a person's review before publishing.
 
 | Type | Entries |
 |---|---|

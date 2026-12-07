@@ -52,6 +52,7 @@ class Task:
     AI_COACH_ADVANCED = "ai_coach_advanced"
     AI_COACH = "ai_coach"  # existing student word-coach (behavior preserved)
     SPEECH_SYNTHESIS = "speech_synthesis"  # pronunciation audio fallback (TTS)
+    CONTENT_REVIEW = "content_review"  # editorial pre-review of content (admin only; never publishes)
 
 
 ALL_TASKS: List[str] = [
@@ -68,6 +69,7 @@ ALL_TASKS: List[str] = [
     Task.AI_COACH_ADVANCED,
     Task.AI_COACH,
     Task.SPEECH_SYNTHESIS,
+    Task.CONTENT_REVIEW,
 ]
 
 # Capability a model MUST have to serve a given task.
@@ -85,6 +87,7 @@ TASK_REQUIRED_CAPABILITY: Dict[str, str] = {
     Task.AI_COACH_ADVANCED: Capability.CHAT,
     Task.AI_COACH: Capability.CHAT,
     Task.SPEECH_SYNTHESIS: Capability.SPEECH,
+    Task.CONTENT_REVIEW: Capability.CHAT,
 }
 
 
