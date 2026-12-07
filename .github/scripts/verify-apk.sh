@@ -64,6 +64,21 @@ DEVIP="$("$AAPT2" dump resources "$APK" | grep -A2 "string/react_native_dev_serv
 say "dev_server_ip_res: ${DEVIP:-absent}"
 [ -z "$DEVIP" ] || [ "$DEVIP" = "localhost" ] || fail "react_native_dev_server_ip is '$DEVIP' (build machine address; build not reproducible)"
 
+# No per-build encrypted dependency-info block (signing-block id 0x504b4453, "SDKP"):
+python3 - "$APK" <<'PY' || fail "APK contains AGP's encrypted dependency-info block (not reproducible)"
+import struct, sys
+d = open(sys.argv[1], "rb").read()
+i = d.rfind(b"APK Sig Block 42")
+if i < 0: sys.exit(0)
+size = struct.unpack("<Q", d[i - 8:i])[0]
+start, p = i + 16 - size - 8, i + 16 - size
+while p < i - 8:
+    n, bid = struct.unpack("<QI", d[p:p + 12])
+    if bid == 0x504b4453: sys.exit(1)
+    p += 8 + n
+PY
+say "dependency_info_block: absent"
+
 # 3. Signature
 SIGN="$("$APKSIGNER" verify --verbose --print-certs "$APK")" || fail "apksigner verify failed"
 echo "$SIGN" | grep -q "Verifies" || fail "apksigner did not report Verifies"
