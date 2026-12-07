@@ -1,0 +1,4 @@
+client forges leftmost entry, proxy appends the real one -> {'seen_ip': '203.0.113.7'}
+distinct client addresses seen after 200 forged requests: 1 ['203.0.113.7']
+rate-limit buckets created: 1 (before the fix: 202)
+real client blocked by the 50-failure limit: True

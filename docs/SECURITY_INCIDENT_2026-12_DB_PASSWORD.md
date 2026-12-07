@@ -1,6 +1,6 @@
 # Security incident: Supabase database password committed to a public repository
 
-Status: **contained in current source; rotation and history cleanup pending (owner action).**
+Status: **contained in current source; rotation and history cleanup pending (owner action).** Step-by-step runbook with verification and rollback: `docs/security/PRODUCTION_SECURITY_RUNBOOK.md` (A1).
 Found: 2026-12-06. Severity: **Critical**.
 
 No secret value appears in this document.

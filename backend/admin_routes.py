@@ -85,6 +85,19 @@ def build_admin_router(repo, get_current_user):
         """The API schema for administrators; the public /openapi.json is off in production (SEC-09)."""
         return request.app.openapi()
 
+    @router.get("/diagnostics/client-ip")
+    async def client_ip_diagnostics(request: Request, admin: dict = Depends(get_current_admin)):
+        """How the API sees THIS request's address (SEC-02). Used to confirm TRUSTED_PROXY_HOPS:
+        call it from a known address with a forged `X-Forwarded-For: 9.9.9.9` header; `resolved`
+        must be your real public address, never 9.9.9.9. Shows only the caller's own request."""
+        import rate_limit
+        return {"resolved": rate_limit.client_ip(request),
+                "socket_peer": request.client.host if request.client else None,
+                "x_forwarded_for": request.headers.get("x-forwarded-for"),
+                "trusted_proxy_hops": rate_limit.trusted_proxy_hops(),
+                "shared_rate_limit_store": getattr(repo, "rate_limit_hit", None) is not None,
+                "store_failures_since_start": rate_limit.store_failures()}
+
     @router.get("/me")
     async def admin_me(user: dict = Depends(get_current_user)):
         return {"is_admin": is_admin_user(user), "email": user.get("email")}

@@ -1,0 +1,29 @@
+operations in schema: 131
+
+status tally with NO Authorization header: {422: 7, 200: 2, 401: 120, 503: 1, 404: 1}
+  not 401/403: GET    /api/                                            200
+  not 401/403: POST   /api/auth/email/verify                           422
+  not 401/403: POST   /api/auth/google                                 422
+  not 401/403: POST   /api/auth/login                                  422
+  not 401/403: POST   /api/auth/password-reset/confirm                 422
+  not 401/403: POST   /api/auth/password-reset/request                 422
+  not 401/403: POST   /api/auth/password-reset/validate                422
+  not 401/403: GET    /api/auth/providers                              200
+  not 401/403: POST   /api/auth/register                               422
+  not 401/403: POST   /api/billing/revenuecat/webhook                  503
+  not 401/403: GET    /api/tts/{key}.{ext}                             404
+
+status tally with forged bearer token: {422: 7, 200: 2, 401: 120, 503: 1, 404: 1}
+  not 401/403: GET    /api/                                            200
+  not 401/403: POST   /api/auth/email/verify                           422
+  not 401/403: POST   /api/auth/google                                 422
+  not 401/403: POST   /api/auth/login                                  422
+  not 401/403: POST   /api/auth/password-reset/confirm                 422
+  not 401/403: POST   /api/auth/password-reset/request                 422
+  not 401/403: POST   /api/auth/password-reset/validate                422
+  not 401/403: GET    /api/auth/providers                              200
+  not 401/403: POST   /api/auth/register                               422
+  not 401/403: POST   /api/billing/revenuecat/webhook                  503
+  not 401/403: GET    /api/tts/{key}.{ext}                             404
+
+/docs /redoc /openapi.json in production mode: [404, 404, 404]

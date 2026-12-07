@@ -547,3 +547,17 @@ def test_sec14_password_change_and_delete_are_rate_limited(env, monkeypatch):
     codes = [c.post("/api/auth/password", json={"current_password": "wrong-one-1", "new_password": "another-pass-9"},
                     headers=h).status_code for _ in range(5)]
     assert codes[:3] == [400] * 3 and set(codes[3:]) == {429}
+
+
+def test_sec02_admin_diagnostic_shows_the_resolved_address_not_the_forged_one(env, monkeypatch):
+    c, repo, sender = env
+    monkeypatch.setenv("ADMIN_EMAILS", "boss@example.org")
+    repo.add_user("boss", "boss@example.org", PW, verified=True)
+    h = {"Authorization": "Bearer " + login(c, "boss@example.org", PW).json()["token"]}
+    r = c.get("/api/admin/diagnostics/client-ip", headers={**h, **xff("9.9.9.9, 203.0.113.77")})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["resolved"] == "203.0.113.77" and d["trusted_proxy_hops"] == 1
+    repo.add_user("plain", "plain@example.org", PW, verified=True)
+    h2 = {"Authorization": "Bearer " + login(c, "plain@example.org", PW).json()["token"]}
+    assert c.get("/api/admin/diagnostics/client-ip", headers=h2).status_code == 403
