@@ -169,7 +169,7 @@ export type ArticleQuestion = { question: string; options: string[] };
 export type CheckResult = { results: { correct: boolean; answer: number; explanation?: string | null }[]; correct: number; total: number };
 
 /** Answers in question order, or null until every question has one (the server needs all). */
-export function answersReady(questions: ArticleQuestion[], picked: Record<number, number>): number[] | null {
+export function answersReady(questions: readonly { options: string[] }[], picked: Record<number, number>): number[] | null {
   if (!questions.length) return null;
   const out = questions.map((_, i) => picked[i]);
   return out.every((x) => Number.isInteger(x) && x >= 0) ? out : null;
