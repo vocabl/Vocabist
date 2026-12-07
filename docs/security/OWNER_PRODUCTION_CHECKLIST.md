@@ -1,6 +1,7 @@
 # Owner production checklist for PR #2
 
 Audience: the project owner (or whoever holds the Supabase, Render and GitHub admin roles).
+**The step-by-step, beginner-level version of this checklist is `OWNER_EXECUTION_GUIDE.md`; where the two differ, the guide is newer and was checked against the code.**
 Source documents: `PRE_DEPLOYMENT_REVIEW.md` (section 9, C1-C8), `PRODUCTION_SECURITY_RUNBOOK.md`, `SECURITY_FIX_REGISTRY.md`,
 `backend/migrations/023_security_hardening.sql`.
 
@@ -72,7 +73,7 @@ SELECT user_id FROM public.users WHERE email = '<ADMIN_EMAIL>';
 | `ADMIN_USER_IDS` | the id(s), comma-separated, no spaces required, e.g. `user_0123456789ab` (two admins: `user_0123456789ab,user_ba9876543210`) |
 | `ADMIN_EMAILS` | must already list the same admin's address (unchanged) |
 
-Safe to save **before** the deploy: the current production code already treats it as a second required list, so nothing changes until the new code runs.
+Safe to save **before** the deploy **only if the id is exactly right**: the current production code already treats it as a second required list (exact, case-sensitive match), so a typo locks the admin out immediately. Right after saving, confirm `GET /api/admin/me` still answers `is_admin: true`; if not, correct or delete the variable.
 **Evidence:** the variable name and the id value (screenshot). Confirm after deploy with V6 (`/api/admin/me` -> `is_admin: true`).
 
 ### C3. Migration 023 is applied and verified
@@ -92,7 +93,7 @@ Procedure in section 4. **Needs Supabase admin.** Do it **before** merging.
 | `RL_CONFIRM_IP` | `500/3600` | `10/900` |
 | `RL_VALIDATE_IP` | `500/3600` | `30/900` |
 | `RL_VERIFY_IP` | `500/3600` | `30/900` |
-| `RL_REGISTER_GLOBAL` | `2000/3600` | `300/3600` |
+| `RL_REGISTER_GLOBAL` | `2000/3600` **only if your Resend plan can carry it (C5)**; each sign-up sends one email | `300/3600` |
 | `TRUSTED_PROXY_HOPS` | leave **unset** (default 1) | `1` |
 
 For a school launch keep `RL_REGISTER_IP` and `RL_GOOGLE_IP` raised permanently (suggested `200/3600` and `300/900`).
@@ -107,7 +108,7 @@ Run it from a network whose public address you know (search "what is my IP" on t
 |---|---|---|
 | `resolved` | **your real public address**, different between the two networks, **never** `9.9.9.9` | If it is the same for both networks or looks like a Render/Cloudflare address: set `TRUSTED_PROXY_HOPS=2`, redeploy, repeat. If it is `9.9.9.9`: set `TRUSTED_PROXY_HOPS=1`; if still wrong, stop and raise it. |
 | `trusted_proxy_hops` | `1` (or what you set) | |
-| `shared_rate_limit_store` | `true` | `false` means migration 023 is missing or the Supabase schema cache needs a reload (`NOTIFY pgrst, 'reload schema';` in the SQL editor) |
+| `shared_rate_limit_store` | `true` | **Not proof of the migration**: it reports whether the deployed code has the feature, not whether the database function exists. Confirm the migration with the startup log line `rate_limit_store ... "shared": true` and with rows appearing in `public.rate_limit_counters`. If the log says `"shared": false`, apply the migration or run `NOTIFY pgrst, 'reload schema';` in the SQL editor |
 | `store_failures_since_start` | `0` | growing = the shared store is failing: check Supabase |
 
 Only when `resolved` is correct: delete the temporary `RL_*` values (keep school-launch values) and redeploy.

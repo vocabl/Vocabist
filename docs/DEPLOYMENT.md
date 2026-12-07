@@ -22,7 +22,7 @@ database stays on the existing Supabase project; nothing is migrated.
 - Logs: one JSON line per request (method, path, status, latency, request id) to
   stdout → Cloud Logging. No headers, bodies, tokens or query strings are logged.
   Unhandled errors return `{"detail": "Internal server error", "request_id": …}`.
-- CORS: native iOS/Android apps do not use CORS. `CORS_ORIGINS` (default `*`)
+- CORS: native iOS/Android apps do not use CORS. `CORS_ORIGINS` (default: none since the 2026-12 security release)
   only matters for the Expo web build; credentials are never allowed with `*`
   because auth uses Bearer tokens, not cookies.
 - Scaling: 0–5 instances, concurrency 40, 1 vCPU / 1 GiB, startup CPU boost.

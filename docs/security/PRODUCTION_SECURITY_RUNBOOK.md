@@ -104,7 +104,7 @@ Rollback: re-enter the previous values (Render keeps an environment history). Re
    ```bash
    curl -s -H "Authorization: Bearer <admin session token>" -H "X-Forwarded-For: 9.9.9.9" https://<host>/api/admin/diagnostics/client-ip
    ```
-   `resolved` must be **your** public address, never `9.9.9.9`, and `shared_rate_limit_store` should be `true`.
+   `resolved` must be **your** public address, never `9.9.9.9`. (`shared_rate_limit_store` only reports that the code has the feature; confirm the migration with the startup log line `rate_limit_store ... "shared": true`.)
    - `resolved` is a Render/Cloudflare address, or the same for different networks: set `TRUSTED_PROXY_HOPS=2` (or higher) and repeat.
    - `resolved` equals the forged value: hops is `0` or the platform does not append; set `1` and re-check; if it still happens do not rely on per-IP limits and tell the engineer.
 3. `GET /docs`, `/redoc`, `/openapi.json` -> 404. `GET /api/admin/openapi.json` with a non-admin token -> 403.
