@@ -471,8 +471,13 @@ async def set_exam_goal(body: ExamGoalBody, user: dict = Depends(get_current_use
 # ---------------------------------------------------------------------------
 
 
+# Editorial fields learners never need (admin ids, review flags, migration bookkeeping).
+_INTERNAL_WORD_FIELDS = {"_id", "reviewed_by", "reviewed_at", "human_reviewed", "provenance_original",
+                         "source_mongo_id", "lifecycle_version"}
+
+
 def word_public(w: dict) -> dict:
-    return {k: v for k, v in w.items() if k != "_id"}
+    return {k: v for k, v in w.items() if k not in _INTERNAL_WORD_FIELDS}
 
 
 @api.get("/words")
@@ -501,13 +506,17 @@ async def word_detail(word_id: str, user: dict = Depends(get_current_user)):
     w = await repo.get_word(word_id)
     if not w:
         raise HTTPException(status_code=404, detail="Word not found")
+    saved = await repo.find_saved_word(user["user_id"], word_id)
+    prog = await repo.get_word_progress(user["user_id"], word_id)
+    # Unreviewed or archived content is not public: only a student who already learned or
+    # saved the word (before it was archived) still sees it.
+    if (w.get("status") or "PUBLISHED") != "PUBLISHED" and not (saved or prog):
+        raise HTTPException(status_code=404, detail="Word not found")
 
     from word_lesson import family_headwords, resolve_family, word_examples
 
     graph = await build_word_graph(repo, w)
     exams = await repo.find_exams_by_slugs(w.get("exam_relevance") or [])
-    saved = await repo.find_saved_word(user["user_id"], word_id)
-    prog = await repo.get_word_progress(user["user_id"], word_id)
     fam = family_headwords(w)
     try:
         fam_found = await repo.find_words_by_headwords(fam + [h.lower() for h in fam]) if fam else []

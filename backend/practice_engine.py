@@ -27,11 +27,11 @@ MODES = [
     "spelling", "fill_blank", "definition_recall", "sentence_completion",
     "context_choice", "word_usage", "confusing_words", "word_family",
     "word_recognition", "listening_choice", "listening_spelling", "sentence_usage",
-    "mixed_adaptive",
+    "collocation", "mixed_adaptive",
 ]
 OPTION_MODES = {"multiple_choice", "synonym_select", "antonym_select", "true_false",
                 "fill_blank", "sentence_completion", "context_choice", "word_usage",
-                "confusing_words", "word_family", "word_recognition", "listening_choice"}
+                "confusing_words", "word_family", "word_recognition", "listening_choice", "collocation"}
 TEXT_MODES = {"spelling", "definition_recall", "listening_spelling"}
 # Not scored: the learner writes a sentence; feedback comes from the existing
 # sentence-feedback endpoint and never changes progress.
@@ -416,6 +416,37 @@ def _fill_blank(word, pool, rng, mode="fill_blank"):
     return _finish(q, word["headword"], opts)
 
 
+def _collocation(word, pool, rng):
+    """Natural word partners: one stored collocation with the word blanked out
+    ("a ____ decision"). Only collocations that contain the exact headword once are
+    used, so the answer is the headword itself; distractors share its part of speech."""
+    hw = normalize_headword(word.get("headword"))
+    usable = []
+    for c in word.get("collocations") or []:
+        if not isinstance(c, str):
+            continue
+        toks = c.split()
+        idx = [i for i, t in enumerate(toks) if normalize_headword(t.strip(".,;:!?")) == hw]
+        if len(toks) >= 2 and len(idx) == 1:
+            usable.append((c, toks, idx[0]))
+    if not usable or " " in hw:
+        return None
+    c, toks, i = usable[rng.randrange(len(usable))]
+    pairs = [(v, w) for v, w in pick_distractor_words(word, pool, 8, rng, value=_headword) if " " not in v.strip()]
+    same_pos = [p for p in pairs if p[1].get("part_of_speech") == word.get("part_of_speech")]
+    pairs = (same_pos + [p for p in pairs if p not in same_pos])[:3]
+    if len(pairs) < 3:
+        return None
+    opts = [word["headword"]] + [v for v, _ in pairs]
+    rng.shuffle(opts)
+    q = _base(word, "collocation")
+    q["prompt"] = "Which word completes this common phrase?\n" + " ".join("____" if j == i else t for j, t in enumerate(toks))
+    q["metadata"]["collocation"] = c
+    q["metadata"]["option_notes"] = _option_notes(pairs, "headword")
+    q["explanation"] = f"\u201c{c}\u201d is a natural combination. {_definition(word) or ''}".strip()
+    return _finish(q, word["headword"], opts)
+
+
 def _definition_recall(word, pool, rng):
     d = _definition(word)
     if not d:
@@ -528,6 +559,7 @@ _BUILDERS = {
     "listening_choice": _listening_choice,
     "listening_spelling": _listening_spelling,
     "sentence_usage": _sentence_usage,
+    "collocation": _collocation,
 }
 
 
@@ -605,10 +637,11 @@ def select_practice_mode(word: Dict[str, Any], progress: Optional[Dict[str, Any]
         tiers = ["word_recognition", "fill_blank", "synonym_select", "listening_choice", "multiple_choice"]
     elif status == "RECALLING":
         reasons.append("needs_context")
-        tiers = ["fill_blank", "context_choice", "antonym_select", "spelling", "listening_spelling", "word_recognition"]
+        tiers = ["fill_blank", "context_choice", "collocation", "antonym_select", "spelling", "listening_spelling",
+                 "word_recognition"]
     else:  # MASTERED
         reasons.append("mastery_challenge")
-        tiers = ["spelling", "context_choice", "antonym_select", "listening_spelling", "synonym_select"]
+        tiers = ["spelling", "context_choice", "collocation", "antonym_select", "listening_spelling", "synonym_select"]
 
     # Skill balance (Smart Review, smart_review.py): a word becomes RECALLING only after a
     # correct recall answer and MASTERED only after recall AND context answers, so a word

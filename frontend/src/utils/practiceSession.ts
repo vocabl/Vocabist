@@ -82,6 +82,7 @@ export const MODE_LABEL: Record<string, string> = {
   context_choice: 'Meaning in context',
   listening_choice: 'Listening',
   listening_spelling: 'Listen and spell',
+  collocation: 'Natural word partners',
   sentence_usage: 'Use it',
   true_false: 'True or false',
   confusing_words: 'Easily confused',

@@ -43,7 +43,7 @@ SCHEDULER_VERSION_FSRS6 = 2      # last updated by FSRS-6
 RECOGNITION_MODES = {"multiple_choice", "synonym_select", "antonym_select", "true_false",
                      "word_recognition", "confusing_words", "word_family", "listening_choice"}
 RECALL_MODES = {"spelling", "definition_recall", "listening_spelling"}
-CONTEXT_MODES = {"fill_blank", "sentence_completion", "context_choice", "word_usage"}
+CONTEXT_MODES = {"fill_blank", "sentence_completion", "context_choice", "word_usage", "collocation"}
 LISTENING_MODES = {"listening_choice", "listening_spelling"}
 
 SLOW_ANSWER_MS = 25_000

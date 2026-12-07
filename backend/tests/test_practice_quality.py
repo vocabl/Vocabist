@@ -155,3 +155,22 @@ def test_summary_counts_first_submission_only():
     assert s["needs_review"] == ["b"] and s["improved"] == ["a", "c"] and s["newly_mastered"] == ["c"]
     assert s["words"][0]["headword"] == "alpha"
     assert summarize_session([], {})["accuracy"] is None
+
+
+def test_collocation_blanks_the_exact_headword_with_same_pos_distractors():
+    # "the storm abated" lacks the headword; the doubled phrase is ambiguous: both skipped.
+    w = dict(RESILIENT, collocations=["remarkably resilient", "the storm abated", "resilient resilient"])
+    q = build_question(w, "collocation", POOL)
+    assert q and q["answer"] == "resilient"
+    assert q["metadata"]["collocation"] == "remarkably resilient"
+    assert q["prompt"].endswith("remarkably ____")
+    assert not {"tough", "hardy"} & set(q["options"])
+    assert len(set(q["options"])) == 4
+    assert score_answer(q, "Resilient")["correct"] is True
+    assert score_answer(q, "curious")["correct"] is False
+
+
+def test_collocation_skipped_without_an_exact_headword_match():
+    w = dict(RESILIENT, collocations=["resiliently recover", "the storm abated"])
+    assert build_question(w, "collocation", POOL) is None
+    assert build_question(dict(RESILIENT, collocations=[]), "collocation", POOL) is None
