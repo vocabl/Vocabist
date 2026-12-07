@@ -2,6 +2,13 @@
 
 ## Summary
 
+This report is up to date as of commit `340cdc7`, the last code commit of Phase 7.1. Nothing
+in the pre-review changed after `ac9634f`, and no backend file changed after `dc946a1`.
+Backend unit and API tests, the PostgreSQL job and the `e2e-api` job passed on `dc946a1`
+(Backend tests run 47869735392). The emulator workflow, which repeats the API checks against
+its own stack, passed on `340cdc7` (run
+[47875105089](https://github.com/vocabl/Vocabist/actions/runs/47875105089)).
+
 The NVIDIA editorial pre-review is built and tested. It runs through the existing AI Gateway
 as the new task `content_review`. The route tries `nemotron-super-vl` first, then
 `nemotron-lightning`, then `nemotron-bolt`.

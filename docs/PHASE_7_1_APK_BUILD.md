@@ -39,34 +39,41 @@ containing the APK and `build-report.txt`, kept for 30 days.
 
 ## Delivered APK
 
-The APK for the final Phase 7.1 commit is produced by the "Android preview APK (arm64)" run
-on that commit. The commit hash, run link, file size and SHA-256 are listed in the final
-delivery message and in that run's summary. The SHA-256 is not written into this file: the
-bundle contains the commit id, so committing the checksum would change the commit and
-therefore the APK.
-
-To download it, open GitHub → Actions → "Android preview APK (arm64)" → the run for the final
-commit → Artifacts → `vocabist-preview-arm64`. The zip contains
-`vocabist-preview-arm64.apk` and `build-report.txt`.
-
-To install it, copy the APK to an arm64 Android phone and allow installing from that source.
-Because the signature is a debug key, uninstall any copy signed with a different key first.
-
-To check the download, run `sha256sum vocabist-preview-arm64.apk` and compare the result with
-`sha256:` in `build-report.txt`.
-
-## Reference build before the final commit (`985e68d`, run 47861001065)
+Built by [Android preview APK (arm64), run 47875105217](https://github.com/vocabl/Vocabist/actions/runs/47875105217)
+from commit `340cdc7`. That is the last commit that changes anything outside `docs/`; every
+later commit adds only reports.
 
 | Field | Value |
 |---|---|
-| size | 51,110,700 bytes |
-| sha256 | `66ecb9b3af377c95aaaf3b3d2a6be6fb41b40eda87653eb614d228d5292dbad3` |
-| native code | arm64-v8a |
-| permissions | ACCESS_NETWORK_STATE, CAMERA, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK, INTERNET, MODIFY_AUDIO_SETTINGS, READ_MEDIA_IMAGES, RECORD_AUDIO, USE_BIOMETRIC, USE_FINGERPRINT, VIBRATE, WAKE_LOCK, plus two package-internal permissions |
-| signing | debug key (verified) |
-| api_url | `https://vocabist-api-staging.onrender.com`, found in the bundle |
-| build_id | `985e68d`, found in the bundle |
-| install on the emulator | `Success`, `primaryCpuAbi=arm64-v8a` |
+| Artifact | `vocabist-preview-arm64` (artifact id 16083739199): `vocabist-preview-arm64.apk` + `build-report.txt`, available until 2027-01-06 |
+| File size | 51,110,896 bytes |
+| SHA-256 | `5bc17d330375ee059aee5b9be52d86df5390bc31570f252e4da39cc53102ed46` |
+| Package | `com.vocabist.app`, versionName 1.0.0, versionCode 1 |
+| Architecture | arm64-v8a only (`native-code` and `lib/` both arm64-v8a) |
+| Build type | release; signature verified by apksigner; signed with the Expo prebuild debug key (signer SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`). Not a Play Store signature |
+| API URL | `https://vocabist-api-staging.onrender.com`, found in the JS bundle |
+| Embedded build id | `340cdc7`, found in the JS bundle |
+| Secrets | none: no tunnel hosts, private LAN addresses, `nvapi-` keys or service-role strings in the assets |
+| Permissions | ACCESS_NETWORK_STATE, CAMERA, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK, INTERNET, MODIFY_AUDIO_SETTINGS, READ_MEDIA_IMAGES, RECORD_AUDIO, USE_BIOMETRIC, USE_FINGERPRINT, VIBRATE, WAKE_LOCK, plus two package-internal ones. READ/WRITE_EXTERNAL_STORAGE and SYSTEM_ALERT_WINDOW are absent |
+| Install check | the downloaded artifact's SHA-256 matched the build report; `adb install` returned `Success`; Android registered `primaryCpuAbi=arm64-v8a` |
+| Launch | **not validated on ARM64.** See the limitation below |
+
+The install job's first attempt failed before the APK was touched: the emulator system-image
+download was corrupt ("Error on ZipFile unknown archive"). The job was re-run as attempt 2,
+which passed.
+
+The build id comes from the last commit that changed anything outside `docs/` (since
+`340cdc7`). A commit that only adds reports therefore builds from the same source and embeds
+the same id. The delivery message confirms whether the APK rebuilt at the final reports
+commit is byte-identical, meaning the same SHA-256.
+
+To download it, open the run link → Artifacts → `vocabist-preview-arm64`.
+
+To check the download, run `sha256sum vocabist-preview-arm64.apk`. The result must be
+`5bc17d33…102ed46`.
+
+To install it, copy the APK to an arm64 Android phone and allow installing from that source.
+Uninstall any copy signed with a different key first.
 
 ## The emulator launch limitation
 
@@ -83,7 +90,9 @@ the job.
 
 Launch and the authenticated flows are tested instead with x86_64 release builds of the same
 commit (`android-emulator-smoke.yml`, see `docs/PHASE_7_1_MOBILE_VALIDATION.md`).
-**The arm64 APK itself has not been started on any device.**
+**The arm64 APK itself has not been started on any device.** No arm64 emulator or arm64
+phone was available. GitHub's hosted Linux runners are x86_64, and the ARM64 emulator images
+need ARM hardware with virtualization.
 
 ## Building it yourself
 

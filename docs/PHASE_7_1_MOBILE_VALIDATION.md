@@ -34,19 +34,67 @@ workflow and in the backend workflow's `e2e-api` job.
 
 ## Results
 
-| Test | Run | Result |
-|---|---|---|
-| Production-configuration launch smoke | every emulator run from `ac9634f` on | passed |
-| UI end-to-end, base (no providers) | run 47865203385 (`6d90036`), completed successfully | **19 / 19 passed** |
-| API end-to-end, NVIDIA stand-in | same run | **17 / 17 passed** |
-| UI end-to-end, NVIDIA stand-in | same run | **2 / 2 passed** |
-| UI end-to-end, admin | same run | **7 / 7 passed** |
-| API end-to-end, base | backend `e2e-api` job, `9de9d77` and later | **82 / 82 passed** |
-| API end-to-end, NVIDIA stand-in | backend `e2e-api` job | **17 / 17 passed** |
+Final run: [Android emulator smoke test, run 47875105089](https://github.com/vocabl/Vocabist/actions/runs/47875105089),
+on commit `340cdc7`, the last commit that changed code or tests. Later commits change only `docs/`.
 
-An earlier run on `cfeab7e` passed the same checks but did not finish on its own: the
-emulator step waited for the API process the script had restarted. `6d90036` stops the API
-and the stand-in at the end of the step, and the run on it finished in 6 minutes.
+| Test | Result |
+|---|---|
+| UI driver self-test (restart check with a fake adb: signed in, signed out, crash, process not stopped, start failure) | 5 / 5 passed |
+| Production-configuration launch smoke | passed |
+| API end-to-end, without providers | **82 / 82 passed** |
+| UI end-to-end, without providers | **19 / 19 passed** |
+| API end-to-end, NVIDIA stand-in | **17 / 17 passed** |
+| UI end-to-end, NVIDIA stand-in | **2 / 2 passed** |
+| UI end-to-end, admin | **7 / 7 passed** |
+| **Phone-screen checks in total** | **28 / 28 passed** |
+| Extra terminate-and-relaunch cycles (diagnostic, not counted in the 28) | 5 / 5 signed in, no crash report |
+| Crash reports (Java or native) during the run | none |
+
+The backend workflow's `e2e-api` job also passed 82/82 and 17/17 on every commit from
+`9de9d77` on.
+
+## The restart failure on `dc946a1`, investigated
+
+On `dc946a1`, the check "still signed in after the app restarts" failed in run 47869729247.
+The cause was **not** the restart command. The emulator log shows:
+
+- `16:58:15.882`: the launcher started `MainActivity`, and a new process (pid 7579) began.
+- `16:58:16.352`: React Native logged `Running "main"`. The app's startup trace logged
+  `app.init` and `splash.prevent`.
+- `16:58:16.676`: the app had a **native crash**. The tombstone lines (`F DEBUG`) show the
+  crash inside `libhermesvm.so`, the JavaScript engine. The deepest captured frame is
+  `hoost_make_fcontext`.
+- `16:58:16.720`: "Process com.vocabist.app (pid 7579) has died". The phone's home screen
+  came back, and that is what the check then saw.
+
+The old log filter kept only lines naming the app, so the signal number, abort message and
+top stack frames were not captured. No Java exception or ANR was logged.
+
+The same run passed every other relaunch: the production smoke relaunch, the `nvidia`
+phase's relaunch (still signed in) and the `admin` phase.
+
+What changed in `340cdc7`:
+
+- The UI driver now relaunches with `am start -W -n com.vocabist.app/.MainActivity`, the
+  command `emulator-smoke.sh` uses. It checks that `am start` reports `Status: ok`.
+- Before relaunching, it checks that the app process is gone (`pidof`), so the app really was
+  terminated.
+- The assertion is unchanged in substance and stricter in detail. After relaunch, the app
+  must be in the foreground with the signed-in tab bar ("Practice") and must not show the
+  welcome screen ("Get started").
+- After every relaunch it reads Android's crash buffer (`logcat -b crash`). A crash fails the
+  check and is saved as `smoke/crash-*.txt`, with the signal and top frames.
+- The workflow fails if any crash report or native-crash marker appears anywhere in the run.
+- Five extra terminate-and-relaunch cycles run as a diagnostic.
+
+Result on `340cdc7`: 7 cold relaunches in the authenticated build (1 gated, 5 extra, 1 in the
+`nvidia` phase), all signed in, with no crash.
+
+**Open defect:** one native Hermes crash at cold start. It happened in 1 of the 4 cold starts
+of the end-to-end build in the `dc946a1` run. Earlier runs had no crash in their 4 cold
+starts each, and the `340cdc7` run had none in 8 (the 7 relaunches plus the first start). It has been seen only on the
+x86_64 emulator. It has not been reproduced on a phone, and its root cause is unknown.
+Section 13 of the completion report covers it.
 
 ## The 24 requested items
 
@@ -73,7 +121,7 @@ and the stand-in at the end of the step, and the run on it finished in 6 minutes
 | 19 | Photo capture without NVIDIA | UI: "not available right now" and the text/PDF link. API: 503 "not configured" with no provider call | passed. No photo was taken |
 | 20 | AI Coach with NVIDIA configured | UI: "Explain it another way" is offered and shows an explanation. API: answer and cache | passed, **with the local stand-in, not real NVIDIA** |
 | 21 | AI Coach without NVIDIA | UI: the "not available" note and no button. API: 503 | passed |
-| 22 | Session resume after app restart | UI: still signed in after force-stop and relaunch. API: an unfinished session is visible from another sign-in and resumes with its answered item | passed. Resuming a session through the UI was not tested |
+| 22 | Session resume after app restart | UI: still signed in after a verified force-stop and relaunch (plus 5 extra cycles). API: an unfinished session is visible from another sign-in and resumes with its answered item | passed. Resuming a session through the UI was not tested |
 | 23 | Non-admin access to admin routes | UI: the admin deep link redirects to Profile. API: learner 403 and anonymous 401 on admin, import, publish and pre-review routes | passed |
 | 24 | Admin navigation and provider readiness | UI: the dashboard, the Provider readiness screen (missing setting names shown, no values) and the NVIDIA pre-review screen | passed |
 

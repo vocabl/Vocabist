@@ -185,7 +185,9 @@ which parts a person reviewed, so this is for you to decide (section 14).
 
 ## 8. Feature validation
 
-Details are in `docs/PHASE_7_1_MOBILE_VALIDATION.md`.
+Details are in `docs/PHASE_7_1_MOBILE_VALIDATION.md`. The final run is
+[Android emulator smoke test, run 47875105089](https://github.com/vocabl/Vocabist/actions/runs/47875105089),
+on `340cdc7`, the last commit with code or test changes.
 
 | Test | Result |
 |---|---|
@@ -194,7 +196,16 @@ Details are in `docs/PHASE_7_1_MOBILE_VALIDATION.md`.
 | Android UI, without providers | 19/19 passed |
 | Android UI, with the stand-in | 2/2 passed |
 | Android UI, admin | 7/7 passed |
+| **Phone-screen checks in total** | **28/28 passed** |
+| Extra terminate-and-relaunch cycles (diagnostic) | 5/5 signed in, no crash reports |
 | Production-configuration launch smoke | passed |
+
+The failed restart check on `dc946a1` was investigated. It was a native crash of the app's
+JavaScript engine (Hermes, `libhermesvm.so`) about 0.3 s after start, **not** a problem with
+the restart command. The UI driver now relaunches with the same `am start` command as the
+smoke test. It verifies that the process was terminated, requires the signed-in tab bar
+after relaunch, and fails on any crash report. The crash did not recur in the 8 cold starts
+on `340cdc7`, and it remains an open, intermittent defect (section 13).
 
 All 24 requested items were exercised at the API level, the UI level or both. The validation
 document lists the parts that were not covered, such as answering practice questions through
@@ -239,13 +250,17 @@ FSRS-6, session, plan, path and continuity suites all pass (805 backend tests), 
 
 ## 11. Android build and emulator
 
+[Android preview APK (arm64), run 47875105217](https://github.com/vocabl/Vocabist/actions/runs/47875105217),
+from source commit `340cdc7`:
+
 | Check | Result |
 |---|---|
 | arm64 release APK build | passed |
-| `verify-apk.sh` | all checks passed |
-| Install on an x86_64 API 34 emulator | `Success`, registered as `primaryCpuAbi=arm64-v8a` |
-| Launch of the arm64 APK on that emulator | **not possible**: React Native's SoLoader looks for `lib/x86_64` (`SoLoaderDSONotFoundError`). A real arm64 phone does not have this mismatch, but the arm64 APK itself has not been started anywhere |
-| x86_64 builds of the same code | launched on the emulator; production smoke and authenticated end-to-end tests passed |
+| `verify-apk.sh` (signature, package id, versions, arm64-only, permissions, API URL, embedded build id `340cdc7`, no secrets) | all checks passed |
+| Artifact SHA-256 equals the build report | yes |
+| Install on an x86_64 API 34 emulator | `Success`, registered as `primaryCpuAbi=arm64-v8a`. Attempt 2: the first attempt failed while downloading the emulator image, before the APK was used |
+| Launch of the arm64 APK | **not validated.** On the x86_64 image React Native's SoLoader looks for `lib/x86_64` (`SoLoaderDSONotFoundError`). No ARM64 emulator or phone was available, so the arm64 APK has not been started anywhere |
+| x86_64 builds of the same code | launched on the emulator: production smoke and 28/28 authenticated checks passed (section 8) |
 
 Details are in `docs/PHASE_7_1_APK_BUILD.md`.
 
@@ -253,23 +268,32 @@ Details are in `docs/PHASE_7_1_APK_BUILD.md`.
 
 | Field | Value |
 |---|---|
-| Artifact | `vocabist-preview-arm64` from the "Android preview APK (arm64)" run on the final commit |
+| Location | run 47875105217 → artifact `vocabist-preview-arm64` (APK + `build-report.txt`, available until 2027-01-06) |
+| File size | 51,110,896 bytes |
+| SHA-256 | `5bc17d330375ee059aee5b9be52d86df5390bc31570f252e4da39cc53102ed46` |
 | Architecture | arm64-v8a |
-| Build type | release, debug-signed |
+| Build type | release, debug-signed (signer SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`) |
 | Application id | `com.vocabist.app` 1.0.0 (1) |
 | API | `https://vocabist-api-staging.onrender.com` |
+| Source commit (embedded) | `340cdc7` |
 
-The final run's file size and SHA-256 are in the delivery message and the run summary. They
-cannot be written into this commit, because the bundle embeds the commit id. For reference,
-`985e68d` produced 51,110,700 bytes with SHA-256
-`66ecb9b3af377c95aaaf3b3d2a6be6fb41b40eda87653eb614d228d5292dbad3`.
+Commits after `340cdc7` change only `docs/`. The build id is the last commit that changed
+anything outside `docs/`, so an APK built at the final reports commit uses the same source
+and embeds the same id. Its checksum is compared in the delivery message.
 
 ## 13. Limitations
 
 - No real NVIDIA pre-review has been run, so there are no model findings on the content.
 - The physical device, real NVIDIA, Azure, purchases, Google sign-in and email were not
   validated.
-- The arm64 APK's launch is not tested on an emulator (section 11).
+- The arm64 APK's launch has not been validated on any ARM64 device or emulator. Only its
+  installation is verified (section 11).
+- **Intermittent native crash at cold start (open defect).** Hermes (`libhermesvm.so`)
+  crashed once, about 0.3 s after the JavaScript bundle started, in 1 of the 4 cold starts of
+  the end-to-end build on `dc946a1`. It has not recurred since, including 8 cold starts on
+  `340cdc7`. It has been seen only on the x86_64 emulator, and its root cause is unknown. The
+  run did not capture the signal and top frames; the e2e workflow now saves full crash
+  reports (`smoke/crash-*.txt`) if it happens again. Watch for it on a phone.
 - No UI test answers practice questions, picks a PDF, takes a photo or runs offline.
 - Learners see newly published words after up to 60 seconds (the published-word cache).
 - Pre-review accepts suggestions only for words. Suggestions for articles, scenarios and
@@ -314,4 +338,6 @@ cannot be written into this commit, because the bundle embeds the commit id. For
 | `9de9d77`, `95f8116` | UI driver: keyboard, swipes, tap targets, evidence names |
 | `cfeab7e`, `985e68d` | arm64 install check and logcat on failure |
 | `6d90036` | The emulator step stops the API and the stand-in so it can finish |
-| final commit | These reports (the hash is in the delivery message) |
+| `dc946a1` | First version of these reports |
+| `340cdc7` | Relaunch with `am start`, verified termination, crash capture; APK build id from the last non-docs commit. **Last code commit**: the APK and emulator results above come from it |
+| final commit | Report updates only (`docs/`). The hash is in the delivery message |
