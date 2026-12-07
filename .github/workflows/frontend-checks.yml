@@ -35,3 +35,5 @@ jobs:
         run: npm run typecheck
       - name: Lint
         run: npm run lint
+      - name: Expo SDK compatibility (installed versions match Expo SDK 57)
+        run: npx expo install --check
