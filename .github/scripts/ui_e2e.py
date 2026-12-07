@@ -27,7 +27,15 @@ LEARNER = ("e2e-learner@example.com", "e2e-learner-pass-1")
 ADMIN = ("e2e-admin@example.com", "e2e-admin-pass-1")
 os.makedirs(OUT, exist_ok=True)
 results: list = []
-step = {"n": 0}
+step = {"n": 0, "phase": "x"}
+_size = {}
+
+
+def screen():
+    if not _size:
+        m = re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size"))
+        _size["w"], _size["h"] = (int(m.group(1)), int(m.group(2))) if m else (1080, 2400)
+    return _size["w"], _size["h"]
 
 
 def adb(*args, check=False, timeout=60):
@@ -36,7 +44,7 @@ def adb(*args, check=False, timeout=60):
 
 def snap(name):
     step["n"] += 1
-    base = os.path.join(OUT, f"{step['n']:02d}-{name}")
+    base = os.path.join(OUT, f"{step['phase']}-{step['n']:02d}-{name}")
     adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
     adb("pull", "/sdcard/ui.xml", base + ".xml")
     with open(base + ".png", "wb") as f:
@@ -94,7 +102,8 @@ def scroll_to(text, tries=8, name="scroll"):
         n = find(root, text)
         if n is not None:
             return n, root
-        adb("shell", "input", "swipe", "540", "1700", "540", "700", "400")
+        w, h = screen()
+        adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.75)), str(w // 2), str(int(h * 0.3)), "400")
         time.sleep(1)
     return None, root
 
@@ -129,6 +138,16 @@ def type_into(n, text):
     time.sleep(0.5)
 
 
+def keyboard_shown():
+    return "mInputShown=true" in adb("shell", "dumpsys", "input_method")
+
+
+def hide_keyboard():
+    if keyboard_shown():
+        adb("shell", "input", "keyevent", "4")        # BACK closes the keyboard only
+        time.sleep(1)
+
+
 def sign_in(email, password):
     n, root = wait_for(["I already have an account", "Log in"], 120, "welcome")
     if not record("app starts and shows the welcome or sign-in screen", n is not None):
@@ -141,9 +160,11 @@ def sign_in(email, password):
         return False
     type_into(fields[0], email)
     type_into(fields[1], password)
-    adb("shell", "input", "keyevent", "111")      # ESCAPE: hide the keyboard
-    time.sleep(1)
-    btn = find(snap("sign-in-filled"), "Log in", exact=True) or find(snap("sign-in-filled"), "login-submit-button")
+    hide_keyboard()
+    root = snap("sign-in-filled")
+    btn = find(root, "Log in", exact=True)
+    if btn is None:
+        btn = find(root, "login-submit-button")
     if btn is None:
         return record("log in button", False)
     tap(btn)
@@ -167,10 +188,11 @@ def base():
         field = next((x for x in nodes(root) if x.get("class") == "android.widget.EditText"), None)
         if field is not None:
             type_into(field, "resilient")
-            n, _ = wait_for("resilient", 20, "search-results")
+            hide_keyboard()
+            n, _ = wait_for("recover quickly", 20, "search-results")
             record("vocabulary search finds a word", n is not None)
     open_link("word/resilient")
-    n, root = wait_for("resilient", 30, "word")
+    n, root = wait_for("recover quickly", 30, "word")
     record("word details open", n is not None and foreground_is_app(root))
     n, root = scroll_to("AI explanations are not available", name="word-coach")
     record("AI Coach without NVIDIA: honest 'not available' state", n is not None and find(root, "Explain it another way") is None)
@@ -208,7 +230,7 @@ def base():
     field = next((x for x in nodes(root) if x.get("class") == "android.widget.EditText"), None)
     if field is not None:
         type_into(field, "A resilient learner stays meticulous")
-        adb("shell", "input", "keyevent", "111")
+        hide_keyboard()
         b = find(snap("import-filled"), "Find words")
         if b is not None:
             tap(b)
@@ -273,6 +295,7 @@ def admin():
 
 def main():
     phase = sys.argv[1]
+    step["phase"] = phase
     t0 = time.time()
     try:
         {"base": base, "nvidia": nvidia, "admin": admin}[phase]()

@@ -32,14 +32,26 @@ start_api() {
   ( cd "$ROOT/backend" && nohup python -m uvicorn server:app --host 0.0.0.0 --port 8000 --no-access-log \
       > "$WORK/api.log" 2>&1 & echo $! > "$WORK/api.pid" )
   for _ in $(seq 1 90); do
-    if curl -sf http://127.0.0.1:8000/readyz >/dev/null; then log "API ready (${1:-no NVIDIA})"; return 0; fi
+    if curl -sf http://127.0.0.1:8000/readyz >/dev/null; then
+      kill -0 "$(cat "$WORK/api.pid")" 2>/dev/null || { tail -40 "$WORK/api.log"; log "the new API process is not running"; return 1; }
+      log "API ready (${1:-no NVIDIA}); NVIDIA key set: $([ -n "${NVIDIA_API_KEY:-}" ] && echo yes || echo no)"; return 0
+    fi
     sleep 1
   done
   tail -60 "$WORK/api.log"; log "API did not become ready"; return 1
 }
 
 stop_api() {
-  if [ -f "$WORK/api.pid" ]; then kill "$(cat "$WORK/api.pid")" 2>/dev/null || true; rm -f "$WORK/api.pid"; sleep 2; fi
+  if [ -f "$WORK/api.pid" ]; then
+    pid="$(cat "$WORK/api.pid")"
+    kill "$pid" 2>/dev/null || true
+    for _ in $(seq 1 30); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+    kill -9 "$pid" 2>/dev/null || true
+    rm -f "$WORK/api.pid"
+  fi
+  pkill -f "uvicorn server:app" 2>/dev/null || true
+  for _ in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8000/healthz || return 0; sleep 1; done
+  log "port 8000 still in use"; return 1
 }
 
 case "${1:-up}" in
