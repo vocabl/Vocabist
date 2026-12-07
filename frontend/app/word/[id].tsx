@@ -20,6 +20,8 @@ import { UseItPanel } from '@/src/components/UseItPanel';
 import { ExampleList } from '@/src/components/word/ExampleList';
 import { LessonSection } from '@/src/components/word/LessonSection';
 import { naturalUse } from '@/src/utils/learning';
+import { ENTRY_LABEL, hasUsageBlock } from '@/src/utils/expressions';
+import { VARIANT_LABEL } from '@/src/utils/paths';
 import { PronunciationControls } from '@/src/components/word/PronunciationControls';
 import { RelatedWordList, type WordRef } from '@/src/components/word/RelatedWordList';
 import { api, ApiError } from '@/src/api/client';
@@ -34,6 +36,9 @@ type Word = {
   translations?: Record<string, string> | { language?: string; text?: string }[] | null;
   /** Content model fields (migration 021); most words do not have them yet. */
   collocations?: string[] | null; grammar_patterns?: string[] | null; register?: string | null;
+  /** Phrasal verbs, idioms, expressions (migration 023). */
+  entry_type?: string | null; literal_meaning?: string | null;
+  regional_notes?: { variant: string; note: string }[] | null; dialogue?: { speaker: string; text: string }[] | null;
 };
 type Detail = {
   word: Word;
@@ -45,6 +50,8 @@ type Detail = {
   progress: { status: string; mastery_score: number } | null;
   examples?: string[];
   family?: WordRef[];
+  phrasal_grammar?: string | null;
+  comparisons?: { id: string; title: string; headwords: string[] }[];
 };
 type Coach = { explanation: string; example: string; mnemonic: string };
 
@@ -319,6 +326,28 @@ function WordLesson({ id }: { id: string }) {
           </LessonSection>
         ) : null}
 
+        {/* C1. How an expression is used (phrasal grammar, literal meaning, dialogue, regional notes) */}
+        {hasUsageBlock(w, d?.phrasal_grammar) ? (
+          <LessonSection title="How it's used" hint={w.entry_type ? ENTRY_LABEL[w.entry_type] : undefined} testID="section-usage">
+            {d?.phrasal_grammar ? <AppText variant="body" testID="usage-grammar">{d.phrasal_grammar}</AppText> : null}
+            {w.literal_meaning ? (
+              <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }}>{w.literal_meaning}</AppText>
+            ) : null}
+            {w.dialogue?.length ? (
+              <View style={{ gap: 4, marginTop: 10 }} testID="usage-dialogue">
+                {w.dialogue.map((l, i) => (
+                  <AppText key={i} variant="body"><AppText variant="bodyStrong">{`${l.speaker}: `}</AppText>{l.text}</AppText>
+                ))}
+              </View>
+            ) : null}
+            {w.regional_notes?.map((r) => (
+              <AppText key={r.variant + r.note} variant="caption" color={colors.muted} style={{ marginTop: 6 }}>
+                {`${VARIANT_LABEL[r.variant] ?? r.variant}: ${r.note}`}
+              </AppText>
+            ))}
+          </LessonSection>
+        ) : null}
+
         {/* C2. Use it naturally: stored collocations, grammar patterns and register only */}
         {natural ? (
           <LessonSection title="Use it naturally" hint="Words it often goes with, and where it fits" testID="section-natural">
@@ -426,6 +455,18 @@ function WordLesson({ id }: { id: string }) {
             <RelatedWordList label="Also connected" kind="related word" items={lesson.related} onOpen={openRelated} testID="related-words" />
           </LessonSection>
         ) : null}
+        {d?.comparisons?.map((cmp) => (
+          <Pressable key={cmp.id} onPress={() => go(`/comparisons/${cmp.id}`)} accessibilityRole="button"
+            accessibilityLabel={`Compare: ${cmp.title}`} style={styles.textAction} testID={`compare-${cmp.id}`}>
+            <Icon name="call-split" size={18} color={colors.brand} />
+            <AppText variant="label" color={colors.brand}>{`Easily confused: ${cmp.title}`}</AppText>
+          </Pressable>
+        ))}
+        <Pressable onPress={() => go(`/speaking?word=${encodeURIComponent(w.id)}`)} accessibilityRole="button"
+          accessibilityLabel={`Practise saying ${w.headword}`} style={styles.textAction} testID="practise-speaking">
+          <Icon name="microphone-outline" size={18} color={colors.brand} />
+          <AppText variant="label" color={colors.brand}>Practise saying it</AppText>
+        </Pressable>
         <Pressable onPress={() => go(`/connections/${encodeURIComponent(w.id)}`)} accessibilityRole="button"
           accessibilityLabel={`Explore words connected to ${w.headword}`} style={styles.textAction} testID="explore-connections">
           <Icon name="graph-outline" size={18} color={colors.brand} />

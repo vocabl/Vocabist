@@ -20,8 +20,8 @@ type Article = {
   questions?: ArticleQuestion[]; key_expressions?: string[];
   vocabulary?: { headword: string; note?: string; word_id?: string | null }[];
 };
-type ArticleWord = { id: string; headword: string; status: 'new' | 'learning' | 'known'; saved: boolean; note?: string | null };
-type ArticleWords = { new: ArticleWord[]; learning: ArticleWord[]; known: ArticleWord[]; practice_href: string | null };
+type ArticleWord = { id: string; headword: string; status: 'new' | 'learning' | 'known'; saved: boolean; note?: string | null; entry_type?: string };
+type ArticleWords = { new: ArticleWord[]; learning: ArticleWord[]; known: ArticleWord[]; expressions?: ArticleWord[]; practice_href: string | null };
 type Lookup = { in_bank: boolean; found?: boolean; id?: string; headword: string; phonetic?: string; simple_definition?: string | null; example?: string; cefr?: string; saved?: boolean };
 
 export default function Reader() {
@@ -213,6 +213,11 @@ export default function Reader() {
                   </View>
                 </View>
               ) : null)}
+              {wordsQ.data.expressions?.length ? (
+                <AppText variant="caption" color={colors.muted} testID="reader-expressions-found">
+                  {`Expressions in this text: ${wordsQ.data.expressions.map((x) => x.headword).join(', ')}`}
+                </AppText>
+              ) : null}
               {wordsQ.data.known.length ? (
                 <AppText variant="caption" color={colors.muted}>{`You already know ${wordsQ.data.known.length} ${wordsQ.data.known.length === 1 ? 'word' : 'words'} in this text.`}</AppText>
               ) : null}

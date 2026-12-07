@@ -1,7 +1,7 @@
 // Pure helpers for learning paths, recommendations and scenarios (no React or network imports).
 
 export type PathStatus = 'active' | 'paused' | 'completed' | 'abandoned';
-export type StageKind = 'learn' | 'partners' | 'scenario' | 'read' | 'use' | 'review' | 'custom';
+export type StageKind = 'learn' | 'partners' | 'scenario' | 'read' | 'use' | 'review' | 'custom' | 'expressions';
 export type StageState = 'done' | 'current' | 'todo' | 'unavailable';
 
 export type PathStage = {
@@ -23,7 +23,7 @@ export type PathSummary = Pick<LearningPath, 'id' | 'goal' | 'goal_name' | 'titl
 
 export const STAGE_ICON: Record<StageKind, string> = {
   learn: 'book-open-variant', partners: 'puzzle-outline', scenario: 'forum-outline', read: 'newspaper-variant-outline',
-  use: 'pencil-outline', review: 'refresh', custom: 'bookmark-plus-outline',
+  use: 'pencil-outline', review: 'refresh', custom: 'bookmark-plus-outline', expressions: 'format-quote-open',
 };
 
 export function stageStateLabel(s: StageState): string {
@@ -62,7 +62,7 @@ export function goalOptions(goals: { goal: string; name: string }[], yours: stri
 
 // ---------------------------------------------------------------- recommendations
 export type Recommendation = {
-  kind: 'review' | 'struggling' | 'confusion' | 'recall_gap' | 'context_gap' | 'use_it' | 'listening_gap' | 'path';
+  kind: 'review' | 'struggling' | 'confusion' | 'recall_gap' | 'context_gap' | 'use_it' | 'listening_gap' | 'path' | 'grammar_gap';
   title: string; reason: string; href: string | null; word_ids: string[];
   words: { id: string; headword: string }[]; estimated_minutes: number | null;
 };
@@ -70,6 +70,7 @@ export type Recommendation = {
 export const RECOMMENDATION_ICON: Record<Recommendation['kind'], string> = {
   review: 'refresh', struggling: 'alert-circle-outline', confusion: 'call-split', recall_gap: 'brain',
   context_gap: 'text-box-outline', use_it: 'pencil-outline', listening_gap: 'headphones', path: 'map-marker-path',
+  grammar_gap: 'swap-horizontal',
 };
 
 export function recommendationTone(kind: Recommendation['kind']): 'warning' | 'brand' {

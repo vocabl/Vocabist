@@ -33,6 +33,19 @@ export const QUALITY_TEXT: Record<string, string> = {
   INVALID_DOMAIN: 'Unknown subject area',
   INVALID_IPA: 'Pronunciation (IPA) looks wrong',
   PRONUNCIATION_ACCENT_UNVERIFIED: 'US/UK IPA missing or identical: check both accents',
+  SELF_RELATION: 'Lists itself as its own opposite or related word',
+  INVALID_ENTRY_TYPE: 'Unknown entry type',
+  MALFORMED_PHRASAL: 'Phrasal verb grammar is incomplete or wrong (verb, particle, object, separable)',
+  MALFORMED_PRACTICE_ITEM: 'A practice question needs fixing (options, answer, explanation or blank)',
+  MALFORMED_REGIONAL_NOTE: 'A regional note needs a known variety and a note',
+  MALFORMED_DIALOGUE: 'A dialogue line needs a speaker and text',
+  FORCED_ANTONYM: 'Idioms and expressions have no opposites',
+  MALFORMED_ITEMS: 'Each compared word needs a meaning, grammar and example',
+  MALFORMED_QUESTION: 'A question needs a prompt, options, answer and explanation',
+  MALFORMED_ERROR: 'A typical mistake needs different wrong and right versions',
+  MALFORMED_RESPONSE_TASK: 'A reply task needs a turn, prompt, target and a model answer that uses it',
+  FEW_QUESTIONS: 'Too few questions',
+  NO_TYPICAL_ERRORS: 'No typical mistakes listed',
 };
 
 export function qualityText(code: string): string {

@@ -61,6 +61,11 @@ export type AdminScenario = {
   quality: { blocking: string[]; warnings: string[] };
 };
 
+export type AdminComparison = {
+  id: string; title: string; level: string; headwords: string[]; summary: string; status: string; provenance: string;
+  reviewed_by?: string | null; reviewed_at?: string | null; quality: { blocking: string[]; warnings: string[] };
+};
+
 export type ReviewWord = {
   id: string; headword: string; cefr?: string; part_of_speech?: string;
   simple_definition?: string; example?: string; synonyms?: string[]; antonyms?: string[];
@@ -102,6 +107,14 @@ export const adminApi = {
   importScenarios: () => api<{ added: string[]; skipped: string[] }>('/admin/scenarios/import-curated', { method: 'POST' }),
   publishScenario: (id: string, reviewed: boolean) => api(`/admin/scenarios/${id}/publish`, { method: 'POST', body: { reviewed } }),
   archiveScenario: (id: string) => api(`/admin/scenarios/${id}/archive`, { method: 'POST', body: {} }),
+  // Phrasal verbs / idioms / expressions (words) and comparisons (migration 023)
+  importExpressions: () => api<{ created: string[]; exists: string[]; rejected: string[] }>(
+    '/admin/vocabulary/import-expressions', { method: 'POST' }),
+  comparisons: () => api<{ comparisons: AdminComparison[]; total: number }>('/admin/comparisons'),
+  comparison: (id: string) => api<{ comparison: any; readiness: any; audit: any[] | null }>(`/admin/comparisons/${id}`),
+  importComparisons: () => api<{ added: string[]; skipped: string[] }>('/admin/comparisons/import-curated', { method: 'POST' }),
+  publishComparison: (id: string, reviewed: boolean) => api(`/admin/comparisons/${id}/publish`, { method: 'POST', body: { reviewed } }),
+  archiveComparison: (id: string, reason: string) => api(`/admin/comparisons/${id}/archive`, { method: 'POST', body: { reason } }),
   getWord: (id: string) => api<{ word: ReviewWord; validation: any }>(`/admin/vocabulary/${id}`),
   regenerate: (id: string, field: string, model?: string) =>
     api<{ field: string; value: any; model: string; word: ReviewWord }>(`/admin/vocabulary/${id}/regenerate`, { method: 'POST', body: { field, model } }),

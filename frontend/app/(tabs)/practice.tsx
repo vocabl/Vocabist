@@ -174,6 +174,20 @@ export default function Practice() {
             onPress={() => go('/paths')}
           />
           <ModeCard
+            testID="mode-expressions"
+            icon="format-quote-open"
+            title="Phrasal verbs & expressions"
+            text="“Put off”, “keep in mind”, “break the ice”: what they mean and how to use them."
+            onPress={() => go('/expressions')}
+          />
+          <ModeCard
+            testID="mode-speaking"
+            icon="microphone-outline"
+            title="Speaking practice"
+            text="Listen, then say a word or sentence. Pronunciation feedback when it's available."
+            onPress={() => go('/speaking')}
+          />
+          <ModeCard
             testID="mode-scenarios"
             icon="forum-outline"
             title="Real-world English"
@@ -195,6 +209,8 @@ export default function Practice() {
             onPress={() => go('/session?source=listening')} />
           <ListRow testID="focus-slipping" icon="trending-down" tone="neutral" title="Words slipping away"
             subtitle="Words you are starting to forget" onPress={() => go('/review')} />
+          <ListRow testID="focus-confused" icon="call-split" tone="neutral" title="Easily confused words"
+            subtitle="Borrow or lend? Say or tell? See the difference" onPress={() => go('/comparisons')} />
           <ListRow testID="focus-related" icon="graph-outline" tone="neutral" title="Related words"
             subtitle="Open any word and choose “Explore connected words”" onPress={() => router.push('/(tabs)/discover' as Href)} />
         </View>

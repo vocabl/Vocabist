@@ -139,6 +139,19 @@ export default function ConnectionsScreen() {
         </View>
       ))}
 
+      {c.comparisons?.length ? (
+        <View style={styles.section} testID="connections-comparisons">
+          <SectionHeader title="Easily confused" />
+          {c.comparisons.map((cmp) => (
+            <Pressable key={cmp.id} onPress={() => router.push(`/comparisons/${cmp.id}` as Href)} accessibilityRole="link"
+              style={styles.action} testID={`connections-compare-${cmp.id}`}>
+              <Icon name="call-split" size={16} color={colors.brand} />
+              <AppText variant="label" color={colors.brand}>{cmp.title}</AppText>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
       {c.collocations.length ? (
         <View style={styles.section} testID="connections-collocations">
           <SectionHeader title="Words it goes with" />

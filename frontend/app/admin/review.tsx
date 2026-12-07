@@ -25,7 +25,7 @@ const FIELD_BUTTONS: { field: string; label: string }[] = [
   { field: 'common_mistake', label: 'Mistake' },
 ];
 const CEFR = ['', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-const POS = ['', 'noun', 'verb', 'adjective', 'adverb'];
+const POS = ['', 'noun', 'verb', 'adjective', 'adverb', 'phrasal verb', 'idiom', 'expression'];
 const REGISTERS = ['', 'neutral', 'formal', 'informal', 'technical'];
 
 const draftOf = (w: ReviewWord): EditDraft => ({
@@ -79,6 +79,16 @@ export default function AdminReview() {
     setMsg((m) => ({ ...m, [id]: codes.length ? `${text}: ${codes.map(qualityText).join('; ')}` : text }));
   };
 
+  const importExpressions = async () => {
+    setBusy('import');
+    try {
+      const r = await adminApi.importExpressions();
+      setMsg((m) => ({ ...m, import: `Added ${r.created.length} for review; ${r.exists.length} already present` }));
+      await q.refetch();
+    } catch (e) { fail('import', e, 'Import failed'); }
+    finally { setBusy(null); }
+  };
+
   const act = async (id: string, fn: () => Promise<unknown>, okMsg: string) => {
     setBusy(id);
     try { await fn(); setMsg((m) => ({ ...m, [id]: okMsg })); await q.refetch(); }
@@ -108,6 +118,10 @@ export default function AdminReview() {
     <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40 }]}>
       <AdminHeader title="Review Queue" subtitle={`${q.data?.total ?? 0} words awaiting review`} />
       <Input icon="magnify" placeholder="Search headword" value={search} onChangeText={setSearch} testID="review-search" />
+      <Pressable onPress={importExpressions} disabled={!!busy} style={rStyles.fieldBtn} testID="import-expressions">
+        <AppText size={12} color={c.brand}>Import curated phrasal verbs & expressions (as REVIEW)</AppText>
+      </Pressable>
+      {msg.import ? <AppText size={11} color={c.muted}>{msg.import}</AppText> : null}
       <Chips values={CEFR} value={cefr} onChange={setCefr} testPrefix="review-cefr" />
       <Chips values={POS} value={pos} onChange={setPos} testPrefix="review-pos" />
       <AppText size={12} color={c.muted}>

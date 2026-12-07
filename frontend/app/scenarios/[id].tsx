@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Pressable } from 'react-native';
+import { View, Pressable, TextInput } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/src/theme';
@@ -13,7 +13,7 @@ import { Skeleton } from '@/src/components/Skeleton';
 import { EmptyState } from '@/src/components/EmptyState';
 import { useToast } from '@/src/components/Toast';
 import { api } from '@/src/api/client';
-import { answersReady, checkSummary, type CheckResult } from '@/src/utils/learning';
+import { answersReady, checkSummary, feedbackSections, sourceLabel, type CheckResult, type StructuredFeedback } from '@/src/utils/learning';
 import { VARIANT_LABEL } from '@/src/utils/paths';
 
 type Scenario = {
@@ -24,8 +24,11 @@ type Scenario = {
   key_expressions: string[];
   regional_notes: { variant: string; note: string }[];
   writing_task: { prompt: string; word_id: string | null; headword?: string | null } | null;
+  response_tasks?: { turn: string; prompt: string; target: string; word_id: string | null }[];
   done: boolean;
 };
+type ReplyResult = { verified: { uses_target: boolean }; feedback: StructuredFeedback; model_answer: string;
+  ai_unavailable_reason?: string };
 
 export default function ScenarioScreen() {
   const styles = useStyles();
@@ -40,6 +43,19 @@ export default function ScenarioScreen() {
   const [checking, setChecking] = useState(false);
   const s = q.data?.scenario;
   const ready = answersReady(s?.questions ?? [], picked);
+  const [replies, setReplies] = useState<Record<number, string>>({});
+  const [replyResult, setReplyResult] = useState<Record<number, ReplyResult>>({});
+  const [replying, setReplying] = useState<number | null>(null);
+  const sendReply = async (i: number) => {
+    const text = (replies[i] ?? '').trim();
+    if (text.length < 3 || replying !== null) return;
+    setReplying(i);
+    try {
+      const r = await api<ReplyResult>(`/scenarios/${id}/respond`, { method: 'POST', body: { task: i, text }, timeoutMs: 40000 });
+      setReplyResult((m) => ({ ...m, [i]: r }));
+    } catch { toast.show("Couldn't check your reply. Please try again.", 'error'); }
+    finally { setReplying(null); }
+  };
 
   const check = async () => {
     if (!ready || checking) return;
@@ -134,6 +150,48 @@ export default function ScenarioScreen() {
         )}
       </View>
 
+      {s.response_tasks?.length ? (
+        <View style={styles.section} testID="scenario-replies">
+          <SectionHeader title="Your reply" subtitle="Write what you would say. Speaking is optional." />
+          {s.response_tasks.map((t, i) => {
+            const r = replyResult[i];
+            return (
+              <View key={i} style={styles.context} testID={`scenario-reply-${i}`}>
+                <AppText variant="bodyStrong">{t.turn}</AppText>
+                <AppText variant="body" color={colors.onSurfaceTertiary}>{t.prompt}</AppText>
+                <AppText variant="caption" color={colors.muted}>{`Use: “${t.target}”`}</AppText>
+                <TextInput value={replies[i] ?? ''} onChangeText={(v) => { setReplies((m) => ({ ...m, [i]: v }));
+                  if (r) setReplyResult((m) => { const n = { ...m }; delete n[i]; return n; }); }}
+                  placeholder="Type your reply" placeholderTextColor={colors.muted} multiline maxLength={400}
+                  style={styles.input} accessibilityLabel={`Your reply: ${t.prompt}`} testID={`scenario-reply-input-${i}`} />
+                <Button label="Check my reply" size="md" loading={replying === i} disabled={(replies[i] ?? '').trim().length < 3}
+                  onPress={() => sendReply(i)} testID={`scenario-reply-check-${i}`} />
+                {r ? (
+                  <View style={{ gap: 8, marginTop: 6 }} accessibilityLiveRegion="polite">
+                    {feedbackSections(r.feedback).filter((x) => x.key !== 'your_sentence').map((x) => (
+                      <View key={x.key}>
+                        <AppText variant="overline" color={colors.onSurfaceTertiary}>{x.title}</AppText>
+                        <AppText variant="body">{x.text}</AppText>
+                        {sourceLabel(x.source) ? <AppText variant="caption" color={colors.muted}>{sourceLabel(x.source)}</AppText> : null}
+                      </View>
+                    ))}
+                    {r.ai_unavailable_reason ? <AppText variant="caption" color={colors.muted}>{r.ai_unavailable_reason}.</AppText> : null}
+                    <AppText variant="overline" color={colors.onSurfaceTertiary}>A natural reply</AppText>
+                    <AppText variant="body" style={{ fontStyle: 'italic' }}>{r.model_answer}</AppText>
+                    {r.verified.uses_target ? (
+                      <Pressable onPress={() => router.push(`/speaking?kind=reply&scenario=${encodeURIComponent(s.id)}&task=${i}&text=${encodeURIComponent((replies[i] ?? '').trim())}` as Href)}
+                        accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center' }} testID={`scenario-say-${i}`}>
+                        <AppText variant="label" color={colors.brand}>Say your reply aloud</AppText>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+
       {s.key_expressions.length ? (
         <View style={styles.section} testID="scenario-expressions">
           <SectionHeader title="Useful expressions" />
@@ -194,4 +252,7 @@ const useStyles = makeStyles((t) => ({
   option: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, minHeight: 44, paddingHorizontal: t.spacing.md,
     borderRadius: t.radius.sm, borderWidth: 1, borderColor: t.colors.border },
   vocab: { flexDirection: 'row', gap: t.spacing.sm, alignItems: 'baseline', minHeight: 32 },
+  input: { minHeight: 72, borderWidth: 1, borderColor: t.colors.borderStrong, borderRadius: t.radius.md, padding: t.spacing.md,
+    fontSize: 16, lineHeight: 22, color: t.colors.onSurface, textAlignVertical: 'top', fontFamily: t.fontFamily.regular,
+    backgroundColor: t.colors.surfaceSecondary },
 }));

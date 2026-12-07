@@ -15,6 +15,7 @@ export type Connections = {
   state_counts: Record<LearnerState, number>;
   suggested_next: ConnectionItem | null;
   unresolved: number;
+  comparisons?: { id: string; title: string; headwords: string[] }[];
 };
 
 /** Colour role for a state chip: only three tones, so the screen stays calm. */
