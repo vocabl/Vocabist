@@ -32,6 +32,7 @@ application, designed to faithfully represent the existing MongoDB data model.
 | `018_vocabulary_content_enrichment.sql` | words.collocations, content_audit_log, `set_word_status` (status change + audit row in one transaction). No word changes status. See docs/CONTENT_QUALITY.md | — |
 | `019_rls_baseline.sql` | RLS and no client-role privileges on every application table; fixed search_path for two helpers. See docs/SUPABASE_SECURITY_VERIFICATION.md | — |
 | `020_hash_session_tokens.sql` | Hashes remaining raw session tokens. Run only after the API with session hashing is live. See docs/SESSION_TOKEN_SECURITY.md | — |
+| `021_content_model_and_reading.sql` | words.register / grammar_patterns / domains / reviewed_by / reviewed_at; articles.status (existing rows stay PUBLISHED), provenance, questions, key_expressions, vocabulary, reviewer fields; `set_word_status` replaced with the same signature (records the reviewer on publish); `set_article_status` (service_role only). Additive. Run before the API that reads `articles.status`. See docs/LEARNING_PLATFORM.md | — |
 
 ---
 
@@ -56,7 +57,8 @@ your shell environment only:
 # the password (for example @ becomes %40).
 export SUPABASE_DB_URL='postgresql://<DB_USER>:<DB_PASSWORD>@<DB_HOST>:<DB_PORT>/<DB_NAME>'
 
-for n in 001 002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019; do
+# 020 is not in this loop: run it only after the matching API is live.
+for n in 001 002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019 021; do
   echo "Running migration ${n}..."
   psql "$SUPABASE_DB_URL" -f ${n}_*.sql
 done

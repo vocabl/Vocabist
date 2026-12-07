@@ -18,29 +18,41 @@ against production to get its numbers.
 | US and UK IPA | 1 (`abate`, identical in both, which is correct for that word) | 0 |
 | IPA with no stated accent | 19 | 210 |
 | Recorded audio | 0 | 0 |
-| Reading articles | 7 (A1, A2, B1 x2, B2, C1, C2) | - |
+| Reading articles | 11 (A1 x2, A2 x2, B1 x2, B2 x2, C1 x2, C2), each with 3+ comprehension questions, key expressions and vocabulary notes | - |
 
 ## Passes quality checks
 
 - All 20 seed words: no blocking issue; examples use the word; collocations and
   contextual examples written by hand and checked by `content_quality.py`.
-- 7 reading articles: original text, valid topics, one or more per CEFR level.
+- 11 reading articles: original text, valid topics, one or more per CEFR level; all pass
+  `article_readiness` (`test_reading_api.py`). Two overstated research claims were softened.
 
 ## Needs human review before publishing (word bank)
 
-Found by reading a sample of 24 entries and by the new warnings:
+Fixed in the repository (Phase 4, `test_content_quality.py`):
 
-| Issue | Count | Examples |
+| Issue | Before | Now |
 |---|---|---|
-| Antonyms forced onto nouns (contrasts, not opposites) | 90 of 92 nouns (`CHECK_NOUN_ANTONYMS`) | class: individual, solitude; exam: break, recreation; corollary: cause, origin; bureaucracy: flexibility, spontaneity |
-| Word family lists the word itself | 9 (`FAMILY_INCLUDES_WORD`) | enemy, market, cost, salary, order, corollary, fiduciary, insolvency, arbitrage |
-| Word family includes plain inflections | several | class: classes; maintain: maintained |
-| Invented or loose synonyms | some | molecule: "chemical unit", "microscopic unit" |
-| IPA of mixed accents in one unlabelled field | 44 entries with British markers (/əʊ/, /ɒ/, (r)), 13 with American markers, 153 with neither | answer /ˈɑːnsə(r)/ (UK), hot /hɒt/ (UK) |
-| No collocations or contextual examples | 210 | - |
-| Relations pointing to words not in the bank | 1,368 links | expected until the bank grows |
+| Antonyms forced onto nouns (contrasts, not opposites) | 90 of 92 nouns | 22 nouns keep true opposites (friend/enemy, profit/loss, ...); 86 forced antonyms removed |
+| Word family lists the word itself | 9 | 0 (now a blocking rule, `FAMILY_INCLUDES_WORD`) |
+| Word family lists plain inflections (classes, maintained) | several | 0 (`FAMILY_INFLECTION` warning); derived -ing nouns such as *learning* kept |
+| Invented or loose synonyms | some | removed where invented (arbitrage, oligopoly, molecule now have none); non-English text is a blocking rule |
+| `question`/`answer` antonym conflict | 1 | 0 |
 
-Fixed in the repository: the `question`/`answer` antonym conflict (blocking).
+Still open (measured with `tools/content_inventory.py` at this commit):
+
+| Item | Count |
+|---|---|
+| AI-written, needs a person's review (`AI_NOT_REVIEWED`, blocking) | 210 |
+| No collocations / contextual examples | 210 / 210 |
+| IPA with no stated accent | 210 |
+| Nouns with antonyms, to double-check (`CHECK_NOUN_ANTONYMS`, warning) | 22 |
+| Relations pointing to words not in the bank | 1,209 links (expected until the bank grows) |
+
+None of the 210 words was published to raise the count. The admin review screen
+(`app/admin/review.tsx`) now shows each word's quality codes, filters by CEFR level and
+part of speech, edits content fields (audited) and publishes only with "I reviewed this
+word" ticked; the server gate still applies every other check.
 
 Regional pronunciation was **not** invented: unlabelled IPA stays accent-neutral
 (`pronunciation.ipa`), US/UK fields are filled only from explicitly labelled data, and the
@@ -84,9 +96,8 @@ Verified in the repository:
 
 ## Recommended next content work
 
-1. Review the word bank in the admin console: fix noun antonyms, word families and loose
-   synonyms; then publish with `reviewed: true` (or `maintenance.py promote_reviewed --apply`
-   after marking entries `human_reviewed`).
+1. Review the word bank in the admin console word by word and publish with "I reviewed
+   this word" (`reviewed: true`); check the 22 noun antonyms that were kept.
 2. Add collocations and one contextual example per word (A1-B1 first: those learners
    need them most).
 3. Source accent-labelled IPA (US and UK) and recorded audio from a licensed dictionary.
