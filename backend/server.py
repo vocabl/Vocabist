@@ -3258,6 +3258,9 @@ async def seed_content():
         for w in WORDS:
             wid = slugify(w["headword"])
             docs.append({**w, "id": wid, "headword": w["headword"].lower(),
+                         # unique key of words (both backends); missing it broke seeding of
+                         # an empty MongoDB (duplicate null canonical_key)
+                         "canonical_key": normalize_headword(w["headword"]),
                          "status": "PUBLISHED", "provenance": "CURATED", "created_at": now_utc()})
         if docs:
             await repo.seed_words(docs)
