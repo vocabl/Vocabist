@@ -145,6 +145,7 @@ def _drive_repository():
                                                  "personalization": ["x"]}))
         await quietly(repo.set_learning_path_status("u", "lp_0123456789abcdef", "paused", "active"))
         await quietly(repo.set_scenario_status("s", "PUBLISHED", "admin", "reason", {}, "REVIEW"))
+        await quietly(repo.set_comparison_status("c", "PUBLISHED", "admin", "reason", {}, "REVIEW"))
     asyncio.run(run())
     return client.calls
 
@@ -152,7 +153,7 @@ def _drive_repository():
 def test_every_rpc_the_api_sends_matches_a_database_function(pg):
     calls = _drive_repository()
     names = {n for n, _ in calls}
-    assert len(names) >= 20, names
+    assert len(names) >= 21, names
     for name, params in calls:
         sigs = fetch(pg, """
             SELECT p.proargnames, p.proargmodes, p.pronargs, p.pronargdefaults
@@ -175,7 +176,7 @@ def test_every_rpc_the_api_sends_matches_a_database_function(pg):
 SENSITIVE = ["users", "user_sessions", "profiles", "user_word_progress", "analytics_events", "learning_sessions",
              "study_sessions", "saved_words", "subscriptions", "entitlement_grants", "billing_events",
              "entitlement_audit_log", "content_audit_log", "password_reset_tokens", "words", "learning_paths",
-             "scenarios"]
+             "scenarios", "word_comparisons"]
 
 
 def as_role(pg, role, sql, *args):

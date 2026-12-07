@@ -32,9 +32,10 @@ FINAL_STATUSES = ("completed", "abandoned")
 
 GOALS: Dict[str, Dict[str, Any]] = {
     "everyday": {"name": "Everyday English", "topics": ["everyday", "emotions"],
-                 "article_topics": ["everyday"], "scenarios": ["everyday", "shopping", "travel", "social"]},
+                 "article_topics": ["everyday"], "scenarios": ["everyday", "meeting_people", "shopping", "travel", "social",
+                                                    "problem_solving"]},
     "speaking": {"name": "Conversational English", "topics": ["everyday", "emotions", "society"],
-                 "article_topics": ["everyday", "society"], "scenarios": ["social", "everyday", "meetings"]},
+                 "article_topics": ["everyday", "society"], "scenarios": ["social", "meeting_people", "everyday", "meetings"]},
     "professional": {"name": "Professional English", "topics": ["business", "society"],
                      "article_topics": ["business"], "scenarios": ["workplace", "meetings", "correspondence",
                                                                    "presentations"]},
@@ -47,7 +48,7 @@ GOALS: Dict[str, Dict[str, Any]] = {
     "reading": {"name": "Reading comprehension", "topics": [],
                 "article_topics": [], "scenarios": ["reading_writing", "education"]},
     "writing": {"name": "Clearer writing", "topics": ["academic", "business"],
-                "article_topics": ["academic", "business"], "scenarios": ["correspondence", "reading_writing"]},
+                "article_topics": ["academic", "business"], "scenarios": ["correspondence", "reading_writing"]},  # writing
     "proficiency_test": {"name": "English test preparation", "topics": ["academic"],
                          "article_topics": ["academic", "science"], "scenarios": ["education", "reading_writing"]},
 }
@@ -63,8 +64,15 @@ STAGE_COPY = {
     "use": ("Write your own sentences", "Producing a word yourself is the step from knowing it to using it."),
     "review": ("Recall and review", "Bring every word back from memory until you can recall it reliably."),
     "custom": ("Words you added", "Words you chose from connected words."),
+    "expressions": ("Phrasal verbs and expressions",
+                    "Everyday English is full of short expressions like “put off” or “keep in mind”: learn what they "
+                    "mean and how they are used."),
 }
-MINUTES = {"learn": 2.0, "partners": 1.0, "use": 2.0, "review": 1.0, "custom": 2.0, "scenario": 8.0}
+EXPRESSION_TYPES = ("phrasal_verb", "idiom", "expression")
+EXPRESSION_GOALS = {"everyday", "speaking", "professional", "career", "study_abroad", "writing"}
+MAX_EXPRESSIONS = 4
+MINUTES = {"learn": 2.0, "partners": 1.0, "use": 2.0, "review": 1.0, "custom": 2.0, "scenario": 8.0,
+           "expressions": 2.0}
 
 
 def _lvl(v: Any) -> Optional[int]:
@@ -105,6 +113,8 @@ def build_path(goal: str, profile: Dict[str, Any], published: Iterable[Dict[str,
         raise ValueError("unknown goal")
     g = GOALS[goal]
     published = [w for w in published if w.get("id") and (w.get("status") or "PUBLISHED") == "PUBLISHED"]
+    expressions = [w for w in published if (w.get("entry_type") or "word") in EXPRESSION_TYPES]
+    published = [w for w in published if (w.get("entry_type") or "word") not in EXPRESSION_TYPES]
     prog = {p["word_id"]: p for p in progresses if p.get("word_id")}
     saved = [s for s in dict.fromkeys(saved_ids or [])]
     level = _lvl(profile.get("level"))
@@ -162,6 +172,12 @@ def build_path(goal: str, profile: Dict[str, Any], published: Iterable[Dict[str,
     partners = [w["id"] for w in chosen if _has_partner(w)]
     if len(partners) >= 2:
         add("partners", word_ids=partners[:WORDS_PER_STAGE], mode="collocation")
+    if goal in EXPRESSION_GOALS and expressions:
+        ex_pool = [w for w in expressions if (prog.get(w["id"]) or {}).get("status") != "MASTERED"]
+        ex_pool.sort(key=lambda w: (not started(w), w.get("topic") not in g["topics"], level_key(w)))
+        ex_ids = [w["id"] for w in ex_pool[:MAX_EXPRESSIONS]]
+        if ex_ids:
+            add("expressions", word_ids=ex_ids)
     scen = [s for s in scenarios if (s.get("status") or "") == "PUBLISHED" and s.get("category") in g["scenarios"]]
     sc = _closest(scen, level, scenarios_done)
     if sc:
@@ -207,7 +223,7 @@ def _word_done(kind: str, p: Optional[Dict[str, Any]], sentence_ids: Set[str], w
     p = p or {}
     if kind in ("learn", "custom"):
         return int(p.get("times_correct") or 0) > 0
-    if kind == "partners":
+    if kind in ("partners", "expressions"):
         return int(_skills(p).get("context") or 0) > 0 or p.get("status") == "MASTERED"
     if kind == "use":
         return wid in sentence_ids

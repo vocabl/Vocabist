@@ -801,6 +801,42 @@ class SupabaseRepository(DatabaseRepository):
             "p_expected_status": expected_status}).execute()
         return _rpc_object(r, "set_scenario_status")
 
+    # Confused-word comparisons (migration 023) ---------------------------------
+    COMPARISONS_SQL = True
+
+    async def list_comparisons(self, status: Optional[str] = None) -> List[Dict[str, Any]]:
+        sb = await self._client()
+        q = sb.table("word_comparisons").select("*")
+        if status:
+            q = q.eq("status", status)
+        r = await q.order("level").limit(500).execute()
+        return _normalize_docs(r.data or [])
+
+    async def get_comparison(self, comparison_id: str) -> Optional[Dict[str, Any]]:
+        sb = await self._client()
+        r = await sb.table("word_comparisons").select("*").eq("id", comparison_id).limit(1).execute()
+        rows = _normalize_docs(r.data or [])
+        return rows[0] if rows else None
+
+    async def insert_comparison(self, doc: Dict[str, Any]) -> bool:
+        sb = await self._client()
+        r = await sb.table("word_comparisons").upsert(_serialize_doc(doc), on_conflict="id",
+                                                      ignore_duplicates=True).execute()
+        return bool(r.data)
+
+    async def update_comparison(self, comparison_id: str, updates: Dict[str, Any]) -> None:
+        sb = await self._client()
+        await sb.table("word_comparisons").update(_serialize_doc(updates)).eq("id", comparison_id).execute()
+
+    async def set_comparison_status(self, comparison_id: str, to_status: str, actor: str, reason: Optional[str],
+                                    details: Dict[str, Any], expected_status: Optional[str] = None) -> Dict[str, Any]:
+        sb = await self._client()
+        r = await sb.rpc("set_comparison_status", {
+            "p_comparison_id": comparison_id, "p_to_status": to_status, "p_actor": actor, "p_reason": reason,
+            "p_details": json.loads(json.dumps(details or {}, default=str)),
+            "p_expected_status": expected_status}).execute()
+        return _rpc_object(r, "set_comparison_status")
+
     # Smart Review queue in SQL (migration 017): bounded, ordered by FSRS retrievability.
     REVIEW_QUEUE_SQL = True
 

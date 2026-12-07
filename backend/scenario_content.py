@@ -347,6 +347,147 @@ SCENARIOS = [
 ]
 
 
+NEW_SCENARIOS = [
+    {
+        "id": "meeting-a-new-colleague",
+        "title": "Meeting a new colleague",
+        "category": "meeting_people", "level": "A2",
+        "objective": "Introduce yourself, ask simple questions and end the conversation politely.",
+        "context": "It is your first day in a new job. In the kitchen, a colleague you have not met starts a conversation.",
+        "dialogue": [
+            {"speaker": "Daniel", "text": "Hi, I don't think we've met. I'm Daniel, from the finance team."},
+            {"speaker": "You", "text": "Nice to meet you, Daniel. I'm Sara. It's my first day."},
+            {"speaker": "Daniel", "text": "Welcome! Which team are you in?"},
+            {"speaker": "You", "text": "I'm in marketing. I'm looking forward to meeting everyone."},
+            {"speaker": "Daniel", "text": "You'll like it here. Let me know if you need anything."},
+            {"speaker": "You", "text": "Thanks, that's very kind. See you later!"},
+        ],
+        "questions": [
+            {"type": "natural_expression", "prompt": "Daniel says his name. What do you say first?",
+             "options": ["Nice to meet you.", "Nice to know you.", "I am happy for meeting."],
+             "answer": 0, "explanation": "“Nice to meet you” is the usual reply when you meet someone for the first time."},
+            {"type": "complete_conversation", "prompt": "Daniel: “Which team are you in?” You: “____ marketing.”",
+             "options": ["I'm in", "I'm on the", "I work at"],
+             "answer": 0, "explanation": "We say “I'm in marketing” or “I work in marketing” for a department."},
+            {"type": "correct_expression", "prompt": "Which sentence is correct?",
+             "options": ["I'm looking forward to meeting everyone.", "I'm looking forward to meet everyone."],
+             "answer": 0, "explanation": "After “look forward to” use an -ing form: “to meeting”."},
+            {"type": "meaning_in_context", "prompt": "“Let me know if you need anything.” What does Daniel offer?",
+             "options": ["To help you", "To show you his work", "To tell you a secret"],
+             "answer": 0, "explanation": "He is offering help if you need it."},
+        ],
+        "vocabulary": [{"headword": "welcome", "note": "said to someone who has just arrived"}],
+        "key_expressions": ["nice to meet you", "let me know if you need anything"],
+        "response_tasks": [{
+            "turn": "Daniel: “Is it your first day?”",
+            "prompt": "Reply: say yes, say your name and that you are looking forward to working with the team.",
+            "target": "look forward to",
+            "model_answer": "Yes, it is! I'm Sara, and I'm really looking forward to working with the team."}],
+    },
+    {
+        "id": "a-problem-with-a-delivery",
+        "title": "A problem with a delivery",
+        "category": "problem_solving", "level": "B1",
+        "objective": "Explain a problem clearly, ask for a solution and agree on what happens next.",
+        "context": "You ordered a desk lamp online. The website says it was delivered yesterday, but it never arrived. "
+                   "You start a chat with customer support.",
+        "dialogue": [
+            {"speaker": "You", "text": "Hello. My order says it was delivered yesterday, but I haven't received it."},
+            {"speaker": "Support", "text": "I'm sorry to hear that. Could you give me your order number?"},
+            {"speaker": "You", "text": "It's 48213. I checked with my neighbours, too."},
+            {"speaker": "Support", "text": "Thank you. I'll contact the courier and figure out what happened."},
+            {"speaker": "You", "text": "Thanks. If you can't find it, could you send a replacement?"},
+            {"speaker": "Support", "text": "Of course. I'll get back to you by tomorrow afternoon."},
+        ],
+        "questions": [
+            {"type": "natural_expression", "prompt": "How do you state the problem clearly?",
+             "options": ["My order says it was delivered, but I haven't received it.", "My order is lost by you.",
+                         "Where is my thing?"],
+             "answer": 0, "explanation": "It says what the website shows and what actually happened, politely."},
+            {"type": "meaning_in_context", "prompt": "“I'll get back to you by tomorrow afternoon.” What will Support do?",
+             "options": ["Contact you again with an answer", "Return the money today", "Visit your home"],
+             "answer": 0, "explanation": "To “get back to someone” is to contact them again later with information."},
+            {"type": "collocation", "prompt": "“Could you send a ____?” (a new lamp instead of the lost one)",
+             "options": ["replacement", "changing", "returning"],
+             "answer": 0, "explanation": "A replacement is a new item that takes the place of the missing one."},
+            {"type": "formal_informal", "prompt": "Which request suits a support chat best?",
+             "options": ["Could you check what happened, please?", "Find my lamp now."],
+             "answer": 0, "explanation": "“Could you …, please?” is polite and clear."},
+        ],
+        "vocabulary": [{"headword": "replacement", "note": "a new thing that takes the place of one that is lost or broken"},
+                       {"headword": "courier", "note": "the company or person that delivers parcels"}],
+        "key_expressions": ["i'm sorry to hear that", "i'll get back to you"],
+        "response_tasks": [{
+            "turn": "Support: “How can I help you today?”",
+            "prompt": "Explain that your lamp did not arrive and ask them to find out what happened.",
+            "target": "figure out",
+            "model_answer": "My lamp didn't arrive. Could you figure out what happened to it, please?"}],
+    },
+    {
+        "id": "writing-a-short-review",
+        "title": "Writing a short review",
+        "category": "reading_writing", "level": "B2",
+        "objective": "Write a clear, balanced review: what was good, what could be better, and a recommendation.",
+        "context": "You stayed two nights in a small hotel and the booking site asks for a short review. "
+                   "You read a draft written by your friend before writing your own.",
+        "dialogue": [
+            {"speaker": "Draft", "text": "The room was clean and the staff were friendly. Breakfast was good value."},
+            {"speaker": "Draft", "text": "However, the walls were thin, so it was noisy at night."},
+            {"speaker": "Draft", "text": "Overall, I would recommend it for a short stay, but bring earplugs!"},
+            {"speaker": "Friend", "text": "Is it balanced? I didn't want to sound too negative."},
+        ],
+        "questions": [
+            {"type": "natural_expression", "prompt": "Which word introduces the negative point?",
+             "options": ["However", "Because", "Finally"],
+             "answer": 0, "explanation": "“However” introduces a contrast with what came before."},
+            {"type": "meaning_in_context", "prompt": "“Breakfast was good value.” What does it mean?",
+             "options": ["It was worth the price", "It was very cheap but bad", "It was free"],
+             "answer": 0, "explanation": "Good value means the quality is good for the price you pay."},
+            {"type": "replace_word", "prompt": "“The staff were very nice.” Which word is more precise for a review?",
+             "options": ["helpful", "good", "big"],
+             "answer": 0, "explanation": "“Helpful” tells the reader what the staff actually did."},
+            {"type": "formal_informal", "prompt": "Which closing suits a public review?",
+             "options": ["Overall, I would recommend it for a short stay.", "Overall it's kinda OK lol."],
+             "answer": 0, "explanation": "A review for strangers should be clear and neutral, not chat-style."},
+        ],
+        "vocabulary": [{"headword": "overall", "note": "considering everything"},
+                       {"headword": "good value", "note": "worth the money"}],
+        "key_expressions": ["overall, i would recommend it", "however"],
+        "response_tasks": [{
+            "turn": "Booking site: “Tell other guests about your stay.”",
+            "prompt": "Write one sentence about something you found by chance during the stay.",
+            "target": "come across",
+            "model_answer": "We came across a lovely café just around the corner from the hotel."}],
+        "writing_task": {"prompt": "Write a three-sentence review of a place you stayed or visited: one good point, "
+                                   "one weaker point and a recommendation."},
+    },
+]
+
+# Reply tasks for existing scenarios (the learner writes, or says, their own turn).
+_REPLIES = {
+    "rescheduling-a-meeting": {
+        "turn": "Lena: “Is everything OK for Thursday?”",
+        "prompt": "Ask to move the meeting to a later day, politely.",
+        "target": "put off",
+        "model_answer": "Something has come up. Could we put off the meeting until Friday morning?"},
+    "small-talk-at-an-event": {
+        "turn": "(A quiet group stands near you at the reception.)",
+        "prompt": "Start a friendly conversation with the group.",
+        "target": "break the ice",
+        "model_answer": "Hi, I'm Alex. Nobody was talking, so I thought I'd break the ice. Is this your first conference?"},
+    "giving-feedback-to-a-colleague": {
+        "turn": "Omar: “Be honest: what's one thing I should change?”",
+        "prompt": "Give one candid but kind suggestion about the slides.",
+        "target": "candid",
+        "model_answer": "To be candid, some slides have too much text, so I'd keep just the key points."},
+}
+
+SCENARIOS.extend(NEW_SCENARIOS)
+for _s in SCENARIOS:
+    if _s["id"] in _REPLIES:
+        _s.setdefault("response_tasks", []).append(_REPLIES[_s["id"]])
+
+
 def _spread_answers(items):
     """The options above are written with the answer first; rotate each question by a
     deterministic offset so the stored order (and the correct position) varies."""

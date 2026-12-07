@@ -27,11 +27,15 @@ MODES = [
     "spelling", "fill_blank", "definition_recall", "sentence_completion",
     "context_choice", "word_usage", "confusing_words", "word_family",
     "word_recognition", "listening_choice", "listening_spelling", "sentence_usage",
-    "collocation", "mixed_adaptive",
+    "collocation", "particle_choice", "word_order", "expression_context", "mixed_adaptive",
 ]
 OPTION_MODES = {"multiple_choice", "synonym_select", "antonym_select", "true_false",
                 "fill_blank", "sentence_completion", "context_choice", "word_usage",
-                "confusing_words", "word_family", "word_recognition", "listening_choice", "collocation"}
+                "confusing_words", "word_family", "word_recognition", "listening_choice", "collocation",
+                "particle_choice", "word_order", "expression_context"}
+# Phrasal verbs, idioms and expressions (migration 023): hand-written practice_items.
+EXPRESSION_TYPES = {"phrasal_verb", "idiom", "expression"}
+TWO_OPTION_MODES = {"true_false", "word_order"}
 TEXT_MODES = {"spelling", "definition_recall", "listening_spelling"}
 # Not scored: the learner writes a sentence; feedback comes from the existing
 # sentence-feedback endpoint and never changes progress.
@@ -249,7 +253,7 @@ def validate_question(q: Optional[Dict[str, Any]]) -> bool:
             return False                      # empty option
         if len(norm) != len(set(norm)):
             return False                      # duplicate options
-        need = 2 if q["mode"] == "true_false" else MIN_OPTIONS
+        need = 2 if q["mode"] in TWO_OPTION_MODES else MIN_OPTIONS
         if len(opts) < need:
             return False
         if normalize_headword(str(answer)) not in norm:
@@ -281,7 +285,9 @@ def _mc(word, pool, rng):
     correct = _definition(word)
     if not correct:
         return None
-    pairs = pick_distractor_words(word, pool, 3, rng, value=_definition)
+    et = word.get("entry_type") or "word"
+    same = [w for w in pool if (w.get("entry_type") or "word") == et]
+    pairs = pick_distractor_words(word, same if len(same) >= 4 else pool, 3, rng, value=_definition)
     if len(pairs) < 3:
         return None
     opts = [correct] + [v for v, _ in pairs]
@@ -447,6 +453,44 @@ def _collocation(word, pool, rng):
     return _finish(q, word["headword"], opts)
 
 
+def _practice_item(word, kind):
+    items = word.get("practice_items") if isinstance(word.get("practice_items"), dict) else {}
+    it = items.get(kind)
+    if not isinstance(it, dict):
+        return None
+    opts, ans = it.get("options"), it.get("answer")
+    if not (isinstance(opts, list) and isinstance(ans, int) and 0 <= ans < len(opts)):
+        return None
+    return it
+
+
+def _authored(word, rng, kind, mode, prompt):
+    """A hand-written, reviewed item (expression_content / admin edit). Options are shuffled
+    deterministically per word and mode; the explanation is the item's own."""
+    it = _practice_item(word, kind)
+    if not it:
+        return None
+    right = it["options"][it["answer"]]
+    opts = list(it["options"])
+    rng.shuffle(opts)
+    q = _base(word, mode)
+    q["prompt"] = prompt + (f"\n{it['sentence']}" if it.get("sentence") else "")
+    q["explanation"] = it.get("explanation") or q["explanation"]
+    return _finish(q, right, opts)
+
+
+def _particle_choice(word, pool, rng):
+    return _authored(word, rng, "particle", "particle_choice", "Choose the missing word:")
+
+
+def _word_order(word, pool, rng):
+    return _authored(word, rng, "order", "word_order", "Which sentence is correct?")
+
+
+def _expression_context(word, pool, rng):
+    return _authored(word, rng, "context", "expression_context", "Which expression fits best?")
+
+
 def _definition_recall(word, pool, rng):
     d = _definition(word)
     if not d:
@@ -560,6 +604,9 @@ _BUILDERS = {
     "listening_spelling": _listening_spelling,
     "sentence_usage": _sentence_usage,
     "collocation": _collocation,
+    "particle_choice": _particle_choice,
+    "word_order": _word_order,
+    "expression_context": _expression_context,
 }
 
 
@@ -629,7 +676,19 @@ def select_practice_mode(word: Dict[str, Any], progress: Optional[Dict[str, Any]
 
     has_conf = bool(relation_headwords(word, "confusing_words"))
     tiers: List[str]
-    if status in ("NEW", "SEEN"):
+    if (word.get("entry_type") or "word") in EXPRESSION_TYPES:
+        # Expressions: meaning first, then the expression in a situation, then its grammar
+        # (particle, word order), then producing its meaning from memory.
+        reasons.append("expression")
+        if status in ("NEW", "SEEN"):
+            tiers = ["multiple_choice", "expression_context"]
+        elif status == "LEARNING":
+            tiers = ["expression_context", "particle_choice", "multiple_choice"]
+        elif status == "RECALLING":
+            tiers = ["word_order", "particle_choice", "expression_context", "definition_recall"]
+        else:
+            tiers = ["definition_recall", "word_order", "expression_context", "particle_choice"]
+    elif status in ("NEW", "SEEN"):
         reasons.append("high_recognition")
         tiers = ["multiple_choice", "word_recognition", "synonym_select"]
     elif status == "LEARNING":

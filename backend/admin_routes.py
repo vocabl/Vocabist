@@ -360,6 +360,8 @@ def build_admin_router(repo, get_current_user):
         "word_family", "common_mistakes", "usage_notes", "part_of_speech", "cefr", "topic",
         "phonetic", "phonetic_us", "phonetic_uk", "register", "grammar_patterns", "domains", "meanings",
         "human_reviewed",
+        # phrasal verbs, idioms, expressions (migration 023)
+        "entry_type", "phrasal", "literal_meaning", "regional_notes", "dialogue", "practice_items",
     }
 
     @router.patch("/vocabulary/{word_id}")
@@ -563,6 +565,152 @@ def build_admin_router(repo, get_current_user):
         reason = str((body or {}).get("reason") or "")[:500] or None
         await _scenario_status(scenario_id, "ARCHIVED", admin, reason, {"action": "archive"})
         return {"scenario": await repo.get_scenario(scenario_id)}
+
+    # ------------------------------------------------------------------ #
+    # PHRASAL VERBS, IDIOMS, EXPRESSIONS — rows in words (migration 023)
+    # ------------------------------------------------------------------ #
+    @router.post("/vocabulary/import-expressions")
+    async def import_expressions(admin: dict = Depends(get_current_admin)):
+        """Add the repository's curated phrasal verbs, idioms and expressions as REVIEW.
+        Never overwrites an existing word and never publishes; editors publish each one
+        through the normal word publish gate."""
+        from content_ingest import ingest_word, _load_context
+        from expression_content import EXPRESSIONS
+        ctx = await _load_context(repo)
+        out = {"created": [], "exists": [], "rejected": []}
+        for e in EXPRESSIONS:
+            r = await ingest_word(repo, dict(e), provenance="CURATED", requested_status="REVIEW", context=ctx)
+            out.get(r["action"], out["rejected"]).append(e["headword"])
+            if r["action"] == "created":
+                await repo.add_content_audit(r["id"], "import", admin["user_id"], None,
+                                             {"provenance": "CURATED", "status": r["status"]})
+        return out
+
+    # ------------------------------------------------------------------ #
+    # CONFUSED-WORD COMPARISONS — article lifecycle (migration 023)
+    # ------------------------------------------------------------------ #
+    def _comparisons_on() -> None:
+        if not getattr(repo, "COMPARISONS_SQL", False):
+            raise HTTPException(status_code=503, detail="Comparisons need migration 023 (PostgreSQL).")
+
+    @router.get("/comparisons")
+    async def admin_comparisons(status: Optional[str] = None, admin: dict = Depends(get_current_admin)):
+        import expressions as ex
+        _comparisons_on()
+        rows = await repo.list_comparisons(status.upper() if status else None)
+        return {"comparisons": [{**ex.comparison_summary(c), "status": c.get("status"), "provenance": c.get("provenance"),
+                                 "reviewed_by": c.get("reviewed_by"), "reviewed_at": c.get("reviewed_at"),
+                                 "quality": {k: [x["code"] for x in v] for k, v in ex.comparison_readiness(c).items()
+                                             if k in ("blocking", "warnings")}} for c in rows], "total": len(rows)}
+
+    @router.get("/comparisons/{comparison_id}")
+    async def admin_comparison(comparison_id: str, admin: dict = Depends(get_current_admin)):
+        import expressions as ex
+        _comparisons_on()
+        c = await repo.get_comparison(comparison_id)
+        if not c:
+            raise HTTPException(status_code=404, detail="Comparison not found")
+        return {"comparison": c, "readiness": ex.comparison_readiness(c),
+                "audit": await repo.get_content_audit("comparison:" + comparison_id)}
+
+    @router.post("/comparisons/import-curated")
+    async def import_curated_comparisons(admin: dict = Depends(get_current_admin)):
+        import expressions as ex
+        from expression_content import COMPARISONS
+        _comparisons_on()
+        added, skipped = [], []
+        for c in COMPARISONS:
+            if not ex.comparison_readiness(c)["ready"]:
+                skipped.append(c["id"])
+                continue
+            if await repo.insert_comparison({**c, "status": "REVIEW", "provenance": "CURATED"}):
+                added.append(c["id"])
+                await repo.add_content_audit("comparison:" + c["id"], "import", admin["user_id"], None,
+                                             {"provenance": "CURATED", "status": "REVIEW"})
+            else:
+                skipped.append(c["id"])
+        return {"added": added, "skipped": skipped}
+
+    EDITABLE_COMPARISON_FIELDS = {"title", "level", "summary", "items", "typical_errors", "questions", "regional_notes"}
+
+    @router.patch("/comparisons/{comparison_id}")
+    async def edit_comparison(comparison_id: str, body: Dict[str, Any] = Body(...),
+                              admin: dict = Depends(get_current_admin)):
+        import expressions as ex
+        _comparisons_on()
+        unknown = sorted(set(body or {}) - EDITABLE_COMPARISON_FIELDS)
+        if not body or unknown:
+            raise HTTPException(status_code=422, detail=f"Editable fields: {sorted(EDITABLE_COMPARISON_FIELDS)}")
+        c = await repo.get_comparison(comparison_id)
+        if not c:
+            raise HTTPException(status_code=404, detail="Comparison not found")
+        readiness = ex.comparison_readiness({**c, **body})
+        if c.get("status") == "PUBLISHED" and not readiness["ready"]:
+            raise HTTPException(status_code=422, detail={"message": "A published comparison must keep passing the checks",
+                                                         "readiness": readiness})
+        await repo.update_comparison(comparison_id, {**body, "updated_at": _now_iso()})
+        await repo.add_content_audit("comparison:" + comparison_id, "edit", admin["user_id"], None,
+                                     {"fields": sorted(body)})
+        return {"comparison": await repo.get_comparison(comparison_id), "readiness": readiness}
+
+    async def _comparison_status(cid: str, to: str, admin: dict, reason: Optional[str], details: Dict[str, Any],
+                                 expected: Optional[str] = None) -> Dict[str, Any]:
+        r = await repo.set_comparison_status(cid, to, admin["user_id"], reason, details, expected)
+        st = (r or {}).get("status")
+        if st == "not_found":
+            raise HTTPException(status_code=404, detail="Comparison not found")
+        if st == "conflict":
+            raise HTTPException(status_code=409, detail="The comparison changed status meanwhile. Reload and try again.")
+        if st not in ("changed", "unchanged"):
+            raise HTTPException(status_code=503, detail="The status could not be changed. Please try again.")
+        return r
+
+    @router.post("/comparisons/{comparison_id}/publish")
+    async def publish_comparison(comparison_id: str, body: Optional[Dict[str, Any]] = Body(default=None),
+                                 admin: dict = Depends(get_current_admin)):
+        import expressions as ex
+        _comparisons_on()
+        body = body if isinstance(body, dict) else {}
+        reviewed = body.get("reviewed") is True
+        c = await repo.get_comparison(comparison_id)
+        if not c:
+            raise HTTPException(status_code=404, detail="Comparison not found")
+        readiness = ex.comparison_readiness(c, reviewed=reviewed)
+        if not readiness["ready"]:
+            raise HTTPException(status_code=400, detail={"message": "This comparison is not ready to publish",
+                                                         "readiness": readiness})
+        r = await _comparison_status(comparison_id, "PUBLISHED", admin, str(body.get("reason") or "")[:500] or None,
+                                     {"reviewed": reviewed}, expected=c.get("status"))
+        return {"comparison": await repo.get_comparison(comparison_id), "changed": r["status"] == "changed"}
+
+    @router.post("/comparisons/{comparison_id}/archive")
+    async def archive_comparison(comparison_id: str, body: Optional[Dict[str, Any]] = Body(default=None),
+                                 admin: dict = Depends(get_current_admin)):
+        _comparisons_on()
+        reason = str((body or {}).get("reason") or "")[:500] or None
+        await _comparison_status(comparison_id, "ARCHIVED", admin, reason, {"action": "archive"})
+        return {"comparison": await repo.get_comparison(comparison_id)}
+
+    EDITABLE_SCENARIO_FIELDS = {"title", "level", "objective", "context", "dialogue", "questions", "vocabulary",
+                                "key_expressions", "regional_notes", "writing_task", "response_tasks"}
+
+    @router.patch("/scenarios/{scenario_id}")
+    async def edit_scenario(scenario_id: str, body: Dict[str, Any] = Body(...), admin: dict = Depends(get_current_admin)):
+        import scenarios as sc
+        _scenarios_on()
+        unknown = sorted(set(body or {}) - EDITABLE_SCENARIO_FIELDS)
+        if not body or unknown:
+            raise HTTPException(status_code=422, detail=f"Editable fields: {sorted(EDITABLE_SCENARIO_FIELDS)}")
+        s0 = await repo.get_scenario(scenario_id)
+        if not s0:
+            raise HTTPException(status_code=404, detail="Scenario not found")
+        readiness = sc.readiness({**s0, **body})
+        if s0.get("status") == "PUBLISHED" and not readiness["ready"]:
+            raise HTTPException(status_code=422, detail={"message": "A published scenario must keep passing the checks",
+                                                         "readiness": readiness})
+        await repo.update_scenario(scenario_id, {**body, "updated_at": _now_iso()})
+        await repo.add_content_audit("scenario:" + scenario_id, "edit", admin["user_id"], None, {"fields": sorted(body)})
+        return {"scenario": await repo.get_scenario(scenario_id), "readiness": readiness}
 
     @router.get("/vocabulary/{word_id}/readiness")
     async def readiness(word_id: str, admin: dict = Depends(get_current_admin)):

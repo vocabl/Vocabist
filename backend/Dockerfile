@@ -9,6 +9,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# ffmpeg converts speaking-practice recordings (Android records AAC) to 16 kHz mono WAV in
+# memory, through pipes only; nothing is written to disk (ai/speech_assessment.py).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt constraints.txt ./
 # constraints.txt pins every transitive package to the versions CI tested.
 RUN pip install --no-compile -r requirements.txt -c constraints.txt

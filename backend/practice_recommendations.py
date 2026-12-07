@@ -15,6 +15,8 @@ and the answer endpoint still decides correctness, progress and XP.
   context_gap     recalled, never used in context                    contextual use (fill_blank)
   use_it          recalled/mastered, never wrote a sentence          sentence writing (word page)
   listening_gap   listening accuracy below 60 % (5+ answers)         listening session
+  grammar_gap     2+ wrong particle / word-order answers on a        word order (word_order)
+                  phrasal verb (30 days)
   path            current stage of the active learning path          that stage
 """
 from __future__ import annotations
@@ -134,6 +136,18 @@ def recommendations(progresses: Iterable[Dict[str, Any]], events: Iterable[Dict[
         add("use_it", 6, f"Write your own sentence with “{words[w]['headword']}”",
             f"You know “{words[w]['headword']}” well, but you have not written a sentence with it yet.",
             [w], f"/word/{w}", {"words": len(use_it)})
+
+    # 5b. Phrasal-verb grammar (particle / object position) -------------------
+    gram = Counter()
+    for e in events:
+        pr = e.get("props") or {}
+        if pr.get("mode") in ("particle_choice", "word_order") and not pr.get("correct") and pr.get("word_id") in words:
+            gram[pr["word_id"]] += 1
+    weak_pv = [w for w, n in gram.most_common() if n >= CONFUSION_MIN]
+    if weak_pv:
+        add("grammar_gap", 4, "Practise how these phrasal verbs are built",
+            f"You chose the wrong particle or word order for {_names(weak_pv, words)} at least twice recently.",
+            weak_pv, _list_href(weak_pv[:cap], "word_order"), {"words": len(weak_pv)}, "word_order")
 
     # 6. Listening ------------------------------------------------------------
     if audio:

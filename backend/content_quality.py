@@ -64,15 +64,50 @@ def _stems(headword: str, family: Iterable[str] = ()) -> Set[str]:
     return {s for s in out if s}
 
 
+IRREGULAR = {
+    "be": {"was", "were", "been", "is", "are", "am"}, "bring": {"brought"}, "break": {"broke", "broken"},
+    "buy": {"bought"}, "come": {"came"}, "do": {"did", "done", "does"}, "feel": {"felt"}, "find": {"found"},
+    "get": {"got", "gotten"}, "give": {"gave", "given"}, "go": {"went", "gone", "goes"}, "have": {"had", "has"},
+    "keep": {"kept"}, "know": {"knew", "known"}, "leave": {"left"}, "lend": {"lent"}, "make": {"made"},
+    "meet": {"met"}, "put": {"put"}, "run": {"ran"}, "say": {"said", "says"}, "see": {"saw", "seen"},
+    "send": {"sent"}, "set": {"set"}, "speak": {"spoke", "spoken"}, "take": {"took", "taken"},
+    "tell": {"told"}, "think": {"thought"}, "write": {"wrote", "written"},
+}
+MAX_SEPARATION = 3       # words allowed between verb and particle ("turn the music down")
+
+
+def _form_of(tok: str, word: str) -> bool:
+    if tok == word or tok in IRREGULAR.get(word, ()):
+        return True
+    return any(tok.startswith(s) and len(tok) - len(s) <= 4 for s in _stems(word))
+
+
+def _uses_phrase(toks: List[str], words: List[str]) -> bool:
+    """First word in any form, then the rest in order; up to MAX_SEPARATION words may sit
+    between the first and second word (an object), the remaining words are consecutive."""
+    for i, t in enumerate(toks):
+        if not _form_of(t, words[0]):
+            continue
+        for gap in range(0, MAX_SEPARATION + 1):
+            j = i + 1 + gap
+            if toks[j:j + len(words) - 1] == words[1:]:
+                return True
+    return False
+
+
 def uses_word(sentence: Optional[str], headword: str, family: Iterable[str] = ()) -> bool:
-    text = (sentence or "").lower()
+    text = (sentence or "").lower().replace("’", "'")
     if not text:
         return False
     stems = _stems(headword, family)
     if any(" " in s and s in text for s in stems):   # multi-word headwords ("take off")
         return True
+    hw = normalize_headword(headword) or ""
+    if " " in hw:
+        # within one clause: "Turn left, then go down" does not use "turn down"
+        return any(_uses_phrase(_tokens(c), hw.split()) for c in re.split(r"[,.;:!?()\n]", text))
     toks = _tokens(text)
-    return any(t == s or (t.startswith(s) and len(t) - len(s) <= 4) for t in toks for s in stems if " " not in s)
+    return any(_form_of(t, s) for t in toks for s in stems if " " not in s)
 
 
 LATIN_TEXT = re.compile(r"[a-z0-9][a-z0-9'’ .\-]*")
@@ -187,7 +222,7 @@ def publish_readiness(word: Dict[str, Any], *, known_headwords: Optional[Set[str
 
     # collocations
     col = word.get("collocations")
-    if col in (None, []):
+    if col in (None, []) and (word.get("entry_type") or "word") in ("word", "phrasal_verb"):
         warn("MISSING_COLLOCATIONS", "collocations", "no collocations (common word partners)")
     elif not isinstance(col, list) or any(
             not isinstance(c, str) or not c.strip() or len(c.split()) < 2
@@ -254,6 +289,11 @@ def publish_readiness(word: Dict[str, Any], *, known_headwords: Optional[Set[str
     if known_headwords is not None:
         for k in sorted((syn | ant | rel) - known_headwords):
             warn("RELATION_UNRESOLVED", "relations", f"'{k}' is not in the word bank yet")
+
+    # phrasal verbs, idioms, expressions (migration 023)
+    from expressions import expression_problems
+    for prob in expression_problems(word):
+        block(prob["code"], prob["field"], prob["message"])
 
     # provenance
     prov = str(word.get("provenance") or "").upper()

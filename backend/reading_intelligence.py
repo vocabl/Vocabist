@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, Iterable, List, Optional, Set
 
+from content_quality import uses_word
 from practice_engine import word_forms
 from vocab_schema import normalize_headword
 
@@ -49,6 +50,7 @@ def article_words(article: Dict[str, Any], published: Iterable[Dict[str, Any]],
         seen.add(w["id"])
         st = word_status(prog_by_id.get(w["id"]))
         found.append({"id": w["id"], "headword": w["headword"], "cefr": w.get("cefr"),
+                      "entry_type": w.get("entry_type") or "word",
                       "simple_definition": w.get("simple_definition"), "status": st,
                       "saved": w["id"] in saved_ids, "source": source,
                       "note": notes.get(normalize_headword(w["headword"]))})
@@ -59,11 +61,12 @@ def article_words(article: Dict[str, Any], published: Iterable[Dict[str, Any]],
     for w in published:
         hw = w["headword"].lower()
         if " " in hw:
-            if hw in text:
+            if uses_word(text, hw):       # also "gave it up", "looking forward to"
                 add(w, "text")
         elif any(f in tokens for f in word_forms(hw)):
             add(w, "text")
     groups = {s: [x for x in found if x["status"] == s] for s in ("new", "learning", "known")}
+    groups["expressions"] = [x for x in found if x["entry_type"] != "word"]
     practise = [x["id"] for x in groups["new"] + groups["learning"]][:8]
     return {**groups, "practice_ids": practise,
             "practice_href": f"/session?source=list&ref={','.join(practise)}" if practise else None,

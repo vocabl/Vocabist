@@ -275,6 +275,28 @@ class DatabaseRepository:
                                   details: Dict[str, Any], expected_status: Optional[str] = None) -> Dict[str, Any]:
         raise NotImplementedError
 
+    # ------------------------------------------------------------------ #
+    # Confused-word comparisons (migration 023): editorial content.
+    # ------------------------------------------------------------------ #
+    COMPARISONS_SQL = False
+
+    async def list_comparisons(self, status: Optional[str] = None) -> List[Dict[str, Any]]:
+        raise NotImplementedError
+
+    async def get_comparison(self, comparison_id: str) -> Optional[Dict[str, Any]]:
+        raise NotImplementedError
+
+    async def insert_comparison(self, doc: Dict[str, Any]) -> bool:
+        """Insert if the id is new; False when it already exists (never overwrites)."""
+        raise NotImplementedError
+
+    async def update_comparison(self, comparison_id: str, updates: Dict[str, Any]) -> None:
+        raise NotImplementedError
+
+    async def set_comparison_status(self, comparison_id: str, to_status: str, actor: str, reason: Optional[str],
+                                    details: Dict[str, Any], expected_status: Optional[str] = None) -> Dict[str, Any]:
+        raise NotImplementedError
+
     async def load_all_words_minimal(self) -> List[Dict[str, Any]]:
         """All words with id + headword — for index building."""
         raise NotImplementedError

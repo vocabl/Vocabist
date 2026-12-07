@@ -16,7 +16,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 CATEGORIES = {
-    "everyday": "Everyday conversation", "workplace": "Workplace", "meetings": "Meetings",
+    "everyday": "Everyday conversation", "meeting_people": "Meeting people", "workplace": "Workplace", "meetings": "Meetings",
     "presentations": "Presentations", "travel": "Travel", "shopping": "Shopping", "social": "Social life",
     "education": "Education", "reading_writing": "Reading and writing", "correspondence": "Emails and messages",
     "problem_solving": "Solving problems", "technology": "Technology",
@@ -105,6 +105,14 @@ def readiness(s: Dict[str, Any], *, reviewed: bool = False) -> Dict[str, Any]:
     wt = s.get("writing_task")
     if wt is not None and (not isinstance(wt, dict) or not str(wt.get("prompt") or "").strip()):
         b("MALFORMED_WRITING_TASK", "writing_task needs a prompt")
+    for i, rt in enumerate(s.get("response_tasks") or []):
+        if not isinstance(rt, dict) or not str(rt.get("prompt") or "").strip() or not str(rt.get("turn") or "").strip() \
+                or not str(rt.get("target") or "").strip() or not str(rt.get("model_answer") or "").strip():
+            b("MALFORMED_RESPONSE_TASK", f"reply task {i + 1}: turn, prompt, target expression and a model answer")
+        else:
+            from content_quality import uses_word
+            if not uses_word(rt["model_answer"], rt["target"]):
+                b("MALFORMED_RESPONSE_TASK", f"reply task {i + 1}: the model answer must use '{rt['target']}'")
     blob = " ".join([s.get("title") or "", s.get("objective") or "", text] +
                     [str((q or {}).get("prompt") or "") + " " + " ".join((q or {}).get("options") or [])
                      for q in qs if isinstance(q, dict)])
@@ -138,6 +146,9 @@ def public_view(s: Dict[str, Any], word_id_by_key: Optional[Dict[str, str]] = No
         "key_expressions": [e for e in s.get("key_expressions") or [] if isinstance(e, str)],
         "regional_notes": [{"variant": r.get("variant"), "note": r.get("note")}
                            for r in s.get("regional_notes") or [] if isinstance(r, dict)],
+        "response_tasks": [{"turn": rt.get("turn"), "prompt": rt.get("prompt"), "target": rt.get("target"),
+                            "word_id": keys.get(str(rt.get("target") or "").strip().lower())}
+                           for rt in s.get("response_tasks") or [] if isinstance(rt, dict)],
         "writing_task": {"prompt": wt.get("prompt"),
                          "word_id": keys.get(str(wt.get("headword") or "").strip().lower()),
                          "headword": wt.get("headword")} if wt else None,
@@ -169,3 +180,15 @@ def recommend(scenarios: List[Dict[str, Any]], level: Optional[str], categories:
         dist = 0 if lv is None else (abs(sl - lv) if sl <= lv else max(0, sl - lv - 1))
         return (s.get("id") in done, s.get("category") not in categories, dist, s.get("id") or "")
     return sorted(scenarios, key=key)
+
+
+def response_checks(task: Dict[str, Any], text: str) -> List[Dict[str, Any]]:
+    """Checks the server can verify on a learner's reply: the target expression is used
+    (any form), the reply is a sentence of at least 4 words, and it is not just the model
+    answer copied. Reuses sentence_feedback for capitals and punctuation."""
+    import sentence_feedback as sf
+    from content_quality import uses_word
+    target = str(task.get("target") or "")
+    uses = uses_word(text, target)
+    cats = sf.verified_categories(text, {"headword": target, "example": task.get("model_answer")}, uses)
+    return cats

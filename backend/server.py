@@ -528,11 +528,15 @@ async def word_detail(word_id: str, user: dict = Depends(get_current_user)):
         fam_found = []
     await repo.log_event(user["user_id"], "word_viewed", {"word_id": word_id})
     import english_variants
+    import expressions as _expr
     return {"word": word_public(w), "graph": graph, "exams": exams,
             "regional": english_variants.regional_info(w.get("headword")),
             "saved": bool(saved), "progress": prog,
             # additive, read-only presentation fields
-            "examples": word_examples(w), "family": resolve_family(fam, fam_found)}
+            "examples": word_examples(w), "family": resolve_family(fam, fam_found),
+            # phrasal verbs / expressions (migration 023) and confused-word comparisons
+            "phrasal_grammar": _expr.phrasal_summary(w),
+            "comparisons": _expr.comparisons_for(w.get("headword"), await _published_comparisons())}
 
 
 @api.get("/words/{word_id}/connections")
@@ -559,7 +563,10 @@ async def word_connections(word_id: str, user: dict = Depends(get_current_user))
         topic_names = {t.get("slug"): t.get("name") for t in await repo.get_topics()}
     except Exception:
         topic_names = {}
-    return kg.word_connections(w, await all_words_cache(), prog, saved_ids, viewed, now_utc(), topic_names)
+    import expressions as ex
+    out = kg.word_connections(w, await all_words_cache(), prog, saved_ids, viewed, now_utc(), topic_names)
+    out["comparisons"] = ex.comparisons_for(w.get("headword"), await _published_comparisons())
+    return out
 
 
 @api.post("/words/{word_id}/save")
@@ -3406,6 +3413,268 @@ async def check_scenario(scenario_id: str, body: ArticleCheckBody, user: dict = 
     await repo.log_event(user["user_id"], "scenario_completed", {
         "scenario_id": scenario_id, "level": s.get("level"), "category": s.get("category"),
         "correct": out["correct"], "total": out["total"]})
+    return out
+
+
+class ScenarioReplyBody(BaseModel):
+    task: int = Field(ge=0, le=20)
+    text: str = Field(min_length=1, max_length=400)
+
+
+SCENARIO_REPLY_LIMIT = {"free": 30, "pro": 120}      # AI-checked replies per user per hour
+_reply_hits: dict = {}
+
+
+@api.post("/scenarios/{scenario_id}/respond")
+async def scenario_reply(scenario_id: str, body: ScenarioReplyBody, user: dict = Depends(get_current_user)):
+    """The learner's own reply to a conversation turn. The server verifies what it can (the
+    target expression is used, a full sentence, not the model answer copied, capitals and
+    punctuation); an AI opinion on meaning and naturalness is added through the AI Gateway
+    and labelled as such. Never changes progress or XP; the reply text is not stored."""
+    import time as _t
+    import scenarios as sc
+    import sentence_feedback as sf
+    s = await repo.get_scenario(scenario_id) if getattr(repo, "SCENARIOS_SQL", False) else None
+    if not s or s.get("status") != "PUBLISHED":
+        raise HTTPException(status_code=404, detail="Scenario not found")
+    tasks = [t for t in s.get("response_tasks") or [] if isinstance(t, dict)]
+    if body.task >= len(tasks):
+        raise HTTPException(status_code=404, detail="Reply task not found")
+    task = tasks[body.task]
+    text = " ".join(body.text.split())
+    verified = sc.response_checks(task, text)
+    uses = next(c for c in verified if c["category"] == "target_word")["status"] == "ok"
+    target = {"headword": task.get("target"), "example": task.get("model_answer")}
+    out = {"verified": {"uses_target": uses}, "ai": None, "categories": verified + sf.ai_categories(None),
+           "feedback": sf.structured_feedback(text, target, verified, None), "model_answer": task.get("model_answer")}
+    uid = user["user_id"]
+    by_key = {normalize_headword(w["headword"]): w["id"] for w in await all_words_cache()}
+    wid = by_key.get(normalize_headword(task.get("target")))
+    if sf.should_ask_ai(verified):
+        now = _t.monotonic()
+        hits = [t for t in _reply_hits.get(uid, []) if now - t < 3600]
+        if len(hits) >= SCENARIO_REPLY_LIMIT.get(user.get("tier", "free"), SCENARIO_REPLY_LIMIT["free"]):
+            out["ai_unavailable_reason"] = "Hourly feedback limit reached"
+        else:
+            _reply_hits[uid] = hits + [now]
+            try:
+                from ai.gateway import gateway as ai_gateway
+                from ai.schemas import Task as AITask
+                msgs = [
+                    {"role": "system", "content": "You are a careful, encouraging English teacher. Return ONLY JSON."},
+                    {"role": "user", "content": (
+                        f"Situation: {s.get('context')}\nThe other person says: {task.get('turn')}\n"
+                        f"Task for the learner: {task.get('prompt')}\nTarget expression: \"{task.get('target')}\"\n"
+                        f"Learner reply: \"{text}\"\n"
+                        "Judge only whether the reply fits the situation and sounds natural. Give at most ONE improvement. "
+                        "Do not invent problems.\n"
+                        'Return JSON {"meaning_fits": true|false, "grammar_ok": true|false, "did_well": "...", '
+                        '"improvement": "... or empty", "natural_version": "...", "why": "... or empty"}')},
+                ]
+                res = await ai_gateway.run_json(AITask.AI_COACH, msgs, max_tokens=400, user_id=uid)
+                ai = sf.parse_ai_feedback(res.data, text)
+                if ai:
+                    out["ai"] = ai
+                    out["categories"] = verified + sf.ai_categories(ai)
+                    out["feedback"] = sf.structured_feedback(text, target, verified, ai)
+                else:
+                    out["ai_unavailable_reason"] = "AI feedback was not usable this time"
+            except Exception as e:
+                logging.getLogger("vocabist").info("scenario reply: no AI feedback (%s)", type(e).__name__)
+                out["ai_unavailable_reason"] = "AI feedback is unavailable right now"
+    await repo.log_event(uid, "scenario_response", {"scenario_id": scenario_id, "task": body.task, "uses_target": uses})
+    if wid and uses:
+        # same evidence as writing on the word page ("Write your own sentences" path stage)
+        await repo.log_event(uid, "sentence_written", {"word_id": wid, "uses_word": True, "source": "scenario"})
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Phrasal verbs, idioms and expressions (rows in words, migration 023)
+# ---------------------------------------------------------------------------
+
+@api.get("/expressions")
+async def list_expressions(type: Optional[str] = Query(None, pattern="^(phrasal_verb|idiom|expression)$"),
+                           user: dict = Depends(get_current_user)):
+    """Published phrasal verbs, idioms and expressions with this learner's state."""
+    import expressions as ex
+    import knowledge_graph as kg
+    uid = user["user_id"]
+    prog = {p["word_id"]: p for p in await repo.get_all_progress(uid) if p.get("word_id")}
+    saved = set(await repo.get_saved_words_sorted(uid))
+    now = now_utc()
+    items = []
+    for w in await all_words_cache():
+        et = w.get("entry_type") or "word"
+        if et not in ex.EXPRESSION_TYPES or (type and et != type):
+            continue
+        st = kg.learner_state(prog.get(w["id"]), w["id"] in saved, False, now)
+        items.append({"id": w["id"], "headword": w["headword"], "entry_type": et, "cefr": w.get("cefr"),
+                      "register": w.get("register"), "simple_definition": w.get("simple_definition"),
+                      "grammar": ex.phrasal_summary(w), "state": st, "state_label": kg.STATE_LABELS[st]})
+    order = {c: i for i, c in enumerate(("A1", "A2", "B1", "B2", "C1", "C2"))}
+    items.sort(key=lambda x: (order.get(x["cefr"], 9), x["headword"]))
+    return {"expressions": items, "counts": {t: sum(1 for i in items if i["entry_type"] == t)
+                                             for t in ex.EXPRESSION_TYPES}}
+
+
+# ---------------------------------------------------------------------------
+# Confused-word comparisons (migration 023). Published only.
+# ---------------------------------------------------------------------------
+
+async def _published_comparisons() -> List[dict]:
+    if not getattr(repo, "COMPARISONS_SQL", False):
+        return []
+    try:
+        return [c for c in await repo.list_comparisons("PUBLISHED") if c.get("status") == "PUBLISHED"]
+    except Exception as e:
+        logging.getLogger("vocabist").warning("comparisons unavailable: %s", type(e).__name__)
+        return []
+
+
+@api.get("/comparisons")
+async def list_comparisons(user: dict = Depends(get_current_user)):
+    import expressions as ex
+    done = await _event_ids(user["user_id"], "comparison_completed", "comparison_id")
+    rows = await _published_comparisons()
+    order = {c: i for i, c in enumerate(("A1", "A2", "B1", "B2", "C1", "C2"))}
+    rows.sort(key=lambda c: (c["id"] in done, order.get(c.get("level"), 9), c["id"]))
+    return {"available": getattr(repo, "COMPARISONS_SQL", False),
+            "comparisons": [{**ex.comparison_summary(c), "done": c["id"] in done} for c in rows]}
+
+
+@api.get("/comparisons/{comparison_id}")
+async def get_comparison(comparison_id: str, user: dict = Depends(get_current_user)):
+    import expressions as ex
+    c = await repo.get_comparison(comparison_id) if getattr(repo, "COMPARISONS_SQL", False) else None
+    if not c or c.get("status") != "PUBLISHED":
+        raise HTTPException(status_code=404, detail="Comparison not found")
+    by_key = {normalize_headword(w["headword"]): w["id"] for w in await all_words_cache()}
+    return {"comparison": ex.comparison_view(c, by_key)}
+
+
+@api.post("/comparisons/{comparison_id}/check")
+async def check_comparison(comparison_id: str, body: ArticleCheckBody, user: dict = Depends(get_current_user)):
+    """Scored on the server; recorded as comparison_completed. No XP, no word progress."""
+    import expressions as ex
+    c = await repo.get_comparison(comparison_id) if getattr(repo, "COMPARISONS_SQL", False) else None
+    if not c or c.get("status") != "PUBLISHED":
+        raise HTTPException(status_code=404, detail="Comparison not found")
+    try:
+        out = ex.score_comparison(c, body.answers)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    await repo.log_event(user["user_id"], "comparison_completed", {
+        "comparison_id": comparison_id, "correct": out["correct"], "total": out["total"]})
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Speaking studio (ai/speech_assessment.py). Assessment only when a provider is configured.
+# ---------------------------------------------------------------------------
+
+SPEAKING_LIMIT = {"free": 20, "pro": 100}      # assessed recordings per user per hour (provider cost)
+SPEAKING_CACHE_S = 600                         # a retried request_id returns the stored result, no second charge
+_speak_hits: dict = {}
+_speak_results: dict = {}
+
+
+async def _speaking_variant(uid: str) -> Optional[str]:
+    try:
+        prof = await get_or_create_profile(uid)
+        return (prof.get("preferences") or {}).get("english_variant")
+    except Exception:
+        return None
+
+
+@api.get("/speaking/status")
+async def speaking_status(user: dict = Depends(get_current_user)):
+    """Whether pronunciation feedback is available, and which English model would be used."""
+    from ai import speech_assessment as spa
+    lang = spa.language_for(await _speaking_variant(user["user_id"]))
+    return {"available": spa.available(), "provider": spa.PROVIDER if spa.available() else None,
+            "max_seconds": spa.MAX_SECONDS, **lang,
+            "metrics": ["pronunciation", "accuracy", "fluency", "completeness"] if spa.available() else [],
+            "note": "Your recording is sent to the speech service, checked and not stored by Vocabist."}
+
+
+class SpeakingBody(BaseModel):
+    kind: Literal["word", "sentence", "reply"]
+    word_id: Optional[str] = Field(default=None, max_length=200)
+    scenario_id: Optional[str] = Field(default=None, max_length=80)
+    task: Optional[int] = Field(default=None, ge=0, le=20)
+    text: Optional[str] = Field(default=None, max_length=300)     # reply: the learner's own written reply
+    audio: str = Field(min_length=16, max_length=2_100_000)
+    request_id: str = Field(min_length=8, max_length=64)
+
+
+async def _speaking_reference(uid: str, body: SpeakingBody) -> Dict[str, Any]:
+    """The text the recording is compared with. Only published content (a word or its own
+    example sentence) or the learner's own written reply to a published scenario task, so
+    the endpoint can't be used as a free transcription service."""
+    if body.kind in ("word", "sentence"):
+        w = await repo.get_word(body.word_id or "") if body.word_id else None
+        if not w or (w.get("status") or "PUBLISHED") != "PUBLISHED":
+            raise HTTPException(status_code=404, detail="Word not found")
+        if body.kind == "word":
+            return {"text": w["headword"], "word_id": w["id"]}
+        sentence = (w.get("easy_example") or w.get("example") or "").strip()
+        if not sentence:
+            raise HTTPException(status_code=409, detail="This word has no example sentence to read.")
+        return {"text": sentence, "word_id": w["id"]}
+    s = await repo.get_scenario(body.scenario_id or "") if body.scenario_id and getattr(repo, "SCENARIOS_SQL", False) else None
+    if not s or s.get("status") != "PUBLISHED":
+        raise HTTPException(status_code=404, detail="Scenario not found")
+    tasks = [t for t in s.get("response_tasks") or [] if isinstance(t, dict)]
+    if body.task is None or body.task >= len(tasks):
+        raise HTTPException(status_code=404, detail="Reply task not found")
+    text = " ".join((body.text or "").split())
+    if len(text.split()) < 2:
+        raise HTTPException(status_code=422, detail="Write your reply first, then read it aloud.")
+    return {"text": text, "word_id": None}
+
+
+@api.post("/speaking/assess")
+async def speaking_assess(body: SpeakingBody, user: dict = Depends(get_current_user)):
+    """Pronunciation feedback on one short recording (max 30 s). Returns only the metrics
+    the provider measured. The audio is processed in memory and never stored or logged;
+    the recognised text is returned to the learner and not stored either."""
+    from ai import speech_assessment as spa
+    uid = user["user_id"]
+    if not spa.available():
+        raise HTTPException(status_code=503, detail="Speaking feedback is not available yet.")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", body.request_id):
+        raise HTTPException(status_code=422, detail="Invalid request id")
+    key = (uid, body.request_id)
+    now = _time.monotonic()
+    for k, (t, _) in list(_speak_results.items()):
+        if now - t > SPEAKING_CACHE_S:
+            _speak_results.pop(k, None)
+    if key in _speak_results:
+        return {**_speak_results[key][1], "duplicate": True}
+    hits = [t for t in _speak_hits.get(uid, []) if now - t < 3600]
+    if len(hits) >= SPEAKING_LIMIT.get(user.get("tier", "free"), SPEAKING_LIMIT["free"]):
+        raise HTTPException(status_code=429, detail="You've reached this hour's speaking limit. Try again later.")
+    ref = await _speaking_reference(uid, body)
+    lang = spa.language_for(await _speaking_variant(uid))
+    try:
+        raw = spa.decode_data_url(body.audio)
+        audio = spa.prepare_audio(raw["bytes"], raw["mime"])
+    except spa.SpeechError as e:
+        raise HTTPException(status_code=413 if e.code == "too_long" else 415, detail=str(e))
+    _speak_hits[uid] = hits + [now]
+    try:
+        result = await spa.assess(audio, ref["text"], lang["language"], user_id=uid)
+    except spa.SpeechError as e:
+        status = {"no_speech": 422, "timeout": 504, "unavailable": 503}.get(e.code, 502)
+        raise HTTPException(status_code=status, detail=str(e))
+    out = {"reference_text": ref["text"], **lang, **result, "duplicate": False,
+           "note": "Scores come from the speech service and describe pronunciation against this text, "
+                   "not how native you sound."}
+    _speak_results[key] = (now, out)
+    await repo.log_event(uid, "speaking_attempt", {"kind": body.kind, "word_id": ref["word_id"],
+                                                   "scenario_id": body.scenario_id, "language": lang["language"],
+                                                   "scores": result["scores"]})
     return out
 
 
