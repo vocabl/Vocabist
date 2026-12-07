@@ -3,6 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { feedbackSections, sourceLabel, tryAgainKeepsText } from '../src/utils/learning.ts';
+import { memoryInsightLines, readingLine, reviewMeta, skillRows } from '../src/utils/learning.ts';
+import { naturalUse } from '../src/utils/learning.ts';
+import { answersReady, checkSummary } from '../src/utils/learning.ts';
+import { pickedForYou, withoutIds } from '../src/utils/learning.ts';
+import {
+  blockingAfterReview, editChanges, gateCodes, parseList, qualityText, reviewQuery,
+} from '../src/utils/adminReview.ts';
+import { pickRecording } from '../src/utils/pronunciation.ts';
 
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -39,8 +47,6 @@ test('UseItPanel renders the structured feedback and a try-again action', () => 
   assert.match(panel, /testID="use-it-try-again"/);
   assert.match(panel, /AI opinion/);
 });
-
-import { memoryInsightLines, readingLine, reviewMeta, skillRows } from '../src/utils/learning.ts';
 
 test('Smart Review card shows count, time estimate and overdue; older APIs still work', () => {
   assert.equal(reviewMeta({ due: 5, overdue: 2, maintenance_today: 1, estimated_minutes: 5 }),
@@ -82,8 +88,6 @@ test('Practice and Progress screens use the shared helpers', () => {
   for (const id of ['progress-skills', 'progress-reading', 'progress-memory-insights']) assert.ok(prog.includes(id), id);
 });
 
-import { naturalUse } from '../src/utils/learning.ts';
-
 test('use-it-naturally shows only stored fields and hides when there are none', () => {
   assert.equal(naturalUse({ headword: 'abate' }), null);
   assert.equal(naturalUse({ headword: 'abate', collocations: [], grammar_patterns: null, register: 'slangy' }), null);
@@ -103,8 +107,6 @@ test('word screen renders the section from naturalUse', () => {
   assert.match(screen, /mode=collocation/);
 });
 
-import { answersReady, checkSummary } from '../src/utils/learning.ts';
-
 test('reading check needs every answer and summarises honestly', () => {
   const qs = [{ question: 'a', options: ['x', 'y'] }, { question: 'b', options: ['x', 'y'] }];
   assert.equal(answersReady(qs, { 0: 1 }), null);
@@ -116,8 +118,6 @@ test('reading check needs every answer and summarises honestly', () => {
   for (const id of ['reader-questions', 'reader-check', 'reader-vocabulary', 'reader-expressions']) assert.ok(reader.includes(id), id);
   assert.match(reader, /\/articles\/\$\{id\}\/check/);
 });
-
-import { pickedForYou, withoutIds } from '../src/utils/learning.ts';
 
 test('discover shows personal picks with reasons and does not repeat them', () => {
   const s = [
@@ -131,10 +131,6 @@ test('discover shows personal picks with reasons and does not repeat them', () =
   const screen = src('app/(tabs)/discover.tsx');
   assert.match(screen, /testID=\{`picked-reason-\$\{w\.id\}`\}/);
 });
-
-import {
-  blockingAfterReview, editChanges, gateCodes, parseList, qualityText, reviewQuery,
-} from '../src/utils/adminReview.ts';
 
 test('admin review: filters, codes and the reviewed tick', () => {
   assert.equal(reviewQuery({ search: ' calm ', cefr: 'B1', part_of_speech: '' }), 'limit=50&search=calm&cefr=B1');
@@ -159,8 +155,6 @@ test('admin edit sends only changed fields', () => {
   assert.match(screen, /publishReviewed\(w\.id, isReviewed\)/);
   assert.match(screen, /disabled=\{!!busy \|\| blocking\.length > 0/);
 });
-
-import { pickRecording } from '../src/utils/pronunciation.ts';
 
 test('pronunciation: unknown-accent recordings play but are never behind a US/UK label', () => {
   assert.equal(pickRecording({ us_url: 'u', uk_url: 'k', url: 'x' }, 'uk'), 'k');

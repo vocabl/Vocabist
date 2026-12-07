@@ -30,7 +30,8 @@ export default function PathScreen() {
   const q = useQuery({ queryKey: ['path', id], queryFn: () => api<{ path: LearningPath }>(`/paths/${id}`) });
   const [busy, setBusy] = useState(false);
   // progress is derived on the server from your answers: refresh when coming back from a session
-  useFocusEffect(React.useCallback(() => { q.refetch(); }, [q.refetch]));
+  const { refetch } = q;
+  useFocusEffect(React.useCallback(() => { refetch(); }, [refetch]));
 
   const change = async (status: 'active' | 'paused' | 'abandoned') => {
     setBusy(true);
