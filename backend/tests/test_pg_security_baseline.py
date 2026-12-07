@@ -138,6 +138,13 @@ def _drive_repository():
         await quietly(repo.touch_learning_session("u", "s1"))
         await quietly(repo.complete_session("u", "s1", day, True, 5, 4, 60000, "mission", {}))
         await quietly(repo.semantic_search([0.1, 0.2], model="m", version="v"))
+        await quietly(repo.set_article_status("a", "PUBLISHED", "admin", "reason", {}, "REVIEW"))
+        await quietly(repo.create_learning_path("u", "lp_0123456789abcdef", "req_00000001",
+                                                {"goal": "everyday", "title": "T", "description": "", "level": "B1",
+                                                 "stages": [{"key": "s1"}], "generator": "rules",
+                                                 "personalization": ["x"]}))
+        await quietly(repo.set_learning_path_status("u", "lp_0123456789abcdef", "paused", "active"))
+        await quietly(repo.set_scenario_status("s", "PUBLISHED", "admin", "reason", {}, "REVIEW"))
     asyncio.run(run())
     return client.calls
 
@@ -145,7 +152,7 @@ def _drive_repository():
 def test_every_rpc_the_api_sends_matches_a_database_function(pg):
     calls = _drive_repository()
     names = {n for n, _ in calls}
-    assert len(names) >= 16, names
+    assert len(names) >= 20, names
     for name, params in calls:
         sigs = fetch(pg, """
             SELECT p.proargnames, p.proargmodes, p.pronargs, p.pronargdefaults
@@ -167,7 +174,8 @@ def test_every_rpc_the_api_sends_matches_a_database_function(pg):
 
 SENSITIVE = ["users", "user_sessions", "profiles", "user_word_progress", "analytics_events", "learning_sessions",
              "study_sessions", "saved_words", "subscriptions", "entitlement_grants", "billing_events",
-             "entitlement_audit_log", "content_audit_log", "password_reset_tokens", "words"]
+             "entitlement_audit_log", "content_audit_log", "password_reset_tokens", "words", "learning_paths",
+             "scenarios"]
 
 
 def as_role(pg, role, sql, *args):

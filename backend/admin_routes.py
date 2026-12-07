@@ -476,6 +476,94 @@ def build_admin_router(repo, get_current_user):
         await _article_status(article_id, "ARCHIVED", admin, reason, {"action": "archive"})
         return {"article": await repo.get_article_by_id(article_id)}
 
+    # ------------------------------------------------------------------ #
+    # SCENARIOS — same review lifecycle as articles (migration 022)
+    # ------------------------------------------------------------------ #
+    def _scenarios_on() -> None:
+        if not getattr(repo, "SCENARIOS_SQL", False):
+            raise HTTPException(status_code=503, detail="Scenarios need migration 022 (PostgreSQL).")
+
+    @router.get("/scenarios")
+    async def admin_scenarios(status: Optional[str] = None, admin: dict = Depends(get_current_admin)):
+        import scenarios as sc
+        _scenarios_on()
+        rows = await repo.list_scenarios(status.upper() if status else None)
+        return {"scenarios": [{**sc.summary(s), "status": s.get("status"), "provenance": s.get("provenance"),
+                               "reviewed_by": s.get("reviewed_by"), "reviewed_at": s.get("reviewed_at"),
+                               "quality": {k: [x["code"] for x in v] for k, v in sc.readiness(s).items()
+                                           if k in ("blocking", "warnings")}} for s in rows],
+                "total": len(rows)}
+
+    @router.get("/scenarios/{scenario_id}")
+    async def admin_scenario(scenario_id: str, admin: dict = Depends(get_current_admin)):
+        import scenarios as sc
+        _scenarios_on()
+        s = await repo.get_scenario(scenario_id)
+        if not s:
+            raise HTTPException(status_code=404, detail="Scenario not found")
+        return {"scenario": s, "readiness": sc.readiness(s),
+                "audit": await repo.get_content_audit("scenario:" + scenario_id)}
+
+    @router.post("/scenarios/import-curated")
+    async def import_curated_scenarios(admin: dict = Depends(get_current_admin)):
+        """Insert the repository's curated scenarios that are not in the table yet, as REVIEW.
+        Never overwrites or publishes; an editor publishes each one after reading it."""
+        import scenarios as sc
+        from scenario_content import SCENARIOS
+        _scenarios_on()
+        added, skipped = [], []
+        for s in SCENARIOS:
+            if not sc.readiness(s)["ready"]:
+                skipped.append(s["id"])
+                continue
+            doc = {**s, "status": "REVIEW", "provenance": "CURATED"}
+            if await repo.insert_scenario(doc):
+                added.append(s["id"])
+                await repo.add_content_audit("scenario:" + s["id"], "import", admin["user_id"], None,
+                                             {"provenance": "CURATED", "status": "REVIEW"})
+            else:
+                skipped.append(s["id"])
+        return {"added": added, "skipped": skipped}
+
+    async def _scenario_status(scenario_id: str, to: str, admin: dict, reason: Optional[str],
+                               details: Dict[str, Any], expected: Optional[str] = None) -> Dict[str, Any]:
+        r = await repo.set_scenario_status(scenario_id, to, admin["user_id"], reason, details, expected)
+        st = (r or {}).get("status")
+        if st == "not_found":
+            raise HTTPException(status_code=404, detail="Scenario not found")
+        if st == "conflict":
+            raise HTTPException(status_code=409, detail="The scenario changed status meanwhile. Reload and try again.")
+        if st not in ("changed", "unchanged"):
+            raise HTTPException(status_code=503, detail="The status could not be changed. Please try again.")
+        return r
+
+    @router.post("/scenarios/{scenario_id}/publish")
+    async def publish_scenario(scenario_id: str, body: Optional[Dict[str, Any]] = Body(default=None),
+                               admin: dict = Depends(get_current_admin)):
+        import scenarios as sc
+        _scenarios_on()
+        body = body if isinstance(body, dict) else {}
+        reviewed = body.get("reviewed") is True
+        s = await repo.get_scenario(scenario_id)
+        if not s:
+            raise HTTPException(status_code=404, detail="Scenario not found")
+        readiness = sc.readiness(s, reviewed=reviewed)
+        if not readiness["ready"]:
+            raise HTTPException(status_code=400, detail={"message": "This scenario is not ready to publish",
+                                                         "readiness": readiness})
+        r = await _scenario_status(scenario_id, "PUBLISHED", admin, str(body.get("reason") or "")[:500] or None,
+                                   {"reviewed": reviewed, "warnings": [x["code"] for x in readiness["warnings"]]},
+                                   expected=s.get("status"))
+        return {"scenario": await repo.get_scenario(scenario_id), "changed": r["status"] == "changed"}
+
+    @router.post("/scenarios/{scenario_id}/archive")
+    async def archive_scenario(scenario_id: str, body: Optional[Dict[str, Any]] = Body(default=None),
+                               admin: dict = Depends(get_current_admin)):
+        _scenarios_on()
+        reason = str((body or {}).get("reason") or "")[:500] or None
+        await _scenario_status(scenario_id, "ARCHIVED", admin, reason, {"action": "archive"})
+        return {"scenario": await repo.get_scenario(scenario_id)}
+
     @router.get("/vocabulary/{word_id}/readiness")
     async def readiness(word_id: str, admin: dict = Depends(get_current_admin)):
         w = await repo.get_word(word_id)

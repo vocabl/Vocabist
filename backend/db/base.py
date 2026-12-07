@@ -228,6 +228,53 @@ class DatabaseRepository:
         in analytics events."""
         return None
 
+    # ------------------------------------------------------------------ #
+    # Learning paths (migration 022). Server-authoritative; PostgreSQL only.
+    # ------------------------------------------------------------------ #
+    LEARNING_PATHS_SQL = False
+
+    async def create_learning_path(self, user_id: str, path_id: str, request_id: Optional[str],
+                                   doc: Dict[str, Any]) -> Dict[str, Any]:
+        """{"status": "created" | "existing", "path": row}; the new path is the only active one."""
+        raise NotImplementedError
+
+    async def list_learning_paths(self, user_id: str) -> List[Dict[str, Any]]:
+        raise NotImplementedError
+
+    async def get_learning_path(self, user_id: str, path_id: str) -> Optional[Dict[str, Any]]:
+        raise NotImplementedError
+
+    async def set_learning_path_status(self, user_id: str, path_id: str, to_status: str,
+                                       expected_status: Optional[str] = None) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    async def update_learning_path_stages(self, user_id: str, path_id: str, stages: List[Dict[str, Any]],
+                                          expected_revision: int) -> bool:
+        """Optimistic update; False when the revision changed meanwhile."""
+        raise NotImplementedError
+
+    # ------------------------------------------------------------------ #
+    # Scenarios (migration 022): editorial content, article lifecycle.
+    # ------------------------------------------------------------------ #
+    SCENARIOS_SQL = False
+
+    async def list_scenarios(self, status: Optional[str] = None) -> List[Dict[str, Any]]:
+        raise NotImplementedError
+
+    async def get_scenario(self, scenario_id: str) -> Optional[Dict[str, Any]]:
+        raise NotImplementedError
+
+    async def insert_scenario(self, doc: Dict[str, Any]) -> bool:
+        """Insert if the id is new; False when it already exists (never overwrites)."""
+        raise NotImplementedError
+
+    async def update_scenario(self, scenario_id: str, updates: Dict[str, Any]) -> None:
+        raise NotImplementedError
+
+    async def set_scenario_status(self, scenario_id: str, to_status: str, actor: str, reason: Optional[str],
+                                  details: Dict[str, Any], expected_status: Optional[str] = None) -> Dict[str, Any]:
+        raise NotImplementedError
+
     async def load_all_words_minimal(self) -> List[Dict[str, Any]]:
         """All words with id + headword — for index building."""
         raise NotImplementedError

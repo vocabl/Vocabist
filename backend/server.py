@@ -531,6 +531,33 @@ async def word_detail(word_id: str, user: dict = Depends(get_current_user)):
             "examples": word_examples(w), "family": resolve_family(fam, fam_found)}
 
 
+@api.get("/words/{word_id}/connections")
+async def word_connections(word_id: str, user: dict = Depends(get_current_user)):
+    """Personal knowledge graph for one word: validated editorial relationships and same-topic
+    words (published only), each with the learner's own state from their progress, saved
+    words and recent word views. Read-only."""
+    import knowledge_graph as kg
+    uid = user["user_id"]
+    w = await repo.get_word(word_id)
+    if not w:
+        raise HTTPException(status_code=404, detail="Word not found")
+    saved_ids = set(await repo.get_saved_words_sorted(uid))
+    progresses = await repo.get_all_progress(uid)
+    prog = {p["word_id"]: p for p in progresses if p.get("word_id")}
+    if (w.get("status") or "PUBLISHED") != "PUBLISHED" and not (word_id in saved_ids or word_id in prog):
+        raise HTTPException(status_code=404, detail="Word not found")
+    try:
+        viewed = {(e.get("props") or {}).get("word_id")
+                  for e in await repo.get_events_since(uid, "word_viewed", now_utc() - timedelta(days=90))}
+    except Exception:
+        viewed = set()
+    try:
+        topic_names = {t.get("slug"): t.get("name") for t in await repo.get_topics()}
+    except Exception:
+        topic_names = {}
+    return kg.word_connections(w, await all_words_cache(), prog, saved_ids, viewed, now_utc(), topic_names)
+
+
 @api.post("/words/{word_id}/save")
 async def save_word(word_id: str, user: dict = Depends(get_current_user)):
     w = await repo.get_word(word_id)
@@ -1119,8 +1146,8 @@ async def plan_today(
 
 
 SESSION_SOURCES = {"mission", "new", "review", "smart", "listening", "slipping", "weak", "saved", "topic", "level", "plan",
-                   "exam", "word", "list"}
-TEACH_SOURCES = {"mission", "new", "exam", "topic", "level", "plan"}
+                   "exam", "word", "list", "path"}
+TEACH_SOURCES = {"mission", "new", "exam", "topic", "level", "plan", "path"}
 STRENGTHEN_SOURCES = {"saved", "topic", "level", "weak", "word", "list", "exam"}
 
 
@@ -1184,6 +1211,25 @@ async def practice_start(
         word_ids = (act["remaining_word_ids"] if act else [])[:PRACTICE_SET_SIZE]
         mode = (act or {}).get("mode") or mode
         plan_date = st["day"].isoformat()
+    elif source == "path":
+        # One stage of a learning path ("lp_<id>:<stage>"; default: the current stage),
+        # unfinished words first, in the stage's mode. New words still count against
+        # today's allowance below.
+        import learning_paths as lp
+        if not getattr(repo, "LEARNING_PATHS_SQL", False):
+            raise HTTPException(status_code=503, detail=PATHS_UNAVAILABLE)
+        path_id, _, stage_key = (ref or "").partition(":")
+        row = await _owned_path(user["user_id"], path_id)
+        if row.get("status") in lp.FINAL_STATUSES:
+            raise HTTPException(status_code=409, detail="This path is finished.")
+        sentence_ids = await _event_ids(user["user_id"], "sentence_written", "word_id",
+                                        where=lambda p: p.get("uses_word"))
+        prog_all = {p["word_id"]: p for p in await repo.get_all_progress(user["user_id"]) if p.get("word_id")}
+        pick = lp.stage_practice_ids(row, stage_key or None, set(pool_by_id), prog_all, sentence_ids)
+        if stage_key and pick["stage"] is None:
+            raise HTTPException(status_code=404, detail="That stage has no practice.")
+        word_ids = pick["word_ids"][:PRACTICE_SET_SIZE]
+        mode = mode or pick["mode"]
     elif source == "new":
         sel = await select_mission_words(user, clock)
         word_ids = sel["new_ids"]          # already capped by today's remaining allowance
@@ -2937,6 +2983,311 @@ async def check_article(article_id: str, body: ArticleCheckBody, user: dict = De
     await repo.log_event(user["user_id"], "article_completed", {
         "article_id": article_id, "level": art.get("level"), "correct": correct, "total": len(qs)})
     return {"results": results, "correct": correct, "total": len(qs)}
+
+
+# ---------------------------------------------------------------------------
+# Personal learning paths (migration 022; learning_paths.py). Server-authoritative:
+# stage completion is derived from progress and events, never sent by the client.
+# ---------------------------------------------------------------------------
+
+PATH_REQUEST_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+PATHS_PER_DAY = 10
+PATHS_UNAVAILABLE = "Learning paths are not available on this server yet."
+
+
+def _paths_on() -> None:
+    if not getattr(repo, "LEARNING_PATHS_SQL", False):
+        raise HTTPException(status_code=503, detail=PATHS_UNAVAILABLE)
+
+
+async def _event_ids(uid: str, event: str, key: str, days: int = 365, where=None) -> set:
+    try:
+        evs = await repo.get_events_since(uid, event, now_utc() - timedelta(days=days))
+    except Exception:
+        return set()
+    return {(e.get("props") or {}).get(key) for e in evs
+            if (e.get("props") or {}).get(key) and (where is None or where(e.get("props") or {}))}
+
+
+async def _published_scenarios() -> List[dict]:
+    if not getattr(repo, "SCENARIOS_SQL", False):
+        return []
+    try:
+        return [s for s in await repo.list_scenarios("PUBLISHED") if s.get("status") == "PUBLISHED"]
+    except Exception as e:
+        logging.getLogger("vocabist").warning("scenarios unavailable: %s", type(e).__name__)
+        return []
+
+
+async def _path_context(uid: str) -> dict:
+    published = await all_words_cache()
+    progresses = await repo.get_all_progress(uid)
+    articles = [a for a in await repo.get_articles(None, None) if _article_published(a)]
+    return {
+        "published": published,
+        "published_ids": {w["id"] for w in published if w.get("id")},
+        "by_id": {w["id"]: w for w in published if w.get("id")},
+        "progresses": progresses,
+        "prog": {p["word_id"]: p for p in progresses if p.get("word_id")},
+        "saved": await repo.get_saved_words_sorted(uid),
+        "articles": articles,
+        "article_ids": {a["id"] for a in articles if a.get("id")},
+        "scenarios": await _published_scenarios(),
+        "read_ids": await _event_ids(uid, "article_completed", "article_id"),
+        "scenarios_done": await _event_ids(uid, "scenario_completed", "scenario_id"),
+        "sentence_ids": await _event_ids(uid, "sentence_written", "word_id", where=lambda p: p.get("uses_word")),
+    }
+
+
+def _path_view(row: dict, ctx: dict, daily_minutes: int = 10) -> dict:
+    import knowledge_graph as kg
+    import learning_paths as lp
+    ev = lp.evaluate(row, ctx["published_ids"], ctx["prog"], ctx["read_ids"], ctx["scenarios_done"],
+                     ctx["sentence_ids"], ctx["article_ids"], {s["id"] for s in ctx["scenarios"]})
+    now = now_utc()
+    saved = set(ctx["saved"])
+    words = {}
+    for st in ev["stages"]:
+        for wid in st.get("word_ids") or []:
+            w = ctx["by_id"].get(wid)
+            if w and wid not in words:
+                state = kg.learner_state(ctx["prog"].get(wid), wid in saved, False, now)
+                words[wid] = {"id": wid, "headword": w.get("headword"), "cefr": w.get("cefr"),
+                              "simple_definition": w.get("simple_definition"), "state": state,
+                              "state_label": kg.STATE_LABELS[state]}
+    left = [s for s in ev["stages"] if s["state"] in ("current", "todo")]
+    minutes = lp.estimate_minutes(left)
+    review_due = sum(1 for wid in words if smart_review.is_due(ctx["prog"].get(wid) or {}, now))
+    return {
+        "id": row.get("id"), "goal": row.get("goal"), "goal_name": lp.GOALS.get(row.get("goal"), {}).get("name"),
+        "title": row.get("title"), "description": row.get("description"), "level": row.get("level"),
+        "status": row.get("status"), "generator": row.get("generator"),
+        "personalization": row.get("personalization") or [],
+        "created_at": row.get("created_at"), "updated_at": row.get("updated_at"),
+        "completed_at": row.get("completed_at"), "revision": row.get("revision"),
+        **ev, "words": list(words.values()), "review_due": review_due,
+        "estimated_minutes_left": minutes,
+        "estimated_days_left": max(1, -(-minutes // max(5, daily_minutes))) if minutes else 0,
+    }
+
+
+async def _finish_if_complete(uid: str, row: dict, view: dict) -> dict:
+    """A path whose every available stage is done becomes 'completed' (server decision, once)."""
+    if view["complete"] and row.get("status") in ("active", "paused"):
+        r = await repo.set_learning_path_status(uid, row["id"], "completed", row.get("status"))
+        if r.get("status") == "changed":
+            await repo.log_event(uid, "learning_path_completed", {"path_id": row["id"], "goal": row.get("goal")})
+            view["status"] = "completed"
+    return view
+
+
+@api.get("/paths")
+async def list_paths(user: dict = Depends(get_current_user)):
+    """The learner's paths (newest first), the active one and the goals a path can be built for."""
+    import learning_paths as lp
+    goals = [{"goal": g, "name": v["name"]} for g, v in lp.GOALS.items()]
+    if not getattr(repo, "LEARNING_PATHS_SQL", False):
+        return {"available": False, "paths": [], "active_id": None, "goals": goals}
+    uid = user["user_id"]
+    rows = await repo.list_learning_paths(uid)
+    ctx = await _path_context(uid) if rows else None
+    prof = await get_or_create_profile(uid)
+    out = []
+    for row in rows:
+        v = await _finish_if_complete(uid, row, _path_view(row, ctx, prof.get("daily_minutes") or 10))
+        out.append({k: v[k] for k in ("id", "goal", "goal_name", "title", "level", "status", "progress",
+                                      "stages_done", "stages_total", "next_activity", "estimated_minutes_left",
+                                      "updated_at")})
+    active = next((p["id"] for p in out if p["status"] == "active"), None)
+    prefs = (prof.get("preferences") or {}).get("learning_goals") or []
+    return {"available": True, "paths": out, "active_id": active, "goals": goals, "your_goals": prefs}
+
+
+class PathCreateBody(BaseModel):
+    goal: str = Field(min_length=2, max_length=40)
+    request_id: str = Field(min_length=8, max_length=64)
+    use_ai: bool = True
+
+
+@api.post("/paths")
+async def create_path(body: PathCreateBody, user: dict = Depends(get_current_user)):
+    """Build a path for one goal from published content and the learner's progress, then
+    store it as their active path. Retrying with the same request_id returns the same path."""
+    import learning_paths as lp
+    _paths_on()
+    uid = user["user_id"]
+    if body.goal not in lp.GOALS:
+        raise HTTPException(status_code=422, detail="Unknown learning goal")
+    if not PATH_REQUEST_ID.fullmatch(body.request_id):
+        raise HTTPException(status_code=422, detail="Invalid request id")
+    rows = await repo.list_learning_paths(uid)
+    same = next((r for r in rows if r.get("request_id") == body.request_id), None)
+    prof = await get_or_create_profile(uid)
+    if same:
+        return {"path": _path_view(same, await _path_context(uid), prof.get("daily_minutes") or 10), "created": False}
+    recent = [r for r in rows if (ensure_aware(r.get("created_at")) or now_utc()) > now_utc() - timedelta(days=1)]
+    if len(recent) >= PATHS_PER_DAY:
+        raise HTTPException(status_code=429, detail="You have created many paths today. Try again tomorrow.")
+    ctx = await _path_context(uid)
+    try:
+        doc = lp.build_path(body.goal, prof, ctx["published"], ctx["progresses"], ctx["saved"], ctx["articles"],
+                            ctx["scenarios"], ctx["read_ids"], ctx["scenarios_done"])
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=f"We can't build this path yet: {e}.")
+    if body.use_ai:
+        doc = await _path_ai_copy(uid, doc, ctx)
+    r = await repo.create_learning_path(uid, "lp_" + secrets.token_hex(8), body.request_id, doc)
+    if r.get("status") not in ("created", "existing") or not isinstance(r.get("path"), dict):
+        raise HTTPException(status_code=503, detail="The path could not be saved. Please try again.")
+    if r["status"] == "created":
+        await repo.log_event(uid, "learning_path_created", {"path_id": r["path"]["id"], "goal": body.goal,
+                                                            "generator": doc["generator"]})
+    return {"path": _path_view(r["path"], ctx, prof.get("daily_minutes") or 10), "created": r["status"] == "created"}
+
+
+async def _path_ai_copy(uid: str, doc: dict, ctx: dict) -> dict:
+    """Optional AI-written title, description and stage explanations (AI Gateway, AI_COACH
+    route). Validated; words and stages never change; any failure keeps the rule-based copy."""
+    import learning_paths as lp
+    try:
+        from ai.gateway import gateway as ai_gateway
+        from ai.schemas import Task as AITask
+        headwords = {wid: (ctx["by_id"].get(wid) or {}).get("headword") or "" for s in doc["stages"]
+                     for wid in s.get("word_ids") or []}
+        res = await ai_gateway.run_json(AITask.AI_COACH, lp.ai_prompt(doc["goal"], doc.get("level"), doc["stages"],
+                                                                      headwords), max_tokens=500, user_id=uid)
+        ai = lp.validate_ai_texts(res.data, [s["key"] for s in doc["stages"]])
+        return lp.apply_ai_texts(doc, ai) if ai else doc
+    except Exception as e:
+        logging.getLogger("vocabist").info("path copy: rule-based (%s)", type(e).__name__)
+        return doc
+
+
+async def _owned_path(uid: str, path_id: str) -> dict:
+    if not re.fullmatch(r"lp_[a-z0-9]{8,40}", path_id or ""):
+        raise HTTPException(status_code=404, detail="Path not found")
+    row = await repo.get_learning_path(uid, path_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Path not found")
+    return row
+
+
+@api.get("/paths/{path_id}")
+async def get_path(path_id: str, user: dict = Depends(get_current_user)):
+    _paths_on()
+    uid = user["user_id"]
+    row = await _owned_path(uid, path_id)
+    prof = await get_or_create_profile(uid)
+    view = _path_view(row, await _path_context(uid), prof.get("daily_minutes") or 10)
+    return {"path": await _finish_if_complete(uid, row, view)}
+
+
+class PathStatusBody(BaseModel):
+    status: Literal["active", "paused", "abandoned"]
+
+
+@api.post("/paths/{path_id}/status")
+async def set_path_status(path_id: str, body: PathStatusBody, user: dict = Depends(get_current_user)):
+    """Pause, resume (makes it the active path) or abandon. Word progress is never touched."""
+    _paths_on()
+    uid = user["user_id"]
+    row = await _owned_path(uid, path_id)
+    r = await repo.set_learning_path_status(uid, path_id, body.status)
+    st = r.get("status")
+    if st == "not_found":
+        raise HTTPException(status_code=404, detail="Path not found")
+    if st == "conflict":
+        raise HTTPException(status_code=409, detail=f"This path is {r.get('current')} and cannot change.")
+    if st not in ("changed", "unchanged"):
+        raise HTTPException(status_code=503, detail="The path could not be updated. Please try again.")
+    if st == "changed":
+        event = {"active": "learning_path_resumed", "paused": "learning_path_paused",
+                 "abandoned": "learning_path_abandoned"}[body.status]
+        await repo.log_event(uid, event, {"path_id": path_id, "goal": row.get("goal")})
+    row = await repo.get_learning_path(uid, path_id) or row
+    prof = await get_or_create_profile(uid)
+    return {"path": _path_view(row, await _path_context(uid), prof.get("daily_minutes") or 10)}
+
+
+class PathWordBody(BaseModel):
+    word_id: str = Field(min_length=1, max_length=200)
+
+
+@api.post("/paths/{path_id}/words")
+async def add_path_word(path_id: str, body: PathWordBody, user: dict = Depends(get_current_user)):
+    """Add a published word (e.g. from connected words) to the path's 'Words you added' stage."""
+    import learning_paths as lp
+    _paths_on()
+    uid = user["user_id"]
+    row = await _owned_path(uid, path_id)
+    if row.get("status") in lp.FINAL_STATUSES:
+        raise HTTPException(status_code=409, detail="This path is finished.")
+    w = await repo.get_word(body.word_id)
+    if not w or (w.get("status") or "PUBLISHED") != "PUBLISHED":
+        raise HTTPException(status_code=404, detail="Word not found")
+    try:
+        stages = lp.add_custom_word(row.get("stages") or [], body.word_id)
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    if not await repo.update_learning_path_stages(uid, path_id, stages, int(row.get("revision") or 1)):
+        raise HTTPException(status_code=409, detail="The path changed on another device. Reload and try again.")
+    await repo.log_event(uid, "learning_path_word_added", {"path_id": path_id, "word_id": body.word_id})
+    row = await repo.get_learning_path(uid, path_id) or row
+    prof = await get_or_create_profile(uid)
+    return {"path": _path_view(row, await _path_context(uid), prof.get("daily_minutes") or 10)}
+
+
+# ---------------------------------------------------------------------------
+# Contextual English scenarios (migration 022; scenarios.py). Published only.
+# ---------------------------------------------------------------------------
+
+@api.get("/scenarios")
+async def list_scenarios(category: Optional[str] = None, user: dict = Depends(get_current_user)):
+    import learning_paths as lp
+    import scenarios as sc
+    uid = user["user_id"]
+    pub = await _published_scenarios()
+    if category:
+        pub = [s for s in pub if s.get("category") == category]
+    done = await _event_ids(uid, "scenario_completed", "scenario_id")
+    prof = await get_or_create_profile(uid)
+    goals = (prof.get("preferences") or {}).get("learning_goals") or []
+    cats = [c for g in goals for c in lp.GOALS.get(g, {}).get("scenarios", [])]
+    ordered = sc.recommend(pub, (prof.get("level") or "").upper() or None, cats, done)
+    return {"available": getattr(repo, "SCENARIOS_SQL", False),
+            "scenarios": [{**sc.summary(s), "done": s["id"] in done,
+                           "for_your_goals": s.get("category") in cats} for s in ordered],
+            "categories": [{"slug": k, "name": v} for k, v in sc.CATEGORIES.items()
+                           if any(s.get("category") == k for s in pub)]}
+
+
+@api.get("/scenarios/{scenario_id}")
+async def get_scenario(scenario_id: str, user: dict = Depends(get_current_user)):
+    import scenarios as sc
+    s = await repo.get_scenario(scenario_id) if getattr(repo, "SCENARIOS_SQL", False) else None
+    if not s or s.get("status") != "PUBLISHED":
+        raise HTTPException(status_code=404, detail="Scenario not found")
+    by_key = {normalize_headword(w["headword"]): w["id"] for w in await all_words_cache()}
+    view = sc.public_view(s, by_key)
+    done = await _event_ids(user["user_id"], "scenario_completed", "scenario_id")
+    return {"scenario": {**view, "done": scenario_id in done}}
+
+
+@api.post("/scenarios/{scenario_id}/check")
+async def check_scenario(scenario_id: str, body: ArticleCheckBody, user: dict = Depends(get_current_user)):
+    """Score on the server; recorded as scenario_completed. No XP, no word progress."""
+    import scenarios as sc
+    s = await repo.get_scenario(scenario_id) if getattr(repo, "SCENARIOS_SQL", False) else None
+    if not s or s.get("status") != "PUBLISHED":
+        raise HTTPException(status_code=404, detail="Scenario not found")
+    try:
+        out = sc.score(s, body.answers)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    await repo.log_event(user["user_id"], "scenario_completed", {
+        "scenario_id": scenario_id, "level": s.get("level"), "category": s.get("category"),
+        "correct": out["correct"], "total": out["total"]})
+    return out
 
 
 async def ai_define(word: str) -> Optional[dict]:

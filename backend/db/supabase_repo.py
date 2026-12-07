@@ -722,6 +722,85 @@ class SupabaseRepository(DatabaseRepository):
             "created_at", desc=True).limit(max(1, min(int(limit), 200))).execute()
         return _normalize_docs(r.data or [])
 
+    # Learning paths (migration 022) ------------------------------------------
+    LEARNING_PATHS_SQL = True
+
+    async def create_learning_path(self, user_id: str, path_id: str, request_id: Optional[str],
+                                   doc: Dict[str, Any]) -> Dict[str, Any]:
+        sb = await self._client()
+        r = await sb.rpc("create_learning_path", {
+            "p_user_id": user_id, "p_path_id": path_id, "p_request_id": request_id or None,
+            "p_goal": doc["goal"], "p_title": doc["title"], "p_description": doc.get("description") or "",
+            "p_level": doc.get("level"), "p_stages": json.loads(json.dumps(doc["stages"], default=str)),
+            "p_generator": doc.get("generator") or "rules",
+            "p_personalization": [str(x)[:300] for x in (doc.get("personalization") or [])][:8]}).execute()
+        return _rpc_object(r, "create_learning_path")
+
+    async def list_learning_paths(self, user_id: str) -> List[Dict[str, Any]]:
+        sb = await self._client()
+        r = await sb.table("learning_paths").select("*").eq("user_id", user_id).order(
+            "updated_at", desc=True).limit(50).execute()
+        return _normalize_docs(r.data or [])
+
+    async def get_learning_path(self, user_id: str, path_id: str) -> Optional[Dict[str, Any]]:
+        sb = await self._client()
+        r = await sb.table("learning_paths").select("*").eq("user_id", user_id).eq("id", path_id).limit(1).execute()
+        rows = _normalize_docs(r.data or [])
+        return rows[0] if rows else None
+
+    async def set_learning_path_status(self, user_id: str, path_id: str, to_status: str,
+                                       expected_status: Optional[str] = None) -> Dict[str, Any]:
+        sb = await self._client()
+        r = await sb.rpc("set_learning_path_status", {
+            "p_user_id": user_id, "p_path_id": path_id, "p_to_status": to_status,
+            "p_expected_status": expected_status}).execute()
+        return _rpc_object(r, "set_learning_path_status")
+
+    async def update_learning_path_stages(self, user_id: str, path_id: str, stages: List[Dict[str, Any]],
+                                          expected_revision: int) -> bool:
+        sb = await self._client()
+        r = await sb.table("learning_paths").update({
+            "stages": json.loads(json.dumps(stages, default=str)), "revision": int(expected_revision) + 1,
+            "updated_at": datetime.now(timezone.utc).isoformat()}).eq("user_id", user_id).eq(
+            "id", path_id).eq("revision", int(expected_revision)).execute()
+        return bool(r.data)
+
+    # Scenarios (migration 022) ------------------------------------------------
+    SCENARIOS_SQL = True
+
+    async def list_scenarios(self, status: Optional[str] = None) -> List[Dict[str, Any]]:
+        sb = await self._client()
+        q = sb.table("scenarios").select("*")
+        if status:
+            q = q.eq("status", status)
+        r = await q.order("level").limit(500).execute()
+        return _normalize_docs(r.data or [])
+
+    async def get_scenario(self, scenario_id: str) -> Optional[Dict[str, Any]]:
+        sb = await self._client()
+        r = await sb.table("scenarios").select("*").eq("id", scenario_id).limit(1).execute()
+        rows = _normalize_docs(r.data or [])
+        return rows[0] if rows else None
+
+    async def insert_scenario(self, doc: Dict[str, Any]) -> bool:
+        sb = await self._client()
+        r = await sb.table("scenarios").upsert(_serialize_doc(doc), on_conflict="id",
+                                               ignore_duplicates=True).execute()
+        return bool(r.data)
+
+    async def update_scenario(self, scenario_id: str, updates: Dict[str, Any]) -> None:
+        sb = await self._client()
+        await sb.table("scenarios").update(_serialize_doc(updates)).eq("id", scenario_id).execute()
+
+    async def set_scenario_status(self, scenario_id: str, to_status: str, actor: str, reason: Optional[str],
+                                  details: Dict[str, Any], expected_status: Optional[str] = None) -> Dict[str, Any]:
+        sb = await self._client()
+        r = await sb.rpc("set_scenario_status", {
+            "p_scenario_id": scenario_id, "p_to_status": to_status, "p_actor": actor, "p_reason": reason,
+            "p_details": json.loads(json.dumps(details or {}, default=str)),
+            "p_expected_status": expected_status}).execute()
+        return _rpc_object(r, "set_scenario_status")
+
     # Smart Review queue in SQL (migration 017): bounded, ordered by FSRS retrievability.
     REVIEW_QUEUE_SQL = True
 

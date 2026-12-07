@@ -142,6 +142,8 @@ def test_family_and_relation_rules():
     assert "FAMILY_INFLECTION" in codes(noun, "warnings")
     assert "NON_ENGLISH_TEXT" in codes(publish_readiness({**GOOD, "synonyms": ["lessen", "幅"]}), "blocking")
     assert "SELF_SYNONYM" in codes(publish_readiness({**GOOD, "synonyms": ["abate"]}), "blocking")
+    for fld in ("antonyms", "related", "confusing_words"):
+        assert "SELF_RELATION" in codes(publish_readiness({**GOOD, fld: ["Abate"]}), "blocking"), fld
     approx = {**GOOD, "relations": {"synonyms": [{"headword": "lessen", "approximate": True}]}}
     assert publish_readiness(approx)["ready"]                                        # near-synonyms may be labelled
 
@@ -149,7 +151,7 @@ def test_family_and_relation_rules():
 def test_word_bank_has_no_family_self_references_or_forced_noun_antonyms():
     for w in BANK:
         r = publish_readiness(w)
-        assert not {"FAMILY_INCLUDES_WORD", "NON_ENGLISH_TEXT", "SELF_SYNONYM"} & codes(r, "blocking"), w["headword"]
+        assert not {"FAMILY_INCLUDES_WORD", "NON_ENGLISH_TEXT", "SELF_SYNONYM", "SELF_RELATION"} & codes(r, "blocking"), w["headword"]
         assert "FAMILY_INFLECTION" not in codes(r, "warnings"), w["headword"]
     nouns_with_antonyms = [w["headword"] for w in BANK if w["part_of_speech"] == "noun" and w.get("antonyms")]
     assert len(nouns_with_antonyms) == 22                                            # reviewed true opposites only

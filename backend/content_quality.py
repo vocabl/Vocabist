@@ -24,7 +24,8 @@ adds the teaching-quality rules a word must pass before learners see it:
     CHECK_NOUN_ANTONYMS (a noun with antonyms: often a contrast, not an opposite, in
     generated content), FAMILY_INFLECTION (a plural or -ed/-ing form listed as family)
 
-  also blocking: FAMILY_INCLUDES_WORD, SELF_SYNONYM, NON_ENGLISH_TEXT (relations or
+  also blocking: FAMILY_INCLUDES_WORD, SELF_SYNONYM, SELF_RELATION (the word in its own
+    antonyms, related or confused words), NON_ENGLISH_TEXT (relations or
     collocations containing non-English characters, e.g. a stray CJK character)
 """
 from __future__ import annotations
@@ -244,6 +245,9 @@ def publish_readiness(word: Dict[str, Any], *, known_headwords: Optional[Set[str
             block("NON_ENGLISH_TEXT", fld, f"{fld} contains text that is not English words: {', '.join(bad)}")
     for k in sorted(syn & {hw_key}):
         block("SELF_SYNONYM", "synonyms", f"'{hw}' is listed as its own synonym")
+    for fld in ("antonyms", "related", "confusing_words"):
+        if hw_key and hw_key in {normalize_headword(t) for t in _raw_texts(word, fld)}:
+            block("SELF_RELATION", fld, f"'{hw}' is listed in its own {fld.replace('_', ' ')}")
     if ant and str(word.get("part_of_speech") or "").lower() == "noun":
         warn("CHECK_NOUN_ANTONYMS", "antonyms",
              "most nouns have no true antonym; check that these are opposites, not just contrasts")

@@ -80,3 +80,26 @@ def test_published_word_detail_still_works(client):
     c, _ = client
     r = c.get("/api/words/abate")
     assert r.status_code == 200 and r.json()["word"]["headword"] == "abate"
+
+
+def test_connections_are_personal_published_only_and_user_scoped(client, monkeypatch):
+    c, repo = client
+    repo.words["abate"]["relations"]["antonyms"] = [{"ref": None, "headword": "increase"},
+                                                    {"ref": None, "headword": "draft"}]
+    repo.progress["increase"] = {"word_id": "increase", "status": "LEARNING", "times_seen": 2,
+                                 "recent_results": [0, 0]}
+    seen_uids = []
+    orig = repo.get_all_progress
+
+    async def spy(uid):
+        seen_uids.append(uid)
+        return await orig(uid)
+    monkeypatch.setattr(repo, "get_all_progress", spy)
+    out = c.get("/api/words/abate/connections").json()
+    ant = next(g for g in out["groups"] if g["type"] == "antonyms")
+    assert [i["id"] for i in ant["items"]] == ["increase"]                 # the unpublished "draft" is dropped
+    assert ant["items"][0]["state"] == "struggling" and ant["items"][0]["reason"]
+    assert out["unresolved"] >= 1 and seen_uids == ["u1"]                  # only the signed-in learner
+    assert all("reviewed_by" not in i for g in out["groups"] for i in g["items"])
+    assert c.get("/api/words/draft/connections").status_code == 404        # unpublished, never practised
+    assert c.get("/api/words/nope/connections").status_code == 404
