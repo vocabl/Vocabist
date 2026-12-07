@@ -143,11 +143,11 @@ def phase_base():
     again = lc.post(f"/practice/start?source=new&request_id={rid}&include_answers=true").json()
     check("start is idempotent (same request id, same session)", again.get("session_id") == sid)
     answered = correct = 0
-    for q in sess["questions"]:
+    for i, q in enumerate(sess["questions"]):
         if q.get("mode") == "sentence_usage":
             continue
         a = lc.post("/practice/answer", {"word_id": q["word_id"], "mode": q["mode"], "answer": str(q.get("answer")),
-                                         "session_id": sid, "attempt_id": uuid.uuid4().hex, "response_time_ms": 1500,
+                                         "session_id": sid, "attempt_id": f"{sid}:{i}", "response_time_ms": 1500,
                                          "tz": "UTC", "tz_offset": 0})
         if a.status_code != 200:
             check("answer accepted", False, a.text[:200])
@@ -155,8 +155,8 @@ def phase_base():
         answered += 1
         correct += 1 if a.json().get("correct") else 0
     check("answers scored by the server", answered > 0 and correct == answered, f"{correct}/{answered}")
-    aid = uuid.uuid4().hex
-    q0 = next(q for q in sess["questions"] if q.get("mode") != "sentence_usage")
+    i0, q0 = next((i, q) for i, q in enumerate(sess["questions"]) if q.get("mode") != "sentence_usage")
+    aid = f"{sid}:{i0}"
     dup1 = lc.post("/practice/answer", {"word_id": q0["word_id"], "mode": q0["mode"], "answer": str(q0.get("answer")),
                                         "session_id": sid, "attempt_id": aid, "tz": "UTC", "tz_offset": 0})
     xp_mid = lc.get("/profile").json()["profile"].get("xp", 0)
@@ -181,17 +181,21 @@ def phase_base():
     s2 = lc.post(f"/practice/start?source=weak&request_id={rid2}&include_answers=true").json()
     if not s2.get("count"):
         s2 = lc.post(f"/practice/start?source=level&ref=B2&request_id={rid2}x&include_answers=true").json()
-    q = next((q for q in s2.get("questions", []) if q.get("mode") != "sentence_usage"), None)
+    i2, q = next(((i, q) for i, q in enumerate(s2.get("questions", [])) if q.get("mode") != "sentence_usage"), (0, None))
+    check("second session started for the resume test", bool(q and s2.get("session_id")), {k: s2.get(k) for k in ("count", "session_id")})
     if q:
-        lc.post("/practice/answer", {"word_id": q["word_id"], "mode": q["mode"], "answer": str(q.get("answer")),
-                                     "session_id": s2["session_id"], "attempt_id": uuid.uuid4().hex, "tz": "UTC", "tz_offset": 0})
+        a2 = lc.post("/practice/answer", {"word_id": q["word_id"], "mode": q["mode"], "answer": str(q.get("answer")),
+                                          "session_id": s2["session_id"], "attempt_id": f"{s2['session_id']}:{i2}", "tz": "UTC", "tz_offset": 0})
+        check("one answer in the unfinished session", a2.status_code == 200, a2.text[:200])
     lc_other_device = C(login(LEARNER))
     act = lc_other_device.get("/practice/sessions/active").json()
     sess_row = act.get("session") or {}
     check("unfinished session visible from another sign-in (cross-device resume)",
           act.get("stored_sessions") is True and sess_row.get("session_id", sess_row.get("id")) == s2.get("session_id"), act)
     res = lc_other_device.post(f"/practice/sessions/{s2.get('session_id')}/resume")
-    check("session resumes", res.status_code == 200, res.text[:200])
+    body = res.json() if res.status_code == 200 else {}
+    check("session resumes with its answered item", res.status_code == 200 and (body.get("session") or {}).get("answered_count", 0) >= 1,
+          res.text[:300])
     lc_other_device.post(f"/practice/sessions/{s2.get('session_id')}/abandon")
 
     # --- learning paths, reading, scenarios, expressions ----------------------

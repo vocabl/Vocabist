@@ -589,13 +589,32 @@ class SupabaseRepository(DatabaseRepository):
     async def find_words_with_relation_headword(
         self, canonical_key: str
     ) -> List[Dict[str, Any]]:
-        """Use the find_words_with_relation_headword RPC for JSONB search."""
+        """Use the find_words_with_relation_headword RPC for JSONB search.
+
+        No migration in this repository defines that function (it may exist only on
+        databases where it was created by hand). Where it is missing (PostgREST PGRST202),
+        fall back to one JSONB containment query per relation field, so importing words
+        never fails on a database built from the migrations (found by the 7.1 e2e stack)."""
         sb = await self._client()
-        r = await sb.rpc(
-            "find_words_with_relation_headword",
-            {"p_headword": canonical_key},
-        ).execute()
-        return _normalize_docs(r.data or [])
+        if not getattr(self, "_no_relation_rpc", False):
+            try:
+                r = await sb.rpc(
+                    "find_words_with_relation_headword",
+                    {"p_headword": canonical_key},
+                ).execute()
+                return _normalize_docs(r.data or [])
+            except Exception as e:
+                if "PGRST202" not in str(e):
+                    raise
+                self._no_relation_rpc = True
+        from vocab_schema import WORD_RELATION_FIELDS
+        seen: Dict[str, Dict[str, Any]] = {}
+        for field in WORD_RELATION_FIELDS:
+            r = await sb.table("words").select("*").filter(
+                "relations", "cs", json.dumps({field: [{"headword": canonical_key}]})).execute()
+            for d in r.data or []:
+                seen.setdefault(d["id"], d)
+        return _normalize_docs(list(seen.values()))
 
     async def find_words_needing_lifecycle(self) -> List[Dict[str, Any]]:
         sb = await self._client()
