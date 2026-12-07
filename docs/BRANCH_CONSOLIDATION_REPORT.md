@@ -6,6 +6,10 @@ Date: 2026-12-07. Repository: `vocabl/Vocabist` (public). Goal: `main` as the on
 for reasons that need an owner decision, plus this report's own branch. **The repository does not have one branch yet**
 (remote inventory in section 6). `main` was not changed: it is still `b9d108c`.
 
+> **Update (same day):** the two legacy branches are now also preserved as annotated tags
+> (`archive/cloudflare-python-poc-2026-12`, `archive/legacy-emergent-2026-12`), still **not deleted**.
+> Protection instructions, the PR #3 merge plan and the Render analysis are in `docs/BRANCH_CONSOLIDATION_NEXT_STEPS.md`.
+
 ## 1. Inventory (before any action)
 
 Sources: `git branch -a -vv`, GitHub branches API, GitHub pull-requests API (state=all). No tags were found referencing branches.
