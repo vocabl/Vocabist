@@ -131,3 +131,31 @@ test('discover shows personal picks with reasons and does not repeat them', () =
   const screen = src('app/(tabs)/discover.tsx');
   assert.match(screen, /testID=\{`picked-reason-\$\{w\.id\}`\}/);
 });
+
+import {
+  blockingAfterReview, editChanges, gateCodes, parseList, qualityText, reviewQuery,
+} from '../src/utils/adminReview.ts';
+
+test('admin review: filters, codes and the reviewed tick', () => {
+  assert.equal(reviewQuery({ search: ' calm ', cefr: 'B1', part_of_speech: '' }), 'limit=50&search=calm&cefr=B1');
+  assert.equal(qualityText('AI_NOT_REVIEWED'), 'AI-written: a person must check it');
+  assert.equal(qualityText('SOMETHING_NEW'), 'something new');
+  // ticking "reviewed" clears only the AI flag, never another blocking check
+  assert.deepEqual(blockingAfterReview(['AI_NOT_REVIEWED', 'SELF_SYNONYM'], true), ['SELF_SYNONYM']);
+  assert.deepEqual(blockingAfterReview(['AI_NOT_REVIEWED'], false), ['AI_NOT_REVIEWED']);
+  assert.deepEqual(gateCodes({ readiness: { blocking: [{ code: 'SELF_SYNONYM' }] }, validation: { errors: [{ code: 'X' }] } }),
+    ['SELF_SYNONYM', 'X']);
+  assert.deepEqual(gateCodes('plain'), []);
+});
+
+test('admin edit sends only changed fields', () => {
+  const w = { simple_definition: 'calm', example: 'Stay calm.', collocations: ['stay calm'], grammar_patterns: [], register: null };
+  const same = { simple_definition: 'calm', example: 'Stay calm.', collocations: 'stay calm', grammar_patterns: '', register: '' };
+  assert.deepEqual(editChanges(w, same), {});
+  assert.deepEqual(editChanges(w, { ...same, collocations: 'stay calm\nkeep calm, keep calm', register: 'neutral' }),
+    { collocations: ['stay calm', 'keep calm'], register: 'neutral' });
+  assert.deepEqual(parseList(' a ,\n\nb,a'), ['a', 'b']);
+  const screen = src('app/admin/review.tsx');
+  assert.match(screen, /publishReviewed\(w\.id, isReviewed\)/);
+  assert.match(screen, /disabled=\{!!busy \|\| blocking\.length > 0/);
+});

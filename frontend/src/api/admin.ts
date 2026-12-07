@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/src/api/client';
+import { reviewQuery, type ReviewFilters } from '@/src/utils/adminReview';
 
 // ── Types ───────────────────────────────────────────────
 export type AdminMe = { is_admin: boolean; email: string };
@@ -59,6 +60,9 @@ export type ReviewWord = {
   simple_definition?: string; example?: string; synonyms?: string[]; antonyms?: string[];
   word_family?: string[]; mnemonic?: string; common_mistakes?: string;
   provenance?: string; status?: string;
+  collocations?: string[]; grammar_patterns?: string[]; register?: string | null; domains?: string[];
+  /** Automated quality summary from the review list (codes only). */
+  quality?: { blocking: string[]; warnings: string[] };
 };
 
 // ── API calls ───────────────────────────────────────────
@@ -77,8 +81,14 @@ export const adminApi = {
   job: (id: string) => api<Job>(`/admin/ai/jobs/${id}`),
   createJob: (body: any) => api<Job>('/admin/ai/jobs', { method: 'POST', body }),
   cancelJob: (id: string) => api<Job>(`/admin/ai/jobs/${id}/cancel`, { method: 'POST' }),
-  reviewQueue: (search = '') =>
-    api<{ total: number; words: ReviewWord[] }>(`/admin/vocabulary/review?limit=50${search ? `&search=${encodeURIComponent(search)}` : ''}`),
+  reviewQueue: (f: string | ReviewFilters = '') =>
+    api<{ total: number; words: ReviewWord[] }>(`/admin/vocabulary/review?${reviewQuery(typeof f === 'string' ? { search: f } : f)}`),
+  /** Edit content fields (server allows only EDITABLE_WORD_FIELDS); audited. */
+  editWord: (id: string, changes: Partial<ReviewWord>) =>
+    api<{ word: ReviewWord; changed: string[] }>(`/admin/vocabulary/${id}`, { method: 'PATCH', body: changes }),
+  /** `reviewed: true` records that a person checked AI-generated content; the gate still applies. */
+  publishReviewed: (id: string, reviewed: boolean) =>
+    api(`/admin/vocabulary/${id}/publish`, { method: 'POST', body: { reviewed } }),
   getWord: (id: string) => api<{ word: ReviewWord; validation: any }>(`/admin/vocabulary/${id}`),
   regenerate: (id: string, field: string, model?: string) =>
     api<{ field: string; value: any; model: string; word: ReviewWord }>(`/admin/vocabulary/${id}/regenerate`, { method: 'POST', body: { field, model } }),

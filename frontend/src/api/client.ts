@@ -154,12 +154,15 @@ export class ApiError extends Error {
   network: boolean;
   /** 'timeout' when the request exceeded its time limit. */
   code?: 'timeout';
-  constructor(status: number, message: string, network = false, code?: 'timeout') {
+  /** The server's structured `detail` when it is an object (e.g. publish-gate results). */
+  detail?: unknown;
+  constructor(status: number, message: string, network = false, code?: 'timeout', detail?: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.network = network;
     this.code = code;
+    this.detail = detail;
   }
 }
 
@@ -195,8 +198,12 @@ export async function api<T = any>(path: string, opts: Options = {}): Promise<T>
   }
   const data = res.data;
   if (!res.ok) {
-    const msg = (data && (data.detail || data.message)) || `Request failed (${res.status})`;
-    throw new ApiError(res.status, typeof msg === 'string' ? msg : 'Request failed');
+    const detail = data && data.detail;
+    const msg = (typeof detail === 'string' && detail)
+      || (detail && typeof detail === 'object' && typeof detail.message === 'string' && detail.message)
+      || (data && typeof data.message === 'string' && data.message)
+      || `Request failed (${res.status})`;
+    throw new ApiError(res.status, msg, false, undefined, detail && typeof detail === 'object' ? detail : undefined);
   }
   return data as T;
 }

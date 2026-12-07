@@ -1,0 +1,81 @@
+// Pure helpers for the admin review screen. No React or network imports (tested with node --test).
+
+export type ReviewFilters = { search?: string; cefr?: string; part_of_speech?: string; provenance?: string };
+
+export function reviewQuery(f: ReviewFilters, limit = 50): string {
+  const p = [`limit=${limit}`];
+  for (const k of ['search', 'cefr', 'part_of_speech', 'provenance'] as const) {
+    const v = f[k]?.trim();
+    if (v) p.push(`${k}=${encodeURIComponent(v)}`);
+  }
+  return p.join('&');
+}
+
+/** Plain-language names for quality codes (backend content_quality.py). Unknown codes are shown as-is. */
+export const QUALITY_TEXT: Record<string, string> = {
+  AI_NOT_REVIEWED: 'AI-written: a person must check it',
+  FAMILY_INCLUDES_WORD: 'Word family contains the word itself',
+  SELF_SYNONYM: 'Lists itself as a synonym',
+  NON_ENGLISH_TEXT: 'Contains non-English text',
+  FAMILY_INFLECTION: 'Word family lists a plural or verb form',
+  CHECK_NOUN_ANTONYMS: 'Check that noun opposites are real opposites',
+  RELATION_UNRESOLVED: 'A related word is not in the library',
+  RELATION_CONFLICT: 'A word is listed as both similar and opposite',
+  RELATION_OVERLAP: 'The same word appears in two relation lists',
+  CIRCULAR_DEFINITION: 'The definition uses the word itself',
+  EXAMPLE_LACKS_WORD: 'The example does not contain the word',
+  MISSING_EXAMPLE: 'No example sentence',
+  FEW_EXAMPLES: 'Few example sentences',
+  MISSING_COLLOCATIONS: 'No word partners (collocations)',
+  MALFORMED_COLLOCATIONS: 'Word partners are not short phrases with the word',
+  MALFORMED_GRAMMAR_PATTERNS: 'Grammar patterns are not short phrases with the word',
+  INVALID_REGISTER: 'Unknown style (register)',
+  INVALID_DOMAIN: 'Unknown subject area',
+  INVALID_IPA: 'Pronunciation (IPA) looks wrong',
+  PRONUNCIATION_ACCENT_UNVERIFIED: 'Accent of the recording is not verified',
+};
+
+export function qualityText(code: string): string {
+  return QUALITY_TEXT[code] ?? code.replace(/_/g, ' ').toLowerCase();
+}
+
+/** The only blocking code a reviewer clears by ticking "I reviewed this". */
+export function blockingAfterReview(blocking: string[] | undefined, reviewed: boolean): string[] {
+  return (blocking ?? []).filter((c) => !(reviewed && c === 'AI_NOT_REVIEWED'));
+}
+
+/** One item per line (or comma), trimmed, no duplicates. */
+export function parseList(text: string): string[] {
+  return [...new Set(text.split(/[\n,]/).map((x) => x.trim()).filter(Boolean))];
+}
+
+export function formatList(items: string[] | null | undefined): string {
+  return (items ?? []).join('\n');
+}
+
+/** Codes from a publish-gate error (detail.readiness.blocking / validation.errors). */
+export function gateCodes(detail: unknown): string[] {
+  if (!detail || typeof detail !== 'object') return [];
+  const d = detail as { readiness?: { blocking?: { code?: string }[] }; validation?: { errors?: { code?: string }[] } };
+  const codes = [...(d.readiness?.blocking ?? []), ...(d.validation?.errors ?? [])].map((x) => x?.code).filter(Boolean);
+  return [...new Set(codes as string[])];
+}
+
+export type EditDraft = { simple_definition: string; example: string; collocations: string; grammar_patterns: string; register: string };
+
+/** Only fields that actually changed are sent (the server audits field names). */
+export function editChanges(
+  w: { simple_definition?: string; example?: string; collocations?: string[]; grammar_patterns?: string[]; register?: string | null },
+  d: EditDraft,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (d.simple_definition.trim() !== (w.simple_definition ?? '')) out.simple_definition = d.simple_definition.trim();
+  if (d.example.trim() !== (w.example ?? '')) out.example = d.example.trim();
+  const col = parseList(d.collocations);
+  if (JSON.stringify(col) !== JSON.stringify(w.collocations ?? [])) out.collocations = col;
+  const pats = parseList(d.grammar_patterns);
+  if (JSON.stringify(pats) !== JSON.stringify(w.grammar_patterns ?? [])) out.grammar_patterns = pats;
+  const reg = d.register || null;
+  if (reg !== (w.register ?? null)) out.register = reg;
+  return out;
+}
