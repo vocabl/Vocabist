@@ -110,9 +110,12 @@ NGINX
     stop_api
     start_api "${2:-}"
     ;;
+  stop)
+    stop_api || true
+    ;;
   logs)
     tail -200 "$WORK/api.log" || true
     docker logs e2e-postgrest 2>&1 | tail -40 || true
     ;;
-  *) echo "usage: $0 up|restart-api [stub]|logs"; exit 2 ;;
+  *) echo "usage: $0 up|restart-api [stub]|stop|logs"; exit 2 ;;
 esac

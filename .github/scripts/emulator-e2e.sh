@@ -37,6 +37,9 @@ if grep -E "FATAL EXCEPTION|ANR in $PKG" smoke/logcat-e2e-full.txt; then echo "[
 grep -E "$PKG|ReactNativeJS|AndroidRuntime" smoke/logcat-e2e-full.txt > smoke/logcat-e2e-app.txt || true
 rm -f smoke/logcat-e2e-full.txt
 cp "$ROOT/e2e-work/api-results.json" smoke/ 2>/dev/null || true
+# Leave no process behind: the emulator step waits for every child it started.
 kill "$STUB" 2>/dev/null || true
+bash "$ROOT/.github/scripts/e2e-stack.sh" stop >/dev/null 2>&1 || true
+pkill -f nvidia_stub.py 2>/dev/null || true
 echo "[e2e] finished with status $status"
 exit $status
