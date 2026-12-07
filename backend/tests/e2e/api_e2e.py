@@ -228,8 +228,14 @@ def phase_base():
     check("admin imports expressions as REVIEW", len(ex["created"]) >= 20 and not ex["rejected"], ex)
     pub = ac.post("/admin/vocabulary/put-off/publish", {"reviewed": True})
     check("phrasal verb publishes after review", pub.status_code == 200, pub.text[:300])
-    exl = lc.get("/expressions").json()["expressions"]
-    check("phrasal verbs and idioms list (published only)", [e["headword"] for e in exl] == ["put off"], exl)
+    exl = []
+    for _ in range(25):                        # published words are cached for up to 60 s
+        exl = lc.get("/expressions").json()["expressions"]
+        if exl:
+            break
+        time.sleep(3)
+    check("phrasal verbs and idioms list (published only, within the 60 s cache)", [e["headword"] for e in exl] == ["put off"],
+          [e["headword"] for e in exl] or "empty")
 
     # --- speaking, import, photo, AI coach without providers -----------------
     sp = lc.get("/speaking/status").json()
@@ -242,7 +248,8 @@ def phase_base():
     check("Learn From Anything: PDF import", pdf.status_code == 200, pdf.text[:200])
     img = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 64).decode()
     vc = lc.post("/visual-capture/extract", {"image": img, "max_words": 5})
-    check("photo capture without NVIDIA: honest error, no crash", vc.status_code in (400, 422, 503), f"{vc.status_code} {vc.text[:200]}")
+    check("photo capture without NVIDIA: honest 503 'not configured', no provider call",
+          vc.status_code == 503 and "not configured" in vc.text, f"{vc.status_code} {vc.text[:200]}")
     co = lc.post("/words/resilient/ai-coach")
     check("AI Coach without NVIDIA: 503 'not configured'", co.status_code == 503 and "not configured" in co.text, co.text)
     tr = lc.post("/translate", {"text": "hello", "target_language": "es"})

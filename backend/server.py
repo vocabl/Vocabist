@@ -3949,6 +3949,9 @@ async def visual_capture_extract(
 
     max_words = min(int(payload.get("max_words", 15)), 30)
     instruction = str(payload.get("instruction", ""))
+    if not os.environ.get("NVIDIA_API_KEY"):
+        # same honest state as /capabilities (visual_capture_ai: false); no provider call
+        raise HTTPException(status_code=503, detail="Reading words from photos is not available: AI is not configured")
 
     try:
         out = await extract_from_image(
