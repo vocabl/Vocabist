@@ -16,6 +16,7 @@ on:
       - frontend/**
       - .github/workflows/android-apk.yml
       - .github/scripts/verify-apk.sh
+      - .github/scripts/apk-install-check.sh
 
 permissions:
   contents: read
@@ -131,9 +132,10 @@ jobs:
           retention-days: 30
 
   install:
-    # Installs THIS artifact (arm64-v8a only) on an x86_64 API 34 emulator, whose system
-    # image translates ARM code, and runs the launch smoke test against the production API
-    # (welcome, onboarding, sign-in screen, relaunch, no crash; nothing is written).
+    # Installs THIS artifact (arm64-v8a only) on an x86_64 API 34 emulator whose image
+    # translates ARM code, checks it is registered as an arm64-v8a package, and attempts the
+    # launch smoke test (see .github/scripts/apk-install-check.sh for why an arm64-only React
+    # Native APK cannot start on an x86_64 image).
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -155,17 +157,14 @@ jobs:
       - name: Install and launch the arm64 APK on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          SMOKE_START_SECS: "300"     # ARM code is translated on this x86_64 image: slower start
+          SMOKE_START_SECS: "120"
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: |
-            adb shell getprop ro.product.cpu.abilist
-            bash .github/scripts/emulator-smoke.sh dist/vocabist-preview-arm64.apk
-            adb shell dumpsys package com.vocabist.app | grep -E "versionName|primaryCpuAbi" | tee smoke/installed-package.txt
+          script: bash .github/scripts/apk-install-check.sh dist/vocabist-preview-arm64.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
