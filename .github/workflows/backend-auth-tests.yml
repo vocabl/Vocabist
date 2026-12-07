@@ -259,7 +259,7 @@ jobs:
           P="postgresql://vocabist@127.0.0.1:5432/vocabist_e2e"
           # rows imported before 7.1 were CURATED: reproduce that, then correct them
           psql "$P" -q -c "UPDATE words SET provenance='CURATED' WHERE entry_type <> 'word' AND provenance='AI_GENERATED' AND id IN ('put-off','give-up','break-the-ice')"
-          psql "$P" -q -c "UPDATE scenarios SET provenance='CURATED' WHERE id IN (SELECT id FROM scenarios ORDER BY id LIMIT 3)"
+          psql "$P" -q -c "UPDATE scenarios SET provenance='CURATED' WHERE id IN ('returning-an-item','a-delayed-train','a-problem-with-a-delivery')"
           before=$(psql "$P" -tAc "SELECT string_agg(id||':'||status, ',' ORDER BY id) FROM words WHERE id IN ('put-off','give-up','break-the-ice')")
           python tools/correct_phase6_provenance.py | tee dry.txt
           grep -q "'would_change': 6" dry.txt
