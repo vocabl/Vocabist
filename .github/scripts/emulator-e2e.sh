@@ -23,7 +23,9 @@ adb shell pm revoke "$PKG" android.permission.RECORD_AUDIO >/dev/null 2>&1 || tr
 python3 "$ROOT/.github/scripts/ui_e2e.py" base || status=1
 
 echo "[e2e] restarting the API with the local NVIDIA stub"
-( python3 "$ROOT/.github/scripts/nvidia_stub.py" > "$ROOT/e2e-work/stub.log" 2>&1 & )
+# fully detached (no inherited stdout/stdin), or the emulator step waits for it forever
+nohup python3 "$ROOT/.github/scripts/nvidia_stub.py" > "$ROOT/e2e-work/stub.log" 2>&1 < /dev/null &
+STUB=$!
 sleep 2
 bash "$ROOT/.github/scripts/e2e-stack.sh" restart-api stub || status=1
 ( cd "$ROOT/backend" && E2E_WORK="$ROOT/e2e-work" python tests/e2e/api_e2e.py --phase nvidia ) || status=1
@@ -35,5 +37,6 @@ if grep -E "FATAL EXCEPTION|ANR in $PKG" smoke/logcat-e2e-full.txt; then echo "[
 grep -E "$PKG|ReactNativeJS|AndroidRuntime" smoke/logcat-e2e-full.txt > smoke/logcat-e2e-app.txt || true
 rm -f smoke/logcat-e2e-full.txt
 cp "$ROOT/e2e-work/api-results.json" smoke/ 2>/dev/null || true
+kill "$STUB" 2>/dev/null || true
 echo "[e2e] finished with status $status"
 exit $status

@@ -38,7 +38,7 @@ env:
 jobs:
   smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 75
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -137,7 +137,7 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash .github/scripts/emulator-e2e.sh dist/prod-x86_64.apk dist/e2e-x86_64.apk
+          script: timeout 1500 bash .github/scripts/emulator-e2e.sh dist/prod-x86_64.apk dist/e2e-x86_64.apk
 
       - name: Results
         if: always()

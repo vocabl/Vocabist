@@ -97,15 +97,17 @@ def wait_for(texts, secs=45, name="wait"):
 
 
 def scroll_to(text, tries=8, name="scroll"):
+    """Scroll until `text` is visible in the upper 70% of the screen (clear of sticky
+    bottom bars, so a tap lands on it)."""
     for _ in range(tries):
         root = snap(name)
         n = find(root, text)
-        if n is not None:
+        if n is not None and center(n)[1] < screen()[1] * 0.7:
             return n, root
         w, h = screen()
-        adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.75)), str(w // 2), str(int(h * 0.3)), "400")
+        adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.65)), str(w // 2), str(int(h * 0.35)), "400")
         time.sleep(1)
-    return None, root
+    return (n, root) if n is not None else (None, root)
 
 
 def open_link(path):
@@ -218,7 +220,7 @@ def base():
     if chip is not None:
         tap(chip)
         n, root = wait_for("no score is shown", 20, "speaking-word")
-        record("listen-and-repeat without Azure (nothing recorded, no score)", n is not None and find(root, "Record") is None
+        record("listen-and-repeat without Azure (nothing recorded, no score)", n is not None and find(root, "Record", exact=True) is None
                and not permission_dialog(root))
     else:
         record("listen-and-repeat without Azure (nothing recorded, no score)", False, "no word chip")

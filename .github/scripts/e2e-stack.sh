@@ -30,7 +30,7 @@ api_env() {
 start_api() {
   api_env "${1:-}"
   ( cd "$ROOT/backend" && nohup python -m uvicorn server:app --host 0.0.0.0 --port 8000 --no-access-log \
-      > "$WORK/api.log" 2>&1 & echo $! > "$WORK/api.pid" )
+      > "$WORK/api.log" 2>&1 < /dev/null & echo $! > "$WORK/api.pid" )
   for _ in $(seq 1 90); do
     if curl -sf http://127.0.0.1:8000/readyz >/dev/null; then
       kill -0 "$(cat "$WORK/api.pid")" 2>/dev/null || { tail -40 "$WORK/api.log"; log "the new API process is not running"; return 1; }
