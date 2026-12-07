@@ -89,7 +89,9 @@ ALTER TABLE public.learning_sessions ENABLE ROW LEVEL SECURITY;
 -- ------------------------------------------------------------
 -- The session as returned by the functions: everything except the question snapshot.
 CREATE OR REPLACE FUNCTION public.learning_session_state(s public.learning_sessions)
-RETURNS JSONB LANGUAGE sql IMMUTABLE AS $$
+RETURNS JSONB LANGUAGE sql IMMUTABLE
+SET search_path = public, pg_temp
+AS $$
     SELECT to_jsonb(s) - 'questions' - 'idempotency_key';
 $$;
 

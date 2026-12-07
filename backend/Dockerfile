@@ -9,8 +9,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-compile -r requirements.txt
+COPY requirements.txt constraints.txt ./
+# constraints.txt pins every transitive package to the versions CI tested.
+RUN pip install --no-compile -r requirements.txt -c constraints.txt
 
 COPY . .
 

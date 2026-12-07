@@ -192,7 +192,7 @@ def test_client_roles_are_refused_every_statement(pg, role):
     with pg.cursor() as c:
         c.execute("INSERT INTO public.users (user_id, email) VALUES (%s, %s)", (uid, f"{uid}@example.test"))
         c.execute("INSERT INTO public.user_sessions (session_token, user_id, expires_at) "
-                  "VALUES (%s, %s, now() + interval '1 day')", ("h1:" + "ab" * 32, uid))
+                  "VALUES (%s, %s, now() + interval '1 day')", ("h1:" + os.urandom(32).hex(), uid))
     for t in SENSITIVE:
         col = fetch(pg, "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' "
                         "AND table_name = %s ORDER BY ordinal_position LIMIT 1", t)[0][0]

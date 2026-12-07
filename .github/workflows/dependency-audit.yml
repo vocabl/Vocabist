@@ -31,6 +31,9 @@ jobs:
         run: |
           pip install pip-audit==2.9.0
           pip-audit -r backend/requirements.txt --desc on --progress-spinner off
+          # every pinned transitive package too
+          grep -E '^[A-Za-z0-9_.-]+==' backend/constraints.txt > /tmp/pins.txt
+          pip-audit -r /tmp/pins.txt --no-deps --disable-pip --desc on --progress-spinner off
 
   npm:
     runs-on: ubuntu-24.04

@@ -25,7 +25,7 @@ PASSWORD = "correct-horse-1"
 
 class Repo:
     def __init__(self):
-        self.users = {"u1": {"user_id": "u1", "email": "a@example.test", "name": "A", "tier": "free",
+        self.users = {"u1": {"user_id": "u1", "email": "a@example.com", "name": "A", "tier": "free",
                              "onboarded": True, "password_hash": hash_password(PASSWORD)}}
         self.sessions = {}
         self.events = []
@@ -86,7 +86,7 @@ def bearer(t):
 
 
 def login(client):
-    r = client.post("/api/auth/login", json={"email": "a@example.test", "password": PASSWORD})
+    r = client.post("/api/auth/login", json={"email": "a@example.com", "password": PASSWORD})
     assert r.status_code == 200
     return r.json()["token"]
 

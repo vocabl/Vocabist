@@ -47,7 +47,7 @@ jobs:
       - name: Install dependencies
         # fsrs==6.3.4 is the official py-fsrs, installed here only so tests/test_fsrs.py can
         # compare backend/fsrs_scheduler.py with it; the app itself does not depend on it.
-        run: pip install -r requirements.txt pytest==9.1.1 fsrs==6.3.4
+        run: pip install -r requirements.txt -c constraints.txt pytest==9.1.1 fsrs==6.3.4
 
       - name: Compile check
         run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py content_ingest.py vocab_schema.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py db/*.py
@@ -129,7 +129,7 @@ jobs:
           cache-dependency-path: backend/requirements.txt
 
       - name: Install dependencies
-        run: pip install -r requirements.txt pytest==9.1.1 psycopg2-binary==2.9.10
+        run: pip install -r requirements.txt -c constraints.txt pytest==9.1.1 psycopg2-binary==2.9.10
 
       - name: Supabase roles and default privileges (as on a Supabase project)
         # Supabase grants anon / authenticated ALL on new tables and EXECUTE on new
@@ -188,3 +188,50 @@ jobs:
 
       - name: Smart Review queue timings (1k / 10k / 50k rows; 1,000 / 10,000 students; printed as SMART_REVIEW_PERF*)
         run: python -m pytest -q -rs -s tests/test_pg_smart_review.py -k perf
+
+  docker:
+    # The production image (backend/Dockerfile) builds with the pinned dependencies and
+    # serves: lifespan startup, /healthz, /readyz, auth, request limits. A throwaway
+    # MongoDB container stands in for the database (DB_BACKEND=mongo); no secrets.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the API image
+        run: docker build -t vocabist-api:ci backend
+      - name: Start it
+        run: |
+          docker run -d --name api --network host -e PORT=8080 -e DB_BACKEND=mongo \
+            -e MONGO_URL=mongodb://127.0.0.1:27017 -e DB_NAME=vocabist_ci vocabist-api:ci
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8080/healthz && break; sleep 1; done
+          docker exec api python -c "import fastapi, starlette, pymongo; print('fastapi', fastapi.__version__, 'starlette', starlette.__version__, 'pymongo', pymongo.__version__)"
+      - name: Smoke checks against the container
+        run: |
+          set -e
+          B=http://127.0.0.1:8080
+          code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          test "$(curl -s $B/healthz)" = '{"status":"ok"}'
+          test "$(code $B/readyz)" = 200
+          curl -s $B/api/auth/providers | grep -q '"email":true'
+          test "$(code $B/api/review/queue)" = 401
+          test "$(code -X POST -d 'a=b' $B/api/auth/login)" = 415
+          test "$(code -X POST -H 'Content-Type: text/plain' --data '{}' $B/api/auth/login)" = 422
+          test "$(code -X POST -H 'Content-Type: application/json' -H 'Content-Length: 99999999' --data '{}' $B/api/auth/login)" = 413
+          R=$(curl -s -X POST -H 'Content-Type: application/json' $B/api/auth/register \
+               --data '{"email":"ci-smoke@example.com","password":"ci-smoke-pass-1","name":"CI"}')
+          T=$(echo "$R" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+          test "$(code -H "Authorization: Bearer $T" $B/api/auth/me)" = 200
+          # the database holds only the hash of that token
+          docker run --rm --network host mongo:7 mongosh --quiet mongodb://127.0.0.1:27017/vocabist_ci \
+            --eval 'const s=db.user_sessions.findOne(); print(s.session_token.startsWith("h1:") ? "hashed" : "RAW")' | grep -qx hashed
+          test "$(code -X POST -H "Authorization: Bearer $T" $B/api/auth/logout)" = 200
+          test "$(code -H "Authorization: Bearer $T" $B/api/auth/me)" = 401
+          echo "container smoke checks passed"
+      - name: Container log (request lines only; no headers or bodies are logged)
+        if: always()
+        run: docker logs api 2>&1 | tail -40
