@@ -380,18 +380,27 @@ def scroll_reset_checks():
 
     # 6. rapid repeated tab switching: no crash, the last destination at the top
     new_crashes("sr-before-rapid")
+    adb("logcat", "-c")
+    trace = []
     for label_ in ("Home", "Discover", "Practice", "Saved", "Profile", "Home", "Practice", "Home", "Discover", "Home",
                    "Profile", "Home"):
         x, y = tabs[label_]
         adb("shell", "input", "tap", str(x), str(y))
+        focus = next((l.strip() for l in adb("shell", "dumpsys", "window").splitlines() if "mCurrentFocus" in l), "?")
+        trace.append(f"{label_}@{x},{y}:{'app' if PKG in focus else focus[-60:]}")
     time.sleep(2.5)
+    with open(os.path.join(OUT, "sr-rapid-trace.txt"), "w") as f:
+        f.write("\n".join(trace) + "\n\n" + adb("logcat", "-d", "-s", "ActivityTaskManager:*", "WindowManager:*",
+                                                     "ReactNativeJS:*", "AndroidRuntime:*")[-20000:])
     root = snap("sr-rapid")
     ok, detail = at_top(root, home_top)
     if not foreground_is_app(root):
         crash = new_crashes("sr-rapid")
         resumed = adb("shell", "dumpsys", "activity", "activities").splitlines()
         resumed = next((l.strip() for l in resumed if "mResumedActivity" in l or "topResumedActivity" in l), "?")
-        detail = f"app not in the foreground; crash: {crash_summary(crash) or 'none'}; resumed: {resumed[:160]}"
+        left = next((t for t in trace if not t.endswith(":app")), "?")
+        detail = (f"app not in the foreground after tap {left}; crash: {crash_summary(crash) or 'none'}; "
+                  f"resumed: {resumed[:120]}")
         launch()
         wait_for(["today's plan", "Nothing left in today's plan", "Explore vocabulary"], 30, "sr-relaunch")
     record("scroll reset: rapid tab switching ends at the top, app still running", ok and foreground_is_app(root), detail)
