@@ -59,7 +59,7 @@ jobs:
         run: pip install -r requirements.txt -c constraints.txt pytest==9.1.1 fsrs==6.3.4
 
       - name: Compile check
-        run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py content_ingest.py vocab_schema.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py knowledge_graph.py learning_paths.py scenarios.py scenario_content.py practice_recommendations.py reading_intelligence.py expressions.py expression_content.py ai/speech_assessment.py tools/content_audit.py db/*.py
+        run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py content_ingest.py vocab_schema.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py knowledge_graph.py learning_paths.py scenarios.py scenario_content.py practice_recommendations.py reading_intelligence.py expressions.py expression_content.py ai/speech_assessment.py tools/content_audit.py tools/classify_migrations.py db/*.py
 
       - name: Tests
         env:
@@ -126,6 +126,7 @@ jobs:
           tests/test_gateway_nvidia.py
           tests/test_embedding_calibration_v2.py
           tests/test_embedding_v2_integration.py
+          tests/test_classify_migrations.py
 
   postgres:
     runs-on: ubuntu-24.04
@@ -195,15 +196,85 @@ jobs:
             psql "$VOCABIST_PG_TEST_DSN" -1 -v ON_ERROR_STOP=1 -q -f "$f"
           done
 
-      - name: Read-only staging audit script (migrations/staging_audit.sql) sees every migration
+      - name: Read-only audit (migrations/staging_audit.sql) changes nothing and classifies every migration as applied
         run: |
           set -e
-          psql "$VOCABIST_PG_TEST_DSN" -X -A -v ON_ERROR_STOP=1 -f migrations/staging_audit.sql > audit.txt
+          pg_dump --version
+          before=$(pg_dump "$VOCABIST_PG_TEST_DSN" | md5sum)
+          PGOPTIONS='-c default_transaction_read_only=on' psql "$VOCABIST_PG_TEST_DSN" -X -v ON_ERROR_STOP=1 -f migrations/staging_audit.sql > audit.txt
+          # also without the session guard: the script's own BEGIN READ ONLY ... ROLLBACK is enough
+          psql "$VOCABIST_PG_TEST_DSN" -X -v ON_ERROR_STOP=1 -f migrations/staging_audit.sql > audit2.txt
+          after=$(pg_dump "$VOCABIST_PG_TEST_DSN" | md5sum)
+          test "$before" = "$after"   # schema and every row identical
           cat audit.txt
+          diff <(grep '^fp|' audit.txt) <(grep '^fp|' audit2.txt)
           test "$(grep -cE '^0[0-9]{2}\|.*\|t$' audit.txt)" = 23
           ! grep -E '^0[0-9]{2}\|.*\|f$' audit.txt
-          # it changed nothing: still read-only afterwards
+          python tools/classify_migrations.py audit.txt --verbose --expect "001-019:A,020:A|E,021-024:A"
           test "$(psql "$VOCABIST_PG_TEST_DSN" -tAc "SELECT count(*) FROM pg_stat_activity WHERE state = 'idle in transaction'")" = 0
+          # the session guard the runbook uses really refuses writes (SQLSTATE 25006)
+          if PGOPTIONS='-c default_transaction_read_only=on' psql "$VOCABIST_PG_TEST_DSN" -X -v ON_ERROR_STOP=1 -c "CREATE TABLE audit_write_probe ()" 2> err.txt; then
+            echo "::error::a read-only session accepted DDL"; exit 1
+          fi
+          grep -q "read-only transaction" err.txt
+
+      - name: Audit classifies a partially migrated database (stopped at 015), then the plan it prints brings it to all-A
+        run: |
+          set -e
+          psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE vocabist_partial"
+          P="postgresql://vocabist@localhost:5432/vocabist_partial"
+          # default privileges are per database: grant like Supabase does, as in the first step
+          psql "$P" -v ON_ERROR_STOP=1 -q -c "GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role" \
+            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role" \
+            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role" \
+            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role"
+          for n in $(seq 1 15); do psql "$P" -1 -v ON_ERROR_STOP=1 -q -f migrations/$(printf '%03d' $n)_*.sql > /dev/null; done
+          psql "$P" -X -v ON_ERROR_STOP=1 -f migrations/staging_audit.sql > partial.txt
+          python tools/classify_migrations.py partial.txt --expect "001-015:A,016-019:C,020:E,021-024:C" | tee plan.txt
+          grep -q "Apply in this order, each in one transaction: 016, 017, 018, 019, 021, 022, 023, 024" plan.txt
+          for n in 016 017 018 019 021 022 023 024; do psql "$P" -1 -v ON_ERROR_STOP=1 -q -f migrations/${n}_*.sql > /dev/null; done
+          psql "$P" -X -v ON_ERROR_STOP=1 -f migrations/staging_audit.sql > partial-after.txt
+          python tools/classify_migrations.py partial-after.txt --expect "001-019:A,020:E,021-024:A"
+
+      - name: Audit flags a hand-edited function, a changed column type and a missing index (D, D, B) and refuses to plan
+        run: |
+          set -e
+          psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE vocabist_altered"
+          A="postgresql://vocabist@localhost:5432/vocabist_altered"
+          # default privileges are per database: grant like Supabase does, as in the first step
+          psql "$A" -v ON_ERROR_STOP=1 -q -c "GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role" \
+            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role" \
+            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role" \
+            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role"
+          for n in $(seq 1 24); do psql "$A" -1 -v ON_ERROR_STOP=1 -q -f migrations/$(printf '%03d' $n)_*.sql > /dev/null; done
+          psql "$A" -v ON_ERROR_STOP=1 -q <<'SQL'
+          CREATE OR REPLACE FUNCTION public.fsrs_retrievability(p_stability DOUBLE PRECISION, p_last_review TIMESTAMPTZ, p_now TIMESTAMPTZ)
+          RETURNS DOUBLE PRECISION LANGUAGE sql IMMUTABLE SET search_path = public, pg_temp AS $$ SELECT 0.5::double precision $$;
+          DROP INDEX public.learning_paths_user_updated;
+          ALTER TABLE public.words ALTER COLUMN literal_meaning TYPE varchar(200);
+          SQL
+          psql "$A" -X -v ON_ERROR_STOP=1 -f migrations/staging_audit.sql > altered.txt
+          python tools/classify_migrations.py altered.txt --expect "001-016:A,017:D,018-019:A,020:E,021:A,022:B,023:D,024:A" | tee plan.txt
+          grep -q "STOP, do not apply anything" plan.txt
+
+      - name: Windows runner (migrations/run_staging_audit.ps1) with PowerShell 7 against the test database
+        env:
+          VOCABIST_AUDIT_HOST: localhost
+          VOCABIST_AUDIT_USER: vocabist
+          VOCABIST_AUDIT_DB: vocabist_test
+          VOCABIST_AUDIT_PASSWORD: unused-trust-auth   # the CI service uses trust authentication
+        run: |
+          set -e
+          pwsh -NoProfile -File migrations/run_staging_audit.ps1 -SslMode disable -OutFile "$RUNNER_TEMP/audit-ps.txt" | tee ps.txt
+          grep -q '^fp|meta|end|ok$' "$RUNNER_TEMP/audit-ps.txt"
+          grep -qE '^024  A ' ps.txt
+          # refuses to write its output inside the repository
+          if pwsh -NoProfile -File migrations/run_staging_audit.ps1 -SslMode disable -OutFile "$GITHUB_WORKSPACE/backend/audit-in-repo.txt"; then
+            echo "::error::the runner wrote inside the repository"; exit 1
+          fi
+          test ! -e "$GITHUB_WORKSPACE/backend/audit-in-repo.txt"
+          # PGPASSWORD is not left behind in the environment of the calling shell
+          test -z "${PGPASSWORD:-}"
 
       - name: Out-of-order migrations stop before changing anything
         run: |
@@ -360,3 +431,28 @@ jobs:
       - name: Container log (request lines only; no headers or bodies are logged)
         if: always()
         run: docker logs api 2>&1 | tail -40
+
+  # migrations/run_staging_audit.ps1 must also work in Windows PowerShell 5.1, the default
+  # shell on Windows. This parses it there and checks that it refuses to start without its
+  # environment variables (the full run against PostgreSQL is in job `postgres`, PowerShell 7).
+  powershell-5-1:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $PSVersionTable.PSVersion.ToString()
+          if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'expected Windows PowerShell 5.1' }
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD\backend\migrations\run_staging_audit.ps1", [ref]$null, [ref]$errors)
+          if ($errors) { $errors | ForEach-Object { $_.ToString() }; exit 1 }
+          'parsed without errors'
+      - name: Refuses to run without VOCABIST_AUDIT_HOST, and never prompts for it
+        shell: powershell
+        run: |
+          $out = & powershell -NoProfile -NonInteractive -File .\backend\migrations\run_staging_audit.ps1 2>&1 | Out-String
+          if ($LASTEXITCODE -eq 0) { throw 'the script ran without connection settings' }
+          if ($out -notmatch 'VOCABIST_AUDIT_HOST') { $out; throw 'unexpected error message' }
+          'refused as expected'
