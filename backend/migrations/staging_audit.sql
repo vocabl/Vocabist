@@ -99,6 +99,25 @@ FROM public.user_sessions;
 \qecho 'public.user_sessions.session_token does not exist'
 \endif
 
+\qecho '== 5b. Data pre-checks of 013 and 014 (the counts their guards test; > 0 means that migration would stop)'
+SELECT to_regclass('public.analytics_events') IS NOT NULL AS has_analytics \gset
+\if :has_analytics
+SELECT
+  (SELECT count(*) FROM (SELECT 1 FROM public.analytics_events
+     WHERE event = 'answer_submitted' AND props ? 'xp_gain' AND props->>'attempt_id' IS NOT NULL
+     GROUP BY user_id, props->>'attempt_id' HAVING count(*) > 1) d) AS dup_ledger_attempts_013,
+  (SELECT count(*) FROM (SELECT 1 FROM public.analytics_events
+     WHERE event = 'daily_plan_created'
+     GROUP BY user_id, props->>'plan_date' HAVING count(*) > 1) d) AS dup_daily_plans_013,
+  (SELECT count(*) FROM (SELECT 1 FROM public.analytics_events
+     WHERE event = 'learning_session_completed' AND props ? 'result' AND props->>'session_id' IS NOT NULL
+     GROUP BY user_id, props->>'session_id' HAVING count(*) > 1) d) AS dup_completion_results_014 \gset pre_
+SELECT :pre_dup_ledger_attempts_013 AS dup_ledger_attempts_013, :pre_dup_daily_plans_013 AS dup_daily_plans_013,
+       :pre_dup_completion_results_014 AS dup_completion_results_014;
+\else
+\qecho 'public.analytics_events does not exist'
+\endif
+
 \qecho '== 6. Row-level security policies (public and storage schemas)'
 SELECT schemaname AS schema, tablename AS table_name, policyname AS policy, permissive, roles::text AS roles, cmd
 FROM pg_policies WHERE schemaname IN ('public', 'storage') ORDER BY schemaname, tablename, policyname;
@@ -204,6 +223,12 @@ SELECT 'fp|extension|' || extname || '|' || extversion FROM pg_extension ORDER B
 SELECT 'fp|sessions|' || count(*) || '|' || count(*) FILTER (WHERE session_token LIKE 'h1:%') || '|'
        || count(*) FILTER (WHERE session_token NOT LIKE 'h1:%')
 FROM public.user_sessions;
+\endif
+-- data pre-checks: fp|precheck|<migration>|<name>|<count>
+\if :has_analytics
+SELECT 'fp|precheck|013|duplicate ledger attempt ids|' || :pre_dup_ledger_attempts_013;
+SELECT 'fp|precheck|013|duplicate daily plans (user, plan_date)|' || :pre_dup_daily_plans_013;
+SELECT 'fp|precheck|014|sessions with more than one stored completion result|' || :pre_dup_completion_results_014;
 \endif
 SELECT 'fp|meta|cli_history_table|' || (to_regclass('supabase_migrations.schema_migrations') IS NOT NULL);
 SELECT 'fp|meta|end|ok';

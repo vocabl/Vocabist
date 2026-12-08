@@ -220,6 +220,18 @@ def test_out_of_order_application_stops_the_plan():
     assert any("017 is A but its dependency 012" in s for s in cm.apply_plan(results)["stop"])
 
 
+def test_existing_duplicate_daily_plans_stop_the_plan_before_013():
+    text = audit_text("011", sessions=(2, 0, 2)).replace(
+        "fp|meta|end|ok", "fp|precheck|013|duplicate daily plans (user, plan_date)|3\nfp|precheck|014|sessions with more than one stored completion result|0\nfp|meta|end|ok")
+    live = cm.parse_audit(text)
+    plan = cm.apply_plan(cm.classify(EXPS, live), live)
+    assert plan["apply_in_order"] == []
+    assert any(s.startswith("013 would stop on existing data: 3 duplicate daily plans") for s in plan["stop"])
+    # the same count is irrelevant once 013 is applied
+    live = cm.parse_audit(audit_text("024").replace("fp|meta|end|ok", "fp|precheck|013|duplicate daily plans (user, plan_date)|3\nfp|meta|end|ok"))
+    assert cm.apply_plan(cm.classify(EXPS, live), live)["stop"] == []
+
+
 def test_incomplete_audit_is_refused():
     with pytest.raises(ValueError, match="incomplete"):
         cm.parse_audit(audit_text("024", end=False))
