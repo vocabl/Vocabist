@@ -59,7 +59,7 @@ jobs:
         run: pip install -r requirements.txt -c constraints.txt pytest==9.1.1 fsrs==6.3.4
 
       - name: Compile check
-        run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py content_ingest.py vocab_schema.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py knowledge_graph.py learning_paths.py scenarios.py scenario_content.py practice_recommendations.py reading_intelligence.py expressions.py expression_content.py ai/speech_assessment.py tools/content_audit.py tools/classify_migrations.py db/*.py
+        run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py content_ingest.py vocab_schema.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py knowledge_graph.py learning_paths.py scenarios.py scenario_content.py practice_recommendations.py reading_intelligence.py expressions.py expression_content.py ai/speech_assessment.py tools/content_audit.py tools/classify_migrations.py tools/prod_migrate.py tests/e2e/prod_smoke.py db/*.py
 
       - name: Tests
         env:
@@ -127,6 +127,7 @@ jobs:
           tests/test_embedding_calibration_v2.py
           tests/test_embedding_v2_integration.py
           tests/test_classify_migrations.py
+          tests/test_prod_migrate.py
 
   postgres:
     runs-on: ubuntu-24.04
@@ -212,7 +213,7 @@ jobs:
           cat audit.txt
           diff <(grep '^fp|' audit.txt) <(grep '^fp|' audit2.txt)
           test "$(grep -cE '^0[0-9]{2}\|.*\|t$' audit.txt)" = 23
-          ! grep -E '^0[0-9]{2}\|.*\|f$' audit.txt
+          if grep -E '^0[0-9]{2}\|.*\|f$' audit.txt; then echo "::error::a migration marker is missing"; exit 1; fi
           python tools/classify_migrations.py audit.txt --verbose --expect "001-019:A,020:A|E,021-024:A"
           test "$(psql "$VOCABIST_PG_TEST_DSN" -tAc "SELECT count(*) FROM pg_stat_activity WHERE state = 'idle in transaction'")" = 0
           # the session guard the runbook uses really refuses writes (SQLSTATE 25006)
@@ -284,6 +285,83 @@ jobs:
             echo "::error::013 applied over duplicate daily plans"; exit 1
           fi
           grep -q "pairs have more than one stored daily plan" err.txt
+
+      - name: Production migration driver rehearsal (tools/prod_migrate.py on databases at the 001-009 state)
+        run: |
+          set -eo pipefail
+          seed() {   # a database like production today: 001-009 applied, real-looking rows, raw + hashed sessions
+            local db=$1
+            psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE $db"
+            local U="postgresql://vocabist@localhost:5432/$db"
+            psql "$U" -v ON_ERROR_STOP=1 -q -c "GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role" \
+              -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role" \
+              -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role" \
+              -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role"
+            for n in $(seq 1 9); do psql "$U" -1 -v ON_ERROR_STOP=1 -q -f migrations/$(printf '%03d' $n)_*.sql > /dev/null; done
+            psql "$U" -v ON_ERROR_STOP=1 -q <<'SQL'
+          INSERT INTO public.topics (slug, name) VALUES ('work', 'Work');
+          INSERT INTO public.words (id, headword, canonical_key, status, cefr, relations) VALUES
+            ('abate', 'abate', 'abate', 'PUBLISHED', 'C1', '{"synonyms": ["lessen"]}'),
+            ('candid', 'candid', 'candid', 'PUBLISHED', 'B2', '{}'), ('novice', 'novice', 'novice', 'REVIEW', 'B1', '{}');
+          INSERT INTO public.articles (id, title, level, body) VALUES ('a-one', 'One', 'B1', 'Text'), ('a-two', 'Two', 'B2', 'Text');
+          INSERT INTO public.users (user_id, email, password_hash, tier, xp) VALUES
+            ('user_aaaaaaaaaaaa', 'r1@example.test', '$2b$12$notarealhashnotarealhashnotarealhashnotarealhash00', 'free', 40),
+            ('user_bbbbbbbbbbbb', 'r2@example.test', NULL, 'pro', 10);
+          INSERT INTO public.profiles (user_id, xp, streak) VALUES ('user_aaaaaaaaaaaa', 40, 2), ('user_bbbbbbbbbbbb', 10, 0);
+          INSERT INTO public.subscriptions (user_id, plan, status) VALUES ('user_bbbbbbbbbbbb', 'monthly', 'active');
+          INSERT INTO public.user_sessions (session_token, user_id, expires_at) VALUES
+            ('rehearsalRawToken0000000000000000000000001', 'user_aaaaaaaaaaaa', now() + interval '3 days'),
+            ('rehearsalRawToken0000000000000000000000002', 'user_bbbbbbbbbbbb', now() + interval '3 days'),
+            ('h1:' || encode(sha256('rehearsal-hashed'::bytea), 'hex'), 'user_aaaaaaaaaaaa', now() + interval '3 days');
+          INSERT INTO public.user_word_progress (user_id, word_id, status, difficulty, times_seen, times_correct, review_interval,
+                                                 last_reviewed_at, next_review_at, created_at) VALUES
+            ('user_aaaaaaaaaaaa', 'abate', 'MASTERED', 0.2, 9, 9, 30, now() - interval '5 days', now() + interval '25 days', now() - interval '40 days'),
+            ('user_aaaaaaaaaaaa', 'candid', 'LEARNING', 0.6, 3, 2, 2, now() - interval '1 day', NULL, now() - interval '3 days');
+          INSERT INTO public.saved_words (user_id, word_id) VALUES ('user_aaaaaaaaaaaa', 'candid');
+          INSERT INTO public.study_sessions (user_id, answered, correct, duration_ms) VALUES ('user_aaaaaaaaaaaa', 5, 4, 60000);
+          INSERT INTO public.analytics_events (user_id, event, props) VALUES
+            ('user_aaaaaaaaaaaa', 'answer_submitted', '{"word_id": "candid", "mode": "spelling", "correct": true, "new_word": true, "local_date": "2026-12-01"}'),
+            ('user_aaaaaaaaaaaa', 'daily_plan_created', '{"plan_date": "2026-12-01", "plan": {}}');
+          SQL
+          }
+          # 1. the expected path: audit, then main, ends with everything applied and every row preserved
+          seed vocabist_rh
+          RH_PW="rehearsal-Secret-Pw-4711"     # not a credential: the CI database uses trust authentication
+          export VOCABIST_PROD_DB_URL="postgresql://vocabist:${RH_PW}@localhost:5432/vocabist_rh"
+          python tools/prod_migrate.py audit --out rh/audit --allow-local | tee rh-audit.log
+          grep -q "classification (before): 001:A 002:A 003:A 004:A 005:A 006:A 007:A 008:A 009:A 010:C" rh-audit.log
+          python tools/prod_migrate.py main --out rh/main --allow-local --confirm apply-main | tee rh-main.log
+          grep -q "main sequence complete: 010, 011, 012, 013, 014, 015, 016, 017, 018, 019, 021, 022, 023, 024; 020 is B" rh-main.log
+          grep -q "problems: none" rh-main.log
+          python tools/prod_migrate.py main --out rh/again --allow-local --confirm apply-main > rh-again.log   # idempotent re-run
+          grep -q "nothing to apply" rh-again.log
+          # without the confirm word nothing runs
+          if python tools/prod_migrate.py main --out rh/noconfirm --allow-local > rh-noconfirm.log; then exit 1; fi
+          grep -q "needs --confirm apply-main" rh-noconfirm.log
+          # the password never appears (except in the add-mask command the runner consumes)
+          if grep -rF "rehearsal-Secret-Pw-4711" rh rh-audit.log rh-main.log | grep -v '::add-mask::'; then echo "::error::password leaked"; exit 1; fi
+          # 2. data conflicts stop the run before ANY migration (nothing applied, nothing deleted)
+          seed vocabist_rh_dupes
+          psql "postgresql://vocabist@localhost:5432/vocabist_rh_dupes" -q -c "INSERT INTO public.analytics_events (user_id, event, props) VALUES ('user_aaaaaaaaaaaa', 'daily_plan_created', '{\"plan_date\": \"2026-12-01\", \"plan\": {}}')"
+          export VOCABIST_PROD_DB_URL="postgresql://vocabist@localhost:5432/vocabist_rh_dupes"
+          if python tools/prod_migrate.py main --out rh/dupes --allow-local --confirm apply-main | tee rh-dupes.log; then echo "::error::ran over duplicate plans"; exit 1; fi
+          grep -q "STOP: not applying anything" rh-dupes.log
+          grep -q "dup_daily_plans_013 = 1" rh-dupes.log
+          test "$(psql "postgresql://vocabist@localhost:5432/vocabist_rh_dupes" -tAc "SELECT to_regclass('public.password_reset_tokens') IS NULL")" = t
+          test "$(psql "postgresql://vocabist@localhost:5432/vocabist_rh_dupes" -tAc "SELECT count(*) FROM public.analytics_events WHERE event = 'daily_plan_created'")" = 2
+          seed vocabist_rh_dates
+          psql "postgresql://vocabist@localhost:5432/vocabist_rh_dates" -q -c "INSERT INTO public.analytics_events (user_id, event, props) VALUES ('user_aaaaaaaaaaaa', 'answer_submitted', '{\"word_id\": \"abate\", \"new_word\": true, \"local_date\": \"2026-02-30\"}')"
+          export VOCABIST_PROD_DB_URL="postgresql://vocabist@localhost:5432/vocabist_rh_dates"
+          if python tools/prod_migrate.py main --out rh/dates --allow-local --confirm apply-main | tee rh-dates.log; then echo "::error::ran over a malformed local_date"; exit 1; fi
+          grep -q "p3_invalid_local_dates = 1" rh-dates.log
+          test "$(psql "postgresql://vocabist@localhost:5432/vocabist_rh_dates" -tAc "SELECT to_regclass('public.password_reset_tokens') IS NULL")" = t
+          # 3. a non-pooler production URL is refused before connecting
+          FAKE_PW="x-Secret-Pw-0815"           # not a credential: this URL is refused before any connection
+          export VOCABIST_PROD_DB_URL="postgresql://postgres:${FAKE_PW}@db.abcdefghijklmnopqrst.supabase.co:5432/postgres"
+          if python tools/prod_migrate.py audit --out rh/direct | tee rh-direct.log; then exit 1; fi
+          grep -q "SESSION pooler" rh-direct.log
+          if grep -rF "x-Secret-Pw-0815" rh-direct.log rh/direct | grep -v '::add-mask::'; then echo "::error::password leaked"; exit 1; fi
+          unset VOCABIST_PROD_DB_URL
 
       - name: Windows runner (migrations/run_staging_audit.ps1) with PowerShell 7 against the test database
         env:
@@ -390,6 +468,21 @@ jobs:
           sleep 2
           bash ../.github/scripts/e2e-stack.sh restart-api stub
           python tests/e2e/api_e2e.py --phase nvidia
+      - name: Production smoke test and the migration-020 stage (prod_smoke.py, prod_migrate.py m020) against this stack
+        working-directory: backend
+        run: |
+          set -eo pipefail
+          P="postgresql://vocabist@127.0.0.1:5432/vocabist_e2e"
+          python tests/e2e/prod_smoke.py --api http://127.0.0.1:8000 --out "$E2E_WORK/prod" | tee smoke.log
+          grep -q " 0 failed" smoke.log
+          test "$(psql "$P" -tAc "SELECT count(*) FROM users WHERE email LIKE 'vocabist-smoke-%'")" = 0    # throwaway account removed
+          # a legacy (raw) session of a real-looking user, as in production before 020
+          psql "$P" -q -c "INSERT INTO user_sessions (session_token, user_id, expires_at) SELECT 'e2eLegacyRawSession0000000000000000000000001', user_id, now() + interval '1 day' FROM users WHERE email = 'e2e-learner@example.com'"
+          VOCABIST_PROD_DB_URL="$P" python tools/prod_migrate.py m020 --out "$E2E_WORK/m020" --api http://127.0.0.1:8000 --allow-local --confirm hash-sessions | tee m020.log
+          grep -q "stage m020: OK" m020.log
+          test "$(psql "$P" -tAc "SELECT count(*) FROM user_sessions WHERE session_token NOT LIKE 'h1:%'")" = 0
+          test "$(psql "$P" -tAc "SELECT count(*) FROM users WHERE email LIKE 'vocabist-smoke-%'")" = 0
+          if grep -rF "e2eLegacyRawSession" m020.log "$E2E_WORK/m020"; then echo "::error::a session token was printed"; exit 1; fi
       - name: Results
         if: always()
         run: |

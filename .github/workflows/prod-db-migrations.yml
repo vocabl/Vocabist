@@ -1,0 +1,146 @@
+name: Production database migrations (manual)
+
+# MANUAL ONLY. There is deliberately no push, pull_request or schedule trigger: this workflow
+# writes to the production database and runs only when someone starts it from the Actions
+# tab (or the API) on main.
+#
+#   stage audit  read-only: reviewed-file hashes, audit, classifier, data pre-checks, API health
+#   stage main   applies what is still missing of 010-019 and 021-024, one file per transaction,
+#                each verified before the next; API checks after 019. Requires confirm=apply-main
+#   stage m020   migration 020 only, after /api/auth/me passes with existing sessions.
+#                Requires confirm=hash-sessions
+#
+# The connection string comes only from the environment secret VOCABIST_PROD_DB_URL of the
+# protected environment "vocabist-production-db" (Supabase SESSION pooler URL). It is given
+# to one step as an environment variable; backend/tools/prod_migrate.py masks every part of
+# it, keeps the password in a 0600 file in a temporary directory, and never prints or writes
+# it. No step uses `set -x`, and no step echoes an environment variable.
+# The workflow never deploys and never changes Render: it only reads GitHub's deployment
+# records to make sure the live API is new enough.
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "audit (read-only) | main (010-019, 021-024) | m020 (session hashing)"
+        type: choice
+        options: [audit, main, m020]
+        default: audit
+      confirm:
+        description: 'For writes: "apply-main" (stage main) or "hash-sessions" (stage m020). Empty for audit.'
+        type: string
+        default: ""
+      smoke:
+        description: "After main / m020: run the learner smoke test (throwaway account, deleted afterwards)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  deployments: read
+
+concurrency:
+  group: vocabist-production-db
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: vocabist-production-db
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      API_BASE: https://vocabist-api-staging.onrender.com
+      RENDER_ENV: main - vocabist-api-staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # to check that the deployed commit contains session hashing
+          persist-credentials: false
+
+      - name: Inputs
+        env:
+          STAGE: ${{ inputs.stage }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          case "$STAGE" in
+            audit) ;;
+            main)  [ "$CONFIRM" = "apply-main" ]    || { echo "::error::stage main needs confirm=apply-main"; exit 1; } ;;
+            m020)  [ "$CONFIRM" = "hash-sessions" ] || { echo "::error::stage m020 needs confirm=hash-sessions"; exit 1; } ;;
+            *)     echo "::error::unknown stage"; exit 1 ;;
+          esac
+          echo "stage=$STAGE on $GITHUB_REF at $(git rev-parse --short HEAD)"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tools
+        run: |
+          pip install --quiet -c constraints.txt httpx==0.28.1
+          psql --version
+
+      - name: Deployed API (Render deployment records on GitHub; read-only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGE: ${{ inputs.stage }}
+        run: |
+          env_q=$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["RENDER_ENV"]))')
+          dep=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=$env_q&per_page=1" --jq '.[0] | "\(.id) \(.sha)"')
+          id=${dep%% *}; sha=${dep##* }
+          state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq '.[0].state')
+          echo "Render deployment: ${sha:0:7} ($state)"
+          git merge-base --is-ancestor 41c64cd "$sha" || { echo "::error::the deployed API predates session hashing (41c64cd)"; exit 1; }
+          if [ "$STAGE" != audit ] && [ "$state" != success ]; then echo "::error::latest Render deployment is $state, not success"; exit 1; fi
+          if ! git diff --quiet "$sha" HEAD -- server.py db session_tokens.py; then
+            echo "::warning::the deployed API code differs from this checkout (${sha:0:7} vs $(git rev-parse --short HEAD))"
+          fi
+          echo "DEPLOYED_SHA=${sha:0:7}" >> "$GITHUB_ENV"
+
+      - name: Database stage (secret used only here)
+        env:
+          VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
+          STAGE: ${{ inputs.stage }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: python tools/prod_migrate.py "$STAGE" --out "$RUNNER_TEMP/prod-db-run" --api "$API_BASE" --confirm "$CONFIRM"
+
+      - name: Learner smoke test against the deployed API
+        if: success() && inputs.stage != 'audit' && inputs.smoke
+        run: python tests/e2e/prod_smoke.py --api "$API_BASE" --out "$RUNNER_TEMP/prod-db-run"
+
+      - name: Summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os, pathlib
+          d = pathlib.Path(os.environ["RUNNER_TEMP"]) / "prod-db-run"
+          print(f"### Production database: stage `{os.environ.get('STAGE_NAME', '')}` (Render deployment {os.environ.get('DEPLOYED_SHA', '?')})\n")
+          stop = d / "STOP.txt"
+          print(f"**STOPPED:** {stop.read_text()[:1500]}\n" if stop.exists() else "")
+          for name in ("classification-before.json", "classification-after-main.json", "classification-after-020.json"):
+              f = d / name
+              if f.exists():
+                  r = json.loads(f.read_text())
+                  print(f"- `{name}`: " + " ".join(f"{x['migration']}:{x['class']}" for x in r["results"]))
+          for name in ("api-after-019.json", "m020-results.json", "smoke-results.json"):
+              f = d / name
+              if f.exists():
+                  rows = json.loads(f.read_text())
+                  print(f"\n**{name}**: {sum(r['ok'] for r in rows)} passed, {sum(not r['ok'] for r in rows)} failed\n")
+                  print("| Check | Result |\n|---|---|")
+                  for r in rows:
+                      print(f"| {r['check']} | {'PASS' if r['ok'] else 'FAIL ' + r['detail'][:150].replace('|', '/')} |")
+          PY
+        env:
+          STAGE_NAME: ${{ inputs.stage }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prod-db-${{ inputs.stage }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/prod-db-run
+          if-no-files-found: warn
+          retention-days: 30
