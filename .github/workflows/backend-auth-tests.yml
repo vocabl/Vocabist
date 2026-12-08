@@ -260,6 +260,31 @@ jobs:
           python tools/classify_migrations.py altered.txt --expect "001-016:A,017:D,018-019:A,020:E,021:A,022:B,023:D,024:A" | tee plan.txt
           grep -q "STOP, do not apply anything" plan.txt
 
+      - name: Audit predicts that 013 will refuse existing duplicate daily plans, and 013 does refuse them
+        run: |
+          set -eo pipefail
+          psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE vocabist_dupes"
+          U="postgresql://vocabist@localhost:5432/vocabist_dupes"
+          psql "$U" -v ON_ERROR_STOP=1 -q -c "GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role" \
+            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role" \
+            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role" \
+            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role"
+          for n in $(seq 1 12); do psql "$U" -1 -v ON_ERROR_STOP=1 -q -f migrations/$(printf '%03d' $n)_*.sql > /dev/null; done
+          psql "$U" -v ON_ERROR_STOP=1 -q <<'SQL'
+          INSERT INTO public.users (user_id, email) VALUES ('user_dupes00001', 'dupes@example.test');
+          INSERT INTO public.analytics_events (user_id, event, props) VALUES
+            ('user_dupes00001', 'daily_plan_created', '{"plan_date": "2026-12-01"}'),
+            ('user_dupes00001', 'daily_plan_created', '{"plan_date": "2026-12-01"}');
+          SQL
+          psql "$U" -X -v ON_ERROR_STOP=1 -f migrations/staging_audit.sql > dupes.txt
+          python tools/classify_migrations.py dupes.txt --expect "001-012:A,013-019:C,021-024:C" | tee plan.txt
+          grep -q "013 would stop on existing data: 1 duplicate daily plans" plan.txt
+          grep -q "STOP, do not apply anything" plan.txt
+          if psql "$U" -1 -v ON_ERROR_STOP=1 -q -f migrations/013_*.sql 2> err.txt; then
+            echo "::error::013 applied over duplicate daily plans"; exit 1
+          fi
+          grep -q "pairs have more than one stored daily plan" err.txt
+
       - name: Windows runner (migrations/run_staging_audit.ps1) with PowerShell 7 against the test database
         env:
           VOCABIST_AUDIT_HOST: localhost

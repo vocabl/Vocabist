@@ -23,7 +23,8 @@ What is compared:
   indexes (existence and table), named constraints (existence and table), functions (MD5 of
   the body with whitespace runs collapsed, which is what PostgreSQL stores in prosrc, so a
   file pasted into the SQL editor with other line endings still matches), 019 (RLS on and
-  no client-role grants on every 001-009 table), 020 (raw vs hashed session-token counts).
+  no client-role grants on every 001-009 table), 020 (raw vs hashed session-token counts),
+  and the data pre-checks of 013 and 014 (existing duplicates those migrations refuse).
 Not compared (reported as limits): column defaults, CHECK bodies other than 023's category
 rule, index column lists, comments, and the data backfills of 012, 013 and 017.
 """
@@ -225,6 +226,7 @@ class Live:
     grants: dict[str, list[str]] = field(default_factory=dict)            # table -> ["anon:SELECT,..."]
     extensions: dict[str, str] = field(default_factory=dict)
     sessions: tuple[int, int, int] | None = None
+    prechecks: list[tuple[str, str, int]] = field(default_factory=list)   # (migration, what, count)
 
 
 def _bool(v: str) -> bool:
@@ -259,6 +261,8 @@ def parse_audit(text: str) -> Live:
             live.extensions[parts[2]] = parts[3]
         elif kind == "sessions":
             live.sessions = (int(parts[2]), int(parts[3]), int(parts[4]))
+        elif kind == "precheck":
+            live.prechecks.append((parts[2], parts[3], int(parts[4])))
     if live.meta.get("end") != "ok":
         raise ValueError("audit output is incomplete: no 'fp|meta|end|ok' line (did the script stop on an error?)")
     return live
@@ -444,10 +448,13 @@ def dependency_findings(results: list[Result]) -> list[str]:
     return out
 
 
-def apply_plan(results: list[Result]) -> dict:
+def apply_plan(results: list[Result], live: Live | None = None) -> dict:
     """Which in-scope migrations to apply, in order, or why to stop."""
     by = {r.number: r for r in results}
     stop = [f"{n} is {by[n].cls}" for n in IN_SCOPE if n in by and n != "020" and by[n].cls in ("B", "D", "E")]
+    for number, what, count in (live.prechecks if live else []):
+        if count > 0 and number in by and by[number].cls == "C":
+            stop.append(f"{number} would stop on existing data: {count} {what} (see the migration's message; an operator decides which rows to keep)")
     baseline = [f"{r.number} is {r.cls}" for r in results if r.number < "010" and r.cls != "A"]
     stop += dependency_findings(results)
     if baseline:
@@ -483,7 +490,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     live = parse_audit(args.audit.read_text(encoding="utf-8", errors="replace"))
     results = classify(load_expectations(args.migrations), live)
-    plan = apply_plan(results)
+    plan = apply_plan(results, live)
     if args.json:
         print(json.dumps({"results": [r.as_dict() for r in results], "plan": plan}, indent=2))
     else:
