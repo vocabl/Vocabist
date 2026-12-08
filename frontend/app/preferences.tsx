@@ -109,9 +109,9 @@ export default function PreferencesScreen() {
           <Switch
             testID="pref-timezone-device"
             value={prefs.timezone_mode === 'device'}
-            onValueChange={(v) => (v
+            onValueChange={(v) => { void (v
               ? save({ timezone_mode: 'device', timezone: device ?? prefs.timezone })
-              : save({ timezone_mode: 'manual', timezone: prefs.timezone ?? device ?? 'UTC' }))}
+              : save({ timezone_mode: 'manual', timezone: prefs.timezone ?? device ?? 'UTC' })); }}
             trackColor={{ true: colors.brand, false: colors.borderStrong }}
           />
         </View>

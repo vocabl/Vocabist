@@ -119,7 +119,7 @@ def phase_base():
 
     # --- preferences (Phase 7.2): each saves on the server and survives sign-out / sign-in
     PREFS = {"country_code": "IN", "interface_locale": "en", "explanation_language": "hi",
-             "english_variant": "british", "timezone_mode": "manual", "timezone": "Asia/Kolkata",
+             "english_variant": "british", "timezone": "Asia/Kolkata", "timezone_mode": "manual",
              "time_format": "24h", "date_format": "dmy", "appearance": "light", "week_start": "monday",
              "learning_goals": ["speaking", "career"], "difficulty": "balanced"}
     for k, v in PREFS.items():
