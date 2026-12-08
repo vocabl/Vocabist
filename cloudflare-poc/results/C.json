@@ -1,0 +1,36 @@
+{
+ "session_fixture_and_db_lookup": {
+  "status": 200,
+  "client_ms": 383,
+  "body": {
+   "valid": {
+    "status": 200,
+    "user_id": "user_poc"
+   },
+   "expired": {
+    "status": 401,
+    "detail": "Session expired"
+   },
+   "unknown": {
+    "status": 401,
+    "detail": "Invalid session"
+   },
+   "missing": {
+    "status": 401,
+    "detail": "Not authenticated"
+   },
+   "db_random_token": {
+    "status": 401,
+    "detail": "Invalid session"
+   },
+   "token_length": 43
+  }
+ },
+ "real_route_me_random_token": {
+  "status": 401,
+  "client_ms": 231,
+  "body": {
+   "detail": "Invalid session"
+  }
+ }
+}

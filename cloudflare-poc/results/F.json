@@ -1,0 +1,53 @@
+{
+ "1MB_raw": {
+  "status": 200,
+  "client_ms": 801,
+  "body": {
+   "image_chars": 1398127,
+   "python_peak_mb": 5.7,
+   "python_after_parse_mb": 2.7,
+   "heap_before_bytes": 65404928,
+   "heap_after_bytes": 78512128,
+   "wall_ms": 220,
+   "extract_result": "ok"
+  },
+  "upstream_request_bytes": [
+   1399773
+  ],
+  "request_body_chars": 1398127
+ },
+ "4MB_raw": {
+  "status": 200,
+  "client_ms": 1720,
+  "body": {
+   "image_chars": 5592431,
+   "python_peak_mb": 22.7,
+   "python_after_parse_mb": 10.7,
+   "heap_before_bytes": 78512128,
+   "heap_after_bytes": 94240768,
+   "wall_ms": 519,
+   "extract_result": "ok"
+  },
+  "upstream_request_bytes": [
+   5594077
+  ],
+  "request_body_chars": 5592431
+ },
+ "7MB_raw": {
+  "status": 200,
+  "client_ms": 1769,
+  "body": {
+   "image_chars": 9786735,
+   "python_peak_mb": 39.7,
+   "python_after_parse_mb": 18.7,
+   "heap_before_bytes": 94240768,
+   "heap_after_bytes": 135790592,
+   "wall_ms": 393,
+   "extract_result": "ok"
+  },
+  "upstream_request_bytes": [
+   9788381
+  ],
+  "request_body_chars": 9786735
+ }
+}

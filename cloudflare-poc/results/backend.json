@@ -1,0 +1,56 @@
+{
+ "import_backend": {
+  "status": 200,
+  "client_ms": 4272,
+  "body": {
+   "ok": true,
+   "error": null,
+   "trace": null,
+   "import_ms": 3744.0,
+   "wall_ms": 3745.0,
+   "heap_bytes": 65404928,
+   "modules_loaded": 716
+  }
+ },
+ "real_healthz_via_api_router": {
+  "status": 200,
+  "client_ms": 2268,
+  "body": {
+   "status": "ok",
+   "checks": {
+    "database": true,
+    "nvidia_configured": true
+   }
+  }
+ },
+ "real_route_auth_providers": {
+  "status": 200,
+  "client_ms": 80,
+  "body": {
+   "email": true,
+   "google": false
+  }
+ },
+ "real_route_root": {
+  "status": 200,
+  "client_ms": 76,
+  "body": {
+   "service": "vocabist",
+   "status": "ok"
+  }
+ },
+ "real_route_me_no_token": {
+  "status": 401,
+  "client_ms": 70,
+  "body": {
+   "detail": "Not authenticated"
+  }
+ },
+ "real_route_words_no_token": {
+  "status": 401,
+  "client_ms": 67,
+  "body": {
+   "detail": "Not authenticated"
+  }
+ }
+}

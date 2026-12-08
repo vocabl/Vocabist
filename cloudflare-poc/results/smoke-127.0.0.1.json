@@ -1,0 +1,134 @@
+[
+ {
+  "test": "health /healthz",
+  "result": "PASS",
+  "detail": "HTTP 200 '{\"status\": \"ok\"}'",
+  "ms": 520
+ },
+ {
+  "test": "readiness /readyz (database + NVIDIA configured)",
+  "result": "PASS",
+  "detail": "HTTP 200 '{\"status\": \"ok\", \"checks\": {\"database\": true, \"nvidia_configured\": true}}'",
+  "ms": 6070
+ },
+ {
+  "test": "API root /api/",
+  "result": "PASS",
+  "detail": "HTTP 200 '{\"service\": \"vocabist\", \"status\": \"ok\"}'",
+  "ms": 65
+ },
+ {
+  "test": "auth providers /api/auth/providers",
+  "result": "PASS",
+  "detail": "HTTP 200 '{\"email\": true, \"google\": false}'",
+  "ms": 68
+ },
+ {
+  "test": "missing token -> 401 (/api/auth/me)",
+  "result": "PASS",
+  "detail": "HTTP 401 '{\"detail\": \"Not authenticated\"}'",
+  "ms": 61
+ },
+ {
+  "test": "invalid token -> 401 (/api/auth/me)",
+  "result": "PASS",
+  "detail": "HTTP 401 '{\"detail\": \"Invalid session\"}'",
+  "ms": 362
+ },
+ {
+  "test": "malformed auth header -> 401",
+  "result": "PASS",
+  "detail": "HTTP 401 '{\"detail\": \"Not authenticated\"}'",
+  "ms": 86
+ },
+ {
+  "test": "protected /api/words?limit=1 without token -> 401",
+  "result": "PASS",
+  "detail": "HTTP 401 '{\"detail\": \"Not authenticated\"}'",
+  "ms": 88
+ },
+ {
+  "test": "protected /api/topics without token -> 401",
+  "result": "PASS",
+  "detail": "HTTP 401 '{\"detail\": \"Not authenticated\"}'",
+  "ms": 98
+ },
+ {
+  "test": "protected /api/profile without token -> 401",
+  "result": "PASS",
+  "detail": "HTTP 401 '{\"detail\": \"Not authenticated\"}'",
+  "ms": 103
+ },
+ {
+  "test": "protected /api/search/hybrid?q=happy without token -> 401",
+  "result": "PASS",
+  "detail": "HTTP 401 '{\"detail\": \"Not authenticated\"}'",
+  "ms": 97
+ },
+ {
+  "test": "protected /api/progress/overview without token -> 401",
+  "result": "PASS",
+  "detail": "HTTP 401 '{\"detail\": \"Not authenticated\"}'",
+  "ms": 68
+ },
+ {
+  "test": "protected POST /api/visual-capture/extract without token -> 401",
+  "result": "PASS",
+  "detail": "HTTP 401 '{\"detail\": \"Not authenticated\"}'",
+  "ms": 112
+ },
+ {
+  "test": "login with unknown account -> 401 (DB lookup, no write)",
+  "result": "PASS",
+  "detail": "HTTP 401 '{\"detail\": \"Invalid email or password\"}'",
+  "ms": 274
+ },
+ {
+  "test": "login with over-long password -> 401 not 500",
+  "result": "PASS",
+  "detail": "HTTP 401 '{\"detail\": \"Invalid email or password\"}'",
+  "ms": 239
+ },
+ {
+  "test": "register with 73-byte password -> 422 (rejected before any write)",
+  "result": "PASS",
+  "detail": "HTTP 422 '{\"detail\": [{\"type\": \"value_error\", \"loc\": [\"body\", \"password\"], \"msg\": \"Value error, Password must be at most 72 bytes (shorter, or fewer special characters).\"'",
+  "ms": 66
+ },
+ {
+  "test": "malformed JSON -> 422, no traceback",
+  "result": "PASS",
+  "detail": "HTTP 422 '{\"detail\": [{\"type\": \"json_invalid\", \"loc\": [\"body\", 1], \"msg\": \"JSON decode error\", \"input\": {}, \"ctx\": {\"error\": \"Expecting property name enclosed in double q'",
+  "ms": 56
+ },
+ {
+  "test": "CORS: no wildcard+credentials",
+  "result": "PASS",
+  "detail": "allow-origin='*' allow-credentials=None",
+  "ms": 37
+ },
+ {
+  "test": "Supabase read + pgvector RPC (/poc/supabase)",
+  "result": "PASS",
+  "detail": "HTTP 200 '{\"repo_class\": \"SupabaseRepository\", \"topics_count\": 6, \"words_count\": 855, \"count_ms\": 631.0, \"embedding_rows_fetched\": 1, \"vector_dims\": 2048, \"rpc_match_word'",
+  "ms": 2317
+ },
+ {
+  "test": "sessions: valid/expired/unknown/missing + real DB lookup (/poc/session)",
+  "result": "PASS",
+  "detail": "HTTP 200 '{\"valid\": {\"status\": 200, \"user_id\": \"user_poc\"}, \"expired\": {\"status\": 401, \"detail\": \"Session expired\"}, \"unknown\": {\"status\": 401, \"detail\": \"Invalid session'",
+  "ms": 220
+ },
+ {
+  "test": "bcrypt: legacy $2b$12$ hash verifies via backend passwords.py (/poc/passwords)",
+  "result": "PASS",
+  "detail": "HTTP 200 '{\"bcrypt_version\": \"5.0.0\", \"legacy_ok\": true, \"wrong_rejected\": true, \"new_prefix\": \"$2b$12$\", \"new_verifies\": true, \"too_long_rejected\": true, \"invalid_hash_s'",
+  "ms": 2261
+ },
+ {
+  "test": "NVIDIA embedding via existing AI Gateway (/poc/nvidia)",
+  "result": "PASS",
+  "detail": "HTTP 200 '{\"nvidia_key_present\": true, \"ok\": true, \"model_key\": \"nemotron-embed-v2\", \"dims\": 2048, \"fallback_used\": false, \"embedding_ms\": 1758.0, \"parallel_two_2s_reques'",
+  "ms": 6256
+ }
+]

@@ -1,0 +1,2466 @@
+"""Vocabist backend — FastAPI + Repository pattern (MongoDB/Supabase).
+
+Implements Phase 1–3: auth (email/password + native Google ID token), profile /
+onboarding, vocabulary engine, word detail + knowledge graph, saved words,
+daily mission, adaptive spaced-review practice engine, progress / streak / XP,
+entitlements and analytics events.
+
+DB_BACKEND=mongo (default) → MongoRepository (Motor)
+DB_BACKEND=supabase        → SupabaseRepository (supabase-py AsyncClient)
+"""
+import os
+import re
+import json
+import secrets
+import hashlib
+from datetime import datetime, timezone, timedelta, date
+from typing import Optional, List, Any
+
+import httpx
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Query, Response, UploadFile, File
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, EmailStr, Field
+from pydantic import field_validator
+from passwords import hash_password, verify_password, check_password_length
+from dotenv import load_dotenv
+
+from seed_data import WORDS, TOPICS, EXAMS, ARTICLES
+from vocab_schema import (
+    normalize_headword,
+    to_canonical_storage,
+)
+from content_ingest import ingest_word, migrate_content_lifecycle, migrate_canonical, bulk_ingest
+from graph_service import build_word_graph, resolve_all_relationship_refs
+from db import get_db
+
+ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(ROOT_DIR, ".env"))
+
+CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
+# Public base URL of this API (e.g. the Cloud Run service URL). Used only to build
+# absolute audio URLs; when unset, relative /api/... paths are returned.
+APP_URL = (os.environ.get("PUBLIC_API_URL") or os.environ.get("APP_URL", "")).rstrip("/")
+
+# ---- entitlements (centralized; do not scatter tier checks) ----
+ENTITLEMENTS = {
+    "free": {"daily_new_words": 8, "ai_coach_per_day": 3, "locked_exams": ["gre", "gmat"], "unlimited": False},
+    "pro": {"daily_new_words": 9999, "ai_coach_per_day": 9999, "locked_exams": [], "unlimited": True},
+}
+
+
+def entitlements_for(tier: str) -> dict:
+    return ENTITLEMENTS.get(tier or "free", ENTITLEMENTS["free"])
+
+
+# Repository singleton — initialized at module load time (synchronous).
+# The concrete client (Motor / supabase-py) is created lazily on first use.
+repo = get_db()
+
+# Passwords: direct bcrypt, cost 12 (see passwords.py; existing $2b$12$ hashes stay valid).
+
+app = FastAPI(title="Vocabist API")
+api = APIRouter(prefix="/api")
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+
+def now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def slugify(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def make_user_id() -> str:
+    return "user_" + secrets.token_hex(6)
+
+
+def make_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def ensure_aware(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    if isinstance(dt, str):
+        try:
+            dt = datetime.fromisoformat(dt.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def public_user(u: dict) -> dict:
+    return {
+        "user_id": u["user_id"],
+        "email": u.get("email"),
+        "name": u.get("name"),
+        "picture": u.get("picture"),
+        "created_at": u.get("created_at"),
+        "onboarded": u.get("onboarded", False),
+        "tier": u.get("tier", "free"),
+    }
+
+
+async def get_current_user(request: Request) -> dict:
+    auth = request.headers.get("Authorization", "")
+    if not auth.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    token = auth[7:]
+    session = await repo.get_session(token)
+    if not session:
+        raise HTTPException(status_code=401, detail="Invalid session")
+    if ensure_aware(session.get("expires_at")) < now_utc():
+        raise HTTPException(status_code=401, detail="Session expired")
+    user = await repo.get_user_by_id(session["user_id"])
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+    return user
+
+
+async def create_session(user_id: str) -> str:
+    token = make_token()
+    await repo.create_session({
+        "session_token": token,
+        "user_id": user_id,
+        "created_at": now_utc(),
+        "expires_at": now_utc() + timedelta(days=7),
+    })
+    return token
+
+# ---------------------------------------------------------------------------
+# models
+# ---------------------------------------------------------------------------
+
+
+class RegisterBody(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=6)
+    name: str = Field(min_length=1)
+
+    @field_validator("password")
+    @classmethod
+    def _password_bytes(cls, v: str) -> str:
+        return check_password_length(v)
+
+
+class LoginBody(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class GoogleSignInBody(BaseModel):
+    id_token: str = Field(min_length=20, max_length=4096)
+
+
+class OnboardingBody(BaseModel):
+    reason: str
+    level: str
+    daily_minutes: int
+    exam_slug: Optional[str] = None
+    exam_date: Optional[str] = None
+    target_score: Optional[float] = None
+
+
+class AnswerBody(BaseModel):
+    word_id: str
+    mode: str
+    # Legacy: client-judged result. New clients send `answer` and the server scores it.
+    correct: Optional[bool] = None
+    answer: Optional[str] = Field(default=None, max_length=500)
+    response_time_ms: int = 0
+    session_id: Optional[str] = None
+    # one id per question attempt; a repeated id is answered from the record, not re-applied
+    attempt_id: Optional[str] = None
+
+
+class SessionCompleteBody(BaseModel):
+    answered: int = 0
+    correct: int = 0
+    duration_ms: int = 0
+    source: str = "mission"
+    session_id: Optional[str] = None
+
+
+class AnalyticsBody(BaseModel):
+    event: str
+    props: dict = {}
+
+
+class ExamGoalBody(BaseModel):
+    exam_slug: str
+    exam_date: Optional[str] = None
+    target_score: Optional[float] = None
+    daily_minutes: Optional[int] = None
+
+# ---------------------------------------------------------------------------
+# spaced review engine — delegated to the pure adaptive learning engine
+# (see backend/adaptive_learning.py). Kept deterministic and explainable.
+# ---------------------------------------------------------------------------
+from adaptive_learning import (
+    update_progress as adaptive_update_progress,
+    select_learning_priority,
+    calculate_slipping,
+)
+
+# ---------------------------------------------------------------------------
+# question generation
+# ---------------------------------------------------------------------------
+
+from practice_engine import generate_question
+
+
+async def all_words_cache() -> List[dict]:
+    return await repo.find_published_words()
+
+# ---------------------------------------------------------------------------
+# auth routes
+# ---------------------------------------------------------------------------
+
+
+@api.post("/auth/register")
+async def register(body: RegisterBody):
+    existing = await repo.get_user_by_email(body.email.lower())
+    if existing:
+        raise HTTPException(status_code=409, detail="Email already registered")
+    user_id = make_user_id()
+    await repo.create_user({
+        "user_id": user_id,
+        "email": body.email.lower(),
+        "name": body.name,
+        "password_hash": hash_password(body.password),
+        "picture": None,
+        "onboarded": False,
+        "tier": "free",
+        "xp": 0,
+        "streak": 0,
+        "created_at": now_utc(),
+    })
+    token = await create_session(user_id)
+    user = await repo.get_user_by_id(user_id)
+    return {"token": token, "user": public_user(user)}
+
+
+@api.post("/auth/login")
+async def login(body: LoginBody):
+    user = await repo.get_user_by_email(body.email.lower())
+    if not user or not user.get("password_hash") or not verify_password(body.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    token = await create_session(user["user_id"])
+    return {"token": token, "user": public_user(user)}
+
+
+def google_client_ids() -> List[str]:
+    """OAuth client IDs (iOS / Android / web) whose ID tokens this backend accepts."""
+    raw = os.environ.get("GOOGLE_OAUTH_CLIENT_IDS", "")
+    return [c.strip() for c in raw.split(",") if c.strip()]
+
+
+async def verify_google_id_token(id_token: str) -> dict:
+    """Verify a Google ID token with Google and return its claims.
+
+    Checks issuer, audience (one of GOOGLE_OAUTH_CLIENT_IDS), expiry (done by
+    Google's tokeninfo endpoint) and that the email is verified.
+    """
+    allowed = google_client_ids()
+    if not allowed:
+        raise HTTPException(status_code=503, detail="Google sign-in is not configured")
+    try:
+        async with httpx.AsyncClient(timeout=10) as http:
+            resp = await http.get("https://oauth2.googleapis.com/tokeninfo", params={"id_token": id_token})
+    except httpx.HTTPError:
+        raise HTTPException(status_code=503, detail="Google sign-in is temporarily unavailable")
+    if resp.status_code != 200:
+        raise HTTPException(status_code=401, detail="Invalid Google token")
+    claims = resp.json()
+    if claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
+        raise HTTPException(status_code=401, detail="Invalid Google token issuer")
+    if claims.get("aud") not in allowed:
+        raise HTTPException(status_code=401, detail="Google token was issued for another app")
+    if str(claims.get("email_verified")).lower() != "true":
+        raise HTTPException(status_code=401, detail="Google email is not verified")
+    return claims
+
+
+@api.get("/auth/providers")
+async def auth_providers():
+    """Which sign-in methods this deployment supports (the app hides the rest)."""
+    return {"email": True, "google": bool(google_client_ids())}
+
+
+@api.post("/auth/google")
+async def google_sign_in(body: GoogleSignInBody):
+    """Native Google sign-in. Existing accounts (including ones first created with
+    Google) are matched by verified email, so their progress is preserved."""
+    data = await verify_google_id_token(body.id_token)
+    email = (data.get("email") or "").lower()
+    if not email:
+        raise HTTPException(status_code=401, detail="No email in Google token")
+    user = await repo.get_user_by_email(email)
+    if not user:
+        user_id = make_user_id()
+        await repo.create_user({
+            "user_id": user_id,
+            "email": email,
+            "name": data.get("name"),
+            "picture": data.get("picture"),
+            "password_hash": None,
+            "onboarded": False,
+            "tier": "free",
+            "xp": 0,
+            "streak": 0,
+            "created_at": now_utc(),
+        })
+        user = await repo.get_user_by_id(user_id)
+    token = await create_session(user["user_id"])
+    return {"token": token, "user": public_user(user)}
+
+
+@api.get("/auth/me")
+async def me(user: dict = Depends(get_current_user)):
+    return {"user": public_user(user)}
+
+
+@api.post("/auth/logout")
+async def logout(request: Request, user: dict = Depends(get_current_user)):
+    auth = request.headers.get("Authorization", "")
+    if auth.startswith("Bearer "):
+        await repo.delete_session(auth[7:])
+    return {"ok": True}
+
+# ---------------------------------------------------------------------------
+# profile / onboarding
+# ---------------------------------------------------------------------------
+
+
+async def get_or_create_profile(user_id: str) -> dict:
+    prof = await repo.get_profile(user_id)
+    if not prof:
+        prof = {
+            "user_id": user_id,
+            "reason": None,
+            "level": None,
+            "daily_minutes": 10,
+            "exam_slug": None,
+            "exam_date": None,
+            "target_score": None,
+            "streak": 0,
+            "longest_streak": 0,
+            "xp": 0,
+            "last_active_date": None,
+            "created_at": now_utc(),
+        }
+        await repo.create_profile(dict(prof))
+    return prof
+
+
+@api.get("/profile")
+async def get_profile(user: dict = Depends(get_current_user)):
+    prof = await get_or_create_profile(user["user_id"])
+    return {"user": public_user(user), "profile": prof}
+
+
+@api.post("/onboarding")
+async def onboarding(body: OnboardingBody, user: dict = Depends(get_current_user)):
+    await get_or_create_profile(user["user_id"])
+    await repo.update_profile(user["user_id"], {
+        "reason": body.reason,
+        "level": body.level,
+        "daily_minutes": body.daily_minutes,
+        "exam_slug": body.exam_slug,
+        "exam_date": body.exam_date,
+        "target_score": body.target_score,
+        "updated_at": now_utc(),
+    })
+    await repo.update_user(user["user_id"], {"onboarded": True})
+    await repo.log_event(user["user_id"], "onboarding_completed", {"reason": body.reason, "level": body.level})
+    prof = await repo.get_profile(user["user_id"])
+    return {"profile": prof}
+
+
+@api.post("/profile/exam-goal")
+async def set_exam_goal(body: ExamGoalBody, user: dict = Depends(get_current_user)):
+    await get_or_create_profile(user["user_id"])
+    update = {"exam_slug": body.exam_slug, "updated_at": now_utc()}
+    if body.exam_date is not None:
+        update["exam_date"] = body.exam_date
+    if body.target_score is not None:
+        update["target_score"] = body.target_score
+    if body.daily_minutes is not None:
+        update["daily_minutes"] = body.daily_minutes
+    await repo.update_profile(user["user_id"], update)
+    prof = await repo.get_profile(user["user_id"])
+    return {"profile": prof}
+
+# ---------------------------------------------------------------------------
+# words / knowledge graph
+# ---------------------------------------------------------------------------
+
+
+def word_public(w: dict) -> dict:
+    return {k: v for k, v in w.items() if k != "_id"}
+
+
+@api.get("/words")
+async def list_words(
+    search: Optional[str] = None,
+    topic: Optional[str] = None,
+    cefr: Optional[str] = None,
+    exam: Optional[str] = None,
+    limit: int = Query(30, le=100),
+    offset: int = 0,
+    user: dict = Depends(get_current_user),
+):
+    total, words = await repo.list_words(search, topic, cefr, exam, offset, limit)
+    # attach saved + progress status
+    saved = await repo.get_saved_word_ids(user["user_id"])
+    prog = {p["word_id"]: p.get("status", "NEW")
+            for p in await repo.get_all_progress(user["user_id"])}
+    for w in words:
+        w["saved"] = w["id"] in saved
+        w["status"] = prog.get(w["id"], "NEW")
+    return {"total": total, "words": words, "offset": offset, "limit": limit}
+
+
+@api.get("/words/{word_id}")
+async def word_detail(word_id: str, user: dict = Depends(get_current_user)):
+    w = await repo.get_word(word_id)
+    if not w:
+        raise HTTPException(status_code=404, detail="Word not found")
+
+    from word_lesson import family_headwords, resolve_family, word_examples
+
+    graph = await build_word_graph(repo, w)
+    exams = await repo.find_exams_by_slugs(w.get("exam_relevance") or [])
+    saved = await repo.find_saved_word(user["user_id"], word_id)
+    prog = await repo.get_word_progress(user["user_id"], word_id)
+    fam = family_headwords(w)
+    try:
+        fam_found = await repo.find_words_by_headwords(fam + [h.lower() for h in fam]) if fam else []
+    except Exception:
+        fam_found = []
+    await repo.log_event(user["user_id"], "word_viewed", {"word_id": word_id})
+    return {"word": word_public(w), "graph": graph, "exams": exams,
+            "saved": bool(saved), "progress": prog,
+            # additive, read-only presentation fields
+            "examples": word_examples(w), "family": resolve_family(fam, fam_found)}
+
+
+@api.post("/words/{word_id}/save")
+async def save_word(word_id: str, user: dict = Depends(get_current_user)):
+    w = await repo.get_word(word_id)
+    if not w:
+        raise HTTPException(status_code=404, detail="Word not found")
+    await repo.save_word(user["user_id"], word_id)
+    await repo.log_event(user["user_id"], "word_saved", {"word_id": word_id})
+    return {"saved": True}
+
+
+@api.delete("/words/{word_id}/save")
+async def unsave_word(word_id: str, user: dict = Depends(get_current_user)):
+    await repo.unsave_word(user["user_id"], word_id)
+    return {"saved": False}
+
+
+@api.get("/saved")
+async def saved_words(user: dict = Depends(get_current_user)):
+    ids = await repo.get_saved_words_sorted(user["user_id"])
+    words = await repo.find_words_by_ids(ids)
+    order = {wid: i for i, wid in enumerate(ids)}
+    words.sort(key=lambda w: order.get(w["id"], 999))
+    for w in words:
+        w["saved"] = True
+    return {"words": words}
+
+# ---------------------------------------------------------------------------
+# topics / exams
+# ---------------------------------------------------------------------------
+
+
+@api.get("/topics")
+async def get_topics(user: dict = Depends(get_current_user)):
+    topics = await repo.get_topics()
+    for t in topics:
+        t["word_count"] = await repo.count_words_by_topic(t["slug"])
+    return {"topics": topics}
+
+
+@api.get("/exams")
+async def get_exams(user: dict = Depends(get_current_user)):
+    exams = await repo.get_exams()
+    prof = await get_or_create_profile(user["user_id"])
+    for e in exams:
+        e["word_count"] = await repo.count_words_by_exam(e["slug"])
+        e["active"] = prof.get("exam_slug") == e["slug"]
+    return {"exams": exams, "active_exam": prof.get("exam_slug"), "exam_date": prof.get("exam_date"),
+            "target_score": prof.get("target_score")}
+
+
+@api.get("/discover/overview")
+async def discover_overview(user: dict = Depends(get_current_user)):
+    """Level counts, topic progress and recommended words for the Discover screen.
+    Read-only; computed from published words and the student's own progress."""
+    from discover_overview import build_discover_overview
+
+    prof = await get_or_create_profile(user["user_id"])
+    return build_discover_overview(
+        prof,
+        await all_words_cache(),
+        await repo.get_all_progress(user["user_id"]),
+        await repo.get_topics(),
+        await repo.get_exams(),
+        await repo.get_saved_word_ids(user["user_id"]),
+    )
+
+
+@api.get("/exams/{slug}")
+async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    words = await repo.find_published_words_by_exam(slug)
+    prog = {p["word_id"]: p for p in await repo.get_all_progress(user["user_id"])}
+    mastered = sum(1 for w in words if prog.get(w["id"], {}).get("status") == "MASTERED")
+    learning = sum(1 for w in words if prog.get(w["id"], {}).get("status") in ("LEARNING", "RECALLING", "SEEN"))
+    prof = await get_or_create_profile(user["user_id"])
+    days_left = None
+    if prof.get("exam_slug") == slug and prof.get("exam_date"):
+        try:
+            ed = date.fromisoformat(prof["exam_date"])
+            days_left = (ed - date.today()).days
+        except Exception:
+            days_left = None
+    for w in words:
+        w["status"] = prog.get(w["id"], {}).get("status", "NEW")
+    return {
+        "exam": exam,
+        "words": words,
+        "total_words": len(words),
+        "mastered": mastered,
+        "learning": learning,
+        "days_left": days_left,
+        "is_active": prof.get("exam_slug") == slug,
+        "target_score": prof.get("target_score") if prof.get("exam_slug") == slug else None,
+        "words_per_day": max(5, round(prof.get("daily_minutes", 10) * 1.2)) if prof.get("exam_slug") == slug else None,
+        "locked": slug in entitlements_for(user.get("tier"))["locked_exams"],
+    }
+
+# ---------------------------------------------------------------------------
+# mission + practice
+# ---------------------------------------------------------------------------
+
+
+async def select_mission_words(user: dict) -> dict:
+    prof = await get_or_create_profile(user["user_id"])
+    target = max(5, round(prof.get("daily_minutes", 10) * 1.2))
+    now = now_utc()
+
+    progresses = await repo.get_all_progress(user["user_id"])
+    seen_ids = {p["word_id"] for p in progresses}
+
+    # due for review — ranked by the adaptive priority engine
+    due = [p for p in progresses if ensure_aware(p.get("next_review_at")) and ensure_aware(p["next_review_at"]) <= now and p.get("status") != "MASTERED"]
+    active_exam = prof.get("exam_slug")
+    due_meta = {w["id"]: w for w in await repo.find_words_by_ids([p["word_id"] for p in due])} if due else {}
+    for p in due:
+        pr = select_learning_priority(p, due_meta.get(p["word_id"], {}), now, active_exam)
+        p["_priority"] = pr["priority"]
+    due.sort(key=lambda p: -p["_priority"])
+    due_ids = [p["word_id"] for p in due][:target]
+
+    # new words filtered by exam/level
+    candidates = await repo.find_words_for_mission(seen_ids, prof.get("exam_slug"))
+    # Imported / AI words may store NULL for these fields; treat missing as 0.
+    candidates.sort(key=lambda w: (-(w.get("academic_importance") or 0), -(w.get("frequency") or 0)))
+    remaining = max(0, target - len(due_ids))
+    new_ids = [w["id"] for w in candidates][:max(remaining, min(5, len(candidates)))]
+    ent = entitlements_for(user.get("tier"))
+    new_ids = new_ids[:ent["daily_new_words"]]
+
+    return {"target": target, "due_ids": due_ids, "new_ids": new_ids,
+            "review_count": len(due_ids), "new_count": len(new_ids),
+            "estimated_minutes": prof.get("daily_minutes", 10)}
+
+
+@api.get("/mission")
+async def mission(user: dict = Depends(get_current_user)):
+    sel = await select_mission_words(user)
+    prof = await get_or_create_profile(user["user_id"])
+    total = sel["review_count"] + sel["new_count"]
+    # continue card = most recent LEARNING/RECALLING word
+    recent = await repo.get_progress_by_statuses(
+        user["user_id"], ["LEARNING", "RECALLING"]
+    )
+    # Sort by last_reviewed_at descending
+    recent_sorted = sorted(
+        [p for p in recent if p.get("last_reviewed_at")],
+        key=lambda p: ensure_aware(p["last_reviewed_at"]) or now_utc(),
+        reverse=True,
+    )
+    continue_word = None
+    if recent_sorted:
+        cw = await repo.get_word(recent_sorted[0]["word_id"])
+        if cw:
+            continue_word = {"id": cw["id"], "headword": cw["headword"],
+                             "simple_definition": cw["simple_definition"], "cefr": cw.get("cefr")}
+    return {
+        "total_words": total,
+        "review_count": sel["review_count"],
+        "new_count": sel["new_count"],
+        "estimated_minutes": max(1, round(total * 0.6)) if total else 0,
+        "streak": prof.get("streak", 0),
+        "xp": prof.get("xp", 0),
+        "daily_minutes": prof.get("daily_minutes", 10),
+        "continue_word": continue_word,
+    }
+
+
+PRACTICE_SET_SIZE = 15
+
+
+async def due_review_ids(user: dict, limit: int = PRACTICE_SET_SIZE) -> List[str]:
+    """Due (not mastered) words ranked by the existing priority engine, overdue first."""
+    prof = await get_or_create_profile(user["user_id"])
+    now = now_utc()
+    progresses = await repo.get_all_progress(user["user_id"])
+    due = [p for p in progresses if ensure_aware(p.get("next_review_at"))
+           and ensure_aware(p["next_review_at"]) <= now and p.get("status") != "MASTERED"]
+    meta = {w["id"]: w for w in await repo.find_words_by_ids([p["word_id"] for p in due])} if due else {}
+    for p in due:
+        p["_priority"] = select_learning_priority(p, meta.get(p["word_id"], {}), now, prof.get("exam_slug"))["priority"]
+    due.sort(key=lambda p: (-p["_priority"], ensure_aware(p["next_review_at"])))
+    return [p["word_id"] for p in due][:limit]
+
+
+async def weak_word_ids(user_id: str, limit: int = PRACTICE_SET_SIZE) -> List[str]:
+    """Practised, not-yet-mastered words with the lowest mastery / recent misses."""
+    progresses = [p for p in await repo.get_all_progress(user_id)
+                  if p.get("status") in ("SEEN", "LEARNING", "RECALLING") and int(p.get("times_seen", 0) or 0) > 0]
+
+    def rank(p):
+        recent = list(p.get("recent_results") or [])[-3:]
+        return (-recent.count(0), float(p.get("mastery_score", 0) or 0))
+    progresses.sort(key=rank)
+    return [p["word_id"] for p in progresses][:limit]
+
+
+SESSION_SOURCES = {"mission", "new", "review", "slipping", "weak", "saved", "topic", "level",
+                   "exam", "word", "list"}
+TEACH_SOURCES = {"mission", "new", "exam", "topic", "level"}
+STRENGTHEN_SOURCES = {"saved", "topic", "level", "weak", "word", "list", "exam"}
+
+
+@api.post("/practice/start")
+async def practice_start(
+    source: str = Query("mission"),
+    ref: Optional[str] = None,
+    mode: Optional[str] = None,
+    audio: bool = Query(True),
+    user: dict = Depends(get_current_user),
+):
+    """Build a practice set. Starting (or abandoning) a session never changes
+    progress; only answers submitted to /practice/answer do."""
+    from practice_session import new_session_id
+    pool = await all_words_cache()
+    pool_by_id = {w["id"]: w for w in pool}
+
+    if source == "new":
+        sel = await select_mission_words(user)
+        word_ids = sel["new_ids"]          # already capped by the daily entitlement
+    elif source == "review":
+        word_ids = await due_review_ids(user)
+    elif source == "weak":
+        word_ids = await weak_word_ids(user["user_id"])
+    elif source == "level" and ref and ref.upper() in ("A1", "A2", "B1", "B2", "C1", "C2"):
+        lvl = ref.upper()
+        prog_all = {p["word_id"]: p for p in await repo.get_all_progress(user["user_id"])}
+        at_level = [w for w in pool if (w.get("cefr") or "").upper() == lvl]
+        practised = sorted([w for w in at_level if w["id"] in prog_all and prog_all[w["id"]].get("status") != "MASTERED"],
+                           key=lambda w: float(prog_all[w["id"]].get("mastery_score", 0) or 0))
+        fresh = sorted([w for w in at_level if w["id"] not in prog_all],
+                       key=lambda w: (-(w.get("academic_importance") or 0), -(w.get("frequency") or 0), w["headword"]))
+        new_cap = entitlements_for(user.get("tier"))["daily_new_words"]
+        word_ids = ([w["id"] for w in practised] + [w["id"] for w in fresh[:new_cap]])[:PRACTICE_SET_SIZE]
+    elif source == "mission":
+        sel = await select_mission_words(user)
+        word_ids = sel["due_ids"] + sel["new_ids"]
+    elif source == "exam" and ref:
+        if ref in entitlements_for(user.get("tier"))["locked_exams"]:
+            raise HTTPException(status_code=402, detail="Upgrade to Pro to practice this exam")
+        word_ids = (await repo.find_published_words_by_exam_ids(ref))[:15]
+    elif source == "topic" and ref:
+        word_ids = (await repo.find_published_words_by_topic_ids(ref))[:15]
+    elif source == "word" and ref:
+        word_ids = [ref]
+    elif source == "list" and ref:
+        tokens = [x for x in ref.split(",") if x][:15]
+        word_ids = []
+        for tk in tokens:
+            wid = tk if await repo.word_exists(tk) else await ensure_word(tk)
+            if wid:
+                word_ids.append(wid)
+    elif source == "slipping":
+        word_ids = await slipping_word_ids(user["user_id"])
+    elif source == "saved":
+        saved_list = await repo.get_saved_words_sorted(user["user_id"])
+        word_ids = saved_list[:15]
+    else:
+        sel = await select_mission_words(user)
+        word_ids = sel["due_ids"] + sel["new_ids"]
+
+    session_id = new_session_id()
+    if not word_ids:
+        return {"questions": [], "count": 0, "source": source, "session_id": session_id}
+
+    progresses = {p["word_id"]: p for p in await repo.find_progress_by_words(
+        user["user_id"], word_ids
+    )}
+
+    from practice_engine import build_question as _build_question
+    now = now_utc()
+    questions = []
+    session_modes: List[str] = []
+    for wid in word_ids:
+        w = pool_by_id.get(wid)
+        if not w:
+            continue
+        prog = progresses.get(wid)
+        q = generate_question(w, pool, prog, requested_mode=mode, session_modes=session_modes,
+                              allow_audio=audio, now=now)
+        if not q:
+            continue  # graceful skip: no reliable question for this word
+        session_modes.append(q["mode"])
+        status = (prog or {}).get("status", "NEW")
+        # short lesson card first: new words in learning sessions, or words missed repeatedly
+        q["teach"] = (status == "NEW" and source in TEACH_SOURCES) or bool(q.get("reinforce"))
+        q["status"] = status
+        q["card"] = {
+            "headword": w["headword"], "phonetic": w.get("phonetic"),
+            "simple_definition": w.get("simple_definition"), "easy_meaning": w.get("easy_meaning"),
+            "example": w.get("example"), "cefr": w.get("cefr"),
+            "part_of_speech": w.get("part_of_speech"),
+            "synonyms": w.get("synonyms", [])[:3],
+        }
+        questions.append(q)
+
+    # One optional, unscored "use it" step in strengthen sessions, for a word the
+    # student already recalls (writing never changes progress).
+    if source in STRENGTHEN_SOURCES and questions:
+        target = next((q for q in questions if q.get("status") in ("RECALLING", "MASTERED")), None)
+        if target is None and source == "word":
+            target = questions[0]
+        if target:
+            su = _build_question(pool_by_id[target["word_id"]], "sentence_usage", pool)
+            if su:
+                su.update({"teach": False, "status": target.get("status"), "card": target["card"]})
+                questions.append(su)
+
+    for i, q in enumerate(questions):
+        q["attempt_key"] = f"{session_id}:{i}"
+    await repo.log_event(user["user_id"], "learning_session_started",
+                         {"source": source, "count": len(questions), "session_id": session_id})
+    return {"questions": questions, "count": len(questions), "source": source, "session_id": session_id,
+            "scored_count": sum(1 for q in questions if q["mode"] != "sentence_usage")}
+
+
+_RECENT_ATTEMPTS: dict = {}     # (user_id, attempt_id) -> response; first line of duplicate defence
+_RECENT_ATTEMPTS_MAX = 5000
+
+
+@api.get("/practice/overview")
+async def practice_overview(user: dict = Depends(get_current_user)):
+    """Counts for the Practice tab (read-only, real data only)."""
+    sel = await select_mission_words(user)
+    progresses = await repo.get_all_progress(user["user_id"])
+    now = now_utc()
+    due = [p for p in progresses if ensure_aware(p.get("next_review_at"))
+           and ensure_aware(p["next_review_at"]) <= now and p.get("status") != "MASTERED"]
+    overdue = [p for p in due if (now - ensure_aware(p["next_review_at"])) >= timedelta(days=1)]
+    weak = await weak_word_ids(user["user_id"], limit=1000)
+    saved = await repo.get_saved_words_sorted(user["user_id"])
+    return {
+        "new_available": sel["new_count"],
+        "reviews": {"due": len(due), "overdue": len(overdue)},
+        "weak_count": len(weak),
+        "saved_count": len(saved),
+        "practised_count": sum(1 for p in progresses if int(p.get("times_seen", 0) or 0) > 0),
+    }
+
+
+@api.post("/practice/answer")
+async def practice_answer(body: AnswerBody, user: dict = Depends(get_current_user)):
+    """Record one answer through the existing adaptive engine.
+
+    * Scored on the server when `answer` is sent (question rebuilt
+      deterministically); the legacy `correct` flag is used only otherwise.
+    * A repeated `attempt_id` returns the recorded result without touching
+      progress or XP again (in-process cache, then the persisted answer events).
+    """
+    from practice_engine import UNSCORED_MODES, rebuild_question, score_answer
+    from practice_session import find_attempt, session_started_at, valid_attempt_id, valid_session_id
+
+    if body.mode in UNSCORED_MODES:
+        raise HTTPException(status_code=400, detail="This exercise is not scored")
+    uid = user["user_id"]
+    sid = body.session_id if valid_session_id(body.session_id) else None
+    aid = body.attempt_id if valid_attempt_id(body.attempt_id) else None
+    now = now_utc()
+
+    if aid:
+        cached = _RECENT_ATTEMPTS.get((uid, aid))
+        if cached:
+            return {**cached, "duplicate": True}
+        if sid:
+            since = session_started_at(sid, now)
+            try:
+                prior = find_attempt(await repo.get_answer_events_since(uid, since), sid, aid) if since else None
+            except Exception:
+                prior = None
+            if prior:
+                p = prior.get("props") or {}
+                cur = await repo.get_word_progress(uid, body.word_id) or {}
+                return {"duplicate": True, "correct": bool(p.get("correct")), "correct_answer": p.get("correct_answer"),
+                        "status": cur.get("status", p.get("status_after")),
+                        "mastery_score": cur.get("mastery_score", p.get("mastery_after")),
+                        "confidence_score": cur.get("confidence_score"), "difficulty": cur.get("difficulty"),
+                        "xp_gain": 0, "just_mastered": False, "reason_codes": [],
+                        "next_review_at": ensure_aware(cur["next_review_at"]).isoformat() if cur.get("next_review_at") else None}
+
+    word_meta = await repo.get_word(body.word_id)
+    if not word_meta:
+        raise HTTPException(status_code=404, detail="Word not found")
+
+    # The server always decides correctness. A client-sent `correct` flag is
+    # ignored (older app versions that only send it are asked to update).
+    if body.answer is None:
+        raise HTTPException(status_code=422, detail="Please update Vocabist to keep practising.")
+    q = rebuild_question(word_meta, body.mode, await all_words_cache())
+    if not q:
+        raise HTTPException(status_code=409, detail="This question can no longer be checked. It was skipped.")
+    correct = score_answer(q, body.answer, body.response_time_ms)["correct"]
+    correct_answer = q["answer"]
+
+    if aid:
+        # Two identical requests in flight: the second waits and gets the recorded result.
+        lock = _ATTEMPT_LOCKS.setdefault((uid, aid), _asyncio.Lock())
+        async with lock:
+            cached = _RECENT_ATTEMPTS.get((uid, aid))
+            if cached:
+                return {**cached, "duplicate": True}
+            return await _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now)
+    return await _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now)
+
+
+_ATTEMPT_LOCKS: dict = {}
+
+
+async def _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now) -> dict:
+    prev = await repo.get_word_progress(uid, body.word_id)
+    updated = adaptive_update_progress(prev, correct, body.response_time_ms, word_meta, now)
+    updated_full = {"user_id": uid, "word_id": body.word_id, **updated}
+    if not prev:
+        updated_full["created_at"] = now
+    was_mastered = bool(prev and prev.get("status") == "MASTERED")
+    await repo.upsert_word_progress(uid, body.word_id, updated_full)
+    xp_gain = 10 if correct else 2
+    await repo.increment_user_xp(uid, xp_gain)
+
+    just_mastered = updated["status"] == "MASTERED" and not was_mastered
+    if just_mastered:
+        await repo.log_event(uid, "word_mastered", {"word_id": body.word_id})
+    await repo.log_event(uid, "answer_submitted", {
+        "word_id": body.word_id, "correct": correct, "mode": body.mode,
+        "session_id": sid, "attempt_id": aid, "correct_answer": correct_answer,
+        "mastery_before": round(float((prev or {}).get("mastery_score", 0) or 0), 1),
+        "mastery_after": round(float(updated["mastery_score"]), 1),
+        "status_before": (prev or {}).get("status", "NEW"), "status_after": updated["status"],
+    })
+
+    result = {"correct": correct, "correct_answer": correct_answer,
+              "status": updated["status"], "mastery_score": updated["mastery_score"],
+              "confidence_score": updated["confidence_score"], "difficulty": updated["difficulty"],
+              "xp_gain": xp_gain, "just_mastered": just_mastered,
+              "reason_codes": updated["last_reason_codes"],
+              "next_review_at": updated["next_review_at"].isoformat(), "duplicate": False}
+    if aid:
+        if len(_RECENT_ATTEMPTS) >= _RECENT_ATTEMPTS_MAX:
+            _RECENT_ATTEMPTS.clear()
+            _ATTEMPT_LOCKS.clear()
+        _RECENT_ATTEMPTS[(uid, aid)] = {**result, "xp_gain": 0, "just_mastered": False}
+    return result
+
+
+_COMPLETED_SESSIONS: dict = {}   # (user_id, session_id) -> response
+
+
+_COMPLETE_LOCKS: dict = {}
+
+
+@api.post("/practice/complete")
+async def practice_complete(body: SessionCompleteBody, user: dict = Depends(get_current_user)):
+    """Finish a session. The summary and the stored study session use only
+    answers the server recorded for that session; completing the same session
+    twice does not count it twice. Without a valid session id nothing is
+    recorded (client-sent counts are never trusted)."""
+    from practice_session import valid_session_id
+    uid = user["user_id"]
+    sid = body.session_id if valid_session_id(body.session_id) else None
+    if not sid:
+        prof = await get_or_create_profile(uid)
+        return {"streak": prof.get("streak", 0), "longest_streak": prof.get("longest_streak", 0),
+                "summary": None, "recorded": False}
+    lock = _COMPLETE_LOCKS.setdefault((uid, sid), _asyncio.Lock())
+    async with lock:
+        return await _complete_session(body, user, uid, sid)
+
+
+async def _complete_session(body: SessionCompleteBody, user: dict, uid: str, sid: str) -> dict:
+    from practice_session import session_events, session_started_at, summarize_session
+    summary = None
+    if sid:
+        done = _COMPLETED_SESSIONS.get((uid, sid))
+        if done:
+            return {**done, "already_completed": True}
+        since = session_started_at(sid, now_utc())
+        try:
+            if since:
+                completed = [e for e in await repo.get_events_since(uid, "learning_session_completed", since)
+                             if (e.get("props") or {}).get("session_id") == sid]
+                events = session_events(await repo.get_answer_events_since(uid, since), sid)
+            else:
+                completed, events = [], []
+        except Exception:
+            completed, events = [], None
+        if events is not None:
+            words = {w["id"]: w for w in await repo.find_words_by_ids(
+                list({(e.get("props") or {}).get("word_id") for e in events} - {None}))} if events else {}
+            summary = summarize_session(events, words)
+        if completed:
+            prof = await get_or_create_profile(uid)
+            res = {"streak": prof.get("streak", 0), "longest_streak": prof.get("longest_streak", 0),
+                   "summary": summary, "already_completed": True}
+            _COMPLETED_SESSIONS[(uid, sid)] = res
+            return res
+        if summary is None:
+            # recorded answers could not be read: never fall back to client counts
+            raise HTTPException(status_code=503, detail="Your session could not be finished right now. Please try again.")
+        if summary is not None:
+            if summary["answered"] == 0:
+                # nothing was recorded: not a study session, streak untouched
+                prof = await get_or_create_profile(uid)
+                return {"streak": prof.get("streak", 0), "longest_streak": prof.get("longest_streak", 0),
+                        "summary": summary, "recorded": False}
+            body.answered, body.correct = summary["answered"], summary["correct"]
+    result = await _complete_session_legacy(body, user)
+    result["recorded"] = True
+    if sid:
+        result["summary"] = summary
+        _COMPLETED_SESSIONS[(uid, sid)] = {**result}
+    return result
+
+
+async def _complete_session_legacy(body: SessionCompleteBody, user: dict) -> dict:
+    prof = await get_or_create_profile(user["user_id"])
+    today = date.today().isoformat()
+    last = prof.get("last_active_date")
+    # last_active_date might come back as a date object or string
+    if hasattr(last, "isoformat"):
+        last = last.isoformat()
+    streak = prof.get("streak", 0)
+    if last != today:
+        yesterday = (date.today() - timedelta(days=1)).isoformat()
+        streak = streak + 1 if last == yesterday else 1
+    longest = max(prof.get("longest_streak", 0), streak)
+    session_doc = {
+        "user_id": user["user_id"], "answered": body.answered, "correct": body.correct,
+        "duration_ms": body.duration_ms, "source": body.source, "created_at": now_utc(),
+    }
+    await repo.complete_practice_session(
+        user["user_id"], streak, longest, today, session_doc
+    )
+    await repo.log_event(user["user_id"], "learning_session_completed",
+                    {"answered": body.answered, "correct": body.correct, "source": body.source,
+                     "session_id": body.session_id})
+    return {"streak": streak, "longest_streak": longest}
+
+# ---------------------------------------------------------------------------
+# progress
+# ---------------------------------------------------------------------------
+
+XP_PER_LEVEL = 500
+
+
+@api.get("/progress")
+async def progress(user: dict = Depends(get_current_user)):
+    prof = await get_or_create_profile(user["user_id"])
+    progresses = await repo.get_all_progress(user["user_id"])
+
+    # Mastery distribution — real counts from user_word_progress
+    dist = {"SEEN": 0, "LEARNING": 0, "RECALLING": 0, "MASTERED": 0}
+    for p in progresses:
+        s = p.get("status")
+        if s in dist:
+            dist[s] += 1
+
+    learned = dist["LEARNING"] + dist["RECALLING"] + dist["MASTERED"]
+    mastered = dist["MASTERED"]
+    in_progress = dist["SEEN"] + dist["LEARNING"] + dist["RECALLING"]
+    total_correct = sum(p.get("times_correct", 0) for p in progresses)
+    total_answered = sum(p.get("times_correct", 0) + p.get("times_wrong", 0) for p in progresses)
+    accuracy = round(100 * total_correct / total_answered) if total_answered else 0
+
+    # Recently mastered — up to 5 most-recently mastered words
+    mastered_progs = [
+        p for p in progresses
+        if p.get("status") == "MASTERED" and p.get("updated_at")
+    ]
+    mastered_progs.sort(
+        key=lambda p: ensure_aware(p["updated_at"]) or now_utc(), reverse=True,
+    )
+    mastered_ids = [p["word_id"] for p in mastered_progs[:5]]
+    mastered_words = {w["id"]: w for w in await repo.find_words_by_ids(mastered_ids)} if mastered_ids else {}
+    recently_mastered = []
+    for p in mastered_progs[:5]:
+        w = mastered_words.get(p["word_id"])
+        if w:
+            recently_mastered.append({
+                "word_id": w["id"],
+                "headword": w["headword"],
+                "cefr": w.get("cefr"),
+                "mastery_score": round(float(p.get("mastery_score", 0))),
+                "mastered_at": (ensure_aware(p["updated_at"]) or now_utc()).isoformat(),
+            })
+
+    # Weak areas — real per-topic breakdown with counts
+    words = await repo.load_all_words_minimal()
+    word_topics = {w["id"]: w.get("topic") for w in words}
+    topic_data: dict = {}  # topic -> {scores, mastered, total}
+    for p in progresses:
+        t = word_topics.get(p["word_id"])
+        if not t:
+            continue
+        td = topic_data.setdefault(t, {"scores": [], "mastered": 0, "total": 0})
+        td["scores"].append(float(p.get("mastery_score", 0)))
+        td["total"] += 1
+        if p.get("status") == "MASTERED":
+            td["mastered"] += 1
+    topics_list = await repo.get_topics()
+    topic_names = {t["slug"]: t["name"] for t in topics_list}
+    weak_areas = []
+    for t, td in topic_data.items():
+        if td["scores"]:
+            weak_areas.append({
+                "topic": t,
+                "name": topic_names.get(t, t.title()),
+                "avg_mastery": round(sum(td["scores"]) / len(td["scores"])),
+                "mastered_count": td["mastered"],
+                "total_count": td["total"],
+                "mastery_percent": round(100 * td["mastered"] / td["total"]) if td["total"] else 0,
+            })
+    weak_areas.sort(key=lambda x: x["avg_mastery"])
+    # Keep top 3 weakest for weak_areas; also return all for the full picture
+    weak = weak_areas[:3]
+
+    xp = prof.get("xp", 0)
+    level = xp // XP_PER_LEVEL + 1
+    sessions = await repo.get_study_sessions(user["user_id"])
+    study_minutes = round(sum(s.get("duration_ms", 0) for s in sessions) / 60000)
+
+    return {
+        "words_learned": learned,
+        "words_mastered": mastered,
+        "in_progress": in_progress,
+        "accuracy": accuracy,
+        "retention": accuracy,
+        "streak": prof.get("streak", 0),
+        "longest_streak": prof.get("longest_streak", 0),
+        "xp": xp,
+        "level": level,
+        "xp_into_level": xp % XP_PER_LEVEL,
+        "xp_per_level": XP_PER_LEVEL,
+        "study_minutes": study_minutes,
+        "total_sessions": len(sessions),
+        "mastery_distribution": dist,
+        "recently_mastered": recently_mastered,
+        "weak_areas": weak,
+        "cefr_level": prof.get("level"),
+        "achievements": compute_achievements(learned, mastered, prof.get("longest_streak", 0)),
+    }
+
+
+@api.get("/home/summary")
+async def home_summary(
+    tz_offset: int = Query(0, ge=-840, le=840),
+    user: dict = Depends(get_current_user),
+):
+    """Today's goal, reviews due and the last 7 days for the Home screen.
+    `tz_offset` is the app's Date.getTimezoneOffset() (minutes, UTC minus local)."""
+    from home_summary import build_home_summary, window_start
+
+    prof = await get_or_create_profile(user["user_id"])
+    progresses = await repo.get_all_progress(user["user_id"])
+    now = now_utc()
+    try:
+        events = await repo.get_answer_events_since(user["user_id"], window_start(now, tz_offset))
+    except Exception as e:  # activity log unavailable: say so instead of reporting zeros
+        logging.getLogger("vocabist").warning("home summary: answer events unavailable: %s", e)
+        events = None
+    return build_home_summary(prof, progresses, events, now, tz_offset)
+
+
+@api.get("/progress/overview")
+async def progress_overview(
+    tz_offset: int = Query(0, ge=-840, le=840),
+    user: dict = Depends(get_current_user),
+):
+    """Everything the Progress screen shows, in one read-only request for the
+    signed-in student only. Each section degrades on its own: if the answer log
+    cannot be read, activity/recall/sessions come back null instead of zero."""
+    import progress_insights as pi
+    uid = user["user_id"]
+    now = now_utc()
+    prof = await get_or_create_profile(uid)
+    progresses = await repo.get_all_progress(uid)
+    published = await all_words_cache()
+    by_id = {w["id"]: w for w in published}
+    since = pi.window_start(now, tz_offset)
+
+    try:
+        events = pi.dedupe_answers(await repo.get_answer_events_since(uid, since))
+        completed = await repo.get_events_since(uid, "learning_session_completed", since)
+    except Exception as e:
+        logging.getLogger("vocabist").warning("progress overview: events unavailable: %s", e)
+        events, completed = None, []
+    try:
+        sessions = await repo.get_study_sessions(uid)
+    except Exception:
+        sessions = None
+    try:
+        topics = await repo.get_topics()
+    except Exception:
+        topics = None
+
+    counts = pi.vocabulary_counts(progresses, now)
+    weak = []
+    for wid in await weak_word_ids(uid, limit=6):
+        p = next((x for x in progresses if x.get("word_id") == wid), None)
+        w = by_id.get(wid) or {}
+        if p:
+            weak.append({"word_id": wid, "headword": w.get("headword") or wid, "cefr": w.get("cefr"),
+                         "simple_definition": w.get("simple_definition"),
+                         "reasons": pi.strengthen_reasons(p, now)})
+    try:
+        new_available = (await select_mission_words(user))["new_count"]
+    except Exception:
+        new_available = 0
+
+    return {
+        "is_new_student": counts["encountered"] == 0,
+        "counts": counts,
+        "activity": pi.activity(events, progresses, now, tz_offset) if events is not None else None,
+        "recall": pi.recall(events, progresses, since, now) if events is not None else None,
+        "levels": pi.by_level(published, progresses),
+        "topics": pi.by_topic(published, progresses, topics, now) if topics is not None else None,
+        "strengthen": weak,
+        "sessions": pi.recent_sessions(sessions, completed, events or [], tz_offset) if sessions is not None else None,
+        "next_step": pi.next_step(counts, weak, new_available, (prof.get("level") or "").upper()),
+        "streak": {"current": prof.get("streak", 0), "longest": prof.get("longest_streak", 0)},
+        "student_level": prof.get("level"),
+    }
+
+
+DAILY_MINUTE_CHOICES = (5, 10, 15, 20, 30)
+CEFR_CHOICES = ("A1", "A2", "B1", "B2", "C1", "C2")
+REASON_CHOICES = ("School", "Competitive exams", "IELTS", "TOEFL", "SAT", "GRE", "Study abroad",
+                  "Career", "Everyday English", "Academic English")
+
+
+class ProfileUpdateBody(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=60)
+    daily_minutes: Optional[int] = None
+    level: Optional[str] = None
+    reason: Optional[str] = None
+
+
+@api.patch("/profile")
+async def update_profile_endpoint(body: ProfileUpdateBody, user: dict = Depends(get_current_user)):
+    """Update the signed-in student's own name and learning preferences.
+    Only the listed fields are accepted; plan limits are not affected."""
+    uid = user["user_id"]
+    prof_update: dict = {}
+    if body.daily_minutes is not None:
+        if body.daily_minutes not in DAILY_MINUTE_CHOICES:
+            raise HTTPException(status_code=422, detail="Choose 5, 10, 15, 20 or 30 minutes")
+        prof_update["daily_minutes"] = body.daily_minutes
+    if body.level is not None:
+        if body.level.upper() not in CEFR_CHOICES:
+            raise HTTPException(status_code=422, detail="Choose a level from A1 to C2")
+        prof_update["level"] = body.level.upper()
+    if body.reason is not None:
+        if body.reason not in REASON_CHOICES:
+            raise HTTPException(status_code=422, detail="Unknown learning goal")
+        prof_update["reason"] = body.reason
+    name = " ".join(body.name.split()) if body.name is not None else None
+    if body.name is not None and not name:
+        raise HTTPException(status_code=422, detail="Name cannot be empty")
+    await get_or_create_profile(uid)
+    if prof_update:
+        await repo.update_profile(uid, {**prof_update, "updated_at": now_utc()})
+    if name:
+        await repo.update_user(uid, {"name": name})
+    fresh_user = await repo.get_user_by_id(uid) or user
+    return {"user": public_user(fresh_user), "profile": await repo.get_profile(uid)}
+
+
+class AccountDeleteBody(BaseModel):
+    # Email accounts re-enter their password; Google accounts (no password)
+    # type their email address instead.
+    password: Optional[str] = Field(default=None, max_length=200)
+    confirm_email: Optional[str] = Field(default=None, max_length=320)
+
+
+@api.post("/account/delete")
+async def delete_account(body: AccountDeleteBody, user: dict = Depends(get_current_user)):
+    """Permanently delete the signed-in student's account and learning data.
+    Ownership comes only from the session token; no other id is accepted.
+    Removes: sessions, profile, subscription record, word progress, saved words,
+    study sessions, analytics events, AI Coach usage, then the user; and blanks
+    the user id in the local AI usage log. Vocabulary and other users are untouched."""
+    import hashlib
+    uid = user["user_id"]
+    if user.get("password_hash"):
+        if not body.password or not verify_password(body.password, user["password_hash"]):
+            raise HTTPException(status_code=403, detail="Your password is not correct.")
+    else:
+        if (body.confirm_email or "").strip().lower() != (user.get("email") or "").lower():
+            raise HTTPException(status_code=403, detail="Type your account email to confirm.")
+    audit = logging.getLogger("vocabist.audit")
+    ref = hashlib.sha256(uid.encode()).hexdigest()[:16]
+    try:
+        removed = await repo.delete_user_account(uid)
+    except Exception as e:
+        audit.error('{"event": "account_delete_failed", "user_ref": "%s", "error": "%s"}', ref, type(e).__name__)
+        raise HTTPException(status_code=500, detail="Your account could not be fully deleted. Please try again.")
+    if await repo.get_user_by_id(uid):
+        audit.error('{"event": "account_delete_incomplete", "user_ref": "%s"}', ref)
+        raise HTTPException(status_code=500, detail="Your account could not be fully deleted. Please try again.")
+    try:
+        from ai import state_store
+        removed["ai_usage_log_anonymised"] = await state_store.forget_user_usage(uid)
+    except Exception:
+        removed["ai_usage_log_anonymised"] = -1
+    for cache in (_RECENT_ATTEMPTS, _COMPLETED_SESSIONS, _ATTEMPT_LOCKS, _COMPLETE_LOCKS):
+        for k in [k for k in cache if k and k[0] == uid]:
+            cache.pop(k, None)
+    _sentence_hits.pop(uid, None)
+    _translate_hits.pop(uid, None)
+    audit.info('{"event": "account_deleted", "user_ref": "%s", "removed": %s}', ref, json.dumps(removed))
+    return {"deleted": True, "removed": removed}
+
+
+class PasswordChangeBody(BaseModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=6, max_length=200)
+
+    @field_validator("new_password")
+    @classmethod
+    def _new_password_bytes(cls, v: str) -> str:
+        return check_password_length(v)
+
+
+@api.post("/auth/password")
+async def change_password(body: PasswordChangeBody, user: dict = Depends(get_current_user)):
+    """Change the password of an email account (requires the current password)."""
+    if not user.get("password_hash"):
+        raise HTTPException(status_code=400, detail="This account signs in with Google, so it has no password to change.")
+    if not verify_password(body.current_password, user["password_hash"]):
+        raise HTTPException(status_code=400, detail="Your current password is not correct.")
+    if body.new_password == body.current_password:
+        raise HTTPException(status_code=400, detail="Choose a password you haven't used here.")
+    await repo.update_user(user["user_id"], {"password_hash": hash_password(body.new_password)})
+    await repo.log_event(user["user_id"], "password_changed", {})
+    return {"ok": True}
+
+
+def compute_achievements(learned: int, mastered: int, streak: int) -> List[dict]:
+    defs = [
+        {"key": "first_word", "title": "First Word", "desc": "Learn your first word", "goal": 1, "value": learned},
+        {"key": "words_100", "title": "100 Words", "desc": "Learn 100 words", "goal": 100, "value": learned},
+        {"key": "words_500", "title": "500 Words", "desc": "Learn 500 words", "goal": 500, "value": learned},
+        {"key": "master_50", "title": "50 Mastered", "desc": "Master 50 words", "goal": 50, "value": mastered},
+        {"key": "streak_7", "title": "7-Day Streak", "desc": "Study 7 days in a row", "goal": 7, "value": streak},
+        {"key": "streak_30", "title": "30-Day Streak", "desc": "Study 30 days in a row", "goal": 30, "value": streak},
+    ]
+    for d in defs:
+        d["unlocked"] = d["value"] >= d["goal"]
+        d["progress"] = min(100, round(100 * d["value"] / d["goal"]))
+    return defs
+
+# ---------------------------------------------------------------------------
+# analytics
+# ---------------------------------------------------------------------------
+
+
+@api.post("/analytics")
+async def analytics(body: AnalyticsBody, user: dict = Depends(get_current_user)):
+    await repo.log_event(user["user_id"], body.event, body.props)
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# entitlements / subscription
+# ---------------------------------------------------------------------------
+
+# Pricing configuration — single source of truth.
+# Placeholder values until a real payment provider is connected.
+PRICING = {
+    "monthly": {"price_display": "$7.99", "period": "month", "interval_months": 1},
+    "annual":  {"price_display": "$49.99", "period": "year", "interval_months": 12},
+}
+PAYMENT_PROVIDER_CONNECTED = False  # flip to True when a real provider is wired
+
+
+class SubscribeBody(BaseModel):
+    plan: str = "monthly"
+
+
+async def get_subscription_state(user_id: str) -> dict:
+    """Canonical server-side entitlement check. Single source of truth."""
+    from db import get_db
+    _repo = get_db()
+    user = await _repo.get_user_by_id(user_id)
+    tier = (user or {}).get("tier", "free")
+
+    # Look up the latest subscription record
+    sb = await _repo._client() if hasattr(_repo, "_client") else None
+    sub_record = None
+    if sb:
+        r = await sb.table("subscriptions").select("*").eq(
+            "user_id", user_id
+        ).order("started_at", desc=True).limit(1).maybe_single().execute()
+        sub_record = r.data if r is not None else None
+
+    status = (sub_record or {}).get("status", "none")
+    platform = (sub_record or {}).get("platform", "none")
+    plan = (sub_record or {}).get("plan")
+    started_at = (sub_record or {}).get("started_at")
+    cancelled_at = (sub_record or {}).get("cancelled_at")
+
+    is_pro = tier == "pro" and status == "active"
+
+    return {
+        "plan": "pro" if is_pro else "free",
+        "tier": tier,
+        "is_pro": is_pro,
+        "status": status,
+        "source": platform,
+        "subscription_plan": plan,
+        "started_at": started_at,
+        "cancelled_at": cancelled_at,
+        "provider_connected": PAYMENT_PROVIDER_CONNECTED,
+    }
+
+
+async def require_pro(request: Request) -> dict:
+    """Dependency that raises 403 if user is not Pro."""
+    user = await get_current_user(request)
+    state = await get_subscription_state(user["user_id"])
+    if not state["is_pro"]:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "PRO_REQUIRED",
+                "message": "This feature requires Vocabist Pro.",
+                "upgrade_url": "/paywall",
+            },
+        )
+    return user
+
+
+@api.get("/entitlements")
+async def get_entitlements(user: dict = Depends(get_current_user)):
+    state = await get_subscription_state(user["user_id"])
+    ent = entitlements_for("pro" if state["is_pro"] else "free")
+    return {
+        **state,
+        "limits": ent,
+        "ai_coach_used_today": await repo.count_ai_coach_today(user["user_id"]),
+        "pricing": PRICING,
+    }
+
+
+@api.post("/subscription/activate")
+async def activate_subscription_endpoint(body: SubscribeBody, user: dict = Depends(get_current_user)):
+    if PAYMENT_PROVIDER_CONNECTED:
+        # Future: validate receipt/token from real provider here
+        pass
+    # Mock activation — only allowed when no real provider is connected
+    # In production with a real provider, this would verify the purchase first
+    await repo.activate_subscription(user["user_id"], body.plan, now_utc())
+    await repo.log_event(user["user_id"], "subscription_started", {
+        "plan": body.plan, "source": "mock" if not PAYMENT_PROVIDER_CONNECTED else "provider",
+    })
+    return {"tier": "pro", "source": "mock" if not PAYMENT_PROVIDER_CONNECTED else "provider"}
+
+
+@api.post("/subscription/cancel")
+async def cancel_subscription_endpoint(user: dict = Depends(get_current_user)):
+    await repo.cancel_subscription(user["user_id"])
+    await repo.log_event(user["user_id"], "subscription_cancelled", {})
+    return {"tier": "free"}
+
+
+@api.post("/subscription/restore")
+async def restore_subscription(user: dict = Depends(get_current_user)):
+    if not PAYMENT_PROVIDER_CONNECTED:
+        return {"restored": False, "message": "Payment provider is not connected yet. Purchases will be restorable once billing is configured."}
+    # Future: query provider for existing purchases
+    return {"restored": False, "message": "No active subscription found."}
+
+
+# ---------------------------------------------------------------------------
+# pronunciation audio (Free Dictionary API → NVIDIA Magpie TTS → device speech)
+# ---------------------------------------------------------------------------
+
+
+def clean_for_tts(text: str) -> str:
+    text = re.sub(r"https?://\S+", "", text)
+    text = re.sub(r"[*_#>~|`]", "", text)
+    return re.sub(r"\s+", " ", text).strip()[:300]
+
+
+TTS_VOICE = os.environ.get("TTS_VOICE", "Magpie-Multilingual.EN-US.Sofia")
+TTS_MODEL_TAG = "magpie-tts"
+
+
+def tts_cache_key(text: str, voice: str = TTS_VOICE) -> str:
+    # Distinct from the legacy tts-1/mp3 key format, so old cached MP3s stay valid
+    # under their own keys and new Magpie audio never collides with them.
+    return hashlib.sha256(f"{text}|{voice}|{TTS_MODEL_TAG}|wav".encode()).hexdigest()
+
+
+def tts_path(key: str, ext: str = "wav") -> str:
+    """URL for a cached clip: absolute when PUBLIC_API_URL is set, else /tts/... (the
+    app prefixes relative paths with its API base, which already ends in /api)."""
+    return f"{APP_URL}/api/tts/{key}.{ext}" if APP_URL else f"/tts/{key}.{ext}"
+
+
+def normalize_tts_url(url: Optional[str]) -> Optional[str]:
+    """Rewrite stored TTS URLs (which may embed an old host) to this deployment."""
+    if not url:
+        return url
+    m = re.search(r"/tts/([0-9a-f]{64})\.(mp3|wav)$", url)
+    return tts_path(m.group(1), m.group(2)) if m else url
+
+
+async def make_tts(text: str) -> str:
+    """Generate (or reuse) cached speech for text; return its /api/tts key.
+
+    Audio comes from the AI Gateway's speech_synthesis route (NVIDIA Magpie TTS,
+    usage-tracked). Only verified, non-silent WAV audio is ever cached; on failure
+    this raises and nothing is stored.
+    """
+    from ai.gateway import gateway as ai_gateway
+    from ai.audio import is_wav
+    clean = clean_for_tts(text)
+    key = tts_cache_key(clean)
+    generation_enabled = os.environ.get("TTS_GENERATION", "enabled").strip().lower() not in ("disabled", "0", "false", "off")
+    if not await repo.tts_cache_exists(key):
+        if not generation_enabled:
+            # e.g. Cloudflare Workers: Magpie TTS needs gRPC, which the runtime
+            # lacks. Already-cached clips are still served; callers fall back
+            # to dictionary audio / on-device speech.
+            raise RuntimeError("speech generation is disabled on this deployment")
+        res = await ai_gateway.run_speech(clean, voice=TTS_VOICE)
+        audio = res.data or b""
+        if not is_wav(audio):
+            raise ValueError("speech provider returned no playable audio")
+        await repo.insert_tts_cache(key, audio)
+    return key
+
+
+@api.get("/tts/{key}.{ext}")
+async def serve_tts(key: str, ext: str):
+    from ai.audio import audio_media_type
+    if ext not in ("mp3", "wav") or not re.fullmatch(r"[0-9a-f]{64}", key):
+        raise HTTPException(status_code=404, detail="Not found")
+    audio = await repo.get_tts_audio(key)
+    media = audio_media_type(audio) if audio else None
+    if not media:
+        raise HTTPException(status_code=404, detail="Not found")
+    return Response(content=audio, media_type=media,
+                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+@api.get("/words/{word_id}/example-audio")
+async def word_example_audio(
+    word_id: str,
+    index: int = Query(0, ge=0, le=10),
+    user: dict = Depends(get_current_user),
+):
+    """Generated audio for one of the word's STORED example sentences (`index` into
+    the same list the word page shows; no free-form text, so this cannot be used as
+    a general TTS service). 503 → app uses device speech."""
+    from word_lesson import word_examples
+    w = await repo.get_word(word_id)
+    if not w:
+        raise HTTPException(status_code=404, detail="Word not found")
+    examples = word_examples(w)
+    if index >= len(examples):
+        raise HTTPException(status_code=404, detail="This word has no example sentence")
+    example = examples[index]
+    try:
+        key = await make_tts(example)
+    except Exception:
+        raise HTTPException(status_code=503, detail="Generated audio is unavailable")
+    return {"url": tts_path(key), "text": example, "source": "generated"}
+
+
+_AUDIO_URL_CHECKS: dict = {}           # url -> (ok, checked_at); in-process cache
+_AUDIO_URL_TTL_S = 24 * 3600
+
+
+async def audio_url_ok(url: Optional[str]) -> bool:
+    """True if `url` really serves audio (dictionary links can go dead: 404/403
+    HTML pages). Cached per process so playback is not slowed on every request."""
+    import time as _t
+    from ai.audio import audio_media_type
+    if not url or not url.startswith("https://"):
+        return False
+    hit = _AUDIO_URL_CHECKS.get(url)
+    if hit and _t.monotonic() - hit[1] < _AUDIO_URL_TTL_S:
+        return hit[0]
+    ok = False
+    try:
+        async with httpx.AsyncClient(timeout=4, follow_redirects=True) as http:
+            r = await http.get(url, headers={"Range": "bytes=0-1023", "User-Agent": "Vocabist/1.0"})
+        ctype = (r.headers.get("content-type") or "").lower()
+        ok = r.status_code in (200, 206) and (ctype.startswith("audio/") or audio_media_type(r.content) is not None)
+    except Exception:
+        ok = False
+    _AUDIO_URL_CHECKS[url] = (ok, _t.monotonic())
+    return ok
+
+
+@api.get("/words/{word_id}/audio")
+async def word_audio(word_id: str, user: dict = Depends(get_current_user)):
+    """Pronunciation sources, best first: dictionary recordings (us/uk), then
+    generated speech (tts_url). Recording links are checked to really serve audio;
+    dead ones are dropped and replaced by generated speech. When nothing is
+    available `available` is false and the app falls back to on-device speech; that
+    outcome is not persisted, so a later request can still succeed."""
+    import asyncio as _aio
+    w = await repo.get_word(word_id)
+    if not w:
+        raise HTTPException(status_code=404, detail="Word not found")
+    stored = dict(w.get("audio") or {})
+    if stored.get("us_url") or stored.get("uk_url") or stored.get("tts_url"):
+        us_ok, uk_ok = await _aio.gather(audio_url_ok(stored.get("us_url")), audio_url_ok(stored.get("uk_url")))
+        audio = {"us_url": stored.get("us_url") if us_ok else None,
+                 "uk_url": stored.get("uk_url") if uk_ok else None,
+                 "tts_url": normalize_tts_url(stored.get("tts_url"))}
+        if not (audio["us_url"] or audio["uk_url"] or audio["tts_url"]):
+            try:
+                audio["tts_url"] = tts_path(await make_tts(w["headword"]))
+            except Exception:
+                audio["tts_url"] = None
+        changed = (audio["us_url"], audio["uk_url"]) != (stored.get("us_url"), stored.get("uk_url")) \
+            or (audio["tts_url"] and not stored.get("tts_url"))
+        if changed and (audio["us_url"] or audio["uk_url"] or audio["tts_url"]):
+            await repo.update_word(word_id, {"audio": {k: audio[k] for k in ("us_url", "uk_url", "tts_url")}})
+        return {**audio, "available": bool(audio["us_url"] or audio["uk_url"] or audio["tts_url"])}
+
+    us_url = uk_url = None
+    try:
+        async with httpx.AsyncClient(timeout=4) as http:
+            r = await http.get(f"https://api.dictionaryapi.dev/api/v2/entries/en/{w['headword']}")
+        if r.status_code == 200:
+            for entry in r.json():
+                for ph in entry.get("phonetics", []):
+                    a = ph.get("audio") or ""
+                    if a.endswith("-us.mp3") and not us_url:
+                        us_url = a
+                    elif a.endswith("-uk.mp3") and not uk_url:
+                        uk_url = a
+                    elif a and not us_url:
+                        us_url = a
+    except Exception:
+        pass
+    if us_url or uk_url:
+        us_ok, uk_ok = await _aio.gather(audio_url_ok(us_url), audio_url_ok(uk_url))
+        us_url, uk_url = (us_url if us_ok else None), (uk_url if uk_ok else None)
+
+    tts_url = None
+    if not us_url and not uk_url:
+        try:
+            tts_url = tts_path(await make_tts(w["headword"]))
+        except Exception:
+            tts_url = None
+
+    audio = {"us_url": us_url, "uk_url": uk_url, "tts_url": tts_url}
+    if us_url or uk_url or tts_url:
+        await repo.update_word(word_id, {"audio": audio})
+    return {**audio, "available": bool(us_url or uk_url or tts_url)}
+
+
+# ---------------------------------------------------------------------------
+# AI Coach (gateway AI_COACH task) — supplementary, never overwrites canonical content
+# ---------------------------------------------------------------------------
+
+
+@api.post("/words/{word_id}/ai-coach")
+async def ai_coach(word_id: str, user: dict = Depends(get_current_user)):
+    w = await repo.get_word(word_id)
+    if not w:
+        raise HTTPException(status_code=404, detail="Word not found")
+
+    cached = await repo.get_ai_coach_content(word_id)
+    if cached:
+        return {"content": cached["content"], "provenance": "ai_generated", "cached": True}
+
+    tier = user.get("tier", "free")
+    ent = entitlements_for(tier)
+    used = await repo.count_ai_coach_today(user["user_id"])
+    if used >= ent["ai_coach_per_day"]:
+        raise HTTPException(status_code=402, detail="Daily AI Coach limit reached. Upgrade to Pro for unlimited.")
+
+    if not os.environ.get("NVIDIA_API_KEY"):
+        raise HTTPException(status_code=503, detail="AI is not configured")
+
+    # Route through the centralized AI Gateway (usage tracked; NVIDIA fallbacks).
+    from ai.gateway import gateway as ai_gateway
+    from ai.schemas import Task as AITask
+    from ai.errors import AIError as _AIError
+    prompt = (
+        f'For the English word "{w["headword"]}" (meaning: {w.get("simple_definition")}), '
+        'return ONLY JSON: {"explanation":"a warm 2-sentence plain-English explanation a learner will remember",'
+        '"example":"one fresh natural example sentence using the word","mnemonic":"a short vivid memory hook"}'
+    )
+    messages = [
+        {"role": "system", "content": "You are a friendly, concise English vocabulary coach. Always return strict JSON."},
+        {"role": "user", "content": prompt},
+    ]
+    try:
+        res = await ai_gateway.run_json(AITask.AI_COACH, messages, max_tokens=600,
+                                        user_id=user["user_id"])
+    except _AIError:
+        raise HTTPException(status_code=502, detail="AI Coach is busy, try again")
+    except Exception:
+        raise HTTPException(status_code=502, detail="AI Coach is busy, try again")
+
+    parsed = res.data if isinstance(res.data, dict) else {}
+    content = None
+    if all(isinstance(parsed.get(k), str) and parsed[k].strip() for k in ("explanation", "example", "mnemonic")):
+        content = {k: parsed[k].strip() for k in ("explanation", "example", "mnemonic")}
+    if not content:
+        raise HTTPException(status_code=502, detail="Could not generate a good explanation, try again")
+
+    await repo.insert_ai_coach_content({"word_id": word_id, "content": content,
+                                        "provenance": "ai_generated", "status": "PUBLISHED",
+                                        "created_at": now_utc()})
+    await repo.insert_ai_coach_usage({"user_id": user["user_id"], "word_id": word_id,
+                                      "date": date.today().isoformat(), "created_at": now_utc()})
+    await repo.log_event(user["user_id"], "ai_coach_generated", {"word_id": word_id})
+    return {"content": content, "provenance": "ai_generated", "cached": False}
+
+
+# ---------------------------------------------------------------------------
+# Read & Learn / Learn From Anything / Smart Review Nudges
+# ---------------------------------------------------------------------------
+
+STOPWORDS = set("""a an the and or but if then than that this these those of to in on at by for with about
+into over after before between out against during without within along across around is are was were be been
+being have has had do does did will would shall should can could may might must not no nor so as it its it's
+he she they them his her their our your you i we me my mine ours yours who whom whose which what when where why
+how all any both each few more most other some such only own same too very just also from up down off out very
+one two three there here their they're you're we're i'm""".split())
+
+
+class TextBody(BaseModel):
+    text: str
+
+
+class ImportBody(BaseModel):
+    headword: str
+
+
+class BuildBody(BaseModel):
+    word_ids: List[str]
+
+
+async def slipping_word_ids(user_id: str) -> List[str]:
+    now = now_utc()
+    horizon = now + timedelta(days=2)
+    progresses = await repo.get_progress_by_statuses(user_id, ["SEEN", "LEARNING", "RECALLING"])
+    candidates = [p for p in progresses
+                  if ensure_aware(p.get("next_review_at")) and ensure_aware(p["next_review_at"]) <= horizon
+                  and p.get("mastery_score", 0) < 90]
+
+    def rank(p):
+        s = calculate_slipping(p, now)["slipping_score"]
+        overdue = (now - ensure_aware(p["next_review_at"])).total_seconds()
+        return (-s, -overdue, float(p.get("mastery_score", 0)))
+    candidates.sort(key=rank)
+    return [p["word_id"] for p in candidates][:20]
+
+
+@api.get("/review/slipping")
+async def review_slipping(user: dict = Depends(get_current_user)):
+    ids = await slipping_word_ids(user["user_id"])
+    prog = {p["word_id"]: p for p in await repo.find_progress_by_words(user["user_id"], ids)}
+    words = {w["id"]: w for w in await repo.find_words_by_ids(ids)}
+    items = []
+    for wid in ids:
+        w = words.get(wid)
+        if not w:
+            continue
+        p = prog.get(wid, {})
+        nr = ensure_aware(p.get("next_review_at"))
+        overdue_days = max(0, round((now_utc() - nr).total_seconds() / 86400)) if nr else 0
+        items.append({
+            "id": wid, "headword": w["headword"], "cefr": w.get("cefr"),
+            "simple_definition": w["simple_definition"],
+            "status": p.get("status", "SEEN"),
+            "mastery_score": round(float(p.get("mastery_score", 0))),
+            "overdue_days": overdue_days,
+        })
+    return {"count": len(items), "words": items}
+
+
+@api.get("/articles")
+async def list_articles(level: Optional[str] = None, topic: Optional[str] = None,
+                        user: dict = Depends(get_current_user)):
+    arts = await repo.get_articles(level, topic)
+    return {"articles": arts}
+
+
+@api.get("/articles/{article_id}")
+async def get_article(article_id: str, user: dict = Depends(get_current_user)):
+    art = await repo.get_article_by_id(article_id)
+    if not art:
+        raise HTTPException(status_code=404, detail="Article not found")
+    return {"article": art}
+
+
+async def ai_define(word: str) -> Optional[dict]:
+    """AI dictionary fallback, routed through the centralized AI Gateway
+    (vocabulary_enrichment chain: usage-tracked, retired models excluded)."""
+    try:
+        from ai.gateway import gateway as ai_gateway
+        from ai.schemas import Task as AITask
+        prompt = (f'Define the English word "{word}". Return ONLY JSON: '
+                  '{"simple_definition":"one clear sentence","phonetic":"/IPA/",'
+                  '"example":"one natural example sentence","part_of_speech":"noun|verb|adjective|adverb"}. '
+                  'If it is not a real English word, return {"invalid":true}.')
+        res = await ai_gateway.run_json(AITask.VOCABULARY_ENRICHMENT, [
+            {"role": "system", "content": "You are a concise English dictionary. Return strict JSON only."},
+            {"role": "user", "content": prompt},
+        ], max_tokens=400)
+        parsed = res.data if isinstance(res.data, dict) else {}
+        if parsed.get("invalid") or not parsed.get("simple_definition"):
+            return None
+        return {"simple_definition": parsed["simple_definition"].strip(),
+                "phonetic": (parsed.get("phonetic") or "").strip(),
+                "example": (parsed.get("example") or "").strip(),
+                "part_of_speech": (parsed.get("part_of_speech") or "").strip()}
+    except Exception:
+        return None
+
+
+async def dictionary_lookup(word: str) -> Optional[dict]:
+    try:
+        async with httpx.AsyncClient(timeout=4) as http:
+            r = await http.get(f"https://api.dictionaryapi.dev/api/v2/entries/en/{word}")
+        if r.status_code != 200:
+            return await ai_define(word)
+        entry = r.json()[0]
+        phonetic = entry.get("phonetic") or ""
+        definition = example = pos = ""
+        for m in entry.get("meanings", []):
+            pos = pos or m.get("partOfSpeech", "")
+            for d in m.get("definitions", []):
+                definition = definition or d.get("definition", "")
+                example = example or d.get("example", "")
+                if definition:
+                    break
+            if definition:
+                break
+        if not definition:
+            return await ai_define(word)
+        return {"phonetic": phonetic, "simple_definition": definition,
+                "example": example, "part_of_speech": pos}
+    except Exception:
+        return await ai_define(word)
+
+
+@api.get("/lookup")
+async def lookup(word: str = Query(...), user: dict = Depends(get_current_user)):
+    norm = re.sub(r"[^a-z]", "", word.lower())
+    if not norm:
+        raise HTTPException(status_code=400, detail="Invalid word")
+    w = await repo.get_word_by_headword(norm)
+    if w:
+        saved = await repo.find_saved_word(user["user_id"], w["id"])
+        return {"in_bank": True, "id": w["id"], "headword": w["headword"],
+                "phonetic": w.get("phonetic"), "simple_definition": w["simple_definition"],
+                "example": w.get("example"), "cefr": w.get("cefr"),
+                "part_of_speech": w.get("part_of_speech"), "saved": bool(saved)}
+    d = await dictionary_lookup(norm)
+    if not d:
+        return {"in_bank": False, "headword": norm, "simple_definition": None, "found": False}
+    return {"in_bank": False, "found": True, "headword": norm, **d, "saved": False}
+
+
+async def ensure_word(headword: str) -> Optional[str]:
+    """Return a word id for `headword`, creating an imported entry if needed."""
+    norm = re.sub(r"[^a-z]", "", headword.lower())
+    if not norm:
+        return None
+    ckey = normalize_headword(headword)
+    existing = await repo.get_word_by_canonical_or_headword(ckey, norm)
+    if existing:
+        return existing["id"]
+    d = await dictionary_lookup(norm)
+    if not d:
+        return None
+    raw = {"headword": norm, "cefr": "B1", "topic": "everyday", "frequency": 3,
+           "academic_importance": 2, "easy_meaning": d.get("simple_definition"), **d}
+    outcome = await ingest_word(repo, raw, provenance="IMPORTED")
+    return outcome.get("id")
+
+
+@api.post("/words/import")
+async def import_word(body: ImportBody, user: dict = Depends(get_current_user)):
+    wid = await ensure_word(body.headword)
+    if not wid:
+        raise HTTPException(status_code=404, detail="No definition found for that word")
+    return {"id": wid}
+
+
+def tokenize_vocab(text: str) -> List[str]:
+    words = re.findall(r"[A-Za-z][A-Za-z'-]+", text.lower())
+    seen, out = set(), []
+    for w in words:
+        w = w.strip("'-")
+        if len(w) < 4 or w in STOPWORDS or w in seen:
+            continue
+        seen.add(w)
+        out.append(w)
+    return out[:60]
+
+
+async def classify_words(user_id: str, candidates: List[str]) -> dict:
+    bank_list = await repo.find_words_by_headwords(candidates)
+    bank = {w["headword"]: w for w in bank_list}
+    ids = [w["id"] for w in bank.values()]
+    prog = {p["word_id"]: p.get("status", "NEW")
+            for p in await repo.find_progress_by_words(user_id, ids)}
+    known, learning, new = [], [], []
+    for hw in candidates:
+        b = bank.get(hw)
+        if b:
+            status = prog.get(b["id"], "NEW")
+            item = {"headword": hw, "in_bank": True, "id": b["id"],
+                    "simple_definition": b.get("simple_definition"), "cefr": b.get("cefr")}
+            if status in ("MASTERED", "RECALLING"):
+                known.append(item)
+            elif status in ("LEARNING", "SEEN"):
+                learning.append(item)
+            else:
+                new.append(item)
+        else:
+            new.append({"headword": hw, "in_bank": False, "id": None})
+    return {"known": known, "learning": learning, "new": new,
+            "counts": {"known": len(known), "learning": len(learning), "new": len(new)}}
+
+
+@api.post("/extract")
+async def extract_text(body: TextBody, user: dict = Depends(get_current_user)):
+    if not body.text or not body.text.strip():
+        raise HTTPException(status_code=400, detail="Please paste some text")
+    return await classify_words(user["user_id"], tokenize_vocab(body.text))
+
+
+@api.post("/extract-pdf")
+async def extract_pdf(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    from pypdf import PdfReader
+    import io
+    data = await file.read()
+    if len(data) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="PDF too large (max 8MB)")
+    try:
+        reader = PdfReader(io.BytesIO(data))
+        text = " ".join((page.extract_text() or "") for page in reader.pages[:20])
+    except Exception:
+        raise HTTPException(status_code=400, detail="Could not read that PDF")
+    if not text.strip():
+        raise HTTPException(status_code=422, detail="No readable text found in the PDF")
+    return await classify_words(user["user_id"], tokenize_vocab(text))
+
+
+@api.post("/practice/build")
+async def practice_build(body: BuildBody, user: dict = Depends(get_current_user)):
+    resolved: List[str] = []
+    for token in body.word_ids[:20]:
+        wid = token if await repo.word_exists(token) else await ensure_word(token)
+        if wid:
+            resolved.append(wid)
+    if not resolved:
+        return {"questions": [], "count": 0}
+    pool = await all_words_cache()
+    pool_by_id = {w["id"]: w for w in pool}
+    progresses = {p["word_id"]: p for p in await repo.find_progress_by_words(
+        user["user_id"], resolved
+    )}
+    questions = []
+    session_modes: List[str] = []
+    for wid in resolved:
+        w = pool_by_id.get(wid)
+        if not w:
+            continue
+        q = generate_question(w, pool, progresses.get(wid), session_modes=session_modes)
+        if not q:
+            continue
+        session_modes.append(q["mode"])
+        q["teach"] = progresses.get(wid, {}).get("status", "NEW") == "NEW"
+        q["card"] = {"headword": w["headword"], "phonetic": w.get("phonetic"),
+                     "simple_definition": w.get("simple_definition"), "easy_meaning": w.get("easy_meaning"),
+                     "example": w.get("example"), "cefr": w.get("cefr"),
+                     "part_of_speech": w.get("part_of_speech"), "synonyms": w.get("synonyms", [])[:3]}
+        questions.append(q)
+    await repo.log_event(user["user_id"], "learning_session_started", {"source": "import", "count": len(questions)})
+    return {"questions": questions, "count": len(questions), "source": "import"}
+
+
+@api.get("/")
+async def root():
+    return {"service": "vocabist", "status": "ok"}
+
+# ---------------------------------------------------------------------------
+# Semantic Search — hybrid exact + semantic (student-facing)
+# ---------------------------------------------------------------------------
+
+@api.get("/search/hybrid")
+async def hybrid_search(
+    q: str = Query(..., min_length=1),
+    cefr: Optional[str] = None,
+    limit: int = Query(20, le=50),
+    user: dict = Depends(get_current_user),
+):
+    """Hybrid search: exact text + semantic meaning search."""
+    from ai.tasks.semantic_search import hybrid_search as do_hybrid_search
+    try:
+        result = await do_hybrid_search(
+            repo, q.strip(), limit=limit, cefr=cefr, user_id=user["user_id"],
+        )
+        # Attach saved status
+        saved_ids = await repo.get_saved_word_ids(user["user_id"])
+        prog = {p["word_id"]: p.get("status", "NEW")
+                for p in await repo.get_all_progress(user["user_id"])}
+        for w in result.get("words", []):
+            w["saved"] = w.get("id", "") in saved_ids
+            w["progress_status"] = prog.get(w.get("id", ""), "NEW")
+        return result
+    except Exception as e:
+        # If semantic fails, fall back to pure text search
+        total, words = await repo.list_words(q, None, cefr, None, 0, limit)
+        saved_ids = await repo.get_saved_word_ids(user["user_id"])
+        for w in words:
+            w["saved"] = w["id"] in saved_ids
+        return {"words": words, "total": total, "search_types": ["exact"], "semantic_available": False}
+
+
+# ---------------------------------------------------------------------------
+# Visual Capture — image → vocabulary extraction (student-facing)
+# ---------------------------------------------------------------------------
+
+_VC_MIME = {"image/jpeg", "image/jpg", "image/png", "image/webp", "image/heic", "image/heif"}
+_VC_MAGIC = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"RIFF", b"\x00\x00\x00")  # jpeg, png, webp, heic/ftyp box
+
+
+def visual_capture_max_bytes() -> int:
+    """Max DECODED image size for Visual Capture. Default 7.5 MB (historic
+    behaviour, Cloud Run). Cloudflare Workers sets VISUAL_CAPTURE_MAX_IMAGE_BYTES
+    to ~3 MB because one isolate has a 128 MB memory limit."""
+    try:
+        return max(64 * 1024, int(os.environ.get("VISUAL_CAPTURE_MAX_IMAGE_BYTES", "") or 7_864_320))
+    except ValueError:
+        return 7_864_320
+
+
+def check_visual_capture_image(image: str) -> None:
+    """Validate a data:image/...;base64 URL without decoding the whole image
+    (no extra full-size copy): MIME type, base64 alphabet, decoded size, and
+    the file's magic bytes. Raises HTTPException 400/413/415."""
+    import base64 as _b64
+    import binascii as _ba
+    if not image.startswith("data:image/"):
+        raise HTTPException(status_code=400, detail="Image must be a data URL (data:image/...)")
+    head, sep, data = image.partition(",")
+    if not sep or not head.endswith(";base64"):
+        raise HTTPException(status_code=400, detail="Image must be base64-encoded (data:image/...;base64,...)")
+    mime = head[5:-7].lower()
+    if mime not in _VC_MIME:
+        raise HTTPException(status_code=415, detail="Unsupported image type. Use a JPEG, PNG, WebP or HEIC photo.")
+    padding = len(data) - len(data.rstrip("="))
+    decoded = (len(data) * 3) // 4 - padding
+    limit = visual_capture_max_bytes()
+    if decoded > limit:
+        raise HTTPException(status_code=413,
+                            detail=f"Image is too large (max {limit / 1048576:.1f} MB). Take the photo again or crop it.")
+    try:
+        first = _b64.b64decode(data[:64], validate=True)
+    except (_ba.Error, ValueError):
+        raise HTTPException(status_code=400, detail="Image data is not valid base64")
+    if decoded < 32 or not first.startswith(_VC_MAGIC):
+        raise HTTPException(status_code=400, detail="That file does not look like an image")
+
+
+@api.post("/visual-capture/extract")
+async def visual_capture_extract(
+    payload: dict,
+    user: dict = Depends(get_current_user),
+):
+    """Extract vocabulary from an image (vision model routed by the AI Gateway).
+
+    Deduplication pipeline:
+        1) Exact headword match            -> already_exists (authoritative)
+        2) Canonical-key match             -> already_exists (authoritative)
+        3) Semantic embedding similarity   -> similar_word hint ONLY (never a duplicate)
+    Images are never stored or logged.
+    """
+    from ai.tasks.multimodal import extract_from_image, apply_semantic_hints
+    from ai.errors import AIError as _AIError
+
+    image = payload.get("image", "")
+    if not isinstance(image, str):
+        raise HTTPException(status_code=400, detail="Image must be a data URL (data:image/...)")
+    check_visual_capture_image(image)
+
+    max_words = min(int(payload.get("max_words", 15)), 30)
+    instruction = str(payload.get("instruction", ""))
+
+    try:
+        out = await extract_from_image(
+            image, max_words=max_words, instruction=instruction,
+            user_id=user["user_id"],
+        )
+    except _AIError as e:
+        code = (e.code or "").lower()
+        msg = (e.message or "").lower()
+        if "auth" in code or "key" in msg:
+            detail = "AI service authentication failed"
+        elif "timeout" in code:
+            detail = "Image analysis timed out — try a smaller or clearer image"
+        elif "rate" in code:
+            detail = "Service is busy — please try again in a moment"
+        else:
+            detail = "Visual extraction is temporarily unavailable"
+        raise HTTPException(status_code=502, detail=detail)
+    except Exception:
+        raise HTTPException(status_code=502, detail="Visual extraction is temporarily unavailable")
+
+    entries = out.get("entries", [])
+    if not entries:
+        return {
+            "candidates": [],
+            "total_extracted": 0,
+            "model": out.get("model_key"),
+            "provider": out.get("provider"),
+            "fallback_used": out.get("fallback_used", False),
+        }
+
+    # ---- Phase 1: Exact + canonical headword deduplication ----
+    all_words = await repo.load_all_words_minimal()
+    headword_map: dict = {}    # lowercase headword → word dict
+    canonical_map: dict = {}   # canonical_key → word dict
+    for w in all_words:
+        hw = (w.get("headword") or "").lower()
+        if hw:
+            headword_map[hw] = w
+        ck = normalize_headword(hw)
+        if ck and ck not in canonical_map:
+            canonical_map[ck] = w
+
+    candidates: list = []
+    unmatched_indices: list = []  # indices into candidates[] needing semantic check
+
+    for entry in entries:
+        hw = (entry.get("headword") or "").strip().lower()
+        if not hw:
+            continue
+
+        existing = headword_map.get(hw)
+        match_type = "exact" if existing else None
+
+        if not existing:
+            ck = normalize_headword(hw)
+            existing = canonical_map.get(ck) if ck else None
+            match_type = "canonical" if existing else None
+
+        if existing:
+            entry["already_exists"] = True
+            entry["existing_id"] = existing["id"]
+            entry["match_type"] = match_type
+        else:
+            entry["already_exists"] = False
+            unmatched_indices.append(len(candidates))
+
+        candidates.append(entry)
+
+    # ---- Phase 2: Semantic similarity hints for unmatched candidates ----
+    semantic = {"checked": 0, "hinted": 0, "available": True}
+    if unmatched_indices:
+        try:
+            semantic = await apply_semantic_hints(
+                repo, candidates, unmatched_indices, user_id=user["user_id"],
+            )
+        except Exception:
+            # Exact/canonical dedup still applied; report that hints are missing.
+            semantic = {"checked": 0, "hinted": 0, "available": False}
+
+    await repo.log_event(user["user_id"], "visual_capture_extracted", {
+        "count": len(candidates),
+        "model": out.get("model_key"),
+    })
+
+    return {
+        "candidates": candidates,
+        "total_extracted": len(candidates),
+        "model": out.get("model_key"),
+        "provider": out.get("provider"),
+        "fallback_used": out.get("fallback_used", False),
+        "semantic": semantic,
+    }
+
+
+@api.post("/visual-capture/import")
+async def visual_capture_import(
+    payload: dict,
+    user: dict = Depends(get_current_user),
+):
+    """Import selected visual capture candidates into the vocabulary bank.
+
+    All go to REVIEW status (never auto-published).
+    Source context (detected_context) is preserved as the example if no better
+    example was generated.
+    """
+    words = payload.get("words", [])
+    if not words or not isinstance(words, list):
+        raise HTTPException(status_code=400, detail="No words to import")
+    if len(words) > 50:
+        raise HTTPException(status_code=400, detail="Too many words in one import (max 50)")
+
+    # Preserve detected_context → example if example is absent
+    for w in words:
+        ctx = w.pop("detected_context", None)
+        if ctx and not w.get("example"):
+            w["example"] = ctx
+
+    results = await bulk_ingest(repo, words, provenance="AI_GENERATED")
+    await repo.log_event(user["user_id"], "visual_capture_imported", {
+        "count": results.get("created", 0),
+        "total_submitted": len(words),
+    })
+    return results
+
+# ---------------------------------------------------------------------------
+# startup: indexes + seed
+# ---------------------------------------------------------------------------
+
+
+async def seed_content():
+    if await repo.count_collection("words") == 0:
+        docs = []
+        for w in WORDS:
+            wid = slugify(w["headword"])
+            docs.append({**w, "id": wid, "headword": w["headword"].lower(),
+                         "status": "PUBLISHED", "provenance": "CURATED", "created_at": now_utc()})
+        if docs:
+            await repo.seed_words(docs)
+    if await repo.count_collection("topics") == 0:
+        await repo.seed_topics([dict(t) for t in TOPICS])
+    if await repo.count_collection("exams") == 0:
+        await repo.seed_exams([dict(e) for e in EXAMS])
+    if await repo.count_collection("articles") == 0:
+        await repo.seed_articles([dict(a) for a in ARTICLES])
+
+    # Merge AI-generated, validated word bank (idempotent upsert by id).
+    # Use a single bulk query to fetch all existing IDs to avoid N individual
+    # round-trips per word (critical for Supabase HTTP latency).
+    # Opt-in only (SEED_WORD_BANK=1), and new entries go to REVIEW: AI-generated
+    # vocabulary is never published automatically on deploy/restart.
+    bank_path = os.path.join(ROOT_DIR, "word_bank.json")
+    if os.environ.get("SEED_WORD_BANK", "").lower() in ("1", "true", "yes") and os.path.exists(bank_path):
+        try:
+            with open(bank_path) as f:
+                bank = json.load(f)
+        except Exception:
+            bank = []
+        if bank:
+            existing_ids = await repo.load_all_word_ids()
+            for w in bank:
+                hw = str(w.get("headword", "")).strip().lower()
+                if not hw:
+                    continue
+                wid = slugify(hw)
+                if wid in existing_ids:
+                    continue
+                await repo.upsert_word(wid, {
+                    **w, "id": wid, "headword": hw, "status": "REVIEW",
+                    "provenance": "AI_GENERATED", "created_at": now_utc(),
+                })
+
+
+
+# ---------------------------------------------------------------------------
+# "Use it": learner writes a sentence with the word → verified + AI feedback
+# ---------------------------------------------------------------------------
+
+class SentenceBody(BaseModel):
+    sentence: str = Field(min_length=3, max_length=400)
+
+
+SENTENCE_LIMIT = {"free": 20, "pro": 200}   # AI feedback requests per user per rolling hour
+_sentence_hits: dict = {}
+
+
+def word_forms(headword: str) -> List[str]:
+    """Simple inflection set for the deterministic 'did you use the word' check."""
+    h = headword.lower().strip()
+    forms = {h, h + "s", h + "es", h + "ed", h + "d", h + "ing", h + "ly", h + "er", h + "est"}
+    if h.endswith("e"):
+        forms |= {h[:-1] + "ing", h[:-1] + "ed"}
+    if h.endswith("y"):
+        forms |= {h[:-1] + "ies", h[:-1] + "ied", h[:-1] + "ily"}
+    if len(h) > 2 and h[-1] not in "aeiouwy" and h[-2] in "aeiou":
+        forms |= {h + h[-1] + "ed", h + h[-1] + "ing"}
+    return sorted(forms)
+
+
+def sentence_uses_word(sentence: str, headword: str) -> bool:
+    tokens = set(re.findall(r"[a-z]+(?:'[a-z]+)?", sentence.lower()))
+    return any(f in tokens for f in word_forms(headword)) or (" " in headword and headword.lower() in sentence.lower())
+
+
+@api.post("/words/{word_id}/sentence-feedback")
+async def sentence_feedback(word_id: str, body: SentenceBody, user: dict = Depends(get_current_user)):
+    """Checks a learner's own sentence. `uses_word` is verified by the server; the
+    rest is clearly labelled AI feedback and never changes mastery or progress."""
+    import time as _t
+    from ai.gateway import gateway as ai_gateway
+    from ai.schemas import Task as AITask
+    from ai.errors import AIError as _AIError
+    w = await repo.get_word(word_id)
+    if not w:
+        raise HTTPException(status_code=404, detail="Word not found")
+    sentence = " ".join(body.sentence.split())
+    uses = sentence_uses_word(sentence, w["headword"])
+    result = {"verified": {"uses_word": uses}, "ai": None}
+    if not uses:
+        return result
+    now = _t.monotonic()
+    hits = [t for t in _sentence_hits.get(user["user_id"], []) if now - t < 3600]
+    if len(hits) >= SENTENCE_LIMIT.get(user.get("tier", "free"), SENTENCE_LIMIT["free"]):
+        _sentence_hits[user["user_id"]] = hits
+        result["ai_unavailable_reason"] = "Hourly feedback limit reached"
+        return result
+    _sentence_hits[user["user_id"]] = hits + [now]
+    messages = [
+        {"role": "system", "content": "You are a careful, encouraging English teacher. Return ONLY JSON."},
+        {"role": "user", "content": (
+            f'Target word: "{w["headword"]}" ({w.get("part_of_speech") or ""}; meaning: {w.get("simple_definition") or ""}).\n'
+            f'Learner sentence: "{sentence}"\n'
+            'Judge only this sentence. Return JSON {"meaning_fits": true|false, "grammar_ok": true|false, '
+            '"feedback": "one or two short, specific sentences", '
+            '"suggestion": "a corrected or more natural version of the learner sentence that keeps their idea"}'
+        )},
+    ]
+    try:
+        res = await ai_gateway.run_json(AITask.AI_COACH, messages, max_tokens=300, user_id=user["user_id"])
+        d = res.data if isinstance(res.data, dict) else {}
+        if isinstance(d.get("feedback"), str) and d["feedback"].strip():
+            result["ai"] = {
+                "meaning_fits": bool(d.get("meaning_fits")),
+                "grammar_ok": bool(d.get("grammar_ok")),
+                "feedback": d["feedback"].strip()[:400],
+                "suggestion": (d.get("suggestion") or "").strip()[:400] or None,
+            }
+        else:
+            result["ai_unavailable_reason"] = "AI feedback was not usable this time"
+    except _AIError:
+        result["ai_unavailable_reason"] = "AI feedback is unavailable right now"
+    await repo.log_event(user["user_id"], "sentence_written", {"word_id": word_id, "uses_word": uses})
+    return result
+
+
+# ---------------------------------------------------------------------------
+# translation for learners (gateway TRANSLATION task; Riva → Nemotron fallback)
+# ---------------------------------------------------------------------------
+
+class TranslateRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+    target_language: str = Field(min_length=2, max_length=20)
+    source_language: str = "auto"
+
+
+TRANSLATE_LIMIT = {"free": 40, "pro": 400}   # requests per user per rolling hour
+_translate_hits: dict = {}
+
+
+def _translate_allowed(user_id: str, tier: str) -> bool:
+    import time as _t
+    now = _t.monotonic()
+    window = [t for t in _translate_hits.get(user_id, []) if now - t < 3600]
+    if len(window) >= TRANSLATE_LIMIT.get(tier or "free", TRANSLATE_LIMIT["free"]):
+        _translate_hits[user_id] = window
+        return False
+    window.append(now)
+    _translate_hits[user_id] = window
+    return True
+
+
+@api.post("/translate")
+async def translate_text(body: TranslateRequest, user: dict = Depends(get_current_user)):
+    from ai.tasks import translation as t_translation
+    from ai.errors import AIError as _AIError, BadRequest as _BadRequest
+    if not _translate_allowed(user["user_id"], user.get("tier", "free")):
+        raise HTTPException(status_code=429, detail="Translation limit reached for this hour")
+    try:
+        out = await t_translation.translate(
+            body.text, source_language=body.source_language,
+            target_language=body.target_language, user_id=user["user_id"],
+        )
+    except _BadRequest as e:
+        raise HTTPException(status_code=400, detail=e.message)
+    except _AIError:
+        raise HTTPException(status_code=503, detail="Translation is unavailable right now")
+    return {k: out[k] for k in ("translation", "source_language", "detected_source_language",
+                                "target_language", "cached")}
+
+
+# ---------------------------------------------------------------------------
+# health checks (Cloud Run liveness/readiness)
+# ---------------------------------------------------------------------------
+
+@app.get("/healthz", include_in_schema=False)
+async def healthz():
+    """Liveness: the process is serving. No external calls."""
+    return {"status": "ok"}
+
+
+@app.get("/readyz", include_in_schema=False)
+async def readyz():
+    """Readiness: database reachable and the AI key configured. No secrets returned."""
+    import asyncio as _asyncio
+    checks = {"database": False, "nvidia_configured": bool(os.environ.get("NVIDIA_API_KEY"))}
+    try:
+        await _asyncio.wait_for(repo.count_collection("topics"), timeout=5)
+        checks["database"] = True
+    except Exception:
+        pass
+    ok = checks["database"]
+    return Response(content=json.dumps({"status": "ok" if ok else "degraded", "checks": checks}),
+                    media_type="application/json", status_code=200 if ok else 503)
+
+
+@app.on_event("startup")
+async def startup():
+    """Lightweight startup: index creation + conditional seed only.
+
+    migrate_canonical(), migrate_content_lifecycle(), and
+    resolve_all_relationship_refs() are MAINTENANCE operations and must be
+    invoked explicitly via:
+
+        python backend/maintenance.py [all | canonical | lifecycle | resolve_refs]
+
+    They are intentionally NOT run here to avoid:
+    - ~15 s startup overhead under DB_BACKEND=supabase
+    - accidental re-execution on every process restart
+    - unexpected schema mutations during rolling deploys
+    """
+    await repo.setup_indexes()
+    await seed_content()
+
+
+from ai.state_store import FeatureUnavailable  # noqa: E402
+
+
+@app.exception_handler(FeatureUnavailable)
+async def _feature_unavailable(request: Request, exc: FeatureUnavailable):
+    from fastapi.responses import JSONResponse as _JR
+    return _JR({"detail": str(exc), "code": "feature_unavailable"}, status_code=503)
+
+
+app.include_router(api)
+
+# Internal Admin API — server-side protected (mounted after repo + auth are defined).
+from admin_routes import build_admin_router  # noqa: E402
+app.include_router(build_admin_router(repo, get_current_user))
+
+# ---------------------------------------------------------------------------
+# production middleware: request timeout, structured access log, error handler
+# ---------------------------------------------------------------------------
+import asyncio as _asyncio  # noqa: E402
+import logging  # noqa: E402
+import time as _time  # noqa: E402
+import uuid as _uuid  # noqa: E402
+
+from fastapi.responses import JSONResponse  # noqa: E402
+
+_log = logging.getLogger("vocabist")
+if not _log.handlers:
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("%(message)s"))
+    _log.addHandler(_h)
+    _log.setLevel(os.environ.get("LOG_LEVEL", "INFO").upper())
+    _log.propagate = False
+
+REQUEST_TIMEOUT_S = float(os.environ.get("REQUEST_TIMEOUT_S", "60"))
+# Visual Capture runs a vision model on a full page (observed up to ~67 s).
+LONG_REQUEST_TIMEOUT_S = float(os.environ.get("LONG_REQUEST_TIMEOUT_S", "150"))
+_LONG_PATHS = ("/api/visual-capture", "/api/admin/")
+
+
+@app.middleware("http")
+async def request_context(request: Request, call_next):
+    rid = request.headers.get("X-Request-ID") or _uuid.uuid4().hex[:16]
+    start = _time.monotonic()
+    path = request.url.path
+    limit = LONG_REQUEST_TIMEOUT_S if path.startswith(_LONG_PATHS) else REQUEST_TIMEOUT_S
+    status = 500
+    try:
+        response = await _asyncio.wait_for(call_next(request), timeout=limit)
+        status = response.status_code
+    except _asyncio.TimeoutError:
+        status = 504
+        response = JSONResponse({"detail": "Request timed out", "request_id": rid}, status_code=504)
+    except Exception:
+        _log.exception(json.dumps({"event": "unhandled_error", "request_id": rid, "path": path}))
+        response = JSONResponse({"detail": "Internal server error", "request_id": rid}, status_code=500)
+    response.headers["X-Request-ID"] = rid
+    if path not in ("/healthz",):
+        # Path + status + latency only: no headers, bodies, tokens or query strings.
+        _log.info(json.dumps({"event": "request", "request_id": rid, "method": request.method,
+                              "path": path, "status": status,
+                              "latency_ms": int((_time.monotonic() - start) * 1000)}))
+    return response
+
+
+# Native iOS/Android clients do not use CORS; it matters only for the Expo web
+# build and the admin web view. Auth uses Bearer tokens (no cookies), so
+# credentials are not allowed with the wildcard origin.
+_cors_origins = [o.strip() for o in CORS_ORIGINS.split(",") if o.strip()] or ["*"]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins,
+    allow_credentials="*" not in _cors_origins,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    expose_headers=["X-Request-ID"],
+    max_age=600,
+)

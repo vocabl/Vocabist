@@ -1,0 +1,247 @@
+"""NVIDIA hosted API provider (OpenAI-compatible).
+
+Base URL : https://integrate.api.nvidia.com/v1
+Chat     : POST /chat/completions
+Embeddings: POST /embeddings  (input_type: passage | query)
+Speech   : Riva gRPC SpeechSynthesis on grpc.nvcf.nvidia.com:443 (NVCF hosted
+           Magpie TTS; metadata function-id + Bearer NVIDIA_API_KEY)
+
+The NVIDIA_API_KEY is backend-only and is never returned to callers or logged.
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import re
+import threading
+from typing import Any, Dict, List, Optional
+
+import httpx
+
+from .base import BaseProvider
+from ..audio import pcm16_peak, pcm16_to_wav
+from ..registry import ModelSpec
+from ..errors import (
+    ConfigurationError, AuthError, ModelUnavailable, RateLimited,
+    ProviderServerError, TimeoutError_, ConnectionError_, BadRequest, MalformedOutput,
+)
+
+_NVCF_GRPC_URI = "grpc.nvcf.nvidia.com:443"
+_tts_services: Dict[str, Any] = {}
+_tts_lock = threading.Lock()
+
+
+def _tts_service(function_id: str):
+    """One gRPC channel per NVCF function, reused across requests."""
+    try:
+        import riva.client as rc
+    except ImportError:
+        raise ConfigurationError("nvidia-riva-client is not installed")
+    with _tts_lock:
+        svc = _tts_services.get(function_id)
+        if svc is None:
+            auth = rc.Auth(None, True, os.environ.get("NVIDIA_NVCF_GRPC_URI", _NVCF_GRPC_URI),
+                           [["function-id", function_id], ["authorization", "Bearer " + _api_key()]])
+            svc = (rc, auth, rc.SpeechSynthesisService(auth))
+            _tts_services[function_id] = svc
+        return svc
+
+
+def _map_grpc_error(e: Exception) -> Exception:
+    code = getattr(e, "code", None)
+    name = code().name if callable(code) else ""
+    detail = (getattr(e, "details", lambda: "")() or "")[:200] if callable(getattr(e, "details", None)) else ""
+    if name in ("UNAUTHENTICATED", "PERMISSION_DENIED"):
+        return AuthError("NVIDIA speech auth failed", detail=detail)
+    if name == "DEADLINE_EXCEEDED":
+        return TimeoutError_("NVIDIA speech timed out")
+    if name == "RESOURCE_EXHAUSTED":
+        return RateLimited("NVIDIA speech rate limited", detail=detail)
+    if name == "INVALID_ARGUMENT":
+        return BadRequest("bad speech request", detail=detail)
+    if name == "NOT_FOUND":
+        return ModelUnavailable("NVIDIA speech function not found", detail=detail)
+    if name == "UNAVAILABLE":
+        return ConnectionError_("NVIDIA speech endpoint unavailable")
+    return ProviderServerError(f"NVIDIA speech error {name or type(e).__name__}", detail=detail)
+
+
+def _riva_synthesize(function_id: str, text: str, voice: str, lang: str, rate: int, timeout: float) -> bytes:
+    rc, auth, svc = _tts_service(function_id)
+    req = rc.proto.riva_tts_pb2.SynthesizeSpeechRequest(
+        text=text, language_code=lang, sample_rate_hz=rate,
+        encoding=rc.AudioEncoding.LINEAR_PCM, voice_name=voice,
+    )
+    try:
+        resp = svc.stub.Synthesize(req, metadata=auth.get_auth_metadata(), timeout=timeout)
+    except Exception as e:  # grpc.RpcError
+        if isinstance(e, (AuthError, ConfigurationError)):
+            raise
+        raise _map_grpc_error(e)
+    return bytes(resp.audio or b"")
+
+_THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+
+
+def _base_url() -> str:
+    return os.environ.get("NVIDIA_API_BASE_URL", "https://integrate.api.nvidia.com/v1").rstrip("/")
+
+
+def _api_key() -> str:
+    return os.environ.get("NVIDIA_API_KEY", "")
+
+
+def _strip_reasoning(text: str) -> str:
+    if not text:
+        return ""
+    return _THINK_RE.sub("", text).strip()
+
+
+def _raise_for_status(status: int, body: str) -> None:
+    snippet = (body or "")[:300]
+    if status in (401, 403):
+        raise AuthError("NVIDIA auth failed", detail=snippet)
+    if status == 404:
+        raise ModelUnavailable("model not found on endpoint", detail=snippet)
+    if status == 410:
+        raise ModelUnavailable("NVIDIA model retired (HTTP 410)", detail=snippet)
+    if status == 429:
+        raise RateLimited("NVIDIA rate limited", detail=snippet)
+    if status == 400:
+        raise BadRequest("bad request to NVIDIA", detail=snippet)
+    if status >= 500:
+        raise ProviderServerError(f"NVIDIA server error {status}", detail=snippet)
+    if status >= 400:
+        raise ModelUnavailable(f"NVIDIA error {status}", detail=snippet)
+
+
+class NvidiaProvider(BaseProvider):
+    name = "nvidia"
+
+    async def _post(self, path: str, payload: Dict[str, Any], timeout: float) -> Dict[str, Any]:
+        key = _api_key()
+        if not key:
+            raise ConfigurationError("NVIDIA_API_KEY is not configured")
+        url = f"{_base_url()}{path}"
+        headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                resp = await client.post(url, headers=headers, json=payload)
+        except httpx.TimeoutException:
+            raise TimeoutError_("NVIDIA request timed out")
+        except httpx.HTTPError as e:
+            raise ConnectionError_(f"NVIDIA connection error: {type(e).__name__}")
+        if resp.status_code >= 400:
+            _raise_for_status(resp.status_code, resp.text)
+        try:
+            return resp.json()
+        except Exception:
+            raise ProviderServerError("NVIDIA returned non-JSON response")
+
+    async def chat(
+        self,
+        spec: ModelSpec,
+        messages: List[Dict[str, Any]],
+        *,
+        temperature: Optional[float] = None,
+        max_tokens: int = 1500,
+        expect_json: bool = False,
+        images: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        msgs = [dict(m) for m in messages]
+
+        # Nemotron reasoning models: keep structured-generation output clean.
+        # Models that expose reasoning via chat_template_kwargs use that switch instead.
+        uses_template_switch = "chat_template_kwargs" in spec.request_params
+        if (expect_json and not uses_template_switch
+                and "reasoning" in spec.capabilities and spec.provider == "nvidia"):
+            if not msgs or msgs[0].get("role") != "system":
+                msgs.insert(0, {"role": "system", "content": "detailed thinking off"})
+            else:
+                msgs[0]["content"] = "detailed thinking off\n" + str(msgs[0]["content"])
+
+        # Multimodal: attach images to the last user message (OpenAI vision format).
+        # Never send image data to a model that is not declared vision-capable.
+        if images and "vision" not in spec.capabilities:
+            raise BadRequest(f"model '{spec.key}' does not accept image input")
+        if images:
+            last_user = next((m for m in reversed(msgs) if m.get("role") == "user"), None)
+            if last_user is not None:
+                content = [{"type": "text", "text": str(last_user.get("content", ""))}]
+                for img in images:
+                    content.append({"type": "image_url", "image_url": {"url": img}})
+                last_user["content"] = content
+
+        payload: Dict[str, Any] = {
+            "model": spec.model_id,
+            "messages": msgs,
+            "max_tokens": max_tokens,
+            "temperature": spec.default_temperature if temperature is None else temperature,
+            "stream": False,
+        }
+        for k, v in spec.request_params.items():
+            payload.setdefault(k, v)
+        data = await self._post("/chat/completions", payload, timeout=spec.timeout_s)
+        choices = data.get("choices") or []
+        if not choices:
+            raise ProviderServerError("NVIDIA chat returned no choices")
+        message = choices[0].get("message", {}) or {}
+        text = message.get("content") or ""
+        text = _strip_reasoning(text)
+        if not text and message.get("reasoning_content"):
+            text = _strip_reasoning(message["reasoning_content"])
+        if expect_json and choices[0].get("finish_reason") == "length":
+            # Cut off at max_tokens: the JSON is incomplete. Say so explicitly
+            # (fallbackable) instead of surfacing a generic parse failure.
+            raise MalformedOutput(
+                f"model output truncated at max_tokens={max_tokens}",
+                detail=f"completion_tokens={(data.get('usage') or {}).get('completion_tokens')}",
+            )
+        return {
+            "text": text,
+            "usage": data.get("usage") or {},
+            "raw": {"finish_reason": choices[0].get("finish_reason")},
+        }
+
+    async def speech(
+        self, spec: ModelSpec, text: str, *, voice: Optional[str] = None,
+        response_format: str = "wav", language_code: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Magpie TTS on NVIDIA's hosted NVCF gRPC endpoint → WAV bytes.
+
+        spec.model_id is the NVCF function id. The Riva client is synchronous, so
+        the call runs in a worker thread with a gRPC deadline of spec.timeout_s.
+        Silent or empty PCM is rejected: the caller must never cache fake audio.
+        """
+        text = (text or "").strip()
+        if not text:
+            raise BadRequest("speech text is empty")
+        if len(text) > 600:
+            raise BadRequest("speech text exceeds 600 characters")
+        if response_format != "wav":
+            raise BadRequest("only wav output is supported by the NVIDIA speech provider")
+        if not _api_key():
+            raise ConfigurationError("NVIDIA_API_KEY is not configured")
+        params = spec.request_params
+        voice = voice or params.get("voice", "Magpie-Multilingual.EN-US.Sofia")
+        lang = language_code or params.get("language_code", "en-US")
+        rate = int(params.get("sample_rate_hz", 22050))
+        pcm = await asyncio.to_thread(_riva_synthesize, spec.model_id, text, voice, lang, rate, spec.timeout_s)
+        if not pcm or pcm16_peak(pcm) < 200:
+            raise ProviderServerError("NVIDIA speech returned empty or silent audio")
+        return {"audio": pcm16_to_wav(pcm, rate), "content_type": "audio/wav",
+                "voice": voice, "sample_rate_hz": rate}
+
+    async def embed(
+        self, spec: ModelSpec, inputs: List[str], input_type: str = "passage",
+    ) -> Dict[str, Any]:
+        payload = {
+            "model": spec.model_id,
+            "input": inputs,
+            "input_type": "query" if input_type == "query" else "passage",
+            "encoding_format": "float",
+        }
+        data = await self._post("/embeddings", payload, timeout=spec.timeout_s)
+        rows = data.get("data") or []
+        vectors = [r.get("embedding") for r in rows]
+        return {"vectors": vectors, "usage": data.get("usage") or {}}

@@ -1,0 +1,8 @@
+{
+  "models": {
+    "_comment": "Optional per-model overrides written by the Admin API, e.g. {\"nemotron-bolt\": {\"enabled\": false}}. Live status fields (status, last_latency_ms, last_error, failure_count, last_success) are written by the gateway at runtime. Retired models cannot be re-enabled here."
+  },
+  "routing": {
+    "_comment": "Optional per-task chain overrides, e.g. {\"classification\": {\"chain\": [\"nemotron-bolt\", \"nemotron-lightning\"], \"enabled\": true}}. Empty means ai/router.py DEFAULT_ROUTING."
+  }
+}

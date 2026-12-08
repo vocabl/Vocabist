@@ -1,0 +1,116 @@
+{
+ "healthz": {
+  "status": 200,
+  "client_ms": 548,
+  "body": {
+   "status": "ok"
+  }
+ },
+ "healthz_2": {
+  "status": 200,
+  "client_ms": 44,
+  "body": {
+   "status": "ok"
+  }
+ },
+ "info": {
+  "status": 200,
+  "client_ms": 234,
+  "body": {
+   "python": "3.14.2",
+   "platform": "Emscripten-5.0.3-wasm32-32bit",
+   "pyodide": "314.0.6",
+   "packages": {
+    "fastapi": "0.110.1",
+    "starlette": "0.37.2",
+    "pydantic": "2.14.4",
+    "pydantic_core": "2.50.5",
+    "httpx": "0.28.1",
+    "anyio": "4.16.0",
+    "supabase": "2.32.0",
+    "postgrest": "2.32.0",
+    "realtime": "2.32.0",
+    "websockets": "15.0.1",
+    "bcrypt": "5.0.0",
+    "passlib": "1.7.4",
+    "cryptography": "47.0.0",
+    "pypdf": "7.2.0",
+    "python-multipart": "0.0.34",
+    "email-validator": "2.4.0",
+    "yarl": "1.25.1"
+   },
+   "top_level_import_ms": 0.0,
+   "lifespan_startups": 3,
+   "requests_seen": 1,
+   "heap_bytes": 45350912,
+   "modules_loaded": 453,
+   "env_present": {
+    "SUPABASE_URL": true,
+    "SUPABASE_SERVICE_ROLE_KEY": true,
+    "DB_BACKEND": true,
+    "NVIDIA_API_KEY": true,
+    "NVIDIA_API_BASE_URL": false,
+    "GOOGLE_OAUTH_CLIENT_IDS": false,
+    "ADMIN_EMAILS": false,
+    "CORS_ORIGINS": false,
+    "PUBLIC_API_URL": false,
+    "APP_URL": false,
+    "REQUEST_TIMEOUT_S": true,
+    "LONG_REQUEST_TIMEOUT_S": true,
+    "LOG_LEVEL": false,
+    "TTS_VOICE": false,
+    "VOCABIST_AI_STATE_DIR": false
+   }
+  }
+ },
+ "info_2": {
+  "status": 200,
+  "client_ms": 105,
+  "body": {
+   "python": "3.14.2",
+   "platform": "Emscripten-5.0.3-wasm32-32bit",
+   "pyodide": "314.0.6",
+   "packages": {
+    "fastapi": "0.110.1",
+    "starlette": "0.37.2",
+    "pydantic": "2.14.4",
+    "pydantic_core": "2.50.5",
+    "httpx": "0.28.1",
+    "anyio": "4.16.0",
+    "supabase": "2.32.0",
+    "postgrest": "2.32.0",
+    "realtime": "2.32.0",
+    "websockets": "15.0.1",
+    "bcrypt": "5.0.0",
+    "passlib": "1.7.4",
+    "cryptography": "47.0.0",
+    "pypdf": "7.2.0",
+    "python-multipart": "0.0.34",
+    "email-validator": "2.4.0",
+    "yarl": "1.25.1"
+   },
+   "top_level_import_ms": 0.0,
+   "lifespan_startups": 4,
+   "requests_seen": 2,
+   "heap_bytes": 45350912,
+   "modules_loaded": 453,
+   "env_present": {
+    "SUPABASE_URL": true,
+    "SUPABASE_SERVICE_ROLE_KEY": true,
+    "DB_BACKEND": true,
+    "NVIDIA_API_KEY": true,
+    "NVIDIA_API_BASE_URL": false,
+    "GOOGLE_OAUTH_CLIENT_IDS": false,
+    "ADMIN_EMAILS": false,
+    "CORS_ORIGINS": false,
+    "PUBLIC_API_URL": false,
+    "APP_URL": false,
+    "REQUEST_TIMEOUT_S": true,
+    "LONG_REQUEST_TIMEOUT_S": true,
+    "LOG_LEVEL": false,
+    "TTS_VOICE": false,
+    "VOCABIST_AI_STATE_DIR": false
+   }
+  }
+ }
+}

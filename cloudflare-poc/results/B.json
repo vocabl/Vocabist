@@ -1,0 +1,29 @@
+{
+ "supabase": {
+  "status": 200,
+  "client_ms": 3350,
+  "body": {
+   "repo_class": "SupabaseRepository",
+   "topics_count": 6,
+   "words_count": 855,
+   "count_ms": 1280.0,
+   "embedding_rows_fetched": 1,
+   "vector_dims": 2048,
+   "rpc_match_word_embeddings_hits": 5,
+   "rpc_top_hit_is_source_word": true,
+   "rpc_ms": 1835.0,
+   "heap_bytes": 65404928
+  }
+ },
+ "readyz": {
+  "status": 200,
+  "client_ms": 441,
+  "body": {
+   "status": "ok",
+   "checks": {
+    "database": true,
+    "nvidia_configured": true
+   }
+  }
+ }
+}

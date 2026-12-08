@@ -1,0 +1,37 @@
+{
+ "bcrypt": {
+  "status": 200,
+  "client_ms": 1965,
+  "body": {
+   "bcrypt_version": "5.0.0",
+   "fixture_prefix": "$2b$12$",
+   "direct_verify_fixture": true,
+   "direct_verify_ms": 534.0,
+   "direct_wrong_pw_rejected": true,
+   "direct_hash_ms": 831.0,
+   "direct_hash_prefix": "$2b$12$",
+   "passlib_ok": false,
+   "passlib_error": "ValueError: password cannot be longer than 72 bytes, truncate manually if necessary (e.g. my_password[:72])"
+  }
+ },
+ "real_login_unknown_email": {
+  "status": 422,
+  "client_ms": 103,
+  "body": {
+   "detail": [
+    {
+     "type": "value_error",
+     "loc": [
+      "body",
+      "email"
+     ],
+     "msg": "value is not a valid email address: The part after the @-sign is a special-use or reserved name that cannot be used with email.",
+     "input": "nobody-poc@example.invalid",
+     "ctx": {
+      "reason": "The part after the @-sign is a special-use or reserved name that cannot be used with email."
+     }
+    }
+   ]
+  }
+ }
+}

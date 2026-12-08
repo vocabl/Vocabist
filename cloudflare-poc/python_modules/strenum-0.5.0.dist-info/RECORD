@@ -1,0 +1,13 @@
+strenum/__init__.py,sha256=YIyG-q95-O8ZD-S1fIK4v4weglTQAPfsPk_cjjcZxuo,8858
+strenum/__init__.pyi,sha256=g6i2l8OZxYM5XRJOb-H3DGF8sI2LDtcDCLhB76Ld1Lg,1454
+strenum/_name_mangler.py,sha256=o11M5-bURW2RBvRTYXFQIPNeqLzburdoWLIqk8X3ydw,3397
+strenum/_name_mangler.pyi,sha256=91p30d_kMAFsX5r9pqvSeordIf4VONDymQhcEvot2XA,551
+strenum/_version.py,sha256=APp2gXXpoz-tyKGj5fWwVTf7yK8O9LHP-MP0aQ_uNxs,520
+strenum/mixins.py,sha256=BtOEx1hrAZ1YhDURDjLTrunKVneVtezSfkBq3sZXqxE,2042
+strenum/mixins.pyi,sha256=lV6wiQAxZMvMSUUtnxzV1QSsyBDzgpobywiGCwRwm30,387
+strenum/py.typed,sha256=47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU,0
+strenum-0.5.0.dist-info/licenses/LICENSE,sha256=vNcz0KRlIhYrldurYffNwcPjaGHfoSfWikQ1JA02rTY,1073
+strenum-0.5.0.dist-info/METADATA,sha256=hqsBSbf-Tfc_MNH7Pnx93qerjfAL6K76A1zrUAab_CY,5531
+strenum-0.5.0.dist-info/WHEEL,sha256=mOdXR9C3wMVov7cSY8PY-XCzo3SmmWCHvGQr5csJoao,91
+strenum-0.5.0.dist-info/top_level.txt,sha256=lsVIlgvvAAG9MBoLNwpPgG5wMT33blIUUoJo215Y-N0,8
+strenum-0.5.0.dist-info/RECORD,,

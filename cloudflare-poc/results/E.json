@@ -1,0 +1,29 @@
+{
+ "nvidia": {
+  "status": 200,
+  "client_ms": 6752,
+  "body": {
+   "nvidia_key_present": true,
+   "ok": true,
+   "model_key": "nemotron-embed-v2",
+   "dims": 2048,
+   "fallback_used": false,
+   "embedding_ms": 1330.0,
+   "parallel_two_2s_requests_total_ms": 3674,
+   "parallel_results": [
+    {
+     "status": 200,
+     "ms": 3672
+    },
+    {
+     "status": 200,
+     "ms": 3669
+    }
+   ],
+   "timeout_test": {
+    "timeout": "ConnectTimeout",
+    "ms": 1526
+   }
+  }
+ }
+}

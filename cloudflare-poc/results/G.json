@@ -1,0 +1,58 @@
+{
+ "start_create_task_3s": {
+  "status": 200,
+  "client_ms": 38,
+  "body": {
+   "key": "create_task-3s-af2eca",
+   "mode": "create_task"
+  }
+ },
+ "start_wait_until_3s": {
+  "status": 200,
+  "client_ms": 34,
+  "body": {
+   "key": "wait_until-3s-dc3a32",
+   "mode": "wait_until"
+  }
+ },
+ "start_create_task_45s": {
+  "status": 200,
+  "client_ms": 43,
+  "body": {
+   "key": "create_task-45s-a6deb5",
+   "mode": "create_task"
+  }
+ },
+ "status_after_12s": {
+  "status": 200,
+  "client_ms": 61,
+  "body": {
+   "create_task-3s-af2eca": {
+    "status": "started"
+   },
+   "wait_until-3s-dc3a32": {
+    "status": "io_done",
+    "http": 200
+   },
+   "create_task-45s-a6deb5": {
+    "status": "started"
+   }
+  }
+ },
+ "status_after_57s": {
+  "status": 200,
+  "client_ms": 59,
+  "body": {
+   "create_task-3s-af2eca": {
+    "status": "started"
+   },
+   "wait_until-3s-dc3a32": {
+    "status": "io_done",
+    "http": 200
+   },
+   "create_task-45s-a6deb5": {
+    "status": "started"
+   }
+  }
+ }
+}

@@ -1,0 +1,77 @@
+{
+ "noop": {
+  "client_ms": [
+   58,
+   57,
+   57
+  ],
+  "bodies": [
+   {
+    "op": "noop",
+    "ok": true
+   },
+   {
+    "op": "noop",
+    "ok": true
+   },
+   {
+    "op": "noop",
+    "ok": true
+   }
+  ]
+ },
+ "direct_verify": {
+  "client_ms": [
+   736,
+   574,
+   625
+  ],
+  "bodies": [
+   {
+    "op": "direct_verify",
+    "ok": true
+   },
+   {
+    "op": "direct_verify",
+    "ok": true
+   },
+   {
+    "op": "direct_verify",
+    "ok": true
+   }
+  ]
+ },
+ "direct_hash": {
+  "client_ms": [
+   593,
+   523,
+   549
+  ],
+  "bodies": [
+   {
+    "op": "direct_hash",
+    "ok": true
+   },
+   {
+    "op": "direct_hash",
+    "ok": true
+   },
+   {
+    "op": "direct_hash",
+    "ok": true
+   }
+  ]
+ },
+ "passlib_verify": {
+  "client_ms": [
+   330,
+   342,
+   336
+  ],
+  "bodies": [
+   "Internal Server Error",
+   "Internal Server Error",
+   "Internal Server Error"
+  ]
+ }
+}

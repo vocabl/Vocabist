@@ -1,0 +1,1 @@
+This folder contains the built output assets for the worker "vocabist-api-staging" generated at 2026-12-04T17:49:10.183Z.

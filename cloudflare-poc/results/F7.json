@@ -1,0 +1,28 @@
+{
+ "after_backend_import": {
+  "status": 200,
+  "client_ms": 3951,
+  "body": {
+   "ok": true,
+   "error": null,
+   "trace": null,
+   "import_ms": 3631.0,
+   "wall_ms": 3632.0,
+   "heap_bytes": 65404928,
+   "modules_loaded": 716
+  }
+ },
+ "single_7MB": {
+  "status": 200,
+  "client_ms": 2616,
+  "body": {
+   "image_chars": 9786735,
+   "python_peak_mb": 39.7,
+   "python_after_parse_mb": 18.7,
+   "heap_before_bytes": 78512128,
+   "heap_after_bytes": 135790592,
+   "wall_ms": 440,
+   "extract_result": "ok"
+  }
+ }
+}
