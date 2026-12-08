@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { attachScrollReset, makeKeyReset, scrollToStart } from '../src/utils/scrollReset.ts';
+import { attachScrollReset, keyChanged, scrollToStart } from '../src/utils/scrollReset.ts';
 
 // ---------------------------------------------------------------- fakes
 
@@ -318,18 +318,27 @@ test('stack screens do not listen for tab presses; unmounted scrollables are uns
 });
 
 test('content that changes in place resets on a new key only (step, question, filter)', () => {
+  // the hook keeps the previous key in a ref and resets the scrollable when keyChanged() is true
   const node = scrollView('session');
-  const onKey = makeKeyReset(() => node);
+  let last = null;
+  const render = (key) => {
+    const changed = keyChanged(last, key);
+    last = { value: key };
+    if (changed) scrollToStart(node, false);
+    return changed;
+  };
   node.y = 300;
-  assert.equal(onKey('0:teach'), false);    // first render: no reset
+  assert.equal(render('0:teach'), false);    // first render: no reset
   assert.equal(node.y, 300);
-  assert.equal(onKey('0:teach'), false);    // re-render with the same key: no reset
+  assert.equal(render('0:teach'), false);    // re-render with the same key: no reset
   assert.equal(node.y, 300);
-  assert.equal(onKey('0:question'), true);  // next phase
+  assert.equal(render('0:question'), true);  // next phase
   assert.equal(node.y, 0);
   node.y = 120;
-  assert.equal(onKey('1:teach'), true);     // next question
+  assert.equal(render('1:teach'), true);     // next question
   assert.equal(node.y, 0);
+  assert.equal(render(undefined), true);     // a key removed counts as a change
+  assert.equal(keyChanged(null, undefined), false);
 });
 
 test('scrollToStart drives every scrollable type and ignores anything else', () => {
@@ -409,6 +418,7 @@ test('in-place content changes are keyed: onboarding steps, practice questions, 
 test('the wrappers subscribe on mount, unsubscribe on unmount, and never on every render', () => {
   const s = read('src/components/Scrollable.tsx');
   assert.match(s, /React\.useEffect\(\(\) => \{\n\s+if \(!resetOnFocus\) return undefined;\n\s+return attachScrollReset\(navigation, \(\) => node\.current\);\n\s+\}, \[navigation, resetOnFocus\]\);/);
+  assert.match(s, /\}, \[resetKey\]\);/);              // keyed reset runs only when the key changes
   assert.doesNotMatch(s, /setTimeout|setInterval|requestAnimationFrame|onContentSizeChange/);
   for (const n of ['ScrollView', 'FlatList', 'SectionList', 'KeyboardAwareScrollView']) {
     assert.match(s, new RegExp(`export const ${n} = React\\.forwardRef`));

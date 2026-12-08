@@ -68,15 +68,9 @@ export function attachScrollReset(nav: NavLike | null | undefined, getNode: () =
 
 /**
  * For content that changes in place on the same screen (the next onboarding step, the next
- * practice question, another review filter): reset when the key changes, not on first render.
+ * practice question, another review filter): reset when the key changes, never on the first
+ * render (previous = null) and never on a re-render with the same key.
  */
-export function makeKeyReset(getNode: () => unknown) {
-  let last: unknown = Symbol('unset');
-  return (key: unknown) => {
-    const first = typeof last === 'symbol';
-    const changed = !first && !Object.is(last, key);
-    last = key;
-    if (changed) scrollToStart(getNode(), false);
-    return changed;
-  };
+export function keyChanged(previous: { value: unknown } | null, key: unknown): boolean {
+  return previous !== null && !Object.is(previous.value, key);
 }

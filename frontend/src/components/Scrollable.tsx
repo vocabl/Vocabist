@@ -22,14 +22,16 @@ import {
 } from 'react-native';
 import { KeyboardAwareScrollView as RNKeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useNavigation } from 'expo-router';
-import { attachScrollReset, makeKeyReset, type NavLike } from '@/src/utils/scrollReset';
+import { attachScrollReset, keyChanged, scrollToStart, type NavLike } from '@/src/utils/scrollReset';
 
 type ResetProps = { resetKey?: unknown; resetOnFocus?: boolean };
 
-/** The ref callback for the wrapped scrollable; owns the navigation subscription. */
+/** The ref for the wrapped scrollable; owns the navigation subscription. Refs are read only in
+ *  effects and event callbacks, never during render. */
 function useScrollReset<T>(forwarded: React.ForwardedRef<T>, { resetKey, resetOnFocus = true }: ResetProps) {
   const node = React.useRef<T | null>(null);
   const navigation = useNavigation() as unknown as NavLike;
+  React.useImperativeHandle(forwarded, () => node.current as T, []);
 
   // One subscription per mounted scrollable and screen; removed on unmount.
   React.useEffect(() => {
@@ -37,20 +39,21 @@ function useScrollReset<T>(forwarded: React.ForwardedRef<T>, { resetKey, resetOn
     return attachScrollReset(navigation, () => node.current);
   }, [navigation, resetOnFocus]);
 
-  const keyReset = React.useMemo(() => makeKeyReset(() => node.current), []);
-  React.useEffect(() => { keyReset(resetKey); }, [keyReset, resetKey]);
+  // Content replaced on the same screen: reset when the key changes, not on the first render.
+  const lastKey = React.useRef<{ value: unknown } | null>(null);
+  React.useEffect(() => {
+    const previous = lastKey.current;
+    lastKey.current = { value: resetKey };
+    if (keyChanged(previous, resetKey)) scrollToStart(node.current, false);
+  }, [resetKey]);
 
-  return React.useCallback((value: T | null) => {
-    node.current = value;
-    if (typeof forwarded === 'function') forwarded(value);
-    else if (forwarded) forwarded.current = value;
-  }, [forwarded]);
+  return node;
 }
 
 export const ScrollView = React.forwardRef<RNScrollView, ScrollViewProps & ResetProps>(
   function ScrollView({ resetKey, resetOnFocus, ...props }, ref) {
-    const setRef = useScrollReset(ref, { resetKey, resetOnFocus });
-    return <RNScrollView ref={setRef} {...props} />;
+    const scrollRef = useScrollReset(ref, { resetKey, resetOnFocus });
+    return <RNScrollView ref={scrollRef} {...props} />;
   },
 );
 
@@ -58,8 +61,8 @@ function FlatListInner<T>(
   { resetKey, resetOnFocus, ...props }: FlatListProps<T> & ResetProps,
   ref: React.ForwardedRef<RNFlatList<T>>,
 ) {
-  const setRef = useScrollReset(ref, { resetKey, resetOnFocus });
-  return <RNFlatList ref={setRef} {...props} />;
+  const scrollRef = useScrollReset(ref, { resetKey, resetOnFocus });
+  return <RNFlatList ref={scrollRef} {...props} />;
 }
 export const FlatList = React.forwardRef(FlatListInner) as <T>(
   props: FlatListProps<T> & ResetProps & { ref?: React.Ref<RNFlatList<T>> },
@@ -69,8 +72,8 @@ function SectionListInner<T, S>(
   { resetKey, resetOnFocus, ...props }: SectionListProps<T, S> & ResetProps,
   ref: React.ForwardedRef<RNSectionList<T, S>>,
 ) {
-  const setRef = useScrollReset(ref, { resetKey, resetOnFocus });
-  return <RNSectionList ref={setRef} {...props} />;
+  const scrollRef = useScrollReset(ref, { resetKey, resetOnFocus });
+  return <RNSectionList ref={scrollRef} {...props} />;
 }
 export const SectionList = React.forwardRef(SectionListInner) as <T, S = object>(
   props: SectionListProps<T, S> & ResetProps & { ref?: React.Ref<RNSectionList<T, S>> },
@@ -80,7 +83,7 @@ type KeyboardAwareProps = React.ComponentPropsWithoutRef<typeof RNKeyboardAwareS
 type KeyboardAwareRef = React.ComponentRef<typeof RNKeyboardAwareScrollView>;
 export const KeyboardAwareScrollView = React.forwardRef<KeyboardAwareRef, KeyboardAwareProps & ResetProps>(
   function KeyboardAwareScrollView({ resetKey, resetOnFocus, ...props }, ref) {
-    const setRef = useScrollReset(ref, { resetKey, resetOnFocus });
-    return <RNKeyboardAwareScrollView ref={setRef} {...props} />;
+    const scrollRef = useScrollReset(ref, { resetKey, resetOnFocus });
+    return <RNKeyboardAwareScrollView ref={scrollRef} {...props} />;
   },
 );
