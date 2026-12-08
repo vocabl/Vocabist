@@ -175,7 +175,7 @@ FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid JOIN pg_class t ON t.oid
 JOIN pg_namespace n ON n.oid = t.relnamespace
 WHERE n.nspname = 'public' ORDER BY i.relname;
 -- constraints: fp|constraint|<table>.<name>|<type>|<definition>  (definition last: it may contain '|')
-SELECT 'fp|constraint|' || t.relname || '.' || k.conname || '|' || k.contype || '|' || replace(pg_get_constraintdef(k.oid), E'\n', ' ')
+SELECT 'fp|constraint|' || t.relname || '.' || k.conname || '|' || k.contype::text || '|' || replace(pg_get_constraintdef(k.oid), E'\n', ' ')
 FROM pg_constraint k JOIN pg_class t ON t.oid = k.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace
 WHERE n.nspname = 'public' ORDER BY t.relname, k.conname;
 -- functions: fp|function|<name>|<identity arguments>|<md5 of body, whitespace runs collapsed>|<security definer>|<settings>|<client can execute>

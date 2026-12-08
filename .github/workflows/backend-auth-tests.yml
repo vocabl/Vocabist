@@ -198,7 +198,7 @@ jobs:
 
       - name: Read-only audit (migrations/staging_audit.sql) changes nothing and classifies every migration as applied
         run: |
-          set -e
+          set -eo pipefail
           pg_dump --version
           before=$(pg_dump "$VOCABIST_PG_TEST_DSN" | md5sum)
           PGOPTIONS='-c default_transaction_read_only=on' psql "$VOCABIST_PG_TEST_DSN" -X -v ON_ERROR_STOP=1 -f migrations/staging_audit.sql > audit.txt
@@ -220,7 +220,7 @@ jobs:
 
       - name: Audit classifies a partially migrated database (stopped at 015), then the plan it prints brings it to all-A
         run: |
-          set -e
+          set -eo pipefail
           psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE vocabist_partial"
           P="postgresql://vocabist@localhost:5432/vocabist_partial"
           # default privileges are per database: grant like Supabase does, as in the first step
@@ -238,7 +238,7 @@ jobs:
 
       - name: Audit flags a hand-edited function, a changed column type and a missing index (D, D, B) and refuses to plan
         run: |
-          set -e
+          set -eo pipefail
           psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE vocabist_altered"
           A="postgresql://vocabist@localhost:5432/vocabist_altered"
           # default privileges are per database: grant like Supabase does, as in the first step
@@ -264,7 +264,7 @@ jobs:
           VOCABIST_AUDIT_DB: vocabist_test
           VOCABIST_AUDIT_PASSWORD: unused-trust-auth   # the CI service uses trust authentication
         run: |
-          set -e
+          set -eo pipefail
           pwsh -NoProfile -File migrations/run_staging_audit.ps1 -SslMode disable -OutFile "$RUNNER_TEMP/audit-ps.txt" | tee ps.txt
           grep -q '^fp|meta|end|ok$' "$RUNNER_TEMP/audit-ps.txt"
           grep -qE '^024  A ' ps.txt
@@ -452,6 +452,8 @@ jobs:
       - name: Refuses to run without VOCABIST_AUDIT_HOST, and never prompts for it
         shell: powershell
         run: |
+          # the child's error message arrives on stderr; in 5.1 that must not stop this step
+          $ErrorActionPreference = 'Continue'
           $out = & powershell -NoProfile -NonInteractive -File .\backend\migrations\run_staging_audit.ps1 2>&1 | Out-String
           if ($LASTEXITCODE -eq 0) { throw 'the script ran without connection settings' }
           if ($out -notmatch 'VOCABIST_AUDIT_HOST') { $out; throw 'unexpected error message' }
