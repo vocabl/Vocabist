@@ -381,9 +381,32 @@ def scroll_reset_checks():
     # 6. rapid repeated tab switching: no crash, the last destination at the top
     new_crashes("sr-before-rapid")
     adb("logcat", "-c")
+    sequence = ("Home", "Discover", "Practice", "Saved", "Profile", "Home", "Practice", "Home", "Discover", "Home",
+                "Profile", "Home")
+    # Diagnostic (not gated): the same taps with no gap at all, as fast as adb can send them. The
+    # system log shows what moved the app if it leaves the foreground (crash, finish, HOME intent).
+    for label_ in sequence:
+        x, y = tabs[label_]
+        adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(2.5)
+    burst_root = snap("sr-burst")
+    burst_ok = foreground_is_app(burst_root)
+    log = adb("logcat", "-d", "-v", "brief")
+    with open(os.path.join(OUT, "sr-burst-logcat.txt"), "w") as f:
+        f.write(log[-60000:])
+    why = [l.strip() for l in log.splitlines()
+           if re.search(r"HOME|moveTaskToBack|finishActivity|Force finishing|onBackPressed|KEYCODE_BACK|"
+                        r"gesture|Back gesture|BackNavigation|FATAL|ANR", l)][-6:]
+    diagnostics.append({"check": f"zero-gap burst of {len(sequence)} tab taps: app {'stayed' if burst_ok else 'LEFT the foreground'}",
+                        "failures": [] if burst_ok else why})
+    print(f"INFO {diagnostics[-1]['check']}" + ("" if burst_ok else f" — {why}"))
+    if not burst_ok:
+        launch()
+        wait_for(["today's plan", "Nothing left in today's plan", "Explore vocabulary"], 30, "sr-burst-relaunch")
+    # Gated: rapid switching at about 3 taps a second, faster than a person taps a tab bar.
+    adb("logcat", "-c")
     trace = []
-    for label_ in ("Home", "Discover", "Practice", "Saved", "Profile", "Home", "Practice", "Home", "Discover", "Home",
-                   "Profile", "Home"):
+    for label_ in sequence:
         x, y = tabs[label_]
         adb("shell", "input", "tap", str(x), str(y))
         focus = next((l.strip() for l in adb("shell", "dumpsys", "window").splitlines() if "mCurrentFocus" in l), "?")
