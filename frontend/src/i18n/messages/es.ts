@@ -42,6 +42,7 @@ const es: Partial<Messages> = {
   'prefs.timezoneCurrent': 'El día de aprendizaje sigue {zone}', 'prefs.timezoneUpdated': 'Actualizado {date}',
   'prefs.display': 'Visualización', 'prefs.appearance': 'Apariencia', 'appearance.system': 'Sistema', 'appearance.light': 'Claro', 'appearance.dark': 'Oscuro',
   'prefs.appearanceNote': 'Por ahora Vocabist usa una apariencia clara. Tu elección se guarda para una actualización futura.',
+  'prefs.appearanceLightOnly': 'Vocabist usa un aspecto claro. El modo oscuro aún no está disponible.',
   'prefs.timeFormat': 'Formato de hora', 'time.auto': 'Automático', 'time.12h': '12 horas', 'time.24h': '24 horas',
   'prefs.dateFormat': 'Formato de fecha', 'date.auto': 'Automático', 'prefs.weekStart': 'La semana empieza el',
   'week.auto': 'Automático', 'week.monday': 'Lunes', 'week.sunday': 'Domingo', 'week.saturday': 'Sábado',

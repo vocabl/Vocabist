@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 import { storage } from '@/src/utils/storage';
-import { DRAFT_KEY, draftToOnboardingBody, usableDraft } from '@/src/i18n/preferences';
+import { DAILY_MINUTES, DRAFT_KEY, draftToOnboardingBody, usableDraft } from '@/src/i18n/preferences';
 import { View, Pressable } from 'react-native';
 import { ScrollView } from '@/src/components/Scrollable';
 import { useRouter } from 'expo-router';
@@ -28,7 +28,7 @@ const REASONS = [
   { key: 'Academic English', icon: 'library-outline' },
 ];
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'Not sure'];
-const MINUTES = [5, 10, 15, 30];
+const MINUTES = DAILY_MINUTES;
 const EXAMS = [
   { slug: 'ielts', name: 'IELTS' },
   { slug: 'toefl', name: 'TOEFL' },

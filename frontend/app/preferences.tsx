@@ -16,7 +16,7 @@ import { appTranslationStatus, EXPLANATION_LANGUAGES, formatShortDate, INTERFACE
 import type { MessageKey } from '@/src/i18n/messages/en';
 import { countryName, flagEmoji, popularCountries, searchCountries, sortedCountries } from '@/src/i18n/countries';
 import { allTimeZones, deviceTimeZone, searchTimeZones, zoneLabel } from '@/src/i18n/timezones';
-import { DAILY_MINUTES, ENGLISH_VARIANTS, LEARNING_GOALS, type Preferences } from '@/src/i18n/preferences';
+import { dailyMinuteOptions, ENGLISH_VARIANTS, LEARNING_GOALS, type Preferences } from '@/src/i18n/preferences';
 import { PreferenceSaveError } from '@/src/i18n/prefsSync';
 import { saveErrorKey } from '@/src/i18n/prefsMessages';
 
@@ -152,14 +152,10 @@ export default function PreferencesScreen() {
         <>
           <View style={styles.section}>
             <SectionHeader title={t('prefs.display')} />
+            {/* Light only: dark mode is not built, so there is nothing to choose and nothing is saved. */}
             <AppText variant="label" style={styles.label}>{t('prefs.appearance')}</AppText>
-            <View style={styles.chips}>
-              {(['system', 'light', 'dark'] as const).map((a) => (
-                <Chip key={a} label={t(`appearance.${a}` as MessageKey)} selected={prefs.appearance === a}
-                  onPress={() => save({ appearance: a })} testID={`pref-appearance-${a}`} />
-              ))}
-            </View>
-            <AppText variant="caption" color={colors.muted} style={styles.hint}>{t('prefs.appearanceNote')}</AppText>
+            <AppText variant="body" testID="pref-appearance">{t('appearance.light')}</AppText>
+            <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-appearance-note">{t('prefs.appearanceLightOnly')}</AppText>
 
             <AppText variant="label" style={styles.label}>{t('prefs.timeFormat')}</AppText>
             <View style={styles.chips}>
@@ -179,21 +175,14 @@ export default function PreferencesScreen() {
             </View>
             <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-date-note">{t('prefs.dateFormatNote')}</AppText>
 
-            <AppText variant="label" style={styles.label}>{t('prefs.weekStart')}</AppText>
-            <View style={styles.chips}>
-              {(['auto', 'monday', 'sunday', 'saturday'] as const).map((w) => (
-                <Chip key={w} label={t(`week.${w}` as MessageKey)} selected={prefs.week_start === w}
-                  onPress={() => save({ week_start: w })} testID={`pref-week-${w}`} />
-              ))}
-            </View>
-            <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-week-note">{t('prefs.savedNotActive')}</AppText>
+            {/* Week start is not offered until a weekly view uses it (src/i18n/core.ts firstDayOfWeek has no caller). */}
           </View>
 
           <View style={styles.section}>
             <SectionHeader title={t('prefs.learning')} />
             <AppText variant="label" style={styles.label}>{t('prefs.dailyGoal')}</AppText>
             <View style={styles.chips}>
-              {DAILY_MINUTES.map((m) => (
+              {dailyMinuteOptions(dailyMinutes).map((m) => (
                 <Chip key={m} label={t('daily.minutes', { count: m })} selected={dailyMinutes === m}
                   onPress={() => save({}, m)} testID={`pref-daily-${m}`} />
               ))}
@@ -210,14 +199,7 @@ export default function PreferencesScreen() {
               })}
             </View>
 
-            <AppText variant="label" style={styles.label}>{t('prefs.difficulty')}</AppText>
-            <View style={styles.chips}>
-              {(['gentle', 'balanced', 'challenging'] as const).map((d) => (
-                <Chip key={d} label={t(`difficulty.${d}` as MessageKey)} selected={prefs.difficulty === d}
-                  onPress={() => save({ difficulty: d })} testID={`pref-difficulty-${d}`} />
-              ))}
-            </View>
-            <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-difficulty-note">{t('prefs.savedNotActive')}</AppText>
+            {/* Difficulty is not offered until practice uses it (nothing reads preferences.difficulty). */}
 
             <AppText variant="label" style={styles.label}>{t('prefs.notifications')}</AppText>
             {/* Not implemented yet: shown off and disabled; nothing is stored and no permission is asked. */}

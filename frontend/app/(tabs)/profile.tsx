@@ -24,6 +24,7 @@ import { useIsAdmin } from '@/src/api/admin';
 import { api, ApiError } from '@/src/api/client';
 import { legal } from '@/src/legal';
 import { freePlanLine, purchaseOffer } from '@/src/utils/plans';
+import { dailyMinuteOptions } from '@/src/i18n/preferences';
 import { getPreferredAccent, setPreferredAccent, type Accent } from '@/src/utils/audio';
 
 type ProfileData = {
@@ -32,7 +33,6 @@ type ProfileData = {
 };
 type Summary = { goal: { target: number; done: number } };
 
-const MINUTES = [5, 10, 15, 20, 30];
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const REASONS = ['School', 'English test', 'IELTS', 'TOEFL', 'SAT', 'GRE', 'Study abroad', 'Career', 'Everyday English', 'Academic English'];
 
@@ -171,7 +171,7 @@ export default function Profile() {
             ) : null}
             <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>Time each day</AppText>
             <View style={styles.wrap}>
-              {MINUTES.map((m) => (
+              {dailyMinuteOptions(minutes).map((m) => (
                 <Chip key={m} label={`${m} min`} selected={minutes === m} accessibilityLabel={`${m} minutes, about ${wordsFor(m)} words`}
                   onPress={() => m !== minutes && save('minutes', { daily_minutes: m }, 'Daily goal updated')} testID={`goal-${m}`} />
               ))}

@@ -115,10 +115,14 @@ test('only English is shown as complete; every other language says "Partly trans
   }
 });
 
-test('settings that only store a value say so; nothing asks for notification permission', () => {
+test('settings that would only store a value are not offered; nothing asks for notification permission', () => {
   const p = src('app/preferences.tsx');
-  for (const id of ['pref-difficulty-note', 'pref-week-note', 'pref-date-note']) assert.match(p, new RegExp(`testID="${id}"`));
-  assert.match(p, /t\('prefs\.appearanceNote'\)/);
+  // Product-quality Phase 1: a setting appears active only when it works. Appearance is light only,
+  // week start and difficulty have no effect yet: none of them can be chosen or saved.
+  assert.match(p, /testID="pref-appearance-note">\{t\('prefs\.appearanceLightOnly'\)\}/);
+  assert.doesNotMatch(p, /save\(\{ appearance|save\(\{ week_start|save\(\{ difficulty/);
+  assert.doesNotMatch(p, /pref-appearance-\$\{|pref-week-\$\{|pref-difficulty-\$\{|savedNotActive/);
+  assert.match(p, /testID="pref-date-note"/);
   // Phase 7.2: reminders are shown off and disabled, with a note; nothing can switch them on
   assert.match(p, /t\('prefs\.notifyUnavailable'\)/);
   assert.match(p, /testID=\{`pref-notify-\$\{k\}`\} value=\{false\} disabled/);
@@ -173,4 +177,18 @@ test('release APK builds have the startup diagnostic banner off; the stall panel
   const verify = src('../.github/scripts/verify-apk.sh');
   assert.match(verify, /"Vocabist is taking too long to start"/);
   assert.match(src('src/startup/trace.ts'), /DIAGNOSTIC_BANNER: boolean = process\.env\.EXPO_PUBLIC_STARTUP_DIAGNOSTICS === '1'/);
+});
+
+test('the daily goal offers the same choices everywhere, and shows a legacy value that is set', async () => {
+  const { DAILY_MINUTES, dailyMinuteOptions } = await import('../src/i18n/preferences.ts');
+  assert.deepEqual([...DAILY_MINUTES], [5, 10, 15, 20]);
+  assert.deepEqual(dailyMinuteOptions(10), [5, 10, 15, 20]);
+  assert.deepEqual(dailyMinuteOptions(30), [5, 10, 15, 20, 30]);     // existing profiles that chose 30
+  assert.deepEqual(dailyMinuteOptions(7), [5, 10, 15, 20]);          // never offer an unknown value
+  assert.match(src('app/preferences.tsx'), /dailyMinuteOptions\(dailyMinutes\)\.map/);
+  assert.match(src('app/(tabs)/profile.tsx'), /dailyMinuteOptions\(minutes\)\.map/);
+  assert.match(src('app/onboarding.tsx'), /const MINUTES = DAILY_MINUTES;/);
+  assert.match(src('app/(auth)/get-started.tsx'), /DAILY_MINUTES\.map/);
+  const backend = readFileSync(new URL('../../backend/preferences.py', import.meta.url), 'utf8');
+  assert.match(backend, /DAILY_MINUTES = \(5, 10, 15, 20, 30\)/);   // the server accepts every value shown
 });

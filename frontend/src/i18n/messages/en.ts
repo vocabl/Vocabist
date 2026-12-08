@@ -101,6 +101,7 @@ const en = {
   'appearance.light': 'Light',
   'appearance.dark': 'Dark',
   'prefs.appearanceNote': 'Vocabist uses a light appearance for now. Your choice is saved for a later update.',
+  'prefs.appearanceLightOnly': "Vocabist uses a light appearance. Dark mode isn't available yet.",
   'prefs.timeFormat': 'Time format',
   'time.auto': 'Automatic',
   'time.12h': '12-hour',

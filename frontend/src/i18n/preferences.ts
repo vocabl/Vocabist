@@ -42,6 +42,16 @@ export const ENGLISH_VARIANTS: EnglishVariant[] = ['international', 'american', 
 export const LEARNING_GOALS: LearningGoal[] = ['everyday', 'speaking', 'professional', 'study_abroad', 'academic',
   'reading', 'writing', 'proficiency_test', 'career'];
 export const DAILY_MINUTES = [5, 10, 15, 20] as const;
+/** Values the server still accepts for existing profiles but no longer offers (backend/preferences.py). */
+export const LEGACY_DAILY_MINUTES = [30] as const;
+
+/** The daily-goal choices to show: the offered ones, plus the learner's current value if it is a
+ *  legacy one, so the screen always shows what is really set. */
+export function dailyMinuteOptions(current?: number | null): number[] {
+  const opts: number[] = [...DAILY_MINUTES];
+  if (current != null && (LEGACY_DAILY_MINUTES as readonly number[]).includes(current)) opts.push(current);
+  return opts;
+}
 export const RECOMMENDED_MINUTES = 10;
 
 export function defaultPreferences(): Preferences {
