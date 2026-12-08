@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Pressable, Text, ScrollView, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { View, Pressable, Text, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -46,7 +46,16 @@ export default function Welcome() {
   // Release builds always use the built-in server; the Server screen is for development builds.
   const canChangeServer = serverOverrideEnabled();
 
-  const compact = height < 720;
+  // Size tiers by window height (dp). The buttons must always be on screen: the illustration
+  // only takes the height that is left (and is left out below ART_MIN).
+  const tiny = height < 680;
+  const compact = height < 760;
+  const sz = tiny
+    ? { mark: 44, brand: 26, headline: 22, headLine: 28, sub: 14, subLine: 20, dot: 40, gapA: 8, gapB: 14, gapC: 16 }
+    : compact
+      ? { mark: 52, brand: 30, headline: 24, headLine: 31, sub: 15, subLine: 22, dot: 42, gapA: 10, gapB: 18, gapC: 20 }
+      : { mark: 60, brand: 34, headline: 28, headLine: 36, sub: 16, subLine: 24, dot: 48, gapA: 14, gapB: 28, gapC: 28 };
+  const ART_MIN = 72;
   const serif = (w: 'Regular' | 'SemiBold') => (fontsLoaded ? `Lora-${w}` : 'serif');
   const sans = (w: 'Regular' | 'Medium' | 'SemiBold') => (fontsLoaded ? `DMSans-${w}` : undefined);
 
@@ -57,24 +66,18 @@ export default function Welcome() {
   };
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: C.ivory }}
-      contentContainerStyle={{
-        flexGrow: 1, paddingHorizontal: 24,
-        paddingTop: insets.top + (compact ? 16 : 28), paddingBottom: insets.bottom + (compact ? 16 : 24),
-      }}
-      bounces={false}
-      showsVerticalScrollIndicator={false}
-    >
+    <View style={{ flex: 1, backgroundColor: C.ivory, paddingHorizontal: 24,
+                   paddingTop: insets.top + (tiny ? 12 : compact ? 16 : 28),
+                   paddingBottom: insets.bottom + (tiny ? 12 : compact ? 16 : 24) }}>
       {/* Brand */}
       <View style={{ alignItems: 'center' }}>
         <View accessible accessibilityRole="image" accessibilityLabel="Vocabist"
               style={{ borderRadius: 17, shadowColor: C.navy, shadowOpacity: 0.18, shadowRadius: 10,
                        shadowOffset: { width: 0, height: 4 }, elevation: 4, backgroundColor: C.navy }}>
-          <VocabistMark size={compact ? 52 : 60} />
+          <VocabistMark size={sz.mark} />
         </View>
-        <Text style={{ fontFamily: serif('SemiBold'), fontSize: compact ? 30 : 34, color: C.navy,
-                       marginTop: compact ? 10 : 14, letterSpacing: 0.3 }}
+        <Text style={{ fontFamily: serif('SemiBold'), fontSize: sz.brand, color: C.navy,
+                       marginTop: sz.gapA, letterSpacing: 0.3 }}
               maxFontSizeMultiplier={1.3}>
           Vocabist
         </Text>
@@ -82,33 +85,33 @@ export default function Welcome() {
       </View>
 
       {/* Headline */}
-      <View style={{ alignItems: 'center', marginTop: compact ? 18 : 28 }}>
+      <View style={{ alignItems: 'center', marginTop: sz.gapB }}>
         <Text testID="welcome-title"
-              style={{ fontFamily: serif('SemiBold'), fontSize: compact ? 24 : 28, lineHeight: compact ? 31 : 36,
+              style={{ fontFamily: serif('SemiBold'), fontSize: sz.headline, lineHeight: sz.headLine,
                        color: C.navy, textAlign: 'center', maxWidth: 340 }}
               maxFontSizeMultiplier={1.3}>
           {t('welcome.title')}
         </Text>
-        <Text style={{ fontFamily: sans('Regular'), fontSize: compact ? 15 : 16, lineHeight: compact ? 22 : 24,
-                       color: C.navySoft, textAlign: 'center', marginTop: 10, maxWidth: 320 }}
+        <Text style={{ fontFamily: sans('Regular'), fontSize: sz.sub, lineHeight: sz.subLine,
+                       color: C.navySoft, textAlign: 'center', marginTop: tiny ? 6 : 10, maxWidth: 320 }}
               maxFontSizeMultiplier={1.4}>
           {t('welcome.subtitle')}
         </Text>
       </View>
 
       {/* Discover · Recall · Master */}
-      <View style={{ marginTop: compact ? 20 : 28 }}>
-        <View style={{ position: 'absolute', left: '17%', right: '17%', top: compact ? 21 : 24, height: 1,
+      <View style={{ marginTop: sz.gapC }}>
+        <View style={{ position: 'absolute', left: '17%', right: '17%', top: sz.dot / 2, height: 1,
                        backgroundColor: C.gold, opacity: 0.45 }} />
         <View style={{ flexDirection: 'row' }}>
           {CONCEPTS.map(({ label, Art }) => (
             <View key={label} style={{ flex: 1, alignItems: 'center' }}>
-              <View style={{ width: compact ? 42 : 48, height: compact ? 42 : 48, borderRadius: 24,
+              <View style={{ width: sz.dot, height: sz.dot, borderRadius: sz.dot / 2,
                              backgroundColor: C.blueGrey, borderWidth: 1, borderColor: C.ivory,
                              alignItems: 'center', justifyContent: 'center' }}>
-                <Art size={compact ? 20 : 22} />
+                <Art size={tiny ? 19 : compact ? 20 : 22} />
               </View>
-              <Text style={{ fontFamily: sans('Medium'), fontSize: 13, color: C.navy, marginTop: 8, letterSpacing: 0.4 }}
+              <Text style={{ fontFamily: sans('Medium'), fontSize: 13, color: C.navy, marginTop: tiny ? 6 : 8, letterSpacing: 0.4 }}
                     maxFontSizeMultiplier={1.3}>
                 {label}
               </Text>
@@ -117,13 +120,17 @@ export default function Welcome() {
         </View>
       </View>
 
-      {/* Mountains at sunrise: takes the space that is left, never less than its minimum */}
+      {/* Mountains at sunrise: only the height that is left (flex, minHeight 0), at most 340 */}
       <View onLayout={onArtLayout}
             accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-            style={{ flex: 1, minHeight: compact ? 120 : 170, maxHeight: 340, marginTop: compact ? 18 : 26,
-                     marginBottom: compact ? 16 : 22, borderRadius: 24, overflow: 'hidden',
-                     backgroundColor: C.blueGrey, borderWidth: 1, borderColor: C.blueGrey }}>
-        {art.width > 0 && art.height > 0 ? <SunriseIllustration width={art.width} height={art.height} /> : null}
+            style={{ flex: 1, minHeight: 0, maxHeight: 340, marginTop: tiny ? 14 : compact ? 18 : 26,
+                     marginBottom: tiny ? 14 : compact ? 16 : 22 }}>
+        {art.height >= ART_MIN ? (
+          <View style={{ flex: 1, borderRadius: 24, overflow: 'hidden', backgroundColor: C.blueGrey,
+                         borderWidth: 1, borderColor: C.blueGrey }}>
+            <SunriseIllustration width={art.width} height={art.height} />
+          </View>
+        ) : null}
       </View>
 
       {/* Actions (pinned to the bottom when the illustration reaches its maximum height) */}
@@ -176,6 +183,6 @@ export default function Welcome() {
         </Pressable>
         ) : null}
       </View>
-    </ScrollView>
+    </View>
   );
 }

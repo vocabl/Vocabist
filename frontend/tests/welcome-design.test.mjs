@@ -61,3 +61,10 @@ test('the welcome artwork is vector (react-native-svg) and used by no other scre
   walk('src');
   assert.deepEqual(users, [WELCOME]);
 });
+
+test('the buttons always fit on screen: no scroll container; the illustration only takes the height left', () => {
+  const w = src(WELCOME);
+  assert.doesNotMatch(w, /ScrollView/);        // in a ScrollView a flex:1 illustration grew and pushed the buttons off-screen
+  assert.match(w, /flex: 1, minHeight: 0, maxHeight: 340/);
+  assert.match(w, /art\.height >= ART_MIN \?/);
+});
