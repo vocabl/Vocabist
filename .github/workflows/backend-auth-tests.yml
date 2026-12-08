@@ -265,6 +265,10 @@ jobs:
           set -eo pipefail
           psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE vocabist_dupes"
           U="postgresql://vocabist@localhost:5432/vocabist_dupes"
+          psql "$U" -v ON_ERROR_STOP=1 -q -c "GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role" \
+            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role" \
+            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role" \
+            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role"
           for n in $(seq 1 12); do psql "$U" -1 -v ON_ERROR_STOP=1 -q -f migrations/$(printf '%03d' $n)_*.sql > /dev/null; done
           psql "$U" -v ON_ERROR_STOP=1 -q <<'SQL'
           INSERT INTO public.users (user_id, email) VALUES ('user_dupes00001', 'dupes@example.test');
