@@ -136,6 +136,10 @@ say "routes:       _layout, index, (tabs)/home, (auth)/welcome present"
 ACT="$(sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" <<<"$BADGING")"
 say "launcher:     $ACT"
 [ "$ACT" = "$EXPECT_PKG.MainActivity" ] || fail "launchable activity is '$ACT'"
+# GWP-ASan off (frontend/plugins/withGwpAsanDisabled.js; facebook/hermes#1873).
+GWP="$("$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" 2>/dev/null | grep -A0 -i "gwpAsanMode" | head -1)"
+grep -q "gwpAsanMode" <<<"$GWP" || fail "android:gwpAsanMode missing from the manifest"
+say "gwp_asan:     disabled in the manifest (Hermes #1873 workaround)"
 
 # Hard failures: development tunnels / private LAN addresses / secrets.
 BAD='trycloudflare\.com|ngrok|(^|[^0-9])192\.168\.[0-9]+\.[0-9]+|nvapi-[A-Za-z0-9_-]{10,}|SUPABASE_SERVICE_ROLE|service_role|emergentagent'

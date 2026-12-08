@@ -133,7 +133,8 @@
           "microphonePermission": "Vocabist uses the microphone only while you record yourself in Speaking practice. Recordings are checked and not stored."
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "./plugins/withGwpAsanDisabled"
     ],
     "experiments": {
       "typedRoutes": true
