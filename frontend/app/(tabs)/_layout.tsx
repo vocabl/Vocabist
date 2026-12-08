@@ -24,7 +24,8 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        // Tabs stay mounted after first visit, so scroll position and filters survive switching.
+        // Tabs stay mounted after first visit, so filters and loaded data survive switching; the
+        // scroll position does not: every tab starts at the top (src/components/Scrollable.tsx).
         lazy: true,
         animation: 'none',
         tabBarActiveTintColor: colors.brand,

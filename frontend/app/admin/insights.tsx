@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable, RefreshControl } from 'react-native';
+import { View, Pressable, RefreshControl } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -9,6 +9,7 @@ import { Card } from '@/src/components/Card';
 import { Icon } from '@/src/components/Icon';
 import { Skeleton } from '@/src/components/Skeleton';
 import { adminApi } from '@/src/api/admin';
+import { ScrollView } from '@/src/components/Scrollable';
 
 const PERIODS = [
   { label: '7d', value: 7 },

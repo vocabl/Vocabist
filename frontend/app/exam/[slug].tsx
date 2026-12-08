@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView, Pressable } from 'react-native';
+import { View, Pressable } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,6 +12,7 @@ import { CefrBadge } from '@/src/components/CefrBadge';
 import { Skeleton } from '@/src/components/Skeleton';
 import { useToast } from '@/src/components/Toast';
 import { api } from '@/src/api/client';
+import { ScrollView } from '@/src/components/Scrollable';
 
 const HEADER_IMG = 'https://images.unsplash.com/photo-1661264083807-5e6a54fb12da?crop=entropy&cs=srgb&fm=jpg&w=900&q=80';
 

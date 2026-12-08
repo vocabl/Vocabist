@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '@/src/theme';
@@ -7,6 +7,7 @@ import { AppText } from '@/src/components/AppText';
 import { Card } from '@/src/components/Card';
 import { adminApi } from '@/src/api/admin';
 import { AdminHeader, Loading, KeyValue, adminStyles } from '@/src/components/admin/AdminUI';
+import { ScrollView } from '@/src/components/Scrollable';
 
 function DistBars({ data, color }: { data: Record<string, number>; color: string }) {
   const { colors: c } = useTheme();

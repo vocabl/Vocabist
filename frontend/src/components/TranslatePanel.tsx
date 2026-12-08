@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Pressable, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Pressable, ActivityIndicator } from 'react-native';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Icon } from '@/src/components/Icon';
@@ -7,6 +7,7 @@ import { api, ApiError } from '@/src/api/client';
 import { storage } from '@/src/utils/storage';
 import { usePreferences } from '@/src/i18n/PreferencesProvider';
 import { panelLanguage } from '@/src/utils/translateLanguage';
+import { ScrollView } from '@/src/components/Scrollable';
 
 // Languages verified end-to-end through the backend translation route.
 export const LANGUAGES: { code: string; label: string; native: string }[] = [

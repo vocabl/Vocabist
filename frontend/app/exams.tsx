@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView, Pressable } from 'react-native';
+import { View, Pressable } from 'react-native';
 import { tabHref } from '@/src/navigation';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { Card } from '@/src/components/Card';
 import { Icon } from '@/src/components/Icon';
 import { Skeleton } from '@/src/components/Skeleton';
 import { api } from '@/src/api/client';
+import { ScrollView } from '@/src/components/Scrollable';
 
 type Exam = {
   slug: string; name: string; full_name: string; description: string;

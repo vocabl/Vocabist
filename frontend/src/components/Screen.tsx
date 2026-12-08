@@ -1,8 +1,9 @@
 import React from 'react';
-import { ScrollView, RefreshControl, View, StyleProp, ViewStyle } from 'react-native';
+import { RefreshControl, View, StyleProp, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from './AppText';
+import { ScrollView } from '@/src/components/Scrollable';
 
 type Props = {
   children: React.ReactNode;

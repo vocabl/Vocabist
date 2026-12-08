@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, Alert } from 'react-native';
+import { View, Pressable, StyleSheet, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '@/src/theme';
@@ -11,6 +11,7 @@ import { Chip } from '@/src/components/Chip';
 import { Icon } from '@/src/components/Icon';
 import { adminApi, Job } from '@/src/api/admin';
 import { AdminHeader, Loading, StatusBadge, adminStyles } from '@/src/components/admin/AdminUI';
+import { ScrollView } from '@/src/components/Scrollable';
 
 const CEFRS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const LEVELS = ['minimal', 'standard', 'rich'];

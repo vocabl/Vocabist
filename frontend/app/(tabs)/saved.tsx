@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, FlatList, RefreshControl } from 'react-native';
+import { View, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,6 +12,7 @@ import { WordRow, WordRowItem } from '@/src/components/WordRow';
 import { EmptyState } from '@/src/components/EmptyState';
 import { useToast } from '@/src/components/Toast';
 import { api } from '@/src/api/client';
+import { FlatList } from '@/src/components/Scrollable';
 
 type SavedResponse = { words: WordRowItem[] };
 

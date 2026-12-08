@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Pressable, ScrollView } from 'react-native';
+import { View, Pressable } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme } from '@/src/theme';
@@ -18,6 +18,7 @@ import {
   DAILY_MINUTES, DRAFT_KEY, ENGLISH_VARIANTS, LEARNING_GOALS, newDraft, RECOMMENDED_MINUTES,
   type EnglishVariant, type LearningGoal, type OnboardingDraft,
 } from '@/src/i18n/preferences';
+import { ScrollView } from '@/src/components/Scrollable';
 
 // No reminders step: reminders are not implemented yet, so onboarding does not offer them (Phase 7.2).
 const STEPS = ['country', 'language', 'english', 'goals', 'daily', 'summary'] as const;
@@ -112,7 +113,7 @@ export default function GetStarted() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: 24 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView resetKey={step} contentContainerStyle={[styles.body, { paddingBottom: 24 }]} keyboardShouldPersistTaps="handled">
         {current === 'country' ? (
           <View testID="onb-country">
             <Title title={t('country.title')} subtitle={t('country.subtitle')} />

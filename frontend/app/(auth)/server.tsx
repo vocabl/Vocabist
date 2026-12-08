@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
@@ -10,6 +9,7 @@ import { Input } from '@/src/components/Input';
 import { Icon } from '@/src/components/Icon';
 import { useToast } from '@/src/components/Toast';
 import { ApiError, buildDefaultServer, currentServer, resetServer, saveServer } from '@/src/api/client';
+import { KeyboardAwareScrollView } from '@/src/components/Scrollable';
 
 /**
  * Which Vocabist API this app talks to. Store builds ship with the hosted API as

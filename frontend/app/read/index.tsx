@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable } from 'react-native';
+import { View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -10,6 +10,7 @@ import { Icon } from '@/src/components/Icon';
 import { CefrBadge } from '@/src/components/CefrBadge';
 import { Skeleton } from '@/src/components/Skeleton';
 import { api } from '@/src/api/client';
+import { ScrollView } from '@/src/components/Scrollable';
 
 type Article = { id: string; title: string; level: string; topic: string; minutes: number; excerpt: string; read?: boolean };
 const LEVELS = ['All', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];

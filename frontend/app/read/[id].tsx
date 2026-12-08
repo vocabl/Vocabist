@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Pressable, Modal, ActivityIndicator, Text } from 'react-native';
+import { View, Pressable, Modal, ActivityIndicator, Text } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -16,6 +16,7 @@ import {
 } from '@/src/utils/wordLookup';
 import { playWordPronunciation, speakOnDevice } from '@/src/utils/audio';
 import { answersReady, checkSummary, type ArticleQuestion, type CheckResult } from '@/src/utils/learning';
+import { ScrollView } from '@/src/components/Scrollable';
 
 type Article = {
   id: string; title: string; level: string; minutes: number; body: string;

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { homeRecommendation, pathProgressLabel, RECOMMENDATION_ICON, recommendationTone, type HomeNext } from '@/src/utils/paths';
-import { View, ScrollView, Pressable } from 'react-native';
+import { View, Pressable } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/src/theme';
@@ -26,6 +26,7 @@ import { usePreferences } from '@/src/i18n/PreferencesProvider';
 import { SETUP_DISMISSED_KEY } from '@/src/i18n/preferences';
 import { storage } from '@/src/utils/storage';
 import { clockQuery, nextLine, planPath, planQueryKey, primaryPlanAction, streakLine, type DailyPlan } from '@/src/utils/dailyPlan';
+import { ScrollView } from '@/src/components/Scrollable';
 
 type Mission = {
   total_words: number; review_count: number; new_count: number; estimated_minutes: number;

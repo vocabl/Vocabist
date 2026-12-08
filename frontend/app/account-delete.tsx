@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View, Pressable, TextInput } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -10,6 +9,7 @@ import { Button } from '@/src/components/Button';
 import { Icon } from '@/src/components/Icon';
 import { useAuth } from '@/src/auth/AuthContext';
 import { api, ApiError } from '@/src/api/client';
+import { KeyboardAwareScrollView } from '@/src/components/Scrollable';
 
 type Providers = { email: boolean; google: boolean };
 
@@ -61,6 +61,7 @@ export default function AccountDelete() {
 
   return (
     <KeyboardAwareScrollView
+      resetKey={step}
       style={styles.container}
       contentContainerStyle={[styles.inner, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32 }]}
       keyboardShouldPersistTaps="handled"

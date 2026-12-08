@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { View, Pressable } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
@@ -11,6 +10,7 @@ import { Icon } from '@/src/components/Icon';
 import { useAuth } from '@/src/auth/AuthContext';
 import { useToast } from '@/src/components/Toast';
 import { ApiError } from '@/src/api/client';
+import { KeyboardAwareScrollView } from '@/src/components/Scrollable';
 
 export default function Login() {
   const styles = useStyles();

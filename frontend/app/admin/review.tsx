@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -15,6 +15,7 @@ import {
   ENTRY_TYPES, PROVENANCES, QUALITY_FILTERS, batchLabel, blockingAfterReview, editChanges, formatList, gateCodes,
   importSummary, qualityText, type ContentBatch, type EditDraft,
 } from '@/src/utils/adminReview';
+import { ScrollView } from '@/src/components/Scrollable';
 
 const FIELD_BUTTONS: { field: string; label: string }[] = [
   { field: 'definition', label: 'Definition' },

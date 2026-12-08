@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable, RefreshControl, StyleSheet } from 'react-native';
+import { View, Pressable, RefreshControl, StyleSheet } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -12,6 +12,7 @@ import { AdminHeader, Loading, Tag, adminStyles } from '@/src/components/admin/A
 import {
   KINDS, attentionChecks, countsLine, outcomeText, outcomeTone, runSummary, splitSubject, type PrereviewKind,
 } from '@/src/utils/prereview';
+import { ScrollView } from '@/src/components/Scrollable';
 
 /**
  * NVIDIA editorial pre-review. Advice for the editor: it never approves, edits or publishes

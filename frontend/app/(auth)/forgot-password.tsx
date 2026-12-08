@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { View, Pressable } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
@@ -11,6 +10,7 @@ import { Icon } from '@/src/components/Icon';
 import { InlineNotice } from '@/src/components/InlineNotice';
 import { api, ApiError } from '@/src/api/client';
 import { LINK_LIFETIME_MINUTES, emailError, normalizeEmail, resendWait } from '@/src/auth/passwordReset';
+import { KeyboardAwareScrollView } from '@/src/components/Scrollable';
 
 /** Request a reset link, then confirm it was sent (without saying whether the account exists). */
 export default function ForgotPassword() {

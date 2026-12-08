@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable, RefreshControl, Alert } from 'react-native';
+import { View, Pressable, RefreshControl, Alert } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,6 +11,7 @@ import { Icon } from '@/src/components/Icon';
 import { Skeleton } from '@/src/components/Skeleton';
 import { useToast } from '@/src/components/Toast';
 import { adminApi } from '@/src/api/admin';
+import { ScrollView } from '@/src/components/Scrollable';
 
 export default function AdminEmbeddings() {
   const styles = useStyles();

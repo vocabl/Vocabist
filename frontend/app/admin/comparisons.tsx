@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '@/src/theme';
@@ -11,6 +11,7 @@ import { ApiError } from '@/src/api/client';
 import { adminApi } from '@/src/api/admin';
 import { AdminHeader, Loading, Tag, StatusBadge, adminStyles } from '@/src/components/admin/AdminUI';
 import { gateCodes, qualityText } from '@/src/utils/adminReview';
+import { ScrollView } from '@/src/components/Scrollable';
 
 /**
  * Confused-word comparisons: read the full comparison (answers, explanations, audit), then

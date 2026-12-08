@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable, TextInput, ActivityIndicator } from 'react-native';
+import { View, Pressable, TextInput, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import * as DocumentPicker from 'expo-document-picker';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
@@ -10,6 +9,7 @@ import { Button } from '@/src/components/Button';
 import { Icon } from '@/src/components/Icon';
 import { useToast } from '@/src/components/Toast';
 import { api, API, loadToken } from '@/src/api/client';
+import { ScrollView, KeyboardAwareScrollView } from '@/src/components/Scrollable';
 
 type Item = { headword: string; in_bank: boolean; id: string | null; simple_definition?: string; cefr?: string };
 type Result = { known: Item[]; learning: Item[]; new: Item[]; counts: { known: number; learning: number; new: number } };

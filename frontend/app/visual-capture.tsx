@@ -1,12 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import {
-  View,
-  ScrollView,
-  Pressable,
-  Alert,
-  ActivityIndicator,
-  Image,
-} from 'react-native';
+import { View, Pressable, Alert, ActivityIndicator, Image } from 'react-native';
 import { useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -19,6 +12,7 @@ import { useToast } from '@/src/components/Toast';
 import { api } from '@/src/api/client';
 import { useCapabilities } from '@/src/api/capabilities';
 import { UNAVAILABLE_TEXT } from '@/src/utils/capabilities';
+import { ScrollView } from '@/src/components/Scrollable';
 
 type SimilarWord = {
   id: string;

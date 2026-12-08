@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView, RefreshControl, StyleSheet } from 'react-native';
+import { View, RefreshControl, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -9,6 +9,7 @@ import { Card } from '@/src/components/Card';
 import { Icon } from '@/src/components/Icon';
 import { adminApi } from '@/src/api/admin';
 import { AdminHeader, Loading, StatusBadge, adminStyles } from '@/src/components/admin/AdminUI';
+import { ScrollView } from '@/src/components/Scrollable';
 
 function StatBox({ value, label, color }: { value: number | string; label: string; color?: string }) {
   const { colors: c } = useTheme();

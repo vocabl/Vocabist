@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, ScrollView, Pressable, RefreshControl, FlatList } from 'react-native';
+import { View, Pressable, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -14,6 +14,7 @@ import { WordRow, WordRowItem } from '@/src/components/WordRow';
 import { EmptyState } from '@/src/components/EmptyState';
 import { api } from '@/src/api/client';
 import { tabHref } from '@/src/navigation';
+import { ScrollView, FlatList } from '@/src/components/Scrollable';
 
 type SlippingResponse = { count: number; words: WordRowItem[] };
 type Progress = {
@@ -130,6 +131,7 @@ export default function Review() {
       </View>
 
       <FlatList
+        resetKey={filter}
         data={filteredItems}
         keyExtractor={(w) => w.id}
         contentContainerStyle={[

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '@/src/theme';
@@ -8,6 +8,7 @@ import { Card } from '@/src/components/Card';
 import { Icon } from '@/src/components/Icon';
 import { adminApi } from '@/src/api/admin';
 import { AdminHeader, Loading, Tag, adminStyles } from '@/src/components/admin/AdminUI';
+import { ScrollView } from '@/src/components/Scrollable';
 
 export default function AdminRouting() {
   const styles = adminStyles();

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView, RefreshControl } from 'react-native';
+import { View, RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '@/src/theme';
@@ -7,6 +7,7 @@ import { AppText } from '@/src/components/AppText';
 import { Card } from '@/src/components/Card';
 import { adminApi } from '@/src/api/admin';
 import { AdminHeader, Loading, Tag, adminStyles } from '@/src/components/admin/AdminUI';
+import { ScrollView } from '@/src/components/Scrollable';
 
 /**
  * Which external providers are configured. The server reports setting names only, never values,

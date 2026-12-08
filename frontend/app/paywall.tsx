@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, ScrollView, Pressable } from 'react-native';
+import { View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
@@ -13,6 +13,7 @@ import { useAuth } from '@/src/auth/AuthContext';
 import { useToast } from '@/src/components/Toast';
 import { useEntitlement } from '@/src/hooks/useEntitlement';
 import { api } from '@/src/api/client';
+import { ScrollView } from '@/src/components/Scrollable';
 
 const BENEFITS = [
   { icon: 'infinity', title: 'Unlimited learning', desc: 'No daily word caps — learn as much as you want' },

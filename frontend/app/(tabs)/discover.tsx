@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { pickedForYou, withoutIds, type Suggestion } from '@/src/utils/learning';
-import { View, ScrollView, FlatList, Pressable, RefreshControl, BackHandler, Keyboard } from 'react-native';
+import { View, Pressable, RefreshControl, BackHandler, Keyboard } from 'react-native';
 import { useRouter, useLocalSearchParams, useFocusEffect, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,6 +22,7 @@ import { LevelGrid, type LevelInfo } from '@/src/components/learning/LevelGrid';
 import { useToast } from '@/src/components/Toast';
 import { api, ApiError } from '@/src/api/client';
 import { addRecentSearch, clearRecentSearches, loadRecentSearches } from '@/src/utils/recentSearches';
+import { ScrollView, FlatList } from '@/src/components/Scrollable';
 
 const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const LEVEL_NAMES: Record<string, string> = {

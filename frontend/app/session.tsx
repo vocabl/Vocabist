@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, TextInput, Platform, Keyboard, Pressable } from 'react-native';
-import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
@@ -30,6 +30,7 @@ import {
   MODE_LABEL, isScored, sourceMeta,
   type AnswerResult, type Question, type ServerSummary, type SessionResult, type StartResponse,
 } from '@/src/utils/practiceSession';
+import { KeyboardAwareScrollView } from '@/src/components/Scrollable';
 
 type Phase = 'loading' | 'error' | 'intro' | 'teach' | 'question' | 'feedback' | 'finishing' | 'done';
 type Feedback = { correct: boolean; correctAnswer: string; justMastered?: boolean; chosen: string | null };
@@ -477,6 +478,7 @@ export default function Session() {
         />
       </View>
       <KeyboardAwareScrollView
+        resetKey={`${index}:${phase}`}
         bottomOffset={120}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.inner, { paddingBottom: 140 }]}

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { regionalBlocks, type Regional } from '@/src/i18n/regional';
 import { usePreferences } from '@/src/i18n/PreferencesProvider';
 import { View, Pressable, ActivityIndicator, Keyboard, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useLocalSearchParams, useRouter, useFocusEffect, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -27,6 +26,7 @@ import { RelatedWordList, type WordRef } from '@/src/components/word/RelatedWord
 import { api, ApiError } from '@/src/api/client';
 import { useCapabilities } from '@/src/api/capabilities';
 import { UNAVAILABLE_TEXT } from '@/src/utils/capabilities';
+import { KeyboardAwareScrollView } from '@/src/components/Scrollable';
 
 type Meaning = { part_of_speech?: string; definition?: string; easy_definition?: string; detailed_definition?: string };
 type Word = {

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
@@ -12,6 +11,7 @@ import { InlineNotice } from '@/src/components/InlineNotice';
 import { api, ApiError } from '@/src/api/client';
 import { useAuth } from '@/src/auth/AuthContext';
 import { newPasswordErrors, parseResetToken, passwordFormValid } from '@/src/auth/passwordReset';
+import { KeyboardAwareScrollView } from '@/src/components/Scrollable';
 
 type Phase = 'checking' | 'offline' | 'invalid' | 'form' | 'done';
 

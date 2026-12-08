@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, FlatList, Pressable, RefreshControl, ScrollView } from 'react-native';
+import { View, Pressable, RefreshControl } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +14,7 @@ import { WordRow, WordRowItem } from '@/src/components/WordRow';
 import { EmptyState } from '@/src/components/EmptyState';
 import { useToast } from '@/src/components/Toast';
 import { api } from '@/src/api/client';
+import { ScrollView, FlatList } from '@/src/components/Scrollable';
 
 const PAGE_SIZE = 25;
 

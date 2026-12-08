@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 import { storage } from '@/src/utils/storage';
 import { DRAFT_KEY, draftToOnboardingBody, usableDraft } from '@/src/i18n/preferences';
-import { View, Pressable, ScrollView } from 'react-native';
+import { View, Pressable } from 'react-native';
+import { ScrollView } from '@/src/components/Scrollable';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInRight } from 'react-native-reanimated';
@@ -156,7 +157,7 @@ export default function Onboarding() {
         <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView resetKey={step} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {step === 0 && (
           <Animated.View entering={FadeInRight.duration(220)}>
             <AppText weight="semibold" size={26} style={styles.q}>Why are you learning English?</AppText>

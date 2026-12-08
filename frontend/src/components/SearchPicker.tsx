@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, SectionList, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from './AppText';
 import { Icon } from './Icon';
 import { Input } from './Input';
+import { SectionList } from '@/src/components/Scrollable';
 
 export type PickerItem = { key: string; label: string; sublabel?: string; leading?: string };
 export type PickerSection = { title: string; data: PickerItem[] };

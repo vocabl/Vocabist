@@ -1,6 +1,6 @@
 import React from 'react';
 import { clockQuery } from '@/src/utils/dailyPlan';
-import { View, ScrollView, Pressable } from 'react-native';
+import { View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +13,7 @@ import { Icon } from '@/src/components/Icon';
 import { Skeleton } from '@/src/components/Skeleton';
 import { EmptyState } from '@/src/components/EmptyState';
 import { api } from '@/src/api/client';
+import { ScrollView } from '@/src/components/Scrollable';
 
 type Mission = {
   total_words: number;
