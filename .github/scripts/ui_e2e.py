@@ -260,6 +260,140 @@ def chip_selected(root, label):
     return False
 
 
+
+# ---- global scroll reset (frontend/src/components/Scrollable.tsx), on the device ------------
+def _bounds(n):
+    return list(map(int, re.findall(r"\d+", n.get("bounds"))))
+
+
+def top_text(root):
+    """The topmost text of the app content (below the status bar, above the tab bar)."""
+    w, h = screen()
+    best = None
+    for n in nodes(root):
+        t = (n.get("text") or "").strip()
+        if not t or n.get("package") != PKG:
+            continue
+        x1, y1, x2, y2 = _bounds(n)
+        if y1 < h * 0.05 or y2 > h * 0.86 or x2 - x1 < 20:
+            continue
+        if best is None or y1 < best[1]:
+            best = (t, y1)
+    return best
+
+
+def position(root, ref):
+    """y of the reference text now, or None when it is scrolled out of view."""
+    n = find(root, ref[0], exact=True) if ref else None
+    return _bounds(n)[1] if n is not None else None
+
+
+def at_top(root, ref, tol=8):
+    y = position(root, ref)
+    if y is None:
+        return False, f"'{ref[0] if ref else '?'}' not visible (screen not at the top)"
+    return abs(y - ref[1]) <= tol, f"'{ref[0]}' at y={y}; at the top it is at y={ref[1]}"
+
+
+def scroll_content(times=3):
+    w, h = screen()
+    for _ in range(times):
+        adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.72)), str(w // 2), str(int(h * 0.28)), "300")
+    time.sleep(1.2)
+
+
+def tab_centers(root):
+    """Centre of each tab-bar label (the lowest exact match on screen)."""
+    out = {}
+    for label_ in ("Home", "Discover", "Practice", "Saved", "Profile"):
+        hits = [n for n in nodes(root) if (n.get("text") or "") == label_ or (n.get("content-desc") or "") == label_]
+        if hits:
+            out[label_] = center(max(hits, key=lambda n: center(n)[1]))
+    return out
+
+
+def scroll_reset_checks():
+    """Every screen starts at the top when entered or re-entered (tabs, re-tap, pushed screen
+    and back, rapid switching), and normal scrolling is left alone."""
+    open_link("home")
+    n, root = wait_for(["today's plan", "Nothing left in today's plan", "Explore vocabulary"], 30, "sr-home")
+    tabs = tab_centers(root)
+    if len(tabs) < 5:
+        return record("scroll reset: tab bar found", False, sorted(tabs))
+
+    def press(label_, wait=1.5):
+        x, y = tabs[label_]
+        adb("shell", "input", "tap", str(x), str(y))
+        time.sleep(wait)
+        return snap(f"sr-{label_.lower()}")
+
+    root = press("Home")
+    home_top = top_text(root)
+
+    # 1. Home -> Discover -> Home, after scrolling Home down
+    scroll_content()
+    moved = position(snap("sr-home-scrolled"), home_top) != home_top[1]
+    root = press("Discover", 2.5)
+    disc_top = top_text(root)
+    ok, detail = at_top(press("Home"), home_top)
+    record("scroll reset: Home -> Discover -> Home starts at the top", moved and ok,
+           detail if moved else f"Home did not scroll ({detail})")
+
+    # 2. re-tapping the selected tab scrolls to the top
+    scroll_content()
+    moved = position(snap("sr-home-scrolled-2"), home_top) != home_top[1]
+    ok, detail = at_top(press("Home", 2.0), home_top)
+    record("scroll reset: tapping the selected tab scrolls it to the top", moved and ok,
+           detail if moved else f"Home did not scroll ({detail})")
+
+    # 3. Home -> Profile -> Home, and Profile reopened at the top
+    root = press("Profile", 2.5)
+    prof_top = top_text(root)
+    scroll_content()
+    moved = position(snap("sr-profile-scrolled"), prof_top) != prof_top[1]
+    ok_home, d_home = at_top(press("Home"), home_top)
+    ok_prof, d_prof = at_top(press("Profile"), prof_top)
+    record("scroll reset: Home -> Profile -> Home, and Profile reopened at the top", moved and ok_home and ok_prof,
+           f"home: {d_home}; profile: {d_prof}" if moved else f"Profile did not scroll ({d_prof})")
+
+    # 4. Practice -> a pushed screen (Read) -> back
+    root = press("Practice", 2.5)
+    prac_top = top_text(root)
+    scroll_content()
+    moved = position(snap("sr-practice-scrolled"), prac_top) != prac_top[1]
+    open_link("read")
+    wait_for(["Read", "Reading"], 20, "sr-read")
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(2)
+    root = snap("sr-practice-back")
+    ok, detail = at_top(root, prac_top)
+    record("scroll reset: Practice -> Read -> back starts Practice at the top",
+           moved and ok and foreground_is_app(root), detail if moved else f"Practice did not scroll ({detail})")
+
+    # 5. Discover reopened (it was opened in step 1) starts at the top
+    ok, detail = at_top(press("Discover", 2.5), disc_top)
+    record("scroll reset: a previously visited tab reopens at the top", ok, detail)
+
+    # 6. rapid repeated tab switching: no crash, the last destination at the top
+    for label_ in ("Home", "Discover", "Practice", "Saved", "Profile", "Home", "Practice", "Home", "Discover", "Home",
+                   "Profile", "Home"):
+        x, y = tabs[label_]
+        adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(2.5)
+    root = snap("sr-rapid")
+    ok, detail = at_top(root, home_top)
+    record("scroll reset: rapid tab switching ends at the top, app still running", ok and foreground_is_app(root), detail)
+
+    # 7. normal scrolling without navigation is left alone
+    scroll_content(2)
+    first = position(snap("sr-still-1"), home_top)
+    time.sleep(3)
+    second = position(snap("sr-still-2"), home_top)
+    record("scroll reset: scrolling on the same screen is not reset", first != home_top[1] and first == second,
+           f"after scrolling y={first}, 3 s later y={second}, top y={home_top[1]}")
+    press("Home")                                                    # leave Home at the top for later checks
+
+
 def preferences_checks():
     """Phase 7.2: a preference change is saved on the server and still selected after the app
     restarts; reminders are shown off and cannot be switched on."""
@@ -359,6 +493,7 @@ def base():
     n, _ = wait_for(["Morning", "A Busy Saturday", "My New Neighbour", "min"], 30, "read")
     record("reading list opens", n is not None)
     article_lookup()
+    scroll_reset_checks()
     preferences_checks()
     open_link("expressions")
     n, _ = wait_for("put off", 30, "expressions")
