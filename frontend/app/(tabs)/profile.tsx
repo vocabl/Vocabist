@@ -23,6 +23,7 @@ import { useEntitlement } from '@/src/hooks/useEntitlement';
 import { useIsAdmin } from '@/src/api/admin';
 import { api, ApiError } from '@/src/api/client';
 import { legal } from '@/src/legal';
+import { freePlanLine, purchaseOffer } from '@/src/utils/plans';
 import { getPreferredAccent, setPreferredAccent, type Accent } from '@/src/utils/audio';
 
 type ProfileData = {
@@ -225,13 +226,14 @@ export default function Profile() {
           <AppText variant="bodyStrong">{ent.isPro ? 'Vocabist Pro' : 'Vocabist Free'}</AppText>
           {ent.limits ? (
             <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>
-              {ent.limits.unlimited ? 'No daily limits.' : `Up to ${ent.limits.daily_new_words} new words and ${ent.limits.ai_coach_per_day} explanations a day.`}
-              {ent.limits.locked_exams.length ? ` Not included: ${ent.limits.locked_exams.map((x) => x.toUpperCase()).join(', ')} word lists.` : ''}
+              {freePlanLine(ent.limits)}
             </AppText>
           ) : null}
           {ent.isPro && ent.data?.source === 'mock' ? <AppText variant="caption" color={colors.muted}>Preview subscription (no payment taken).</AppText> : null}
           <Pressable onPress={() => router.push('/paywall')} accessibilityRole="button" style={styles.textBtn} testID="plan-open">
-            <AppText variant="label" color={colors.brand}>{ent.isPro ? 'Manage plan' : 'Compare plans'}</AppText>
+            <AppText variant="label" color={colors.brand}>
+              {ent.isPro ? 'Manage plan' : purchaseOffer(ent.data).available ? 'Compare plans' : 'See what Pro includes'}
+            </AppText>
           </Pressable>
         </View>
       </View>

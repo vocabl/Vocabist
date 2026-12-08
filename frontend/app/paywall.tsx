@@ -14,19 +14,7 @@ import { useToast } from '@/src/components/Toast';
 import { useEntitlement } from '@/src/hooks/useEntitlement';
 import { api } from '@/src/api/client';
 import { ScrollView } from '@/src/components/Scrollable';
-
-const BENEFITS = [
-  { icon: 'infinity', title: 'Unlimited learning', desc: 'No daily word caps — learn as much as you want' },
-  { icon: 'trophy-outline', title: 'All exam libraries', desc: 'GRE, GMAT and every exam deck unlocked' },
-  { icon: 'robot-happy-outline', title: 'Unlimited AI Coach', desc: 'Explanations, examples & memory hooks on tap' },
-  { icon: 'chart-line', title: 'Deeper insights', desc: 'Advanced progress analytics and weak-area tracking' },
-  { icon: 'book-open-page-variant-outline', title: 'Premium tools', desc: 'Learn From Anything with higher limits' },
-];
-
-const PLAN_OPTIONS = [
-  { key: 'annual', label: 'Yearly', badge: 'BEST VALUE' },
-  { key: 'monthly', label: 'Monthly', badge: null },
-];
+import { FREE_LIMITS, freePlanLine, proBenefits, purchaseOffer } from '@/src/utils/plans';
 
 export default function Paywall() {
   const styles = useStyles();
@@ -37,7 +25,10 @@ export default function Paywall() {
   const toast = useToast();
   const qc = useQueryClient();
   const ent = useEntitlement();
+  const offer = purchaseOffer(ent.data);
+  const benefits = proBenefits(ent.isPro ? FREE_LIMITS : (ent.limits ?? FREE_LIMITS));
   const [selectedPlan, setSelectedPlan] = useState('annual');
+  const chosen = offer.plans.find((p) => p.key === selectedPlan) ?? offer.plans[0];
   const [loading, setLoading] = useState(false);
   const [restoring, setRestoring] = useState(false);
 
@@ -46,13 +37,10 @@ export default function Paywall() {
   }, []);
 
   const handleUpgrade = async () => {
-    if (!ent.providerConnected) {
-      toast.show('Billing is not configured yet. Purchases will be available soon.', 'info');
-      return;
-    }
+    if (!offer.available || !chosen) return;     // no button is shown then; kept as a guard
     setLoading(true);
     try {
-      await api('/subscription/activate', { method: 'POST', body: { plan: selectedPlan } });
+      await api('/subscription/activate', { method: 'POST', body: { plan: chosen.key } });
       await refreshAuth();
       ent.refresh();
       qc.invalidateQueries();
@@ -96,8 +84,6 @@ export default function Paywall() {
     }
   };
 
-  const pricing = ent.pricing;
-
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
       <Pressable testID="paywall-close" onPress={() => router.back()} hitSlop={10} style={styles.close}
@@ -112,20 +98,20 @@ export default function Paywall() {
         <AppText weight="semibold" size={30} style={styles.title} testID="paywall-title">
           Vocabist Pro
         </AppText>
-        <AppText size={16} color={colors.muted} style={styles.subtitle}>
-          Unlock the full learning experience.
+        <AppText size={16} color={colors.muted} style={styles.subtitle} testID="paywall-subtitle">
+          {ent.isPro ? 'Your plan includes:' : 'What Pro adds to the Free plan:'}
         </AppText>
 
         {/* Benefits */}
         <View style={styles.benefits}>
-          {BENEFITS.map((b, i) => (
+          {benefits.map((b, i) => (
             <Animated.View key={b.title} entering={FadeInDown.delay(i * 50).duration(240)} style={styles.benefitRow}>
               <View style={styles.benefitIcon}>
                 <Icon name={b.icon as any} size={20} color={colors.brand} />
               </View>
               <View style={{ flex: 1 }}>
                 <AppText weight="medium" size={15}>{b.title}</AppText>
-                <AppText size={13} color={colors.muted} style={{ marginTop: 1 }}>{b.desc}</AppText>
+                <AppText size={13} color={colors.muted} style={{ marginTop: 1 }}>{b.detail}</AppText>
               </View>
             </Animated.View>
           ))}
@@ -149,41 +135,41 @@ export default function Paywall() {
               )}
             </View>
           </View>
-        ) : (
-          /* Plan selection */
+        ) : offer.available ? (
+          /* Plan selection: only plans the server prices, only when billing is connected */
           <View style={styles.plans}>
-            {PLAN_OPTIONS.map((pl) => {
-              const p = pricing[pl.key];
-              return (
-                <Pressable
-                  key={pl.key}
-                  testID={`plan-${pl.key}`}
-                  onPress={() => setSelectedPlan(pl.key)}
-                  style={[styles.plan, selectedPlan === pl.key && styles.planActive]}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selectedPlan === pl.key }}
-                  accessibilityLabel={`${pl.label} plan ${p?.price_display ?? ''}`}
-                >
-                  <View style={styles.radio}>
-                    {selectedPlan === pl.key ? <View style={styles.radioDot} /> : null}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.planHead}>
-                      <AppText weight="medium" size={16}>{pl.label}</AppText>
-                      {pl.badge && (
-                        <View style={styles.badge}>
-                          <AppText size={10} weight="semibold" color={colors.onBrand}>{pl.badge}</AppText>
-                        </View>
-                      )}
-                    </View>
-                    <AppText size={13} color={colors.muted}>
-                      {pl.key === 'annual' ? `${p?.price_display ?? '$49.99'}/yr` : `${p?.price_display ?? '$7.99'}/mo`}
-                    </AppText>
-                  </View>
-                  <AppText weight="semibold" size={18}>{p?.price_display ?? ''}</AppText>
-                </Pressable>
-              );
-            })}
+            {offer.plans.map((pl) => (
+              <Pressable
+                key={pl.key}
+                testID={`plan-${pl.key}`}
+                onPress={() => setSelectedPlan(pl.key)}
+                style={[styles.plan, chosen?.key === pl.key && styles.planActive]}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: chosen?.key === pl.key }}
+                accessibilityLabel={`${pl.label} plan, ${pl.price} a ${pl.period}`}
+              >
+                <View style={styles.radio}>
+                  {chosen?.key === pl.key ? <View style={styles.radioDot} /> : null}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText weight="medium" size={16}>{pl.label}</AppText>
+                  <AppText size={13} color={colors.muted}>{`${pl.price} a ${pl.period}`}</AppText>
+                </View>
+                <AppText weight="semibold" size={18}>{pl.price}</AppText>
+              </Pressable>
+            ))}
+          </View>
+        ) : (
+          /* Billing not connected: nothing to buy, so no prices, plans or purchase buttons */
+          <View style={styles.unavailableBox} testID="purchases-unavailable">
+            <Icon name="information-outline" size={22} color={colors.muted} />
+            <View style={{ flex: 1 }}>
+              <AppText weight="medium" size={15}>Pro can’t be bought yet</AppText>
+              <AppText size={13} color={colors.muted} style={{ marginTop: 2 }}>
+                Purchases are not available in this version of the app, so nothing can be charged. Your plan is
+                Free{freePlanLine(ent.limits) ? `: ${freePlanLine(ent.limits)}` : '.'}
+              </AppText>
+            </View>
           </View>
         )}
       </ScrollView>
@@ -192,9 +178,9 @@ export default function Paywall() {
         {ent.isPro ? (
           <Button testID="cancel-pro-button" label="Cancel Pro" variant="ghost"
             loading={loading} onPress={handleCancel} />
-        ) : (
+        ) : offer.available ? (
           <>
-            <Button testID="subscribe-button" label="Subscribe to Pro" icon="crown-outline"
+            <Button testID="subscribe-button" label={`Subscribe · ${chosen?.price ?? ''}`} icon="crown-outline"
               loading={loading} onPress={handleUpgrade} />
             <View style={styles.footerLinks}>
               <Pressable testID="restore-purchases-btn" onPress={handleRestore} hitSlop={8}
@@ -209,12 +195,9 @@ export default function Paywall() {
                 <AppText size={13} color={colors.muted}>Continue free</AppText>
               </Pressable>
             </View>
-            {!ent.providerConnected && (
-              <AppText size={11} color={colors.muted} style={styles.legal}>
-                Billing is being configured. Purchases will be available soon.
-              </AppText>
-            )}
           </>
+        ) : (
+          <Button testID="paywall-continue" label="Continue with Free" variant="secondary" onPress={() => router.back()} />
         )}
       </View>
     </View>
@@ -249,8 +232,11 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.brand, alignItems: 'center', justifyContent: 'center',
   },
   radioDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: t.colors.brand },
-  planHead: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm },
-  badge: { backgroundColor: t.colors.brand, paddingHorizontal: 7, paddingVertical: 2, borderRadius: t.radius.sm },
+  unavailableBox: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.md,
+    marginTop: t.spacing.xxl, backgroundColor: t.colors.surfaceSecondary,
+    padding: t.spacing.lg, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.border,
+  },
   activeBox: {
     flexDirection: 'row', alignItems: 'center', gap: t.spacing.md,
     marginTop: t.spacing.xxl, backgroundColor: t.colors.brandTertiary,

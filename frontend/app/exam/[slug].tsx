@@ -13,6 +13,8 @@ import { Skeleton } from '@/src/components/Skeleton';
 import { useToast } from '@/src/components/Toast';
 import { api } from '@/src/api/client';
 import { ScrollView } from '@/src/components/Scrollable';
+import { useEntitlement } from '@/src/hooks/useEntitlement';
+import { purchaseOffer } from '@/src/utils/plans';
 
 const HEADER_IMG = 'https://images.unsplash.com/photo-1661264083807-5e6a54fb12da?crop=entropy&cs=srgb&fm=jpg&w=900&q=80';
 
@@ -26,6 +28,7 @@ export default function ExamDetail() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const canBuyPro = purchaseOffer(useEntitlement().data).available;
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
@@ -119,7 +122,13 @@ export default function ExamDetail() {
       {d && d.total_words > 0 ? (
         <View style={[styles.cta, { paddingBottom: insets.bottom + 12 }]}>
           {d.locked ? (
-            <Button label="Unlock with Pro" icon="crown-outline" onPress={() => router.push('/paywall')} testID="exam-unlock-button" />
+            <View style={{ gap: 6 }}>
+              <AppText size={13} color={colors.muted} style={{ textAlign: 'center' }} testID="exam-locked-note">
+                {canBuyPro ? 'This word list is part of Vocabist Pro.' : 'This word list is part of Vocabist Pro, which can’t be bought yet.'}
+              </AppText>
+              <Button label={canBuyPro ? 'Unlock with Pro' : 'See what Pro includes'} icon="crown-outline"
+                variant={canBuyPro ? 'primary' : 'secondary'} onPress={() => router.push('/paywall')} testID="exam-unlock-button" />
+            </View>
           ) : (
             <Button label="Start practice" icon="play" onPress={() => router.push(`/session?source=exam&ref=${slug}`)} testID="exam-practice-button" />
           )}
