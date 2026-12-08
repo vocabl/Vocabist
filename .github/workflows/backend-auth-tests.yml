@@ -195,6 +195,16 @@ jobs:
             psql "$VOCABIST_PG_TEST_DSN" -1 -v ON_ERROR_STOP=1 -q -f "$f"
           done
 
+      - name: Read-only staging audit script (migrations/staging_audit.sql) sees every migration
+        run: |
+          set -e
+          psql "$VOCABIST_PG_TEST_DSN" -X -A -v ON_ERROR_STOP=1 -f migrations/staging_audit.sql > audit.txt
+          cat audit.txt
+          test "$(grep -cE '^0[0-9]{2}\|.*\|t$' audit.txt)" = 23
+          ! grep -E '^0[0-9]{2}\|.*\|f$' audit.txt
+          # it changed nothing: still read-only afterwards
+          test "$(psql "$VOCABIST_PG_TEST_DSN" -tAc "SELECT count(*) FROM pg_stat_activity WHERE state = 'idle in transaction'")" = 0
+
       - name: Out-of-order migrations stop before changing anything
         run: |
           psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE vocabist_dep_test"
