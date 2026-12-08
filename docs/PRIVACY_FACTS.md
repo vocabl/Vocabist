@@ -9,7 +9,8 @@ Review it whenever data handling changes.
 ## Owner-supplied placeholders (not invented)
 
 Set these build-time variables (for example in `eas.json` → `build.<profile>.env`).
-When a value is missing the app shows "Not provided yet".
+Until every required value is set, both legal pages show one notice at the top ("Draft, not a final
+policy") that names the missing details. They never show placeholder lines (`src/legal.ts`, `legalStatus`).
 
 | Variable | Meaning | Status |
 |---|---|---|
@@ -18,13 +19,14 @@ When a value is missing the app shows "Not provided yet".
 | `EXPO_PUBLIC_SUPPORT_EMAIL` | Support and privacy contact; also enables "Contact support" in Profile | Not provided |
 | `EXPO_PUBLIC_PRIVACY_URL` | Public web copy of the privacy policy (both stores require a URL) | Not provided |
 | `EXPO_PUBLIC_TERMS_URL` | Public web copy of the terms | Not provided |
-| `EXPO_PUBLIC_LEGAL_UPDATED` | Date the owner last reviewed the texts (YYYY-MM-DD) | Not provided |
+| `EXPO_PUBLIC_LEGAL_UPDATED` | Date the owner (with legal review) approved the texts (YYYY-MM-DD) | Not provided |
+| `EXPO_PUBLIC_MINIMUM_AGE` | Minimum age to use Vocabist (whole number, 13–21) | Not provided |
+| `EXPO_PUBLIC_GOVERNING_LAW` | Governing law and courts for the terms | Not provided |
 
-Decisions the texts leave open, stated as "not specified by the operator yet":
+Decisions the texts still leave open (not shown as placeholders in the app):
 
-- backup retention period of the database provider plan;
-- minimum age for users;
-- governing law and jurisdiction;
+- backup retention period of the database provider plan (the privacy text says only that copies in
+  backups, if any exist, are not removed immediately);
 - paid-plan terms (purchases are not offered in this version).
 
 The texts are a factual draft, not legal advice, and make no compliance claims

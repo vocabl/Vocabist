@@ -5,6 +5,7 @@ import { legal } from '@/src/legal';
 export default function Terms() {
   return (
     <LegalPage
+      kind="terms"
       title="Terms of service"
       webUrl={legal.termsUrl}
       intro="These terms describe how Vocabist may be used. They are a draft until the operator reviews them."
@@ -38,10 +39,7 @@ export default function Terms() {
           title: 'Acceptable use',
           body: ['Do not misuse the service, try to access other people’s accounts, or interfere with its operation.'],
         },
-        {
-          title: 'Governing law',
-          body: ['The governing law and jurisdiction have not been specified by the operator yet.'],
-        },
+        ...(legal.governingLaw ? [{ title: 'Governing law', body: [`These terms are governed by ${legal.governingLaw}.`] }] : []),
       ]}
     />
   );

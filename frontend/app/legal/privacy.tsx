@@ -6,6 +6,7 @@ import { legal } from '@/src/legal';
 export default function Privacy() {
   return (
     <LegalPage
+      kind="privacy"
       title="Privacy policy"
       webUrl={legal.privacyUrl}
       intro="This page explains what Vocabist stores about you, why, and how you can delete it."
@@ -14,7 +15,8 @@ export default function Privacy() {
           title: 'What we store',
           body: [
             'Account: your email address, the name you choose, and a securely hashed password. If you sign in with Google we store the email, name and profile picture Google shares; we do not receive your Google password.',
-            'Learning: your answers to practice questions, which words you have practised, saved words, your daily goal, level and learning reason, practice sessions, and your progress and review schedule.',
+            'Learning: your answers to practice questions, which words you have practised, saved words, your daily goal, level and learning reason, practice sessions (including an unfinished session, so you can continue on another device), learning paths you create, and your progress and review schedule.',
+            'Preferences: your country, app and explanation languages, English variety, time zone and display choices.',
             'Usage events: actions such as starting a session or viewing a word, used to show your progress and to improve the app.',
             'On this device only: your sign-in token (in the device’s secure storage), translation language, pronunciation accent, recent searches and an unfinished practice session.',
           ],
@@ -43,14 +45,13 @@ export default function Privacy() {
         {
           title: 'Deleting your data',
           body: [
-            'You can delete your account in Profile → Account → Delete account. This permanently removes your account, profile, progress, answers, saved words, sessions and usage events from our database, and removes your account from the AI usage log.',
-            'How long backups of the database are kept, if any, has not been specified by the operator yet.',
+            'You can delete your account in Profile → Account → Delete account. This permanently removes your account, profile, preferences, progress, answers, saved words, practice sessions, learning paths, sign-in sessions and usage events from our database, and removes your account from the AI usage log.',
+            'Not removed by this: records of changes to Pro access and notifications from a payment provider, if any exist for your account. If database backups exist, copies in them are not removed immediately.',
           ],
         },
-        {
-          title: 'Children',
-          body: ['A minimum age for using Vocabist has not been set by the operator yet.'],
-        },
+        ...(legal.minimumAge
+          ? [{ title: 'Age', body: [`Vocabist is for people aged ${legal.minimumAge} and over.`] }]
+          : []),
       ]}
     />
   );

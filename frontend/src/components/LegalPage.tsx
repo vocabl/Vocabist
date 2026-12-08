@@ -5,16 +5,26 @@ import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from './AppText';
 import { Icon } from './Icon';
 import { Screen } from './Screen';
-import { legal, NOT_PROVIDED } from '@/src/legal';
+import { legal, legalStatus, listText, type LegalPageKind } from '@/src/legal';
 
 export type LegalSection = { title: string; body: string[] };
 
-/** Plain, readable legal text with the owner's details (or a "not provided" marker). */
-export function LegalPage({ title, intro, sections, webUrl }: { title: string; intro: string; sections: LegalSection[]; webUrl: string | null }) {
+/**
+ * Plain, readable legal text. Until the operator has supplied every required detail and
+ * approved the text (src/legal.ts), the page says once, at the top, that it is a draft and what
+ * is missing; it never shows placeholder values.
+ */
+export function LegalPage({ kind, title, intro, sections, webUrl }: {
+  kind: LegalPageKind; title: string; intro: string; sections: LegalSection[]; webUrl: string | null;
+}) {
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
-  const missing = !legal.operator || !legal.supportEmail;
+  const status = legalStatus(legal, kind);
+  const contact = [
+    legal.operator ? `Operator: ${legal.operator}` : null,
+    legal.address ? `Address: ${legal.address}` : null,
+  ].filter(Boolean) as string[];
   return (
     <Screen testID={`legal-${title}`}>
       <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/profile' as Href))} hitSlop={8}
@@ -22,16 +32,17 @@ export function LegalPage({ title, intro, sections, webUrl }: { title: string; i
         <Icon name="chevron-left" size={28} color={colors.onSurface} />
       </Pressable>
       <AppText variant="display" accessibilityRole="header">{title}</AppText>
-      <AppText variant="caption" color={colors.muted} style={{ marginTop: 4 }}>
-        {legal.updated ? `Last reviewed ${legal.updated}` : 'Draft: not yet reviewed by the operator'}
-      </AppText>
-      {missing ? (
-        <View style={styles.notice} testID="legal-placeholder-notice">
-          <AppText variant="caption" color={colors.onWarningSoft}>
-            Some details below have not been provided by the operator yet and are marked “{NOT_PROVIDED}”.
+      {status.final ? (
+        <AppText variant="caption" color={colors.muted} style={{ marginTop: 4 }}>Last reviewed {legal.updated}</AppText>
+      ) : (
+        <View style={styles.notice} testID="legal-draft-notice">
+          <AppText variant="bodyStrong" color={colors.onWarningSoft}>Draft, not a final policy</AppText>
+          <AppText variant="caption" color={colors.onWarningSoft} style={{ marginTop: 4 }}>
+            This page describes what this version of the app does. It has not been published as a final policy: the
+            operator has not yet provided {listText(status.missing)}.
           </AppText>
         </View>
-      ) : null}
+      )}
       <AppText variant="body" style={styles.p}>{intro}</AppText>
       {sections.map((s) => (
         <View key={s.title} style={styles.section}>
@@ -39,23 +50,22 @@ export function LegalPage({ title, intro, sections, webUrl }: { title: string; i
           {s.body.map((p, i) => <AppText key={i} variant="body" style={styles.p}>{p}</AppText>)}
         </View>
       ))}
-      <View style={styles.section}>
-        <AppText variant="heading" accessibilityRole="header">Who runs Vocabist and how to contact us</AppText>
-        <AppText variant="body" style={styles.p}>Operator: {legal.operator ?? NOT_PROVIDED}</AppText>
-        <AppText variant="body" style={styles.p}>Address: {legal.address ?? NOT_PROVIDED}</AppText>
-        {legal.supportEmail ? (
-          <Pressable onPress={() => Linking.openURL(`mailto:${legal.supportEmail}`)} accessibilityRole="link" style={styles.link}>
-            <AppText variant="body" color={colors.brand}>Email: {legal.supportEmail}</AppText>
-          </Pressable>
-        ) : (
-          <AppText variant="body" style={styles.p}>Email: {NOT_PROVIDED}</AppText>
-        )}
-        {webUrl ? (
-          <Pressable onPress={() => Linking.openURL(webUrl)} accessibilityRole="link" style={styles.link}>
-            <AppText variant="body" color={colors.brand}>Read this page on the web</AppText>
-          </Pressable>
-        ) : null}
-      </View>
+      {contact.length || legal.supportEmail || webUrl ? (
+        <View style={styles.section} testID="legal-contact">
+          <AppText variant="heading" accessibilityRole="header">Who runs Vocabist and how to contact us</AppText>
+          {contact.map((c) => <AppText key={c} variant="body" style={styles.p}>{c}</AppText>)}
+          {legal.supportEmail ? (
+            <Pressable onPress={() => Linking.openURL(`mailto:${legal.supportEmail}`)} accessibilityRole="link" style={styles.link}>
+              <AppText variant="body" color={colors.brand}>Email: {legal.supportEmail}</AppText>
+            </Pressable>
+          ) : null}
+          {webUrl ? (
+            <Pressable onPress={() => Linking.openURL(webUrl)} accessibilityRole="link" style={styles.link}>
+              <AppText variant="body" color={colors.brand}>Read this page on the web</AppText>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
     </Screen>
   );
 }

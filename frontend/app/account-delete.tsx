@@ -78,8 +78,8 @@ export default function AccountDelete() {
         {[
           'Your account, name and sign-in sessions on all devices',
           'Your progress, answers, review schedule and mastery',
-          'Your saved words and practice sessions',
-          'Your profile settings and learning activity',
+          'Your saved words, practice sessions and learning paths',
+          'Your profile, preferences and learning activity',
         ].map((t) => (
           <View key={t} style={styles.bullet}>
             <AppText variant="body">•</AppText>
@@ -87,7 +87,8 @@ export default function AccountDelete() {
           </View>
         ))}
         <AppText variant="caption" color={colors.muted} style={{ marginTop: 10 }}>
-          It cannot be undone. The shared word library is not affected.
+          It cannot be undone. The shared word library is not affected. Records of Pro access changes and payment
+          notifications, if your account has any, are kept.
         </AppText>
       </View>
 
