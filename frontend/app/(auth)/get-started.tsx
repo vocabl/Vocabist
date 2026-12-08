@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Pressable, ScrollView, Switch } from 'react-native';
+import { View, Pressable, ScrollView } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme } from '@/src/theme';
@@ -19,7 +19,8 @@ import {
   type EnglishVariant, type LearningGoal, type OnboardingDraft,
 } from '@/src/i18n/preferences';
 
-const STEPS = ['country', 'language', 'english', 'goals', 'daily', 'notify', 'summary'] as const;
+// No reminders step: reminders are not implemented yet, so onboarding does not offer them (Phase 7.2).
+const STEPS = ['country', 'language', 'english', 'goals', 'daily', 'summary'] as const;
 type Step = (typeof STEPS)[number];
 
 function deviceLocales(): string[] {
@@ -206,26 +207,6 @@ export default function GetStarted() {
                 onPress={() => change({ daily_minutes: m })}
               />
             ))}
-          </View>
-        ) : null}
-
-        {current === 'notify' ? (
-          <View testID="onb-notify">
-            <Title title={t('notify.title')} subtitle={t('notify.subtitle')} />
-            {(['daily_reminder', 'review_reminder', 'streak_reminder'] as const).map((k) => (
-              <View key={k} style={styles.switchRow}>
-                <AppText variant="body" style={{ flex: 1 }}>
-                  {t(k === 'daily_reminder' ? 'notify.daily' : k === 'review_reminder' ? 'notify.review' : 'notify.streak')}
-                </AppText>
-                <Switch
-                  testID={`onb-notify-${k}`}
-                  value={draft.notifications[k]}
-                  onValueChange={(v) => change({ notifications: { ...draft.notifications, [k]: v } })}
-                  trackColor={{ true: colors.brand, false: colors.borderStrong }}
-                />
-              </View>
-            ))}
-            <AppText variant="caption" color={colors.muted} style={{ marginTop: 12 }}>{t('notify.note')}</AppText>
           </View>
         ) : null}
 

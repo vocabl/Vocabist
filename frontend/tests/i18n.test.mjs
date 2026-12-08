@@ -272,7 +272,9 @@ test('first launch: welcome -> onboarding before sign-up; returning users go to 
   assert.match(w, /t\('welcome\.title'\)/);
   assert.match(w, /t\('welcome\.haveAccount'\)/);
   const g = src('app/(auth)/get-started.tsx');
-  assert.match(g, /const STEPS = \['country', 'language', 'english', 'goals', 'daily', 'notify', 'summary'\] as const;/);
+  // Phase 7.2: no reminders step until reminders exist
+  assert.match(g, /const STEPS = \['country', 'language', 'english', 'goals', 'daily', 'summary'\] as const;/);
+  assert.doesNotMatch(g, /<Switch/);
   assert.match(g, /router\.push\('\/\(auth\)\/register' as Href\)/);
   assert.match(src('app/(auth)/_layout.tsx'), /name="get-started"/);
 });

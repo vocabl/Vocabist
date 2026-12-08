@@ -220,6 +220,75 @@ def sign_in(email, password):
     return record(f"signed in as {email.split('@')[0]} (tab bar shown)", n is not None and find(root, "Get started") is None)
 
 
+LOOKUP_DONE = ["Save word", "No definition found", "Try again"]
+
+
+def article_lookup():
+    """Phase 7.2: tap a word in an article; the sheet must end in a definition, "not found" or
+    an error with Try again within 25 s (never an endless spinner), and the article stays."""
+    open_link("read/a-busy-saturday")
+    n, root = wait_for("Tap a word", 30, "article")
+    body = max((x for x in nodes(root) if len(x.get("text") or "") > 200), key=lambda x: len(x.get("text")), default=None)
+    if n is None or body is None:
+        return record("article word lookup finishes (no endless spinner)", False, "article body not found")
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", body.get("bounds")))
+    adb("shell", "input", "tap", str(x1 + 12), str(y1 + 10))          # the first word of the text
+    t0 = time.time()
+    done, root = wait_for(LOOKUP_DONE, 25, "lookup")
+    record("article word lookup finishes (no endless spinner)", done is not None,
+           f"after {time.time() - t0:.0f}s" if done is None else "")
+    shown = next((t for t in LOOKUP_DONE if find(root, t) is not None), None)
+    print(f"INFO lookup ended in: {shown} after {time.time() - t0:.1f}s")
+    adb("shell", "input", "keyevent", "4")                              # close the sheet
+    n, root = wait_for("Tap a word", 15, "article-after")
+    record("article still open after closing the word sheet", n is not None and find(root, "Save word") is None)
+
+
+def chip_selected(root, label):
+    n = next((x for x in nodes(root) if (x.get("text") or "").startswith(label) or (x.get("content-desc") or "").startswith(label)), None)
+    if n is None:
+        return None
+    if n.get("selected") == "true":
+        return True
+    # the label may sit in a child of the selectable chip
+    parent = {c: p for p in root.iter() for c in p}
+    p = parent.get(n)
+    while p is not None and p.tag == "node":
+        if p.get("selected") == "true":
+            return True
+        p = parent.get(p)
+    return False
+
+
+def preferences_checks():
+    """Phase 7.2: a preference change is saved on the server and still selected after the app
+    restarts; reminders are shown off and cannot be switched on."""
+    open_link("preferences")
+    n, _ = wait_for("Preferences", 30, "prefs")
+    n, root = scroll_to("24-hour", name="prefs-time")
+    if n is None:
+        return record("a preference change is kept after restart", False, "24-hour option not found")
+    tap(n)
+    time.sleep(4)
+    root = snap("prefs-after-tap")
+    record("changing a preference shows no save error", find(root, "Not saved") is None)
+    ok, detail = restart_and_check_signed_in("prefs-restart")
+    open_link("preferences")
+    wait_for("Preferences", 30, "prefs-2")
+    n, root = scroll_to("24-hour", name="prefs-time-2")
+    record("a preference change is kept after restart", ok and n is not None and chip_selected(root, "24-hour") is True,
+           detail or f"selected={chip_selected(root, '24-hour')}")
+    n2 = find(root, "Automatic ·")
+    if n2 is not None:
+        tap(n2)                                                         # leave the default again
+        time.sleep(3)
+    n, root = scroll_to("Streak reminder", name="prefs-reminders")
+    switches = [x for x in nodes(root) if x.get("class") == "android.widget.Switch"]
+    reminder_switches = [x for x in switches if x.get("enabled") == "false" and x.get("checked") == "false"]
+    record("reminders are shown off and disabled", n is not None and len(reminder_switches) >= 3,
+           f"{len(reminder_switches)} disabled-off switches of {len(switches)}")
+
+
 def base():
     adb("shell", "pm", "clear", PKG)
     launch()
@@ -289,6 +358,8 @@ def base():
     open_link("read")
     n, _ = wait_for(["Morning", "A Busy Saturday", "My New Neighbour", "min"], 30, "read")
     record("reading list opens", n is not None)
+    article_lookup()
+    preferences_checks()
     open_link("expressions")
     n, _ = wait_for("put off", 30, "expressions")
     record("phrasal verbs list shows the published one", n is not None)

@@ -8,6 +8,7 @@ entitlements and analytics events.
 DB_BACKEND=mongo (default) → MongoRepository (Motor)
 DB_BACKEND=supabase        → SupabaseRepository (supabase-py AsyncClient)
 """
+import asyncio
 import os
 import re
 import json
@@ -3686,27 +3687,33 @@ async def speaking_assess(body: SpeakingBody, user: dict = Depends(get_current_u
     return out
 
 
+AI_DEFINE_TIMEOUT_S = 12.0
+
+
 async def ai_define(word: str) -> Optional[dict]:
     """AI dictionary fallback, routed through the centralized AI Gateway
     (vocabulary_enrichment chain: usage-tracked, retired models excluded)."""
     try:
         from ai.gateway import gateway as ai_gateway
         from ai.schemas import Task as AITask
+        # No pronunciation is asked for: an AI-written IPA cannot be verified (Phase 7.2).
         prompt = (f'Define the English word "{word}". Return ONLY JSON: '
-                  '{"simple_definition":"one clear sentence","phonetic":"/IPA/",'
+                  '{"simple_definition":"one clear sentence",'
                   '"example":"one natural example sentence","part_of_speech":"noun|verb|adjective|adverb"}. '
                   'If it is not a real English word, return {"invalid":true}.')
-        res = await ai_gateway.run_json(AITask.VOCABULARY_ENRICHMENT, [
+        # Bounded: the gateway's fallback chain can take minutes, longer than the app waits.
+        res = await asyncio.wait_for(ai_gateway.run_json(AITask.VOCABULARY_ENRICHMENT, [
             {"role": "system", "content": "You are a concise English dictionary. Return strict JSON only."},
             {"role": "user", "content": prompt},
-        ], max_tokens=400)
+        ], max_tokens=400), timeout=AI_DEFINE_TIMEOUT_S)
         parsed = res.data if isinstance(res.data, dict) else {}
         if parsed.get("invalid") or not parsed.get("simple_definition"):
             return None
         return {"simple_definition": parsed["simple_definition"].strip(),
-                "phonetic": (parsed.get("phonetic") or "").strip(),
+                "phonetic": "",
                 "example": (parsed.get("example") or "").strip(),
-                "part_of_speech": (parsed.get("part_of_speech") or "").strip()}
+                "part_of_speech": (parsed.get("part_of_speech") or "").strip(),
+                "source": "ai"}
     except Exception:
         return None
 
@@ -3732,7 +3739,7 @@ async def dictionary_lookup(word: str) -> Optional[dict]:
         if not definition:
             return await ai_define(word)
         return {"phonetic": phonetic, "simple_definition": definition,
-                "example": example, "part_of_speech": pos}
+                "example": example, "part_of_speech": pos, "source": "dictionary"}
     except Exception:
         return await ai_define(word)
 
@@ -3742,10 +3749,14 @@ async def lookup(word: str = Query(...), user: dict = Depends(get_current_user))
     norm = re.sub(r"[^a-z]", "", word.lower())
     if not norm:
         raise HTTPException(status_code=400, detail="Invalid word")
-    w = await repo.get_word_by_headword(norm)
-    if w:
+    try:
+        w = await repo.get_word_by_headword(norm)
+    except Exception:          # e.g. several rows with this headword; fall back to the dictionary
+        w = None
+    # Only published words: drafts and AI content waiting for review never reach learners.
+    if w and (w.get("status") or "PUBLISHED") == "PUBLISHED":
         saved = await repo.find_saved_word(user["user_id"], w["id"])
-        return {"in_bank": True, "id": w["id"], "headword": w["headword"],
+        return {"in_bank": True, "found": True, "source": "vocabist", "id": w["id"], "headword": w["headword"],
                 "phonetic": w.get("phonetic"), "simple_definition": w["simple_definition"],
                 "example": w.get("example"), "cefr": w.get("cefr"),
                 "part_of_speech": w.get("part_of_speech"), "saved": bool(saved)}

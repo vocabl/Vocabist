@@ -119,7 +119,10 @@ test('settings that only store a value say so; nothing asks for notification per
   const p = src('app/preferences.tsx');
   for (const id of ['pref-difficulty-note', 'pref-week-note', 'pref-date-note']) assert.match(p, new RegExp(`testID="${id}"`));
   assert.match(p, /t\('prefs\.appearanceNote'\)/);
-  assert.match(p, /t\('notify\.note'\)/);
+  // Phase 7.2: reminders are shown off and disabled, with a note; nothing can switch them on
+  assert.match(p, /t\('prefs\.notifyUnavailable'\)/);
+  assert.match(p, /testID=\{`pref-notify-\$\{k\}`\} value=\{false\} disabled/);
+  assert.doesNotMatch(p, /notifications: \{ \.\.\.prefs\.notifications/);
   for (const f of ['app/preferences.tsx', 'app/(auth)/get-started.tsx', 'src/i18n/PreferencesProvider.tsx']) {
     assert.ok(!/expo-notifications|requestPermissionsAsync/.test(src(f)), f);
   }

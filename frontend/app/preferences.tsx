@@ -9,7 +9,7 @@ import { Chip } from '@/src/components/Chip';
 import { Icon } from '@/src/components/Icon';
 import { SectionHeader } from '@/src/components/SectionHeader';
 import { SearchPicker, type PickerSection } from '@/src/components/SearchPicker';
-import { useToast } from '@/src/components/Toast';
+import { InlineNotice } from '@/src/components/InlineNotice';
 import { tabHref } from '@/src/navigation';
 import { usePreferences } from '@/src/i18n/PreferencesProvider';
 import { appTranslationStatus, EXPLANATION_LANGUAGES, formatShortDate, INTERFACE_LOCALES, type DateFormat } from '@/src/i18n/core';
@@ -17,12 +17,14 @@ import type { MessageKey } from '@/src/i18n/messages/en';
 import { countryName, flagEmoji, popularCountries, searchCountries, sortedCountries } from '@/src/i18n/countries';
 import { allTimeZones, deviceTimeZone, searchTimeZones, zoneLabel } from '@/src/i18n/timezones';
 import { DAILY_MINUTES, ENGLISH_VARIANTS, LEARNING_GOALS, type Preferences } from '@/src/i18n/preferences';
+import { PreferenceSaveError } from '@/src/i18n/prefsSync';
+import { saveErrorKey } from '@/src/i18n/prefsMessages';
 
-const REMINDER_TIMES = ['07:00', '08:00', '12:00', '18:00', '19:00', '20:00', '21:00'];
 const SAMPLE_DATE = new Date(Date.UTC(2026, 11, 31, 12));
 
 /**
- * Preferences. Every change saves at once (device first, then the server). Nothing here
+ * Preferences. Every change is shown at once and saved on the server; if the server does not
+ * confirm it, the previous value comes back and a notice says why, with "Try again". Nothing here
  * touches progress, streaks, saved words or plans. `?setup=1` shows only the regional part
  * (the light confirmation offered to existing users).
  */
@@ -30,19 +32,24 @@ export default function PreferencesScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
-  const toast = useToast();
   const { setup } = useLocalSearchParams<{ setup?: string }>();
   const setupMode = setup === '1';
   const { prefs, dailyMinutes, locale, t, fmt, update, effectiveTimeZone } = usePreferences();
   const [picker, setPicker] = useState<'country' | 'explanation' | 'timezone' | null>(null);
 
+  // The last change the server did not save, so "Try again" can send it again.
+  const [failed, setFailed] = useState<{ patch: Partial<Preferences>; minutes?: number; message: string } | null>(null);
   const save = useCallback(async (patch: Partial<Preferences>, minutes?: number) => {
+    setFailed(null);
     try {
       await update(patch, minutes);
-    } catch {
-      toast.show(t('prefs.saveError'), 'error');
+      return true;
+    } catch (e) {
+      const err = e instanceof PreferenceSaveError ? e : null;
+      setFailed({ patch, minutes, message: t(saveErrorKey(err?.kind), { detail: err?.message ?? '' }) });
+      return false;
     }
-  }, [update, toast, t]);
+  }, [update, t]);
 
   const countrySections = useCallback((q: string): PickerSection[] => {
     const row = (c: { code: string; name: string }) => ({ key: c.code, label: c.name, sublabel: c.code, leading: flagEmoji(c.code) });
@@ -80,6 +87,7 @@ export default function PreferencesScreen() {
         ))}
       </View>
       <AppText variant="caption" color={colors.muted} style={styles.hint}>{t(`english.${prefs.english_variant}Desc` as MessageKey)}</AppText>
+      <AppText variant="caption" color={colors.muted} style={styles.hint}>{t('prefs.accentNote')}</AppText>
 
       <AppText variant="label" style={styles.label}>{t('prefs.interface')}</AppText>
       <View style={styles.chips}>
@@ -92,6 +100,7 @@ export default function PreferencesScreen() {
       <Row testID="pref-explanation" icon="translate" label={t('prefs.explanation')}
         value={EXPLANATION_LANGUAGES.find((l) => l.code === prefs.explanation_language)?.nativeName ?? 'English'}
         onPress={() => setPicker('explanation')} />
+      <AppText variant="caption" color={colors.muted} style={styles.hint}>{t('prefs.translationNote')}</AppText>
 
       <AppText variant="label" style={styles.label}>{t('prefs.timezone')}</AppText>
       <View style={styles.card} testID="pref-timezone">
@@ -129,11 +138,16 @@ export default function PreferencesScreen() {
         {setupMode ? t('setup.body') : t('prefs.historySafe')}
       </AppText>
 
+      {failed ? (
+        <InlineNotice testID="prefs-save-error" message={failed.message} style={{ marginBottom: 12 }}
+          action={{ label: t('prefs.retry'), onPress: () => { void save(failed.patch, failed.minutes); }, testID: 'prefs-retry' }} />
+      ) : null}
+
       {regional}
 
       {setupMode ? (
         <Button testID="setup-confirm" label={t('setup.confirm')} style={{ marginTop: 24 }}
-          onPress={async () => { await save({ regional_confirmed: true, timezone: prefs.timezone ?? device }); router.back(); }} />
+          onPress={async () => { if (await save({ regional_confirmed: true, timezone: prefs.timezone ?? device })) router.back(); }} />
       ) : (
         <>
           <View style={styles.section}>
@@ -206,26 +220,20 @@ export default function PreferencesScreen() {
             <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-difficulty-note">{t('prefs.savedNotActive')}</AppText>
 
             <AppText variant="label" style={styles.label}>{t('prefs.notifications')}</AppText>
-            <View style={styles.card}>
+            {/* Not implemented yet: shown off and disabled; nothing is stored and no permission is asked. */}
+            <View style={[styles.card, { opacity: 0.6 }]} testID="pref-notifications" accessibilityState={{ disabled: true }}>
               {(['daily_reminder', 'review_reminder', 'streak_reminder'] as const).map((k) => (
                 <View key={k} style={styles.switchRow}>
                   <AppText variant="body" style={{ flex: 1 }}>
                     {t(k === 'daily_reminder' ? 'notify.daily' : k === 'review_reminder' ? 'notify.review' : 'notify.streak')}
                   </AppText>
-                  <Switch testID={`pref-notify-${k}`} value={prefs.notifications[k]}
-                    onValueChange={(v) => save({ notifications: { ...prefs.notifications, [k]: v } })}
+                  <Switch testID={`pref-notify-${k}`} value={false} disabled accessibilityLabel={`${t(k === 'daily_reminder' ? 'notify.daily' : k === 'review_reminder' ? 'notify.review' : 'notify.streak')}, ${t('prefs.comingLater')}`}
                     trackColor={{ true: colors.brand, false: colors.borderStrong }} />
                 </View>
               ))}
-              <AppText variant="label" style={{ marginTop: 12 }}>{t('prefs.reminderTime')}</AppText>
-              <View style={[styles.chips, { marginTop: 8 }]}>
-                {REMINDER_TIMES.map((tm) => (
-                  <Chip key={tm} label={fmt.clock(tm)} selected={prefs.notifications.reminder_time === tm}
-                    onPress={() => save({ notifications: { ...prefs.notifications, reminder_time: tm } })} testID={`pref-reminder-${tm}`} />
-                ))}
-              </View>
-              <AppText variant="caption" color={colors.muted} style={{ marginTop: 10 }}>{t('notify.note')}</AppText>
+              <AppText variant="label" style={{ marginTop: 8 }} color={colors.muted}>{t('prefs.comingLater')}</AppText>
             </View>
+            <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-notify-note">{t('prefs.notifyUnavailable')}</AppText>
           </View>
         </>
       )}

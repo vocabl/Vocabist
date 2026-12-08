@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Pressable, Modal, ActivityIndicator, Text } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +10,10 @@ import { Icon } from '@/src/components/Icon';
 import { CefrBadge } from '@/src/components/CefrBadge';
 import { Skeleton } from '@/src/components/Skeleton';
 import { useToast } from '@/src/components/Toast';
-import { api } from '@/src/api/client';
+import { api, ApiError } from '@/src/api/client';
+import {
+  LOOKUP_TIMEOUT_MS, lookupErrorMessage, lookupToken, sourceNote, viewFromResult, type Lookup, type LookupView,
+} from '@/src/utils/wordLookup';
 import { playWordPronunciation, speakOnDevice } from '@/src/utils/audio';
 import { answersReady, checkSummary, type ArticleQuestion, type CheckResult } from '@/src/utils/learning';
 
@@ -22,7 +25,6 @@ type Article = {
 };
 type ArticleWord = { id: string; headword: string; status: 'new' | 'learning' | 'known'; saved: boolean; note?: string | null; entry_type?: string };
 type ArticleWords = { new: ArticleWord[]; learning: ArticleWord[]; known: ArticleWord[]; expressions?: ArticleWord[]; practice_href: string | null };
-type Lookup = { in_bank: boolean; found?: boolean; id?: string; headword: string; phonetic?: string; simple_definition?: string | null; example?: string; cefr?: string; saved?: boolean };
 
 export default function Reader() {
   const styles = useStyles();
@@ -36,9 +38,12 @@ export default function Reader() {
   const q = useQuery({ queryKey: ['article', id], queryFn: () => api<{ article: Article }>(`/articles/${id}`) });
   const a = q.data?.article;
 
-  const [active, setActive] = useState<string | null>(null);
-  const [lookup, setLookup] = useState<Lookup | null>(null);
-  const [looking, setLooking] = useState(false);
+  // The word sheet. `view` is the one source of truth for it (null = closed).
+  const [view, setView] = useState<LookupView | null>(null);
+  const lookup = view?.kind === 'found' ? view.data : null;
+  const reqId = useRef(0);                                  // only the latest tap may update the sheet
+  const cache = useRef(new Map<string, Lookup>());          // looked-up words, for this article visit
+  useEffect(() => () => { reqId.current = -1; }, []);       // left the screen: ignore late answers
   const [saving, setSaving] = useState(false);
   const [picked, setPicked] = useState<Record<number, number>>({});
   const [checking, setChecking] = useState(false);
@@ -63,20 +68,22 @@ export default function Reader() {
   };
 
   const onWord = async (raw: string) => {
-    const word = raw.toLowerCase().replace(/[^a-z]/g, '');
-    if (word.length < 3) return;
-    setActive(word);
-    setLookup(null);
-    setLooking(true);
+    const word = lookupToken(raw);
+    if (!word) return;
+    if (view?.word === word && view.kind === 'loading') return;   // the same word is already loading
+    const id = ++reqId.current;
+    const hit = cache.current.get(word);
+    if (hit) { setView(viewFromResult(word, hit)); return; }
+    setView({ kind: 'loading', word });
     try {
-      const res = await api<Lookup>(`/lookup?word=${word}`);
-      setLookup(res);
-    } catch {
-      setLookup({ in_bank: false, found: false, headword: word, simple_definition: null });
-    } finally {
-      setLooking(false);
+      const res = await api<Lookup>(`/lookup?word=${encodeURIComponent(word)}`, { timeoutMs: LOOKUP_TIMEOUT_MS });
+      if (res.found !== false) cache.current.set(word, res);
+      if (reqId.current === id) setView(viewFromResult(word, res));
+    } catch (e) {
+      if (reqId.current === id) setView({ kind: 'error', word, message: lookupErrorMessage(e instanceof ApiError ? e : null) });
     }
   };
+  const closeSheet = () => { reqId.current += 1; setView(null); };
 
   const listen = async () => {
     if (!lookup) return;
@@ -99,7 +106,7 @@ export default function Reader() {
       await api(`/words/${wid}/save`, { method: 'POST' });
       qc.invalidateQueries({ queryKey: ['saved'] });
       toast.show('Saved to your words', 'success');
-      setActive(null);
+      closeSheet();
     } catch { toast.show('Could not save', 'error'); }
     finally { setSaving(false); }
   };
@@ -230,14 +237,17 @@ export default function Reader() {
         </ScrollView>
       )}
 
-      <Modal visible={!!active} transparent animationType="slide" onRequestClose={() => setActive(null)}>
-        <Pressable style={styles.backdrop} onPress={() => setActive(null)} />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}>
+      <Modal visible={!!view} transparent animationType="slide" onRequestClose={closeSheet}>
+        <Pressable style={styles.backdrop} onPress={closeSheet} accessibilityRole="button" accessibilityLabel="Close" />
+        <View style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]} testID="reader-sheet">
           <View style={styles.handle} />
-          {looking ? (
-            <View style={{ paddingVertical: 30, alignItems: 'center' }}><ActivityIndicator color={colors.brand} /></View>
-          ) : lookup && (lookup.simple_definition || lookup.found !== false) ? (
-            <View>
+          {view?.kind === 'loading' ? (
+            <View style={{ paddingVertical: 30, alignItems: 'center', gap: 10 }} accessibilityLiveRegion="polite" testID="reader-lookup-loading">
+              <ActivityIndicator color={colors.brand} />
+              <AppText variant="caption" color={colors.muted}>{`Looking up “${view.word}”…`}</AppText>
+            </View>
+          ) : lookup ? (
+            <View testID="reader-lookup-found">
               <View style={styles.sheetHead}>
                 <AppText weight="semibold" size={26}>{lookup.headword}</AppText>
                 {lookup.cefr ? <CefrBadge level={lookup.cefr} /> : null}
@@ -245,16 +255,27 @@ export default function Reader() {
               {lookup.phonetic ? <AppText size={15} color={colors.muted} style={{ marginTop: 2 }}>{lookup.phonetic}</AppText> : null}
               <AppText size={17} style={{ marginTop: 12, lineHeight: 24 }}>{lookup.simple_definition}</AppText>
               {lookup.example ? <AppText size={14} color={colors.onSurfaceTertiary} style={{ marginTop: 8, fontStyle: 'italic' }}>“{lookup.example}”</AppText> : null}
+              {sourceNote(lookup.source) ? (
+                <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }} testID="reader-lookup-source">{sourceNote(lookup.source)}</AppText>
+              ) : null}
               <View style={styles.sheetActions}>
                 <Button label="Listen" variant="secondary" icon="volume-high" style={{ flex: 1 }} onPress={listen} testID="reader-listen" />
                 <Button label="Save word" icon="bookmark-outline" style={{ flex: 1 }} loading={saving} onPress={save} testID="reader-save" />
               </View>
             </View>
-          ) : (
-            <View style={{ paddingVertical: 24, alignItems: 'center' }}>
-              <AppText size={16} color={colors.muted}>No definition found for “{active}”.</AppText>
+          ) : view?.kind === 'error' ? (
+            <View style={{ paddingVertical: 20, alignItems: 'center', gap: 12 }} accessibilityLiveRegion="polite" testID="reader-lookup-error">
+              <AppText size={16} color={colors.onSurfaceTertiary} style={{ textAlign: 'center' }}>{view.message}</AppText>
+              <View style={{ flexDirection: 'row', gap: 12 }}>
+                <Button label="Try again" size="md" onPress={() => onWord(view.word)} testID="reader-lookup-retry" />
+                <Button label="Close" size="md" variant="secondary" onPress={closeSheet} />
+              </View>
             </View>
-          )}
+          ) : view ? (
+            <View style={{ paddingVertical: 24, alignItems: 'center' }} testID="reader-lookup-notfound">
+              <AppText size={16} color={colors.muted} style={{ textAlign: 'center' }}>{`No definition found for “${view.word}”.`}</AppText>
+            </View>
+          ) : null}
         </View>
       </Modal>
     </View>

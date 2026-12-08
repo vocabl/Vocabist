@@ -131,7 +131,8 @@ export function draftToOnboardingBody(d: OnboardingDraft) {
     explanation_language: d.explanation_language,
     english_variant: d.english_variant,
     learning_goals: d.learning_goals,
-    notifications: { ...defaultPreferences().notifications, ...d.notifications },
+    // Reminders are not implemented: never store them as on, even from an older draft (Phase 7.2).
+    notifications: { ...defaultPreferences().notifications },
     regional_confirmed: true,
     onboarding_version: 2,
   };

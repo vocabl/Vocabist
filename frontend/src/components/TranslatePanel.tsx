@@ -5,6 +5,8 @@ import { AppText } from '@/src/components/AppText';
 import { Icon } from '@/src/components/Icon';
 import { api, ApiError } from '@/src/api/client';
 import { storage } from '@/src/utils/storage';
+import { usePreferences } from '@/src/i18n/PreferencesProvider';
+import { panelLanguage } from '@/src/utils/translateLanguage';
 
 // Languages verified end-to-end through the backend translation route.
 export const LANGUAGES: { code: string; label: string; native: string }[] = [
@@ -17,35 +19,42 @@ export const LANGUAGES: { code: string; label: string; native: string }[] = [
   { code: 'pt', label: 'Portuguese', native: 'Português' },
   { code: 'ar', label: 'Arabic', native: 'العربية' },
 ];
-const PREF_KEY = 'vocabist.translationLanguage';
+/** Device-only key from before Phase 7.2. Read once as a fallback; no longer written. */
+const LEGACY_KEY = 'vocabist.translationLanguage';
 
 type Result = { definition?: string; example?: string };
 
 /**
  * "In your language": translates the English meaning (and one example) on
  * request. Visually secondary to the definition and labelled as a machine
- * translation. The chosen language is remembered on this device.
+ * translation. The language is the account's "Explain meanings in" preference (saved on the
+ * server); choosing one here changes that same preference.
  */
 export function TranslatePanel({ definition, example }: { definition?: string; example?: string }) {
   const styles = useStyles();
   const { colors } = useTheme();
-  const [lang, setLang] = useState<string | null>(null);
+  const { prefs, update } = usePreferences();
+  const [legacy, setLegacy] = useState<string | null>(null);
+  // the language picked on this page (shown even if saving the preference fails)
+  const [chosen, setChosen] = useState<string | null>(null);
+  const lang = chosen ?? panelLanguage(prefs.explanation_language, legacy, LANGUAGES.map((l) => l.code));
   const [picking, setPicking] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    storage.getItem(PREF_KEY).then((v) => setLang(v)).catch(() => {});
+    storage.getItem(LEGACY_KEY).then((v) => setLegacy(v)).catch(() => {});
   }, []);
 
   const run = async (code: string) => {
-    setLang(code);
+    setChosen(code);
     setPicking(false);
+    // the same account preference as Preferences -> "Explain meanings in"
+    if (code !== prefs.explanation_language) update({ explanation_language: code }).catch(() => {});
     setLoading(true);
     setError(null);
     setResult(null);
-    storage.setItem(PREF_KEY, code).catch(() => {});
     try {
       const call = (text: string) =>
         api<{ translation: string }>('/translate', {

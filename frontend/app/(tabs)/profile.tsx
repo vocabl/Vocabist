@@ -17,12 +17,11 @@ import { Screen, ScreenHeader } from '@/src/components/Screen';
 import { SectionHeader } from '@/src/components/SectionHeader';
 import { Skeleton } from '@/src/components/Skeleton';
 import { useToast } from '@/src/components/Toast';
-import { LANGUAGES } from '@/src/components/TranslatePanel';
+import { EXPLANATION_LANGUAGES } from '@/src/i18n/core';
 import { useAuth } from '@/src/auth/AuthContext';
 import { useEntitlement } from '@/src/hooks/useEntitlement';
 import { useIsAdmin } from '@/src/api/admin';
 import { api, ApiError } from '@/src/api/client';
-import { storage } from '@/src/utils/storage';
 import { legal } from '@/src/legal';
 import { getPreferredAccent, setPreferredAccent, type Accent } from '@/src/utils/audio';
 
@@ -35,7 +34,6 @@ type Summary = { goal: { target: number; done: number } };
 const MINUTES = [5, 10, 15, 20, 30];
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const REASONS = ['School', 'English test', 'IELTS', 'TOEFL', 'SAT', 'GRE', 'Study abroad', 'Career', 'Everyday English', 'Academic English'];
-const LANG_KEY = 'vocabist.translationLanguage';
 
 /** Words per day for a time budget: the same rule the daily plan uses. */
 const wordsFor = (minutes: number) => Math.max(5, Math.round(minutes * 1.2));
@@ -55,17 +53,15 @@ export default function Profile() {
   const ent = useEntitlement();
   const { isAdmin } = useIsAdmin();
   const tz = new Date().getTimezoneOffset();
-  const { fmt } = usePreferences();
+  const { fmt, prefs: userPrefs } = usePreferences();
 
   const profQ = useQuery({ queryKey: ['profile'], queryFn: () => api<ProfileData>('/profile') });
   const sumQ = useQuery({ queryKey: ['home-summary', tz], queryFn: () => api<Summary>(`/home/summary?${clockQuery()}`) });
   const prof = profQ.data?.profile;
 
   // ---- device preferences ----
-  const [lang, setLang] = useState<string | null>(null);
   const [accent, setAccent] = useState<Accent>('us');
   useEffect(() => {
-    storage.getItem(LANG_KEY).then(setLang).catch(() => {});
     getPreferredAccent().then(setAccent);
   }, []);
 
@@ -207,20 +203,18 @@ export default function Profile() {
         <ListRow icon="school-outline" tone="neutral" title="Exam goal" subtitle={prof?.exam_slug ? prof.exam_slug.toUpperCase() : 'Not set'}
           onPress={() => router.push('/exams' as Href)} style={{ marginTop: 14 }} testID="pref-exam" />
 
-        <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>Translation language</AppText>
-        <View style={styles.wrap} testID="pref-language">
-          {LANGUAGES.map((l) => (
-            <Chip key={l.code} label={l.label} selected={lang === l.code}
-              onPress={() => { setLang(l.code); storage.setItem(LANG_KEY, l.code).catch(() => {}); }} testID={`lang-${l.code}`} />
-          ))}
-        </View>
+        {/* One setting, saved on the server: the same "Explain meanings in" as in Preferences
+            (it replaces a separate device-only language list; Phase 7.2). */}
+        <ListRow icon="translate" tone="neutral" title="Explain meanings in"
+          subtitle={EXPLANATION_LANGUAGES.find((l) => l.code === userPrefs.explanation_language)?.englishName ?? 'English'}
+          onPress={() => router.push('/preferences' as Href)} style={{ marginTop: 14 }} testID="pref-language" />
         <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>Pronunciation</AppText>
         <View style={styles.wrap} testID="pref-accent">
           <Chip label="American (US)" selected={accent === 'us'} onPress={() => { setAccent('us'); setPreferredAccent('us'); }} testID="accent-us" />
           <Chip label="British (UK)" selected={accent === 'uk'} onPress={() => { setAccent('uk'); setPreferredAccent('uk'); }} testID="accent-uk" />
         </View>
         <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }}>
-          Language and pronunciation are saved on this device. Recordings use your accent when one exists for the word.
+          Pronunciation audio is saved on this device. Recordings use this accent when one exists for the word.
         </AppText>
       </View>
 

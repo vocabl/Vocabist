@@ -42,8 +42,9 @@ export function UseItPanel({ wordId, headword }: { wordId: string; headword: str
     } catch (e) {
       setError(
         e instanceof ApiError && e.network
-          ? "You're offline. Your sentence is still here; try again when connected."
-          : "Couldn't check your sentence. Please try again.",
+          ? (e.code === 'timeout' ? 'The check took too long. Your sentence is still here; please try again.'
+            : "You're offline. Your sentence is still here; try again when connected.")
+          : "Couldn't check your sentence. Your sentence is still here; please try again.",
       );
     } finally {
       setLoading(false);
@@ -110,6 +111,11 @@ export function UseItPanel({ wordId, headword }: { wordId: string; headword: str
               </View>
             );
           })}
+          {fb.ai ? (
+            <AppText variant="caption" color={colors.muted} testID="use-it-ai-caveat">
+              Parts marked as AI suggestions are automatic guidance. They can be wrong, so ask a teacher if you're unsure.
+            </AppText>
+          ) : null}
           {!fb.ai && fb.verified.uses_word && fb.ai_unavailable_reason ? (
             <AppText variant="caption" color={colors.muted}>
               {fb.ai_unavailable_reason}. The checks marked “Checked by Vocabist” are still accurate.

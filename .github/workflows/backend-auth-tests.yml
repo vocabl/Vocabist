@@ -95,6 +95,7 @@ jobs:
           tests/test_content_review.py
           tests/test_prereview_api.py
           tests/test_ai_coach_api.py
+          tests/test_phase72_api.py
           tests/test_smart_review.py
           tests/test_smart_review_api.py
           tests/test_sentence_feedback.py

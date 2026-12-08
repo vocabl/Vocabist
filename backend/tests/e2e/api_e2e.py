@@ -117,6 +117,32 @@ def phase_base():
     ac = C(at)
     ac.post("/onboarding", {"reason": "work", "level": "C1", "daily_minutes": 10})
 
+    # --- preferences (Phase 7.2): each saves on the server and survives sign-out / sign-in
+    PREFS = {"country_code": "IN", "interface_locale": "en", "explanation_language": "hi",
+             "english_variant": "british", "timezone_mode": "manual", "timezone": "Asia/Kolkata",
+             "time_format": "24h", "date_format": "dmy", "appearance": "light", "week_start": "monday",
+             "learning_goals": ["speaking", "career"], "difficulty": "balanced"}
+    for k, v in PREFS.items():
+        r = lc.patch("/preferences", {"preferences": {k: v}})
+        check(f"preference saves on the server: {k}", r.status_code == 200 and r.json()["preferences"][k] == v, r.text[:200])
+    r = lc.patch("/preferences", {"daily_minutes": 15})
+    check("preference saves on the server: daily goal", r.status_code == 200 and r.json()["daily_minutes"] == 15, r.text[:200])
+    bad = lc.patch("/preferences", {"preferences": {"timezone": "Not/AZone"}})
+    check("an invalid time zone is refused (422) and nothing changes",
+          bad.status_code == 422 and lc.get("/preferences").json()["preferences"]["timezone"] == "Asia/Kolkata")
+    lc.post("/auth/logout")
+    lc = C(login(LEARNER))
+    p2 = lc.get("/preferences").json()
+    check("preferences survive sign-out and sign-in",
+          all(p2["preferences"][k] == v for k, v in PREFS.items()) and p2["daily_minutes"] == 15,
+          {k: p2["preferences"][k] for k in PREFS})
+    n = p2["preferences"]["notifications"]
+    check("reminders stay off", not (n["daily_reminder"] or n["review_reminder"] or n["streak_reminder"]))
+    lc.patch("/preferences", {"preferences": {"timezone_mode": "device", "explanation_language": "en",
+                                              "english_variant": "international", "time_format": "auto"},
+                              "daily_minutes": 10})
+    lt2 = lc.h["Authorization"].split(" ", 1)[1]
+
     # --- home and daily plan -------------------------------------------------
     check("home summary", lc.get("/home/summary").status_code == 200)
     plan = lc.get("/plan/today")
@@ -209,6 +235,14 @@ def phase_base():
     check("reading comprehension checked", chk.status_code == 200 and chk.json().get("total") == len(art["questions"]), chk.text[:200])
     check("article vocabulary", lc.get(f"/articles/{art['id']}/words").status_code == 200)
 
+    lk = lc.get("/lookup", params={"word": "Resilient,"})
+    check("word lookup: a published word is found with its lesson", lk.status_code == 200 and lk.json().get("source") == "vocabist"
+          and lk.json().get("in_bank") is True, lk.text[:200])
+    t0 = time.monotonic()
+    lk2 = lc.get("/lookup", params={"word": "zqxjvb"})
+    check("word lookup: unknown word answers 'not found' quickly (no endless wait)",
+          lk2.status_code == 200 and lk2.json().get("found") is False and time.monotonic() - t0 < 25, lk2.text[:200])
+
     imp = ac.post("/admin/scenarios/import-curated").json()
     check("admin imports scenarios as REVIEW", len(imp["added"]) >= 12, imp)
     check("unreviewed scenarios hidden from learners", lc.get("/scenarios").json()["scenarios"] == [])
@@ -284,6 +318,8 @@ def phase_base():
     s7 = ac.post("/admin/scenarios/import-batch").json()
     check("Phase 7 articles and scenarios imported", len(a7["added"]) == 6 and len(s7["added"]) == 8, (a7, s7))
     check("review words hidden from learners", lc.get("/words/address").status_code == 404)
+    lk3 = lc.get("/lookup", params={"word": "address"}).json()
+    check("word lookup never shows an unreviewed AI draft", lk3.get("source") != "vocabist" and not lk3.get("in_bank"), lk3)
     check("review articles hidden from learners", lc.get("/articles/a-new-phone").status_code == 404)
     q = ac.get("/admin/vocabulary/review", params={"quality": "AI_NOT_REVIEWED", "limit": 5}).json()
     check("review queue quality filter", q["total"] >= 270 and len(q["words"]) == 5, q.get("total"))

@@ -1,5 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api } from '@/src/api/client';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { api, ApiError } from '@/src/api/client';
 import { useAuth } from '@/src/auth/AuthContext';
 import { storage } from '@/src/utils/storage';
 import { setPreferredAccent } from '@/src/utils/audio';
@@ -11,6 +11,9 @@ import { DICTIONARIES } from './messages';
 import type { MessageKey } from './messages/en';
 import { mergePreferences, PREFERENCES_KEY, type Preferences } from './preferences';
 import { deviceTimeZone } from './timezones';
+import {
+  applyConfirmed, markFields, patchFields, PreferenceSaveError, rollback, saveErrorKind, type FieldSeq,
+} from './prefsSync';
 
 type PrefsResponse = { preferences: Partial<Preferences>; daily_minutes: number; needs_regional_setup: boolean };
 
@@ -28,7 +31,8 @@ type Ctx = {
     clock: (hhmm: string) => string;
     number: (n: number) => string;
   };
-  /** Save locally at once and on the server when signed in. Rejects if the server refuses. */
+  /** Show at once and save on the server when signed in. On failure the change is undone
+   * and the promise rejects with a PreferenceSaveError saying why. */
   update: (patch: Partial<Preferences>, dailyMinutes?: number) => Promise<void>;
   /** The zone the learning day follows right now (manual, else this device). */
   effectiveTimeZone: string | null;
@@ -44,13 +48,11 @@ function deviceLocales(): string[] {
   }
 }
 
-/** Keeps device settings in step with preferences that other parts of the app read. */
-async function applySideEffects(p: Preferences) {
-  if (p.english_variant === 'american') await setPreferredAccent('us');
-  else if (p.english_variant === 'british') await setPreferredAccent('uk');
-  if (p.explanation_language && p.explanation_language !== 'en') {
-    await storage.setItem('vocabist.translationLanguage', p.explanation_language).catch(() => {});
-  }
+/** When the learner CHOOSES an English variant, use its accent for audio. Only on that change:
+ * loading preferences never overrides the separate pronunciation choice made on this device. */
+async function accentForVariant(patch: Partial<Preferences>) {
+  if (patch.english_variant === 'american') await setPreferredAccent('us');
+  else if (patch.english_variant === 'british') await setPreferredAccent('uk');
 }
 
 /**
@@ -62,10 +64,18 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   const [prefs, setPrefs] = useState<Preferences>(() => mergePreferences(null));
   const [dailyMinutes, setDailyMinutes] = useState<number | null>(null);
   const [needsRegionalSetup, setNeeds] = useState(false);
+  // What the server last confirmed, the latest request per field, and the displayed copy
+  // (refs: read only inside callbacks).
+  const confirmed = useRef<Preferences>(mergePreferences(null));
+  const confirmedMinutes = useRef<number | null>(null);
+  const shown = useRef<Preferences>(mergePreferences(null));
+  const seq = useRef<FieldSeq>({});
+  const lastId = useRef(0);
+  const show = useCallback((p: Preferences) => { shown.current = p; setPrefs(p); }, []);
 
   useEffect(() => {
     storage.getJSON<Partial<Preferences>>(PREFERENCES_KEY).then((p) => {
-      if (p) setPrefs((cur) => mergePreferences(cur, p));
+      if (p) { const m = mergePreferences(shown.current, p); shown.current = m; confirmed.current = m; setPrefs(m); }
     }).catch(() => {});
   }, []);
 
@@ -76,7 +86,11 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       if (hadUser.current) {
         // Signed out: the next person on this device starts from defaults, not this user's settings.
         hadUser.current = false;
-        setPrefs(mergePreferences(null));
+        const d = mergePreferences(null);
+        confirmed.current = d;
+        confirmedMinutes.current = null;
+        seq.current = {};
+        show(d);
         setDailyMinutes(null);
         setNeeds(false);
         storage.removeItem(PREFERENCES_KEY).catch(() => {});
@@ -88,31 +102,51 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     api<PrefsResponse>('/preferences', { timeoutMs: 15000 }).then((r) => {
       if (!alive) return;
       const p = mergePreferences(r.preferences);
-      setPrefs(p);
+      confirmed.current = p;
+      confirmedMinutes.current = r.daily_minutes;
+      // a change made while this was loading is still on its way: keep it on screen
+      show(applyConfirmed(shown.current, p, seq.current, 0));
       setDailyMinutes(r.daily_minutes);
       setNeeds(r.needs_regional_setup);
       storage.setJSON(PREFERENCES_KEY, p).catch(() => {});
-      void applySideEffects(p);
     }).catch(() => { /* offline: keep the device copy */ });
     return () => { alive = false; };
-  }, [userId]);
+  }, [userId, show]);
 
   const update = useCallback(async (patch: Partial<Preferences>, minutes?: number) => {
-    const next = mergePreferences(prefs, patch);
-    setPrefs(next);
-    await storage.setJSON(PREFERENCES_KEY, next).catch(() => {});
-    void applySideEffects(next);
-    if (!userId) return;
+    const id = ++lastId.current;
+    const fields = patchFields(patch, minutes);
+    seq.current = markFields(seq.current, fields, id);
+    show(mergePreferences(shown.current, patch));
+    if (minutes !== undefined) setDailyMinutes(minutes);
+    void accentForVariant(patch);
+    if (!userId) {
+      confirmed.current = shown.current;
+      await storage.setJSON(PREFERENCES_KEY, shown.current).catch(() => {});
+      return;
+    }
     const body: Record<string, unknown> = {};
     if (Object.keys(patch).length) body.preferences = patch;
     if (minutes !== undefined) body.daily_minutes = minutes;
-    const r = await api<PrefsResponse>('/preferences', { method: 'PATCH', body, timeoutMs: 15000 });
+    let r: PrefsResponse;
+    try {
+      r = await api<PrefsResponse>('/preferences', { method: 'PATCH', body, timeoutMs: 15000 });
+    } catch (e) {
+      // Not saved: show the last confirmed value again (unless a newer change is pending).
+      show(rollback(shown.current, confirmed.current, fields, seq.current, id));
+      if (minutes !== undefined && seq.current.daily_minutes === id) setDailyMinutes(confirmedMinutes.current);
+      await storage.setJSON(PREFERENCES_KEY, shown.current).catch(() => {});
+      const ae = e instanceof ApiError ? e : null;
+      throw new PreferenceSaveError(saveErrorKind(ae), ae?.status ?? 0, ae?.message ?? 'save failed');
+    }
     const saved = mergePreferences(r.preferences);
-    setPrefs(saved);
-    setDailyMinutes(r.daily_minutes);
+    confirmed.current = saved;
+    confirmedMinutes.current = r.daily_minutes;
+    show(applyConfirmed(shown.current, saved, seq.current, id));
+    if ((seq.current.daily_minutes ?? 0) <= id) setDailyMinutes(r.daily_minutes);
     setNeeds(r.needs_regional_setup);
-    await storage.setJSON(PREFERENCES_KEY, saved).catch(() => {});
-  }, [prefs, userId]);
+    await storage.setJSON(PREFERENCES_KEY, shown.current).catch(() => {});
+  }, [userId, show]);
 
   const locale = resolveLocale(prefs.interface_locale, deviceLocales());
   const effectiveTimeZone = prefs.timezone_mode === 'manual' && prefs.timezone ? prefs.timezone : deviceTimeZone();
