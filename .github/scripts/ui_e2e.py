@@ -303,12 +303,16 @@ def scroll_content(times=3):
 
 
 def tab_centers(root):
-    """Centre of each tab-bar label (the lowest exact match on screen)."""
+    """Where to tap each tab: its icon, just above the label (the lowest exact match on screen).
+    The labels sit on the bottom edge of a small emulator screen, inside the system gesture
+    area, where a burst of taps can be taken as a system gesture."""
     out = {}
     for label_ in ("Home", "Discover", "Practice", "Saved", "Profile"):
         hits = [n for n in nodes(root) if (n.get("text") or "") == label_ or (n.get("content-desc") or "") == label_]
         if hits:
-            out[label_] = center(max(hits, key=lambda n: center(n)[1]))
+            n = max(hits, key=lambda n: center(n)[1])
+            x, _ = center(n)
+            out[label_] = (x, max(_bounds(n)[1] - 14, 0))
     return out
 
 
@@ -375,6 +379,7 @@ def scroll_reset_checks():
     record("scroll reset: a previously visited tab reopens at the top", ok, detail)
 
     # 6. rapid repeated tab switching: no crash, the last destination at the top
+    new_crashes("sr-before-rapid")
     for label_ in ("Home", "Discover", "Practice", "Saved", "Profile", "Home", "Practice", "Home", "Discover", "Home",
                    "Profile", "Home"):
         x, y = tabs[label_]
@@ -382,6 +387,13 @@ def scroll_reset_checks():
     time.sleep(2.5)
     root = snap("sr-rapid")
     ok, detail = at_top(root, home_top)
+    if not foreground_is_app(root):
+        crash = new_crashes("sr-rapid")
+        resumed = adb("shell", "dumpsys", "activity", "activities").splitlines()
+        resumed = next((l.strip() for l in resumed if "mResumedActivity" in l or "topResumedActivity" in l), "?")
+        detail = f"app not in the foreground; crash: {crash_summary(crash) or 'none'}; resumed: {resumed[:160]}"
+        launch()
+        wait_for(["today's plan", "Nothing left in today's plan", "Explore vocabulary"], 30, "sr-relaunch")
     record("scroll reset: rapid tab switching ends at the top, app still running", ok and foreground_is_app(root), detail)
 
     # 7. normal scrolling without navigation is left alone
@@ -389,8 +401,14 @@ def scroll_reset_checks():
     first = position(snap("sr-still-1"), home_top)
     time.sleep(3)
     second = position(snap("sr-still-2"), home_top)
-    record("scroll reset: scrolling on the same screen is not reset", first != home_top[1] and first == second,
-           f"after scrolling y={first}, 3 s later y={second}, top y={home_top[1]}")
+    # the reference text may scroll out of view (None); compare the whole visible layout then
+    still_1, still_2 = top_text(snap("sr-still-1b")), None
+    time.sleep(2)
+    still_2 = top_text(snap("sr-still-2b"))
+    ok = (foreground_is_app(snap("sr-still-app")) and first != home_top[1] and first == second
+          and still_1 is not None and still_1 == still_2)
+    record("scroll reset: scrolling on the same screen is not reset", ok,
+           f"after scrolling y={first}, 3 s later y={second}, top y={home_top[1]}; top text {still_1} -> {still_2}")
     press("Home")                                                    # leave Home at the top for later checks
 
 
