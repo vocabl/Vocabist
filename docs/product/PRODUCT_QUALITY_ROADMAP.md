@@ -23,7 +23,7 @@ for their own sake.
 | Daily-goal metrics (words practised, new words learned, reviews completed) | High | **Done, approved and locked** | `97f6c62` |
 | Final approved logo | High | **Done. LOCKED: any change needs the owner's explicit authorisation** | `bb6852a`, `7af147b`, `b03a333` |
 | 5. Vocabulary content quality and learning effectiveness | High | **Partially completed**: repository content audited and corrected, learning and presentation fixes done; production content and human review need the owner (see the Phase 5 report) | this commit |
-| 6. Reading, learning tools, real-world English | High | Not started | – |
+| 6. Reading, learning tools, real-world English | High | **Partially completed**: reading, tap-to-learn, Learn from Text and Capture Words improved and tested; server-side save context and a phone check need the owner (`PHASE_6_IMPLEMENTATION_REPORT.md`) | `ab3a943`, `76189a4`, `aa142f1` |
 | 7. Speaking and listening | Medium | Mostly honest already (F-50); remaining items not started | – |
 | 8. Design system and international polish | Medium | Fonts and palette done in WP1; approved logo on every brand placement; accessibility items open | `da2f91c`, `7af147b` |
 | 9. Performance, reliability, release readiness | High | Not started (apart from the crash fix) | – |
@@ -113,9 +113,15 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 
 | ID | Finding | Class | Sev | Evidence | Proposed action |
 |---|---|---|---|---|---|
-| F-65 | No return to the previous reading position | UX | M | `read/[id].tsx` | Restore per article (explicitly, not through the global scroll reset) |
-| F-66 | "Audio unavailable" and "Could not save" toasts give no reason or next step | UX | L | `read/[id].tsx:95-111` | Specific messages with Retry |
-| F-67 | Import allows reviewing and deselecting words; the 15-word cap is not explained; no crop/rotate for photos | P | L | `import.tsx:73`, `visual-capture.tsx` | Explain the cap; `allowsEditing` for photos |
+| F-65 | No return to the previous reading position | UX | M | `read/[id].tsx` | **Fixed (Phase 6):** position kept on this device and restored explicitly (the reader is the only screen that opts out of the global reset); Continue reading and Recently opened on the list. Server-side sync not done |
+| F-66 | "Audio unavailable" and "Could not save" toasts give no reason or next step | UX | L | `read/[id].tsx:95-111` | **Partly fixed (Phase 6):** save failures say offline vs other; a saved word shows "Saved". Audio message unchanged |
+| F-67 | Import allows reviewing and deselecting words; the 15-word cap is not explained; no crop/rotate for photos | P | L | `import.tsx:73`, `visual-capture.tsx` | **Fixed (Phase 6)** for the cap (explained and enforced), the word context, names and errors. Photo crop not done |
+| F-105 | Article lookup ignored the sentence, stripped apostrophes/hyphens/accents and missed word forms | D | H | `wordLookup.ts`, `server.py` `/lookup` | **Fixed (Phase 6):** sentence-aware meaning (labelled), forms mapped to entries, server cache |
+| F-106 | A failed or missing article showed the loading skeleton forever; the list had no error or empty state | D | H | `read/[id].tsx`, `read/index.tsx` | **Fixed (Phase 6)** |
+| F-107 | Retrying comprehension questions counted the article again in Progress | D | M | `/articles/{id}/check` | **Fixed (Phase 6):** one completion per article |
+| F-108 | Visual capture accepted untyped payloads (500 on a bad `max_words`) | D | M | `/visual-capture/*` | **Fixed (Phase 6):** Pydantic bodies |
+| F-109 | Where a word was saved from is not stored on the server | P | M | `saved_words` has no context columns | **Owner:** approve an additive `saved_word_contexts` table; kept on the device meanwhile |
+| F-110 | Native crash (SIGTRAP) in Android System WebView (`libmonochrome`) during the first network request of a cold start: React Native's cookie handler (`ReactCookieJarContainer`) opens the WebView cookie store. Seen once, in the production-build smoke step of emulator run 48271849831 (`aa142f1`); all other checks in that run passed | ? | H | `smoke/logcat-app.txt` of that run | Outside app code (system WebView on the x86_64 emulator image). Watch in later runs; if it recurs, consider initialising cookies off the first request. Physical-phone check (F-90) |
 | F-68 | Empty states for comparisons, expressions and scenarios ("Nothing here yet") give no next step and cannot be told apart from load errors | UX | L | `comparisons/index.tsx:29` etc. | Distinguish empty from error; suggest alternatives |
 
 ### Phase 7: speaking
