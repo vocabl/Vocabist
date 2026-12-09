@@ -23,6 +23,7 @@ import { legal } from '@/src/legal';
 import { freePlanLine } from '@/src/utils/plans';
 import { isCefrLevel, LEVEL_NAMES } from '@/src/utils/cefr';
 import { settingsDestinations } from '@/src/utils/settings';
+import { DayMetrics } from '@/src/components/learning/DayMetrics';
 
 type ProfileData = {
   user: { user_id: string; email?: string; name?: string; picture?: string | null; created_at?: string };
@@ -86,12 +87,13 @@ export default function Profile() {
             <View style={styles.stats}>
               <Stat value={level ?? '–'} label={level ? 'level' : 'level not set'} a11y={level ? `Level ${level}, ${LEVEL_NAMES[level]}` : 'Level not set'} testID="profile-level" />
               <Stat value={s ? String(s.totals.streak) : '–'} label="day streak" testID="profile-streak" />
-              <Stat value={s ? String(s.totals.words_learned) : '–'} label="words learned" testID="profile-words-learned" />
+              <Stat value={s ? String(s.totals.words_learned) : '–'} label="words learned in total" testID="profile-words-learned" />
             </View>
             {goal ? (
               <View style={styles.divider} testID="profile-today">
                 <AppText variant="bodyStrong">{goal.complete ? "Today's goal is done" : goalLabel(goal)}</AppText>
                 <ProgressBar value={goal.fraction} style={{ marginTop: 8 }} accessibilityLabel={goalA11yLabel(goal)} />
+                <View style={{ marginTop: 10 }}><DayMetrics today={s!.today} testID="profile-day-metrics" /></View>
               </View>
             ) : sumQ.isError ? (
               <InlineNotice style={{ marginTop: 12 }} message="Progress is unavailable right now." action={{ label: 'Retry', onPress: () => sumQ.refetch() }} />

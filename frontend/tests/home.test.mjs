@@ -5,7 +5,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   dailyTarget,
+  dayMetricRows,
   dayMetrics,
+  GOAL_EXPLANATION,
+  METRIC_LABELS,
   goalA11yLabel,
   goalLabel,
   goalNote,
@@ -26,7 +29,7 @@ const summary = (done, target, today = {}, minutes = 10) => ({
 
 test('1. the goal counts words, with the server rule for the target', () => {
   const g = goalProgress(summary(4, 12));
-  assert.equal(goalLabel(g), '4 of 12 words today');
+  assert.equal(goalLabel(g), '4 of 12 words practised today');
   assert.equal(goalA11yLabel(g), 'Daily goal: 4 of 12 words practised today');
   for (const [m, w] of [[5, 6], [10, 12], [15, 18], [20, 24], [30, 36], [null, 12], [1, 5]]) assert.equal(dailyTarget(m), w);
   assert.match(src('../backend/home_summary.py'), /return max\(5, round\(\(daily_minutes or 10\) \* 1\.2\)\)/);
@@ -63,11 +66,8 @@ test('5. words learned and reviews completed are separate and never double count
   assert.deepEqual(m, { wordsPractised: 7, wordsLearned: 3, reviewsCompleted: 4, questionsAnswered: 19 });
   assert.equal(m.wordsLearned + m.reviewsCompleted, m.wordsPractised);
   const card = src('src/components/learning/DailyGoalCard.tsx');
-  assert.match(card, /'new words learned'/);
-  assert.match(card, /'reviews completed'/);
-  const h = src('app/(tabs)/home.tsx');
-  assert.match(h, /newToday=\{s\.today\.new_words\}/);
-  assert.match(h, /reviewsToday=\{s\.today\.reviews\}/);
+  assert.match(card, /<DayMetrics today=\{today\} explain \/>/);
+  assert.equal((src('app/(tabs)/home.tsx').match(/today=\{s\.today\}/g) || []).length, 2);
 });
 
 test('6. a new local day uses a new cache key, and an old response is refreshed', () => {
@@ -149,4 +149,27 @@ test('10. Home keeps its loading, empty and error states and a small Discover se
   assert.equal(planNote({ completed: true, total_items: 4 }), 'Come back tomorrow for your next plan.');
   assert.equal(planNote({ completed: false, total_items: 0 }), 'Nothing planned today.');
   assert.equal(planNote({ completed: false, total_items: 4 }), null);
+});
+
+test('11. three metrics, labelled the same on Home, Practice and Profile; never called "words learned"', () => {
+  assert.deepEqual(Object.values(METRIC_LABELS), ['Words practised today', 'New words learned today', 'Reviews completed today']);
+  const rows = dayMetricRows(summary(7, 12, { words_practiced: 7, new_words: 3, reviews: 4 }));
+  assert.deepEqual(rows.map((r) => [r.key, r.value]), [['wordsPractised', 7], ['wordsLearned', 3], ['reviewsCompleted', 4]]);
+  assert.match(GOAL_EXPLANATION, /counts once a day/);
+  assert.match(GOAL_EXPLANATION, /time zone/);
+  assert.ok(!/learned/i.test(goalLabel({ done: 1, target: 5 })));
+  assert.match(src('src/components/learning/DayMetrics.tsx'), /dayMetricRows\(\{ today \}\)/);
+  assert.match(src('app/(tabs)/practice.tsx'), /<DayMetrics today=\{sm\.today\}/);
+  assert.match(src('app/(tabs)/profile.tsx'), /<DayMetrics today=\{s!\.today\}/);
+  // the lifetime total is labelled as such, so it is not read as today's goal
+  assert.match(src('app/(tabs)/profile.tsx'), /label="words learned in total"/);
+});
+
+test('12. the server counts each word once per local day and keeps history', () => {
+  const py = src('../backend/home_summary.py');
+  assert.match(py, /practiced_today: set = \{wid for wid, d in first_day\.items\(\) if d == today\}/);
+  assert.match(py, /practiced_today\.add\(props\["word_id"\]\)/);
+  assert.match(py, /"done": min\(target, len\(practiced_today\)\)/);
+  assert.match(py, /reviews_today = len\(practiced_today\) - new_today/);
+  assert.match(py, /d = event_local_day\(e, tz\)/);
 });

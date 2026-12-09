@@ -241,8 +241,7 @@ export default function Home() {
               done={g.done}
               target={g.target}
               note={goalNote(g, s)}
-              newToday={s.today.new_words}
-              reviewsToday={s.today.reviews}
+              today={s.today}
               remaining={null}
               nextText={planNote(plan) ?? nextLine(plan)}
               streakText={streakLine(plan)}
@@ -261,8 +260,7 @@ export default function Home() {
           done={goal!.done}
           target={goal!.target}
           note={goalNote(goal!, s)}
-          newToday={s.today.new_words}
-          reviewsToday={s.today.reviews}
+          today={s.today}
           remaining={m ? { reviews: m.review_count, newWords: m.new_count, minutes: m.estimated_minutes } : null}
           primaryAction={primary}
           secondaryAction={secondary}

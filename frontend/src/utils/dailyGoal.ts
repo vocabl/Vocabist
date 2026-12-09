@@ -68,8 +68,25 @@ export function goalProgress(s: Pick<GoalSummary, 'goal'>): GoalProgress {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** "4 of 12 words today": the same words on Home, Practice and Profile. */
-export const goalLabel = (g: Pick<GoalProgress, 'done' | 'target'>) => `${g.done} of ${g.target} words today`;
+/** "4 of 12 words practised today": the same words on Home, Practice and Profile.
+ * Never "words learned": the goal includes reviews. */
+export const goalLabel = (g: Pick<GoalProgress, 'done' | 'target'>) => `${g.done} of ${g.target} words practised today`;
+
+/** What counts toward the daily goal, shown under it. */
+export const GOAL_EXPLANATION =
+  'Every word you learn or review counts once a day, however many questions it has. Days follow your time zone.';
+
+export const METRIC_LABELS = {
+  wordsPractised: 'Words practised today',
+  wordsLearned: 'New words learned today',
+  reviewsCompleted: 'Reviews completed today',
+} as const;
+
+/** The three day metrics, labelled the same on every screen. */
+export function dayMetricRows(s: Pick<GoalSummary, 'today'>): { key: keyof typeof METRIC_LABELS; value: number; label: string }[] {
+  const m = dayMetrics(s);
+  return (['wordsPractised', 'wordsLearned', 'reviewsCompleted'] as const).map((key) => ({ key, value: m[key], label: METRIC_LABELS[key] }));
+}
 
 export const goalA11yLabel = (g: Pick<GoalProgress, 'done' | 'target'>) =>
   `Daily goal: ${g.done} of ${g.target} words practised today`;

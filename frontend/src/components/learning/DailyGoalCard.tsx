@@ -4,16 +4,17 @@ import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 import { Button } from '../Button';
 import { ProgressBar } from '../ProgressBar';
-import { goalA11yLabel, goalLabel } from '@/src/utils/dailyGoal';
+import { goalA11yLabel, goalLabel, type GoalSummary } from '@/src/utils/dailyGoal';
+import { DayMetrics } from './DayMetrics';
 
 type Action = { label: string; onPress: () => void; testID?: string };
 
 type Props = {
-  /** Distinct words practised today (new + reviewed). */
+  /** Distinct words practised today (new + reviewed, each once). */
   done: number;
   target: number;
-  newToday: number;
-  reviewsToday: number;
+  /** Today's counts from /home/summary: words practised, new words learned, reviews completed. */
+  today: GoalSummary['today'];
   /** What is still in today's plan, from the mission; null while unknown. */
   remaining: { reviews: number; newWords: number; minutes: number } | null;
   primaryAction: Action;
@@ -47,7 +48,7 @@ function remainingLine(r: Props['remaining']): string | null {
  * toward it and the main action to keep learning.
  */
 export function DailyGoalCard({
-  done, target, newToday, reviewsToday, remaining, primaryAction, secondaryAction, testID,
+  done, target, today, remaining, primaryAction, secondaryAction, testID,
   note, nextText, streakText, completeTitle = "Today's goal is done",
 }: Props) {
   const styles = useStyles();
@@ -56,7 +57,7 @@ export function DailyGoalCard({
   const next = nextText !== undefined ? nextText : remainingLine(remaining);
   return (
     <View style={styles.card} testID={testID}>
-      <AppText variant="overline" color={colors.brand}>Your daily learning</AppText>
+      <AppText variant="overline" color={colors.brand}>Daily goal · words practised</AppText>
       <View style={styles.titleRow}>
         <AppText variant="title" accessibilityRole="header">
           {complete ? completeTitle : goalLabel({ done, target })}
@@ -70,16 +71,8 @@ export function DailyGoalCard({
       />
       {note ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }} testID="daily-goal-note">{note}</AppText> : null}
 
-      <View style={styles.stats}>
-        <View style={styles.stat}>
-          <AppText variant="heading">{newToday}</AppText>
-          <AppText variant="caption" color={colors.muted}>{newToday === 1 ? 'new word learned' : 'new words learned'}</AppText>
-        </View>
-        <View style={styles.divider} />
-        <View style={styles.stat}>
-          <AppText variant="heading">{reviewsToday}</AppText>
-          <AppText variant="caption" color={colors.muted}>{reviewsToday === 1 ? 'review completed' : 'reviews completed'}</AppText>
-        </View>
+      <View style={{ marginTop: 14 }}>
+        <DayMetrics today={today} explain />
       </View>
 
       {next ? <AppText variant="caption" color={colors.onSurfaceTertiary} style={{ marginTop: 16 }} testID="daily-goal-next">{next}</AppText> : null}
@@ -112,8 +105,5 @@ const useStyles = makeStyles((t) => ({
     ...t.shadow.sm,
   },
   titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: t.spacing.sm, marginTop: 6, flexWrap: 'wrap' },
-  stats: { flexDirection: 'row', alignItems: 'stretch', marginTop: t.spacing.lg },
-  stat: { flex: 1, gap: 2 },
-  divider: { width: 1, backgroundColor: t.colors.divider, marginHorizontal: t.spacing.lg },
   secondary: { minHeight: t.layout.minTouch, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
 }));

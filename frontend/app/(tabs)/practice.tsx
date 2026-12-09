@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { clientClock, clockQuery } from '@/src/utils/dailyPlan';
 import { goalA11yLabel, goalLabel, goalProgress, homeSummaryKey, type GoalSummary } from '@/src/utils/dailyGoal';
 import { useLocalDay } from '@/src/hooks/useLocalDay';
+import { DayMetrics } from '@/src/components/learning/DayMetrics';
 import { View, Pressable } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -88,12 +89,12 @@ export default function Practice() {
               </AppText>
               <ProgressBar value={goalProgress(sm).fraction} style={{ marginTop: 10 }}
                 accessibilityLabel={goalA11yLabel(goalProgress(sm))} />
+              <View style={{ marginTop: 12 }}><DayMetrics today={sm.today} testID="practice-day-metrics" /></View>
             </>
           ) : null}
           <View style={styles.dailyStats}>
             <DailyStat value={ov.new_available} label="new words ready" />
             <DailyStat value={ov.reviews.due} label={ov.reviews.due === 1 ? 'review due' : 'reviews due'} warn={ov.reviews.overdue > 0} />
-            <DailyStat value={sm?.today.answered ?? 0} label="answers today" />
           </View>
         </View>
       )}
