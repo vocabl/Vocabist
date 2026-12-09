@@ -60,9 +60,14 @@ keywords = ["password"]
 path = '''\.md$'''
 
 [allowlist]
-description = "Generated lockfiles (integrity hashes) and binary assets"
+description = "Generated lockfiles (integrity hashes), binary assets, and third-party packages vendored by the Cloudflare proof of concept"
 paths = [
   '''(^|/)package-lock\.json$''',
   '''(^|/)yarn\.lock$''',
   '''\.(png|jpe?g|gif|webp|ttf|otf|ico)$''',
+  # pywrangler output (pydantic, cryptography, passlib, dnspython, pyjwt): their docs and tests
+  # hold example credentials. Only these generated directories; cloudflare-poc/src and
+  # cloudflare-poc/results stay scanned. Same scope as VENDORED_PATHS in scripts/secret_check.py.
+  '''^(\./)?cloudflare-poc/(\.dryrun/)?python_modules/''',
+  '''^(\./)?cloudflare-poc/\.wheel-cache/''',
 ]

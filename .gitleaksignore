@@ -2,7 +2,8 @@
 # Format: commit:path:rule:line (fingerprints contain no secret values).
 # Listing them here does NOT make them safe: the database password must be rotated,
 # and these entries become unnecessary once history is cleaned (all hashes change).
-# Never add a finding from the current tree; remove the secret instead.
+# Never add a real secret from the current tree; remove the secret instead. Reviewed false
+# positives (no credential at all) may be listed with the review reference.
 
 # Supabase postgres password (connection URL and plain literal), added 2026-10-01
 a4aa354a92e819a57e28f3d043d2ac8c33c6944d:backend/migrations/README.md:postgres-url-with-password:41
@@ -11,3 +12,9 @@ a4aa354a92e819a57e28f3d043d2ac8c33c6944d:backend/migrations/README.md:password-l
 # App test-account passwords in memory/test_credentials.md (file deleted in 6558e11)
 844364c7a2fe5cdd2b45b3878dcd13c6364d1b6d:memory/test_credentials.md:markdown-password-field:5
 2ab3cff2a4c28057ffbf94b4d682846ec565296c:memory/test_credentials.md:markdown-password-field:5
+
+# Reviewed false positive (not a secret): a benchmark job id ("wait_until-..." with a short
+# random suffix) in the Cloudflare proof-of-concept results, flagged by generic-api-key.
+# Reviewed in Phase 9 (docs/product/PHASE_9_PERFORMANCE_RELIABILITY_AUDIT.md, F-92).
+cloudflare-poc/results/G.json:generic-api-key:14
+0f052e5ad5270b2d4d3d97af8c3a751a123220c4:cloudflare-poc/results/G.json:generic-api-key:14

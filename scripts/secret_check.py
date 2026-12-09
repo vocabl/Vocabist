@@ -54,6 +54,11 @@ CODE_REFERENCE = re.compile(r"^(?:os\.|process\.env|getenv|environ|env\[|ENV\[|s
 PASSWORD_LITERAL_EXEMPT = re.compile(r"(^|/)(tests?|__tests__|fixtures)/|(^|/)test_[^/]*\.py$|\.test\.[mc]?[jt]sx?$")
 # Never scanned: generated lockfiles (integrity hashes) and binary assets.
 SKIP_PATHS = re.compile(r"(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$|\.(png|jpe?g|gif|webp|ttf|otf|ico|apk|aab)$", re.I)
+# Third-party packages vendored by the Cloudflare Workers proof of concept (pywrangler output:
+# pydantic, cryptography, passlib, dnspython, pyjwt ...). Their docs and tests contain example
+# credentials. Only these generated directories are skipped: cloudflare-poc/src, its results
+# and every other path stay scanned. Keep in sync with the path allowlist in .gitleaks.toml.
+VENDORED_PATHS = re.compile(r"^cloudflare-poc/(?:\.dryrun/)?python_modules/|^cloudflare-poc/\.wheel-cache/")
 
 
 def scan_line(path: str, line: str) -> List[str]:
@@ -73,7 +78,7 @@ def scan_line(path: str, line: str) -> List[str]:
 
 
 def scan_lines(path: str, lines: Iterable[Tuple[int, str]]) -> List[Tuple[str, int, str]]:
-    if SKIP_PATHS.search(path):
+    if SKIP_PATHS.search(path) or VENDORED_PATHS.search(path):
         return []
     out = []
     for n, text in lines:

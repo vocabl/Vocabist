@@ -76,6 +76,17 @@ class Rules(unittest.TestCase):
     def test_lockfiles_are_skipped(self):
         self.assertEqual(sc.scan_lines("frontend/package-lock.json", [(1, FAKE["jwt"])]), [])
 
+    def test_only_vendored_cloudflare_packages_are_skipped(self):
+        url = FAKE["postgres-url-with-password"]
+        for p in ("cloudflare-poc/python_modules/pydantic/networks.py",
+                  "cloudflare-poc/.dryrun/python_modules/pydantic/networks.py",
+                  "cloudflare-poc/.wheel-cache/x/METADATA"):
+            self.assertEqual(sc.scan_lines(p, [(1, url)]), [], p)
+        # the proof of concept's own code, its results and look-alike paths elsewhere stay scanned
+        for p in ("cloudflare-poc/src/vocabist_backend/server.py", "cloudflare-poc/results/G.json",
+                  "backend/python_modules/x.py", "x/cloudflare-poc/python_modules/y.py", "cloudflare-poc/wrangler.toml"):
+            self.assertEqual([r for _, _, r in sc.scan_lines(p, [(1, url)])], ["postgres-url-with-password"], p)
+
 
 class Cli(unittest.TestCase):
     def run_cli(self, *args, cwd=None):
