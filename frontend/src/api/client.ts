@@ -5,6 +5,7 @@ import {
   exchange, isHttpUrl, NetworkFailure, normalizeBase, resolveApiConfig, TimeoutError, withTimeout,
   type FetchLike,
 } from '@/src/startup/startup';
+import { isSessionExpiry } from '@/src/utils/requestPolicy';
 
 // Public API base URL. It is not a secret: the app never holds NVIDIA or
 // Supabase keys; every AI and database call goes through the API.
@@ -174,6 +175,12 @@ type Options = {
   timeoutMs?: number;
 };
 
+// Set by the auth layer: called when a request with a token gets 401 (see isSessionExpiry).
+let sessionExpiryHandler: (() => void) | null = null;
+export function onSessionExpiry(fn: (() => void) | null): void {
+  sessionExpiryHandler = fn;
+}
+
 export async function api<T = any>(path: string, opts: Options = {}): Promise<T> {
   const { method = 'GET', body, auth = true, timeoutMs = DEFAULT_TIMEOUT_MS } = opts;
   if (!apiConfigured()) throw new ApiError(0, 'No server is set. Open Server settings to connect.', true);
@@ -198,6 +205,9 @@ export async function api<T = any>(path: string, opts: Options = {}): Promise<T>
   }
   const data = res.data;
   if (!res.ok) {
+    if (sessionExpiryHandler && isSessionExpiry(res.status, path, !!headers.Authorization)) {
+      try { sessionExpiryHandler(); } catch { /* never let the handler hide the request's own error */ }
+    }
     const detail = data && data.detail;
     const msg = (typeof detail === 'string' && detail)
       || (detail && typeof detail === 'object' && typeof detail.message === 'string' && detail.message)

@@ -64,3 +64,16 @@ def verify_password(password: Optional[str], hashed: Optional[str]) -> bool:
         return bcrypt.checkpw(raw, hashed.encode("ascii"))
     except (ValueError, TypeError):
         return False
+
+
+# bcrypt at cost 12 takes a few hundred milliseconds of CPU. Called directly from an async
+# handler it stops the event loop, so every other request on the worker waits. These run the
+# same functions in a worker thread (bcrypt releases the GIL while hashing).
+async def hash_password_async(password: str) -> str:
+    import asyncio
+    return await asyncio.to_thread(hash_password, password)
+
+
+async def verify_password_async(password: Optional[str], hashed: Optional[str]) -> bool:
+    import asyncio
+    return await asyncio.to_thread(verify_password, password, hashed)

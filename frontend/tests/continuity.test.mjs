@@ -78,7 +78,7 @@ test('session screen: the server position wins, skips are reported, the copy is 
   assert.match(s, /\/practice\/sessions\/\$\{encodeURIComponent\(sessionId\)\}\/skip/);
   assert.match(s, /attempt_id: q\.attempt_key/);                                          // never a new attempt id
   const fin = s.slice(s.indexOf('const finish = async'));
-  assert.ok(fin.indexOf('await clearResume()') < fin.indexOf('} catch {'));               // only after the server confirms
+  assert.ok(fin.indexOf('await clearResume()') < fin.indexOf('} catch'));               // only after the server confirms
   assert.match(fin, /'active-session'/);
 });
 

@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, ApiError, apiConfigured, initServer, loadToken, setToken } from '@/src/api/client';
+import { api, ApiError, apiConfigured, initServer, loadToken, onSessionExpiry, setToken } from '@/src/api/client';
 import { clearRecentSearches } from '@/src/utils/recentSearches';
 import { clearResume } from '@/src/utils/resume';
 import {
@@ -69,6 +69,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Nothing cached for one student may be shown to the next one on this device.
   const forgetLocalData = useCallback(async () => {
+    // stop requests still in flight first, so a late answer cannot refill the cache for the next user
+    await qc.cancelQueries().catch(() => {});
     qc.clear();
     await Promise.all([clearRecentSearches(), clearResume()]);
   }, [qc]);
@@ -177,14 +179,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch (e) {
         if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
           await setToken(null).catch(() => {});
+          await forgetLocalData().catch(() => {});
           if (alive.current) setUser(null);
         } else {
           trace.mark('auth.refresh.failed', { status: e instanceof ApiError ? e.status : 0 });
         }
       }
     }),
-    [],
+    [forgetLocalData],
   );
+
+  // A session that ended on the server (401 on any request) is re-checked once, and the learner
+  // is signed out only when /auth/me confirms it. refresh() is single-flight, so many failing
+  // requests at once cause one check.
+  useEffect(() => {
+    onSessionExpiry(() => { void refresh(); });
+    return () => onSessionExpiry(null);
+  }, [refresh]);
 
   // Returning to the app: retry a failed startup, or re-check a session that has been idle a while.
   // boot/refresh are single-flight, so repeated foreground/background changes never stack up.
@@ -208,6 +219,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [boot]);
 
   const finish = useCallback(async (data: { token: string; user: User }) => {
+    await qc.cancelQueries().catch(() => {});
     qc.clear();
     await setToken(data.token);
     setUser(data.user);

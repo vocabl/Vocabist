@@ -100,6 +100,7 @@ export default function Session() {
   const [newLimitReached, setNewLimitReached] = useState(false);
   const shownAt = useRef(0);
   const startedAt = useRef(0);
+  const finishingRef = useRef(false);
   // Stored on the server (migration 015): it decides the next item, and the session can be
   // continued on any device. One request id per screen, so a retried start returns the same session.
   const [storedSession, setStoredSession] = useState(false);
@@ -143,6 +144,7 @@ export default function Session() {
   }, []);
 
   const load = useCallback(async () => {
+    finishingRef.current = false;                  // a new or reloaded session can be finished again
     const serverId = params.session ? String(params.session) : null;
     const saved = params.resume === '1' || serverId ? await loadResume(user?.user_id) : null;
     const local = saved?.session && saved.source === source && (saved.ref ?? undefined) === ref && saved.session.questions.length
@@ -307,8 +309,11 @@ export default function Session() {
 
   // ---- finish ---------------------------------------------------------------
   const finish = async (finalResults: SessionResult[]) => {
+    if (finishingRef.current) return;              // a double tap on the last Next finishes once
+    finishingRef.current = true;
     setPhase('finishing');
     let data: ServerSummary | null = null;
+    let offline = false;
     try {
       const res = await api<{ summary?: ServerSummary | null; day_counted?: boolean }>('/practice/complete', {
         method: 'POST',
@@ -322,16 +327,19 @@ export default function Session() {
       setDayCounted(typeof res.day_counted === 'boolean' ? res.day_counted : null);
       // Only now is the session finished on the server: forget this device's copy.
       await clearResume();
-    } catch {
+    } catch (e) {
       // Not finished on the server: keep this device's copy so it can be continued later.
       data = null;
+      offline = e instanceof ApiError && e.network;
     }
-    if (source === 'plan') {
-      // Optional: the summary still shows if this fails.
-      setPlanAfter(await api<DailyPlan>(planPath()).catch(() => null));
-    }
-    // Optional: read after the answers are recorded, so today's numbers include this session.
-    const today = await api<GoalSummary>(`/home/summary?${clockQuery()}`).catch(() => null);
+    // Optional reads, after the answers are recorded so today's numbers include this session.
+    // They run together, and not at all when the server could not be reached (each would wait
+    // for its own timeout before the summary appears).
+    const [plan, today] = offline ? [null, null] : await Promise.all([
+      source === 'plan' ? api<DailyPlan>(planPath()).catch(() => null) : Promise.resolve(null),
+      api<GoalSummary>(`/home/summary?${clockQuery()}`).catch(() => null),
+    ]);
+    if (source === 'plan') setPlanAfter(plan);
     setTodayAfter(today);
     for (const key of ['plan-today', 'home-summary', 'mission', 'progress', 'slipping', 'discover-overview', 'practice-overview', 'words', 'saved', 'exams', 'active-session']) {
       qc.invalidateQueries({ queryKey: [key] });

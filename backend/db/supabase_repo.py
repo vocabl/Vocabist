@@ -15,6 +15,8 @@ DB_BACKEND=supabase activates this class.
 from __future__ import annotations
 
 import json
+import logging
+import re
 import os
 import time
 import asyncio
@@ -79,6 +81,25 @@ def _normalize_doc(doc: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
         k: _str_to_dt(v) if k in _DT_FIELDS else v
         for k, v in doc.items()
     }
+
+
+_POSTGREST_RESERVED = re.compile(r'[,()"\\:*%_]')
+
+
+def postgrest_search_term(search: Optional[str], max_len: int = 80) -> str:
+    """A learner's search text made safe for a PostgREST `or=(...)` filter. Commas, brackets,
+    quotes, backslashes and colons would change the filter itself (a search for "a,status.eq.DRAFT"
+    must not add a condition); `*`, `%` and `_` are pattern wildcards. They are replaced with
+    spaces, so the search still matches the rest of the text."""
+    t = _POSTGREST_RESERVED.sub(" ", (search or "")[: max_len * 2])
+    return " ".join(t.split())[:max_len]
+
+
+def pgrst_quote(value: Any) -> str:
+    """A value quoted for a PostgREST logic-tree filter (`or=(...)`, `in.(...)`), so a comma,
+    bracket or dot inside a headword stays part of the value."""
+    v = str(value).replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{v}"'
 
 
 def _normalize_docs(docs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -396,7 +417,7 @@ class SupabaseRepository(DatabaseRepository):
     ) -> Optional[Dict[str, Any]]:
         sb = await self._client()
         r = await sb.table("words").select("id").or_(
-            f"canonical_key.eq.{canonical_key},headword.eq.{norm}"
+            f"canonical_key.eq.{pgrst_quote(canonical_key)},headword.eq.{pgrst_quote(norm)}"
         ).limit(1).execute()
         docs = r.data or []
         return _normalize_doc(docs[0]) if docs else None
@@ -419,10 +440,11 @@ class SupabaseRepository(DatabaseRepository):
     ) -> Tuple[int, List[Dict[str, Any]]]:
         sb = await self._client()
         q = sb.table("words").select("*", count="exact").eq("status", "PUBLISHED")
-        if search:
+        term = postgrest_search_term(search)
+        if term:
             q = q.or_(
-                f"headword.ilike.%{search}%,"
-                f"simple_definition.ilike.%{search}%"
+                f"headword.ilike.%{term}%,"
+                f"simple_definition.ilike.%{term}%"
             )
         if topic:
             q = q.eq("topic", topic)
@@ -561,11 +583,11 @@ class SupabaseRepository(DatabaseRepository):
         # Build PostgREST OR filter string
         parts = []
         if ref_ids:
-            parts.append("id.in.({})".format(",".join(ref_ids)))
+            parts.append("id.in.({})".format(",".join(pgrst_quote(x) for x in ref_ids)))
         if hw_keys:
-            parts.append("canonical_key.in.({})".format(",".join(hw_keys)))
+            parts.append("canonical_key.in.({})".format(",".join(pgrst_quote(x) for x in hw_keys)))
         if headwords_lower:
-            parts.append("headword.in.({})".format(",".join(headwords_lower)))
+            parts.append("headword.in.({})".format(",".join(pgrst_quote(x) for x in headwords_lower)))
 
         or_str = ",".join(parts)
         r = await sb.table("words").select(
@@ -1136,16 +1158,34 @@ class SupabaseRepository(DatabaseRepository):
     ) -> List[Dict[str, Any]]:
         return await self.get_events_since(user_id, "answer_submitted", since)
 
+    # PostgREST returns at most `max-rows` per request (1000 on Supabase by default), whatever
+    # .limit() asks for, and without ORDER BY the rows it keeps are arbitrary. Events are read
+    # in id order (BIGSERIAL), one keyset page at a time, so callers (learning day, new-word
+    # allowance, duplicate-attempt checks, progress charts) see every event in the window.
+    EVENTS_PAGE = 1000
+    EVENTS_MAX_ROWS = 50_000
+
     async def get_events_since(
         self, user_id: str, event: str, since: datetime
     ) -> List[Dict[str, Any]]:
         sb = await self._client()
-        r = await sb.table("analytics_events").select("id,props,created_at").eq(
-            "user_id", user_id
-        ).eq("event", event).gte(
-            "created_at", since.isoformat()
-        ).limit(5000).execute()
-        return _normalize_docs(r.data or [])
+        out: List[Dict[str, Any]] = []
+        last_id = None
+        while len(out) < self.EVENTS_MAX_ROWS:
+            q = sb.table("analytics_events").select("id,props,created_at").eq(
+                "user_id", user_id
+            ).eq("event", event).gte("created_at", since.isoformat())
+            if last_id is not None:
+                q = q.gt("id", last_id)
+            r = await q.order("id").limit(self.EVENTS_PAGE).execute()
+            rows = r.data or []
+            out.extend(rows)
+            if len(rows) < self.EVENTS_PAGE:
+                break
+            last_id = rows[-1]["id"]
+        else:
+            logging.getLogger("vocabist").warning("get_events_since: %s capped at %d rows", event, self.EVENTS_MAX_ROWS)
+        return _normalize_docs(out)
 
     async def delete_user_account(self, user_id: str) -> Dict[str, int]:
         if not user_id or not isinstance(user_id, str):

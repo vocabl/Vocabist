@@ -43,7 +43,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from email_delivery import EmailMessage, EmailNotConfigured, get_email_sender
-from passwords import check_password_length, hash_password
+from passwords import check_password_length, hash_password_async
 
 log = logging.getLogger("vocabist.password_reset")
 
@@ -310,7 +310,7 @@ async def complete_reset(repo: Any, token: str, new_password: str) -> str:
     user = await repo.get_user_by_id(user_id)
     if not user:
         raise HTTPException(status_code=400, detail=INVALID_TOKEN_MESSAGE)
-    await repo.update_user(user_id, {"password_hash": hash_password(new_password)})
+    await repo.update_user(user_id, {"password_hash": await hash_password_async(new_password)})
     # Whoever had the old password may hold a session: sign out everywhere.
     await repo.delete_user_sessions(user_id)
     await repo.invalidate_password_resets(user_id, now)

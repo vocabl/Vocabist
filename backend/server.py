@@ -25,7 +25,7 @@ from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Query, 
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field, PrivateAttr
 from pydantic import field_validator
-from passwords import hash_password, verify_password, check_password_length
+from passwords import hash_password, verify_password, check_password_length, hash_password_async, verify_password_async  # noqa: F401  (sync names: used by tests and tools)
 from dotenv import load_dotenv
 
 from seed_data import WORDS, TOPICS, EXAMS, ARTICLES
@@ -262,6 +262,7 @@ import smart_review  # noqa: E402
 # ---------------------------------------------------------------------------
 
 from practice_engine import generate_question
+from process_state import bounded_put, prune_unlocked, record_hits  # noqa: E402
 from practice_recommendations import question_why  # noqa: E402
 
 
@@ -283,7 +284,7 @@ async def register(body: RegisterBody):
         "user_id": user_id,
         "email": body.email.lower(),
         "name": body.name,
-        "password_hash": hash_password(body.password),
+        "password_hash": await hash_password_async(body.password),
         "picture": None,
         "onboarded": False,
         "tier": "free",
@@ -310,7 +311,7 @@ async def login(body: LoginBody, request: Request):
             raise HTTPException(status_code=429, headers={"Retry-After": str(retry)},
                                 detail=f"Too many sign-in attempts. Try again in {minutes} minute{'s' if minutes != 1 else ''}.")
     user = await repo.get_user_by_email(email)
-    if not user or not user.get("password_hash") or not verify_password(body.password, user["password_hash"]):
+    if not user or not user.get("password_hash") or not await verify_password_async(body.password, user["password_hash"]):
         for name, key in keys:
             pr.LIMITS[name].hit(key)
         raise HTTPException(status_code=401, detail="Invalid email or password")
@@ -501,8 +502,10 @@ async def list_words(
     total, words = await repo.list_words(search, topic, cefr, exam, offset, limit)
     # attach saved + progress status
     saved = await repo.get_saved_word_ids(user["user_id"])
+    # status for this page only (at most `limit` rows), not a scan of all the learner's progress
+    ids = [w["id"] for w in words if w.get("id")]
     prog = {p["word_id"]: p.get("status", "NEW")
-            for p in await repo.get_all_progress(user["user_id"])}
+            for p in (await repo.find_progress_by_words(user["user_id"], ids) if ids else [])}
     for w in words:
         w["saved"] = w["id"] in saved
         w["status"] = prog.get(w["id"], "NEW")
@@ -1400,6 +1403,11 @@ async def practice_start(
 
 _RECENT_ATTEMPTS: dict = {}     # (user_id, attempt_id) -> response; first line of duplicate defence
 _RECENT_ATTEMPTS_MAX = 5000
+# Ceilings for the other in-process dicts (process_state.py). One worker per instance today.
+_COMPLETED_SESSIONS_MAX = 5000
+_AUDIO_URL_CHECKS_MAX = 5000
+_HITS_MAX_USERS = 10000          # hourly-limit dicts: users with a hit in the last hour
+_SPEAK_RESULTS_MAX = 2000
 
 
 @api.get("/home/next")
@@ -1652,10 +1660,11 @@ def _answer_result(correct, correct_answer, updated, xp_gain, just_mastered) -> 
 
 def _remember_attempt(uid, aid, result) -> None:
     if aid:
-        if len(_RECENT_ATTEMPTS) >= _RECENT_ATTEMPTS_MAX:
-            _RECENT_ATTEMPTS.clear()
-            _ATTEMPT_LOCKS.clear()
-        _RECENT_ATTEMPTS[(uid, aid)] = {**result, "xp_gain": 0, "just_mastered": False}
+        # oldest entries go first; the rest keep protecting retries (the database unique index
+        # on the attempt id stays the authority)
+        bounded_put(_RECENT_ATTEMPTS, (uid, aid), {**result, "xp_gain": 0, "just_mastered": False},
+                    _RECENT_ATTEMPTS_MAX)
+        prune_unlocked(_ATTEMPT_LOCKS, _RECENT_ATTEMPTS_MAX)
 
 
 async def _record_answer(uid, body, word_meta, correct, correct_answer, sid, aid, now,
@@ -1848,6 +1857,7 @@ async def practice_complete(body: SessionCompleteBody, user: dict = Depends(get_
                 "summary": None, "recorded": False}
     if getattr(repo, "ATOMIC_COMPLETION", False):
         return await _complete_session_atomic(body, user, uid, sid)
+    prune_unlocked(_COMPLETE_LOCKS, _COMPLETED_SESSIONS_MAX)
     lock = _COMPLETE_LOCKS.setdefault((uid, sid), _asyncio.Lock())
     async with lock:
         return await _complete_session(body, user, uid, sid)
@@ -2080,7 +2090,7 @@ async def _complete_session(body: SessionCompleteBody, user: dict, uid: str, sid
             prof = await get_or_create_profile(uid)
             res = {"streak": prof.get("streak", 0), "longest_streak": prof.get("longest_streak", 0),
                    "summary": summary, "already_completed": True}
-            _COMPLETED_SESSIONS[(uid, sid)] = res
+            bounded_put(_COMPLETED_SESSIONS, (uid, sid), res, _COMPLETED_SESSIONS_MAX)
             return res
         if summary is None:
             # recorded answers could not be read: never fall back to client counts
@@ -2096,7 +2106,7 @@ async def _complete_session(body: SessionCompleteBody, user: dict, uid: str, sid
     result["recorded"] = True
     if sid:
         result["summary"] = summary
-        _COMPLETED_SESSIONS[(uid, sid)] = {**result}
+        bounded_put(_COMPLETED_SESSIONS, (uid, sid), {**result}, _COMPLETED_SESSIONS_MAX)
     return result
 
 
@@ -2266,7 +2276,7 @@ async def home_summary(
     try:
         day, events, _ = await learning_day(user["user_id"], clock, now)
     except Exception as e:  # activity log unavailable: say so instead of reporting zeros
-        logging.getLogger("vocabist").warning("home summary: answer events unavailable: %s", e)
+        logging.getLogger("vocabist").warning("home summary: answer events unavailable: %s", type(e).__name__)   # the message can echo query values
         events, day = None, None
     out = build_home_summary(prof, progresses, events, now, clock, today=day)
     if day is not None:
@@ -2298,7 +2308,7 @@ async def progress_overview(
     try:
         day, recent_answers, _ = await learning_day(uid, clock, now)
     except Exception as e:
-        logging.getLogger("vocabist").warning("progress overview: learning day unavailable: %s", e)
+        logging.getLogger("vocabist").warning("progress overview: learning day unavailable: %s", type(e).__name__)
         day, recent_answers = None, None
     since = pi.window_start(now, clock, today=day)
 
@@ -2308,7 +2318,7 @@ async def progress_overview(
         events = pi.dedupe_answers(await repo.get_answer_events_since(uid, since - timedelta(days=2)))
         completed = await repo.get_events_since(uid, "learning_session_completed", since)
     except Exception as e:
-        logging.getLogger("vocabist").warning("progress overview: events unavailable: %s", e)
+        logging.getLogger("vocabist").warning("progress overview: events unavailable: %s", type(e).__name__)
         events, completed = None, []
     window_events = [e for e in events or [] if (ensure_aware(e.get("created_at")) or now) >= since]
     try:
@@ -2323,7 +2333,7 @@ async def progress_overview(
     try:
         reading = pi.reading_activity(await repo.get_events_since(uid, "article_completed", since))
     except Exception as e:
-        logging.getLogger("vocabist").warning("progress overview: reading events unavailable: %s", e)
+        logging.getLogger("vocabist").warning("progress overview: reading events unavailable: %s", type(e).__name__)
         reading = None
 
     counts = pi.vocabulary_counts(progresses, now)
@@ -2342,7 +2352,7 @@ async def progress_overview(
         left, left_known = await new_words_left(user, progresses, clock, now, day, recent_answers), True
         new_available = (await select_mission_words(user, clock))["new_count"]
     except Exception as e:
-        logging.getLogger("vocabist").warning("progress overview: new-word allowance unavailable: %s", e)
+        logging.getLogger("vocabist").warning("progress overview: new-word allowance unavailable: %s", type(e).__name__)
         new_available = 0
 
     out = {
@@ -2429,7 +2439,7 @@ async def delete_account(body: AccountDeleteBody, user: dict = Depends(get_curre
     import hashlib
     uid = user["user_id"]
     if user.get("password_hash"):
-        if not body.password or not verify_password(body.password, user["password_hash"]):
+        if not body.password or not await verify_password_async(body.password, user["password_hash"]):
             raise HTTPException(status_code=403, detail="Your password is not correct.")
     else:
         if (body.confirm_email or "").strip().lower() != (user.get("email") or "").lower():
@@ -2474,11 +2484,11 @@ async def change_password(body: PasswordChangeBody, request: Request, user: dict
     other session of the account is ended; this device stays signed in."""
     if not user.get("password_hash"):
         raise HTTPException(status_code=400, detail="This account signs in with Google, so it has no password to change.")
-    if not verify_password(body.current_password, user["password_hash"]):
+    if not await verify_password_async(body.current_password, user["password_hash"]):
         raise HTTPException(status_code=400, detail="Your current password is not correct.")
     if body.new_password == body.current_password:
         raise HTTPException(status_code=400, detail="Choose a password you haven't used here.")
-    await repo.update_user(user["user_id"], {"password_hash": hash_password(body.new_password)})
+    await repo.update_user(user["user_id"], {"password_hash": await hash_password_async(body.new_password)})
     import session_tokens
     keep = session_tokens.hash_token(request.headers.get("Authorization", "")[7:].strip())
     try:
@@ -2814,7 +2824,7 @@ async def audio_url_ok(url: Optional[str]) -> bool:
         ok = r.status_code in (200, 206) and (ctype.startswith("audio/") or audio_media_type(r.content) is not None)
     except Exception:
         ok = False
-    _AUDIO_URL_CHECKS[url] = (ok, _t.monotonic())
+    bounded_put(_AUDIO_URL_CHECKS, url, (ok, _t.monotonic()), _AUDIO_URL_CHECKS_MAX)
     return ok
 
 
@@ -3475,7 +3485,7 @@ async def scenario_reply(scenario_id: str, body: ScenarioReplyBody, user: dict =
         if len(hits) >= SCENARIO_REPLY_LIMIT.get(user.get("tier", "free"), SCENARIO_REPLY_LIMIT["free"]):
             out["ai_unavailable_reason"] = "Hourly feedback limit reached"
         else:
-            _reply_hits[uid] = hits + [now]
+            record_hits(_reply_hits, uid, hits + [now], _HITS_MAX_USERS, now)
             try:
                 from ai.gateway import gateway as ai_gateway
                 from ai.schemas import Task as AITask
@@ -3692,7 +3702,7 @@ async def speaking_assess(body: SpeakingBody, user: dict = Depends(get_current_u
         audio = await asyncio.to_thread(spa.prepare_audio, raw["bytes"], raw["mime"])
     except spa.SpeechError as e:
         raise HTTPException(status_code=413 if e.code == "too_long" else 415, detail=str(e))
-    _speak_hits[uid] = hits + [now]
+    record_hits(_speak_hits, uid, hits + [now], _HITS_MAX_USERS, now)
     try:
         result = await spa.assess(audio, ref["text"], lang["language"], user_id=uid)
     except spa.SpeechError as e:
@@ -3707,7 +3717,7 @@ async def speaking_assess(body: SpeakingBody, user: dict = Depends(get_current_u
     out = {"reference_text": ref["text"], **lang, **result, "duplicate": False,
            "note": "Scores come from the speech service and describe pronunciation against this text, "
                    "not how native you sound."}
-    _speak_results[key] = (now, out)
+    bounded_put(_speak_results, key, (now, out), _SPEAK_RESULTS_MAX)
     await repo.log_event(uid, "speaking_attempt", {"kind": body.kind, "word_id": ref["word_id"],
                                                    "scenario_id": body.scenario_id, "language": lang["language"],
                                                    "scores": result["scores"]})
@@ -3983,6 +3993,9 @@ async def _extract_response(user_id: str, text: str) -> dict:
     return out
 
 
+PDF_PARSE_TIMEOUT_S = 25.0
+
+
 @api.post("/extract-pdf", max_body_size=9 * 1024 * 1024)
 async def extract_pdf(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
     from pypdf import PdfReader
@@ -3990,9 +4003,14 @@ async def extract_pdf(file: UploadFile = File(...), user: dict = Depends(get_cur
     data = await file.read()
     if len(data) > 8 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="PDF too large (max 8MB)")
-    try:
+    def _pdf_text() -> str:
         reader = PdfReader(io.BytesIO(data))
-        text = " ".join((page.extract_text() or "") for page in reader.pages[:20])
+        return " ".join((page.extract_text() or "") for page in reader.pages[:20])
+    try:
+        # parsing up to 20 pages of an 8 MB PDF is CPU work: keep it off the event loop
+        text = await asyncio.wait_for(asyncio.to_thread(_pdf_text), timeout=PDF_PARSE_TIMEOUT_S)
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=422, detail="That PDF took too long to read. Try a shorter file or paste the text.")
     except Exception:
         raise HTTPException(status_code=400, detail="Could not read that PDF")
     if not text.strip():
@@ -4360,10 +4378,10 @@ async def sentence_feedback(word_id: str, body: SentenceBody, user: dict = Depen
     now = _t.monotonic()
     hits = [t for t in _sentence_hits.get(user["user_id"], []) if now - t < 3600]
     if len(hits) >= SENTENCE_LIMIT.get(user.get("tier", "free"), SENTENCE_LIMIT["free"]):
-        _sentence_hits[user["user_id"]] = hits
+        record_hits(_sentence_hits, user["user_id"], hits, _HITS_MAX_USERS, now)
         result["ai_unavailable_reason"] = "Hourly feedback limit reached"
         return result
-    _sentence_hits[user["user_id"]] = hits + [now]
+    record_hits(_sentence_hits, user["user_id"], hits + [now], _HITS_MAX_USERS, now)
     messages = [
         {"role": "system", "content": "You are a careful, encouraging English teacher. Return ONLY JSON."},
         {"role": "user", "content": (
@@ -4413,10 +4431,10 @@ def _translate_allowed(user_id: str, tier: str) -> bool:
     now = _t.monotonic()
     window = [t for t in _translate_hits.get(user_id, []) if now - t < 3600]
     if len(window) >= TRANSLATE_LIMIT.get(tier or "free", TRANSLATE_LIMIT["free"]):
-        _translate_hits[user_id] = window
+        record_hits(_translate_hits, user_id, window, _HITS_MAX_USERS, now)
         return False
     window.append(now)
-    _translate_hits[user_id] = window
+    record_hits(_translate_hits, user_id, window, _HITS_MAX_USERS, now)
     return True
 
 

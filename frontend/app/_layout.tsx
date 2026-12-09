@@ -16,6 +16,7 @@ import { colors, FONT_FILES } from '@/src/theme';
 import { createSplashGuard, isLanded, isStalled, navTarget, routeFor } from '@/src/startup/startup';
 import { BUILD_ID, DIAGNOSTIC_BANNER, diag, trace } from '@/src/startup/trace';
 import { DiagnosticBanner, StallPanel } from '@/src/startup/StartupDiagnostics';
+import { shouldRetryQuery } from '@/src/utils/requestPolicy';
 
 trace.mark('app.init', { build: BUILD_ID });
 
@@ -41,7 +42,8 @@ const splash = createSplashGuard(
 );
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, staleTime: 30_000, refetchOnWindowFocus: false } },
+  // One more try only for offline, timeout and server errors; a 4xx answer is shown at once.
+  defaultOptions: { queries: { retry: (n, e) => shouldRetryQuery(n, e), staleTime: 30_000, refetchOnWindowFocus: false } },
 });
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
