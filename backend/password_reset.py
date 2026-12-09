@@ -245,6 +245,25 @@ def google_account_email(to: str) -> EmailMessage:
 # ---------------------------------------------------------------------------
 
 
+async def create_reset_link(repo: Any, user_id: str, base_url: str) -> tuple:
+    """A new single-use reset link for one account (only its hash is stored), and its lifetime
+    in minutes. Earlier unused links of the account stop working. Used by the email flow and by
+    the operator tool (tools/admin_account.py), which shows the link once to the operator."""
+    now = now_utc()
+    token = new_token()
+    minutes = ttl_minutes()
+    # Only the newest link works: cancel earlier unused ones first.
+    await repo.invalidate_password_resets(user_id, now)
+    await repo.create_password_reset({
+        "token_hash": token_hash(token),
+        "user_id": user_id,
+        "created_at": now,
+        "expires_at": now + timedelta(minutes=minutes),
+        "used_at": None,
+    })
+    return f"{base_url}/reset-password#token={token}", minutes
+
+
 async def issue_reset(repo: Any, email: str, base_url: str) -> str:
     """Create a token and send the email if the account is eligible.
 
@@ -263,19 +282,7 @@ async def issue_reset(repo: Any, email: str, base_url: str) -> str:
             return "not_configured"
         except Exception:
             return "send_failed"
-    now = now_utc()
-    token = new_token()
-    minutes = ttl_minutes()
-    # Only the newest link works: cancel earlier unused ones first.
-    await repo.invalidate_password_resets(user["user_id"], now)
-    await repo.create_password_reset({
-        "token_hash": token_hash(token),
-        "user_id": user["user_id"],
-        "created_at": now,
-        "expires_at": now + timedelta(minutes=minutes),
-        "used_at": None,
-    })
-    link = f"{base_url}/reset-password#token={token}"
+    link, minutes = await create_reset_link(repo, user["user_id"], base_url)
     try:
         await sender.send(reset_email(user["email"], link, minutes))
     except EmailNotConfigured:

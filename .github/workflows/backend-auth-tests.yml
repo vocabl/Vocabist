@@ -97,6 +97,7 @@ jobs:
           tests/test_listening_sentence.py
           tests/test_speaking_api.py
           tests/test_phase9_reliability.py
+          tests/test_admin_recovery.py
           tests/test_phase7_api.py
           tests/test_content_review.py
           tests/test_prereview_api.py

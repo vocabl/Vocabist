@@ -95,6 +95,11 @@ def postgrest_search_term(search: Optional[str], max_len: int = 80) -> str:
     return " ".join(t.split())[:max_len]
 
 
+def escape_like(value: str) -> str:
+    """A value matched literally by LIKE / ILIKE (backslash, % and _ escaped)."""
+    return str(value).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def pgrst_quote(value: Any) -> str:
     """A value quoted for a PostgREST logic-tree filter (`or=(...)`, `in.(...)`), so a comma,
     bracket or dot inside a headword stays part of the value."""
@@ -310,7 +315,26 @@ class SupabaseRepository(DatabaseRepository):
         r = await sb.table("users").select("*").eq(
             "email", email
         ).maybe_single().execute()
-        return _normalize_doc(r.data if r is not None else None)
+        doc = _normalize_doc(r.data if r is not None else None)
+        if doc is not None:
+            return doc
+        # The app stores emails in lower case, but rows migrated from MongoDB or edited by hand
+        # may differ in case. Fall back to a case-insensitive match (wildcards escaped), and use
+        # it only when exactly one account matches.
+        rows = (await sb.table("users").select("*").ilike("email", escape_like(email)).limit(2).execute()).data or []
+        if len(rows) == 1:
+            return _normalize_doc(rows[0])
+        if len(rows) > 1:
+            logging.getLogger("vocabist").warning("get_user_by_email: %d accounts differ only in case", len(rows))
+        return None
+
+    async def find_users_by_email_ci(self, email: str) -> List[Dict[str, Any]]:
+        """Operator diagnostics (tools/admin_account.py): every account whose email equals this
+        one ignoring case and surrounding spaces."""
+        sb = await self._client()
+        rows = (await sb.table("users").select("*").ilike("email", f"%{escape_like(email.strip())}%").limit(20).execute()).data or []
+        want = email.strip().lower()
+        return [_normalize_doc(d) for d in rows if (d.get("email") or "").strip().lower() == want]
 
     async def get_user_by_id(self, user_id: str) -> Optional[Dict[str, Any]]:
         sb = await self._client()
