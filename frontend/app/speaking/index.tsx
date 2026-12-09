@@ -182,7 +182,7 @@ export default function SpeakingScreen() {
   return (
     <Screen testID="speaking-screen">
       {back}
-      <ScreenHeader title="Speaking practice" subtitle={status?.available ? languageLabel(status) : 'Listen, then say it aloud.'} />
+      <ScreenHeader title={status?.available ? 'Speaking practice' : 'Listen & Repeat'} subtitle={status?.available ? languageLabel(status) : 'Listen, then say it aloud.'} />
 
       {kind !== 'reply' && w ? (
         <View style={styles.chips}>

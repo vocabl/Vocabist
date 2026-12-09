@@ -23,11 +23,15 @@ import { useToast } from '@/src/components/Toast';
 import { api, ApiError } from '@/src/api/client';
 import { addRecentSearch, clearRecentSearches, loadRecentSearches } from '@/src/utils/recentSearches';
 import { ScrollView, FlatList } from '@/src/components/Scrollable';
+import { useEntitlement } from '@/src/hooks/useEntitlement';
+import { CEFR_LEVELS, isCefrLevel, LEVEL_NAMES as CEFR_NAMES } from '@/src/utils/cefr';
+import { examAvailability, openableExams, type ExamSummary } from '@/src/utils/exams';
 
-const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-const LEVEL_NAMES: Record<string, string> = {
-  A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Proficient',
-};
+/** The app's one CEFR list (src/utils/cefr.ts). */
+const CEFR: readonly string[] = CEFR_LEVELS;
+const levelName = (c: string) => (isCefrLevel(c) ? CEFR_NAMES[c] : c);
+/** Other exams shown on Discover besides the learner's own; the rest are under "All exams". */
+const DISCOVER_EXAMS = 3;
 const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 350;
 /** From this length the server also matches by meaning (published words only). */
@@ -110,6 +114,8 @@ export default function Discover() {
   // ---- data ---------------------------------------------------------------
   const overviewQ = useQuery({ queryKey: ['discover-overview'], queryFn: () => api<Overview>('/discover/overview'), staleTime: 5 * 60_000 });
   const topicsQ = useQuery({ queryKey: ['topics'], queryFn: () => api<{ topics: Collection[] }>('/topics'), staleTime: 10 * 60_000 });
+  const examsQ = useQuery({ queryKey: ['exams'], queryFn: () => api<{ exams: ExamSummary[] }>('/exams'), staleTime: 10 * 60_000 });
+  const lockedExams = useEntitlement().limits?.locked_exams;
 
   const meaningQ = useQuery({
     queryKey: ['hybrid-search', term, cefr],
@@ -190,7 +196,7 @@ export default function Discover() {
   const ov = overviewQ.data;
   const picked = pickedForYou(ov?.suggestions);
   const recommended = withoutIds(ov?.recommended.words ?? [], picked);
-  const levels: LevelInfo[] = ov?.levels ?? CEFR.map((c) => ({ cefr: c, name: LEVEL_NAMES[c], word_count: null }));
+  const levels: LevelInfo[] = ov?.levels ?? CEFR.map((c) => ({ cefr: c, name: levelName(c), word_count: null }));
   const topics = useMemo(
     () => (topicsQ.data?.topics ?? []).filter((t) => t.word_count > 0).sort((a, b) => b.word_count - a.word_count),
     [topicsQ.data],
@@ -200,7 +206,7 @@ export default function Discover() {
   const resultsTitle = (() => {
     if (term && cefr) return `"${term}" in ${cefr}`;
     if (term) return `Results for "${term}"`;
-    return `${cefr} · ${LEVEL_NAMES[cefr!]}`;
+    return `${cefr} · ${levelName(cefr!)}`;
   })();
   const resultsSub = resultsLoading
     ? 'Searching…'
@@ -244,7 +250,7 @@ export default function Discover() {
                 label={c}
                 selected={cefr === c}
                 onPress={() => setCefr(cefr === c ? null : c)}
-                accessibilityLabel={`Level ${c}, ${LEVEL_NAMES[c]}`}
+                accessibilityLabel={`Level ${c}, ${levelName(c)}`}
                 testID={`cefr-chip-${c}`}
               />
             ))}
@@ -344,6 +350,7 @@ export default function Discover() {
 
   // ---- browse mode --------------------------------------------------------
   const ovFailed = overviewQ.isError && !ov;
+  const otherExams = openableExams(examsQ.data?.exams).filter((e) => e.slug !== ov?.active_exam?.slug).slice(0, DISCOVER_EXAMS);
   const allFailed = ovFailed && topicsQ.isError;
   const offlineAll = allFailed && overviewQ.error instanceof ApiError && overviewQ.error.network;
 
@@ -456,7 +463,8 @@ export default function Discover() {
               <View style={styles.section}>
                 <SectionHeader
                   title="Exam vocabulary"
-                  action={ov.active_exam ? { label: 'All exams', onPress: () => go('/exams'), testID: 'discover-all-exams' } : undefined}
+                  subtitle="Word lists for English tests"
+                  action={{ label: 'All exams', onPress: () => go('/exams'), testID: 'discover-all-exams' }}
                 />
                 {ov.active_exam ? (
                   <Pressable
@@ -485,7 +493,18 @@ export default function Discover() {
                       {ov.active_exam.practised} of {ov.active_exam.word_count} words practised
                     </AppText>
                   </Pressable>
-                ) : (
+                ) : null}
+                {/* Only exams with published words; each says if it is part of Pro. */}
+                {examsQ.data && otherExams.length ? (
+                  <View style={{ gap: 10, marginTop: ov.active_exam ? 12 : 0 }} testID="discover-exams">
+                    {otherExams.map((e) => (
+                      <ListRow key={e.slug} testID={`discover-exam-row-${e.slug}`} icon="school-outline" tone="neutral"
+                        title={e.name} subtitle={examAvailability(e, lockedExams).label} onPress={() => go(`/exam/${e.slug}`)} />
+                    ))}
+                  </View>
+                ) : examsQ.data && !ov.active_exam ? (
+                  <AppText variant="caption" color={colors.muted} testID="discover-exams-empty">Exam word lists are on the way.</AppText>
+                ) : examsQ.isError && !ov.active_exam ? (
                   <ListRow
                     testID="discover-exams-entry"
                     icon="school-outline"
@@ -494,7 +513,7 @@ export default function Discover() {
                     subtitle="Choose your exam to see its word list"
                     onPress={() => go('/exams')}
                   />
-                )}
+                ) : null}
               </View>
             ) : null}
 

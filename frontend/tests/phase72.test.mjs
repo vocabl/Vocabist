@@ -80,8 +80,10 @@ test('one explanation-language setting (the old device-only one is a read-only f
   assert.equal(panelLanguage('en', 'hi', ['hi', 'fr']), 'hi');
   assert.equal(panelLanguage('nl', null, ['hi', 'fr']), null);
   assert.equal(panelLanguage('en', 'en', ['hi']), null);
-  const prof = src('app/(tabs)/profile.tsx');
-  assert.doesNotMatch(prof, /vocabist\.translationLanguage|Translation language/);
+  const prof = src('app/settings/learning.tsx');                      // moved from Profile (WP4)
+  for (const f of ['app/(tabs)/profile.tsx', 'app/settings/learning.tsx']) {
+    assert.doesNotMatch(src(f), /vocabist\.translationLanguage|Translation language/, f);
+  }
   assert.match(prof, /title="Explain meanings in"/);
   const panel = src('src/components/TranslatePanel.tsx');
   assert.match(panel, /update\(\{ explanation_language: code \}\)/);

@@ -1,318 +1,148 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { clientClock, clockQuery } from '@/src/utils/dailyPlan';
-import { dailyTarget, goalA11yLabel, goalLabel, goalProgress, homeSummaryKey, type GoalSummary } from '@/src/utils/dailyGoal';
+import { goalA11yLabel, goalLabel, goalProgress, homeSummaryKey, type GoalSummary } from '@/src/utils/dailyGoal';
 import { useLocalDay } from '@/src/hooks/useLocalDay';
 import { usePreferences } from '@/src/i18n/PreferencesProvider';
-import { View, Pressable, TextInput, Linking, Platform } from 'react-native';
+import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Avatar } from '@/src/components/Avatar';
-import { Button } from '@/src/components/Button';
-import { Chip } from '@/src/components/Chip';
-import { Icon } from '@/src/components/Icon';
 import { InlineNotice } from '@/src/components/InlineNotice';
 import { ListRow } from '@/src/components/ListRow';
 import { ProgressBar } from '@/src/components/ProgressBar';
 import { Screen, ScreenHeader } from '@/src/components/Screen';
 import { SectionHeader } from '@/src/components/SectionHeader';
 import { Skeleton } from '@/src/components/Skeleton';
-import { useToast } from '@/src/components/Toast';
-import { EXPLANATION_LANGUAGES } from '@/src/i18n/core';
 import { useAuth } from '@/src/auth/AuthContext';
 import { useEntitlement } from '@/src/hooks/useEntitlement';
 import { useIsAdmin } from '@/src/api/admin';
-import { api, ApiError } from '@/src/api/client';
+import { api } from '@/src/api/client';
 import { legal } from '@/src/legal';
-import { freePlanLine, purchaseOffer } from '@/src/utils/plans';
-import { dailyMinuteOptions } from '@/src/i18n/preferences';
-import { getPreferredAccent, setPreferredAccent, type Accent } from '@/src/utils/audio';
+import { freePlanLine } from '@/src/utils/plans';
+import { isCefrLevel, LEVEL_NAMES } from '@/src/utils/cefr';
+import { settingsDestinations } from '@/src/utils/settings';
 
 type ProfileData = {
   user: { user_id: string; email?: string; name?: string; picture?: string | null; created_at?: string };
   profile: { daily_minutes?: number; level?: string | null; reason?: string | null; exam_slug?: string | null };
 };
-type Summary = GoalSummary;
+type Summary = GoalSummary & {
+  totals: { words_learned: number; words_mastered: number; streak: number; longest_streak: number };
+};
 
-const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-const REASONS = ['School', 'English test', 'IELTS', 'TOEFL', 'SAT', 'GRE', 'Study abroad', 'Career', 'Everyday English', 'Academic English'];
-
-/** Words per day for a time budget: the same rule the daily plan uses. */
-const wordsFor = dailyTarget;
-
-function errMsg(e: unknown) {
-  if (e instanceof ApiError) return e.network ? "You're offline. Try again when connected." : e.message;
-  return 'Something went wrong. Please try again.';
-}
-
+/**
+ * Profile: an overview (who you are, your level, streak, words learned, today's goal and plan)
+ * and the Settings destinations. Every setting lives in exactly one destination.
+ */
 export default function Profile() {
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
-  const qc = useQueryClient();
-  const toast = useToast();
-  const { user, signOut, refresh } = useAuth();
+  const { user } = useAuth();
   const ent = useEntitlement();
   const { isAdmin } = useIsAdmin();
-  const { fmt, prefs: userPrefs } = usePreferences();
+  const { fmt } = usePreferences();
+  const go = (href: string) => router.push(href as Href);
 
   const profQ = useQuery({ queryKey: ['profile'], queryFn: () => api<ProfileData>('/profile') });
   const day = useLocalDay();
   const sumQ = useQuery({ queryKey: homeSummaryKey(clientClock(), day), queryFn: () => api<Summary>(`/home/summary?${clockQuery()}`) });
+
   const prof = profQ.data?.profile;
-
-  // ---- device preferences ----
-  const [accent, setAccent] = useState<Accent>('us');
-  useEffect(() => {
-    getPreferredAccent().then(setAccent);
-  }, []);
-
-  // ---- account preferences (server) ----
-  const [saving, setSaving] = useState<string | null>(null);
-  const save = async (field: string, body: Record<string, unknown>, ok: string) => {
-    setSaving(field);
-    try {
-      await api('/profile', { method: 'PATCH', body });
-      await qc.invalidateQueries({ queryKey: ['profile'] });
-      for (const k of ['home-summary', 'mission', 'practice-overview', 'discover-overview', 'progress-overview']) qc.invalidateQueries({ queryKey: [k] });
-      toast.show(ok, 'success');
-    } catch (e) {
-      toast.show(errMsg(e), 'error');
-    } finally {
-      setSaving(null);
-    }
-  };
-
-  const [editingName, setEditingName] = useState(false);
-  const [nameDraft, setNameDraft] = useState('');
-  const saveName = async () => {
-    if (!nameDraft.trim()) return;
-    await save('name', { name: nameDraft.trim() }, 'Name updated');
-    await refresh();
-    setEditingName(false);
-  };
-
-  // ---- password ----
-  const [pwOpen, setPwOpen] = useState(false);
-  const [pwCur, setPwCur] = useState('');
-  const [pwNew, setPwNew] = useState('');
-  const [pwBusy, setPwBusy] = useState(false);
-  const [pwErr, setPwErr] = useState<string | null>(null);
-  const changePassword = async () => {
-    if (pwNew.length < 6) { setPwErr('Use at least 6 characters.'); return; }
-    setPwBusy(true);
-    setPwErr(null);
-    try {
-      await api('/auth/password', { method: 'POST', body: { current_password: pwCur, new_password: pwNew } });
-      toast.show('Password changed', 'success');
-      setPwOpen(false); setPwCur(''); setPwNew('');
-    } catch (e) {
-      setPwErr(errMsg(e));
-    } finally {
-      setPwBusy(false);
-    }
-  };
-
-  const minutes = prof?.daily_minutes ?? 10;
-  const goal = sumQ.data ? goalProgress(sumQ.data) : null;
-  const newCap = ent.limits?.daily_new_words;
+  const s = sumQ.data;
+  const goal = s ? goalProgress(s) : null;
   const name = profQ.data?.user.name || user?.name || '';
   const joined = profQ.data?.user.created_at ? new Date(profQ.data.user.created_at) : null;
+  const storedLevel = prof?.level;
+  const level = isCefrLevel(storedLevel) ? storedLevel : null;
+  const planName = ent.isPro ? 'Vocabist Pro' : 'Vocabist Free';
+  const destinations = settingsDestinations({ planLine: planName, supportEmail: legal.supportEmail });
 
   return (
-    <Screen testID="profile-screen" refreshing={profQ.isRefetching} onRefresh={() => { profQ.refetch(); sumQ.refetch(); ent.refresh(); }}>
+    <Screen testID="profile-screen" refreshing={profQ.isRefetching || sumQ.isRefetching}
+      onRefresh={() => { profQ.refetch(); sumQ.refetch(); ent.refresh(); }}>
       <ScreenHeader title="Profile" />
 
-      {/* A. Identity */}
+      {/* Identity */}
       <View style={styles.identity} testID="profile-identity">
         <Avatar name={name} picture={user?.picture} size={64} />
         <View style={{ flex: 1 }}>
-          {editingName ? (
-            <View style={{ gap: 8 }}>
-              <TextInput value={nameDraft} onChangeText={setNameDraft} autoFocus maxLength={60} style={styles.input}
-                accessibilityLabel="Your name" returnKeyType="done" onSubmitEditing={saveName} testID="name-input" />
-              <View style={styles.rowGap}>
-                <Button label="Save" size="md" onPress={saveName} loading={saving === 'name'} disabled={!nameDraft.trim()} testID="name-save" />
-                <Button label="Cancel" size="md" variant="ghost" onPress={() => setEditingName(false)} />
-              </View>
-            </View>
-          ) : (
-            <>
-              <AppText variant="heading" testID="profile-name">{name || 'Add your name'}</AppText>
-              {user?.email ? <AppText variant="caption" color={colors.muted}>{user.email}</AppText> : null}
-              {joined && !isNaN(joined.getTime()) ? (
-                <AppText variant="caption" color={colors.muted}>Learning since {fmt.longDate(joined, { month: 'long', year: 'numeric' })}</AppText>
-              ) : null}
-              <Pressable onPress={() => { setNameDraft(name); setEditingName(true); }} accessibilityRole="button" hitSlop={8} style={styles.textBtn} testID="name-edit">
-                <AppText variant="label" color={colors.brand}>Edit name</AppText>
-              </Pressable>
-            </>
-          )}
+          <AppText variant="heading" testID="profile-name">{name || 'Add your name'}</AppText>
+          {user?.email ? <AppText variant="caption" color={colors.muted}>{user.email}</AppText> : null}
+          {joined && !isNaN(joined.getTime()) ? (
+            <AppText variant="caption" color={colors.muted}>Learning since {fmt.longDate(joined, { month: 'long', year: 'numeric' })}</AppText>
+          ) : null}
         </View>
       </View>
 
-      {/* Progress entry */}
-      <ListRow testID="profile-preferences" icon="earth" title="Preferences"
-        subtitle="Country, language, English, time zone and reminders" onPress={() => router.push('/preferences' as Href)} style={{ marginTop: 14 }} />
-      <ListRow testID="profile-progress" icon="chart-line" title="Your progress"
-        subtitle="Words learned, recall, levels and topics" onPress={() => router.push('/progress' as Href)} style={{ marginTop: 20 }} />
-
-      {/* C. Daily goal */}
-      <View style={styles.section}>
-        <SectionHeader title="Daily goal" />
-        {profQ.isLoading ? <Skeleton height={120} rounded={16} /> : profQ.isError ? (
-          <InlineNotice message="Couldn't load your settings." action={{ label: 'Retry', onPress: () => profQ.refetch() }} />
+      {/* Learning overview: level, streak, words learned, today's goal, plan */}
+      <View style={styles.card} testID="profile-overview">
+        {profQ.isLoading || sumQ.isLoading ? (
+          <Skeleton height={150} rounded={12} />
         ) : (
-          <View testID="profile-goal">
-            {goal ? (
-              <>
-                <AppText variant="bodyStrong">{goalLabel(goal)}</AppText>
-                <ProgressBar value={goal.fraction} style={{ marginTop: 8 }} accessibilityLabel={goalA11yLabel(goal)} />
-              </>
-            ) : null}
-            <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>Time each day</AppText>
-            <View style={styles.wrap}>
-              {dailyMinuteOptions(minutes).map((m) => (
-                <Chip key={m} label={`${m} min`} selected={minutes === m} accessibilityLabel={`${m} minutes, about ${wordsFor(m)} words`}
-                  onPress={() => m !== minutes && save('minutes', { daily_minutes: m }, 'Daily goal updated')} testID={`goal-${m}`} />
-              ))}
+          <>
+            <View style={styles.stats}>
+              <Stat value={level ?? '–'} label={level ? LEVEL_NAMES[level] : 'Level not set'} testID="profile-level" />
+              <Stat value={s ? String(s.totals.streak) : '–'} label="day streak" testID="profile-streak" />
+              <Stat value={s ? String(s.totals.words_learned) : '–'} label="words learned" testID="profile-words-learned" />
             </View>
-            <AppText variant="caption" color={colors.muted} style={{ marginTop: 10 }}>
-              {minutes} minutes plans about {wordsFor(minutes)} words a day: reviews that are due come first, then new words.
-              {newCap && newCap < 1000 ? ` Your plan includes up to ${newCap} new words a day.` : ''}
-            </AppText>
-          </View>
+            {goal ? (
+              <View style={styles.divider} testID="profile-today">
+                <AppText variant="bodyStrong">{goal.complete ? "Today's goal is done" : goalLabel(goal)}</AppText>
+                <ProgressBar value={goal.fraction} style={{ marginTop: 8 }} accessibilityLabel={goalA11yLabel(goal)} />
+              </View>
+            ) : sumQ.isError ? (
+              <InlineNotice style={{ marginTop: 12 }} message="Progress is unavailable right now." action={{ label: 'Retry', onPress: () => sumQ.refetch() }} />
+            ) : null}
+            <View style={styles.divider} testID="profile-plan">
+              <AppText variant="bodyStrong">{planName}</AppText>
+              {ent.limits ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>{freePlanLine(ent.limits)}</AppText> : null}
+              {ent.isPro && ent.data?.source === 'mock' ? <AppText variant="caption" color={colors.muted}>Preview subscription (no payment taken).</AppText> : null}
+            </View>
+          </>
         )}
       </View>
+      <ListRow testID="profile-progress" icon="chart-line" title="Your progress"
+        subtitle="Words learned, recall, levels and topics" onPress={() => go('/progress')} style={{ marginTop: 14 }} />
 
-      {/* B. Learning preferences */}
-      <View style={styles.section}>
-        <SectionHeader title="Learning preferences" />
-        <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub0}>Your level</AppText>
-        <View style={styles.wrap} testID="pref-level">
-          {LEVELS.map((l) => (
-            <Chip key={l} label={l} selected={prof?.level === l} onPress={() => l !== prof?.level && save('level', { level: l }, 'Level updated')} testID={`level-${l}`} />
+      {/* Settings: one destination per kind of setting */}
+      <View style={styles.section} testID="profile-settings">
+        <SectionHeader title="Settings" />
+        <View style={{ gap: 10 }}>
+          {destinations.map((d) => (
+            <ListRow key={d.id} testID={d.testID} icon={d.icon as React.ComponentProps<typeof ListRow>['icon']} tone="neutral"
+              title={d.title} subtitle={d.subtitle} onPress={() => go(d.href)} />
           ))}
         </View>
-        <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }}>Used to choose new words for you.</AppText>
-
-        <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>Why you're learning</AppText>
-        <View style={styles.wrap} testID="pref-reason">
-          {REASONS.map((r) => (
-            <Chip key={r} label={r} selected={prof?.reason === r} onPress={() => r !== prof?.reason && save('reason', { reason: r }, 'Saved')} testID={`reason-${r}`} />
-          ))}
-        </View>
-        <ListRow icon="school-outline" tone="neutral" title="Exam goal" subtitle={prof?.exam_slug ? prof.exam_slug.toUpperCase() : 'Not set'}
-          onPress={() => router.push('/exams' as Href)} style={{ marginTop: 14 }} testID="pref-exam" />
-
-        {/* One setting, saved on the server: the same "Explain meanings in" as in Preferences
-            (it replaces a separate device-only language list; Phase 7.2). */}
-        <ListRow icon="translate" tone="neutral" title="Explain meanings in"
-          subtitle={EXPLANATION_LANGUAGES.find((l) => l.code === userPrefs.explanation_language)?.englishName ?? 'English'}
-          onPress={() => router.push('/preferences' as Href)} style={{ marginTop: 14 }} testID="pref-language" />
-        <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>Pronunciation</AppText>
-        <View style={styles.wrap} testID="pref-accent">
-          <Chip label="American (US)" selected={accent === 'us'} onPress={() => { setAccent('us'); setPreferredAccent('us'); }} testID="accent-us" />
-          <Chip label="British (UK)" selected={accent === 'uk'} onPress={() => { setAccent('uk'); setPreferredAccent('uk'); }} testID="accent-uk" />
-        </View>
-        <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }}>
-          Pronunciation audio is saved on this device. Recordings use this accent when one exists for the word.
-        </AppText>
-      </View>
-
-      {/* F. Plan */}
-      <View style={styles.section}>
-        <SectionHeader title="Plan" />
-        <View style={styles.plain} testID="profile-plan">
-          <AppText variant="bodyStrong">{ent.isPro ? 'Vocabist Pro' : 'Vocabist Free'}</AppText>
-          {ent.limits ? (
-            <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>
-              {freePlanLine(ent.limits)}
-            </AppText>
-          ) : null}
-          {ent.isPro && ent.data?.source === 'mock' ? <AppText variant="caption" color={colors.muted}>Preview subscription (no payment taken).</AppText> : null}
-          <Pressable onPress={() => router.push('/paywall')} accessibilityRole="button" style={styles.textBtn} testID="plan-open">
-            <AppText variant="label" color={colors.brand}>
-              {ent.isPro ? 'Manage plan' : purchaseOffer(ent.data).available ? 'Compare plans' : 'See what Pro includes'}
-            </AppText>
-          </Pressable>
-        </View>
-      </View>
-
-      {/* E. Account & security */}
-      <View style={styles.section}>
-        <SectionHeader title="Account" />
-        <View style={styles.list}>
-          <Pressable onPress={() => setPwOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: pwOpen }} style={styles.row} testID="password-toggle">
-            <Icon name="lock-outline" size={20} color={colors.onSurfaceTertiary} />
-            <AppText variant="body" style={{ flex: 1 }}>Change password</AppText>
-            <Icon name={pwOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.muted} />
-          </Pressable>
-          {pwOpen ? (
-            <View style={styles.pwForm}>
-              <TextInput value={pwCur} onChangeText={setPwCur} secureTextEntry placeholder="Current password" placeholderTextColor={colors.muted}
-                style={styles.input} autoCapitalize="none" accessibilityLabel="Current password" testID="pw-current" />
-              <TextInput value={pwNew} onChangeText={setPwNew} secureTextEntry placeholder="New password (6+ characters)" placeholderTextColor={colors.muted}
-                style={styles.input} autoCapitalize="none" accessibilityLabel="New password" testID="pw-new" />
-              {pwErr ? <AppText variant="caption" color={colors.onErrorSoft} accessibilityLiveRegion="polite">{pwErr}</AppText> : null}
-              <Button label="Change password" size="md" onPress={changePassword} loading={pwBusy} disabled={!pwCur || !pwNew} testID="pw-save" />
-            </View>
-          ) : null}
-          <LinkRow icon="shield-account-outline" label="Privacy policy" onPress={() => router.push('/legal/privacy' as Href)} testID="privacy-link" />
-          <LinkRow icon="file-document-outline" label="Terms of service" onPress={() => router.push('/legal/terms' as Href)} testID="terms-link" />
-          {legal.supportEmail ? (
-            <LinkRow icon="email-outline" label="Contact support" external
-              onPress={() => Linking.openURL(`mailto:${legal.supportEmail}`)} testID="support-link" />
-          ) : null}
-          <LinkRow icon="account-remove-outline" label="Delete account" danger
-            onPress={() => router.push('/account-delete' as Href)} testID="delete-account-link" />
-        </View>
-        <Button label="Sign out" variant="ghost" icon="logout" onPress={signOut} style={{ marginTop: 16 }} testID="logout-button" />
       </View>
 
       {isAdmin ? (
         <ListRow icon="shield-crown-outline" tone="neutral" title="Admin" subtitle="Content and AI settings"
-          onPress={() => router.push('/admin' as Href)} style={{ marginTop: 20 }} testID="admin-entry" />
+          onPress={() => go('/admin')} style={{ marginTop: 20 }} testID="admin-entry" />
       ) : null}
-      <AppText variant="caption" color={colors.muted} style={{ marginTop: 20, textAlign: 'center' }}>
-        Vocabist · {Platform.OS === 'web' ? 'web' : Platform.OS}
-      </AppText>
     </Screen>
   );
 }
 
-function LinkRow({ icon, label, onPress, external, danger, testID }: {
-  icon: React.ComponentProps<typeof Icon>['name']; label: string; onPress: () => void;
-  external?: boolean; danger?: boolean; testID?: string;
-}) {
-  const styles = useStyles();
+function Stat({ value, label, testID }: { value: string; label: string; testID?: string }) {
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole={external ? 'link' : 'button'} testID={testID}
-      style={({ pressed }) => [styles.row, styles.divider, pressed && { backgroundColor: colors.surfaceTertiary }]}>
-      <Icon name={icon} size={20} color={danger ? colors.onErrorSoft : colors.onSurfaceTertiary} />
-      <AppText variant="body" color={danger ? colors.onErrorSoft : undefined} style={{ flex: 1 }}>{label}</AppText>
-      <Icon name={external ? 'open-in-new' : 'chevron-right'} size={18} color={colors.muted} />
-    </Pressable>
+    <View style={{ flex: 1 }} testID={testID}>
+      <AppText variant="heading">{value}</AppText>
+      <AppText variant="caption" color={colors.muted}>{label}</AppText>
+    </View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
-  identity: { flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.lg },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg },
   section: { marginTop: t.layout.sectionGap },
-  sub0: { marginBottom: 10 },
-  sub: { marginTop: 18, marginBottom: 10 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm },
-  rowGap: { flexDirection: 'row', gap: t.spacing.sm },
-  textBtn: { minHeight: t.layout.minTouch, justifyContent: 'center', alignSelf: 'flex-start' },
-  plain: { backgroundColor: t.colors.surfaceSecondary, borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, padding: t.spacing.lg },
-  list: { backgroundColor: t.colors.surfaceSecondary, borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, minHeight: 52 },
-  divider: { borderTopWidth: 1, borderTopColor: t.colors.divider },
-  pwForm: { paddingHorizontal: t.spacing.lg, paddingBottom: t.spacing.lg, gap: 10 },
-  input: {
-    height: 48, borderWidth: 1, borderColor: t.colors.borderStrong, borderRadius: t.radius.md, paddingHorizontal: t.spacing.md,
-    fontSize: 16, fontFamily: t.fontFamily.regular, color: t.colors.onSurface, backgroundColor: t.colors.surfaceSecondary,
+  card: {
+    marginTop: t.spacing.xl, backgroundColor: t.colors.surfaceSecondary, borderWidth: 1, borderColor: t.colors.border,
+    borderRadius: t.radius.lg, padding: t.spacing.lg,
   },
+  stats: { flexDirection: 'row', gap: t.spacing.md },
+  divider: { borderTopWidth: 1, borderTopColor: t.colors.divider, marginTop: t.spacing.lg, paddingTop: t.spacing.md },
 }));

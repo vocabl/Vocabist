@@ -19,11 +19,13 @@ import { allTimeZones, deviceTimeZone, searchTimeZones, zoneLabel } from '@/src/
 import { dailyMinuteOptions, ENGLISH_VARIANTS, LEARNING_GOALS, type Preferences } from '@/src/i18n/preferences';
 import { PreferenceSaveError } from '@/src/i18n/prefsSync';
 import { saveErrorKey } from '@/src/i18n/prefsMessages';
+import { preferenceSection } from '@/src/utils/settings';
 
 const SAMPLE_DATE = new Date(Date.UTC(2026, 11, 31, 12));
 
 /**
- * Preferences. Every change is shown at once and saved on the server; if the server does not
+ * Preferences. `?section=region|appearance|notifications` shows one part (the Settings
+ * destinations on Profile); without it every preference is shown, as before. Every change is shown at once and saved on the server; if the server does not
  * confirm it, the previous value comes back and a notice says why, with "Try again". Nothing here
  * touches progress, streaks, saved words or plans. `?setup=1` shows only the regional part
  * (the light confirmation offered to existing users).
@@ -32,8 +34,9 @@ export default function PreferencesScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
-  const { setup } = useLocalSearchParams<{ setup?: string }>();
+  const { setup, section: sectionParam } = useLocalSearchParams<{ setup?: string; section?: string }>();
   const setupMode = setup === '1';
+  const section = setupMode ? null : preferenceSection(sectionParam);
   const { prefs, dailyMinutes, locale, t, fmt, update, effectiveTimeZone } = usePreferences();
   const [picker, setPicker] = useState<'country' | 'explanation' | 'timezone' | null>(null);
 
@@ -127,13 +130,68 @@ export default function PreferencesScreen() {
     </View>
   );
 
+  const appearance = (
+    <>
+      {/* Light only: dark mode is not built, so there is nothing to choose and nothing is saved. */}
+      <AppText variant="label" style={styles.label}>{t('prefs.appearance')}</AppText>
+      <AppText variant="body" testID="pref-appearance">{t('appearance.light')}</AppText>
+      <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-appearance-note">{t('prefs.appearanceLightOnly')}</AppText>
+    </>
+  );
+
+  const formats = (
+    <>
+      <AppText variant="label" style={styles.label}>{t('prefs.timeFormat')}</AppText>
+      <View style={styles.chips}>
+        {(['auto', '12h', '24h'] as const).map((f) => (
+          <Chip key={f} label={`${t(`time.${f}` as MessageKey)} · ${fmtTimeSample(f)}`} selected={prefs.time_format === f}
+            onPress={() => save({ time_format: f })} testID={`pref-time-${f}`} />
+        ))}
+      </View>
+
+      <AppText variant="label" style={styles.label}>{t('prefs.dateFormat')}</AppText>
+      <View style={styles.chips}>
+        {(['auto', 'dmy', 'mdy', 'ymd'] as DateFormat[]).map((f) => (
+          <Chip key={f} label={f === 'auto' ? `${t('date.auto')} · ${formatShortDate(SAMPLE_DATE, { locale, dateFormat: 'auto', timeZone: 'UTC' })}`
+            : formatShortDate(SAMPLE_DATE, { locale, dateFormat: f, timeZone: 'UTC' })}
+            selected={prefs.date_format === f} onPress={() => save({ date_format: f })} testID={`pref-date-${f}`} />
+        ))}
+      </View>
+      <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-date-note">{t('prefs.dateFormatNote')}</AppText>
+
+      {/* Week start is not offered until a weekly view uses it (src/i18n/core.ts firstDayOfWeek has no caller). */}
+    </>
+  );
+
+  const notifications = (
+    <>
+      <AppText variant="label" style={styles.label}>{t('prefs.notifications')}</AppText>
+      {/* Not implemented yet: shown off and disabled; nothing is stored and no permission is asked. */}
+      <View style={[styles.card, { opacity: 0.6 }]} testID="pref-notifications" accessibilityState={{ disabled: true }}>
+        {(['daily_reminder', 'review_reminder', 'streak_reminder'] as const).map((k) => (
+          <View key={k} style={styles.switchRow}>
+            <AppText variant="body" style={{ flex: 1 }}>
+              {t(k === 'daily_reminder' ? 'notify.daily' : k === 'review_reminder' ? 'notify.review' : 'notify.streak')}
+            </AppText>
+            <Switch testID={`pref-notify-${k}`} value={false} disabled accessibilityLabel={`${t(k === 'daily_reminder' ? 'notify.daily' : k === 'review_reminder' ? 'notify.review' : 'notify.streak')}, ${t('prefs.comingLater')}`}
+              trackColor={{ true: colors.brand, false: colors.borderStrong }} />
+          </View>
+        ))}
+        <AppText variant="label" style={{ marginTop: 8 }} color={colors.muted}>{t('prefs.comingLater')}</AppText>
+      </View>
+      <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-notify-note">{t('prefs.notifyUnavailable')}</AppText>
+    </>
+  );
+
+  const titles = { region: t('prefs.regional'), appearance: t('prefs.appearance'), notifications: t('prefs.notifications') };
+
   return (
     <Screen testID="preferences-screen">
       <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace(tabHref('profile')))}
         hitSlop={10} accessibilityRole="button" accessibilityLabel={t('common.back')} style={styles.back} testID="prefs-back">
         <Icon name="chevron-left" size={28} color={colors.onSurface} />
       </Pressable>
-      <AppText variant="display" accessibilityRole="header">{setupMode ? t('setup.title') : t('prefs.title')}</AppText>
+      <AppText variant="display" accessibilityRole="header">{setupMode ? t('setup.title') : section ? titles[section] : t('prefs.title')}</AppText>
       <AppText variant="body" color={colors.muted} style={{ marginTop: 4, marginBottom: 20 }}>
         {setupMode ? t('setup.body') : t('prefs.historySafe')}
       </AppText>
@@ -143,39 +201,19 @@ export default function PreferencesScreen() {
           action={{ label: t('prefs.retry'), onPress: () => { void save(failed.patch, failed.minutes); }, testID: 'prefs-retry' }} />
       ) : null}
 
-      {regional}
+      {!section || section === 'region' ? regional : null}
 
       {setupMode ? (
         <Button testID="setup-confirm" label={t('setup.confirm')} style={{ marginTop: 24 }}
           onPress={async () => { if (await save({ regional_confirmed: true, timezone: prefs.timezone ?? device })) router.back(); }} />
-      ) : (
+      ) : section === 'region' ? (
+        <View style={styles.section}>{formats}</View>
+      ) : section ? null : (
         <>
           <View style={styles.section}>
             <SectionHeader title={t('prefs.display')} />
-            {/* Light only: dark mode is not built, so there is nothing to choose and nothing is saved. */}
-            <AppText variant="label" style={styles.label}>{t('prefs.appearance')}</AppText>
-            <AppText variant="body" testID="pref-appearance">{t('appearance.light')}</AppText>
-            <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-appearance-note">{t('prefs.appearanceLightOnly')}</AppText>
-
-            <AppText variant="label" style={styles.label}>{t('prefs.timeFormat')}</AppText>
-            <View style={styles.chips}>
-              {(['auto', '12h', '24h'] as const).map((f) => (
-                <Chip key={f} label={`${t(`time.${f}` as MessageKey)} · ${fmtTimeSample(f)}`} selected={prefs.time_format === f}
-                  onPress={() => save({ time_format: f })} testID={`pref-time-${f}`} />
-              ))}
-            </View>
-
-            <AppText variant="label" style={styles.label}>{t('prefs.dateFormat')}</AppText>
-            <View style={styles.chips}>
-              {(['auto', 'dmy', 'mdy', 'ymd'] as DateFormat[]).map((f) => (
-                <Chip key={f} label={f === 'auto' ? `${t('date.auto')} · ${formatShortDate(SAMPLE_DATE, { locale, dateFormat: 'auto', timeZone: 'UTC' })}`
-                  : formatShortDate(SAMPLE_DATE, { locale, dateFormat: f, timeZone: 'UTC' })}
-                  selected={prefs.date_format === f} onPress={() => save({ date_format: f })} testID={`pref-date-${f}`} />
-              ))}
-            </View>
-            <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-date-note">{t('prefs.dateFormatNote')}</AppText>
-
-            {/* Week start is not offered until a weekly view uses it (src/i18n/core.ts firstDayOfWeek has no caller). */}
+            {appearance}
+            {formats}
           </View>
 
           <View style={styles.section}>
@@ -201,24 +239,11 @@ export default function PreferencesScreen() {
 
             {/* Difficulty is not offered until practice uses it (nothing reads preferences.difficulty). */}
 
-            <AppText variant="label" style={styles.label}>{t('prefs.notifications')}</AppText>
-            {/* Not implemented yet: shown off and disabled; nothing is stored and no permission is asked. */}
-            <View style={[styles.card, { opacity: 0.6 }]} testID="pref-notifications" accessibilityState={{ disabled: true }}>
-              {(['daily_reminder', 'review_reminder', 'streak_reminder'] as const).map((k) => (
-                <View key={k} style={styles.switchRow}>
-                  <AppText variant="body" style={{ flex: 1 }}>
-                    {t(k === 'daily_reminder' ? 'notify.daily' : k === 'review_reminder' ? 'notify.review' : 'notify.streak')}
-                  </AppText>
-                  <Switch testID={`pref-notify-${k}`} value={false} disabled accessibilityLabel={`${t(k === 'daily_reminder' ? 'notify.daily' : k === 'review_reminder' ? 'notify.review' : 'notify.streak')}, ${t('prefs.comingLater')}`}
-                    trackColor={{ true: colors.brand, false: colors.borderStrong }} />
-                </View>
-              ))}
-              <AppText variant="label" style={{ marginTop: 8 }} color={colors.muted}>{t('prefs.comingLater')}</AppText>
-            </View>
-            <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-notify-note">{t('prefs.notifyUnavailable')}</AppText>
+            {notifications}
           </View>
         </>
       )}
+      {section === 'appearance' ? appearance : section === 'notifications' ? notifications : null}
 
       <SearchPicker testID="pref-country-picker" visible={picker === 'country'} title={t('prefs.country')}
         placeholder={t('country.search')} emptyText={t('common.noMatches')} closeLabel={t('common.cancel')}

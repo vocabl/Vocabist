@@ -219,7 +219,10 @@ function RootNav({ fontsReady }: { fontsReady: boolean }) {
         <Stack.Screen name="exam/[slug]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="exams" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="progress" options={{ animation: 'slide_from_right' }} />
-      <Stack.Screen name="preferences" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="preferences" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="settings/learning" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="settings/account" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="settings/support" options={{ animation: 'slide_from_right' }} />
       </Stack>
       {status === 'booting' || !fontsReady ? <Loading /> : null}
       {status === 'unreachable' ? <ConnectionError onRetry={retry} /> : null}

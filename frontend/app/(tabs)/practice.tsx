@@ -22,6 +22,8 @@ import { continueHref, continueSubtitle, pickContinue, type ActiveSessionRespons
 import { sourceMeta } from '@/src/utils/practiceSession';
 import { reviewMeta, type ReviewCounts } from '@/src/utils/learning';
 import { RECOMMENDATION_ICON, recommendationTone, type Recommendation } from '@/src/utils/paths';
+import { useCapabilities } from '@/src/api/capabilities';
+import { CEFR_LEVELS, LEVEL_NAMES } from '@/src/utils/cefr';
 
 type Topic = { slug: string; name: string; icon: string; word_count: number };
 type Overview = {
@@ -32,14 +34,14 @@ type Overview = {
 };
 type Summary = GoalSummary;
 
-const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-
 export default function Practice() {
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
   const { user } = useAuth();
   const go = (href: string) => router.push(href as Href);
+  // Without pronunciation assessment the speaking screen is listen-and-repeat: say so.
+  const speakingScored = !useCapabilities().unavailable('speaking_assessment');
 
   const overviewQ = useQuery({ queryKey: ['practice-overview'], queryFn: () => api<Overview>(`/practice/overview?${clockQuery()}`) });
   const day = useLocalDay();
@@ -135,10 +137,19 @@ export default function Practice() {
         </View>
       ) : null}
 
-      {/* D + E. Learning modes (reviews first when due) */}
-      <View style={styles.section}>
-        <SectionHeader title="Ways to practise" />
+      {/* 1. Daily learning */}
+      <View style={styles.section} testID="practice-group-daily">
+        <SectionHeader title="Daily learning" />
         <View style={styles.list}>
+          <ModeCard
+            testID="mode-new"
+            icon="star-four-points-outline"
+            title="Learn new words"
+            text="Meet each word with an example, then check that it makes sense."
+            meta={ov ? (ov.new_available ? `${ov.new_available} ready today` : "You've reached today's new words") : undefined}
+            disabled={!!ov && ov.new_available === 0}
+            onPress={() => go('/session?source=new')}
+          />
           <ModeCard
             testID="mode-review"
             icon={ov && ov.reviews.overdue > 0 ? 'clock-alert-outline' : 'clock-outline'}
@@ -150,80 +161,58 @@ export default function Practice() {
             onPress={() => go('/session?source=smart')}
           />
           <ModeCard
-            testID="mode-new"
-            icon="star-four-points-outline"
-            title="Learn new words"
-            text="Meet each word with an example, then check that it makes sense."
-            meta={ov ? (ov.new_available ? `${ov.new_available} ready today` : "You've reached today's new words") : undefined}
-            disabled={!!ov && ov.new_available === 0}
-            onPress={() => go('/session?source=new')}
-          />
-          <ModeCard
             testID="mode-strengthen"
             icon="dumbbell"
-            title="Practise and strengthen"
+            title="Strengthen weak words"
             text="Work on the words you find hardest."
             meta={ov ? (ov.weak_count ? `${ov.weak_count} ${ov.weak_count === 1 ? 'word needs' : 'words need'} work` : 'No weak words yet') : undefined}
             disabled={!!ov && ov.weak_count === 0}
             onPress={() => go('/session?source=weak')}
           />
-          <ModeCard
-            testID="mode-paths"
-            icon="map-marker-path"
-            title="Learning paths"
-            text="A step-by-step plan for one goal, built from the words you already know."
-            onPress={() => go('/paths')}
-          />
-          <ModeCard
-            testID="mode-expressions"
-            icon="format-quote-open"
-            title="Phrasal verbs & expressions"
-            text="“Put off”, “keep in mind”, “break the ice”: what they mean and how to use them."
-            onPress={() => go('/expressions')}
-          />
-          <ModeCard
-            testID="mode-speaking"
-            icon="microphone-outline"
-            title="Speaking practice"
-            text="Listen, then say a word or sentence. Pronunciation feedback when it's available."
-            onPress={() => go('/speaking')}
-          />
-          <ModeCard
-            testID="mode-scenarios"
-            icon="forum-outline"
-            title="Real-world English"
-            text="Short situations at work, while travelling or with friends: choose what to say and why."
-            onPress={() => go('/scenarios')}
-          />
         </View>
       </View>
 
-      {/* F. Focused practice */}
-      <View style={styles.section}>
-        <SectionHeader title="Focused practice" subtitle="Choose exactly what to work on" />
+      {/* 2. Skills */}
+      <View style={styles.section} testID="practice-group-skills">
+        <SectionHeader title="Skills" />
         <View style={styles.list}>
-          <ListRow testID="focus-saved" icon="bookmark-outline" title="Saved words"
-            subtitle={ov ? (ov.saved_count ? `${ov.saved_count} saved` : 'Save words to practise them here') : undefined}
-            onPress={ov && ov.saved_count ? () => go('/session?source=saved') : () => router.push('/(tabs)/saved' as Href)} />
-          <ListRow testID="focus-listening" icon="headphones" tone="neutral" title="Listening practice"
+          <ListRow testID="mode-speaking" icon="microphone-outline"
+            title={speakingScored ? 'Speaking practice' : 'Listen & Repeat'}
+            subtitle={speakingScored
+              ? 'Listen, then say a word or sentence and get pronunciation feedback.'
+              : "Listen, then say it aloud. Pronunciation scoring isn't available yet."}
+            onPress={() => go('/speaking')} />
+          <ListRow testID="focus-listening" icon="headphones" title="Listening"
             subtitle={ov && ov.practised_count ? 'Hear words you have met, then choose or spell them' : 'Practise some words first'}
             onPress={() => go('/session?source=listening')} />
-          <ListRow testID="focus-slipping" icon="trending-down" tone="neutral" title="Words slipping away"
-            subtitle="Words you are starting to forget" onPress={() => go('/review')} />
+          <ListRow testID="mode-scenarios" icon="forum-outline" title="Real-world English"
+            subtitle="Short situations at work, while travelling or with friends: choose what to say and why."
+            onPress={() => go('/scenarios')} />
           <ListRow testID="focus-confused" icon="call-split" tone="neutral" title="Easily confused words"
             subtitle="Borrow or lend? Say or tell? See the difference" onPress={() => go('/comparisons')} />
-          <ListRow testID="focus-related" icon="graph-outline" tone="neutral" title="Related words"
-            subtitle="Open any word and choose “Explore connected words”" onPress={() => router.push('/(tabs)/discover' as Href)} />
+        </View>
+      </View>
+
+      {/* 3. Structured learning */}
+      <View style={styles.section} testID="practice-group-structured">
+        <SectionHeader title="Structured learning" />
+        <View style={styles.list}>
+          <ListRow testID="mode-paths" icon="map-marker-path" title="Learning paths"
+            subtitle="A step-by-step plan for one goal, built from the words you already know." onPress={() => go('/paths')} />
+          <ListRow testID="exams-card" icon="school-outline" title="Exam preparation"
+            subtitle="Word lists for your target exam" onPress={() => go('/exams')} />
+          <ListRow testID="mode-expressions" icon="format-quote-open" title="Phrasal verbs & expressions"
+            subtitle="“Put off”, “keep in mind”, “break the ice”: what they mean and how to use them." onPress={() => go('/expressions')} />
         </View>
 
-        <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>By level</AppText>
+        <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>Practise a level</AppText>
         <View style={styles.wrap}>
-          {LEVELS.map((l) => (
-            <Chip key={l} label={l} onPress={() => go(`/session?source=level&ref=${l}`)} accessibilityLabel={`Practise ${l} words`} testID={`practice-level-${l}`} />
+          {CEFR_LEVELS.map((l) => (
+            <Chip key={l} label={l} onPress={() => go(`/session?source=level&ref=${l}`)} accessibilityLabel={`Practise ${l} words, ${LEVEL_NAMES[l]}`} testID={`practice-level-${l}`} />
           ))}
         </View>
 
-        <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>By topic</AppText>
+        <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>Practise a topic</AppText>
         {topicsQ.isLoading ? (
           <Skeleton height={64} rounded={20} />
         ) : topicsQ.isError ? (
@@ -231,7 +220,7 @@ export default function Practice() {
         ) : (
           <View style={styles.list}>
             {(showTopics ? topics : topics.slice(0, 3)).map((t) => (
-              <ListRow key={t.slug} testID={`topic-practice-${t.slug}`} icon={t.icon as React.ComponentProps<typeof Icon>['name']}
+              <ListRow key={t.slug} testID={`topic-practice-${t.slug}`} icon={t.icon as React.ComponentProps<typeof Icon>['name']} tone="neutral"
                 title={t.name} subtitle={`${t.word_count} words`} onPress={() => go(`/session?source=topic&ref=${t.slug}`)} />
             ))}
             {topics.length > 3 ? (
@@ -243,14 +232,16 @@ export default function Practice() {
         )}
       </View>
 
-      {/* Learn from anything: always visible (Phase 7) */}
-      <View style={styles.section}>
-        <SectionHeader title="Learn from anything" subtitle="Your own texts, photos, articles and exams" />
+      {/* 4. Learning tools: always visible (Phase 7) */}
+      <View style={styles.section} testID="practice-group-tools">
+        <SectionHeader title="Learning tools" subtitle="Your saved words, texts, photos and articles" />
         <View style={styles.list}>
-          <ListRow testID="read-learn-card" icon="book-open-page-variant" title="Read and learn" subtitle="Tap words in short articles" onPress={() => go('/read')} />
+          <ListRow testID="focus-saved" icon="bookmark-outline" tone="neutral" title="Saved words"
+            subtitle={ov ? (ov.saved_count ? `${ov.saved_count} saved · practise them` : 'Save words to practise them here') : undefined}
+            onPress={ov && ov.saved_count ? () => go('/session?source=saved') : () => router.push('/(tabs)/saved' as Href)} />
           <ListRow testID="learn-anything-card" icon="file-import-outline" tone="neutral" title="Learn from your text" subtitle="Paste text or upload a PDF" onPress={() => go('/import')} />
           <ListRow testID="visual-capture-card" icon="camera-outline" tone="neutral" title="Capture words" subtitle="Scan a textbook page or your notes" onPress={() => go('/visual-capture')} />
-          <ListRow testID="exams-card" icon="school-outline" tone="neutral" title="Exam preparation" subtitle="Word lists for your target exam" onPress={() => go('/exams')} />
+          <ListRow testID="read-learn-card" icon="book-open-page-variant" tone="neutral" title="Read and learn" subtitle="Tap words in short articles" onPress={() => go('/read')} />
         </View>
       </View>
     </Screen>

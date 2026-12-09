@@ -30,7 +30,7 @@ test('1. the goal counts words, with the server rule for the target', () => {
   assert.equal(goalA11yLabel(g), 'Daily goal: 4 of 12 words practised today');
   for (const [m, w] of [[5, 6], [10, 12], [15, 18], [20, 24], [30, 36], [null, 12], [1, 5]]) assert.equal(dailyTarget(m), w);
   assert.match(src('../backend/home_summary.py'), /return max\(5, round\(\(daily_minutes or 10\) \* 1\.2\)\)/);
-  assert.match(src('app/(tabs)/profile.tsx'), /const wordsFor = dailyTarget;/);
+  assert.match(src('app/settings/learning.tsx'), /const wordsFor = dailyTarget;/);
 });
 
 test('2. a new student starts at zero with the whole goal to go', () => {
@@ -102,12 +102,13 @@ test('7. the cache key follows the time zone and every request sends the clock',
 });
 
 test('8. Home, Practice and Profile read one cached summary and show the same goal', () => {
-  for (const f of ['app/(tabs)/home.tsx', 'app/(tabs)/practice.tsx', 'app/(tabs)/profile.tsx']) {
+  for (const f of ['app/(tabs)/home.tsx', 'app/(tabs)/practice.tsx', 'app/(tabs)/profile.tsx', 'app/settings/learning.tsx']) {
     const s = src(f);
     assert.match(s, /homeSummaryKey\(clientClock\(\), day\)/, f);
     assert.ok(!/queryKey: \['home-summary', tz/.test(s), `${f} has its own summary key`);
   }
-  assert.match(src('app/(tabs)/profile.tsx'), /\{goalLabel\(goal\)\}/);
+  assert.match(src('app/(tabs)/profile.tsx'), /goal\.complete \? "Today's goal is done" : goalLabel\(goal\)/);
+  assert.match(src('app/settings/learning.tsx'), /\{goalLabel\(goal\)\}/);
   assert.match(src('app/(tabs)/practice.tsx'), /goalLabel\(goalProgress\(sm\)\)/);
   assert.match(src('src/components/learning/DailyGoalCard.tsx'), /goalLabel\(\{ done, target \}\)/);
   // the old "steps" count of the plan is not shown as the goal any more

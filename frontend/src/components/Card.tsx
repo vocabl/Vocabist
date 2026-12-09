@@ -8,15 +8,18 @@ type Props = {
   onPress?: () => void;
   testID?: string;
   padded?: boolean;
+  accessibilityLabel?: string;
 };
 
-export function Card({ children, style, onPress, testID, padded = true }: Props) {
+export function Card({ children, style, onPress, testID, padded = true, accessibilityLabel }: Props) {
   const styles = useStyles();
   if (onPress) {
     return (
       <Pressable
         testID={testID}
         onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
         style={({ pressed }) => [styles.card, padded && styles.padded, style, pressed && styles.pressed]}
       >
         {children}
@@ -24,7 +27,7 @@ export function Card({ children, style, onPress, testID, padded = true }: Props)
     );
   }
   return (
-    <View testID={testID} style={[styles.card, padded && styles.padded, style]}>
+    <View testID={testID} accessible={accessibilityLabel ? true : undefined} accessibilityLabel={accessibilityLabel} style={[styles.card, padded && styles.padded, style]}>
       {children}
     </View>
   );

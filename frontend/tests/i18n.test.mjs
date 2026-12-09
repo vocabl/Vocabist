@@ -306,7 +306,9 @@ test('preferences: provider wraps the app without blocking startup; settings and
   for (const id of ['pref-country', 'pref-explanation', 'pref-timezone', 'pref-timezone-device', 'setup-confirm']) {
     assert.match(p, new RegExp(`testID="${id}"`));
   }
-  assert.match(src('app/(tabs)/profile.tsx'), /testID="profile-preferences"/);
+  // Profile lists the Settings destinations; "Language & region" opens these preferences
+  assert.match(src('src/utils/settings.ts'), /href: '\/preferences\?section=region', icon: 'earth', testID: 'profile-preferences'/);
+  assert.match(src('app/(tabs)/profile.tsx'), /settingsDestinations\(/);
   assert.match(src('app/(tabs)/home.tsx'), /testID="regional-setup-card"/);
 });
 

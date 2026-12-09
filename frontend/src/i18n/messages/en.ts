@@ -114,7 +114,7 @@ const en = {
 
   'prefs.title': 'Preferences',
   'prefs.historySafe': 'Changing these never affects your progress, streak or saved words.',
-  'prefs.regional': 'Region and language',
+  'prefs.regional': 'Language & region',
   'prefs.country': 'Country or region',
   'prefs.english': 'English variant',
   'prefs.interface': 'App language',
@@ -165,7 +165,7 @@ const en = {
   'prefs.comingLater': 'Coming in a later update',
   'prefs.notifyUnavailable': "Reminders aren't available yet, so these are off and can't be turned on. Vocabist won't ask for notification permission until reminders exist.",
   'prefs.translationNote': 'Also used for “Show in your language” on word pages.',
-  'prefs.accentNote': 'Pronunciation audio is chosen separately on this device (Profile → Pronunciation).',
+  'prefs.accentNote': 'Pronunciation audio is chosen separately on this device (Profile → Learning preferences → Pronunciation audio).',
   'prefs.savedNotActive': "Saved for a later update. It doesn't change anything yet.",
   'prefs.dateFormatNote': 'Used for numeric dates, such as when your time zone was last updated.',
 

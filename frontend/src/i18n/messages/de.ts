@@ -76,7 +76,7 @@ const de: Partial<Messages> = {
   'prefs.comingLater': 'Kommt in einem späteren Update',
   'prefs.notifyUnavailable': 'Erinnerungen gibt es noch nicht, daher sind sie aus und lassen sich nicht einschalten. Vocabist fragt erst nach der Mitteilungsberechtigung, wenn es Erinnerungen gibt.',
   'prefs.translationNote': 'Wird auch für „In deiner Sprache anzeigen“ auf Wortseiten verwendet.',
-  'prefs.accentNote': 'Die Aussprache-Audios wählst du separat auf diesem Gerät (Profil → Aussprache).',
+  'prefs.accentNote': 'Die Aussprache-Audios wählst du separat auf diesem Gerät (Profil → Lerneinstellungen → Aussprache-Audio).',
   'prefs.savedNotActive': 'Für ein späteres Update gespeichert. Es ändert noch nichts.',
   'prefs.dateFormatNote': 'Wird für numerische Datumsangaben verwendet, etwa bei der letzten Aktualisierung deiner Zeitzone.',
   'setup.title': 'Region bestätigen', 'setup.body': 'Prüfe Land, Englisch-Variante und Zeitzone. Dein Fortschritt bleibt unverändert.',

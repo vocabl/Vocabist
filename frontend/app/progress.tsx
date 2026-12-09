@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { isCefrLevel, LEVEL_NAMES } from '@/src/utils/cefr';
 import { usePreferences } from '@/src/i18n/PreferencesProvider';
 import { View, Pressable } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
@@ -58,9 +59,7 @@ const STAGE_LABELS: [keyof NonNullable<Overview['memory']>['stages'], string][] 
   ['contextual_use', 'Used in context'], ['long_term_retention', 'Long-term'],
 ];
 
-const LEVEL_NAMES: Record<string, string> = {
-  A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Proficient',
-};
+const levelName = (c: string) => (isCefrLevel(c) ? LEVEL_NAMES[c] : c);
 
 function niceDate(iso: string, locale?: string) {
   const [y, m, d] = iso.split('-').map(Number);
@@ -321,7 +320,7 @@ export default function ProgressScreen() {
         <View style={{ gap: 10 }} testID="progress-levels">
           {o.levels.filter((l) => l.available > 0).map((l) => (
             <CoverageRow key={l.cefr} testID={`progress-level-${l.cefr}`}
-              title={`${l.cefr} · ${LEVEL_NAMES[l.cefr]}`} subtitle={o.student_level === l.cefr ? 'Your chosen level' : undefined}
+              title={`${l.cefr} · ${levelName(l.cefr)}`} subtitle={o.student_level === l.cefr ? 'Your chosen level' : undefined}
               available={l.available} encountered={l.encountered} learned={l.learned} mastered={l.mastered}
               onPress={() => go(`/(tabs)/discover?level=${l.cefr}&t=${Date.now()}`)} />
           ))}

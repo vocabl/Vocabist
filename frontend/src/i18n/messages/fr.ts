@@ -76,7 +76,7 @@ const fr: Partial<Messages> = {
   'prefs.comingLater': 'Disponible dans une prochaine mise à jour',
   'prefs.notifyUnavailable': "Les rappels ne sont pas encore disponibles : ils sont désactivés et ne peuvent pas être activés. Vocabist ne demandera pas l'autorisation des notifications avant que les rappels existent.",
   'prefs.translationNote': 'Utilisé aussi pour « Afficher dans votre langue » sur les pages de mots.',
-  'prefs.accentNote': "L'audio de prononciation se choisit séparément sur cet appareil (Profil → Prononciation).",
+  'prefs.accentNote': "L'audio de prononciation se choisit séparément sur cet appareil (Profil → Préférences d'apprentissage → Audio de prononciation).",
   'prefs.savedNotActive': "Enregistré pour une future mise à jour. Cela ne change encore rien.",
   'prefs.dateFormatNote': 'Utilisé pour les dates numériques, par exemple la dernière mise à jour de votre fuseau horaire.',
   'setup.title': 'Confirmez votre région', 'setup.body': "Vérifiez votre pays, votre variante d'anglais et votre fuseau horaire. Vos progrès restent inchangés.",

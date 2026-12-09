@@ -192,7 +192,7 @@ test('the daily goal offers the same choices everywhere, and shows a legacy valu
   assert.deepEqual(dailyMinuteOptions(30), [5, 10, 15, 20, 30]);     // existing profiles that chose 30
   assert.deepEqual(dailyMinuteOptions(7), [5, 10, 15, 20]);          // never offer an unknown value
   assert.match(src('app/preferences.tsx'), /dailyMinuteOptions\(dailyMinutes\)\.map/);
-  assert.match(src('app/(tabs)/profile.tsx'), /dailyMinuteOptions\(minutes\)\.map/);
+  assert.match(src('app/settings/learning.tsx'), /dailyMinuteOptions\(minutes\)\.map/);   // moved from Profile (WP4)
   assert.match(src('src/components/onboarding/OnboardingStages.tsx'), /DAILY_MINUTES\.map/);   // both onboarding flows
   const backend = readFileSync(new URL('../../backend/preferences.py', import.meta.url), 'utf8');
   assert.match(backend, /DAILY_MINUTES = \(5, 10, 15, 20, 30\)/);   // the server accepts every value shown

@@ -10,6 +10,8 @@ import { Card } from '@/src/components/Card';
 import { Icon } from '@/src/components/Icon';
 import { Skeleton } from '@/src/components/Skeleton';
 import { api } from '@/src/api/client';
+import { useEntitlement } from '@/src/hooks/useEntitlement';
+import { examAvailability, sortedExams } from '@/src/utils/exams';
 import { ScrollView } from '@/src/components/Scrollable';
 
 type Exam = {
@@ -22,6 +24,7 @@ export default function Exams() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const lockedExams = useEntitlement().limits?.locked_exams;
 
   // Days left are computed when the data is fetched (not during render), so the
   // screen renders the same result every time for the same data.
@@ -71,8 +74,13 @@ export default function Exams() {
         <Card><AppText color={colors.muted}>Couldn't load exams.</AppText></Card>
       ) : (
         <View style={{ gap: 14 }}>
-          {examsQ.data?.exams.map((e) => (
-            <Card key={e.slug} style={styles.examCard} onPress={() => router.push(`/exam/${e.slug}`)} testID={`exam-card-${e.slug}`}>
+          {sortedExams(examsQ.data?.exams).map((e) => {
+            // An exam without published words is listed, but cannot be opened.
+            const av = examAvailability(e, lockedExams);
+            const empty = av.status === 'empty';
+            return (
+            <Card key={e.slug} style={[styles.examCard, empty && { opacity: 0.6 }]} onPress={empty ? undefined : () => router.push(`/exam/${e.slug}`)}
+              testID={`exam-card-${e.slug}`} accessibilityLabel={`${e.name}, ${av.label}`}>
               <View style={styles.examTop}>
                 <View style={styles.examInitials}>
                   <AppText weight="semibold" size={16} color={colors.onBrandTertiary}>{e.name.slice(0, 3).toUpperCase()}</AppText>
@@ -91,8 +99,8 @@ export default function Exams() {
               </View>
               <View style={styles.examMeta}>
                 <View style={styles.metaItem}>
-                  <Icon name="book-outline" size={16} color={colors.onSurfaceTertiary} />
-                  <AppText size={13} color={colors.onSurfaceTertiary}>{e.word_count} words</AppText>
+                  <Icon name={av.status === 'pro' ? 'crown-outline' : 'book-outline'} size={16} color={colors.onSurfaceTertiary} />
+                  <AppText size={13} color={colors.onSurfaceTertiary} testID={`exam-availability-${e.slug}`}>{av.label}</AppText>
                 </View>
                 {e.active && countdown() ? (
                   <View style={styles.metaItem}>
@@ -101,10 +109,11 @@ export default function Exams() {
                   </View>
                 ) : null}
                 <View style={{ flex: 1 }} />
-                <Icon name="chevron-right" size={20} color={colors.muted} />
+                {empty ? null : <Icon name="chevron-right" size={20} color={colors.muted} />}
               </View>
             </Card>
-          ))}
+            );
+          })}
         </View>
       )}
     </ScrollView>
