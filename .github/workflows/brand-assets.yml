@@ -1,0 +1,42 @@
+name: Brand assets
+
+# Builds the brand images from the approved logo (scripts/brand/make_brand_assets.py) and
+# uploads them with launcher-icon previews. It never commits: the outputs are reviewed and
+# committed by hand. A second run must reproduce the committed files (checked in the last step).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/brand/**
+      - frontend/assets/brand/source/**
+      - .github/workflows/brand-assets.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Pillow
+        run: pip install 'Pillow==11.3.0'
+      - name: Build
+        run: python scripts/brand/make_brand_assets.py --preview-dir previews
+      - name: Same as the committed files?
+        run: git status --porcelain frontend/assets | tee previews/differences.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brand-assets
+          path: |
+            frontend/assets/brand/
+            frontend/assets/icon.png
+            frontend/assets/adaptive-icon.png
+            frontend/assets/splash-icon.png
+            frontend/assets/favicon.png
+            previews/
