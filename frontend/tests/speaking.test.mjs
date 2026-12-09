@@ -27,7 +27,7 @@ test('audio: rate set on every play with pitch correction, slow passed through e
   assert.match(a, /setRate\(p, rate\);\s*\/\/ the player is shared/);
   assert.match(a, /p\.setPlaybackRate\(rate, 'high'\)/);
   assert.match(a, /rate: playbackRates\(slow\)\.device/);
-  assert.match(a, /speakOnDevice\(headword, accent, slow\)/);
+  assert.match(a, /speakOnDevice\(headword, accent, slow(, untilDone)?\)/);
   assert.match(a, /speakOnDevice\(sentence, await getPreferredAccent\(\), slow\)/);   // fallback follows the accent
   assert.doesNotMatch(a, /rate: 0\.92/);
 });
@@ -83,7 +83,7 @@ test('speaking screen: guards, background, retry, own playback, slow listen, fla
   assert.match(s, /testID="speaking-listen-slow"/);
   assert.match(s, /testID="speaking-listen-again-slow"/);
   assert.match(s, /flaggedWords\(result\.words\)/);
-  assert.match(s, /canRecord\(status, COMPRESSED_RECORDING\)/);
+  assert.match(s, /canAssess\(status, COMPRESSED_RECORDING\)/);
   assert.match(s, /pickerPath\(level\)/);
   assert.match(s, /sentenceIndex\(w\.example, w\.easy_example\)/);
   assert.match(s, /does not change your progress or daily goal/);

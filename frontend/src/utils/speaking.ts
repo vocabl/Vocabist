@@ -65,7 +65,7 @@ export function audioDataUrl(base64: string, uri: string): string {
   return `data:${mime};base64,${base64}`;
 }
 
-export type RecordState = 'idle' | 'asking' | 'denied' | 'recording' | 'checking' | 'done' | 'error';
+export type RecordState = 'idle' | 'asking' | 'denied' | 'recording' | 'recorded' | 'checking' | 'done' | 'error';
 
 /** User-facing message for each failure the server or device can report. */
 export function speakingError(status: number | null, message?: string): string {
@@ -95,16 +95,43 @@ export function speakingChoices(saved: PickWord[] | null | undefined, others: Pi
   return out;
 }
 
-/** The microphone is offered (and its permission requested) only when the server can assess
- * pronunciation. Without a provider the screen is listen-and-repeat and never records.
+/** "Send for pronunciation feedback" is offered only when the server reports a configured
+ * pronunciation-assessment provider (`available`). Recording itself is local and always offered.
  * `compressedRecording` is true where the phone records AAC (Android): the server must then be
  * able to convert it (`accepts_compressed`); an older server without the field is trusted. */
-export function canRecord(
+export function canAssess(
   status: Pick<SpeakingStatus, 'available' | 'accepts_compressed'> | null | undefined,
   compressedRecording = false,
 ): boolean {
   if (status?.available !== true) return false;
   return !compressedRecording || status.accepts_compressed !== false;
+}
+
+/** @deprecated Older name of canAssess (whether a recording can be sent for scoring). */
+export const canRecord = canAssess;
+
+/** Where the learner is in record → play back → (optionally) send. */
+export type RecordingStep = {
+  canStart: boolean; canStop: boolean; canPlay: boolean; canSend: boolean; canDelete: boolean;
+};
+
+/** Which recording controls are enabled. A recording is sent at most once, only on request and
+ *  only when scoring is available; nothing can be sent while recording, asking or checking. */
+export function recordingStep(state: RecordState, hasRecording: boolean, assessable: boolean, sent: boolean): RecordingStep {
+  const busy = state === 'asking' || state === 'recording' || state === 'checking';
+  return {
+    canStart: !busy,
+    canStop: state === 'recording',
+    canPlay: hasRecording && !busy,
+    canSend: assessable && hasRecording && !busy && !sent,
+    canDelete: hasRecording && !busy,
+  };
+}
+
+/** "0:07" */
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
 // Playback speeds. Device speech: 1.0 is the engine's normal rate; 0.92 is slightly slower and

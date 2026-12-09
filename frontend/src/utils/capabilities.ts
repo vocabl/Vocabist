@@ -18,5 +18,5 @@ export const UNAVAILABLE_TEXT: Partial<Record<CapabilityKey, string>> = {
   ai_feedback: 'AI feedback is not available right now, so you see the checks we can verify.',
   translation: 'Translation is not available right now.',
   visual_capture_ai: 'Reading words from photos is not available right now. You can paste text instead.',
-  speaking_assessment: 'Automatic pronunciation feedback is not available yet, so nothing is recorded and no score is shown.',
+  speaking_assessment: 'Automatic pronunciation scoring is not available yet. You can record yourself and play it back on this phone; no score is shown and nothing is sent.',
 };

@@ -49,7 +49,8 @@ test('speaking records only on tap, deletes the file and has no unknown-accent l
   assert.match(s, /const start = async \(\) => \{[\s\S]*requestRecordingPermissionsAsync/);   // permission on Record only
   assert.doesNotMatch(s, /useEffect\(\(\) => \{\s*requestRecordingPermissionsAsync/);
   // Phase 7 (speech): the file is kept for "Play my recording" and deleted on the next recording or on leaving
-  assert.match(s, /keepRecording\(uri\);\s*\/\/ the recording leaves the phone only as this request/);
+  // Learning Experience Expansion: Stop keeps the file on the phone; it is sent only from Send
+  assert.match(s, /keepRecording\(uri\);\s*\/\/ stays on this phone; it leaves it only if the learner taps Send/);
   assert.match(s, /discard\(myRecordingRef\.current\)/);
   assert.match(s, /testID="speaking-unavailable"/);
   assert.match(s, /testID="speaking-cancel"/);

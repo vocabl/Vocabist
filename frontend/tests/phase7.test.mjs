@@ -17,7 +17,8 @@ test('a feature is unavailable only when the server says so', () => {
   assert.match(UNAVAILABLE_TEXT.speaking_assessment, /no score/);
 });
 
-test('the microphone is offered only when pronunciation can be assessed', () => {
+test('sending for feedback is offered only when pronunciation can be assessed', () => {
+  // canRecord is the older name of canAssess: it decides Send, not the local Record button
   assert.equal(canRecord({ available: true }), true);
   assert.equal(canRecord({ available: false }), false);
   assert.equal(canRecord(undefined), false);
@@ -31,11 +32,12 @@ test('speaking word choices: saved first, no duplicates, capped', () => {
   assert.deepEqual(speakingChoices(null, null), []);
 });
 
-test('speaking screen: picker without a word, no recording or scores without a provider', () => {
+test('speaking screen: picker without a word, local recording, no scores or upload without a provider', () => {
   const s = src('app/speaking/index.tsx');
   assert.match(s, /testID="speaking-pick"/);
   assert.match(s, /speakingChoices\(/);
-  assert.match(s, /target && recordable \?/);                       // Record only when assessable
+  assert.match(s, /\{assessable \? \(\s*<Button label=\{state === 'done' \? 'Feedback received' : 'Send for pronunciation feedback'\}/);  // Send only when assessable
+  assert.match(s, /if \(busy\.current \|\| !uri \|\| !assessable \|\| sentRef\.current\) return;/);
   // the permission request lives only in start(), which only the Record button calls
   assert.equal((s.match(/requestRecordingPermissionsAsync\(/g) || []).length, 1);
   assert.match(s, /no score is shown/);

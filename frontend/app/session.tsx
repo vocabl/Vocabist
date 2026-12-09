@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, TextInput, Platform, Keyboard, Pressable } from 'react-native';
+import { View, TextInput, Platform, Keyboard, Pressable, ActivityIndicator } from 'react-native';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,7 +32,13 @@ import {
   MODE_LABEL, isScored, sourceMeta,
   type AnswerResult, type Question, type ServerSummary, type SessionResult, type StartResponse,
 } from '@/src/utils/practiceSession';
-import { KeyboardAwareScrollView } from '@/src/components/Scrollable';
+import { KeyboardAwareScrollView, ScrollView } from '@/src/components/Scrollable';
+import { Icon } from '@/src/components/Icon';
+import { IntroIllustration } from '@/src/components/learning/IntroIllustration';
+import { playAllWords, playWordPronunciation, prepareWords, stopAudio } from '@/src/utils/audio';
+import {
+  introCoverage, introPreview, playingLabel, prepLine, sessionMinutes, type PrepState,
+} from '@/src/utils/audioPrep';
 
 type Phase = 'loading' | 'error' | 'intro' | 'teach' | 'question' | 'feedback' | 'finishing' | 'done';
 type Feedback = { correct: boolean; correctAnswer: string; justMastered?: boolean; chosen: string | null };
@@ -109,6 +115,13 @@ export default function Session() {
   const serverAfterAnswer = useRef<ServerSession | null>(null);
 
   const scoredTotal = useMemo(() => questions.filter(isScored).length, [questions]);
+  // Intro: audio prepared for the previewed (new) words, and "Listen to all words"
+  const intro = useMemo(() => introPreview(questions), [questions]);
+  const [prep, setPrep] = useState<Record<string, PrepState>>({});
+  const [playingAll, setPlayingAll] = useState(false);
+  const [nowPlaying, setNowPlaying] = useState<{ index: number; label: string | null } | null>(null);
+  const stopPlayAll = useRef(false);
+  const preparedFor = useRef<string | null>(null);
   const q = questions[index];
 
   // ---- load: continue the stored session, else this device's copy, else start ----
@@ -227,8 +240,50 @@ export default function Session() {
   };
 
   const begin = () => {
+    stopPlayAll.current = true;          // the quiz starts: nothing keeps playing over it
+    stopAudio();
     if (index >= questions.length) { finish(results); return; }
     show(index);
+  };
+
+  // Warm up audio once per session: the previewed words first (shown as they become ready), then
+  // every other word in the session quietly, so listening questions do not wait for a download.
+  const prepare = useCallback(async (retry = false) => {
+    const ids = intro.preview.map((w) => w.word_id);
+    const rest = [...new Set(questions.map((x) => x.word_id))].filter((id) => id && !ids.includes(id));
+    if (retry) setPrep((p) => Object.fromEntries(Object.entries(p).filter(([, v]) => v !== 'failed')));
+    await prepareWords(retry ? ids.filter((id) => prep[id] === 'failed') : ids,
+      (id, st) => setPrep((p) => ({ ...p, [id]: st })));
+    if (!retry) prepareWords(rest).catch(() => {});
+  }, [intro.preview, questions, prep]);
+
+  useEffect(() => {
+    if (phase !== 'intro' || !questions.length || preparedFor.current === sessionId) return;
+    preparedFor.current = sessionId;
+    prepare(false);
+  }, [phase, questions.length, sessionId, prepare]);
+
+  useEffect(() => () => { stopPlayAll.current = true; stopAudio(); }, []);
+
+  const listenAll = async () => {
+    if (playingAll) { stopPlayAll.current = true; stopAudio(); setPlayingAll(false); setNowPlaying(null); return; }
+    stopPlayAll.current = false;
+    setPlayingAll(true);
+    try {
+      await playAllWords(intro.preview, (i, r) => setNowPlaying({ index: i, label: r ? playingLabel(r.source, r.played) : null }),
+        () => stopPlayAll.current);
+    } finally {
+      setPlayingAll(false);
+      setNowPlaying(null);
+    }
+  };
+
+  const listenOne = async (wordId: string, headword: string) => {
+    if (playingAll) return;
+    const i = intro.preview.findIndex((w) => w.word_id === wordId);
+    setNowPlaying({ index: i, label: null });
+    const r = await playWordPronunciation(wordId, headword, undefined, null);
+    setNowPlaying({ index: i, label: playingLabel(r.source, r.played ?? null) });
   };
 
   // ---- answer ---------------------------------------------------------------
@@ -452,25 +507,97 @@ export default function Session() {
     const remaining = questions.slice(index).filter(isScored).length;
     const words = new Set(questions.map((x) => x.word_id)).size;
     const newCount = questions.filter((x) => x.teach && !x.reinforce).length;
+    const { preview, reviewCount } = intro;
+    const cover = introCoverage(preview);
+    const minutes = sessionMinutes(resumed ? remaining : scoredTotal, resumed ? 0 : newCount);
+    const failedPrep = preview.some((w) => prep[w.word_id] === 'failed');
     return (
       <View style={[styles.container, pad]}>
-        <View style={[styles.inner, { flex: 1 }]} testID="session-intro">
+        <View style={[styles.inner, styles.introBar]}>
           <Pressable onPress={leave} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" style={styles.introClose}>
             <AppText variant="label" color={colors.muted}>Close</AppText>
           </Pressable>
-          <View style={{ flex: 1, justifyContent: 'center' }}>
-            <AppText variant="overline" color={colors.brand}>{resumed ? 'Continue where you left off' : 'Practice session'}</AppText>
-            <AppText variant="display" accessibilityRole="header" style={{ marginTop: 6 }}>{meta.title}</AppText>
-            <AppText variant="body" color={colors.onSurfaceTertiary} style={{ marginTop: 8, lineHeight: 22 }}>{meta.objective}</AppText>
-            <View style={styles.introStats}>
-              <IntroStat value={resumed ? remaining : scoredTotal} label={resumed ? 'questions left' : 'questions'} />
-              <IntroStat value={words} label={words === 1 ? 'word' : 'words'} />
-              {newCount ? <IntroStat value={newCount} label="new" /> : null}
-            </View>
-            {resumed && results.length ? (
-              <AppText variant="caption" color={colors.muted}>{results.length} answers already saved.</AppText>
-            ) : null}
+        </View>
+        <ScrollView contentContainerStyle={[styles.inner, { paddingBottom: 24 }]} showsVerticalScrollIndicator={false}
+          testID="session-intro">
+          <View style={styles.introArt}><IntroIllustration height={104} /></View>
+          <AppText variant="overline" color={colors.brand}>{resumed ? 'Continue where you left off' : 'Practice session'}</AppText>
+          <AppText variant="display" accessibilityRole="header" style={{ marginTop: 6 }}>{meta.title}</AppText>
+          <AppText variant="body" color={colors.onSurfaceTertiary} style={{ marginTop: 8, lineHeight: 22 }}>{meta.objective}</AppText>
+          <View style={styles.introStats}>
+            <IntroStat value={resumed ? remaining : scoredTotal} label={resumed ? 'questions left' : 'questions'} />
+            <IntroStat value={words} label={words === 1 ? 'word' : 'words'} />
+            {newCount ? <IntroStat value={newCount} label="new" /> : null}
+            <IntroStat value={`~${minutes}`} label={minutes === 1 ? 'minute' : 'minutes'} />
           </View>
+          {resumed && results.length ? (
+            <AppText variant="caption" color={colors.muted}>{results.length} answers already saved.</AppText>
+          ) : null}
+
+          {preview.length ? (
+            <View style={styles.preview} testID="intro-preview">
+              <View style={styles.previewHead}>
+                <AppText variant="bodyStrong" style={{ flex: 1 }}>New words in this session</AppText>
+                <Pressable onPress={listenAll} accessibilityRole="button" style={styles.listenAll} testID="intro-listen-all"
+                  accessibilityLabel={playingAll ? 'Stop listening' : 'Listen to all words'}>
+                  <Icon name={playingAll ? 'stop-circle-outline' : 'play-circle-outline'} size={22} color={colors.brand} />
+                  <AppText variant="label" color={colors.brand}>{playingAll ? 'Stop' : 'Listen to all words'}</AppText>
+                </Pressable>
+              </View>
+              <View style={styles.indicators} testID="intro-indicators">
+                <Indicator icon="book-open-variant" label={`${cover.meanings} meanings`} />
+                <Indicator icon="volume-high" label={`${cover.pronunciations} pronunciations`} />
+                <Indicator icon="format-quote-open" label={`${cover.examples} examples`} />
+              </View>
+              <View style={styles.prepRow} accessibilityLiveRegion="polite">
+                <AppText variant="caption" color={colors.muted} style={{ flex: 1 }} testID="intro-audio-state">
+                  {prepLine(Object.fromEntries(preview.map((w) => [w.word_id, prep[w.word_id] ?? 'loading'])), preview.length)}
+                </AppText>
+                {failedPrep && !playingAll ? (
+                  <Pressable onPress={() => prepare(true)} accessibilityRole="button" hitSlop={8} testID="intro-audio-retry">
+                    <AppText variant="label" color={colors.brand}>Retry</AppText>
+                  </Pressable>
+                ) : null}
+              </View>
+              {preview.map((w, i) => {
+                const st = prep[w.word_id];
+                const active = nowPlaying?.index === i;
+                return (
+                  <View key={w.word_id} style={[styles.wordCard, active && { borderColor: colors.accent }]} testID={`intro-word-${w.word_id}`}>
+                    <View style={styles.wordHead}>
+                      <View style={{ flex: 1 }}>
+                        <AppText variant="title">{w.headword}</AppText>
+                        <AppText variant="caption" color={colors.muted}>
+                          {[w.part_of_speech, w.cefr].filter(Boolean).join(' · ')}
+                        </AppText>
+                      </View>
+                      <Pressable onPress={() => listenOne(w.word_id, w.headword)} disabled={playingAll} hitSlop={8}
+                        accessibilityRole="button" accessibilityLabel={`Listen to ${w.headword}`} style={styles.wordPlay}
+                        testID={`intro-play-${w.word_id}`}>
+                        {st === 'loading' || st === undefined ? <ActivityIndicator size="small" color={colors.brand} />
+                          : <Icon name="volume-high" size={22} color={st === 'failed' ? colors.muted : colors.brand} />}
+                      </Pressable>
+                    </View>
+                    {w.phonetic ? <IconLine icon="volume-high" text={w.phonetic} /> : null}
+                    {w.meaning ? <IconLine icon="book-open-variant" text={w.meaning} /> : null}
+                    {w.example ? <IconLine icon="format-quote-open" text={w.example} italic /> : null}
+                    {active && nowPlaying?.label ? (
+                      <AppText variant="caption" color={colors.muted} testID="intro-playing-source">{nowPlaying.label}</AppText>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+          {reviewCount ? (
+            <AppText variant="caption" color={colors.muted} style={{ marginTop: 12 }} testID="intro-review-note">
+              {preview.length
+                ? `Also ${reviewCount} ${reviewCount === 1 ? 'word' : 'words'} to review. They are not shown here, so the questions still test you.`
+                : `This session reviews ${reviewCount} ${reviewCount === 1 ? 'word' : 'words'} you have met before. They are not shown here, so the questions still test you.`}
+            </AppText>
+          ) : null}
+        </ScrollView>
+        <View style={[styles.inner, styles.introFooter]}>
           <Button label={resumed ? 'Continue' : 'Start'} icon="play" onPress={begin} testID="session-start" />
         </View>
       </View>
@@ -627,7 +754,27 @@ function QuestionPrompt({ q }: { q: Question }) {
   );
 }
 
-function IntroStat({ value, label }: { value: number; label: string }) {
+function Indicator({ icon, label }: { icon: React.ComponentProps<typeof Icon>['name']; label: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <Icon name={icon} size={16} color={colors.accent} />
+      <AppText variant="caption" color={colors.onSurfaceTertiary}>{label}</AppText>
+    </View>
+  );
+}
+
+function IconLine({ icon, text, italic }: { icon: React.ComponentProps<typeof Icon>['name']; text: string; italic?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 4 }}>
+      <Icon name={icon} size={16} color={colors.accent} />
+      <AppText variant="body" color={colors.onSurfaceTertiary} style={[{ flex: 1 }, italic ? { fontStyle: 'italic' } : null]}>{text}</AppText>
+    </View>
+  );
+}
+
+function IntroStat({ value, label }: { value: number | string; label: string }) {
   const { colors } = useTheme();
   return (
     <View style={{ minWidth: 72 }}>
@@ -644,8 +791,20 @@ const useStyles = makeStyles((t) => ({
   },
   container: { flex: 1, backgroundColor: t.colors.surface },
   inner: { paddingHorizontal: t.layout.screenPadding, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center' },
+  introBar: { alignItems: 'flex-end' },
   introClose: { alignSelf: 'flex-end', minHeight: t.layout.minTouch, justifyContent: 'center' },
-  introStats: { flexDirection: 'row', gap: t.spacing.xl, marginTop: t.spacing.xl, marginBottom: t.spacing.md },
+  introArt: { alignItems: 'center', marginTop: t.spacing.sm, marginBottom: t.spacing.lg },
+  introStats: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.xl, marginTop: t.spacing.lg, marginBottom: t.spacing.sm },
+  introFooter: { paddingTop: t.spacing.md, borderTopWidth: 1, borderTopColor: t.colors.divider },
+  preview: { marginTop: t.spacing.lg, gap: t.spacing.sm },
+  previewHead: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm },
+  listenAll: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: t.layout.minTouch },
+  indicators: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.lg },
+  prepRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, minHeight: 28 },
+  wordCard: { backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.border,
+    padding: t.spacing.md, gap: 2 },
+  wordHead: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm },
+  wordPlay: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   prompt: { lineHeight: 32 },
   sentence: { marginTop: 14, padding: t.spacing.lg, borderRadius: t.radius.md, backgroundColor: t.colors.surfaceTertiary },
   input: {

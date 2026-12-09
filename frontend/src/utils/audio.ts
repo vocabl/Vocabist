@@ -1,15 +1,20 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer, type AudioStatus } from 'expo-audio';
+import { Directory, File, Paths } from 'expo-file-system';
 import * as Speech from 'expo-speech';
 import { api, mediaUrl } from '@/src/api/client';
 import { storage } from '@/src/utils/storage';
 import { pickRecording, recordingAccent } from '@/src/utils/pronunciation';
 import { playbackRates } from '@/src/utils/speaking';
+import { cacheFileName, mapLimit, type PrepState } from '@/src/utils/audioPrep';
 
 let player: AudioPlayer | null = null;
 let configured = false;
 /** How long to wait for a file to actually start playing before trying the next source. */
 const START_TIMEOUT_MS = 8000;
 const SPEECH_START_TIMEOUT_MS = 5000;
+/** Longest a single word may take in "Listen to all words" before moving on. */
+const PLAY_END_MAX_MS = 6000;
+const PLAY_ALL_GAP_MS = 700;
 
 async function ensureMode() {
   if (configured) return;
@@ -85,7 +90,7 @@ export function stopAudio(): void {
  * On-device speech (iOS AVSpeechSynthesizer / Android TextToSpeech). Resolves
  * true only when the engine reports that speaking started.
  */
-export async function speakOnDevice(text: string, accent: 'us' | 'uk' = 'us', slow = false): Promise<boolean> {
+export async function speakOnDevice(text: string, accent: 'us' | 'uk' = 'us', slow = false, untilDone = false): Promise<boolean> {
   try {
     await ensureMode();
     try {
@@ -106,13 +111,18 @@ export async function speakOnDevice(text: string, accent: 'us' | 'uk' = 'us', sl
       if (!ok) Speech.stop();
       resolve(ok);
     };
-    const timer = setTimeout(() => done(false), SPEECH_START_TIMEOUT_MS);
+    let timer = setTimeout(() => done(false), SPEECH_START_TIMEOUT_MS);
     try {
       Speech.speak(text, {
         language: accent === 'uk' ? 'en-GB' : 'en-US',
         rate: playbackRates(slow).device,
-        onStart: () => done(true),
+        // untilDone ("Listen to all words"): resolve when the word has been said, not when it starts
+        onStart: () => {
+          if (!untilDone) done(true);
+          else { clearTimeout(timer); timer = setTimeout(() => done(true), PLAY_END_MAX_MS); }
+        },
         onDone: () => done(true),
+        onStopped: () => done(true),
         onError: () => done(false),
       });
     } catch {
@@ -151,6 +161,109 @@ export async function setPreferredAccent(a: Accent): Promise<void> {
   await storage.setItem(ACCENT_KEY, a).catch(() => {});
 }
 
+// ---------------------------------------------------------------- audio preparation
+// Metadata (which recordings / generated audio a word has) is fetched once per word per app
+// run; concurrent requests share one fetch; a failed fetch is not cached, so Retry asks again.
+const audioMeta = new Map<string, WordAudio>();
+const audioInflight = new Map<string, Promise<WordAudio | null>>();
+
+export function cachedWordAudio(wordId: string): WordAudio | null {
+  return audioMeta.get(wordId) ?? null;
+}
+
+export async function getWordAudio(wordId: string, force = false): Promise<WordAudio | null> {
+  if (!force && audioMeta.has(wordId)) return audioMeta.get(wordId) ?? null;
+  const running = audioInflight.get(wordId);
+  if (running) return running;
+  const p = api<WordAudio>(`/words/${wordId}/audio`, { timeoutMs: 25000 })
+    .then((a) => { audioMeta.set(wordId, a); return a; })
+    .catch(() => null)
+    .finally(() => { audioInflight.delete(wordId); });
+  audioInflight.set(wordId, p);
+  return p;
+}
+
+// Files on this phone (the app's cache folder, which Android may clear). Only Vocabist's own
+// generated audio is saved: the licence of each dictionary recording is not recorded in our
+// data, so dictionary recordings are streamed when played and never written to disk.
+let audioDir: Directory | null = null;
+function cacheDir(): Directory | null {
+  try {
+    if (!audioDir) {
+      audioDir = new Directory(Paths.cache, 'vocabist-audio');
+      if (!audioDir.exists) audioDir.create({ intermediates: true, idempotent: true });
+    }
+    return audioDir;
+  } catch {
+    return null;
+  }
+}
+
+/** Local copy of generated audio when already downloaded, else null. */
+export function localGeneratedAudio(url: string): string | null {
+  const dir = cacheDir();
+  if (!dir) return null;
+  try {
+    const f = new File(dir, cacheFileName(url));
+    return f.exists ? f.uri : null;
+  } catch {
+    return null;
+  }
+}
+
+const downloads = new Map<string, Promise<string | null>>();
+/** Download generated audio once (shared by concurrent callers); null when offline or failed. */
+export function saveGeneratedAudio(url: string): Promise<string | null> {
+  const have = localGeneratedAudio(url);
+  if (have) return Promise.resolve(have);
+  const running = downloads.get(url);
+  if (running) return running;
+  const dir = cacheDir();
+  if (!dir) return Promise.resolve(null);
+  const p = File.downloadFileAsync(mediaUrl(url), new File(dir, cacheFileName(url)), { idempotent: true })
+    .then((f) => f.uri)
+    .catch(() => null)
+    .finally(() => { downloads.delete(url); });
+  downloads.set(url, p);
+  return p;
+}
+
+/** Warm up a session's words: one metadata request per word (3 at a time), and generated audio
+ *  saved locally. `onWord` reports each word as it becomes ready or fails. A word that fails can
+ *  still be played later (device voice), and prepareWords can be called again to retry. */
+export async function prepareWords(wordIds: string[], onWord?: (id: string, state: PrepState) => void): Promise<Record<string, PrepState>> {
+  const out: Record<string, PrepState> = {};
+  await mapLimit(wordIds, 3, async (id) => {
+    onWord?.(id, 'loading');
+    const a = await getWordAudio(id, false);
+    if (!a) { out[id] = 'failed'; onWord?.(id, 'failed'); return; }
+    if (!pickRecording(a, await getPreferredAccent()) && a.tts_url) await saveGeneratedAudio(a.tts_url);
+    out[id] = 'ready';
+    onWord?.(id, 'ready');
+  });
+  return out;
+}
+
+/** Resolves when the shared player finishes (or after maxMs, or when it stops playing). */
+function waitForFileEnd(maxMs = PLAY_END_MAX_MS): Promise<void> {
+  const p = player;
+  if (!p) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      sub.remove();
+      resolve();
+    };
+    const sub = p.addListener('playbackStatusUpdate', (st: AudioStatus) => {
+      if (st.didJustFinish || st.error || (!st.playing && st.currentTime > 0 && st.duration > 0 && st.currentTime >= st.duration - 0.05)) finish();
+    });
+    const timer = setTimeout(finish, maxMs);
+  });
+}
+
 /**
  * Pronunciation, best source first: dictionary recording → generated (NVIDIA
  * Magpie) audio → on-device speech. Each step must really start playing before it
@@ -162,21 +275,17 @@ export async function playWordPronunciation(
   accent: 'us' | 'uk' | undefined,
   cached: WordAudio | null,
   slow = false,
+  untilDone = false,
 ): Promise<{ source: PlaySource; audio: WordAudio | null; played?: Accent | null }> {
   accent = accent ?? (await getPreferredAccent());
   const rate = playbackRates(slow).file;
-  let a = cached;
-  if (!a) {
-    try {
-      a = await api<WordAudio>(`/words/${wordId}/audio`);
-    } catch {
-      a = null;
-    }
-  }
+  // the shared cache: one request per word; a failed lookup is asked again next time
+  const a = cached ?? (await getWordAudio(wordId));
   const recorded = pickRecording(a, accent);
   if (recorded) {
     try {
       await playAudioUrl(mediaUrl(recorded), rate);
+      if (untilDone) await waitForFileEnd();
       // which accent really played: the preferred one may be missing and the other used instead
       return { source: 'dictionary', audio: a, played: recordingAccent(a, recorded) };
     } catch {
@@ -185,14 +294,39 @@ export async function playWordPronunciation(
   }
   if (a?.tts_url) {
     try {
-      await playAudioUrl(mediaUrl(a.tts_url), rate);
+      // the saved copy when there is one (no second download), else the server's file
+      await playAudioUrl(localGeneratedAudio(a.tts_url) ?? mediaUrl(a.tts_url), rate);
+      if (untilDone) await waitForFileEnd();
+      saveGeneratedAudio(a.tts_url).catch(() => {});
       return { source: 'generated', audio: a };
     } catch {
       /* fall through to device speech */
     }
   }
-  const ok = await speakOnDevice(headword, accent, slow);
+  const ok = await speakOnDevice(headword, accent, slow, untilDone);
   return { source: ok ? 'device' : 'none', audio: a };
+}
+
+export type PlayAllItem = { word_id: string; headword: string };
+export type PlayAllResult = { word_id: string; source: PlaySource; played: Accent | null };
+
+/** "Listen to all words": each word once, in order, each to the end, with a short pause. Stops
+ *  early when shouldStop() turns true (the learner tapped Stop or left the screen). */
+export async function playAllWords(items: PlayAllItem[], onWord: (i: number, r: PlayAllResult | null) => void,
+  shouldStop: () => boolean): Promise<PlayAllResult[]> {
+  const out: PlayAllResult[] = [];
+  for (let i = 0; i < items.length; i += 1) {
+    if (shouldStop()) break;
+    onWord(i, null);
+    const it = items[i];
+    const r = await playWordPronunciation(it.word_id, it.headword, undefined, null, false, true);
+    const res = { word_id: it.word_id, source: r.source, played: r.played ?? null };
+    out.push(res);
+    onWord(i, res);
+    if (shouldStop()) break;
+    await new Promise((ok) => setTimeout(ok, PLAY_ALL_GAP_MS));
+  }
+  return out;
 }
 
 /**
