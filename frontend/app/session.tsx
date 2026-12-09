@@ -22,7 +22,8 @@ import { useToast } from '@/src/components/Toast';
 import { useAuth } from '@/src/auth/AuthContext';
 import { tabHref } from '@/src/navigation';
 import { clearResume, loadResume, saveResume } from '@/src/utils/resume';
-import { afterSession, clientClock, clockBody, planPath, type DailyPlan } from '@/src/utils/dailyPlan';
+import { afterSession, clientClock, clockBody, clockQuery, planPath, type DailyPlan } from '@/src/utils/dailyPlan';
+import { homeSummaryKey, type GoalSummary } from '@/src/utils/dailyGoal';
 import {
   answerFailure, newRequestId, nextIndexAfter, resultsFrom, resumeIndex, type ServerSession,
 } from '@/src/utils/serverSession';
@@ -92,6 +93,8 @@ export default function Session() {
   const [summary, setSummary] = useState<{ data: ServerSummary; localOnly: boolean } | null>(null);
   // Plan sessions: today's plan after this session, and whether the day counted toward the streak.
   const [planAfter, setPlanAfter] = useState<DailyPlan | null>(null);
+  // Today's totals after the session: the same response and calculation as Home (shared cache key).
+  const [todayAfter, setTodayAfter] = useState<GoalSummary | null>(null);
   const [dayCounted, setDayCounted] = useState<boolean | null>(null);
   // The server left unseen words out because today's new-word limit is used.
   const [newLimitReached, setNewLimitReached] = useState(false);
@@ -327,9 +330,13 @@ export default function Session() {
       // Optional: the summary still shows if this fails.
       setPlanAfter(await api<DailyPlan>(planPath()).catch(() => null));
     }
+    // Optional: read after the answers are recorded, so today's numbers include this session.
+    const today = await api<GoalSummary>(`/home/summary?${clockQuery()}`).catch(() => null);
+    setTodayAfter(today);
     for (const key of ['plan-today', 'home-summary', 'mission', 'progress', 'slipping', 'discover-overview', 'practice-overview', 'words', 'saved', 'exams', 'active-session']) {
       qc.invalidateQueries({ queryKey: [key] });
     }
+    if (today) qc.setQueryData(homeSummaryKey(clientClock()), today);
     setSummary({ data: data ?? localSummary(finalResults, questions), localOnly: !data });
     setPhase('done');
   };
@@ -395,6 +402,7 @@ export default function Session() {
           actions={actions}
           onDone={() => router.replace(tabHref('home'))}
           onOpenWord={(id) => router.push(`/word/${id}` as Href)}
+          today={todayAfter}
           extra={planState && planAfter ? (
             <View style={styles.planBox} testID="completion-plan">
               <AppText variant="bodyStrong">{planState.title}</AppText>

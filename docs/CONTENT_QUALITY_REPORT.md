@@ -34,7 +34,7 @@ Re-run it after editing content; the counts below are exact for the commit that 
 | Check | Kind | Entries |
 |---|---|---|
 | `AI_NOT_REVIEWED` | blocking | 210 |
-| `RELATION_UNRESOLVED` | warning | 1209 |
+| `RELATION_UNRESOLVED` | warning | 1173 |
 | `MISSING_COLLOCATIONS` | warning | 210 |
 | `PRONUNCIATION_ACCENT_UNVERIFIED` | warning | 210 |
 | `CHECK_NOUN_ANTONYMS` | warning | 22 |
@@ -48,7 +48,7 @@ Re-run it after editing content; the counts below are exact for the commit that 
 ## expression_content.EXPRESSIONS
 
 - Entries: **20**
-- Publishable now (gate passes): **20**
+- Publishable now (gate passes): **0**
 - Would pass once a person reviews it (only `AI_NOT_REVIEWED` blocks): **20**
 - CEFR: A2 4, B1 11, B2 5
 - Part of speech: expression 3, idiom 5, phrasal verb 12
@@ -56,7 +56,88 @@ Re-run it after editing content; the counts below are exact for the commit that 
 
 | Check | Kind | Entries |
 |---|---|---|
+| `AI_NOT_REVIEWED` | blocking | 20 |
 | `RELATION_UNRESOLVED` | warning | 1 |
 | `NO_GRAMMAR_PATTERNS` | audit | 14 |
 | `SINGLE_SENSE_ONLY` | audit | 13 |
+
+## content_batches/p7-words-a1-a2
+
+- Entries: **101**
+- Publishable now (gate passes): **0**
+- Would pass once a person reviews it (only `AI_NOT_REVIEWED` blocks): **101**
+- CEFR: A1 51, A2 50
+- Part of speech: adjective 15, noun 54, verb 32
+- Entry types: word 101
+
+| Check | Kind | Entries |
+|---|---|---|
+| `AI_NOT_REVIEWED` | blocking | 101 |
+| `RELATION_UNRESOLVED` | warning | 8 |
+| `SINGLE_SENSE_ONLY` | audit | 80 |
+| `NO_GRAMMAR_PATTERNS` | audit | 79 |
+
+## content_batches/p7-words-b1
+
+- Entries: **75**
+- Publishable now (gate passes): **0**
+- Would pass once a person reviews it (only `AI_NOT_REVIEWED` blocks): **75**
+- CEFR: B1 75
+- Part of speech: adjective 13, noun 35, verb 27
+- Entry types: word 75
+
+| Check | Kind | Entries |
+|---|---|---|
+| `AI_NOT_REVIEWED` | blocking | 75 |
+| `RELATION_UNRESOLVED` | warning | 2 |
+| `SINGLE_SENSE_ONLY` | audit | 59 |
+| `NO_GRAMMAR_PATTERNS` | audit | 52 |
+
+## content_batches/p7-words-b2
+
+- Entries: **50**
+- Publishable now (gate passes): **0**
+- Would pass once a person reviews it (only `AI_NOT_REVIEWED` blocks): **50**
+- CEFR: B2 50
+- Part of speech: adjective 15, noun 15, verb 20
+- Entry types: word 50
+
+| Check | Kind | Entries |
+|---|---|---|
+| `AI_NOT_REVIEWED` | blocking | 50 |
+| `RELATION_UNRESOLVED` | warning | 1 |
+| `SINGLE_SENSE_ONLY` | audit | 41 |
+| `NO_GRAMMAR_PATTERNS` | audit | 33 |
+
+## content_batches/p7-words-c1-c2
+
+- Entries: **25**
+- Publishable now (gate passes): **0**
+- Would pass once a person reviews it (only `AI_NOT_REVIEWED` blocks): **25**
+- CEFR: C1 15, C2 10
+- Part of speech: adjective 20, noun 3, verb 2
+- Entry types: word 25
+
+| Check | Kind | Entries |
+|---|---|---|
+| `AI_NOT_REVIEWED` | blocking | 25 |
+| `RELATION_UNRESOLVED` | warning | 1 |
+| `SINGLE_SENSE_ONLY` | audit | 24 |
+| `NO_GRAMMAR_PATTERNS` | audit | 21 |
+
+## content_batches/p7-expressions
+
+- Entries: **22**
+- Publishable now (gate passes): **0**
+- Would pass once a person reviews it (only `AI_NOT_REVIEWED` blocks): **22**
+- CEFR: A1 1, A2 6, B1 5, B2 6, C1 3, C2 1
+- Part of speech: expression 6, idiom 6, phrasal verb 10
+- Entry types: phrasal_verb 10, expression 6, idiom 6
+
+| Check | Kind | Entries |
+|---|---|---|
+| `AI_NOT_REVIEWED` | blocking | 22 |
+| `RELATION_UNRESOLVED` | warning | 2 |
+| `NO_GRAMMAR_PATTERNS` | audit | 21 |
+| `SINGLE_SENSE_ONLY` | audit | 20 |
 

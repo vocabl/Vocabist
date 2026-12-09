@@ -1,4 +1,5 @@
 import React from 'react';
+import { ipaLine } from '@/src/utils/pronunciation';
 import { View } from 'react-native';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
@@ -17,7 +18,7 @@ export function LessonCard({ card, reinforce }: Props) {
       <AppText variant="overline" color={colors.brand}>{reinforce ? 'Quick recap' : 'New word'}</AppText>
       <AppText weight="semibold" family="serif" size={42} style={{ marginTop: 6, lineHeight: 48 }} accessibilityRole="header">{card.headword}</AppText>
       <View style={styles.meta}>
-        {card.phonetic ? <AppText variant="body" color={colors.onSurfaceTertiary}>{card.phonetic}</AppText> : null}
+        {ipaLine(card) ? <AppText variant="body" color={colors.onSurfaceTertiary}>{ipaLine(card)}</AppText> : null}
         {card.part_of_speech ? <AppText variant="body" color={colors.muted} style={{ fontStyle: 'italic' }}>{card.part_of_speech}</AppText> : null}
         {card.cefr ? <CefrBadge level={card.cefr} /> : null}
       </View>

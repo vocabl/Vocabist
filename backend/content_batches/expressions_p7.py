@@ -147,7 +147,7 @@ EXPRESSIONS_ONLY_P7 = [
                      "explanation": "If something is sensible, it “makes sense”."}},
         mistakes="Say “It makes sense”, not “It has sense”.",
         dialogue=[("Ana", "So we meet at nine, then drive together?"), ("Ben", "Yes, that makes sense.")]),
-    _ex("i see what you mean", "expression", "B1", "society", "a phrase that shows you understand someone's point",
+    _ex("I see what you mean", "expression", "B1", "society", "a phrase that shows you understand someone's point",
         "I see what you mean, but I still think it's too expensive.",
         {"context": {"sentence": "“The plan is good, but it's very slow.” “____. Maybe we can speed it up.”",
                      "options": ["I see what you mean", "Excuse me", "By the way", "A piece of cake"], "answer": 0,

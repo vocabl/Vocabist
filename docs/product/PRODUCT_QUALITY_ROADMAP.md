@@ -22,7 +22,7 @@ for their own sake.
 | 4. Discover, Practice and Profile structure (WP4) | High | **Done** | `7201536` |
 | Daily-goal metrics (words practised, new words learned, reviews completed) | High | **Done, approved and locked** | `97f6c62` |
 | Final approved logo | High | **Done. LOCKED: any change needs the owner's explicit authorisation** | `bb6852a`, `7af147b`, `b03a333` |
-| 5. Vocabulary content quality and learning effectiveness | High | Not started | – |
+| 5. Vocabulary content quality and learning effectiveness | High | **Partially completed**: repository content audited and corrected, learning and presentation fixes done; production content and human review need the owner (see the Phase 5 report) | this commit |
 | 6. Reading, learning tools, real-world English | High | Not started | – |
 | 7. Speaking and listening | Medium | Mostly honest already (F-50); remaining items not started | – |
 | 8. Design system and international polish | Medium | Fonts and palette done in WP1; approved logo on every brand placement; accessibility items open | `da2f91c`, `7af147b` |
@@ -101,8 +101,13 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 | F-55 | Exam list includes "CEFR" with 0 words as a normal, tappable collection; offered as an exam in onboarding | D | H | `seed_data.py:18-23`, `exams.tsx:95`, `word_bank.json` (no `cefr` relevance) | **Fixed in the app (`1c4c442`, `7201536`):** onboarding no longer offers exams; Exams lists empty collections last as "No words published yet", not tappable; Discover shows only exams with words, Pro-only ones marked. The seed row itself is unchanged (no database change) |
 | F-56 | `/exams` runs one count query per exam | D | L | `server.py:612-620` | One pass over the cached word list |
 | F-57 | The machine-written-definition note appears in the Reading lookup sheet only (once per sheet); the word page shows no provenance | P | L | `src/utils/wordLookup.ts:40-45` | Single provenance line on the word page when the source is AI |
-| F-58 | Session summary shows answers, correct, accuracy, and words to review/improved; no "words learned" count or XP; the next action is Smart Review only | P | M | `SessionSummary.tsx`, `session.tsx:374-386` | Add words learned and "practise the missed words" |
+| F-58 | Session summary shows answers, correct, accuracy, and words to review/improved; no "words learned" count or XP; the next action is Smart Review only | P | M | `SessionSummary.tsx`, `session.tsx:374-386` | **Fixed (Phase 5):** "Practise N missed words" was already there; the summary now says "N words in this session" and shows "Today so far" with the approved daily goal (words practised, new words learned, reviews completed) from the same `/home/summary` cache as Home. No XP is shown (none exists) |
 | F-59 | Exam counts in production | ? | – | the live DB is not readable from here | Verify after deploy |
+| F-100 | Wrong synonyms and antonyms are graded as the correct answer of "Similar / Opposite meaning" questions (fail→lose, hot→warm, citizen→resident, xenophobia→nationalism, quantify↔approximate …) | D | H | `word_bank.json`; `practice_engine.py` uses the first listed relation as the answer | **Fixed in repository content (Phase 5):** 23 synonyms and 16 antonyms removed; a test keeps corrected pairs from being graded. **Owner:** apply to the database with `tools/apply_content_corrections.py` (dry run first) |
+| F-101 | A1/A2 words tagged as GRE/GMAT/SAT vocabulary; every word-bank entry carries exam tags without a source | D | M | `word_bank.json` `exam_relevance` | **Partly fixed (Phase 5):** 104 tags removed from 72 A1/A2 entries. **Owner/editor:** justify or remove the remaining tags |
+| F-102 | SAT labelled "Scholastic Assessment Test" | D | M | `seed_data.py` `EXAMS` | **Fixed in the seed (Phase 5)**, source College Board. **Owner:** update the production `exams` row (the correction tool prints it) |
+| F-103 | Unlabelled IPA shows one accent as the only pronunciation (54 entries use British-only or American-only symbols) | UX | M | `seed_data.py`, `word_bank.json` | **Mitigated in the app (Phase 5):** labelled "UK" or "US" from its own symbols (`ipaLine`). **Owner/editor:** dictionary-checked labels |
+| F-104 | 503 of 523 repository entries are unreviewed AI drafts | O | H | `PHASE_5_CONTENT_INVENTORY.md` | **Owner/editor:** human review before publishing; the publish gate already blocks them |
 
 ### Phase 6: reading and tools
 
@@ -395,3 +400,33 @@ No other screen displayed a logo; screens that only mention "Vocabist" in a sent
 - The background-only variant keeps the original JPEG pixels at the letter edges, including a faint light edge. On the ivory screens it can't be seen; on a dark background it would be.
 - There is no dark-mode or monochrome (themed) icon variant. A themed icon needs an owner-approved single-colour artwork.
 - Not yet checked on a physical ARM64 phone (F-90).
+
+## Phase 5 report: vocabulary content quality and learning effectiveness
+
+**Status: partially completed.** The engineering work is done and verified. The rest needs the
+owner: production data, human review, and licensed pronunciation data.
+
+| Item | Status |
+|---|---|
+| Content inventory (`PHASE_5_CONTENT_INVENTORY.md`) | Completed for the repository (523 entries); production not inspected (owner action) |
+| Repeatable read-only audit (`content_audit_rules.py`, `tools/phase5_audit.py`, tests) | Completed |
+| Full audit: deterministic over 523 entries and editorial reading of all 523 | Completed (findings in `PHASE_5_CONTENT_FINDINGS.md`, full output in `phase5/content_audit.json`) |
+| High-confidence corrections in repository content | Completed: 104 field corrections on 87 entries; ids unchanged |
+| Corrections for production | Prepared, not applied (owner action): `tools/apply_content_corrections.py`, a dry run by default, compare-before-change |
+| Editorial proposals | 19 open (owner or editor) |
+| Session summary linked to the approved daily goal | Completed |
+| Honest IPA accent labels | Completed in the app; dictionary-checked labels need the owner |
+| Human review of the 503 AI drafts | Blocked on the owner or an editor |
+
+**Not changed:**
+- the API contracts, the database schema and the backend code paths that serve learners;
+- FSRS-6 scheduling and review history;
+- the daily-goal definitions (`97f6c62`);
+- the brand.
+
+Only these backend files changed: content files, new pure modules, tools, and tests.
+
+**Tests:**
+- Frontend: 288/288 (3 new in `tests/content-learning.test.mjs`).
+- Backend: 19 new in `tests/test_phase5_content.py`, added to CI. Locally, the 75 content tests
+  that run without FastAPI passed. The full backend suite runs in CI (Backend tests workflow).

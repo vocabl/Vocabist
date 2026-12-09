@@ -24,6 +24,7 @@ import { VARIANT_LABEL } from '@/src/utils/paths';
 import { PronunciationControls } from '@/src/components/word/PronunciationControls';
 import { RelatedWordList, type WordRef } from '@/src/components/word/RelatedWordList';
 import { api, ApiError } from '@/src/api/client';
+import { ipaLine } from '@/src/utils/pronunciation';
 import { useCapabilities } from '@/src/api/capabilities';
 import { UNAVAILABLE_TEXT } from '@/src/utils/capabilities';
 import { KeyboardAwareScrollView } from '@/src/components/Scrollable';
@@ -560,13 +561,6 @@ function WordLesson({ id }: { id: string }) {
 }
 
 // ---- helpers ------------------------------------------------------------------
-
-function ipaLine(w: Word): string | null {
-  const us = w.phonetic_us?.trim();
-  const uk = w.phonetic_uk?.trim();
-  if (us && uk && us !== uk) return `US ${us} · UK ${uk}`;
-  return us || uk || w.phonetic?.trim() || null;
-}
 
 function storedTranslations(t: Word['translations']): { lang: string; text: string }[] {
   if (!t) return [];

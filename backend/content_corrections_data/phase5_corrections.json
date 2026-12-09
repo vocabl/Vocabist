@@ -1,0 +1,2334 @@
+{
+ "version": 1,
+ "phase": "5",
+ "scope": "repository content (not a database)",
+ "how_to_apply_to_a_database": "python backend/tools/apply_content_corrections.py (dry run by default; --apply to write; only fields whose value still equals 'before')",
+ "corrections": [
+  {
+   "id": "P5-001",
+   "file": "backend/seed_data.py",
+   "table": "words",
+   "canonical_key": "advocate",
+   "field": "word_family",
+   "op": "set",
+   "before": [
+    "advocacy",
+    "advocacy"
+   ],
+   "after": [
+    "advocacy"
+   ],
+   "problem": "'advocacy' is listed twice",
+   "evidence": {
+    "method": "deterministic check (DUPLICATE_RELATION)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "low"
+  },
+  {
+   "id": "P5-002",
+   "file": "backend/seed_data.py",
+   "table": "words",
+   "canonical_key": "novice",
+   "field": "word_family",
+   "op": "remove_items",
+   "items": [
+    "novel"
+   ],
+   "problem": "'novel' is not a form of 'novice' (it shares a Latin root only)",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-003",
+   "file": "backend/seed_data.py",
+   "table": "words",
+   "canonical_key": "novice",
+   "field": "common_mistakes",
+   "op": "set",
+   "before": "It's a noun, not an adjective.",
+   "after": "It is a noun, often used before another noun: a novice driver, a novice cook.",
+   "problem": "says 'It's a noun, not an adjective', but the entry's own collocation 'a novice driver' uses it before a noun, as dictionaries show",
+   "evidence": {
+    "method": "checked in a published reference",
+    "source": "Cambridge Learner's Dictionary, 'novice'",
+    "url": "https://dictionary.cambridge.org/dictionary/learner-english/novice",
+    "point": "gives the example 'a novice driver'"
+   },
+   "confidence": "high",
+   "severity": "high"
+  },
+  {
+   "id": "P5-004",
+   "file": "backend/seed_data.py",
+   "table": "exams",
+   "canonical_key": "sat",
+   "field": "full_name",
+   "op": "set",
+   "before": "Scholastic Assessment Test",
+   "after": "SAT (College Board admission test)",
+   "problem": "the SAT is no longer an acronym for 'Scholastic Assessment Test'",
+   "evidence": {
+    "method": "checked in a published reference",
+    "source": "College Board blog, 'What's the Difference Between the SAT and PSAT?'",
+    "url": "https://blog.collegeboard.org/difference-between-sat-and-psat",
+    "point": "states that 'SAT' today has no meaning as an acronym"
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-005",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "solid",
+   "field": "simple_definition",
+   "op": "set",
+   "before": "A solid keeps its own shape and does not flow.",
+   "after": "Firm and keeping its own shape; not a liquid or a gas.",
+   "problem": "an adjective defined as a noun ('A solid keeps its own shape'); the example uses the adjective",
+   "evidence": {
+    "method": "deterministic check (definition describes a noun; part_of_speech is adjective)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "high"
+  },
+  {
+   "id": "P5-006",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "sad",
+   "field": "synonyms",
+   "op": "remove_items",
+   "items": [
+    "un cheerful"
+   ],
+   "problem": "not a synonym: 'un cheerful' (not a word)",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-007",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "early",
+   "field": "synonyms",
+   "op": "remove_items",
+   "items": [
+    "premature",
+    "ahead"
+   ],
+   "problem": "not a synonym: 'premature' (means 'too early' (negative), not 'early'); 'ahead' (an adverb, not an adjective)",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-008",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "clean",
+   "field": "synonyms",
+   "op": "remove_items",
+   "items": [
+    "tidy",
+    "pure"
+   ],
+   "problem": "not a synonym: 'tidy' (means 'in order', not 'not dirty'); 'pure' (different meaning)",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "high"
+  },
+  {
+   "id": "P5-009",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "open",
+   "field": "synonyms",
+   "op": "remove_items",
+   "items": [
+    "unclosed"
+   ],
+   "problem": "not a synonym: 'unclosed' (not natural English)",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-010",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "fail",
+   "field": "synonyms",
+   "op": "remove_items",
+   "items": [
+    "lose"
+   ],
+   "problem": "not a synonym: 'lose' (you do not 'lose' an exam)",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "high"
+  },
+  {
+   "id": "P5-011",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "borrow",
+   "field": "synonyms",
+   "op": "remove_items",
+   "items": [
+    "use",
+    "take",
+    "hire"
+   ],
+   "problem": "not a synonym: 'use' (using is not borrowing); 'take' (taking is not borrowing); 'hire' (to hire is to pay to use something)",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-012",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "citizen",
+   "field": "synonyms",
+   "op": "remove_items",
+   "items": [
+    "resident",
+    "inhabitant"
+   ],
+   "problem": "not a synonym: 'resident' (a resident is not necessarily a citizen); 'inhabitant' (an inhabitant is not necessarily a citizen)",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "high"
+  },
+  {
+   "id": "P5-013",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "xenophobia",
+   "field": "synonyms",
+   "op": "remove_items",
+   "items": [
+    "nationalism"
+   ],
+   "problem": "not a synonym: 'nationalism' (a different idea (pride in your nation))",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "high"
+  },
+  {
+   "id": "P5-014",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "fiduciary",
+   "field": "synonyms",
+   "op": "remove_items",
+   "items": [
+    "trustee"
+   ],
+   "problem": "not a synonym: 'trustee' (a noun (a person), not an adjective)",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-015",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "egalitarian",
+   "field": "synonyms",
+   "op": "remove_items",
+   "items": [
+    "impartial",
+    "level",
+    "equalist"
+   ],
+   "problem": "not a synonym: 'impartial' (means 'not taking sides'); 'level' (different meaning); 'equalist' (not a standard English word)",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-016",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "hot",
+   "field": "synonyms",
+   "op": "remove_items",
+   "items": [
+    "warm"
+   ],
+   "problem": "not a synonym: 'warm' (warm is less than hot)",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "high"
+  },
+  {
+   "id": "P5-017",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "cold",
+   "field": "synonyms",
+   "op": "remove_items",
+   "items": [
+    "cool"
+   ],
+   "problem": "not a synonym: 'cool' (cool is less than cold)",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "high"
+  },
+  {
+   "id": "P5-018",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "freeze",
+   "field": "synonyms",
+   "op": "remove_items",
+   "items": [
+    "ice",
+    "chill"
+   ],
+   "problem": "not a synonym: 'ice' ('to ice' means to cover with icing or to cool); 'chill' (to chill is to make cold, not to freeze)",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-019",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "quantify",
+   "field": "synonyms",
+   "op": "remove_items",
+   "items": [
+    "numerate"
+   ],
+   "problem": "not a synonym: 'numerate' (an adjective (good with numbers), not a verb)",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-020",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "stakeholder",
+   "field": "synonyms",
+   "op": "remove_items",
+   "items": [
+    "shareholder"
+   ],
+   "problem": "not a synonym: 'shareholder' (a shareholder is one kind of stakeholder)",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-021",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "buy",
+   "field": "antonyms",
+   "op": "remove_items",
+   "items": [
+    "give"
+   ],
+   "problem": "not an opposite of 'buy': give",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-022",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "surprised",
+   "field": "antonyms",
+   "op": "remove_items",
+   "items": [
+    "expectant",
+    "prepared"
+   ],
+   "problem": "not an opposite of 'surprised': expectant, prepared",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-023",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "analyze",
+   "field": "antonyms",
+   "op": "remove_items",
+   "items": [
+    "combine"
+   ],
+   "problem": "not an opposite of 'analyze': combine",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-024",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "define",
+   "field": "antonyms",
+   "op": "remove_items",
+   "items": [
+    "confuse",
+    "obscure"
+   ],
+   "problem": "not an opposite of 'define': confuse, obscure",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-025",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "afford",
+   "field": "antonyms",
+   "op": "remove_items",
+   "items": [
+    "lack",
+    "owe"
+   ],
+   "problem": "not an opposite of 'afford': lack, owe",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-026",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "derive",
+   "field": "antonyms",
+   "op": "remove_items",
+   "items": [
+    "invent",
+    "discard"
+   ],
+   "problem": "not an opposite of 'derive': invent, discard",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-027",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "quantify",
+   "field": "antonyms",
+   "op": "remove_items",
+   "items": [
+    "approximate",
+    "ignore"
+   ],
+   "problem": "not an opposite of 'quantify': approximate, ignore",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-028",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "replicate",
+   "field": "antonyms",
+   "op": "remove_items",
+   "items": [
+    "alter",
+    "destroy"
+   ],
+   "problem": "not an opposite of 'replicate': alter, destroy",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-029",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "extrapolate",
+   "field": "antonyms",
+   "op": "remove_items",
+   "items": [
+    "restrict",
+    "underestimate"
+   ],
+   "problem": "not an opposite of 'extrapolate': restrict, underestimate",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-030",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "customer",
+   "field": "word_family",
+   "op": "remove_items",
+   "items": [
+    "customary"
+   ],
+   "problem": "'customary' (usual) is not a form of 'customer'",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "low"
+  },
+  {
+   "id": "P5-031",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "fiduciary",
+   "field": "word_family",
+   "op": "remove_items",
+   "items": [
+    "fiducial"
+   ],
+   "problem": "'fiducial' is a different, technical word",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "low"
+  },
+  {
+   "id": "P5-032",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "class",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-033",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "study",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gre",
+    "gmat"
+   ],
+   "problem": "a A1 word tagged as SAT, GRE, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-034",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "learn",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-035",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "question",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gre",
+    "gmat"
+   ],
+   "problem": "a A1 word tagged as SAT, GRE, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-036",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "answer",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gre",
+    "gmat"
+   ],
+   "problem": "a A1 word tagged as SAT, GRE, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-037",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "correct",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gre",
+    "gmat"
+   ],
+   "problem": "a A1 word tagged as SAT, GRE, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-038",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "buy",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-039",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "clean",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-040",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "early",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-041",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "happy",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-042",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "hot",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-043",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "open",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-044",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "business",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gmat"
+   ],
+   "problem": "a A1 word tagged as SAT, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-045",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "company",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gmat"
+   ],
+   "problem": "a A1 word tagged as SAT, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-046",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "customer",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gmat"
+   ],
+   "problem": "a A1 word tagged as SAT, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-047",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "price",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gmat"
+   ],
+   "problem": "a A1 word tagged as SAT, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-048",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "office",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gmat"
+   ],
+   "problem": "a A1 word tagged as SAT, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-049",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "job",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gmat"
+   ],
+   "problem": "a A1 word tagged as SAT, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-050",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "grow",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-051",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "change",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-052",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "move",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-053",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "rise",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-054",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "wet",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-055",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "cold",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-056",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "sad",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-057",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "angry",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-058",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "afraid",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-059",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "excited",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-060",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "worried",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-061",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "surprised",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-062",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "friend",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-063",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "enemy",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-064",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "group",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-065",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "help",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-066",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "kind",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-067",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "together",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A1 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-068",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "exam",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "gre",
+    "sat",
+    "gmat"
+   ],
+   "problem": "a A2 word tagged as GRE, SAT, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-069",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "topic",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gre",
+    "gmat"
+   ],
+   "problem": "a A2 word tagged as SAT, GRE, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-070",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "subject",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gre",
+    "gmat"
+   ],
+   "problem": "a A2 word tagged as SAT, GRE, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-071",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "result",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gre",
+    "gmat"
+   ],
+   "problem": "a A2 word tagged as SAT, GRE, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-072",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "pass",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gre",
+    "gmat"
+   ],
+   "problem": "a A2 word tagged as SAT, GRE, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-073",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "fail",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gre",
+    "gmat"
+   ],
+   "problem": "a A2 word tagged as SAT, GRE, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-074",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "arrive",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-075",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "borrow",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-076",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "carry",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-077",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "choose",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-078",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "forget",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-079",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "invite",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-080",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "employee",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gmat"
+   ],
+   "problem": "a A2 word tagged as SAT, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-081",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "manager",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gmat"
+   ],
+   "problem": "a A2 word tagged as SAT, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-082",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "market",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gmat"
+   ],
+   "problem": "a A2 word tagged as SAT, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-083",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "cost",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gmat"
+   ],
+   "problem": "a A2 word tagged as SAT, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-084",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "salary",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gmat"
+   ],
+   "problem": "a A2 word tagged as SAT, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-085",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "order",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat",
+    "gmat"
+   ],
+   "problem": "a A2 word tagged as SAT, GMAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-086",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "solid",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-087",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "liquid",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-088",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "melt",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-089",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "freeze",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-090",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "observe",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-091",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "discover",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-092",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "fear",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-093",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "hope",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-094",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "calm",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-095",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "nervous",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-096",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "proud",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-097",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "lonely",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-098",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "citizen",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-099",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "law",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-100",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "vote",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-101",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "community",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-102",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "government",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-103",
+   "file": "backend/word_bank.json",
+   "table": "words",
+   "canonical_key": "public",
+   "field": "exam_relevance",
+   "op": "remove_items",
+   "items": [
+    "sat"
+   ],
+   "problem": "a A2 word tagged as SAT vocabulary; no source supports it",
+   "evidence": {
+    "method": "deterministic check (BASIC_WORD_TAGGED_ADVANCED_EXAM)",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-104",
+   "file": "backend/content_batches/expressions_p7.py",
+   "table": "words",
+   "canonical_key": "i see what you mean",
+   "field": "headword",
+   "op": "set",
+   "before": "i see what you mean",
+   "after": "I see what you mean",
+   "problem": "the pronoun 'I' is written in lower case",
+   "evidence": {
+    "method": "English spelling rule",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "low"
+  }
+ ],
+ "proposals": [
+  {
+   "id": "P5-R01",
+   "file": "backend/word_bank.json",
+   "canonical_key": "angry",
+   "field": "simple_definition",
+   "problem": "defined with 'mad', which means 'crazy' in British English and is informal in American English",
+   "suggestion": "Feeling strong annoyance because something is wrong or unfair.",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "medium",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-R02",
+   "file": "backend/word_bank.json",
+   "canonical_key": "angry",
+   "field": "synonyms",
+   "problem": "'mad' is graded as the correct synonym; it means 'angry' only in informal American English",
+   "suggestion": "keep with a regional note, or list 'annoyed' first",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "medium",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-R03",
+   "file": "backend/word_bank.json",
+   "canonical_key": "hypothesis",
+   "field": "synonyms",
+   "problem": "'theory' is graded as the correct synonym; in science a theory is a well-supported explanation, not an untested idea",
+   "suggestion": "remove 'theory' or move it to confusing_words",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "medium",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-R04",
+   "file": "backend/word_bank.json",
+   "canonical_key": "welfare",
+   "field": "meanings",
+   "problem": "only the 'well-being' sense; the common sense 'money the state pays to people in need' (mainly American) is missing",
+   "suggestion": "add a second sense with an example",
+   "evidence": {
+    "method": "checked in a published reference",
+    "source": "Cambridge Dictionary, 'welfare'",
+    "url": "https://dictionary.cambridge.org/us/dictionary/english/welfare",
+    "point": "lists help/money given by the state to people in need"
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-R05",
+   "file": "backend/word_bank.json",
+   "canonical_key": "surprised",
+   "field": "simple_definition",
+   "problem": "'feeling shocked' overstates it: you can be pleasantly surprised",
+   "suggestion": "Feeling or showing that something was unexpected.",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "medium",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-R06",
+   "file": "backend/word_bank.json",
+   "canonical_key": "proud",
+   "field": "antonyms",
+   "problem": "'modest' is not the opposite of feeling proud",
+   "suggestion": "keep 'ashamed' only",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "medium",
+   "severity": "low"
+  },
+  {
+   "id": "P5-R07",
+   "file": "backend/word_bank.json",
+   "canonical_key": "melt",
+   "field": "synonyms",
+   "problem": "'dissolve' is a different process (into a liquid)",
+   "suggestion": "move to confusing_words",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "medium",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-R08",
+   "file": "backend/word_bank.json",
+   "canonical_key": "pass",
+   "field": "synonyms",
+   "problem": "'clear' an exam is mainly Indian English; 'qualify' is not a synonym",
+   "suggestion": "keep 'succeed' only, or label 'clear' as regional",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "medium",
+   "severity": "low"
+  },
+  {
+   "id": "P5-R09",
+   "file": "backend/word_bank.json",
+   "canonical_key": "species",
+   "field": "synonyms",
+   "problem": "'variety' is a different rank in biology",
+   "suggestion": "remove 'variety'",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "medium",
+   "severity": "low"
+  },
+  {
+   "id": "P5-R10",
+   "file": "backend/word_bank.json",
+   "canonical_key": "density",
+   "field": "synonyms",
+   "problem": "'thickness' does not mean density in the physics sense",
+   "suggestion": "remove 'thickness'",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "medium",
+   "severity": "low"
+  },
+  {
+   "id": "P5-R11",
+   "file": "backend/word_bank.json",
+   "canonical_key": "radiation",
+   "field": "synonyms",
+   "problem": "'radiance' means bright light or happiness",
+   "suggestion": "remove 'radiance'",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "medium",
+   "severity": "low"
+  },
+  {
+   "id": "P5-R12",
+   "file": "backend/word_bank.json",
+   "canonical_key": "criterion",
+   "field": "word_family",
+   "problem": "'criteria' is the plural, not a family member",
+   "suggestion": "show it as the plural form",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "medium",
+   "severity": "low"
+  },
+  {
+   "id": "P5-R13",
+   "file": "backend/word_bank.json",
+   "canonical_key": "(many)",
+   "field": "antonyms",
+   "problem": "weak 'opposites' graded as answers: study→ignore, commute→stay, vote→reject, negotiate→dictate, carry→drop, discover→hide, jealous→trusting, ashamed→confident, procrastinate→act, entrepreneurial→passive",
+   "suggestion": "an editor reviews each; remove where there is no real opposite",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "low",
+   "severity": "low"
+  },
+  {
+   "id": "P5-R14",
+   "file": "backend/content_batches/words_a1_a2.py",
+   "canonical_key": "recommend",
+   "field": "common_mistakes",
+   "problem": "says 'not I recommend you to visit'; Cambridge only rules out 'recommend to do'. Whether 'recommend someone to do' is acceptable British usage was not verified",
+   "suggestion": "verify in a dictionary before changing",
+   "evidence": {
+    "method": "checked in a published reference",
+    "source": "Cambridge Grammar, 'recommend'",
+    "url": "https://dictionary.cambridge.org/grammar/british-grammar/recommend",
+    "point": "rules out 'recommend to do something' (not the form with an object)"
+   },
+   "confidence": "low",
+   "severity": "low"
+  },
+  {
+   "id": "P5-R15",
+   "file": "backend/content_batches/words_b2_c2.py",
+   "canonical_key": "guarantee",
+   "field": "regional_notes",
+   "problem": "'For products, American English usually says warranty': both varieties use 'warranty'; the claim is doubtful",
+   "suggestion": "remove the note or verify",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "low",
+   "severity": "low"
+  },
+  {
+   "id": "P5-R16",
+   "file": "backend/content_batches/words_b1.py",
+   "canonical_key": "depend",
+   "field": "meanings",
+   "problem": "the most common sense, 'depend on' = need/rely on someone, is missing",
+   "suggestion": "add the sense with an example after checking a dictionary",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "medium",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-R17",
+   "file": "backend/seed_data.py / backend/word_bank.json",
+   "canonical_key": "(IPA)",
+   "field": "phonetic",
+   "problem": "unlabelled IPA: 51 bank entries and 3 seed entries show one accent (e.g. coherent /kəʊˈhɪərənt/ is British; grow /ɡroʊ/ is American) and 'schedule' /ˈʃedjuːl/ is British only",
+   "suggestion": "label each transcription US or UK from a dictionary, or hide it; never invent IPA",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-R18",
+   "file": "backend/word_bank.json",
+   "canonical_key": "(all)",
+   "field": "exam_relevance",
+   "problem": "every word-bank entry is tagged with exams (TOEFL 210, IELTS 206, SAT 174, GMAT 108, GRE 106) without a source",
+   "suggestion": "treat exam lists as editorial selections; remove tags an editor cannot justify; never call them 'frequently tested'",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "high",
+   "severity": "medium"
+  },
+  {
+   "id": "P5-R19",
+   "file": "backend/word_bank.json",
+   "canonical_key": "anguish, melancholy, euphoria",
+   "field": "cefr",
+   "problem": "C2 may be high for these (often listed at C1); CEFR is an editorial judgement",
+   "suggestion": "an editor decides; no change",
+   "evidence": {
+    "method": "editorial review (Kiro, AI assistant) of the entry against its own definition; not checked in a dictionary",
+    "source": null,
+    "url": null
+   },
+   "confidence": "low",
+   "severity": "low"
+  }
+ ],
+ "checked_no_change": [
+  {
+   "canonical_key": "beat around the bush",
+   "field": "regional_notes",
+   "finding": "British 'beat about the bush' note already present (Cambridge confirms)"
+  },
+  {
+   "canonical_key": "a pinch of salt",
+   "field": "regional_notes",
+   "finding": "American 'grain of salt' note already present (Cambridge confirms)"
+  }
+ ]
+}

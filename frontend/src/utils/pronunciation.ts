@@ -10,3 +10,32 @@ export function pickRecording(a: Recordings | null | undefined, accent: 'us' | '
   return order.find((x): x is string => typeof x === 'string' && x !== '') ?? null;
 }
 
+
+/** Symbols that only one accent uses in standard dictionary IPA (same rules as the backend audit,
+ *  backend/tools/content_audit.py): /ɒ/ and /əʊ/ are British; /oʊ/, /ɝ/, /ɚ/ and a rhotic /ɑːr/, /ɔːr/ are American. */
+const UK_ONLY = /ɒ|əʊ|\(r\)/;
+const US_ONLY = /oʊ|ɝ|ɚ|[ɑɔ]ːr|ɑr\b/;
+
+export type IpaWord = { phonetic?: string | null; phonetic_us?: string | null; phonetic_uk?: string | null };
+
+/**
+ * The IPA line for a word. Labelled transcriptions are shown with their label. A single
+ * unlabelled transcription is labelled only when its own symbols show the accent (so a British
+ * /kəʊˈhɪərənt/ is never presented as the one pronunciation); otherwise it is shown as stored.
+ * Nothing is invented: no transcription is created or converted.
+ */
+export function ipaLine(w: IpaWord | null | undefined): string | null {
+  if (!w) return null;
+  const us = w.phonetic_us?.trim();
+  const uk = w.phonetic_uk?.trim();
+  if (us && uk) return us === uk ? us : `US ${us} · UK ${uk}`;
+  if (us) return `US ${us}`;
+  if (uk) return `UK ${uk}`;
+  const p = w.phonetic?.trim();
+  if (!p) return null;
+  const isUk = UK_ONLY.test(p);
+  const isUs = US_ONLY.test(p);
+  if (isUk && !isUs) return `UK ${p}`;
+  if (isUs && !isUk) return `US ${p}`;
+  return p;
+}

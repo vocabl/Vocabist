@@ -34,8 +34,7 @@
   "topic": "academic",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -77,10 +76,7 @@
   "topic": "academic",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gre",
-   "gmat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -123,8 +119,7 @@
   "topic": "academic",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -167,10 +162,7 @@
   "topic": "academic",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gre",
-   "gmat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -209,10 +201,7 @@
   "topic": "academic",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gre",
-   "gmat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -258,10 +247,7 @@
   "topic": "academic",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gre",
-   "gmat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -282,8 +268,7 @@
    "acquire"
   ],
   "antonyms": [
-   "sell",
-   "give"
+   "sell"
   ],
   "related": [
    "shop",
@@ -303,8 +288,7 @@
   "topic": "everyday",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -320,8 +304,6 @@
   "example": "Please put the clean plates on the table.",
   "easy_example": "My hands are clean.",
   "synonyms": [
-   "tidy",
-   "pure",
    "spotless"
   ],
   "antonyms": [
@@ -347,8 +329,7 @@
   "topic": "everyday",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -364,8 +345,6 @@
   "example": "We took an early train to avoid traffic.",
   "easy_example": "The bus is early.",
   "synonyms": [
-   "premature",
-   "ahead",
    "prompt"
   ],
   "antonyms": [
@@ -391,8 +370,7 @@
   "topic": "everyday",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -437,8 +415,7 @@
   "topic": "emotions",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -454,7 +431,6 @@
   "example": "Be careful because the soup is very hot.",
   "easy_example": "The tea is hot.",
   "synonyms": [
-   "warm",
    "heated",
    "boiling"
   ],
@@ -481,8 +457,7 @@
   "topic": "everyday",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -498,7 +473,6 @@
   "example": "The library is open until eight o'clock.",
   "easy_example": "The door is open.",
   "synonyms": [
-   "unclosed",
    "unlocked",
    "accessible"
   ],
@@ -525,8 +499,7 @@
   "topic": "everyday",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -567,9 +540,7 @@
   "topic": "business",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gmat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 4
@@ -608,9 +579,7 @@
   "topic": "business",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gmat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 4
@@ -638,8 +607,7 @@
    "company"
   ],
   "word_family": [
-   "custom",
-   "customary"
+   "custom"
   ],
   "roots": [
    "Latin consuetudo (custom or habit)"
@@ -654,9 +622,7 @@
   "topic": "business",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gmat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 4
@@ -695,9 +661,7 @@
   "topic": "business",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gmat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 4
@@ -736,9 +700,7 @@
   "topic": "business",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gmat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 3
@@ -777,9 +739,7 @@
   "topic": "business",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gmat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 4
@@ -821,8 +781,7 @@
   "topic": "science",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -862,8 +821,7 @@
   "topic": "science",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -905,8 +863,7 @@
   "topic": "science",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -946,8 +903,7 @@
   "topic": "science",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -989,8 +945,7 @@
   "topic": "science",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -1006,7 +961,6 @@
   "example": "Cold air is usually denser than warm air.",
   "easy_example": "The water is cold.",
   "synonyms": [
-   "cool",
    "chilly",
    "freezing"
   ],
@@ -1032,8 +986,7 @@
   "topic": "science",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -1050,8 +1003,7 @@
   "easy_example": "The boy is sad.",
   "synonyms": [
    "unhappy",
-   "upset",
-   "un cheerful"
+   "upset"
   ],
   "antonyms": [
    "cheerful",
@@ -1076,8 +1028,7 @@
   "topic": "emotions",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -1122,8 +1073,7 @@
   "topic": "emotions",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -1165,8 +1115,7 @@
   "topic": "emotions",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -1214,8 +1163,7 @@
   "topic": "emotions",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -1261,8 +1209,7 @@
   "topic": "emotions",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -1282,10 +1229,7 @@
    "astonished",
    "shocked"
   ],
-  "antonyms": [
-   "expectant",
-   "prepared"
-  ],
+  "antonyms": [],
   "related": [
    "surprise",
    "unexpected"
@@ -1310,8 +1254,7 @@
   "topic": "emotions",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -1354,8 +1297,7 @@
   "topic": "society",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 3
@@ -1399,8 +1341,7 @@
   "topic": "society",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 4,
   "academic_importance": 3
@@ -1439,8 +1380,7 @@
   "topic": "society",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 4
@@ -1483,8 +1423,7 @@
   "topic": "society",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 4
@@ -1529,8 +1468,7 @@
   "topic": "society",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 3
@@ -1572,8 +1510,7 @@
   "topic": "society",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 3
@@ -1613,10 +1550,7 @@
   "topic": "academic",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "gre",
-   "sat",
-   "gmat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -1655,10 +1589,7 @@
   "topic": "academic",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gre",
-   "gmat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -1700,10 +1631,7 @@
   "topic": "academic",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gre",
-   "gmat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -1744,10 +1672,7 @@
   "topic": "academic",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gre",
-   "gmat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -1789,10 +1714,7 @@
   "topic": "academic",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gre",
-   "gmat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -1808,7 +1730,6 @@
   "example": "He failed the driving test twice.",
   "easy_example": "She failed the exam.",
   "synonyms": [
-   "lose",
    "flunk",
    "underperform"
   ],
@@ -1834,10 +1755,7 @@
   "topic": "academic",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gre",
-   "gmat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -1879,8 +1797,7 @@
   "topic": "everyday",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 2
@@ -1895,11 +1812,7 @@
   "detailed_definition": "To receive and use money or an object from someone with the intention of giving it back.",
   "example": "May I borrow your pen for a moment?",
   "easy_example": "I borrowed her book.",
-  "synonyms": [
-   "use",
-   "take",
-   "hire"
-  ],
+  "synonyms": [],
   "antonyms": [
    "lend",
    "give"
@@ -1922,8 +1835,7 @@
   "topic": "everyday",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 4,
   "academic_importance": 2
@@ -1963,8 +1875,7 @@
   "topic": "everyday",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 2
@@ -2006,8 +1917,7 @@
   "topic": "everyday",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 3
@@ -2051,8 +1961,7 @@
   "topic": "everyday",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 2
@@ -2094,8 +2003,7 @@
   "topic": "everyday",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 4,
   "academic_importance": 2
@@ -2138,9 +2046,7 @@
   "topic": "business",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gmat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -2181,9 +2087,7 @@
   "topic": "business",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gmat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -2220,9 +2124,7 @@
   "topic": "business",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gmat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -2259,9 +2161,7 @@
   "topic": "business",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gmat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -2298,9 +2198,7 @@
   "topic": "business",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gmat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -2335,9 +2233,7 @@
   "topic": "business",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat",
-   "gmat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -2347,7 +2243,7 @@
   "phonetic": "/\u02c8s\u0252l\u026ad/",
   "part_of_speech": "adjective",
   "cefr": "A2",
-  "simple_definition": "A solid keeps its own shape and does not flow.",
+  "simple_definition": "Firm and keeping its own shape; not a liquid or a gas.",
   "easy_meaning": "hard form of matter",
   "detailed_definition": "A solid is a form of matter whose particles stay close together and keep a fairly fixed shape.",
   "example": "Ice is a solid form of water.",
@@ -2382,8 +2278,7 @@
   "topic": "science",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -2425,8 +2320,7 @@
   "topic": "science",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -2467,8 +2361,7 @@
   "topic": "science",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -2484,8 +2377,6 @@
   "example": "Water will freeze when the temperature falls below zero degrees Celsius.",
   "easy_example": "The water froze overnight.",
   "synonyms": [
-   "chill",
-   "ice",
    "solidify"
   ],
   "antonyms": [
@@ -2512,8 +2403,7 @@
   "topic": "science",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -2558,8 +2448,7 @@
   "topic": "science",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -2606,8 +2495,7 @@
   "topic": "science",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 3,
   "academic_importance": 3
@@ -2648,8 +2536,7 @@
   "topic": "emotions",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 4,
   "academic_importance": 3
@@ -2691,8 +2578,7 @@
   "topic": "emotions",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 3
@@ -2734,8 +2620,7 @@
   "topic": "emotions",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 4,
   "academic_importance": 3
@@ -2779,8 +2664,7 @@
   "topic": "emotions",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 4,
   "academic_importance": 3
@@ -2822,8 +2706,7 @@
   "topic": "emotions",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 4,
   "academic_importance": 3
@@ -2867,8 +2750,7 @@
   "topic": "emotions",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 4,
   "academic_importance": 3
@@ -2884,9 +2766,7 @@
   "example": "Every citizen has the right to use public services.",
   "easy_example": "She is a citizen of Canada.",
   "synonyms": [
-   "resident",
-   "national",
-   "inhabitant"
+   "national"
   ],
   "antonyms": [],
   "related": [
@@ -2907,8 +2787,7 @@
   "topic": "society",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 4,
   "academic_importance": 3
@@ -2947,8 +2826,7 @@
   "topic": "society",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 4
@@ -2990,8 +2868,7 @@
   "topic": "society",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 4,
   "academic_importance": 3
@@ -3030,8 +2907,7 @@
   "topic": "society",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 4,
   "academic_importance": 4
@@ -3071,8 +2947,7 @@
   "topic": "society",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 5
@@ -3115,8 +2990,7 @@
   "topic": "society",
   "exam_relevance": [
    "ielts",
-   "toefl",
-   "sat"
+   "toefl"
   ],
   "frequency": 5,
   "academic_importance": 4
@@ -3137,7 +3011,6 @@
    "break down"
   ],
   "antonyms": [
-   "combine",
    "ignore"
   ],
   "related": [
@@ -3365,10 +3238,7 @@
    "specify",
    "describe"
   ],
-  "antonyms": [
-   "confuse",
-   "obscure"
-  ],
+  "antonyms": [],
   "related": [
    "definition",
    "meaning"
@@ -3504,10 +3374,7 @@
    "finance",
    "bear"
   ],
-  "antonyms": [
-   "lack",
-   "owe"
-  ],
+  "antonyms": [],
   "related": [
    "affordable",
    "expense"
@@ -4833,10 +4700,7 @@
    "originate",
    "deduce"
   ],
-  "antonyms": [
-   "invent",
-   "discard"
-  ],
+  "antonyms": [],
   "related": [
    "derivation",
    "derivative"
@@ -5461,8 +5325,7 @@
   "easy_example": "Stakeholders discussed the plan.",
   "synonyms": [
    "participant",
-   "interested party",
-   "shareholder"
+   "interested party"
   ],
   "antonyms": [],
   "related": [
@@ -7125,13 +6988,9 @@
   "easy_example": "The test quantified the amount of salt.",
   "synonyms": [
    "measure",
-   "calculate",
-   "numerate"
+   "calculate"
   ],
-  "antonyms": [
-   "approximate",
-   "ignore"
-  ],
+  "antonyms": [],
   "related": [
    "quantity",
    "quantitative"
@@ -7224,10 +7083,7 @@
    "duplicate",
    "repeat"
   ],
-  "antonyms": [
-   "alter",
-   "destroy"
-  ],
+  "antonyms": [],
   "related": [
    "replication",
    "replicable"
@@ -7889,7 +7745,6 @@
   "example": "Economic uncertainty can sometimes increase xenophobia and hostility toward newcomers.",
   "easy_example": "Xenophobia harms social trust.",
   "synonyms": [
-   "nationalism",
    "nativism",
    "intolerance"
   ],
@@ -7987,10 +7842,7 @@
    "infer",
    "forecast"
   ],
-  "antonyms": [
-   "restrict",
-   "underestimate"
-  ],
+  "antonyms": [],
   "related": [
    "extrapolation",
    "trend"
@@ -8406,7 +8258,6 @@
   "example": "The pension manager has a fiduciary obligation to protect the contributors' savings.",
   "easy_example": "The adviser has fiduciary duties.",
   "synonyms": [
-   "trustee",
    "custodial",
    "advisory"
   ],
@@ -8418,9 +8269,7 @@
    "trustee",
    "stewardship"
   ],
-  "word_family": [
-   "fiducial"
-  ],
+  "word_family": [],
   "roots": [
    "Latin fiducia (trust)"
   ],
@@ -9265,11 +9114,7 @@
   "detailed_definition": "An egalitarian system seeks to minimize unfair differences in status, power, or access to resources.",
   "example": "The organization promotes an egalitarian workplace in which staff members share decision-making power.",
   "easy_example": "They prefer an egalitarian society.",
-  "synonyms": [
-   "impartial",
-   "level",
-   "equalist"
-  ],
+  "synonyms": [],
   "antonyms": [
    "elitist",
    "hierarchical"

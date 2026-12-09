@@ -5,6 +5,9 @@ import { AppText } from '../AppText';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
 import type { ServerSummary } from '@/src/utils/practiceSession';
+import { goalA11yLabel, goalLabel, goalProgress, type GoalSummary } from '@/src/utils/dailyGoal';
+import { DayMetrics } from '../learning/DayMetrics';
+import { ProgressBar } from '../ProgressBar';
 
 export type NextAction = { label: string; onPress: () => void; testID: string };
 
@@ -18,10 +21,12 @@ type Props = {
   onOpenWord: (id: string) => void;
   /** Optional block under the numbers (e.g. today's plan progress). */
   extra?: React.ReactNode;
+  /** Today's totals after this session (GET /home/summary; the same numbers as Home), if loaded. */
+  today?: GoalSummary | null;
 };
 
 /** End-of-session summary built from recorded answers only. */
-export function SessionSummary({ title, summary: s, localOnly, actions, onDone, onOpenWord, extra }: Props) {
+export function SessionSummary({ title, summary: s, localOnly, actions, onDone, onOpenWord, extra, today }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const needs = s.words.filter((w) => w.needs_review);
@@ -39,13 +44,25 @@ export function SessionSummary({ title, summary: s, localOnly, actions, onDone, 
         <Stat value={s.accuracy == null ? '–' : `${s.accuracy}%`} label="accuracy" />
       </View>
       <AppText variant="caption" color={colors.muted}>
-        {s.words_practised} {s.words_practised === 1 ? 'word' : 'words'} practised
+        {s.words_practised} {s.words_practised === 1 ? 'word' : 'words'} in this session
         {s.newly_mastered.length ? ` · ${s.newly_mastered.length} newly mastered` : ''}
       </AppText>
       {localOnly ? (
         <AppText variant="caption" color={colors.onWarningSoft} style={{ marginTop: 8 }}>
           Your answers are saved. The summary could not be loaded from the server, so it shows what this device recorded.
         </AppText>
+      ) : null}
+
+      {today ? (
+        <View style={styles.today} testID="session-today">
+          <AppText variant="label" color={colors.onSurfaceTertiary}>Today so far</AppText>
+          <AppText variant="bodyStrong" style={{ marginTop: 4 }}>
+            {goalProgress(today).complete ? "Today's goal is done" : goalLabel(goalProgress(today))}
+          </AppText>
+          <ProgressBar value={goalProgress(today).fraction} style={{ marginTop: 8, marginBottom: 6 }}
+            accessibilityLabel={goalA11yLabel(goalProgress(today))} />
+          <DayMetrics today={today.today} testID="session-day-metrics" />
+        </View>
       ) : null}
 
       {needs.length ? (
@@ -111,6 +128,7 @@ function WordGroup({ title, icon, tone, words, onOpenWord }: {
 
 const useStyles = makeStyles((t) => ({
   stats: { flexDirection: 'row', marginTop: t.spacing.xl, marginBottom: t.spacing.sm },
+  today: { marginTop: t.spacing.xl, paddingTop: t.spacing.lg, borderTopWidth: 1, borderTopColor: t.colors.divider },
   divider: { width: 1, backgroundColor: t.colors.divider, marginHorizontal: t.spacing.md },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
   list: { borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, backgroundColor: t.colors.surfaceSecondary, overflow: 'hidden' },

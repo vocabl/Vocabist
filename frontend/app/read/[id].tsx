@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { ipaLine } from '@/src/utils/pronunciation';
 import { View, Pressable, Modal, ActivityIndicator, Text } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -253,7 +254,7 @@ export default function Reader() {
                 <AppText variant="editorial" size={30}>{lookup.headword}</AppText>
                 {lookup.cefr ? <CefrBadge level={lookup.cefr} /> : null}
               </View>
-              {lookup.phonetic ? <AppText size={15} color={colors.muted} style={{ marginTop: 2 }}>{lookup.phonetic}</AppText> : null}
+              {ipaLine(lookup) ? <AppText size={15} color={colors.muted} style={{ marginTop: 2 }}>{ipaLine(lookup)}</AppText> : null}
               <AppText size={17} style={{ marginTop: 12, lineHeight: 24 }}>{lookup.simple_definition}</AppText>
               {lookup.example ? <AppText size={14} color={colors.onSurfaceTertiary} style={{ marginTop: 8, fontStyle: 'italic' }}>“{lookup.example}”</AppText> : null}
               {sourceNote(lookup.source) ? (
