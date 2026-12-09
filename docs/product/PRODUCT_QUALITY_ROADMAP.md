@@ -24,7 +24,7 @@ for their own sake.
 | Final approved logo | High | **Done. LOCKED: any change needs the owner's explicit authorisation** | `bb6852a`, `7af147b`, `b03a333` |
 | 5. Vocabulary content quality and learning effectiveness | High | **Partially completed**: repository content audited and corrected, learning and presentation fixes done; production content and human review need the owner (see the Phase 5 report) | this commit |
 | 6. Reading, learning tools, real-world English | High | **Partially completed**: reading, tap-to-learn, Learn from Text and Capture Words improved and tested; server-side save context and a phone check need the owner (`PHASE_6_IMPLEMENTATION_REPORT.md`) | `ab3a943`, `76189a4`, `aa142f1` |
-| 7. Speaking and listening | Medium | Mostly honest already (F-50); remaining items not started | – |
+| 7. Speaking and listening | Medium | **Partially completed**: slow playback, accent labels, listen-to-a-sentence questions and Speaking Studio reliability done and tested; real pronunciation scoring needs Azure credentials and a phone check (`PHASE_7_IMPLEMENTATION_REPORT.md`) | `2bc033d`, `7ddd065` |
 | 8. Design system and international polish | Medium | Fonts and palette done in WP1; approved logo on every brand placement; accessibility items open | `da2f91c`, `7af147b` |
 | 9. Performance, reliability, release readiness | High | Not started (apart from the crash fix) | – |
 
@@ -129,7 +129,24 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 | ID | Finding | Class | Sev | Evidence | Proposed action |
 |---|---|---|---|---|---|
 | F-50 | Without Azure the screen explains that nothing is recorded or scored, and no microphone prompt appears | F | – | `speaking/index.tsx:269-276` | **Done (`7201536`):** the Practice entry and screen title read "Listen & Repeat" while assessment is off (`/capabilities`, `/speaking/status`) |
-| F-51 | Pronunciation scoring needs `AZURE_SPEECH_KEY` / `AZURE_SPEECH_REGION` on the server | E | M | `ai/speech_assessment.py:51` | Owner configuration |
+| F-51 | Pronunciation scoring needs `AZURE_SPEECH_KEY` / `AZURE_SPEECH_REGION` on the server | E | M | `ai/speech_assessment.py:51` | **Owner configuration.** Still unverified against Azure: Phase 7 tested the server and app with the provider mocked only |
+| F-111 | No slow playback | UX | M | `audio.ts` | **Fixed (`2bc033d`):** Slow / Play it slower / Slower buttons; pitch-corrected file playback. Phone check (F-90) |
+| F-112 | Record could start twice; Stop and the 30 s limit could both send | D | M | `speaking/index.tsx` | **Fixed (`2bc033d`)** |
+| F-113 | Leaving the app kept recording and sent it on return | D | M | `speaking/index.tsx` | **Fixed (`2bc033d`):** stopped, deleted, nothing sent |
+| F-114 | No way back after denying the microphone | UX | L | `speaking/index.tsx` | **Fixed (`2bc033d`):** Try again; permission re-read on return from Settings |
+| F-115 | A recording could be resent only when offline | UX | L | `speaking/index.tsx` | **Fixed (`2bc033d`):** also after 502/503/504, same request id |
+| F-116 | The learner could not hear their own recording | UX | M | `speaking/index.tsx` | **Fixed (`2bc033d`):** Play my recording; file deleted on the next recording or on leaving |
+| F-117 | A provider failure used up an hourly speaking attempt | D | L | `server.py` `/speaking/assess` | **Fixed (`2bc033d`)** (mock-tested) |
+| F-118 | Android offered Record when the server could not convert AAC | D | M | `/speaking/status` | **Fixed (`2bc033d`):** `accepts_compressed` |
+| F-119 | Speaking screen could show one sentence and play another | D | M | `speaking/index.tsx` | **Fixed (`2bc033d`):** `sentenceIndex` |
+| F-120 | Sentence device-voice fallback always US | D | L | `audio.ts` | **Fixed (`2bc033d`)** |
+| F-121 | Flagged words without accuracy or a way to hear them | UX | L | `speaking.ts` | **Fixed (`2bc033d`)** (mock-tested) |
+| F-122 | Speaking picker ignored the learner's level | UX | L | `speaking/index.tsx` | **Fixed (`2bc033d`)** |
+| F-123 | Listening practice was single words only | P | M | `server.py` listening source | **Fixed (`2bc033d`):** `listening_sentence` from stored examples, one hearable answer |
+| F-124 | "Recorded pronunciation" shown when a UK request played a US recording | UX | L | `PronunciationControls.tsx` | **Fixed (`7ddd065`):** the label names the accent that played |
+| F-125 | ffmpeg conversion blocked the event loop | D | L | `server.py` | **Fixed (`2bc033d`):** worker thread |
+| F-126 | Speaking rate limit and duplicate cache are per process | P | L | `server.py` `_speak_hits` | Open: move to the database or a shared store if the server runs several workers |
+| F-127 | `speaking_attempt` events have no retention limit beyond account deletion | O | L | `analytics_events` | **Owner:** decide a retention period |
 
 ### Phase 8: design and accessibility
 
