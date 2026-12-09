@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from vocab_schema import normalize_headword
+import answer_leak
 
 MODES = [
     "multiple_choice", "synonym_select", "antonym_select", "true_false",
@@ -77,13 +78,21 @@ def relation_headwords(word: Dict[str, Any], field: str) -> List[str]:
     return out
 
 
-def _definition(word: Dict[str, Any]) -> str:
+def _stored_definition(word: Dict[str, Any]) -> str:
+    """The word's first stored definition, as written (shown after answering)."""
     if word.get("simple_definition"):
         return word["simple_definition"]
     for m in word.get("meanings", []) or []:
         if m.get("definition"):
             return m["definition"]
     return ""
+
+
+def _definition(word: Dict[str, Any]) -> str:
+    """The definition used inside questions: a stored definition that does not name the word
+    (answer_leak.question_definition), or "" when every stored definition names it, in which
+    case no question shows a definition of this word."""
+    return answer_leak.question_definition(word) or ""
 
 
 def _example(word: Dict[str, Any]) -> str:
@@ -152,7 +161,10 @@ def pick_distractor_words(word: Dict[str, Any], pool: List[Dict[str, Any]], n: i
             0 if w.get("topic") == topic else 1,
         )
 
-    cands = [w for w in pool if w.get("id") != wid and not _is_connected(word, w, keys)]
+    hw = word.get("headword") or ""
+    cands = [w for w in pool if w.get("id") != wid and not _is_connected(word, w, keys)
+             # a form of the target ("socially" for "social") would be a second right answer
+             and not answer_leak.same_word(w.get("headword") or "", hw)]
     rng.shuffle(cands)                      # deterministic tie-break (seeded)
     cands.sort(key=score)
     out: List[Tuple[str, Dict[str, Any]]] = []
@@ -166,6 +178,8 @@ def pick_distractor_words(word: Dict[str, Any], pool: List[Dict[str, Any]], n: i
             continue
         if value is _definition and (_too_similar(v, str(correct_val)) or any(_too_similar(v, o) for o, _ in out)):
             continue
+        if value is _definition and answer_leak.mention(v, hw):
+            continue                      # a wrong option that names the target word would point to it
         used.add(key)
         out.append((v, w))
         if len(out) >= n:
@@ -223,7 +237,9 @@ def _exact_example(word: Dict[str, Any]) -> Optional[Tuple[str, str]]:
     pat = re.compile(rf"(?<![A-Za-z]){re.escape(hw)}(?![A-Za-z])", re.IGNORECASE)
     for ex in _examples(word):
         if pat.search(ex):
-            return ex, pat.sub("_____", ex)
+            blanked = pat.sub("_____", ex)
+            if not answer_leak.mention(blanked, hw):      # no "socially" left next to the blank
+                return ex, blanked
     return None
 
 
@@ -265,12 +281,22 @@ def validate_question(q: Optional[Dict[str, Any]]) -> bool:
 # --------------------------------------------------------------------------- #
 # per-mode builders → dict or None (None = cannot build from canonical content)
 # --------------------------------------------------------------------------- #
+def _say(word: Dict[str, Any], *prompts: str) -> str:
+    """The first wording that does not contain the answer word: the usual instruction can
+    itself be the target ("choose", "listen", "mean", "word"), so alternatives say the same
+    thing in other words. The question validator still checks the result."""
+    for p in prompts:
+        if not answer_leak.mention(p, word.get("headword") or ""):
+            return p
+    return prompts[0]
+
+
 def _base(word: Dict[str, Any], mode: str) -> Dict[str, Any]:
     exs = _examples(word)
     return {"question_id": f"{word['id']}:{mode}", "word_id": word["id"],
             "headword": word["headword"], "mode": mode,
             "phonetic": word.get("phonetic"), "part_of_speech": word.get("part_of_speech"),
-            "source": "canonical", "explanation": _definition(word),
+            "source": "canonical", "explanation": _definition(word) or _stored_definition(word),
             "example": exs[0] if exs else None, "metadata": {}}
 
 
@@ -311,7 +337,8 @@ def _word_recognition(word, pool, rng):
     opts = [word["headword"]] + [v for v, _ in pairs]
     rng.shuffle(opts)
     q = _base(word, "word_recognition")
-    q["prompt"] = f"Which word means: {d}"
+    q["prompt"] = _say(word, f"Which word means: {d}", f"Find the word for this meaning: {d}",
+                       f"Choose the matching term: {d}")
     q["metadata"]["option_notes"] = _option_notes(pairs, "headword")
     return _finish(q, word["headword"], opts)
 
@@ -323,7 +350,8 @@ def _listening_choice(word, pool, rng):
     opts = [word["headword"]] + [v for v, _ in pairs]
     rng.shuffle(opts)
     q = _base(word, "listening_choice")
-    q["prompt"] = "Listen, then choose the word you hear."
+    q["prompt"] = _say(word, "Listen, then choose the word you hear.", "Which word do you hear?",
+                       "Play the recording and pick what you heard.")
     q["audio"] = True
     q["metadata"]["option_notes"] = _option_notes(pairs, "headword")
     return _finish(q, word["headword"], opts)
@@ -374,7 +402,8 @@ def _listening_sentence(word, pool, rng):
     opts = [word["headword"]] + [v for v, _ in pairs]
     rng.shuffle(opts)
     q = _base(word, "listening_sentence")
-    q["prompt"] = "Listen to the sentence, then choose the word you heard in it."
+    q["prompt"] = _say(word, "Listen to the sentence, then choose the word you heard in it.",
+                       "Which word is in the sentence you hear?", "Play the recording: which of these is in it?")
     q["audio"] = True
     q["audio_kind"] = "sentence"
     q["sentence"] = sentence
@@ -389,7 +418,8 @@ def _listening_spelling(word, pool, rng):
     if " " in hw.strip() or len(hw) < 3:
         return None
     q = _base(word, "listening_spelling")
-    q["prompt"] = "Listen, then type the word you hear."
+    q["prompt"] = _say(word, "Listen, then type the word you hear.", "Type what you hear.",
+                       "Spell the word from the recording.")
     q["input"] = "text"
     q["audio"] = True
     q["hint"] = f"{len(hw)} letters"
@@ -448,7 +478,8 @@ def _spelling(word, pool, rng):
     if not d:
         return None
     q = _base(word, "spelling")
-    q["prompt"] = f"Spell the word that means: {d}"
+    q["prompt"] = _say(word, f"Spell the word that means: {d}", f"Type the word for this meaning: {d}",
+                       f"Write the term: {d}")
     q["input"] = "text"
     hw = word["headword"]
     q["hint"] = hw[0] + "\u2022" * (len(hw) - 1)
@@ -471,8 +502,9 @@ def _fill_blank(word, pool, rng, mode="fill_blank"):
     opts = [word["headword"]] + [v for v, _ in pairs]
     rng.shuffle(opts)
     q = _base(word, mode)
-    verb = "Fill the blank" if mode == "fill_blank" else "Which word completes the sentence"
-    q["prompt"] = f"{verb}:\n{blanked}"
+    verbs = (["Fill the blank", "Choose the missing word", "Complete it"] if mode == "fill_blank"
+             else ["Which word completes the sentence", "Choose the missing word", "Complete it"])
+    q["prompt"] = _say(word, *[f"{v}:\n{blanked}" for v in verbs])
     q["metadata"]["sentence"] = example
     q["metadata"]["option_notes"] = _option_notes(pairs, "headword")
     return _finish(q, word["headword"], opts)
@@ -502,7 +534,9 @@ def _collocation(word, pool, rng):
     opts = [word["headword"]] + [v for v, _ in pairs]
     rng.shuffle(opts)
     q = _base(word, "collocation")
-    q["prompt"] = "Which word completes this common phrase?\n" + " ".join("____" if j == i else t for j, t in enumerate(toks))
+    phrase = " ".join("____" if j == i else t for j, t in enumerate(toks))
+    q["prompt"] = _say(word, f"Which word completes this common phrase?\n{phrase}", f"Choose the missing word:\n{phrase}",
+                       f"Complete it:\n{phrase}")
     q["metadata"]["collocation"] = c
     q["metadata"]["option_notes"] = _option_notes(pairs, "headword")
     q["explanation"] = f"\u201c{c}\u201d is a natural combination. {_definition(word) or ''}".strip()
@@ -621,7 +655,8 @@ def _confusing_words(word, pool, rng):
         return None
     rng.shuffle(clean)
     q = _base(word, "confusing_words")
-    q["prompt"] = f"Which word means: {d}?"
+    q["prompt"] = _say(word, f"Which word means: {d}?", f"Find the word for this meaning: {d}",
+                       f"Choose the matching term: {d}")
     q["metadata"]["confusing_with"] = targets
     return _finish(q, word["headword"], clean)
 
@@ -676,8 +711,29 @@ def build_question(word: Dict[str, Any], mode: str, pool: List[Dict[str, Any]]) 
     q = builder(word, pool, _rng(word["id"], mode))
     if q is None or not validate_question(q):
         return None
+    leaks = answer_leak.check_question(q, word.get("headword"))
+    if leaks:
+        _log_leak(word.get("id"), mode, leaks)
+        return None                       # the caller falls back to another mode, or skips the word
     q.setdefault("difficulty", 0.5)
     return q
+
+
+_LEAK_LOGGED: Dict[Tuple[str, str], bool] = {}
+
+
+def _log_leak(word_id: Any, mode: str, codes: List[str]) -> None:
+    """One line per word and mode per process: content ids and rule codes only."""
+    key = (str(word_id), mode)
+    if key in _LEAK_LOGGED:
+        return
+    if len(_LEAK_LOGGED) > 5000:
+        _LEAK_LOGGED.clear()
+    _LEAK_LOGGED[key] = True
+    import json
+    import logging
+    logging.getLogger("vocabist").info(json.dumps({"event": "question_leak_rejected", "word_id": str(word_id),
+                                                   "mode": mode, "codes": codes}))
 
 
 # --------------------------------------------------------------------------- #
@@ -847,7 +903,14 @@ def rebuild_question(word: Dict[str, Any], mode: str, pool: List[Dict[str, Any]]
     the server can score an answer without trusting the client."""
     if mode not in _BUILDERS or mode in UNSCORED_MODES:
         return None
-    return build_question(word, mode, pool)
+    q = build_question(word, mode, pool)
+    if q and mode in ("multiple_choice", "context_choice"):
+        # a session started before the leak fix showed the stored definition as the right option;
+        # choosing it is still right (server-side only: never sent to the app)
+        raw = _stored_definition(word)
+        if raw and _norm_text(raw) != _norm_text(str(q["answer"])):
+            q["accepted_answers"] = [raw]
+    return q
 
 
 # --------------------------------------------------------------------------- #
@@ -880,7 +943,7 @@ def score_answer(question: Dict[str, Any], answer: str,
         ok = na == nc
         reasons.append("correct_spelling" if ok else "spelling_error")
     else:
-        ok = na == nc
+        ok = na == nc or any(na == _norm_text(str(a)) for a in question.get("accepted_answers") or [])
         reasons.append("correct_option" if ok else "wrong_option")
 
     return {"correct": bool(ok), "normalized_answer": na,

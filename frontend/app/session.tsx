@@ -18,6 +18,7 @@ import { ListenPrompt } from '@/src/components/practice/ListenPrompt';
 import { SessionHeader } from '@/src/components/practice/SessionHeader';
 import { SessionSummary, type NextAction } from '@/src/components/practice/SessionSummary';
 import { api, ApiError } from '@/src/api/client';
+import { answerLeak } from '@/src/utils/answerLeak';
 import { useToast } from '@/src/components/Toast';
 import { useAuth } from '@/src/auth/AuthContext';
 import { tabHref } from '@/src/navigation';
@@ -479,6 +480,8 @@ export default function Session() {
   if (!q) return null;
   const scored = isScored(q);
   const isText = q.input === 'text';
+  // an item stored before the server's answer-leak rule: withdrawn, never shown (server check in answer_leak.py)
+  const leaked = phase === 'question' && scored && !q.result ? answerLeak(q) : null;
   const canCheck = !!answerText && !submitting;
   const progressIndex = questions.slice(0, index).filter(isScored).length;
 
@@ -511,6 +514,14 @@ export default function Session() {
             <UseItPanel wordId={q.word_id} headword={q.headword} />
           </View>
         ) : (
+          leaked ? (
+          <View testID="question-withdrawn" accessibilityLiveRegion="polite">
+            <AppText variant="title" style={styles.prompt}>This question was removed</AppText>
+            <AppText variant="body" color={colors.muted}>
+              It showed its own answer, so it would not test you. Nothing is recorded; continue with the next one.
+            </AppText>
+          </View>
+          ) : (
           <View testID={`question-${q.mode}`}>
             <QuestionPrompt q={q} />
             {q.audio ? (
@@ -558,6 +569,7 @@ export default function Session() {
               </View>
             ) : null}
           </View>
+          )
         )}
       </KeyboardAwareScrollView>
 
@@ -570,6 +582,8 @@ export default function Session() {
               <Button label={index + 1 >= questions.length ? 'Finish' : 'Continue'} onPress={advance} testID="sentence-continue" />
             ) : phase === 'feedback' ? (
               <Button label={index + 1 >= questions.length ? 'See results' : 'Continue'} onPress={advance} testID="next-button" />
+            ) : leaked ? (
+              <Button label={index + 1 >= questions.length ? 'Finish' : 'Next question'} onPress={advance} testID="withdrawn-continue" />
             ) : (
               <View style={{ gap: 6 }}>
                 <Button

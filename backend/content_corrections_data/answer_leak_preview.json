@@ -1,0 +1,817 @@
+{
+ "note": "Preview only: nothing is applied. Review each line before any edit.",
+ "corrections": [
+  {
+   "word_id": "class",
+   "headword": "class",
+   "field": "simple_definition",
+   "current": "A class is a group of students who learn together.",
+   "proposed": "a group of students who learn together.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "study",
+   "headword": "study",
+   "field": "simple_definition",
+   "current": "To study means to spend time learning about something.",
+   "proposed": "to spend time learning about something.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "learn",
+   "headword": "learn",
+   "field": "simple_definition",
+   "current": "To learn means to gain knowledge or a skill.",
+   "proposed": "to gain knowledge or a skill.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "question",
+   "headword": "question",
+   "field": "simple_definition",
+   "current": "A question is something that you ask to get information.",
+   "proposed": "something that you ask to get information.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "business",
+   "headword": "business",
+   "field": "simple_definition",
+   "current": "Business is the activity of buying and selling goods or services.",
+   "proposed": "the activity of buying and selling goods or services.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "company",
+   "headword": "company",
+   "field": "simple_definition",
+   "current": "A company is an organization that sells goods or services.",
+   "proposed": "an organization that sells goods or services.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "customer",
+   "headword": "customer",
+   "field": "simple_definition",
+   "current": "A customer is a person who buys something from a business.",
+   "proposed": "a person who buys something from a business.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "price",
+   "headword": "price",
+   "field": "simple_definition",
+   "current": "A price is the amount of money needed to buy something.",
+   "proposed": "the amount of money needed to buy something.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "office",
+   "headword": "office",
+   "field": "simple_definition",
+   "current": "An office is a room or building where people do business work.",
+   "proposed": "a room or building where people do business work.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "friend",
+   "headword": "friend",
+   "field": "simple_definition",
+   "current": "A friend is a person you know well and like.",
+   "proposed": "a person you know well and like.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "enemy",
+   "headword": "enemy",
+   "field": "simple_definition",
+   "current": "An enemy is a person or group that dislikes or fights another person or group.",
+   "proposed": "a person or group that dislikes or fights another person or group.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "group",
+   "headword": "group",
+   "field": "simple_definition",
+   "current": "A group is a number of people or things together.",
+   "proposed": "a number of people or things together.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "help",
+   "headword": "help",
+   "field": "simple_definition",
+   "current": "To help means to make something easier for someone.",
+   "proposed": "to make something easier for someone.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "together",
+   "headword": "together",
+   "field": "simple_definition",
+   "current": "Together means with another person or group in the same place or activity.",
+   "proposed": "with another person or group in the same place or activity.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "exam",
+   "headword": "exam",
+   "field": "simple_definition",
+   "current": "An exam is a formal test of someone's knowledge or ability.",
+   "proposed": "a formal test of someone's knowledge or ability.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "topic",
+   "headword": "topic",
+   "field": "simple_definition",
+   "current": "A topic is the subject that people speak or write about.",
+   "proposed": "the subject that people speak or write about.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "subject",
+   "headword": "subject",
+   "field": "simple_definition",
+   "current": "A subject is an area of education that students learn.",
+   "proposed": "an area of education that students learn.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "result",
+   "headword": "result",
+   "field": "simple_definition",
+   "current": "A result is the outcome of an action, event, or test.",
+   "proposed": "the outcome of an action, event, or test.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "employee",
+   "headword": "employee",
+   "field": "simple_definition",
+   "current": "An employee is a person who is paid to work for an organization.",
+   "proposed": "a person who is paid to work for an organization.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "manager",
+   "headword": "manager",
+   "field": "simple_definition",
+   "current": "A manager is a person who controls or organizes the work of others.",
+   "proposed": "a person who controls or organizes the work of others.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "market",
+   "headword": "market",
+   "field": "simple_definition",
+   "current": "A market is a place or system where people buy and sell goods or services.",
+   "proposed": "a place or system where people buy and sell goods or services.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "cost",
+   "headword": "cost",
+   "field": "simple_definition",
+   "current": "Cost is the amount of money needed to pay for something.",
+   "proposed": "the amount of money needed to pay for something.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "order",
+   "headword": "order",
+   "field": "simple_definition",
+   "current": "An order is a request for goods or services.",
+   "proposed": "a request for goods or services.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "melt",
+   "headword": "melt",
+   "field": "simple_definition",
+   "current": "To melt means to become liquid because of heat.",
+   "proposed": "to become liquid because of heat.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "freeze",
+   "headword": "freeze",
+   "field": "simple_definition",
+   "current": "To freeze means to become hard because of very low temperature.",
+   "proposed": "to become hard because of very low temperature.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "observe",
+   "headword": "observe",
+   "field": "simple_definition",
+   "current": "To observe means to watch something carefully.",
+   "proposed": "to watch something carefully.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "discover",
+   "headword": "discover",
+   "field": "simple_definition",
+   "current": "To discover means to find something for the first time.",
+   "proposed": "to find something for the first time.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "fear",
+   "headword": "fear",
+   "field": "simple_definition",
+   "current": "Fear is the feeling you have when you think something bad may happen.",
+   "proposed": "the feeling you have when you think something bad may happen.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "hope",
+   "headword": "hope",
+   "field": "simple_definition",
+   "current": "Hope is a feeling that something good may happen.",
+   "proposed": "a feeling that something good may happen.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "citizen",
+   "headword": "citizen",
+   "field": "simple_definition",
+   "current": "A citizen is a person who legally belongs to a country.",
+   "proposed": "a person who legally belongs to a country.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "law",
+   "headword": "law",
+   "field": "simple_definition",
+   "current": "A law is an official rule that people must follow.",
+   "proposed": "an official rule that people must follow.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "vote",
+   "headword": "vote",
+   "field": "simple_definition",
+   "current": "To vote is to choose a person or plan in an election.",
+   "proposed": "to choose a person or plan in an election.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "community",
+   "headword": "community",
+   "field": "simple_definition",
+   "current": "A community is a group of people who live in the same area or share an interest.",
+   "proposed": "a group of people who live in the same area or share an interest.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "government",
+   "headword": "government",
+   "field": "simple_definition",
+   "current": "A government is the group or system that controls a country.",
+   "proposed": "the group or system that controls a country.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "public",
+   "headword": "public",
+   "field": "simple_definition",
+   "current": "Public means available to everyone or connected with ordinary people and government.",
+   "proposed": "available to everyone or connected with ordinary people and government.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "appointment",
+   "headword": "appointment",
+   "field": "simple_definition",
+   "current": "An appointment is an arranged time to meet someone or receive a service.",
+   "proposed": "an arranged time to meet someone or receive a service.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "commute",
+   "headword": "commute",
+   "field": "simple_definition",
+   "current": "To commute means to travel regularly between home and work or school.",
+   "proposed": "to travel regularly between home and work or school.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "routine",
+   "headword": "routine",
+   "field": "simple_definition",
+   "current": "A routine is a usual pattern of activities that someone follows regularly.",
+   "proposed": "a usual pattern of activities that someone follows regularly.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "schedule",
+   "headword": "schedule",
+   "field": "simple_definition",
+   "current": "A schedule is a plan that shows when activities or events will happen.",
+   "proposed": "a plan that shows when activities or events will happen.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "profit",
+   "headword": "profit",
+   "field": "simple_definition",
+   "current": "Profit is the money left after a business pays its costs.",
+   "proposed": "the money left after a business pays its costs.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "budget",
+   "headword": "budget",
+   "field": "simple_definition",
+   "current": "A budget is a plan for how money will be earned and spent.",
+   "proposed": "a plan for how money will be earned and spent.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "branch",
+   "headword": "branch",
+   "field": "simple_definition",
+   "current": "A branch is a local office or shop belonging to a larger organization.",
+   "proposed": "a local office or shop belonging to a larger organization.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "client",
+   "headword": "client",
+   "field": "simple_definition",
+   "current": "A client is a person or organization that pays for professional services.",
+   "proposed": "a person or organization that pays for professional services.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "hire",
+   "headword": "hire",
+   "field": "simple_definition",
+   "current": "To hire someone is to give them paid work.",
+   "proposed": "to give them paid work.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "supply",
+   "headword": "supply",
+   "field": "simple_definition",
+   "current": "To supply something is to provide it when it is needed.",
+   "proposed": "to provide it when it is needed.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "culture",
+   "headword": "culture",
+   "field": "simple_definition",
+   "current": "Culture is the beliefs, customs, and way of life of a society.",
+   "proposed": "the beliefs, customs, and way of life of a society.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "poverty",
+   "headword": "poverty",
+   "field": "simple_definition",
+   "current": "Poverty is the condition of having very little money or few basic resources.",
+   "proposed": "the condition of having very little money or few basic resources.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "equality",
+   "headword": "equality",
+   "field": "simple_definition",
+   "current": "Equality is the state of having the same rights and opportunities as others.",
+   "proposed": "the state of having the same rights and opportunities as others.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "volunteer",
+   "headword": "volunteer",
+   "field": "simple_definition",
+   "current": "A volunteer is a person who offers to work without being paid.",
+   "proposed": "a person who offers to work without being paid.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "tradition",
+   "headword": "tradition",
+   "field": "simple_definition",
+   "current": "A tradition is a custom or belief passed from one generation to another.",
+   "proposed": "a custom or belief passed from one generation to another.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "sufficient",
+   "headword": "sufficient",
+   "field": "simple_definition",
+   "current": "Sufficient means enough for a particular purpose.",
+   "proposed": "enough for a particular purpose.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "temporary",
+   "headword": "temporary",
+   "field": "simple_definition",
+   "current": "Temporary describes something that lasts for only a limited time.",
+   "proposed": "used to describe something that lasts for only a limited time.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "revenue",
+   "headword": "revenue",
+   "field": "simple_definition",
+   "current": "Revenue is the money that an organization receives from its activities.",
+   "proposed": "the money that an organization receives from its activities.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "negotiate",
+   "headword": "negotiate",
+   "field": "simple_definition",
+   "current": "To negotiate is to discuss something in order to reach an agreement.",
+   "proposed": "to discuss something in order to reach an agreement.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "allocate",
+   "headword": "allocate",
+   "field": "simple_definition",
+   "current": "To allocate something is to give it to a particular person, group, or purpose.",
+   "proposed": "to give it to a particular person, group, or purpose.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "merger",
+   "headword": "merger",
+   "field": "simple_definition",
+   "current": "A merger is the joining of two organizations to form one.",
+   "proposed": "the joining of two organizations to form one.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "stakeholder",
+   "headword": "stakeholder",
+   "field": "simple_definition",
+   "current": "A stakeholder is a person or group affected by or interested in an organization's activities.",
+   "proposed": "a person or group affected by or interested in an organization's activities.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "overhead",
+   "headword": "overhead",
+   "field": "simple_definition",
+   "current": "Overhead is the regular operating expense of an organization that is not directly linked to producing a specific item.",
+   "proposed": "the regular operating expense of an organization that is not directly linked to producing a specific item.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "molecule",
+   "headword": "molecule",
+   "field": "simple_definition",
+   "current": "A molecule is the smallest unit of a substance that can exist independently and keep its chemical properties.",
+   "proposed": "the smallest unit of a substance that can exist independently and keep its chemical properties.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "gravity",
+   "headword": "gravity",
+   "field": "simple_definition",
+   "current": "Gravity is the force that attracts objects toward one another.",
+   "proposed": "the force that attracts objects toward one another.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "density",
+   "headword": "density",
+   "field": "simple_definition",
+   "current": "Density is the amount of mass contained in a particular volume.",
+   "proposed": "the amount of mass contained in a particular volume.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "species",
+   "headword": "species",
+   "field": "simple_definition",
+   "current": "A species is a group of similar living organisms that can reproduce with one another.",
+   "proposed": "a group of similar living organisms that can reproduce with one another.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "variable",
+   "headword": "variable",
+   "field": "simple_definition",
+   "current": "A variable is a factor or quantity that can change in a scientific study or calculation.",
+   "proposed": "a factor or quantity that can change in a scientific study or calculation.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "prejudice",
+   "headword": "prejudice",
+   "field": "simple_definition",
+   "current": "Prejudice is an unfair opinion about a person or group formed without enough knowledge.",
+   "proposed": "an unfair opinion about a person or group formed without enough knowledge.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "diversity",
+   "headword": "diversity",
+   "field": "simple_definition",
+   "current": "Diversity is the presence of people or things that are different from one another.",
+   "proposed": "the presence of people or things that are different from one another.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "welfare",
+   "headword": "welfare",
+   "field": "simple_definition",
+   "current": "Welfare is the health, happiness, and general well-being of people.",
+   "proposed": "the health, happiness, and general well-being of people.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "institution",
+   "headword": "institution",
+   "field": "simple_definition",
+   "current": "An institution is an established organization created for a particular purpose.",
+   "proposed": "an established organization created for a particular purpose.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "legislation",
+   "headword": "legislation",
+   "field": "simple_definition",
+   "current": "Legislation is a set of official rules made by a law-making body.",
+   "proposed": "a set of official rules made by a law-making body.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "procrastinate",
+   "headword": "procrastinate",
+   "field": "simple_definition",
+   "current": "To procrastinate is to delay doing something unnecessarily.",
+   "proposed": "to delay doing something unnecessarily.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "phenomenon",
+   "headword": "phenomenon",
+   "field": "simple_definition",
+   "current": "A phenomenon is an event or process that can be seen, measured, or studied.",
+   "proposed": "an event or process that can be seen, measured, or studied.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "quantify",
+   "headword": "quantify",
+   "field": "simple_definition",
+   "current": "To quantify something is to measure or express it as a number.",
+   "proposed": "to measure or express it as a number.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "synthesis",
+   "headword": "synthesis",
+   "field": "simple_definition",
+   "current": "Synthesis is the combination of separate ideas or substances into a whole.",
+   "proposed": "the combination of separate ideas or substances into a whole.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "catalyst",
+   "headword": "catalyst",
+   "field": "simple_definition",
+   "current": "A catalyst is a substance that makes a chemical reaction happen faster without being used up.",
+   "proposed": "a substance that makes a chemical reaction happen faster without being used up.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "correlation",
+   "headword": "correlation",
+   "field": "simple_definition",
+   "current": "Correlation is a relationship in which two measured features tend to vary together.",
+   "proposed": "a relationship in which two measured features tend to vary together.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "bureaucracy",
+   "headword": "bureaucracy",
+   "field": "simple_definition",
+   "current": "Bureaucracy is a system in which decisions are made through many official rules and procedures.",
+   "proposed": "a system in which decisions are made through many official rules and procedures.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "cohesion",
+   "headword": "cohesion",
+   "field": "simple_definition",
+   "current": "Cohesion is the state of being united and working well together.",
+   "proposed": "the state of being united and working well together.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "inequality",
+   "headword": "inequality",
+   "field": "simple_definition",
+   "current": "Inequality is an unfair difference in wealth, rights, opportunities, or treatment.",
+   "proposed": "an unfair difference in wealth, rights, opportunities, or treatment.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "marginalize",
+   "headword": "marginalize",
+   "field": "simple_definition",
+   "current": "To marginalize someone is to treat them as unimportant or prevent them from having a full role in society.",
+   "proposed": "to treat them as unimportant or prevent them from having a full role in society.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "polarization",
+   "headword": "polarization",
+   "field": "simple_definition",
+   "current": "Polarization is the process by which opinions or groups become increasingly divided into opposing sides.",
+   "proposed": "the process by which opinions or groups become increasingly divided into opposing sides.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "xenophobia",
+   "headword": "xenophobia",
+   "field": "simple_definition",
+   "current": "Xenophobia is an intense dislike or fear of people from other countries or cultures.",
+   "proposed": "an intense dislike or fear of people from other countries or cultures.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "embezzle",
+   "headword": "embezzle",
+   "field": "simple_definition",
+   "current": "To embezzle is to secretly take money that has been entrusted to you.",
+   "proposed": "to secretly take money that has been entrusted to you.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "insolvency",
+   "headword": "insolvency",
+   "field": "simple_definition",
+   "current": "Insolvency is the condition of being unable to pay debts when they are due.",
+   "proposed": "the condition of being unable to pay debts when they are due.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "oligopoly",
+   "headword": "oligopoly",
+   "field": "simple_definition",
+   "current": "An oligopoly is a market controlled by a small number of powerful sellers.",
+   "proposed": "a market controlled by a small number of powerful sellers.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "disbursement",
+   "headword": "disbursement",
+   "field": "simple_definition",
+   "current": "A disbursement is an official payment of money from a fund or account.",
+   "proposed": "an official payment of money from a fund or account.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "arbitrage",
+   "headword": "arbitrage",
+   "field": "simple_definition",
+   "current": "Arbitrage is the practice of making a profit from price differences for the same asset in different markets.",
+   "proposed": "the practice of making a profit from price differences for the same asset in different markets.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "melancholy",
+   "headword": "melancholy",
+   "field": "simple_definition",
+   "current": "Melancholy is a quiet and lasting feeling of sadness.",
+   "proposed": "a quiet and lasting feeling of sadness.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "trepidation",
+   "headword": "trepidation",
+   "field": "simple_definition",
+   "current": "Trepidation is a nervous feeling about something that may happen.",
+   "proposed": "a nervous feeling about something that may happen.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  },
+  {
+   "word_id": "euphoria",
+   "headword": "euphoria",
+   "field": "simple_definition",
+   "current": "Euphoria is an intense feeling of happiness and excitement.",
+   "proposed": "an intense feeling of happiness and excitement.",
+   "rule": "leading self-reference removed",
+   "source": "word_bank.json"
+  }
+ ],
+ "human_review": [
+  {
+   "word_id": "teacher",
+   "headword": "teacher",
+   "current": "a person whose job is to teach",
+   "source": "content_batches/p7-words-a1-a2"
+  },
+  {
+   "word_id": "uncomfortable",
+   "headword": "uncomfortable",
+   "current": "not physically comfortable, or slightly embarrassed or worried",
+   "source": "content_batches/p7-words-a1-a2"
+  },
+  {
+   "word_id": "a pinch of salt",
+   "headword": "a pinch of salt",
+   "current": "used in “take something with a pinch of salt”: to not completely believe something",
+   "source": "content_batches/p7-expressions"
+  }
+ ]
+}

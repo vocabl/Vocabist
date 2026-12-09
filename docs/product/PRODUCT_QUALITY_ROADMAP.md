@@ -212,6 +212,7 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 | F-154 | No operator diagnosis or reset path without email delivery | P | M | `password_reset.py` | **Completed (`ebb7da5`):** `tools/admin_account.py` |
 | F-155 | A listed admin address could be re-registered by anyone if `ADMIN_USER_IDS` is empty | P | H | `admin_routes.py` | **Requires owner action:** set `ADMIN_USER_IDS` with the admin's user id (procedure step 3) |
 | F-156 | Privacy text said recordings leave the phone at once | D | L | `privacy.tsx` | **Completed (`1c1fe40`)** |
+| F-157 | **Answer leakage**: questions showed the target word in the stem ("Which word means: Social describes …") or as the only option repeating it; wrong options named their own words; some instructions contained the target ("choose", "listen"); "Which sentence uses X correctly?" was always guessable | D | C | owner's Android test; `practice_engine.py` used stored definitions as written; repository audit: 1,162 of 6,944 built questions leaked, 653 self-naming wrong options | **Completed in code (this commit):** `answer_leak.py` (token-aware rules, safe definition rewrites, validation of every built question, fallback or skip, safe log line), app safety net for stored items; after: 0 leaks. **Requires owner action:** deploy the API, run the read-only production audit, review `answer_leak_preview.json` (88 rewrites, 3 for human review). Report: `ANSWER_LEAKAGE_AUDIT.md` |
 
 ## Phase 1 report
 
