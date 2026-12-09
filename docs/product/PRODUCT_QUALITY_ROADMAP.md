@@ -25,6 +25,7 @@ for their own sake.
 | 5. Vocabulary content quality and learning effectiveness | High | **Partially completed**: repository content audited and corrected, learning and presentation fixes done; production content and human review need the owner (see the Phase 5 report) | this commit |
 | 6. Reading, learning tools, real-world English | High | **Partially completed**: reading, tap-to-learn, Learn from Text and Capture Words improved and tested; server-side save context and a phone check need the owner (`PHASE_6_IMPLEMENTATION_REPORT.md`) | `ab3a943`, `76189a4`, `aa142f1` |
 | 7. Speaking and listening | Medium | **Partially completed**: slow playback, accent labels, listen-to-a-sentence questions and Speaking Studio reliability done and tested; real pronunciation scoring needs Azure credentials and a phone check (`PHASE_7_IMPLEMENTATION_REPORT.md`) | `2bc033d`, `7ddd065` |
+| Learning experience expansion (intro, Listen & Repeat, 100 situations, 149 new confused-word sets) | High | **Done in code; content awaits review.** All 249 library records are drafts (0 published); 60 situations need proposed migration 026; scoring needs Azure (`REAL_WORLD_ENGLISH_CONTENT_REPORT.md`, `CONFUSED_WORDS_CONTENT_REPORT.md`, `LISTEN_REPEAT_IMPROVEMENTS.md`) | see the report below |
 | 8. Design system and international polish | Medium | Fonts and palette done in WP1; approved logo on every brand placement; accessibility items open | `da2f91c`, `7af147b` |
 | 9. Performance, reliability, release readiness | High | **Partially completed** (addendum: dark mode done in code; profile photo done in code, table migration awaiting owner approval; administrator access requires the owner, see `docs/ADMIN_ACCOUNT_RECOVERY.md`): secret scan fixed; event paging, event-loop blocking, filter escaping, bounded caches, session expiry and retry behaviour fixed and tested; CI green. Physical-device tests (F-90), production checks and owner decisions remain (`PHASE_9_IMPLEMENTATION_REPORT.md`, `RELEASE_READINESS_CHECKLIST.md`) | `d9d75b2`, `311bc1f`, `f0bd804`, `ebb7da5`, `ca5ceb5`, `70f0b18`, `1c1fe40` |
 
@@ -497,3 +498,30 @@ Only these backend files changed: content files, new pure modules, tools, and te
 - Frontend: 288/288 (3 new in `tests/content-learning.test.mjs`).
 - Backend: 19 new in `tests/test_phase5_content.py`, added to CI. Locally, the 75 content tests
   that run without FastAPI passed. The full backend suite runs in CI (Backend tests workflow).
+
+
+## Learning experience expansion report
+
+**Status: done in code. The content needs review, and one migration needs the owner's approval.**
+
+| Item | Status |
+|---|---|
+| Learn New Words intro: illustration, session information, preview of new words with meaning, pronunciation and example indicators, scrolling layout, fixed Start | Done (`LISTEN_REPEAT_IMPROVEMENTS.md`) |
+| Listen to all words, audio preparation with progress and retry, one audio lookup per word, generated audio cached on the phone | Done; not yet tried on a device |
+| Listen & Repeat: local Record, Stop, Cancel, Play my recording, Delete, Record again; Send only with a configured provider; no score without one; nothing sent automatically | Done; real scoring needs Azure credentials |
+| Real-world English: 100 situations across all 20 requested categories, A1–C2 | Written and checked; **0 published, 100 drafts** (`REAL_WORLD_ENGLISH_CONTENT_REPORT.md`) |
+| Easily Confused Words: 149 new sets (155 with the 6 curated) across 7 categories, all 20 required pairs | Written and checked; **0 published, 149 drafts** (`CONFUSED_WORDS_CONTENT_REPORT.md`) |
+| Admin Content library: preview from the files, search, filters, paging, import as pending review, JSON edit, publish after review, reject | Done |
+| Learner lists: search, category and level filters, Load more, honest empty states | Done |
+| Proposed migration 026 (12 new situation categories) | **Awaiting owner approval**; tested in PostgreSQL; not applied |
+
+**Backend changes outside the new modules:**
+
+- `GET /api/scenarios` and `GET /api/comparisons` accept `q`, `category`, `level`, `offset` and
+  `limit`, and add `total`, `has_more` and counts. Without `limit` they return every match, as
+  before.
+- The comparison detail view also returns `part_of_speech`, `use` and `examples` when a record
+  has them.
+- The repository's scenario and comparison lists read up to 2,000 rows instead of 500.
+- Editing a published AI-drafted row now passes the review requirement. The editor is a person,
+  and every other publish check still applies.
