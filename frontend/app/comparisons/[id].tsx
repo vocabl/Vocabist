@@ -18,7 +18,10 @@ import { VARIANT_LABEL } from '@/src/utils/paths';
 
 type Comparison = {
   id: string; title: string; level: string; summary: string;
-  items: { headword: string; meaning: string; grammar: string; example: string; word_id: string | null }[];
+  items: {
+    headword: string; meaning: string; grammar: string; example: string; word_id: string | null;
+    part_of_speech?: string; use?: string; examples?: string[]; confusion?: string;
+  }[];
   typical_errors: { wrong: string; right: string }[];
   questions: { prompt: string; options: string[] }[];
   regional_notes: { variant: string; note: string }[];
@@ -73,9 +76,13 @@ export default function ComparisonScreen() {
               accessibilityRole={it.word_id ? 'link' : undefined}>
               <AppText variant="title" color={it.word_id ? colors.brand : colors.onSurface}>{it.headword}</AppText>
             </Pressable>
+            {it.part_of_speech ? <AppText variant="caption" color={colors.muted}>{it.part_of_speech}</AppText> : null}
             <AppText variant="body">{it.meaning}</AppText>
+            {it.use ? <AppText variant="body" color={colors.onSurfaceTertiary}>{`When to use it: ${it.use}`}</AppText> : null}
             <AppText variant="caption" color={colors.muted}>{it.grammar}</AppText>
-            <AppText variant="body" color={colors.onSurfaceTertiary} style={{ fontStyle: 'italic' }}>{`“${it.example}”`}</AppText>
+            {(it.examples?.length ? it.examples : [it.example]).map((ex) => (
+              <AppText key={ex} variant="body" color={colors.onSurfaceTertiary} style={{ fontStyle: 'italic' }}>{`“${ex}”`}</AppText>
+            ))}
           </View>
         ))}
       </View>

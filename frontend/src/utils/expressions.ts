@@ -18,7 +18,7 @@ export function practiseHref(items: ExpressionItem[], max = 8): string | null {
   return ids.length ? `/session?source=list&ref=${ids.join(',')}` : null;
 }
 
-export type ComparisonSummary = { id: string; title: string; level: string; headwords: string[]; summary: string; done?: boolean };
+export type ComparisonSummary = { id: string; title: string; level: string; headwords: string[]; summary: string; done?: boolean; category?: string };
 
 /** "borrow · lend" */
 export function comparisonPair(c: Pick<ComparisonSummary, 'headwords'>): string {

@@ -114,6 +114,8 @@ export const adminApi = {
   importScenarios: () => api<{ added: string[]; skipped: string[] }>('/admin/scenarios/import-curated', { method: 'POST' }),
   publishScenario: (id: string, reviewed: boolean) => api(`/admin/scenarios/${id}/publish`, { method: 'POST', body: { reviewed } }),
   archiveScenario: (id: string) => api(`/admin/scenarios/${id}/archive`, { method: 'POST', body: {} }),
+  archiveScenarioWithReason: (id: string, reason: string) =>
+    api(`/admin/scenarios/${id}/archive`, { method: 'POST', body: { reason } }),
   // Phrasal verbs / idioms / expressions (words) and comparisons (migration 023)
   importExpressions: () => api<{ created: string[]; exists: string[]; rejected: string[] }>(
     '/admin/vocabulary/import-expressions', { method: 'POST' }),
@@ -143,6 +145,15 @@ export const adminApi = {
       `/admin/prereview/${kind}/${encodeURIComponent(id)}`),
   prereviewAccept: (id: string, fields: string[], contentHash: string) =>
     api(`/admin/prereview/word/${encodeURIComponent(id)}/accept`, { method: 'POST', body: { fields, content_hash: contentHash } }),
+  // Real-world English / Easily Confused Words library (repository drafts; preview works before import)
+  library: (kind: LibraryKind, f: LibraryQuery = {}) => api<LibraryPreview>(`/admin/library?${libraryQuery(kind, f)}`),
+  libraryRecord: (kind: LibraryKind, id: string) => api<LibraryRecord>(`/admin/library/${kind}/${encodeURIComponent(id)}`),
+  importLibrary: (kind: LibraryKind, batch?: string) => api<LibraryImport>(
+    '/admin/library/import', { method: 'POST', body: batch ? { kind, batch } : { kind }, timeoutMs: 120000 }),
+  editScenario: (id: string, changes: Record<string, unknown>) =>
+    api<{ scenario: any; readiness: any }>(`/admin/scenarios/${id}`, { method: 'PATCH', body: changes }),
+  editComparison: (id: string, changes: Record<string, unknown>) =>
+    api<{ comparison: any; readiness: any }>(`/admin/comparisons/${id}`, { method: 'PATCH', body: changes }),
   comparisons: () => api<{ comparisons: AdminComparison[]; total: number }>('/admin/comparisons'),
   comparison: (id: string) => api<{ comparison: any; readiness: any; audit: any[] | null }>(`/admin/comparisons/${id}`),
   importComparisons: () => api<{ added: string[]; skipped: string[] }>('/admin/comparisons/import-curated', { method: 'POST' }),
@@ -176,6 +187,40 @@ export const adminApi = {
   // Visual extract (admin)
   visualExtract: (body: any) => api('/admin/ai/multimodal/extract', { method: 'POST', body }),
 };
+
+export type LibraryKind = 'scenarios' | 'comparisons';
+export type LibraryStatus = 'NOT_IMPORTED' | 'DRAFT' | 'REVIEW' | 'PUBLISHED' | 'ARCHIVED';
+export type LibraryQuery = { q?: string; category?: string | null; level?: string | null; status?: LibraryStatus | null;
+  batch?: string | null; offset?: number; limit?: number };
+export type LibraryItem = {
+  id: string; title: string; level: string; category: string; category_name: string; batch: string;
+  status: LibraryStatus; review_state: string; needs_migration: boolean; edited_since_import: boolean;
+  reviewed_by?: string | null; reviewed_at?: string | null; problems: string[];
+  objective?: string; headwords?: string[]; summary?: string;
+};
+export type LibraryPreview = {
+  kind: LibraryKind; version: string; provenance: string; stored_error: string | null;
+  items: LibraryItem[]; total: number; offset: number; limit: number; has_more: boolean; library_total: number;
+  by_status: Record<string, number>; by_category: Record<string, number>; category_names: Record<string, string>;
+  by_level: Record<string, number>; batches: Record<string, number>;
+};
+export type LibraryRecord = {
+  item: LibraryItem; draft: Record<string, any>; stored: Record<string, any> | null; problems: string[];
+  readiness: { ready: boolean; blocking: { code: string; message: string }[]; warnings: { code: string; message: string }[] };
+  stored_error: string | null;
+};
+export type LibraryImport = {
+  kind: LibraryKind; version: string; batches: string[]; added: string[]; exists: string[]; needs_migration: string[];
+  not_ready: { id: string; blocking: string[] }[]; failed: string[]; note?: string;
+};
+
+export function libraryQuery(kind: LibraryKind, f: LibraryQuery): string {
+  const sp = new URLSearchParams({ kind, offset: String(f.offset ?? 0), limit: String(f.limit ?? 20) });
+  const q = (f.q ?? '').trim();
+  if (q) sp.set('q', q.slice(0, 80));
+  for (const k of ['category', 'level', 'status', 'batch'] as const) { const v = f[k]; if (v) sp.set(k, v); }
+  return sp.toString();
+}
 
 export function useIsAdmin() {
   const q = useQuery({
