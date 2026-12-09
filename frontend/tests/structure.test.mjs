@@ -83,7 +83,7 @@ test('6. speaking is not advertised as assessed when assessment is off', () => {
   const p = src('app/(tabs)/practice.tsx');
   assert.match(p, /const speakingScored = !useCapabilities\(\)\.unavailable\('speaking_assessment'\);/);
   assert.match(p, /title=\{speakingScored \? 'Speaking practice' : 'Listen & Repeat'\}/);
-  assert.match(p, /Pronunciation scoring isn't available yet\./);
+  assert.match(p, /: 'Hear a word, say it aloud\. No scoring yet\.'/);
   assert.match(src('app/speaking/index.tsx'), /title=\{status\?\.available \? 'Speaking practice' : 'Listen & Repeat'\}/);
 });
 

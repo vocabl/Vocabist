@@ -31,7 +31,7 @@ export function settingsDestinations(o: { planLine: string; supportEmail?: strin
   return [
     { id: 'learning', title: 'Learning preferences', subtitle: 'Level, daily goal, goals, exam and pronunciation',
       href: '/settings/learning', icon: 'school-outline', testID: 'settings-learning' },
-    { id: 'region', title: 'Language & region', subtitle: 'Country, English, app language, explanations, time zone, formats',
+    { id: 'region', title: 'Language & region', subtitle: 'Country, languages, time zone, formats',
       href: '/preferences?section=region', icon: 'earth', testID: 'profile-preferences' },
     { id: 'appearance', title: 'Appearance', subtitle: 'Light',
       href: '/preferences?section=appearance', icon: 'palette-outline', testID: 'settings-appearance' },

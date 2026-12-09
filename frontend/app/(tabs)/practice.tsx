@@ -179,14 +179,14 @@ export default function Practice() {
           <ListRow testID="mode-speaking" icon="microphone-outline"
             title={speakingScored ? 'Speaking practice' : 'Listen & Repeat'}
             subtitle={speakingScored
-              ? 'Listen, then say a word or sentence and get pronunciation feedback.'
-              : "Listen, then say it aloud. Pronunciation scoring isn't available yet."}
+              ? 'Say words aloud and get pronunciation feedback'
+              : 'Hear a word, say it aloud. No scoring yet.'}
             onPress={() => go('/speaking')} />
           <ListRow testID="focus-listening" icon="headphones" title="Listening"
-            subtitle={ov && ov.practised_count ? 'Hear words you have met, then choose or spell them' : 'Practise some words first'}
+            subtitle={ov && ov.practised_count ? 'Hear a word, then choose or spell it' : 'Practise some words first'}
             onPress={() => go('/session?source=listening')} />
           <ListRow testID="mode-scenarios" icon="forum-outline" title="Real-world English"
-            subtitle="Short situations at work, while travelling or with friends: choose what to say and why."
+            subtitle="What to say at work, travelling or with friends"
             onPress={() => go('/scenarios')} />
           <ListRow testID="focus-confused" icon="call-split" tone="neutral" title="Easily confused words"
             subtitle="Borrow or lend? Say or tell? See the difference" onPress={() => go('/comparisons')} />

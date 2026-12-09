@@ -16,13 +16,14 @@ for their own sake.
 |---|---|---|---|
 | 1. Integrity and trust (legal, subscription, settings) | Critical | **Done** (owner details pending, F-01) | `d7c0a9a`, `e936c93`, `b712068` |
 | Reliability fix: Hermes / GWP-ASan native crash (found during the audit) | Critical | **Done**, being verified in emulator runs | `7f34ca0` |
-| 2. Onboarding | High | Not started | – |
-| 3. Home dashboard and daily-goal metrics | High | Not started | – |
-| 4. Discover, Practice and Profile structure | High | Not started | – |
+| Typography foundation (WP1: DM Sans + Cormorant Garamond, navy / ivory / gold tokens) | High | **Done** (app icon and splash still green, F-60) | `da2f91c` |
+| 2. Onboarding (WP2) | High | **Done** | `1c4c442` |
+| 3. Home dashboard and daily-goal metrics (WP3) | High | **Done** | `d235613` |
+| 4. Discover, Practice and Profile structure (WP4) | High | **Done** | `7201536` |
 | 5. Vocabulary content quality and learning effectiveness | High | Not started | – |
 | 6. Reading, learning tools, real-world English | High | Not started | – |
 | 7. Speaking and listening | Medium | Mostly honest already (F-50); remaining items not started | – |
-| 8. Design system and international polish | Medium | Not started; brand fonts need an owner decision (F-60) | – |
+| 8. Design system and international polish | Medium | Fonts and palette done in WP1; icon, splash and accessibility items open | `da2f91c` |
 | 9. Performance, reliability, release readiness | High | Not started (apart from the crash fix) | – |
 
 **Release readiness: not ready for public launch.** Three blockers remain, none of which code
@@ -70,31 +71,32 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 
 | ID | Finding | Class | Sev | Evidence | Proposed action |
 |---|---|---|---|---|---|
-| F-30 | Two onboarding flows: pre-sign-up (`(auth)/get-started.tsx`: country, languages, English, goals, daily) and post-sign-up (`onboarding.tsx`: reason, level, minutes, exam). The second is skipped when a draft from the first exists | UX | M | `onboarding.tsx:65-85` | Merge into one three-stage flow (Your English / Your goals / Your routine) |
-| F-31 | Current level never asked at sign-up; forced to B1 | UX | M | `src/i18n/preferences.ts:141-142` | Optional level step with "Not sure" |
-| F-32 | Post-sign-up flow is English-only; no Skip on the optional exam step | UX | L | `onboarding.tsx` | Localise or retire |
+| F-30 | Two onboarding flows: pre-sign-up (`(auth)/get-started.tsx`: country, languages, English, goals, daily) and post-sign-up (`onboarding.tsx`: reason, level, minutes, exam). The second is skipped when a draft from the first exists | UX | M | `onboarding.tsx:65-85` | **Fixed (`1c4c442`):** both entry points render the same three stages (`src/components/onboarding/OnboardingStages.tsx`) and send the same body (`draftToOnboardingBody`) |
+| F-31 | Current level never asked at sign-up; forced to B1 | UX | M | `src/i18n/preferences.ts:141-142` | **Fixed (`1c4c442`):** optional level with CEFR descriptions; "Not sure" starts at B1 |
+| F-32 | Post-sign-up flow is English-only; no Skip on the optional exam step | UX | L | `onboarding.tsx` | **Fixed (`1c4c442`):** localised shared stages; the exam step is gone (exam goal is in Learning preferences) |
 | F-33 | Device locale used as a suggestion; interface and explanation languages separate | F | – | `get-started.tsx` | Keep |
 
 ### Phase 3: Home and metrics
 
 | ID | Finding | Class | Sev | Evidence | Proposed action |
 |---|---|---|---|---|---|
-| F-40 | Home's goal card counts plan "steps" (`done_items/total_items` of `/plan/today`); Profile counts "words today" from `/home/summary` (`goal.done/target`). Different sources and units, so the numbers can disagree on the same day | UX | H | `home.tsx:210-235`, `profile.tsx:114-168`, `daily_plan.py`, `home_summary.py` | One metric: words learned today. Track reviews, answers, time and XP separately |
-| F-41 | "About N words a day" formula `max(5, round(minutes*1.2))` copied in 4 places | D | M | `daily_plan.py:313`, `home_summary.py:39`, `profile.tsx:40`, `onboarding.tsx:203` | Serve the target from the API |
+| F-40 | Home's goal card counts plan "steps" (`done_items/total_items` of `/plan/today`); Profile counts "words today" from `/home/summary` (`goal.done/target`). Different sources and units, so the numbers can disagree on the same day | UX | H | `home.tsx:210-235`, `profile.tsx:114-168`, `daily_plan.py`, `home_summary.py` | **Fixed (`d235613`):** Home, Practice, Profile and Learning preferences show `goal.done/target` of `/home/summary` through one cache key and one label (`src/utils/dailyGoal.ts`). Words learned and reviews completed are shown separately. See the WP3 report for why the goal counts words practised |
+| F-41 | "About N words a day" formula `max(5, round(minutes*1.2))` copied in 4 places | D | M | `daily_plan.py:313`, `home_summary.py:39`, `profile.tsx:40`, `onboarding.tsx:203` | **Partly fixed (`d235613`):** one app copy (`dailyTarget`), tested against `home_summary.py`. Serving it from the API needs a backend deploy, so it is left for later |
+| F-42 | Home's summary cache key held only the offset, so a day change without travel kept yesterday's numbers until a refetch | D | M | `home.tsx` `['home-summary', tzOffset]` | **Fixed (`d235613`):** keys carry zone, offset and local day (`useLocalDay` updates at midnight and on return to the app); an older-day response is refetched |
 
 ### Phase 4: structure
 
 | ID | Finding | Class | Sev | Evidence | Proposed action |
 |---|---|---|---|---|---|
-| F-45 | Levels, topics and exams are browsable from Home, Discover and Practice; different level constants (`CEFR` / `LEVELS`) | UX | M | `discover.tsx`, `practice.tsx` | Discover is the browsing home; Practice holds activities |
-| F-46 | Text import and camera reachable only from Practice ("Learn from anything") | P | L | `practice.tsx:246` | Labelled learning-tools group |
-| F-47 | Profile mixes learning settings (level, reason, accent, daily goal, explanation language) with account and legal; accent (US/UK) duplicates the English variety | UX | M | `profile.tsx` | Profile overview and grouped Settings |
+| F-45 | Levels, topics and exams are browsable from Home, Discover and Practice; different level constants (`CEFR` / `LEVELS`) | UX | M | `discover.tsx`, `practice.tsx` | **Fixed (`d235613`, `7201536`):** Home keeps 5 topics and links to Discover; levels and exams moved off Home. Discover, Practice, Progress and Learning preferences use `src/utils/cefr.ts` |
+| F-46 | Text import and camera reachable only from Practice ("Learn from anything") | P | L | `practice.tsx:246` | **Fixed (`7201536`):** "Learning tools" group (saved words, text, capture, reading) |
+| F-47 | Profile mixes learning settings (level, reason, accent, daily goal, explanation language) with account and legal; accent (US/UK) duplicates the English variety | UX | M | `profile.tsx` | **Fixed (`7201536`):** Profile is an overview plus seven Settings destinations. The accent is not merged with the English variety: audio exists only in US and UK, and the variety has more values. Choosing American or British English already sets it (`PreferencesProvider`). The legacy "reason" is no longer edited (goals replace it); stored values are kept |
 
 ### Phase 5: content and learning
 
 | ID | Finding | Class | Sev | Evidence | Proposed action |
 |---|---|---|---|---|---|
-| F-55 | Exam list includes "CEFR" with 0 words as a normal, tappable collection; offered as an exam in onboarding | D | H | `seed_data.py:18-23`, `exams.tsx:95`, `word_bank.json` (no `cefr` relevance) | Hide or mark empty collections; levels already exist under "Browse by level" |
+| F-55 | Exam list includes "CEFR" with 0 words as a normal, tappable collection; offered as an exam in onboarding | D | H | `seed_data.py:18-23`, `exams.tsx:95`, `word_bank.json` (no `cefr` relevance) | **Fixed in the app (`1c4c442`, `7201536`):** onboarding no longer offers exams; Exams lists empty collections last as "No words published yet", not tappable; Discover shows only exams with words, Pro-only ones marked. The seed row itself is unchanged (no database change) |
 | F-56 | `/exams` runs one count query per exam | D | L | `server.py:612-620` | One pass over the cached word list |
 | F-57 | The machine-written-definition note appears in the Reading lookup sheet only (once per sheet); the word page shows no provenance | P | L | `src/utils/wordLookup.ts:40-45` | Single provenance line on the word page when the source is AI |
 | F-58 | Session summary shows answers, correct, accuracy, and words to review/improved; no "words learned" count or XP; the next action is Smart Review only | P | M | `SessionSummary.tsx`, `session.tsx:374-386` | Add words learned and "practise the missed words" |
@@ -113,14 +115,15 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 
 | ID | Finding | Class | Sev | Evidence | Proposed action |
 |---|---|---|---|---|---|
-| F-50 | Without Azure the screen explains that nothing is recorded or scored, and no microphone prompt appears | F | – | `speaking/index.tsx:269-276` | Keep; rename the entry to "Listen & Repeat" while assessment is off |
+| F-50 | Without Azure the screen explains that nothing is recorded or scored, and no microphone prompt appears | F | – | `speaking/index.tsx:269-276` | **Done (`7201536`):** the Practice entry and screen title read "Listen & Repeat" while assessment is off (`/capabilities`, `/speaking/status`) |
 | F-51 | Pronunciation scoring needs `AZURE_SPEECH_KEY` / `AZURE_SPEECH_REGION` on the server | E | M | `ai/speech_assessment.py:51` | Owner configuration |
 
 ### Phase 8: design and accessibility
 
 | ID | Finding | Class | Sev | Evidence | Proposed action |
 |---|---|---|---|---|---|
-| F-60 | Brand: the app theme is still green `#4A7C59` with Plus Jakarta Sans; only the welcome screen uses the approved navy / ivory / gold with Lora + DM Sans. The programme now names Cormorant Garamond for display type, while the welcome trial used Lora | UX + O | M | `src/theme.ts`, `welcome.tsx` | Move the approved palette into theme tokens; owner to confirm Cormorant Garamond vs Lora; the final wordmark SVG is still to come from the owner |
+| F-60 | Brand: the app theme is still green `#4A7C59` with Plus Jakarta Sans; only the welcome screen uses the approved navy / ivory / gold with Lora + DM Sans. The programme now names Cormorant Garamond for display type, while the welcome trial used Lora | UX + O | M | `src/theme.ts`, `welcome.tsx` | **Done in the app (`da2f91c`):** DM Sans and Cormorant Garamond tokens, navy / ivory / gold palette, Lora and Plus Jakarta removed. **Open:** app icon and splash background are still green `#4A7C59` (`app.json`; needs a new icon asset); the final wordmark SVG is to come from the owner |
+| F-69 | Cormorant Garamond files are not subset (about 1 MB each, about 2 MB added to the APK) | P | L | `assets/fonts/CormorantGaramond-*.ttf` | Subset to Latin with fontTools when it is available |
 | F-61 | About 55–60 `Pressable`s without an explicit accessibility label (many have visible text) | UX | M | `app/` | Label icon-only controls first |
 | F-62 | Few font-scale caps; tight controls may clip at large system font sizes | ? | M | device test needed | Test at 200 % text size |
 | F-63 | No RTL handling (no right-to-left language offered today) | I | L | – | Only needed with RTL languages |
@@ -134,6 +137,8 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 | F-81 | No retry for idempotent GETs in the API client (React Query retries once) | P | L | `src/api/client.ts` | Network retry for GETs |
 | F-82 | Only the startup is measured (`src/startup/trace.ts`) | P | M | – | Measure Home, session start, article and search before optimising |
 | F-90 | The shipped arm64 APK has only been installed, never launched, on any ARM64 device | ? | C | APK install job: x86_64 emulator image cannot run arm64 code | **Owner:** physical-phone test |
+| F-91 | In the zero-gap tab-burst check the app left the foreground | – | – | emulator logcat: a system HOME intent from taps that landed in the gesture area; no crash, no ANR | Not an app defect; no app change. If it recurs, move the burst taps above the gesture area |
+| F-92 | "Secret scan" fails on every commit since `0f052e5` | ? | M | the flagged lines are in vendored third-party Python packages under `cloudflare-poc/python_modules/` and `.dryrun/` (cryptography, pydantic, dnspython, PyJWT test vectors and docs) | **Owner:** remove the vendored packages from the repository or exclude them from the scan. Not changed here: it is outside this work and touches repository policy |
 
 ## Phase 1 report
 
@@ -189,3 +194,142 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 - F-01 owner legal details;
 - F-10 billing provider and real prices;
 - F-90 physical-device test.
+
+## WP1 report: typography foundation (`da2f91c`)
+
+**Implemented:**
+- DM Sans (Regular, Medium, SemiBold) for all interface and learning text.
+- Cormorant Garamond (Regular, SemiBold) for the wordmark, page titles (`display`), the word page headword, lesson cards and the reader's lookup headword. Serif sizes are about 20 % larger, because Cormorant has a small x-height.
+- Families, sizes and line heights are theme tokens (`src/theme.ts` `typography`, `AppText` `family`). Fonts load in `app/_layout.tsx` before the first screen is shown, so text never changes font after it appears.
+- The navy / ivory / gold palette is in the theme tokens. Green is used only for success states.
+- Lora and Plus Jakarta Sans were removed.
+
+**Not changed:**
+- Learning content stays in DM Sans.
+- The app icon and splash background are still green (F-60).
+- The Cormorant files are not subset (F-69).
+
+**Tests:** Frontend checks run 48219819817: 243/243 tests, TypeScript, ESLint, `expo install --check`.
+
+**Device:**
+- APK run 48219819964: 51,991,676 bytes, SHA-256 `a83673e4…1da76c4e5`, GWP-ASan disabled.
+- Emulator run 48219819905: API 101/0; UI 31/0, 2/0, 7/0; 5/5 relaunch cycles.
+- Screenshots checked: Cormorant on the wordmark, headline and headword; DM Sans elsewhere.
+
+## WP2 report: onboarding (`1c4c442`)
+
+**Implemented:** one onboarding with three stages, used by both entry points (before sign-up in `(auth)/get-started.tsx`, and after a Google sign-in without a draft in `onboarding.tsx`). It shows "1 of 3".
+- **Your English:** optional CEFR level with a short description of each level, or "Not sure" (B1); English variety; explanation and app language; optional country, suggested from the device.
+- **Your goals:** optional multi-select; Skip is shown while nothing is chosen.
+- **Your routine:** 5 / 10 / 15 / 20 minutes, with the server's words-a-day estimate.
+
+Both entry points send the same body (`draftToOnboardingBody`).
+
+**Not changed:**
+- Existing users are not asked again: `routeFor` only sends `onboarded === false` users to onboarding.
+- Legacy 30-minute goals are kept and shown (`dailyMinuteOptions`).
+- The API body and the session authentication are unchanged.
+
+**Tests:** 10 acceptance tests (`tests/onboarding.test.mjs`); 255/255. Frontend checks run 48222748471 passed (TypeScript, ESLint).
+
+**Device:** the APK and emulator runs for `1c4c442` were cancelled when `d235613` was pushed (the workflows cancel superseded runs). The `d235613` runs below include WP2: the smoke test tapped "Get started" and the new onboarding opened, and the API check "onboarding completes" passed. Completing all three stages on the device is not automated yet.
+
+## WP3 report: Home dashboard and daily goal (`d235613`)
+
+**Home, in order:**
+- A. Welcome: date, greeting, avatar.
+- B. Daily goal: "N of M words today" with progress, words to go and about how many minutes are left. Below it: words learned and reviews completed, the plan's next step, the streak line, one main action and "See today's plan".
+- C. Continue learning: one row, in this order of preference: an unfinished session, then the next step of the active learning path, then the last word studied.
+- D. Reviews waiting, with an empty state.
+- E. One recommendation: the evidence-based one, else a reading, else "Follow a learning path".
+- F. Explore vocabulary: 5 topics and "See all" to Discover.
+- This week: activity chart; details are in Progress.
+
+Removed from Home: "Browse by level" chips and the exam card (both are in Discover), the separate reading row and the separate path card.
+
+**Metric definitions** (`src/utils/dailyGoal.ts`; all from `/home/summary` on the learner's local day):
+
+| Metric | Definition | Field |
+|---|---|---|
+| Daily goal: words practised | Distinct words started or reviewed today; a word counts once | `goal.done` / `goal.target` |
+| Words learned | Words started today | `today.new_words` |
+| Reviews completed | Distinct words reviewed today that were not started today, so never double counted | `today.reviews` |
+| Questions answered | Every answer submitted today | `today.answered` |
+| Learning time | Not measured. Only "about N min left", from the time budget | – |
+| XP | Not shown; the app has no XP display | – |
+
+**Why the goal counts words practised, not only new words:**
+- The target `max(5, round(minutes × 1.2))` is sized for due reviews plus new words, and the plan puts reviews first.
+- The Free plan allows 8 new words a day, while targets reach 24.
+- So a new-words-only goal would often be unreachable, and would penalise doing due reviews.
+- New words are still shown on their own line.
+
+**Consistency:**
+- Home, Practice, Profile and Learning preferences read one cached response (`homeSummaryKey`: zone, offset and local day) and use one label.
+- The keys change at local midnight and when the app returns on a new day (`useLocalDay`).
+- A response for an earlier day is refetched.
+
+**Not changed:**
+- The backend and the API: the deployed API is not redeployed automatically, so the app works with the current responses.
+- The plan screen.
+
+**Tests:** 10 acceptance tests (`tests/home.test.mjs`); 265/265. Frontend checks run 48223576251 passed (TypeScript, ESLint, `expo install --check`).
+
+**Device:**
+- APK run 48223576232: 51,994,176 bytes, SHA-256 `69fa7b9e…6713a22f`, GWP-ASan disabled, artifact `vocabist-preview-arm64` (id 16247009581).
+- Emulator run 48223576227: API 101/0 and 17/0; UI 31/0, 2/0, 7/0, including "Home shows the daily plan" and the 7 scroll-reset checks; 5/5 relaunch cycles.
+
+## WP4 report: Discover, Practice, Profile and Settings (`7201536`, `d86e16b`, `3d3ee65`, and the text fix in this commit)
+
+**Implemented:**
+- The five tabs are unchanged.
+- **Discover:** search, CEFR levels (shared `src/utils/cefr.ts`), topics, exams, picked-for-you (related to the learner's words and reading) and recommended. Exams show only lists with published words; Pro-only lists say "part of Pro" (`src/utils/exams.ts`).
+- **Exams:** empty collections, such as "CEFR" with 0 words, are listed last as "No words published yet" and cannot be opened.
+- **Practice**, four groups:
+  - Daily learning: Learn new words, Smart Review, Strengthen weak words.
+  - Skills: Listen & Repeat (or Speaking practice when scoring is on), Listening, Real-world English, Easily confused words.
+  - Structured learning: Learning paths, Exam preparation, Phrasal verbs & expressions, practise a level or topic.
+  - Learning tools: Saved words, Learn from your text, Capture words, Read and learn.
+  - Removed duplicates: "Words slipping away" (same as Smart Review) and "Related words" (only pointed at Discover).
+- **Speaking:** the Practice entry and the screen title read "Listen & Repeat" while pronunciation assessment is off.
+- **Profile** is an overview: identity, level, streak, words learned, today's goal, plan, a link to Progress. Below it are seven Settings destinations:
+
+| Destination | Route | Contents |
+|---|---|---|
+| Learning preferences | `/settings/learning` (new) | level with CEFR description, daily goal, goals, exam goal, explanation language link, pronunciation audio |
+| Language & region | `/preferences?section=region` | country, English, app language, explanation language, time zone, time and date formats |
+| Appearance | `/preferences?section=appearance` | Light only, says dark mode isn't available |
+| Notifications | `/preferences?section=notifications` | reminders shown off and disabled; the destination says they aren't available |
+| Account & security | `/settings/account` (new) | name, email, change password, delete account, sign out |
+| Subscription | `/paywall` | unchanged honest Pro screen |
+| Support & legal | `/settings/support` (new) | privacy, terms; contact only when `EXPO_PUBLIC_SUPPORT_EMAIL` is set |
+
+**Not changed:**
+- `/preferences` without a section still shows every preference, so old links, the regional setup (`?setup=1`) and the emulator checks still work.
+- API calls and stored values are the same as before. The legacy "reason" stays stored, but is no longer edited.
+- The accent is not merged with the English variety (see F-47).
+- No operator details were invented, and no unavailable setting was switched on.
+
+**Tests:**
+- 12 acceptance tests (`tests/structure.test.mjs`); 277/277.
+- Five existing assertions that pointed at Profile were moved to the files the controls now live in, at the same strength (`home`, `i18n`, `phase1`, `phase72` tests).
+- Frontend checks run 48226558570 (`7201536`) passed: TypeScript, ESLint, `expo install --check`.
+
+**Device:**
+- APK run 48229936145 (`d86e16b`): 52,007,244 bytes, SHA-256 `bf124553…c0278f468d8`, GWP-ASan disabled, artifact `vocabist-preview-arm64` (id 16250191593).
+- Emulator run 48226558639 (`7201536`): 30/1. The final tab tap of the rapid-switching check was lost, so it ended on Profile.
+- Emulator run 48229936337 (`d86e16b`): 30/1. The app went to the launcher during the same check. The system log shows a HOME intent from the launcher (uid 10169), with no crash and no ANR. The taps were about 25 px from the bottom edge, inside the gesture area (F-91).
+- `3d3ee65`: the driver now taps just inside the top edge of each tab button.
+- Emulator run 48233416239 (`3d3ee65`): API 101/0 and 17/0; UI 31/0, 2/0, 7/0, including all 7 scroll-reset checks; zero-gap burst stayed in the app; 5/5 relaunch cycles.
+- Screenshots checked: Home goal card ("8 of 12 words today · 4 words to go · about 4 min left"), Practice groups, Profile overview and Settings list.
+- Fixed from the screenshots:
+  - "Intermediate" broke mid-word in the Profile stats (`d86e16b`).
+  - Some subtitles were cut off on the 320-px screen, including the Listen & Repeat note. They are shortened in this commit.
+
+**Still open (owner):**
+- F-01: legal details.
+- F-10: payment provider and prices.
+- F-90: test on a physical ARM64 phone.
+- F-60: app icon and splash.
+- F-92: vendored packages fail the secret scan.
+- F-69: font subsetting.
