@@ -26,7 +26,7 @@ for their own sake.
 | 6. Reading, learning tools, real-world English | High | **Partially completed**: reading, tap-to-learn, Learn from Text and Capture Words improved and tested; server-side save context and a phone check need the owner (`PHASE_6_IMPLEMENTATION_REPORT.md`) | `ab3a943`, `76189a4`, `aa142f1` |
 | 7. Speaking and listening | Medium | **Partially completed**: slow playback, accent labels, listen-to-a-sentence questions and Speaking Studio reliability done and tested; real pronunciation scoring needs Azure credentials and a phone check (`PHASE_7_IMPLEMENTATION_REPORT.md`) | `2bc033d`, `7ddd065` |
 | 8. Design system and international polish | Medium | Fonts and palette done in WP1; approved logo on every brand placement; accessibility items open | `da2f91c`, `7af147b` |
-| 9. Performance, reliability, release readiness | High | Not started (apart from the crash fix) | – |
+| 9. Performance, reliability, release readiness | High | **Partially completed**: secret scan fixed; event paging, event-loop blocking, filter escaping, bounded caches, session expiry and retry behaviour fixed and tested; CI green. Physical-device tests (F-90), production checks and owner decisions remain (`PHASE_9_IMPLEMENTATION_REPORT.md`, `RELEASE_READINESS_CHECKLIST.md`) | `d9d75b2`, `311bc1f`, `f0bd804` |
 
 **Release readiness: not ready for public launch.** Three blockers remain, none of which code
 can resolve:
@@ -35,6 +35,20 @@ can resolve:
 - a payment provider, if Pro is to be sold (F-10);
 - testing on a physical ARM64 phone, because the shipped APK has never been launched on one
   (F-90).
+
+**Phase 9 release decisions** (evidence: `PHASE_9_IMPLEMENTATION_REPORT.md`,
+`RELEASE_READINESS_CHECKLIST.md`):
+
+| Area | Decision | Why |
+|---|---|---|
+| Code quality | GO | TypeScript, ESLint, Expo compatibility and all test suites green; Phase 9 fixes tested |
+| Automated test readiness | GO | frontend 318/318, backend 962, PostgreSQL 132, API end-to-end 101/101, emulator UI 31/31 |
+| Android release | CONDITIONAL GO | arm64 APK builds and installs; never launched on an ARM64 phone (F-90) |
+| iOS release | NO-GO | no iOS build or device test exists |
+| Backend | CONDITIONAL GO | tests green; production checks (password rotation, session-cleanup cron, backups, uptime monitor) are operator actions |
+| Security | CONDITIONAL GO | secret scan green; database password rotation to be confirmed; legal texts are drafts |
+| Production deployment | CONDITIONAL GO | an operator may deploy `main` after the backend conditions above; nothing was deployed in this programme |
+| Public launch | NO-GO | F-01 legal details, F-10 payment provider (if Pro is sold), F-90 phone test, iPhone test |
 
 ## Findings register
 
@@ -121,7 +135,7 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 | F-107 | Retrying comprehension questions counted the article again in Progress | D | M | `/articles/{id}/check` | **Fixed (Phase 6):** one completion per article |
 | F-108 | Visual capture accepted untyped payloads (500 on a bad `max_words`) | D | M | `/visual-capture/*` | **Fixed (Phase 6):** Pydantic bodies |
 | F-109 | Where a word was saved from is not stored on the server | P | M | `saved_words` has no context columns | **Owner:** approve an additive `saved_word_contexts` table; kept on the device meanwhile |
-| F-110 | Native crash (SIGTRAP) in Android System WebView (`libmonochrome`) during the first network request of a cold start: React Native's cookie handler (`ReactCookieJarContainer`) opens the WebView cookie store. Seen once, in the production-build smoke step of emulator run 48271849831 (`aa142f1`); all other checks in that run passed | ? | H | `smoke/logcat-app.txt` of that run | Outside app code (system WebView on the x86_64 emulator image). Watch in later runs; if it recurs, consider initialising cookies off the first request. Physical-phone check (F-90) |
+| F-110 | Native crash (SIGTRAP) in Android System WebView (`libmonochrome`) during the first network request of a cold start: React Native's cookie handler (`ReactCookieJarContainer`) opens the WebView cookie store. Seen once, in the production-build smoke step of emulator run 48271849831 (`aa142f1`); all other checks in that run passed | ? | H | `smoke/logcat-app.txt` of that run | **Monitored (Phase 9):** one occurrence, not seen in later completed emulator runs; crash detection unchanged (any app crash still fails the run). No code mitigation; check on ARM64 phones (F-90) |
 | F-68 | Empty states for comparisons, expressions and scenarios ("Nothing here yet") give no next step and cannot be told apart from load errors | UX | L | `comparisons/index.tsx:29` etc. | Distinguish empty from error; suggest alternatives |
 
 ### Phase 7: speaking
@@ -145,7 +159,7 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 | F-123 | Listening practice was single words only | P | M | `server.py` listening source | **Fixed (`2bc033d`):** `listening_sentence` from stored examples, one hearable answer |
 | F-124 | "Recorded pronunciation" shown when a UK request played a US recording | UX | L | `PronunciationControls.tsx` | **Fixed (`7ddd065`):** the label names the accent that played |
 | F-125 | ffmpeg conversion blocked the event loop | D | L | `server.py` | **Fixed (`2bc033d`):** worker thread |
-| F-126 | Speaking rate limit and duplicate cache are per process | P | L | `server.py` `_speak_hits` | Open: move to the database or a shared store if the server runs several workers |
+| F-126 | Speaking rate limit and duplicate cache are per process | P | L | `server.py` `_speak_hits` | **Assessed (Phase 9):** adequate with one worker and one instance (current `render.yaml`); dicts now bounded. Before scaling out: shared limit table and RPC in Supabase (proposal in `PHASE_9_IMPLEMENTATION_REPORT.md`) |
 | F-127 | `speaking_attempt` events have no retention limit beyond account deletion | O | L | `analytics_events` | **Owner:** decide a retention period |
 
 ### Phase 8: design and accessibility
@@ -164,11 +178,32 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 | ID | Finding | Class | Sev | Evidence | Action and status |
 |---|---|---|---|---|---|
 | F-80 | **Intermittent native crash**: `SIGSEGV` in Hermes, open since Phase 7.1. Run 48097449430 captured it: `libc android_unsafe_frame_pointer_chase ← gwp_asan CallSiteInfo::RecordBacktrace ← GuardedPoolAllocator::deallocate ← libhermesvm.so`. The earlier crash ended in `hoost_make_fcontext` (a Boost.Context fiber frame). Same frames upstream: facebook/hermes#1873 (x86_64 emulators, open); the fix attempt #1874 was closed unmerged | D | C | crash buffer of run 48097449430; Phase 7.1 handover | **Mitigated (`7f34ca0`):** `android:gwpAsanMode="never"` through `frontend/plugins/withGwpAsanDisabled.js`; the APK check fails without it. GWP-ASan only reports memory bugs, so users notice no difference. **Verify:** repeated emulator runs, then an ARM64 phone (F-90) |
-| F-81 | No retry for idempotent GETs in the API client (React Query retries once) | P | L | `src/api/client.ts` | Network retry for GETs |
-| F-82 | Only the startup is measured (`src/startup/trace.ts`) | P | M | – | Measure Home, session start, article and search before optimising |
-| F-90 | The shipped arm64 APK has only been installed, never launched, on any ARM64 device | ? | C | APK install job: x86_64 emulator image cannot run arm64 code | **Owner:** physical-phone test |
+| F-81 | No retry for idempotent GETs in the API client (React Query retries once) | P | L | `src/api/client.ts` | **Partly addressed (Phase 9):** query retries now limited to offline, timeout, 5xx, 408 and 429 (`requestPolicy.ts`) |
+| F-82 | Only the startup is measured (`src/startup/trace.ts`) | P | M | – | Open: Phase 9 measured bcrypt stalls and event paging in CI; no in-app timing of Home, session start, article or search yet |
+| F-90 | The shipped arm64 APK has only been installed, never launched, on any ARM64 device | ? | C | APK install job: x86_64 emulator image cannot run arm64 code | **Requires owner action (pending):** no physical-device evidence. Reproducible checklist in `docs/PHYSICAL_DEVICE_TEST_CHECKLIST.md` (Phase 9) |
 | F-91 | In the zero-gap tab-burst check the app left the foreground | – | – | emulator logcat: a system HOME intent from taps that landed in the gesture area; no crash, no ANR | Not an app defect; no app change. If it recurs, move the burst taps above the gesture area |
-| F-92 | "Secret scan" fails on every commit since `0f052e5` | ? | M | the flagged lines are in vendored third-party Python packages under `cloudflare-poc/python_modules/` and `.dryrun/` (cryptography, pydantic, dnspython, PyJWT test vectors and docs) | **Owner:** remove the vendored packages from the repository or exclude them from the scan. Not changed here: it is outside this work and touches repository policy |
+| F-92 | "Secret scan" fails on every commit since `0f052e5` | ? | M | the flagged lines are in vendored third-party Python packages under `cloudflare-poc/python_modules/` and `.dryrun/` (cryptography, pydantic, dnspython, PyJWT test vectors and docs) | **Completed (`d9d75b2`):** both scanners skip only the vendored `cloudflare-poc` package directories; one reviewed benchmark-id false positive listed; source, results and full history still scanned; Secret scan green (run 48289839858). Optional owner choice: remove the generated files from the repository |
+| F-128 | Event reads truncated to at most 1000 arbitrary rows (PostgREST `max-rows`, no ORDER BY) | D | H | `db/supabase_repo.py` `get_events_since` | **Completed (`311bc1f`):** keyset pages by id; tested with a fake PostgREST client |
+| F-129 | bcrypt on the event loop (223 ms verify, 228 ms stall on a CI runner) | D | M | `server.py` auth handlers | **Completed (`311bc1f`):** worker thread; stall 6 ms |
+| F-130 | PDF parsing on the event loop, no time limit | D | M | `/extract-pdf` | **Completed (`311bc1f`):** worker thread, 25 s limit |
+| F-131 | `/words` loaded all progress for one page | D | M | `server.py` `list_words` | **Completed (`311bc1f`)** |
+| F-132 | Progress loaded 2-3 times per request in `/progress/overview` and `/practice/start` | P | M | `server.py` | Proposed; needs measurement on real data |
+| F-133 | Two uncached database calls per authenticated request | P | L | `get_current_user` | Proposed only; a cache would delay revocation |
+| F-134 | No `analytics_events (user_id, event, …)` index | P | L | migration 007 | **Requires owner action:** approve after `EXPLAIN` on production data |
+| F-135 | Whole published-words table reloaded every 60 s without a lock | P | L | `find_published_words` | Kept (small catalogue) |
+| F-136 | Session ended on the server not noticed while the app was open | D | M | `src/api/client.ts` | **Completed (`311bc1f`):** 401 re-checks once, signs out only if confirmed |
+| F-137 | Previous learner's cache kept after a resume-time sign-out | D | M | `AuthContext.tsx` | **Completed (`311bc1f`)** |
+| F-138 | Late responses could refill the cache after sign-out | D | M | `AuthContext.tsx` | **Completed (`311bc1f`):** `cancelQueries` before `clear` |
+| F-139 | 4xx answers retried; about a minute of skeleton on a hung request | UX | L | `_layout.tsx` | **Completed (`311bc1f`)** |
+| F-140 | Session finish waited for optional reads when offline; could run twice | UX | L | `session.tsx` | **Completed (`311bc1f`)** |
+| F-141 | Unbounded in-process dicts; duplicate-answer cache cleared wholesale | D | L | `server.py` | **Completed (`311bc1f`):** `process_state.py` |
+| F-142 | Exception messages in logs | D | L | `server.py` | **Completed (`311bc1f`)** |
+| F-143 | API exits if the database is down at start; Render health check does not test the database | P | M | `server.py` startup, `render.yaml` | **Requires owner action:** uptime monitor on `/readyz`; keep `/healthz` for Render |
+| F-144 | No central environment check; unset `DB_BACKEND` falls back to MongoDB | P | M | `db/__init__.py` | Documented (release checklist); `render.yaml` marks it required |
+| F-145 | Search text could change the PostgREST filter; filter values unquoted | D | M | `db/supabase_repo.py` | **Completed (`311bc1f`)** |
+| F-146 | AI, speaking and login limits are per process | P | L | `server.py`, `password_reset.py` | See F-126 |
+| F-147 | Session cleanup cron not in any migration | ? | L | `db/supabase_repo.py:7` | **Requires owner action:** confirm the pg_cron job |
+| F-148 | `CORS_ORIGINS` defaults to `*` | I | L | `server.py:44` | Kept (bearer tokens, no cookies) |
 
 ## Phase 1 report
 
