@@ -29,10 +29,14 @@ class Repo(ReadRepo):
         self.words["draft-word"] = {**_w("draft-word", "shimmer", "to shine softly"), "status": "REVIEW"}
         self.saved_ids = set()
 
+    async def get_word_by_headword(self, hw):
+        return copy.deepcopy(next((w for w in self.words.values() if w["headword"] == hw), None))
+
     async def get_word_by_canonical_or_headword(self, ck, norm):
+        # like the real repositories: only the id
         for w in self.words.values():
             if w.get("canonical_key") == ck or w["headword"] == norm:
-                return copy.deepcopy(w)
+                return {"id": w["id"]}
         return None
 
     async def find_saved_word(self, uid, wid):
@@ -168,10 +172,10 @@ def test_saving_from_a_form_reuses_the_entry(client):
 def test_extract_returns_context_forms_and_names_without_saving_anything(client):
     c, repo = client
     before = copy.deepcopy(repo.words)
-    r = c.post("/api/extract", json={"text": "Lena borrowed a book. Lena whispered the answer. Gathering friends is fun."})
+    r = c.post("/api/extract", json={"text": "Yesterday Lena borrowed a book. Then Lena whispered the answer. Gathering friends is fun."})
     body = r.json()
     new = {w["headword"]: w for w in body["new"]}
-    assert new["borrow"]["form"] == "borrowed" and new["borrow"]["context"] == "Lena borrowed a book."
+    assert new["borrow"]["form"] == "borrowed" and new["borrow"]["context"] == "Yesterday Lena borrowed a book."
     assert new["gather"]["form"] == "gathering"
     assert "lena" in body["skipped_names"] and body["truncated"] is False
     assert repo.words == before

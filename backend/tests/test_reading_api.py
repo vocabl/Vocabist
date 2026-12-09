@@ -74,8 +74,9 @@ def test_questions_hide_answers_and_check_scores_on_the_server(client):
     r = c.post("/api/articles/a-busy-saturday/check", json={"answers": right}).json()
     assert r["correct"] == r["total"] == 3
     done = [e for e in repo.events if e["event"] == "article_completed"]
-    assert len(done) == 2 and done[-1]["props"] == {"article_id": "a-busy-saturday", "level": "A1",
-                                                    "correct": 3, "total": 3}
+    # One completion per article (Phase 6): trying again is scored but not recorded as a second read.
+    assert len(done) == 1 and done[0]["props"] == {"article_id": "a-busy-saturday", "level": "A1",
+                                                   "correct": 0, "total": 3}
     assert repo.xp == 0 and repo.progress == {}                         # reading changes no word progress
     assert next(a for a in c.get("/api/articles").json()["articles"] if a["id"] == "a-busy-saturday")["read"]
     assert c.post("/api/articles/a-busy-saturday/check", json={"answers": [0]}).status_code == 422

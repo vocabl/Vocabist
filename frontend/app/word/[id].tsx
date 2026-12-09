@@ -28,6 +28,9 @@ import { ipaLine } from '@/src/utils/pronunciation';
 import { useCapabilities } from '@/src/api/capabilities';
 import { UNAVAILABLE_TEXT } from '@/src/utils/capabilities';
 import { KeyboardAwareScrollView } from '@/src/components/Scrollable';
+import { useAuth } from '@/src/auth/AuthContext';
+import { storage } from '@/src/utils/storage';
+import { contextsKey, type ContextLog, type WordContext } from '@/src/utils/reading';
 
 type Meaning = { part_of_speech?: string; definition?: string; easy_definition?: string; detailed_definition?: string };
 type Word = {
@@ -78,6 +81,19 @@ function WordLesson({ id }: { id: string }) {
   const { prefs } = usePreferences();
   const d = q.data;
   const w = d?.word;
+
+  // Sentences this learner saved the word from (kept on this device, newest first).
+  const { user } = useAuth();
+  const [metIn, setMetIn] = useState<WordContext[]>([]);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      storage.getJSON<ContextLog>(contextsKey(user?.user_id))
+        .then((log) => { if (live) setMetIn((log ?? {})[String(id)] ?? []); })
+        .catch(() => {});
+      return () => { live = false; };
+    }, [id, user?.user_id]),
+  );
 
   // Refresh status/mastery when returning from a practice session; the server is
   // the only source of truth for progress.
@@ -327,6 +343,18 @@ function WordLesson({ id }: { id: string }) {
             ))}
           </LessonSection>
         ) : null}
+        {metIn.length ? (
+          <LessonSection title="Where you met it" hint="Sentences you saved this word from, on this device" testID="section-met-in">
+            {metIn.map((c) => (
+              <Pressable key={c.at} disabled={!c.articleId} onPress={() => c.articleId && router.push(`/read/${c.articleId}` as Href)}
+                accessibilityRole={c.articleId ? 'link' : undefined} style={styles.metIn} testID="met-in-context">
+                <AppText variant="body" style={{ fontStyle: 'italic' }}>{`“${c.sentence}”`}</AppText>
+                {c.title ? <AppText variant="caption" color={c.articleId ? colors.brand : colors.muted}>{c.title}</AppText> : null}
+              </Pressable>
+            ))}
+          </LessonSection>
+        ) : null}
+
         {lesson.examples.length ? (
           <LessonSection title="Examples" hint="See how the word is used in real sentences" testID="section-examples">
             <ExampleList wordId={w.id} headword={w.headword} examples={lesson.examples} />
@@ -617,6 +645,7 @@ function practiceHint(status: string | undefined): string {
 }
 
 const useStyles = makeStyles((t) => ({
+  metIn: { gap: 2, paddingVertical: 6, minHeight: 44, justifyContent: 'center' },
   container: { flex: 1, backgroundColor: t.colors.surface },
   topBar: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',

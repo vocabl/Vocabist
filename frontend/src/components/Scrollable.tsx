@@ -8,8 +8,8 @@
  * Extra props:
  *   resetKey      reset when this value changes on the same screen (the next step or question,
  *                 another filter); never on the first render
- *   resetOnFocus  false for a scrollable that must keep its offset across navigation (none
- *                 today); default true
+ *   resetOnFocus  false for a scrollable that must keep its offset across navigation (only the
+ *                 article reader, app/read/[id].tsx, which restores its own position); default true
  */
 import React from 'react';
 import {

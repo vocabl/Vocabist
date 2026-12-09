@@ -3724,9 +3724,6 @@ async def ai_define(word: str, context: Optional[str] = None) -> Optional[dict]:
     (vocabulary_enrichment chain: usage-tracked, retired models excluded). With a sentence,
     the model is asked for the meaning in that sentence. The result is labelled source "ai"."""
     ctx = " ".join((context or "").split())[:300]
-    found, cached = _cache_get(_ai_cache, (word, ctx))
-    if found:
-        return cached
     try:
         from ai.gateway import gateway as ai_gateway
         from ai.schemas import Task as AITask
@@ -3744,17 +3741,26 @@ async def ai_define(word: str, context: Optional[str] = None) -> Optional[dict]:
         parsed = res.data if isinstance(res.data, dict) else {}
         if parsed.get("invalid") or not isinstance(parsed.get("simple_definition"), str) \
                 or not parsed["simple_definition"].strip():
-            _cache_put(_ai_cache, (word, ctx), None)
             return None
-        out = {"simple_definition": parsed["simple_definition"].strip()[:400],
-               "phonetic": "",
-               "example": str(parsed.get("example") or "").strip()[:300],
-               "part_of_speech": str(parsed.get("part_of_speech") or "").strip()[:30],
-               "source": "ai", "in_context": bool(ctx)}
-        _cache_put(_ai_cache, (word, ctx), out)
-        return out
+        return {"simple_definition": parsed["simple_definition"].strip()[:400],
+                "phonetic": "",
+                "example": str(parsed.get("example") or "").strip()[:300],
+                "part_of_speech": str(parsed.get("part_of_speech") or "").strip()[:30],
+                "source": "ai", "in_context": bool(ctx)}
     except Exception:
-        return None          # not cached: a timeout or provider error may pass
+        return None
+
+
+async def _ai_define_cached(word: str, context: Optional[str]) -> Optional[dict]:
+    """ai_define with the lookup cache (successful answers only: a timeout may pass)."""
+    key = (word, " ".join((context or "").split())[:300])
+    found, cached = _cache_get(_ai_cache, key)
+    if found:
+        return cached
+    out = await ai_define(word, context) if context else await ai_define(word)
+    if out:
+        _cache_put(_ai_cache, key, out)
+    return out
 
 
 async def _dictionary_senses(word: str) -> Optional[dict]:
@@ -3790,7 +3796,7 @@ async def dictionary_lookup(word: str, context: Optional[str] = None) -> Optiona
     except Exception:
         d = None
     if not d:
-        return await ai_define(word, context)
+        return await _ai_define_cached(word, context)
     idx, score = pick_sense(d["senses"], context, word)
     s = d["senses"][idx]
     return {"phonetic": d["phonetic"], "simple_definition": s["definition"], "example": s["example"],
@@ -3802,7 +3808,11 @@ async def _published_word_for(candidates: List[str]) -> Optional[Dict[str, Any]]
     """The first PUBLISHED dictionary word for these forms (the tapped form, then base forms)."""
     for c in candidates:
         try:
-            w = await repo.get_word_by_canonical_or_headword(normalize_headword(c), c)
+            w = await repo.get_word_by_headword(c)
+            if not w:
+                # canonical key match (spacing, case); this method returns only the id
+                hit = await repo.get_word_by_canonical_or_headword(normalize_headword(c), c)
+                w = await repo.get_word(hit["id"]) if hit and hit.get("id") else None
         except Exception:      # e.g. several rows with this headword; try the next form
             w = None
         # Only published words: drafts and AI content waiting for review never reach learners.
@@ -3849,9 +3859,11 @@ async def lookup(word: str = Query(..., max_length=80), context: Optional[str] =
                 out["context_sense"] = {"definition": m["definition"], "example": m.get("example") or None,
                                         "part_of_speech": m.get("part_of_speech") or w.get("part_of_speech")}
         return out
-    d = await dictionary_lookup(norm, context)
+    async def _dict(wd: str):
+        return await dictionary_lookup(wd, context) if context else await dictionary_lookup(wd)
+    d = await _dict(norm)
     if not d and len(candidates) > 1:
-        d = await dictionary_lookup(candidates[1], context)
+        d = await _dict(candidates[1])
     if not d:
         return {"in_bank": False, "headword": norm, "simple_definition": None, "found": False}
     return {"in_bank": False, "found": True, "headword": norm, **d, "saved": False}

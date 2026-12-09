@@ -220,7 +220,7 @@ def sign_in(email, password):
     return record(f"signed in as {email.split('@')[0]} (tab bar shown)", n is not None and find(root, "Get started") is None)
 
 
-LOOKUP_DONE = ["Save word", "No definition found", "Try again"]
+LOOKUP_DONE = ["Save word", "Saved", "No definition found", "Try again"]
 
 
 def article_lookup():

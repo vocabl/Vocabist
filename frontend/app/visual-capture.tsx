@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { View, Pressable, Alert, ActivityIndicator, Image } from 'react-native';
-import { useRouter, Stack } from 'expo-router';
+import { useRouter, Stack, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Linking from 'expo-linking';
@@ -204,7 +204,8 @@ export default function VisualCapture() {
         method: 'POST',
         body: { words },
       });
-      toast.show(`${res.created || 0} words sent to review queue`, 'success');
+      const n = res.created || 0;
+      toast.show(n ? `${n} ${n === 1 ? 'word' : 'words'} sent to the editors. They appear in Vocabist after review.` : 'These words are already waiting for review.', 'success');
       // Reset state
       setCandidates([]);
       setImageUri(null);
@@ -219,6 +220,8 @@ export default function VisualCapture() {
   }, [candidates, toast]);
 
   /* ---------- derived ---------- */
+  // Words already in Vocabist can be learned now (a session uses published words only).
+  const knownIds = candidates.filter((c) => c.already_exists && c.existing_id).map((c) => c.existing_id as string);
 
   const captureOff = unavailable('visual_capture_ai');
   const newCandidates = candidates.filter((c) => !c.already_exists);
@@ -521,7 +524,23 @@ export default function VisualCapture() {
                   </Pressable>
                 ))}
 
+                {/* ---- Learn words that are already in Vocabist ---- */}
+                {knownIds.length > 0 && (
+                  <Button
+                    testID="visual-learn-existing"
+                    label={`Learn ${knownIds.length} word${knownIds.length > 1 ? 's' : ''} already in Vocabist`}
+                    onPress={() => router.push(`/session?source=list&ref=${encodeURIComponent(knownIds.slice(0, 15).join(','))}` as Href)}
+                    variant="secondary"
+                    icon="play"
+                  />
+                )}
+
                 {/* ---- Import button ---- */}
+                {selectedCount > 0 && (
+                  <AppText size={12} color={colors.muted} testID="visual-review-note">
+                    New words are checked by an editor before learners see them, so they cannot be practised yet.
+                  </AppText>
+                )}
                 {selectedCount > 0 && (
                   <Button
                     testID="visual-import"
