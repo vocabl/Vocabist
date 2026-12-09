@@ -10,13 +10,14 @@ import { apiConfigured, currentServer, serverOverrideEnabled } from '@/src/api/c
 import { useFocusEffect, type Href } from 'expo-router';
 import { usePreferences } from '@/src/i18n/PreferencesProvider';
 import {
-  DiscoverIcon, MasterIcon, RecallIcon, SunriseIllustration, VocabistMark, WELCOME_COLORS as C,
+  DiscoverIcon, MasterIcon, RecallIcon, SunriseIllustration, WELCOME_COLORS as C,
 } from '@/src/components/welcome/WelcomeArt';
+import { BrandLogo } from '@/src/components/BrandLogo';
 
 const SERVER_ROUTE = '/(auth)/server' as Href;
 
-// Fonts come from the shared tokens (src/theme.ts): Cormorant Garamond for the wordmark and
-// headline, DM Sans for the rest. The root layout loads them before any screen is shown.
+// The brand is the approved logo artwork (BrandLogo), never text. Fonts come from the shared
+// tokens (src/theme.ts): Cormorant Garamond for the headline, DM Sans for the rest. The root layout loads them before any screen is shown.
 const serif = (w: 'Regular' | 'SemiBold') => (w === 'Regular' ? fontFamily.serif : fontFamily.serifSemibold);
 const sans = (w: 'Regular' | 'Medium' | 'SemiBold') =>
   (w === 'Regular' ? fontFamily.regular : w === 'Medium' ? fontFamily.medium : fontFamily.semibold);
@@ -44,10 +45,10 @@ export default function Welcome() {
   const tiny = height < 680;
   const compact = height < 760;
   const sz = tiny
-    ? { mark: 44, brand: 32, headline: 26, headLine: 30, sub: 14, subLine: 20, dot: 40, gapA: 8, gapB: 14, gapC: 16 }
+    ? { logo: 176, headline: 26, headLine: 30, sub: 14, subLine: 20, dot: 40, gapA: 8, gapB: 14, gapC: 16 }
     : compact
-      ? { mark: 52, brand: 36, headline: 29, headLine: 34, sub: 15, subLine: 22, dot: 42, gapA: 10, gapB: 18, gapC: 20 }
-      : { mark: 60, brand: 42, headline: 33, headLine: 38, sub: 16, subLine: 24, dot: 48, gapA: 14, gapB: 28, gapC: 28 };
+      ? { logo: 200, headline: 29, headLine: 34, sub: 15, subLine: 22, dot: 42, gapA: 10, gapB: 18, gapC: 20 }
+      : { logo: 232, headline: 33, headLine: 38, sub: 16, subLine: 24, dot: 48, gapA: 14, gapB: 28, gapC: 28 };
   const ART_MIN = 72;
 
   const [art, setArt] = React.useState({ width: 0, height: 0 });
@@ -62,17 +63,7 @@ export default function Welcome() {
                    paddingBottom: insets.bottom + (tiny ? 12 : compact ? 16 : 24) }}>
       {/* Brand */}
       <View style={{ alignItems: 'center' }}>
-        <View accessible accessibilityRole="image" accessibilityLabel="Vocabist"
-              style={{ borderRadius: 17, shadowColor: C.navy, shadowOpacity: 0.18, shadowRadius: 10,
-                       shadowOffset: { width: 0, height: 4 }, elevation: 4, backgroundColor: C.navy }}>
-          <VocabistMark size={sz.mark} />
-        </View>
-        <Text style={{ fontFamily: serif('SemiBold'), fontSize: sz.brand, color: C.navy,
-                       marginTop: sz.gapA, letterSpacing: 0.3 }}
-              maxFontSizeMultiplier={1.3}>
-          Vocabist
-        </Text>
-        <View style={{ width: 36, height: 2, borderRadius: 1, backgroundColor: C.gold, marginTop: 8 }} />
+        <BrandLogo width={sz.logo} testID="welcome-logo" />
       </View>
 
       {/* Headline */}

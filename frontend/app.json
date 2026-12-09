@@ -8,8 +8,8 @@
     "scheme": "vocabist",
     "userInterfaceStyle": "light",
     "description": "Learn the English words that matter: daily missions, spaced review, pronunciation and real practice.",
-    "primaryColor": "#4A7C59",
-    "backgroundColor": "#FDFDFB",
+    "primaryColor": "#0B2545",
+    "backgroundColor": "#FDF8F2",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -74,7 +74,7 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#4A7C59"
+        "backgroundColor": "#FDF8F2"
       },
       "permissions": [
         "CAMERA",
@@ -121,7 +121,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FDFDFB",
+          "backgroundColor": "#FDF8F2",
           "image": "./assets/splash-icon.png",
           "imageWidth": 180
         }

@@ -1,0 +1,80 @@
+{
+  "approved": "Final approved Vocabist logo, supplied by the owner. Locked: only the owner can change it.",
+  "original": {
+    "path": "frontend/assets/brand/source/vocabist-logo-original.jpg",
+    "sha256": "19624da906dd9985eb09838e62264fefb8cad4643cfa1b770735dbff59c751e0",
+    "format": "JPEG",
+    "size": [
+      1536,
+      512
+    ]
+  },
+  "background_rgb": [
+    253,
+    248,
+    242
+  ],
+  "background_hex": "#FDF8F2",
+  "background_tolerance": 14,
+  "trim_box": [
+    156,
+    98,
+    1381,
+    447
+  ],
+  "checks": {
+    "master_pixels_identical": true,
+    "non_background_pixels_changed": 0,
+    "background_pixels_removed": 312008
+  },
+  "outputs": {
+    "brand/vocabist-logo-master.png": {
+      "size": [
+        1536,
+        512
+      ],
+      "mode": "RGB",
+      "sha256": "1278bfa5d80398c93d7fd0ce40288ec93a844edce920ae4e67046b01e69f7f09"
+    },
+    "brand/vocabist-logo.png": {
+      "size": [
+        1225,
+        349
+      ],
+      "mode": "RGBA",
+      "sha256": "8696cb96a4691770ddddc2fc92c289c1191f3b820dc412eaec5e365eb2cc3589"
+    },
+    "icon.png": {
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "sha256": "0c3ee55969a595ada9cb8f665f33eb159b98dd7b501b302e43ceee97abc07a8f"
+    },
+    "adaptive-icon.png": {
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "sha256": "ea8c90cae5293b9fa3d720491d9d3309f8982b2403a2f25bc1ce371c4efd9fa4"
+    },
+    "splash-icon.png": {
+      "size": [
+        1225,
+        349
+      ],
+      "mode": "RGBA",
+      "sha256": "8696cb96a4691770ddddc2fc92c289c1191f3b820dc412eaec5e365eb2cc3589"
+    },
+    "favicon.png": {
+      "size": [
+        48,
+        48
+      ],
+      "mode": "RGB",
+      "sha256": "f740cbe9649a98987f155498ed393250f66a2bb1842693002e15529ed165d82d"
+    }
+  }
+}

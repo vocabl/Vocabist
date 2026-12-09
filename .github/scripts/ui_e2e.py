@@ -478,6 +478,31 @@ def preferences_checks():
            f"{len(reminder_switches)} disabled-off switches of {len(switches)}")
 
 
+
+def brand_captures():
+    """Diagnostics (not gated): the splash screen as the app starts, and the launcher icon in the
+    app drawer at its real size (this emulator draws 1 px per dp, so 48 dp = 48 px)."""
+    adb("shell", "am", "force-stop", PKG)
+    adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity")
+    for i, wait in enumerate((0.35, 0.5)):
+        time.sleep(wait)
+        with open(os.path.join(OUT, f"brand-splash-{i}.png"), "wb") as f:
+            f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
+    time.sleep(3)
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    time.sleep(1.5)
+    w, h = screen()
+    adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.85)), str(w // 2), str(int(h * 0.2)), "300")
+    time.sleep(2.5)
+    root = snap("brand-launcher")
+    icon = next((n for n in nodes(root) if (n.get("text") or n.get("content-desc") or "").strip() == "Vocabist"), None)
+    bounds = icon.get("bounds") if icon is not None else None
+    diagnostics.append({"check": f"launcher icon captured: {'yes, bounds ' + bounds if bounds else 'Vocabist not found in the app drawer'}",
+                        "failures": []})
+    print(f"INFO {diagnostics[-1]['check']}")
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    launch()
+
 def base():
     adb("shell", "pm", "clear", PKG)
     launch()
@@ -562,6 +587,7 @@ def base():
     open_link("admin")
     n, root = wait_for(["Sign out", "Profile"], 30, "admin-as-learner")
     record("non-admin is redirected away from admin screens", find(root, "Admin Control Center") is None and n is not None)
+    brand_captures()
     ok, detail = restart_and_check_signed_in("relaunch")
     record("still signed in after the app restarts", ok, detail)
     # Diagnostics (not one of the gated checks): more terminate/relaunch cycles, so an

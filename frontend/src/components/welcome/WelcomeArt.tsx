@@ -1,6 +1,7 @@
 /**
- * Vector artwork for the welcome screen only (app/(auth)/welcome.tsx): the Vocabist mark,
- * the Discover / Recall / Master icons and the mountain-at-sunrise illustration.
+ * Vector artwork for the welcome screen only (app/(auth)/welcome.tsx): no logo (that is the
+ * approved artwork, src/components/BrandLogo.tsx); the Discover / Recall / Master icons and the
+ * mountain-at-sunrise illustration.
  * Drawn here with react-native-svg (already a dependency), so it stays sharp at any size
  * and needs no image files. Palette: midnight navy, muted gold, warm ivory, pale blue-grey,
  * and tints of those four only.
@@ -20,21 +21,6 @@ export const WELCOME_COLORS = {
 } as const;
 
 const C = WELCOME_COLORS;
-
-/** The Vocabist mark: an open book whose pages meet in a V, under a rising gold sun. */
-export function VocabistMark({ size = 64 }: { size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 64 64">
-      <Rect x={0} y={0} width={64} height={64} rx={17} fill={C.navy} />
-      <Circle cx={32} cy={18} r={4.2} fill={C.gold} />
-      <Path d="M32 26 C26 22 19 21.5 13 23 L13 44 C19 42.5 26 43 32 47 Z" fill="none" stroke={C.gold}
-            strokeWidth={2.4} strokeLinejoin="round" />
-      <Path d="M32 26 C38 22 45 21.5 51 23 L51 44 C45 42.5 38 43 32 47 Z" fill="none" stroke={C.ivory}
-            strokeWidth={2.4} strokeLinejoin="round" />
-      <Line x1={32} y1={26} x2={32} y2={47} stroke={C.ivory} strokeWidth={1.6} strokeLinecap="round" />
-    </Svg>
-  );
-}
 
 type IconProps = { size?: number };
 
