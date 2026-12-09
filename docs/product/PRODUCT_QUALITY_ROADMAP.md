@@ -20,10 +20,12 @@ for their own sake.
 | 2. Onboarding (WP2) | High | **Done** | `1c4c442` |
 | 3. Home dashboard and daily-goal metrics (WP3) | High | **Done** | `d235613` |
 | 4. Discover, Practice and Profile structure (WP4) | High | **Done** | `7201536` |
+| Daily-goal metrics (words practised, new words learned, reviews completed) | High | **Done, approved and locked** | `97f6c62` |
+| Final approved logo | High | **Done. LOCKED: any change needs the owner's explicit authorisation** | `bb6852a`, `7af147b`, `b03a333` |
 | 5. Vocabulary content quality and learning effectiveness | High | Not started | – |
 | 6. Reading, learning tools, real-world English | High | Not started | – |
 | 7. Speaking and listening | Medium | Mostly honest already (F-50); remaining items not started | – |
-| 8. Design system and international polish | Medium | Fonts and palette done in WP1; icon, splash and accessibility items open | `da2f91c` |
+| 8. Design system and international polish | Medium | Fonts and palette done in WP1; approved logo on every brand placement; accessibility items open | `da2f91c`, `7af147b` |
 | 9. Performance, reliability, release readiness | High | Not started (apart from the crash fix) | – |
 
 **Release readiness: not ready for public launch.** Three blockers remain, none of which code
@@ -122,7 +124,7 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 
 | ID | Finding | Class | Sev | Evidence | Proposed action |
 |---|---|---|---|---|---|
-| F-60 | Brand: the app theme is still green `#4A7C59` with Plus Jakarta Sans; only the welcome screen uses the approved navy / ivory / gold with Lora + DM Sans. The programme now names Cormorant Garamond for display type, while the welcome trial used Lora | UX + O | M | `src/theme.ts`, `welcome.tsx` | **Done in the app (`da2f91c`):** DM Sans and Cormorant Garamond tokens, navy / ivory / gold palette, Lora and Plus Jakarta removed. **Open:** app icon and splash background are still green `#4A7C59` (`app.json`; needs a new icon asset); the final wordmark SVG is to come from the owner |
+| F-60 | Brand: the app theme is still green `#4A7C59` with Plus Jakarta Sans; only the welcome screen uses the approved navy / ivory / gold with Lora + DM Sans. The programme now names Cormorant Garamond for display type, while the welcome trial used Lora | UX + O | M | `src/theme.ts`, `welcome.tsx` | **Done in the app (`da2f91c`):** DM Sans and Cormorant Garamond tokens, navy / ivory / gold palette, Lora and Plus Jakarta removed. **Done (`7af147b`):** the owner's final logo replaced the green icon, the splash image and the welcome mark (see "Final approved logo") |
 | F-69 | Cormorant Garamond files are not subset (about 1 MB each, about 2 MB added to the APK) | P | L | `assets/fonts/CormorantGaramond-*.ttf` | Subset to Latin with fontTools when it is available |
 | F-61 | About 55–60 `Pressable`s without an explicit accessibility label (many have visible text) | UX | M | `app/` | Label icon-only controls first |
 | F-62 | Few font-scale caps; tight controls may clip at large system font sizes | ? | M | device test needed | Test at 200 % text size |
@@ -333,3 +335,63 @@ Removed from Home: "Browse by level" chips and the exam card (both are in Discov
 - F-60: app icon and splash.
 - F-92: vendored packages fail the secret scan.
 - F-69: font subsetting.
+
+## Final approved logo: LOCKED
+
+**Status: LOCKED.** The owner supplied this logo as final on 9 December 2026. It replaces every earlier concept: the green icon, the book-symbol mark and the wordmark typed in Cormorant Garamond. **No one may change, redraw, replace or add to it without the owner's explicit authorisation.** Cormorant Garamond and DM Sans stay the app's fonts, but neither may be used to draw the wordmark.
+
+**Source:**
+- The image the owner attached to the Kiro task, taken unchanged from the session's attachment data. Both attachments were byte-identical.
+- It is a JPEG, 1536 × 512, 34,531 bytes.
+- SHA-256 `19624da906dd9985eb09838e62264fefb8cad4643cfa1b770735dbff59c751e0`.
+
+**Assets:**
+
+| File | What it is | Size |
+|---|---|---|
+| `frontend/assets/brand/source/vocabist-logo-original.jpg` | the supplied file, byte for byte (never edited) | 1536 × 512 |
+| `frontend/assets/brand/vocabist-logo-master.png` | lossless master, pixels identical to the original | 1536 × 512 |
+| `frontend/assets/brand/vocabist-logo.png` | background removed (only pixels within 14 of the background `#FDF8F2`; 0 logo pixels changed), empty margin trimmed | 1225 × 349 |
+| `frontend/assets/icon.png` | the logo scaled evenly onto its own ivory, 86 % of the width | 1024 × 1024 |
+| `frontend/assets/adaptive-icon.png` | Android adaptive foreground: the logo at 58 % of the width, inside the 66 dp safe circle; background `#FDF8F2` | 1024 × 1024 |
+| `frontend/assets/splash-icon.png` | splash image (same file as `vocabist-logo.png`), shown 180 dp wide on `#FDF8F2` | 1225 × 349 |
+| `frontend/assets/favicon.png` | web favicon: the logo on ivory | 48 × 48 |
+| `frontend/assets/brand/manifest.json` | hashes, sizes, background colour, trim box and the pixel checks | – |
+
+**How the assets are made:**
+- `scripts/brand/make_brand_assets.py`, run by `.github/workflows/brand-assets.yml` with Pillow 11.3.0. It draws nothing: it only re-encodes losslessly, removes background, trims empty margin and scales evenly.
+- Workflow run 48246260710 rebuilt the assets and matched the committed files exactly.
+- In the app, the logo is shown only through `src/components/BrandLogo.tsx`, which keeps the 1225 : 349 aspect ratio.
+
+**Placements:**
+
+| Placement | Before | After (verified) |
+|---|---|---|
+| Welcome screen | book-symbol mark, "Vocabist" typed in Cormorant, gold bar | `BrandLogo` (176–232 dp wide) |
+| Android splash | old image | the logo on `#FDF8F2` |
+| Android launcher icon (adaptive) | old green design, background `#4A7C59` | the full logo on ivory |
+| Legacy square icon (`icon.png`, Android 7 and older, iOS) | old green design | the full logo on ivory |
+| Web favicon | old green design | the full logo on ivory |
+| Android theme colour (`primaryColor`) | `#4A7C59` | navy `#0B2545` |
+
+No other screen displayed a logo; screens that only mention "Vocabist" in a sentence are unchanged. The old book-symbol component (`VocabistMark`) was deleted.
+
+**Emulator evidence:**
+- Run 48249621048, on `b03a333`:
+  - API checks: 101 passed, 0 failed; NVIDIA phase 17/0.
+  - UI checks: 31/0 for the learner, including "Home shows the daily plan", navigation, scroll reset and restart; 2/0 for NVIDIA features; 7/0 for admin.
+  - Zero-gap tab burst stayed in the app; 5/5 extra restart cycles stayed signed in.
+  - Screenshots: `01-welcome.png`, `brand-splash-0.png`, `base-83-brand-launcher-2.png`.
+- The earlier run 48246261138, on `7af147b`, failed one check, "Home shows the daily plan". This was not an app defect: the metric rows added in `97f6c62` made the goal card taller, so the driver's text "See today's plan" was below the fold. `b03a333` makes the check accept the goal title "words practised today" as well.
+
+**Launcher icon readability:**
+- In the app drawer at real size (48 dp; the emulator draws 1 px per dp), the whole icon is visible.
+- The navy "Vocabist" and the gold underline are uncropped and undistorted, on an ivory circle.
+- The wordmark is readable but small: about 38 dp wide, with letters about 7 dp tall, because a 3.5 : 1 wordmark must fit inside Android's round safe area.
+- No symbol was invented and the artwork was not cropped. The 48 px favicon is readable only just, and its underline is a hairline.
+
+**Remaining limitations:**
+- The launcher icon reads less clearly than a symbol-style icon would. Changing that needs a new approved artwork from the owner.
+- The background-only variant keeps the original JPEG pixels at the letter edges, including a faint light edge. On the ivory screens it can't be seen; on a dark background it would be.
+- There is no dark-mode or monochrome (themed) icon variant. A themed icon needs an owner-approved single-colour artwork.
+- Not yet checked on a physical ARM64 phone (F-90).
