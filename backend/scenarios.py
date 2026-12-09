@@ -20,7 +20,19 @@ CATEGORIES = {
     "presentations": "Presentations", "travel": "Travel", "shopping": "Shopping", "social": "Social life",
     "education": "Education", "reading_writing": "Reading and writing", "correspondence": "Emails and messages",
     "problem_solving": "Solving problems", "technology": "Technology",
+    # Library categories (content_batches/rwe_*.py). Stored rows need proposed migration 026,
+    # which widens the table's category CHECK; until then their import reports needs_migration.
+    "dining": "Restaurants and food", "hotels": "Hotels", "transport": "Public transport",
+    "health": "Healthcare", "job_interviews": "Job interviews", "telephone": "Telephone calls",
+    "directions": "Asking for directions", "requests": "Making requests",
+    "disagreements": "Apologies and disagreements", "emergencies": "Emergencies",
+    "services": "Banking and everyday services", "online": "Online communication",
 }
+# Categories the table accepts without migration 026 (migration 023's CHECK).
+STORED_CATEGORIES = frozenset({
+    "everyday", "meeting_people", "workplace", "meetings", "presentations", "travel", "shopping", "social",
+    "education", "reading_writing", "correspondence", "problem_solving", "technology",
+})
 QUESTION_TYPES = {
     "natural_expression": "Choose the most natural expression",
     "complete_conversation": "Complete the conversation",

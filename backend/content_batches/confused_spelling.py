@@ -1,0 +1,196 @@
+"""Easily confused words, part 6: common spelling and usage confusions (drafts for review)."""
+from content_batches.library import C, I
+
+SP = "spelling"
+
+CONFUSED_SPELLING = [
+    C("lib-its-vs-its", "A2", [
+        I("its", "determiner", "belonging to it", "possessive; no apostrophe (like his, her)",
+          "its name / colour", ["The dog wagged its tail.", "The company changed its logo."], SP),
+        I("it's", "contraction", "it is / it has", "short form; the apostrophe replaces the missing letters",
+          "it's raining; it's been", ["It's raining again.", "It's been a long day."], SP)],
+      "It's always means \"it is\" or \"it has\". Its shows possession and has no apostrophe, like his and her. Test: if you can say \"it is\" or \"it has\", write it's.",
+      [("The cat hurt it's paw.", "The cat hurt its paw."), ("Its a beautiful day.", "It's a beautiful day.")],
+      [("“The tree has lost all ____ leaves.”", ["its", "it's"], "Possession (the leaves of the tree) is its, with no apostrophe."),
+       ("“____ too cold to go swimming.”", ["It's", "Its"], "\"It is too cold\" is written It's."),
+       ("“Every country has ____ own traditions.”", ["its", "it's"], "Possession is its.")],
+      title="“Its” or “it's”?"),
+
+    C("lib-your-vs-youre", "A2", [
+        I("your", "determiner", "belonging to you", "possessive",
+          "your name / phone", ["Is this your phone?", "What's your name?"], SP),
+        I("you're", "contraction", "you are", "short form",
+          "you're late; you're welcome", ["You're welcome.", "You're right."], SP)],
+      "You're means \"you are\". Your shows possession. Test: if you can say \"you are\", write you're. They sound the same, so the mistake is common in writing, even among native speakers.",
+      [("Your welcome!", "You're welcome!"), ("Is this you're bag?", "Is this your bag?")],
+      [("“Thanks for ____ help yesterday.”", ["your", "you're"], "Possession (the help belongs to you) is your."),
+       ("“I think ____ going to love this film.”", ["you're", "your"], "\"You are going to love\" is written you're."),
+       ("“Please write ____ address here.”", ["your", "you're"], "Possession is your.")],
+      title="“Your” or “you're”?"),
+
+    C("lib-their-there-theyre", "A2", [
+        I("their", "determiner", "belonging to them", "possessive",
+          "their house / children", ["Their house is near the park.", "The students forgot their books."], SP),
+        I("there", "adverb", "in that place; also in \"there is / there are\"", "place, or to introduce something that exists",
+          "over there; there is", ["Put it over there.", "There are three bedrooms."], SP),
+        I("they're", "contraction", "they are", "short form",
+          "they're late", ["They're coming at six.", "They're very friendly."], SP)],
+      "Their shows possession, there is a place or introduces \"there is / are\", and they're means \"they are\". All three sound the same.",
+      [("There going to be late.", "They're going to be late."), ("Is that they're car?", "Is that their car?")],
+      [("“The children are playing with ____ dog.”", ["their", "there", "they're"], "Possession is their."),
+       ("“____ is a pharmacy on the corner.”", ["There", "Their", "They're"], "To say something exists, use There is."),
+       ("“My neighbours say ____ moving to Leeds.”", ["they're", "their", "there"], "\"They are moving\" is written they're.")],
+      title="“Their”, “there” or “they're”?"),
+
+    C("lib-then-vs-than", "A2", [
+        I("then", "adverb", "at that time; next", "time and sequence",
+          "and then; back then", ["We had dinner and then went home.", "I was a student then."], SP),
+        I("than", "conjunction", "used in comparisons", "after comparatives: bigger than, more than",
+          "older than; rather than", ["She's taller than her brother.", "It's cheaper than I thought."], SP)],
+      "Than is for comparisons (better than, more than). Then is about time or sequence (first ..., then ...). They sound similar in fast speech.",
+      [("My car is older then yours.", "My car is older than yours."), ("First we ate, than we watched a film.", "First we ate, then we watched a film.")],
+      [("“Trains are faster ____ buses.”", ["than", "then"], "A comparison (faster) is followed by than."),
+       ("“Finish your homework, and ____ you can play.”", ["then", "than"], "Next in time is then."),
+       ("“I'd rather walk ____ wait for the bus.”", ["than", "then"], "\"Rather ... than\" makes a comparison.")]),
+
+    C("lib-fewer-vs-less", "B1", [
+        I("fewer", "determiner", "a smaller number of", "with plural countable nouns",
+          "fewer people / cars", ["There were fewer people than last year.", "I make fewer mistakes now."]),
+        I("less", "determiner", "a smaller amount of", "with uncountable nouns; also with numbers of money, time and distance",
+          "less money / time / water", ["I have less free time this year.", "Use less salt."])],
+      "In careful use, fewer goes with countable plurals (fewer cars) and less with uncountable nouns (less traffic). Less is common with plurals in everyday speech (\"less people\"), but many people consider it wrong in writing. With amounts of money, time and distance, \"less than £10\" and \"less than five miles\" are standard.",
+      [("There are less cars on the road in August.", "There are fewer cars on the road in August."), ("I drink fewer coffee than before.", "I drink less coffee than before.")],
+      [("“We sold ____ tickets than we expected.”", ["fewer", "less"], "Tickets are countable and plural, so fewer."),
+       ("“You should spend ____ time on your phone.”", ["less", "fewer"], "Time is uncountable, so less."),
+       ("“The journey takes ____ than an hour.”", ["less", "fewer"], "An amount of time uses less than.")]),
+
+    C("lib-accept-vs-except", "B1", [
+        I("accept", "verb", "to agree to take or receive; to agree that something is true", "a verb",
+          "accept an offer / card", ["Do you accept credit cards?", "She accepted the job offer."], SP),
+        I("except", "preposition", "not including; apart from", "a preposition",
+          "everyone except me", ["The shop is open every day except Sunday.", "Everyone came except Tom."], SP)],
+      "Accept is a verb meaning to take or agree to something. Except means apart from. They sound similar, which causes spelling mistakes.",
+      [("We except all major cards.", "We accept all major cards."), ("I like all vegetables accept onions.", "I like all vegetables except onions.")],
+      [("“I'm happy to ____ your invitation.”", ["accept", "except"], "To agree to take something is accept."),
+       ("“The museum is open daily ____ Mondays.”", ["except", "accept"], "Apart from Mondays is except."),
+       ("“Please ____ my apologies for the delay.”", ["accept", "except"], "\"Accept my apologies\" uses the verb accept.")]),
+
+    C("lib-lose-vs-loose", "B1", [
+        I("lose", "verb", "to stop having something; not to win", "a verb; pronounced /luːz/",
+          "lose your keys; lose a game", ["Don't lose your ticket.", "We didn't want to lose the match."], SP),
+        I("loose", "adjective", "not tight; not firmly fixed", "an adjective; pronounced /luːs/",
+          "loose clothes; a loose tooth", ["These trousers are too loose.", "One of the screws is loose."], SP)],
+      "Lose (one o) is a verb: to stop having something or not win. Loose (two o's) is an adjective: not tight. The pronunciation also differs: lose ends with a /z/ sound, loose with /s/.",
+      [("I always loose my keys.", "I always lose my keys."), ("My shirt is a bit lose.", "My shirt is a bit loose.")],
+      [("“If we ____ this game, we're out of the competition.”", ["lose", "loose"], "Not winning is the verb lose."),
+       ("“I prefer ____ clothes in summer.”", ["loose", "lose"], "Not tight is the adjective loose."),
+       ("“Be careful not to ____ your passport.”", ["lose", "loose"], "To stop having something is lose.")]),
+
+    C("lib-quiet-vs-quite", "A2", [
+        I("quiet", "adjective", "making little or no noise", "two syllables: /ˈkwaɪ.ət/",
+          "a quiet street; be quiet", ["The library is very quiet.", "Please be quiet."], SP),
+        I("quite", "adverb", "fairly; also completely (with some adjectives)", "one syllable: /kwaɪt/",
+          "quite good; quite right", ["The film was quite good.", "You're quite right."], SP)],
+      "Quiet means not noisy. Quite means fairly or completely, depending on the adjective. They look alike but sound different: quiet has two syllables and quite has one.",
+      [("The hotel was quite and peaceful.", "The hotel was quiet and peaceful."), ("It's quiet cold today.", "It's quite cold today.")],
+      [("“Can you be ____? The baby is sleeping.”", ["quiet", "quite"], "Not making noise is quiet."),
+       ("“The test was ____ difficult, but I passed.”", ["quite", "quiet"], "Fairly difficult is quite difficult."),
+       ("“We live on a ____ street with little traffic.”", ["quiet", "quite"], "Without noise is quiet.")]),
+
+    C("lib-weather-vs-whether", "B1", [
+        I("weather", "noun", "the conditions outside: sun, rain, temperature", "a noun",
+          "the weather; bad weather", ["The weather is lovely today.", "What's the weather like?"], SP),
+        I("whether", "conjunction", "if (when there are two or more possibilities)", "introduces a choice or an indirect question",
+          "whether or not", ["I don't know whether to go.", "Ask him whether he's coming."], SP)],
+      "Weather is the sun, rain and temperature. Whether means \"if\" when there are possibilities. They sound the same in most accents.",
+      [("I'm not sure weather I can come.", "I'm not sure whether I can come."), ("The whether was terrible.", "The weather was terrible.")],
+      [("“The ____ forecast says it will snow.”", ["weather", "whether"], "The conditions outside are the weather."),
+       ("“I can't decide ____ to buy the blue one or the green one.”", ["whether", "weather"], "A choice between possibilities uses whether."),
+       ("“We'll go ____ it rains or not.”", ["whether", "weather"], "\"Whether or not\" introduces both possibilities.")]),
+
+    C("lib-whos-vs-whose", "B1", [
+        I("who's", "contraction", "who is / who has", "short form",
+          "who's there?; who's been", ["Who's there?", "Who's seen my glasses?"], SP),
+        I("whose", "determiner", "belonging to which person", "possessive; in questions and relative clauses",
+          "whose bag; the man whose car", ["Whose coat is this?", "That's the woman whose son is a doctor."], SP)],
+      "Who's means \"who is\" or \"who has\". Whose asks or says who something belongs to. Test: if you can say \"who is\" or \"who has\", write who's.",
+      [("Who's umbrella is this?", "Whose umbrella is this?"), ("Whose coming to the party?", "Who's coming to the party?")],
+      [("“____ phone is ringing?”", ["Whose", "Who's"], "Asking who the phone belongs to uses Whose."),
+       ("“____ going to drive us home?”", ["Who's", "Whose"], "\"Who is going to drive\" is written Who's."),
+       ("“I met a girl ____ father works with mine.”", ["whose", "who's"], "Possession in a relative clause uses whose.")],
+      title="“Who's” or “whose”?"),
+
+    C("lib-to-too-two", "A1", [
+        I("to", "preposition", "towards; also before a verb (to go)", "preposition and infinitive marker",
+          "go to school; want to eat", ["I'm going to the bank.", "I want to sleep."], SP),
+        I("too", "adverb", "also; more than needed", "\"too\" at the end means also; before an adjective means excessive",
+          "me too; too hot", ["Can I come too?", "It's too hot."], SP),
+        I("two", "number", "the number 2", "a number",
+          "two people", ["I have two sisters.", "The film lasts two hours."], SP)],
+      "To is a preposition or comes before a verb. Too means also, or more than needed. Two is the number. All three sound the same.",
+      [("I'd like to tickets, please.", "I'd like two tickets, please."), ("This tea is to sweet.", "This tea is too sweet.")],
+      [("“The shoes are ____ small. I need a bigger size.”", ["too", "two", "to"], "More than wanted (a problem) is too."),
+       ("“We stayed for ____ nights.”", ["two", "too", "to"], "The number is two."),
+       ("“\"I love this song.\" \"Me ____!\"”", ["too", "two", "to"], "\"Me too\" means me also.")],
+      title="“To”, “too” or “two”?"),
+
+    C("lib-everyday-vs-every-day", "B1", [
+        I("everyday", "adjective", "ordinary; normal; used every day", "one word; an adjective before a noun",
+          "everyday life / clothes", ["These are my everyday shoes.", "Stress is part of everyday life."], SP),
+        I("every day", "expression", "each day", "two words; says how often",
+          "I ... every day", ["I walk to work every day.", "She calls her mother every day."], SP)],
+      "Everyday (one word) is an adjective meaning ordinary and goes before a noun. Every day (two words) says how often something happens. Test: if you can say \"each day\", write two words.",
+      [("I drink coffee everyday.", "I drink coffee every day."), ("It's just my every day routine.", "It's just my everyday routine.")],
+      [("“I go running ____ before work.”", ["every day", "everyday"], "How often (each day) is two words."),
+       ("“This book teaches ____ English for travellers.”", ["everyday", "every day"], "An adjective meaning ordinary, before a noun, is one word."),
+       ("“Do you take the bus ____?”", ["every day", "everyday"], "Each day is two words.")],
+      title="“Everyday” or “every day”?"),
+
+    C("lib-maybe-vs-may-be", "B1", [
+        I("maybe", "adverb", "perhaps", "one word; usually at the start of a clause",
+          "maybe tomorrow", ["Maybe we can meet later.", "Maybe it's in the car."], SP),
+        I("may be", "expression", "might be (modal verb + be)", "two words; a verb phrase",
+          "it may be true", ["It may be cold tonight.", "He may be at home."], SP)],
+      "Maybe (one word) means perhaps. May be (two words) is a verb: \"may\" + \"be\". Test: if you can replace it with \"might be\", write two words; if you can replace it with \"perhaps\", write one.",
+      [("The shop maybe closed on Sundays.", "The shop may be closed on Sundays."), ("May be we should ask for help.", "Maybe we should ask for help.")],
+      [("“____ we should take a taxi.”", ["Maybe", "May be"], "Perhaps is one word: Maybe."),
+       ("“The flight ____ delayed because of the fog.”", ["may be", "maybe"], "A verb is needed: \"may be delayed\"."),
+       ("“\"Are you coming?\" \"____. I'll let you know.\"”", ["Maybe", "May be"], "A short answer meaning perhaps is Maybe.")],
+      title="“Maybe” or “may be”?"),
+
+    C("lib-practice-vs-practise", "B1", [
+        I("practice", "noun", "the activity of doing something regularly to improve; a doctor's or lawyer's business", "a noun in British English; noun and verb in American English",
+          "piano practice; in practice", ["Football practice is on Thursday.", "It takes a lot of practice."], SP),
+        I("practise", "verb", "to do something regularly to improve", "the verb spelling in British English",
+          "practise the piano / speaking", ["You need to practise every day.", "I practise my English with friends."], SP)],
+      "In British English, practice (with c) is the noun and practise (with s) is the verb, like advice / advise. In American English, practice is used for both. Licence / license works the same way in British English.",
+      [("I need more practise.", "I need more practice."), ("We have football practise on Fridays.", "We have football practice on Fridays.")],
+      [("“In British English: \"Let's ____ the dialogue again.\"”", ["practise", "practice"], "The British verb is practise, with s."),
+       ("“In British English: \"Choir ____ starts at seven.\"”", ["practice", "practise"], "The noun is practice, with c, in all varieties."),
+       ("“In British English: \"She runs a dental ____ in the town centre.\"”", ["practice", "practise"], "A dentist's or doctor's business is a noun, so practice, with c.")],
+      regional=[("american", "American English uses practice for both the noun and the verb."), ("british", "British English: practice (noun), practise (verb).")],
+      title="“Practice” or “practise”?"),
+
+    C("lib-diary-vs-dairy", "A2", [
+        I("diary", "noun", "a book for appointments or for writing about your day", "/ˈdaɪə.ri/",
+          "keep a diary; check my diary", ["Let me check my diary.", "She kept a diary when she was young."], SP),
+        I("dairy", "noun", "milk and food made from milk; a place where milk is produced", "/ˈdeə.ri/; often before a noun",
+          "dairy products; dairy farm", ["I don't eat dairy products.", "Is there any dairy in this cake?"], SP)],
+      "A diary (d-i-a) is a book for dates or personal writing. Dairy (d-a-i) is milk, cheese and butter. The letters are only swapped, but the meanings are unrelated.",
+      [("I'm allergic to diary.", "I'm allergic to dairy."), ("I wrote the meeting in my dairy.", "I wrote the meeting in my diary.")],
+      [("“Milk, cheese and yoghurt are ____ products.”", ["dairy", "diary"], "Food from milk is dairy."),
+       ("“I'm free on Tuesday. I'll put it in my ____.”", ["diary", "dairy"], "A book for appointments is a diary."),
+       ("“He keeps a ____ about his travels.”", ["diary", "dairy"], "A personal book about your days is a diary.")],
+      regional=[("american", "Americans usually say \"calendar\" or \"planner\" for an appointment diary, and \"journal\" for personal writing.")]),
+
+    C("lib-cloth-vs-clothes", "A2", [
+        I("cloth", "noun", "material made from cotton, wool, etc.; a piece of material for cleaning", "uncountable for material; countable for a piece",
+          "a piece of cloth; a cleaning cloth", ["Wipe the table with a damp cloth.", "The bag is made of cloth."], SP),
+        I("clothes", "noun", "things you wear", "always plural; no singular form",
+          "new clothes; put on your clothes", ["I need some new clothes.", "Take off your wet clothes."], SP)],
+      "Clothes are what you wear and are always plural (\"these clothes\"). Cloth is material, or a piece of material for cleaning. For one thing you wear, say \"a piece of clothing\" or name it (a shirt).",
+      [("I bought a new clothes.", "I bought some new clothes."), ("Clean the window with a soft clothes.", "Clean the window with a soft cloth.")],
+      [("“I packed enough ____ for a week.”", ["clothes", "cloth"], "Things you wear are clothes."),
+       ("“Dry the glasses with a clean ____.”", ["cloth", "clothes"], "A piece of material for cleaning is a cloth."),
+       ("“Where can I wash my ____?”", ["clothes", "cloth"], "The things you wear are clothes.")]),
+]

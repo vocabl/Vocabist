@@ -1,0 +1,207 @@
+"""Easily confused words, part 4: adverbs (drafts for review)."""
+from content_batches.library import C, I
+
+CONFUSED_ADVERBS = [
+    C("lib-hard-vs-hardly", "B1", [
+        I("hard", "adverb", "with a lot of effort or force", "the adverb of \"hard\" has the same form",
+          "work / try / study hard", ["She works very hard.", "It's raining hard."]),
+        I("hardly", "adverb", "almost not; only just", "a negative meaning; goes before the main verb",
+          "hardly ever; I can hardly hear", ["I can hardly hear you.", "We hardly ever go out."])],
+      "Hard means with effort. Hardly means almost not. \"He worked hard\" is praise; \"He hardly worked\" means he did almost nothing.",
+      [("I studied hardly for the exam.", "I studied hard for the exam."), ("I can hard see the screen.", "I can hardly see the screen.")],
+      [("“The music is so loud that I can ____ think.”", ["hardly", "hard"], "Almost not being able to think is \"can hardly\"."),
+       ("“If you train ____, you'll win.”", ["hard", "hardly"], "Training with effort is \"train hard\"."),
+       ("“There's ____ any milk left. Can you buy some?”", ["hardly", "hard"], "\"Hardly any\" means almost none.")]),
+
+    C("lib-late-vs-lately", "B1", [
+        I("late", "adverb", "after the usual or expected time", "same form as the adjective",
+          "arrive / stay / work late", ["The train arrived late.", "I stayed up late last night."]),
+        I("lately", "adverb", "recently; in the last few days or weeks", "often with the present perfect",
+          "have been ... lately", ["Have you seen Tom lately?", "I've been very tired lately."])],
+      "Late means after the expected time. Lately means recently. \"I've been working late lately\" uses both.",
+      [("Sorry, I arrived lately.", "Sorry, I arrived late."), ("I haven't been sleeping well late.", "I haven't been sleeping well lately.")],
+      [("“The flight left two hours ____.”", ["late", "lately"], "After the expected time is late."),
+       ("“Have you been to the cinema ____?”", ["lately", "late"], "Recently, with the present perfect, is lately."),
+       ("“Don't stay out too ____. You've got school tomorrow.”", ["late", "lately"], "\"Stay out late\" means until after the usual time.")]),
+
+    C("lib-near-vs-nearly", "B1", [
+        I("near", "adverb", "at a short distance", "about place; also a preposition (near the station)",
+          "live near; come near", ["Do you live near here?", "Don't come too near, I've got a cold."]),
+        I("nearly", "adverb", "almost", "about amount, time or degree",
+          "nearly finished; nearly always", ["I've nearly finished.", "It's nearly midnight."])],
+      "Near is about distance. Nearly means almost. \"We live near the park\" but \"We nearly missed the bus\".",
+      [("It's near ten o'clock.", "It's nearly ten o'clock."), ("We live nearly the school.", "We live near the school.")],
+      [("“I ____ fell off my bike this morning.”", ["nearly", "near"], "Almost falling is \"nearly fell\"."),
+       ("“Is there a cash machine ____ here?”", ["near", "nearly"], "A short distance from a place is near."),
+       ("“The concert hall was ____ full.”", ["nearly", "near"], "Almost full is \"nearly full\".")]),
+
+    C("lib-already-yet-still", "A2", [
+        I("already", "adverb", "before now, or sooner than expected", "usually in positive sentences, before the main verb",
+          "have already done", ["I've already eaten.", "Is it 9 o'clock already?"]),
+        I("yet", "adverb", "until now (in questions and negatives)", "usually at the end of the clause",
+          "not ... yet; have you ... yet?", ["Have you finished yet?", "The bus hasn't come yet."]),
+        I("still", "adverb", "continuing until now, when you might expect it to have stopped", "before the main verb; after be",
+          "still working; still not", ["She's still asleep.", "I still don't understand."])],
+      "Already shows something happened, maybe earlier than expected. Yet asks or says whether something has happened up to now. Still shows that something continues. \"Is he here yet?\" / \"He's already here.\" / \"He's still here.\"",
+      [("Is he yet here?", "Is he here yet?"), ("I didn't finish already.", "I haven't finished yet.")],
+      [("“Hurry up! The film has ____ started.”", ["already", "yet"], "In a positive sentence about something that has happened, use already."),
+       ("“I haven't replied to her email ____.”", ["yet", "already"], "In a negative sentence, yet goes at the end."),
+       ("“It's 11 a.m. and he's ____ in bed!”", ["still", "yet"], "Something continuing longer than expected uses still.")]),
+
+    C("lib-ago-vs-before", "A2", [
+        I("ago", "adverb", "back in time from now", "after a period of time; with the past simple",
+          "two days ago; a long time ago", ["I moved here three years ago.", "She called ten minutes ago."]),
+        I("before", "adverb", "earlier than a past point; at any time in the past", "after a period of time it counts back from another past time",
+          "two days before; have done before", ["I had met him two years before.", "Have you been here before?"])],
+      "Ago counts back from now and goes with the past simple (\"two weeks ago\"). Before alone means at any time until now, or counts back from another time in the past (\"two weeks before the wedding\").",
+      [("I have seen him three days ago.", "I saw him three days ago."), ("Have you tried sushi ago?", "Have you tried sushi before?")],
+      [("“The museum opened a hundred years ____.”", ["ago", "before"], "Counting back from now uses ago."),
+       ("“I've never been to Rome ____.”", ["before", "ago"], "At any time until now is before."),
+       ("“They got married in June. They had met two years ____.”", ["before", "ago"], "Counting back from a time in the past (June) uses before.")]),
+
+    C("lib-actually-vs-currently", "B1", [
+        I("actually", "adverb", "in fact; really (often to correct or surprise)", "to give true or surprising information",
+          "actually, ...", ["Actually, I'm from Canada, not the US.", "The film was actually quite good."]),
+        I("currently", "adverb", "at the present time", "about now",
+          "currently working / available", ["She's currently working in Berlin.", "The product is currently out of stock."])],
+      "Actually means \"in fact\". Currently means \"at present\". In many languages a word like \"actually\" means \"currently\", so learners sometimes say \"actually\" when they mean now.",
+      [("Actually I work as a nurse, since last year.", "Currently I work as a nurse, since last year."), ("The manager is actually on holiday, back next week.", "The manager is currently on holiday, back next week.")],
+      [("“We are ____ looking for new staff.”", ["currently", "actually"], "At present means currently."),
+       ("“I thought it would be expensive, but it was ____ quite cheap.”", ["actually", "currently"], "Surprising true information uses actually."),
+       ("“____, my name is Ana, not Anna.”", ["Actually", "Currently"], "Correcting someone politely starts with \"Actually\".")]),
+
+    C("lib-eventually-vs-finally", "B2", [
+        I("eventually", "adverb", "in the end, after a long time or many problems", "focuses on the long process",
+          "eventually arrived / agreed", ["We eventually found the hotel.", "He'll eventually understand."]),
+        I("finally", "adverb", "after a long wait (often with relief); also: as the last point", "also to introduce the last item in a list",
+          "finally arrived; and finally, ...", ["The bus finally came.", "Finally, I'd like to thank my family."])],
+      "Both can mean \"after a long time\" and often overlap. Only finally introduces the last point in a list. Eventually suits future predictions; finally often shows relief or impatience. In many languages a word like \"eventually\" means \"possibly\", which is not the English meaning.",
+      [("I will eventually come to the party, I'm not sure yet.", "I might come to the party, I'm not sure yet."), ("And eventually, the last point on our agenda is the budget.", "And finally, the last point on our agenda is the budget.")],
+      [("“First, open the box. Next, remove the cover. ____, plug it in.”", ["Finally", "Eventually"], "The last step in a list is introduced with Finally."),
+       ("“Don't worry. You'll ____ get used to the new job.”", ["eventually", "finally"], "A prediction that something will happen in the end, after time, uses eventually."),
+       ("“____ I'd like to say a few words about next year's plans.”", ["Finally", "Eventually"], "Introducing the last point of a talk uses Finally.")]),
+
+    C("lib-especially-vs-specially", "B2", [
+        I("especially", "adverb", "more than usual; particularly", "to single out one thing among others",
+          "especially in winter; especially for", ["I love fruit, especially mangoes.", "It's cold, especially at night."]),
+        I("specially", "adverb", "for a particular purpose", "about something made or done for one purpose",
+          "specially made / designed for", ["This cake was specially made for you.", "The room was specially designed for children."])],
+      "Especially means particularly or above all. Specially means for a particular purpose. In \"made especially / specially for you\" both are used and overlap, but only especially works for \"particularly\".",
+      [("I like all sports, specially tennis.", "I like all sports, especially tennis."), ("The roads are dangerous, specially in winter.", "The roads are dangerous, especially in winter.")],
+      [("“I enjoy all music, ____ jazz.”", ["especially", "specially"], "Singling out one thing among others is especially."),
+       ("“It's very hot here, ____ in August.”", ["especially", "specially"], "Particularly in August is especially."),
+       ("“The museum is interesting for everyone, ____ for children.”", ["especially", "specially"], "Singling out one group above the others (particularly) is especially.")]),
+
+    C("lib-too-vs-very", "A2", [
+        I("too", "adverb", "more than is needed or acceptable", "shows a problem; often with \"to\" or \"for\"",
+          "too hot to drink; too big for me", ["The coffee is too hot to drink.", "These shoes are too small for me."]),
+        I("very", "adverb", "to a high degree", "makes an adjective stronger with no idea of a problem",
+          "very good / very cold", ["The film was very good.", "It's very cold today."])],
+      "Very makes an adjective stronger. Too means more than you want, so something is a problem. \"The soup is very hot\" (maybe fine); \"the soup is too hot\" (I can't eat it).",
+      [("This holiday is too nice!", "This holiday is very nice!"), ("The box is very heavy to lift, I can't do it.", "The box is too heavy to lift. I can't do it.")],
+      [("“I can't reach the shelf. It's ____ high.”", ["too", "very"], "A problem (I can't reach it) means too."),
+       ("“Thank you! The meal was ____ delicious.”", ["very", "too"], "Praise with no problem uses very."),
+       ("“She's ____ young to drive. She's only fifteen.”", ["too", "very"], "\"Too young to\" shows something is not possible.")]),
+
+    C("lib-too-vs-enough", "A2", [
+        I("too", "adverb", "more than needed", "before an adjective or adverb",
+          "too + adjective (+ to)", ["It's too far to walk.", "You're driving too fast."]),
+        I("enough", "adverb", "as much as needed", "after an adjective or adverb; before a noun",
+          "adjective + enough; enough + noun", ["Is the water warm enough?", "We have enough chairs."])],
+      "Too means more than needed and goes before the adjective. Enough means as much as needed and goes after the adjective (but before a noun). \"Too cold\" and \"not warm enough\" can describe the same situation.",
+      [("He isn't enough old to vote.", "He isn't old enough to vote."), ("The room is enough big.", "The room is big enough.")],
+      [("“Are you old ____ to watch this film?”", ["enough", "too"], "After an adjective, use enough."),
+       ("“I can't sleep. It's ____ noisy outside.”", ["too", "enough"], "Before an adjective, showing a problem, use too."),
+       ("“Have we got ____ time to get a coffee?”", ["enough", "too"], "Before a noun, use enough.")]),
+
+    C("lib-also-too-as-well", "A2", [
+        I("also", "adverb", "in addition", "usually before the main verb or after \"be\"",
+          "I also like; she is also", ["I also speak French.", "She is also a teacher."]),
+        I("too", "adverb", "in addition", "usually at the end of the clause; informal",
+          "..., too", ["I like jazz, too.", "Can I come too?"]),
+        I("as well", "adverb", "in addition", "at the end of the clause; common in British English",
+          "... as well", ["I'll have a coffee as well.", "She plays the piano as well."])],
+      "All three mean \"in addition\" and are interchangeable in meaning. The difference is position: also goes in the middle (before the main verb), too and as well go at the end. In short replies, say \"Me too\", not \"Me also\".",
+      [("I like also chocolate.", "I also like chocolate."), ("\"I'm hungry.\" \"Me also.\"", "\"I'm hungry.\" \"Me too.\"")],
+      [("“She speaks Spanish and she ____ speaks Italian.”", ["also", "too"], "In the middle, before the main verb, use also."),
+       ("“\"I'm tired.\" \"Me ____.\"”", ["too", "also"], "\"Me too\" is the fixed short reply."),
+       ("“We visited Paris and we went to Lyon ____.”", ["as well", "also"], "At the end of the clause use as well (or too); also does not go at the end.")]),
+
+    C("lib-almost-vs-most", "B1", [
+        I("almost", "adverb", "nearly; not quite", "before adjectives, verbs, all, every, always",
+          "almost all; almost finished", ["Almost all my friends came.", "I've almost finished."]),
+        I("most", "determiner", "the majority (of); also forms superlatives", "most + noun; most of + the/my",
+          "most people; most of the students", ["Most people like music.", "Most of my friends live nearby."])],
+      "Almost means nearly; it is not a quantity word on its own. Say \"almost all students\" or \"most students\", not \"almost students\". \"Most of\" needs a determiner after it (most of the / my / these).",
+      [("Almost students passed the test.", "Most students passed the test. (or: Almost all students passed.)"), ("Most of people agreed.", "Most people agreed.")],
+      [("“____ everyone in the office drinks coffee.”", ["Almost", "Most"], "\"Almost everyone\" means nearly everyone; \"most everyone\" is not standard British English."),
+       ("“____ of the shops close at six.”", ["Most", "Almost"], "\"Most of\" + the + noun means the majority."),
+       ("“The bus is ____ always late.”", ["almost", "most"], "\"Almost always\" means nearly always.")]),
+
+    C("lib-fast-vs-quickly", "B1", [
+        I("fast", "adverb", "at high speed", "same form as the adjective; about speed of movement",
+          "run / drive / talk fast", ["He runs very fast.", "Don't drive so fast."]),
+        I("quickly", "adverb", "in a short time; without delay", "about how soon or how briefly something is done",
+          "quickly finish / reply / realise", ["She quickly replied to the email.", "I quickly realised my mistake."])],
+      "For speed of movement, fast and quickly often overlap (\"run fast / quickly\"). For doing something soon or briefly, quickly is usual (\"quickly check\", \"answered quickly\"), and fast does not go before the verb. \"Fastly\" is not a word.",
+      [("He drove fastly.", "He drove fast."), ("She fast opened the door.", "She quickly opened the door.")],
+      [("“He ____ looked around and then left.”", ["quickly", "fast"], "Before the verb, meaning briefly and without delay, use quickly."),
+       ("“Cheetahs can run very ____ over short distances.”", ["fast", "fastly"], "The adverb of fast is fast; \"fastly\" does not exist."),
+       ("“Can you ____ check this email before I send it?”", ["quickly", "fast"], "Doing something briefly, before the verb, is quickly.")]),
+
+    C("lib-sometimes-vs-sometime", "B1", [
+        I("sometimes", "adverb", "on some occasions, not always", "about frequency",
+          "sometimes go / feel", ["I sometimes walk to work.", "Sometimes it rains all day."]),
+        I("sometime", "adverb", "at a time that is not fixed or known", "about one unspecified time",
+          "sometime next week; sometime soon", ["Let's meet sometime next week.", "Call me sometime."])],
+      "Sometimes (with s) is about how often: on some occasions. Sometime (one word, no s) refers to one unknown time. \"Some time\" (two words) means a period of time.",
+      [("I sometime play tennis on Sundays.", "I sometimes play tennis on Sundays."), ("We should have lunch sometimes next month.", "We should have lunch sometime next month.")],
+      [("“I ____ forget my keys.”", ["sometimes", "sometime"], "How often (on some occasions) is sometimes."),
+       ("“The parcel will arrive ____ on Friday.”", ["sometime", "sometimes"], "One unknown time on Friday is sometime."),
+       ("“____ I wish I lived by the sea.”", ["Sometimes", "Sometime"], "On some occasions is sometimes.")]),
+
+    C("lib-good-vs-well", "A2", [
+        I("good", "adjective", "of high quality; pleasant", "describes a noun; after be, look, sound, feel",
+          "a good book; it looks good", ["She's a good singer.", "This soup tastes good."]),
+        I("well", "adverb", "in a good way; healthy (adjective)", "describes a verb; as an adjective it means healthy",
+          "sing well; I'm well, thanks", ["She sings well.", "I'm not feeling well."])],
+      "Good is an adjective; well is its adverb. \"She is a good singer\" but \"She sings well\". After feel, \"I feel good\" means happy or fine; \"I feel well\" means not ill. Both are correct with different meanings.",
+      [("He speaks English very good.", "He speaks English very well."), ("She cooks very good.", "She cooks very well.")],
+      [("“She plays the guitar really ____.”", ["well", "good"], "Describing how she plays (a verb) needs the adverb well."),
+       ("“That's a ____ idea.”", ["good", "well"], "Describing a noun (idea) needs the adjective good."),
+       ("“Did you sleep ____?”", ["well", "good"], "Describing how you slept (a verb) needs well.")],
+      regional=[("american", "\"I did good\" is common in informal American speech but is not accepted in formal writing.")]),
+
+    C("lib-even-vs-still", "B1", [
+        I("even", "adverb", "used to show something is surprising or extreme", "before the word it emphasises; with comparatives",
+          "even if; even better", ["Even my grandmother uses social media.", "This one is even better."]),
+        I("still", "adverb", "continuing until now; nevertheless", "about continuation",
+          "still waiting; still, ...", ["We're still waiting.", "It was raining. Still, we had a good time."])],
+      "Even shows surprise (\"even a child can do it\") or makes a comparative stronger (\"even colder\"). Still shows that something continues, or means \"nevertheless\". Before a comparative both are possible: \"still colder\" is formal.",
+      [("He didn't still say thank you.", "He didn't even say thank you."), ("I even live with my parents. I haven't moved out.", "I still live with my parents. I haven't moved out.")],
+      [("“She didn't ____ look at me when I said hello.”", ["even", "still"], "Something surprising and extreme uses even."),
+       ("“Is the shop ____ open? I need some milk.”", ["still", "even"], "Continuing until now uses still."),
+       ("“I've ____ got the book you lent me. I'll bring it tomorrow.”", ["still", "even"], "Continuing to have something uses still.")]),
+
+    C("lib-yet-vs-but", "B1", [
+        I("yet", "conjunction", "but (with surprise); also an adverb meaning until now", "formal as a conjunction",
+          "small yet powerful", ["The phone is small yet powerful.", "He's rich, yet he's unhappy."]),
+        I("but", "conjunction", "used to introduce a contrast", "neutral and very common",
+          "..., but ...", ["I like coffee, but I don't drink it at night.", "It's cheap but good."])],
+      "As conjunctions, but and yet both show contrast, and in most sentences either is correct. Yet is more formal and stresses surprise. Only yet works as an adverb meaning \"until now\" (\"not yet\"), and only but means \"except\" (\"everyone but me\").",
+      [("Everyone came yet Tom.", "Everyone came but Tom."), ("I haven't eaten but.", "I haven't eaten yet.")],
+      [("“Everyone ____ me was invited.”", ["but", "yet"], "Meaning \"except\" uses but."),
+       ("“Has the parcel arrived ____?”", ["yet", "but"], "Until now, in a question, is yet."),
+       ("“Not ____! Wait for the signal.”", ["yet", "but"], "\"Not yet\" means not at this moment.")]),
+
+    C("lib-ever-vs-never", "A2", [
+        I("ever", "adverb", "at any time", "mainly in questions and negatives, and with superlatives",
+          "Have you ever ...? the best ever", ["Have you ever been to Japan?", "This is the best pizza I've ever had."]),
+        I("never", "adverb", "at no time", "already negative; not with \"not\"",
+          "I've never ...", ["I've never been to Japan.", "She never eats meat."])],
+      "Ever means at any time and is used in questions and after superlatives. Never means at no time and already makes the sentence negative, so do not add \"not\". \"I haven't ever\" and \"I've never\" mean the same.",
+      [("I haven't never seen snow.", "I've never seen snow."), ("I don't never eat meat.", "I never eat meat.")],
+      [("“It's the best concert I've ____ been to.”", ["ever", "never"], "After a superlative, use ever."),
+       ("“She has ____ been late for work. Not once.”", ["never", "ever"], "At no time is never."),
+       ("“Have you ____ ridden a horse?”", ["ever", "never"], "A neutral question about any time uses ever.")]),
+]

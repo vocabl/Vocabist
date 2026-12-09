@@ -19,6 +19,43 @@ WORD_BATCHES = {
 }
 PROVENANCE = "AI_GENERATED"
 
+# Real-world English and Easily Confused Words library (library.py). Imported as REVIEW,
+# provenance AI_GENERATED, through POST /api/admin/library/import; published one by one.
+from content_batches.library import LIBRARY_VERSION, comparison_category  # noqa: E402
+from content_batches.rwe_everyday import RWE_EVERYDAY  # noqa: E402
+from content_batches.rwe_work_study import RWE_WORK_STUDY  # noqa: E402
+from content_batches.rwe_communication import RWE_COMMUNICATION  # noqa: E402
+from content_batches.rwe_services_social import RWE_SERVICES_SOCIAL  # noqa: E402
+from content_batches.confused_verbs import CONFUSED_VERBS  # noqa: E402
+from content_batches.confused_nouns import CONFUSED_NOUNS  # noqa: E402
+from content_batches.confused_adjectives import CONFUSED_ADJECTIVES  # noqa: E402
+from content_batches.confused_adverbs import CONFUSED_ADVERBS  # noqa: E402
+from content_batches.confused_prepositions import CONFUSED_PREPOSITIONS  # noqa: E402
+from content_batches.confused_spelling import CONFUSED_SPELLING  # noqa: E402
+from content_batches.confused_expressions import CONFUSED_EXPRESSIONS  # noqa: E402
+
+SCENARIO_LIBRARY = {
+    "lib-rwe-everyday": RWE_EVERYDAY,
+    "lib-rwe-work-study": RWE_WORK_STUDY,
+    "lib-rwe-communication": RWE_COMMUNICATION,
+    "lib-rwe-services-social": RWE_SERVICES_SOCIAL,
+}
+COMPARISON_LIBRARY = {
+    "lib-confused-verbs": CONFUSED_VERBS,
+    "lib-confused-nouns": CONFUSED_NOUNS,
+    "lib-confused-adjectives": CONFUSED_ADJECTIVES,
+    "lib-confused-adverbs": CONFUSED_ADVERBS,
+    "lib-confused-prepositions": CONFUSED_PREPOSITIONS,
+    "lib-confused-spelling": CONFUSED_SPELLING,
+    "lib-confused-expressions": CONFUSED_EXPRESSIONS,
+}
+LIBRARIES = {"scenarios": SCENARIO_LIBRARY, "comparisons": COMPARISON_LIBRARY}
+
+
+def library_records(kind: str):
+    """(batch name, record) pairs for one library kind ("scenarios" or "comparisons")."""
+    return [(name, r) for name, batch in LIBRARIES[kind].items() for r in batch]
+
 
 def all_entries():
     return [e for batch in WORD_BATCHES.values() for e in batch]
