@@ -130,7 +130,7 @@ export default function Reader() {
             <CefrBadge level={a.level} small />
             <AppText size={12} color={colors.muted}>{a.minutes} min read</AppText>
           </View>
-          <AppText weight="semibold" size={26} style={{ marginTop: 10, lineHeight: 32 }}>{a.title}</AppText>
+          <AppText variant="display" accessibilityRole="header" style={{ marginTop: 10 }}>{a.title}</AppText>
           <Text style={styles.article}>
             {a.body.split(/(\s+)/).map((tok, i) =>
               /\S/.test(tok) ? (
@@ -250,7 +250,7 @@ export default function Reader() {
           ) : lookup ? (
             <View testID="reader-lookup-found">
               <View style={styles.sheetHead}>
-                <AppText weight="semibold" size={26}>{lookup.headword}</AppText>
+                <AppText variant="editorial" size={30}>{lookup.headword}</AppText>
                 {lookup.cefr ? <CefrBadge level={lookup.cefr} /> : null}
               </View>
               {lookup.phonetic ? <AppText size={15} color={colors.muted} style={{ marginTop: 2 }}>{lookup.phonetic}</AppText> : null}

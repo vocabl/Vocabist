@@ -254,7 +254,7 @@ function WordLesson({ id }: { id: string }) {
       >
         {/* A. Introduction */}
         <View testID="word-intro">
-          <AppText weight="semibold" size={40} style={styles.headword} accessibilityRole="header" testID="word-headword">
+          <AppText weight="semibold" family="serif" size={46} style={styles.headword} accessibilityRole="header" testID="word-headword">
             {w.headword}
           </AppText>
           <View style={styles.metaRow}>
@@ -635,7 +635,7 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.layout.screenPadding, paddingTop: t.spacing.sm,
     width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center',
   },
-  headword: { lineHeight: 48, letterSpacing: -0.5 },
+  headword: { lineHeight: 54 },
   metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: t.spacing.md, rowGap: 6, marginTop: 4 },
   status: { marginTop: t.spacing.lg, gap: 8, maxWidth: 360 },
   statusHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },

@@ -95,7 +95,7 @@ export default function Paywall() {
         <View style={styles.crown}>
           <Icon name="crown" size={34} color={colors.warning} />
         </View>
-        <AppText weight="semibold" size={30} style={styles.title} testID="paywall-title">
+        <AppText variant="display" accessibilityRole="header" style={styles.title} testID="paywall-title">
           Vocabist Pro
         </AppText>
         <AppText size={16} color={colors.muted} style={styles.subtitle} testID="paywall-subtitle">

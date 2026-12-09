@@ -1,4 +1,4 @@
-// Welcome screen redesign (navy, ivory, muted gold; Lora + DM Sans): the design stays within
+// Welcome screen redesign (navy, ivory, muted gold; Cormorant Garamond + DM Sans): the design stays within
 // its palette, the fonts ship with their licences, and every action of the old screen remains.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,15 +20,11 @@ test('welcome uses only the navy / gold / ivory / blue-grey palette (no green, v
   assert.doesNotMatch(src(WELCOME), /colors\.brand|brandTertiary/);   // the old green brand tokens
 });
 
-test('Lora and DM Sans: static files with their OFL licences, loaded by the welcome screen', () => {
+test('welcome uses the shared fonts: Cormorant Garamond for brand and headline, DM Sans for the rest', () => {
   const w = src(WELCOME);
-  for (const f of ['Lora-Regular', 'Lora-SemiBold', 'DMSans-Regular', 'DMSans-Medium', 'DMSans-SemiBold']) {
-    const p = join(root, 'assets/fonts', `${f}.ttf`);
-    assert.ok(existsSync(p) && statSync(p).size > 20000, `${f}.ttf missing`);
-    assert.match(w, new RegExp(`'${f}': require\\('\\.\\./\\.\\./assets/fonts/${f}\\.ttf'\\)`));
-  }
-  for (const l of ['Lora-OFL.txt', 'DMSans-OFL.txt']) assert.match(src(`assets/fonts/${l}`), /SIL Open Font License/);
-  assert.match(w, /useFonts\(WELCOME_FONTS\)/);
+  assert.match(w, /fontFamily\.serifSemibold/);
+  assert.match(w, /fontFamily\.regular/);
+  assert.doesNotMatch(w, /Lora|useFonts|require\('\.\.\/\.\.\/assets\/fonts/);   // loaded once in app/_layout.tsx
 });
 
 test('every action of the welcome screen is kept', () => {

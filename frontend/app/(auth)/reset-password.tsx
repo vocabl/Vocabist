@@ -114,7 +114,7 @@ export default function ResetPassword() {
 
         {phase === 'offline' ? (
           <View testID="reset-offline">
-            <AppText weight="semibold" size={30} style={styles.title}>No connection</AppText>
+            <AppText variant="display" accessibilityRole="header" style={styles.title}>No connection</AppText>
             <AppText size={16} color={colors.muted} style={styles.subtitle}>
               {error ?? "We couldn't check your reset link. Check your internet connection and try again."}
             </AppText>
@@ -127,7 +127,7 @@ export default function ResetPassword() {
             <View style={[styles.badge, { backgroundColor: colors.errorSoft }]}>
               <Icon name="link-variant-off" size={30} color={colors.error} />
             </View>
-            <AppText weight="semibold" size={30} style={styles.title}>Link expired</AppText>
+            <AppText variant="display" accessibilityRole="header" style={styles.title}>Link expired</AppText>
             <AppText size={16} color={colors.muted} style={styles.subtitle}>
               This reset link is invalid, has already been used, or has expired. Request a new one. Only the newest
               link works.
@@ -141,7 +141,7 @@ export default function ResetPassword() {
 
         {phase === 'form' ? (
           <View testID="reset-form">
-            <AppText weight="semibold" size={30} style={styles.title}>Choose a new password</AppText>
+            <AppText variant="display" accessibilityRole="header" style={styles.title}>Choose a new password</AppText>
             <AppText size={16} color={colors.muted} style={styles.subtitle}>
               Use at least 6 characters. You'll be signed out on all your devices.
             </AppText>
@@ -183,7 +183,7 @@ export default function ResetPassword() {
             <View style={styles.badge}>
               <Icon name="check-circle-outline" size={32} color={colors.brand} />
             </View>
-            <AppText weight="semibold" size={30} style={styles.title}>Password updated</AppText>
+            <AppText variant="display" accessibilityRole="header" style={styles.title}>Password updated</AppText>
             <AppText size={16} color={colors.muted} style={styles.subtitle}>
               Your password has been changed and you've been signed out everywhere. Log in with your new password.
             </AppText>

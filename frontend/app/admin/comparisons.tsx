@@ -118,7 +118,7 @@ export default function AdminComparisons() {
 const rs = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  btn: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: '#4A7C5955', alignSelf: 'flex-start' },
+  btn: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: '#0B254555', alignSelf: 'flex-start' },
   check: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 4 },
   action: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 44, borderRadius: 10 },

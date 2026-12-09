@@ -34,7 +34,7 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 export function Tag({ label, tone = 'neutral' }: { label: string; tone?: 'neutral' | 'brand' | 'warn' }) {
-  const map = { neutral: '#73736E', brand: '#4A7C59', warn: '#D19036' };
+  const map = { neutral: '#73736E', brand: '#0B2545', warn: '#D19036' };
   const col = map[tone];
   return (
     <View style={[badgeStyles.tag, { borderColor: col + '55', backgroundColor: col + '14' }]}>

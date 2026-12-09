@@ -12,7 +12,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider, useAuth } from '@/src/auth/AuthContext';
 import { PreferencesProvider } from '@/src/i18n/PreferencesProvider';
 import { ToastProvider } from '@/src/components/Toast';
-import { colors } from '@/src/theme';
+import { colors, FONT_FILES } from '@/src/theme';
 import { createSplashGuard, isLanded, isStalled, navTarget, routeFor } from '@/src/startup/startup';
 import { BUILD_ID, DIAGNOSTIC_BANNER, diag, trace } from '@/src/startup/trace';
 import { DiagnosticBanner, StallPanel } from '@/src/startup/StartupDiagnostics';
@@ -242,11 +242,9 @@ function RootNav({ fontsReady }: { fontsReady: boolean }) {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({
-    'PlusJakartaSans-Regular': require('../assets/fonts/PlusJakartaSans-Regular.ttf'),
-    'PlusJakartaSans-Medium': require('../assets/fonts/PlusJakartaSans-Medium.ttf'),
-    'PlusJakartaSans-SemiBold': require('../assets/fonts/PlusJakartaSans-SemiBold.ttf'),
-  });
+  // DM Sans + Cormorant Garamond (src/theme.ts FONT_FILES). The loading overlay stays until they
+  // are ready, so no screen is ever drawn in a fallback font and then re-laid out.
+  const [fontsLoaded, fontError] = useFonts(FONT_FILES);
 
   // Fonts never block rendering: the navigator mounts immediately and the loading overlay
   // stays until fonts are loaded, have failed, or the wait limit passed (system fonts then).

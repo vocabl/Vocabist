@@ -58,7 +58,7 @@ export default function ServerSettings() {
         contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}
         keyboardShouldPersistTaps="handled"
       >
-        <AppText weight="semibold" size={28}>Server</AppText>
+        <AppText variant="display" accessibilityRole="header">Server</AppText>
         <AppText size={15} color={colors.muted} style={styles.subtitle}>
           The Vocabist server this app uses for your account, words and practice.
         </AppText>

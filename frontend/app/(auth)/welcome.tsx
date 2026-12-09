@@ -2,8 +2,7 @@ import React from 'react';
 import { View, Pressable, Text, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFonts } from 'expo-font';
-import { useTheme } from '@/src/theme';
+import { fontFamily, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Icon } from '@/src/components/Icon';
 import { GoogleSignInButton } from '@/src/auth/GoogleSignInButton';
@@ -16,16 +15,11 @@ import {
 
 const SERVER_ROUTE = '/(auth)/server' as Href;
 
-// Lora (serif) for the brand and headline, DM Sans for the interface. Both SIL OFL 1.1
-// (assets/fonts/*-OFL.txt). Loaded here because only this screen uses them; until they are
-// ready (a few milliseconds from the bundle) the system serif / sans stands in.
-const WELCOME_FONTS = {
-  'Lora-Regular': require('../../assets/fonts/Lora-Regular.ttf'),
-  'Lora-SemiBold': require('../../assets/fonts/Lora-SemiBold.ttf'),
-  'DMSans-Regular': require('../../assets/fonts/DMSans-Regular.ttf'),
-  'DMSans-Medium': require('../../assets/fonts/DMSans-Medium.ttf'),
-  'DMSans-SemiBold': require('../../assets/fonts/DMSans-SemiBold.ttf'),
-};
+// Fonts come from the shared tokens (src/theme.ts): Cormorant Garamond for the wordmark and
+// headline, DM Sans for the rest. The root layout loads them before any screen is shown.
+const serif = (w: 'Regular' | 'SemiBold') => (w === 'Regular' ? fontFamily.serif : fontFamily.serifSemibold);
+const sans = (w: 'Regular' | 'Medium' | 'SemiBold') =>
+  (w === 'Regular' ? fontFamily.regular : w === 'Medium' ? fontFamily.medium : fontFamily.semibold);
 
 const CONCEPTS = [
   { label: 'Discover', Art: DiscoverIcon },
@@ -39,7 +33,6 @@ export default function Welcome() {
   const router = useRouter();
   const { t } = usePreferences();
   const { height } = useWindowDimensions();
-  const [fontsLoaded] = useFonts(WELCOME_FONTS);
   const [server, setServer] = React.useState(currentServer());
   useFocusEffect(React.useCallback(() => { setServer(currentServer()); }, []));
   const connected = apiConfigured() && !!server;
@@ -51,13 +44,11 @@ export default function Welcome() {
   const tiny = height < 680;
   const compact = height < 760;
   const sz = tiny
-    ? { mark: 44, brand: 26, headline: 22, headLine: 28, sub: 14, subLine: 20, dot: 40, gapA: 8, gapB: 14, gapC: 16 }
+    ? { mark: 44, brand: 32, headline: 26, headLine: 30, sub: 14, subLine: 20, dot: 40, gapA: 8, gapB: 14, gapC: 16 }
     : compact
-      ? { mark: 52, brand: 30, headline: 24, headLine: 31, sub: 15, subLine: 22, dot: 42, gapA: 10, gapB: 18, gapC: 20 }
-      : { mark: 60, brand: 34, headline: 28, headLine: 36, sub: 16, subLine: 24, dot: 48, gapA: 14, gapB: 28, gapC: 28 };
+      ? { mark: 52, brand: 36, headline: 29, headLine: 34, sub: 15, subLine: 22, dot: 42, gapA: 10, gapB: 18, gapC: 20 }
+      : { mark: 60, brand: 42, headline: 33, headLine: 38, sub: 16, subLine: 24, dot: 48, gapA: 14, gapB: 28, gapC: 28 };
   const ART_MIN = 72;
-  const serif = (w: 'Regular' | 'SemiBold') => (fontsLoaded ? `Lora-${w}` : 'serif');
-  const sans = (w: 'Regular' | 'Medium' | 'SemiBold') => (fontsLoaded ? `DMSans-${w}` : undefined);
 
   const [art, setArt] = React.useState({ width: 0, height: 0 });
   const onArtLayout = (e: LayoutChangeEvent) => {

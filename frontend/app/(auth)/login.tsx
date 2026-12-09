@@ -49,7 +49,7 @@ export default function Login() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <AppText weight="semibold" size={30} style={styles.title}>Welcome back</AppText>
+        <AppText variant="display" accessibilityRole="header" style={styles.title}>Welcome back</AppText>
         <AppText size={16} color={colors.muted} style={styles.subtitle}>Log in to continue your journey.</AppText>
 
         <View style={styles.form}>

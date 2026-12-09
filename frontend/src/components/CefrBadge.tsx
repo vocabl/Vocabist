@@ -3,12 +3,12 @@ import { View } from 'react-native';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from './AppText';
 
+// Text colour per band on the blue-grey badge (palette shades; all above 4.5:1 contrast).
 const CEFR_COLORS: Record<string, string> = {
-  A1: '#5B8A72', A2: '#5B8A72',
-  B1: '#4A7C59', B2: '#4A7C59',
-  C1: '#2E5C3E', C2: '#2E5C3E',
+  A1: '#44546D', A2: '#44546D',
+  B1: '#0B2545', B2: '#0B2545',
+  C1: '#7A4E12', C2: '#7A4E12',
 };
-
 export function CefrBadge({ level, small }: { level?: string | null; small?: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();

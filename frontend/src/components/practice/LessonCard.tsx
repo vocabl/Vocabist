@@ -15,7 +15,7 @@ export function LessonCard({ card, reinforce }: Props) {
   return (
     <View testID="teach-card">
       <AppText variant="overline" color={colors.brand}>{reinforce ? 'Quick recap' : 'New word'}</AppText>
-      <AppText weight="semibold" size={36} style={{ marginTop: 6, lineHeight: 44 }} accessibilityRole="header">{card.headword}</AppText>
+      <AppText weight="semibold" family="serif" size={42} style={{ marginTop: 6, lineHeight: 48 }} accessibilityRole="header">{card.headword}</AppText>
       <View style={styles.meta}>
         {card.phonetic ? <AppText variant="body" color={colors.onSurfaceTertiary}>{card.phonetic}</AppText> : null}
         {card.part_of_speech ? <AppText variant="body" color={colors.muted} style={{ fontStyle: 'italic' }}>{card.part_of_speech}</AppText> : null}

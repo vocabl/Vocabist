@@ -86,7 +86,7 @@ export function StallPanel({ onRetry, onContinue, continueLabel }: {
           testID="startup-stall-retry"
           accessibilityRole="button"
           onPress={onRetry}
-          style={{ flex: 1, backgroundColor: '#4A7C59', paddingVertical: 12, borderRadius: 12, alignItems: 'center' }}
+          style={{ flex: 1, backgroundColor: '#0B2545', paddingVertical: 12, borderRadius: 12, alignItems: 'center' }}
         >
           <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' }}>Retry</Text>
         </Pressable>
@@ -95,7 +95,7 @@ export function StallPanel({ onRetry, onContinue, continueLabel }: {
             testID="startup-stall-continue"
             accessibilityRole="button"
             onPress={onContinue}
-            style={{ flex: 1, backgroundColor: '#E7F0E9', paddingVertical: 12, borderRadius: 12, alignItems: 'center' }}
+            style={{ flex: 1, backgroundColor: '#E2E8F0', paddingVertical: 12, borderRadius: 12, alignItems: 'center' }}
           >
             <Text style={{ color: '#294A34', fontSize: 16, fontWeight: 'bold' }}>{continueLabel}</Text>
           </Pressable>

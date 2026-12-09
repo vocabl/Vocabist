@@ -168,6 +168,6 @@ export default function AdminPrereview() {
 const pStyles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: '#73736E55', minHeight: 32, justifyContent: 'center' },
-  btn: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: '#4A7C5955', backgroundColor: '#E7F0E9', alignSelf: 'flex-start' },
+  btn: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: '#0B254555', backgroundColor: '#E2E8F0', alignSelf: 'flex-start' },
   compare: { gap: 2, padding: 8, borderRadius: 8, borderWidth: 1, borderColor: '#73736E33' },
 });

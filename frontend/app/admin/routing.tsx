@@ -56,6 +56,6 @@ const rowStyles = StyleSheet.create({
   chain: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   chainItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   pill: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: '#D6D6D2', backgroundColor: '#F4F4F2' },
-  primaryPill: { backgroundColor: '#4A7C59', borderColor: '#4A7C59' },
+  primaryPill: { backgroundColor: '#0B2545', borderColor: '#0B2545' },
   invalidPill: { borderColor: '#B54D4D', backgroundColor: '#B54D4D22' },
 });

@@ -303,7 +303,7 @@ const rStyles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: '#73736E55', minHeight: 32, justifyContent: 'center' },
-  fieldBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: '#4A7C5955', backgroundColor: '#E7F0E9', alignSelf: 'flex-start' },
+  fieldBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: '#0B254555', backgroundColor: '#E2E8F0', alignSelf: 'flex-start' },
   check: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 4 },
   actionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderRadius: 10 },

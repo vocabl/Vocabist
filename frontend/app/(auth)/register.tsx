@@ -50,7 +50,7 @@ export default function Register() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <AppText weight="semibold" size={30} style={styles.title}>Create your account</AppText>
+        <AppText variant="display" accessibilityRole="header" style={styles.title}>Create your account</AppText>
         <AppText size={16} color={colors.muted} style={styles.subtitle}>Start learning in under a minute.</AppText>
 
         <View style={styles.form}>

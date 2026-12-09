@@ -1,4 +1,5 @@
 {
+  "status": "SUPERSEDED: historical design brief (green brand, Plus Jakarta Sans). The source of truth for colours, fonts and the type scale is frontend/src/theme.ts (navy, ivory, muted gold; DM Sans + Cormorant Garamond).",
   "app_name": "Vocabist",
   "personality": "1 iOS-Native Clean (infused with Linear's crispness)",
   "personality_one_liner": "A warm, hyper-focused, and premium learning environment that feels fast, smart, and deeply tailored to student success without childish gamification.",

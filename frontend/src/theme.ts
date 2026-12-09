@@ -2,52 +2,65 @@ import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 
 // ============================================================================
-// Vocabist theme — light mode only. Warm neutral surfaces, dark text and a
-// single restrained accent (brand green). No gradients, glows or glass.
+// Vocabist theme — light mode only. Brand: midnight navy, warm ivory, muted gold, with
+// pale blue-grey tints. Green is used only for "correct / success" states, never as brand.
+// No other hues, gradients, glows or glass.
 // ============================================================================
 
-export const colors = {
-  surface: '#FDFDFB',
-  onSurface: '#1A1A18',
-  surfaceSecondary: '#FFFFFF',
-  onSurfaceSecondary: '#1A1A18',
-  surfaceTertiary: '#F4F4F2',
-  onSurfaceTertiary: '#3D3D3A',
-  surfaceInverse: '#2B2B29',
-  onSurfaceInverse: '#FFFFFF',
+export const palette = {
+  navy: '#0B2545',
+  gold: '#D08A2B',
+  ivory: '#F8F4EA',
+  blueGrey: '#E2E8F0',
+  navySoft: '#44546D',
+  navyMist: '#8792A5',
+} as const;
 
-  brand: '#4A7C59',
+export const colors = {
+  surface: palette.ivory,
+  onSurface: '#14213A',
+  surfaceSecondary: '#FFFDF8',
+  onSurfaceSecondary: '#14213A',
+  surfaceTertiary: '#EFEADF',
+  onSurfaceTertiary: '#2E3B52',
+  surfaceInverse: palette.navy,
+  onSurfaceInverse: palette.ivory,
+
+  brand: palette.navy,
   onBrand: '#FFFFFF',
-  brandPrimary: '#4A7C59',
+  brandPrimary: palette.navy,
   onBrandPrimary: '#FFFFFF',
-  brandSecondary: '#779C81',
-  onBrandSecondary: '#132B1A',
-  brandTertiary: '#E7F0E9',
-  onBrandTertiary: '#294A34',
+  brandSecondary: palette.navyMist,
+  onBrandSecondary: palette.navy,
+  brandTertiary: palette.blueGrey,
+  onBrandTertiary: palette.navy,
+  /** Muted gold: small accents (rules, highlights, streak), never body text on ivory. */
+  accent: palette.gold,
+  onAccent: palette.navy,
 
   success: '#3E7B51',
   onSuccess: '#FFFFFF',
-  warning: '#D19036',
-  onWarning: '#FFFFFF',
+  warning: palette.gold,
+  onWarning: palette.navy,
   error: '#B54D4D',
   onError: '#FFFFFF',
-  info: '#4A7C59',
+  info: palette.navy,
   onInfo: '#FFFFFF',
 
-  border: '#EBEBE8',
-  borderStrong: '#D6D6D2',
-  divider: '#F0F0EE',
-  muted: '#73736E',
+  border: '#E5DFD1',
+  borderStrong: '#CFC8B6',
+  divider: '#EEE8DB',
+  muted: '#566175',
 
   // Soft tints for icon tiles and quiet status backgrounds (never large fills).
-  successSoft: '#E8F2EC',
-  warningSoft: '#FBEEDD',
-  onWarningSoft: '#7A4E12',
-  errorSoft: '#FBEAEA',
+  successSoft: '#E6EFE8',
+  warningSoft: '#F6E8D3',
+  onWarningSoft: '#6E4710',
+  errorSoft: '#F8E7E4',
   onErrorSoft: '#8A2F2F',
-  neutralSoft: '#F4F4F2',
+  neutralSoft: '#EFEADF',
   /** Empty bar / track colour for progress indicators. */
-  track: '#ECECE8',
+  track: '#E6E0D3',
 } as const;
 
 export const spacing = {
@@ -67,10 +80,28 @@ export const radius = {
   pill: 999,
 } as const;
 
+/**
+ * Two families, bundled (assets/fonts, SIL OFL 1.1) and loaded before the first screen is shown
+ * (app/_layout.tsx), so there is no font flash:
+ *   DM Sans             every interface and learning text (regular / medium / semibold)
+ *   Cormorant Garamond  the wordmark and editorial headings only (serif / serifSemibold),
+ *                       through the 'brand', 'display' and 'editorial' type presets
+ */
 export const fontFamily = {
-  regular: 'PlusJakartaSans-Regular',
-  medium: 'PlusJakartaSans-Medium',
-  semibold: 'PlusJakartaSans-SemiBold',
+  regular: 'DMSans-Regular',
+  medium: 'DMSans-Medium',
+  semibold: 'DMSans-SemiBold',
+  serif: 'CormorantGaramond-Regular',
+  serifSemibold: 'CormorantGaramond-SemiBold',
+} as const;
+
+/** Files for useFonts (app/_layout.tsx); the only place font files are referenced. */
+export const FONT_FILES = {
+  'DMSans-Regular': require('../assets/fonts/DMSans-Regular.ttf'),
+  'DMSans-Medium': require('../assets/fonts/DMSans-Medium.ttf'),
+  'DMSans-SemiBold': require('../assets/fonts/DMSans-SemiBold.ttf'),
+  'CormorantGaramond-Regular': require('../assets/fonts/CormorantGaramond-Regular.ttf'),
+  'CormorantGaramond-SemiBold': require('../assets/fonts/CormorantGaramond-SemiBold.ttf'),
 } as const;
 
 export const fontSize = {
@@ -111,15 +142,23 @@ export const shadow = {
  * Type scale. Use these presets through <AppText variant="..."> instead of
  * picking sizes per screen, so every destination shares one hierarchy.
  */
+/**
+ * The type scale. `family: 'serif'` presets use Cormorant Garamond, which runs small: its sizes
+ * are set about 20 % larger than a sans heading of the same rank. Use serif presets for the
+ * wordmark, page titles and editorial headings; keep learning content (definitions, examples,
+ * questions, answers, settings) in the sans presets.
+ */
 export const typography = {
-  display: { size: 30, lineHeight: 36, weight: 'semibold' },
-  title: { size: 24, lineHeight: 30, weight: 'semibold' },
-  heading: { size: 18, lineHeight: 24, weight: 'semibold' },
-  bodyStrong: { size: 16, lineHeight: 22, weight: 'medium' },
-  body: { size: 15, lineHeight: 22, weight: 'regular' },
-  label: { size: 14, lineHeight: 20, weight: 'medium' },
-  caption: { size: 13, lineHeight: 18, weight: 'regular' },
-  overline: { size: 12, lineHeight: 16, weight: 'medium' },
+  brand: { size: 34, lineHeight: 40, weight: 'semibold', family: 'serif' },
+  display: { size: 32, lineHeight: 38, weight: 'semibold', family: 'serif' },
+  editorial: { size: 24, lineHeight: 30, weight: 'semibold', family: 'serif' },
+  title: { size: 24, lineHeight: 30, weight: 'semibold', family: 'sans' },
+  heading: { size: 18, lineHeight: 24, weight: 'semibold', family: 'sans' },
+  bodyStrong: { size: 16, lineHeight: 22, weight: 'medium', family: 'sans' },
+  body: { size: 15, lineHeight: 22, weight: 'regular', family: 'sans' },
+  label: { size: 14, lineHeight: 20, weight: 'medium', family: 'sans' },
+  caption: { size: 13, lineHeight: 18, weight: 'regular', family: 'sans' },
+  overline: { size: 12, lineHeight: 16, weight: 'medium', family: 'sans' },
 } as const;
 
 export type TypeVariant = keyof typeof typography;

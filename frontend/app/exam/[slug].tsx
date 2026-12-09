@@ -69,7 +69,7 @@ export default function ExamDetail() {
             <View style={styles.titleRow}>
               <View style={styles.initials}><AppText weight="semibold" size={18} color={colors.onBrandTertiary}>{d.exam.name.slice(0, 3).toUpperCase()}</AppText></View>
               <View style={{ flex: 1 }}>
-                <AppText weight="semibold" size={26}>{d.exam.name}</AppText>
+                <AppText variant="display" accessibilityRole="header">{d.exam.name}</AppText>
                 <AppText size={13} color={colors.muted} numberOfLines={2} style={{ marginTop: 2 }}>{d.exam.full_name}</AppText>
               </View>
             </View>

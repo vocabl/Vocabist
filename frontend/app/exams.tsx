@@ -60,7 +60,7 @@ export default function Exams() {
       >
         <Icon name="chevron-left" size={28} color={colors.onSurface} />
       </Pressable>
-      <AppText weight="semibold" size={28} style={styles.h1} accessibilityRole="header">Exams</AppText>
+      <AppText variant="display" style={styles.h1} accessibilityRole="header">Exams</AppText>
       <AppText size={15} color={colors.muted} style={styles.sub}>Target-focused vocabulary for every test.</AppText>
 
       {examsQ.isLoading ? (

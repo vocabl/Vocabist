@@ -75,7 +75,7 @@ export default function ForgotPassword() {
             <View style={styles.badge}>
               <Icon name="email-check-outline" size={30} color={colors.brand} />
             </View>
-            <AppText weight="semibold" size={30} style={styles.title}>Check your email</AppText>
+            <AppText variant="display" accessibilityRole="header" style={styles.title}>Check your email</AppText>
             <AppText size={16} color={colors.muted} style={styles.subtitle}>
               If an account exists for <AppText size={16} weight="medium">{sentTo}</AppText>, we've sent a link to
               reset the password. Open it on this phone. It works once and expires in {LINK_LIFETIME_MINUTES} minutes.
@@ -101,7 +101,7 @@ export default function ForgotPassword() {
           </View>
         ) : (
           <View>
-            <AppText weight="semibold" size={30} style={styles.title}>Forgot password?</AppText>
+            <AppText variant="display" accessibilityRole="header" style={styles.title}>Forgot password?</AppText>
             <AppText size={16} color={colors.muted} style={styles.subtitle}>
               Enter the email you use for Vocabist. We'll send you a link to choose a new password.
             </AppText>
