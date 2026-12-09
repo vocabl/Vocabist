@@ -9,6 +9,7 @@ DB_BACKEND=mongo (default) → MongoRepository (Motor)
 DB_BACKEND=supabase        → SupabaseRepository (supabase-py AsyncClient)
 """
 import asyncio
+import base64
 import os
 import re
 import json
@@ -2390,6 +2391,78 @@ class ProfileUpdateBody(BaseModel):
     daily_minutes: Optional[int] = None
     level: Optional[str] = None
     reason: Optional[str] = None
+
+
+# ---------------------------------------------------------------------------
+# Profile photo (proposed migration 025, user_avatars). Only the signed-in owner can read,
+# replace or remove their photo: no route takes a user id, and there is no public URL.
+# ---------------------------------------------------------------------------
+AVATAR_UNAVAILABLE = "Profile photos are not available yet. Your initials are shown instead."
+
+
+class AvatarBody(BaseModel):
+    image: str = Field(min_length=32, max_length=420_000)        # data URL; 300 KB decoded
+
+
+def _avatar_store_missing(e: Exception) -> bool:
+    text = f"{getattr(e, 'code', '')} {getattr(e, 'message', '')} {e}"
+    return isinstance(e, NotImplementedError) or "user_avatars" in text or "42P01" in text or "PGRST205" in text
+
+
+async def _avatar_call(fn, *args):
+    try:
+        return await fn(*args)
+    except Exception as e:
+        if _avatar_store_missing(e):
+            raise HTTPException(status_code=503, detail=AVATAR_UNAVAILABLE)
+        logging.getLogger("vocabist").warning("avatar store failed: %s", type(e).__name__)
+        raise HTTPException(status_code=503, detail="Your photo could not be saved right now. Please try again.")
+
+
+@api.get("/profile/avatar")
+async def get_avatar(user: dict = Depends(get_current_user)):
+    """The signed-in learner's own photo, as a data URL (the app caches it by version)."""
+    import avatar_images as av
+    doc = await _avatar_call(repo.get_avatar, user["user_id"])
+    if not doc or not doc.get("image"):
+        raise HTTPException(status_code=404, detail="No profile photo")
+    b64 = base64.b64encode(doc["image"]).decode("ascii")
+    return Response(
+        content=json.dumps({"image": f"data:{doc['content_type']};base64,{b64}",
+                            "version": av.picture_marker(doc["sha256"])}),
+        media_type="application/json", headers={"Cache-Control": "private, no-store"})
+
+
+@api.put("/profile/avatar", max_body_size=512 * 1024)
+async def put_avatar(body: AvatarBody, user: dict = Depends(get_current_user)):
+    """Replace the photo. The app sends a square JPEG/PNG/WebP (at most 1024 px, 300 KB); the bytes
+    are checked here (type from the file header, size, pixel size) and stored as they are."""
+    import avatar_images as av
+    try:
+        doc = av.parse_upload(body.image)
+    except av.AvatarError as e:
+        raise HTTPException(status_code=e.status, detail=str(e))
+    uid = user["user_id"]
+    await _avatar_call(repo.put_avatar, uid, doc)
+    marker = av.picture_marker(doc["sha256"])
+    await repo.update_user(uid, {"picture": marker})
+    fresh = await repo.get_user_by_id(uid)
+    return {"user": public_user(fresh or {**user, "picture": marker}), "version": marker}
+
+
+@api.delete("/profile/avatar")
+async def delete_avatar(user: dict = Depends(get_current_user)):
+    """Remove the photo; initials are shown again. Repeating it is harmless."""
+    uid = user["user_id"]
+    try:
+        await _avatar_call(repo.delete_avatar, uid)
+    except HTTPException as e:
+        if e.detail != AVATAR_UNAVAILABLE:
+            raise
+        # no photo store on this server: a Google picture can still be removed
+    await repo.update_user(uid, {"picture": None})
+    fresh = await repo.get_user_by_id(uid)
+    return {"user": public_user(fresh or {**user, "picture": None})}
 
 
 @api.patch("/profile")

@@ -562,6 +562,17 @@ class DatabaseRepository:
     async def insert_tts_cache(self, key: str, audio: bytes) -> None:
         raise NotImplementedError
 
+    # Profile photos (proposed migration 025, user_avatars). One row per account, read and
+    # written only for the signed-in owner. NotImplementedError = not available on this backend.
+    async def get_avatar(self, user_id: str) -> Optional[Dict[str, Any]]:
+        raise NotImplementedError
+
+    async def put_avatar(self, user_id: str, doc: Dict[str, Any]) -> None:
+        raise NotImplementedError
+
+    async def delete_avatar(self, user_id: str) -> None:
+        raise NotImplementedError
+
     # ------------------------------------------------------------------ #
     # TOPICS / EXAMS / ARTICLES
     # ------------------------------------------------------------------ #

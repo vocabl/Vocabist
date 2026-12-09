@@ -1281,6 +1281,30 @@ class SupabaseRepository(DatabaseRepository):
         }).execute()
 
     # ------------------------------------------------------------------ #
+    # PROFILE PHOTOS (proposed migration 025)
+    # ------------------------------------------------------------------ #
+    async def get_avatar(self, user_id: str) -> Optional[Dict[str, Any]]:
+        sb = await self._client()
+        r = await sb.table("user_avatars").select("*").eq("user_id", user_id).limit(1).execute()
+        rows = r.data or []
+        if not rows:
+            return None
+        doc = dict(rows[0])
+        doc["image"] = _pg_to_bytes(doc.get("image"))
+        return doc
+
+    async def put_avatar(self, user_id: str, doc: Dict[str, Any]) -> None:
+        sb = await self._client()
+        row = {"user_id": user_id, "content_type": doc["content_type"], "image": _bytes_to_pg(doc["image"]),
+               "byte_size": doc["byte_size"], "width": doc["width"], "height": doc["height"],
+               "sha256": doc["sha256"], "updated_at": _now().isoformat()}
+        await sb.table("user_avatars").upsert(row, on_conflict="user_id").execute()
+
+    async def delete_avatar(self, user_id: str) -> None:
+        sb = await self._client()
+        await sb.table("user_avatars").delete().eq("user_id", user_id).execute()
+
+    # ------------------------------------------------------------------ #
     # TOPICS / EXAMS / ARTICLES
     # ------------------------------------------------------------------ #
     async def get_topics(self) -> List[Dict[str, Any]]:
