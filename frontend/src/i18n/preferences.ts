@@ -54,6 +54,29 @@ export function dailyMinuteOptions(current?: number | null): number[] {
 }
 export const RECOMMENDED_MINUTES = 10;
 
+/** CEFR levels onboarding can store (same list as src/utils/cefr.ts; a test keeps them equal). */
+export const ONBOARDING_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
+export type OnboardingLevel = (typeof ONBOARDING_LEVELS)[number];
+const isLevel = (x: unknown): x is OnboardingLevel =>
+  typeof x === 'string' && (ONBOARDING_LEVELS as readonly string[]).includes(x);
+
+/**
+ * About how many words a daily goal of `minutes` plans (new words and due reviews together).
+ * Mirrors backend daily_plan.daily_target: max(5, round(minutes * 1.2)); tests/onboarding.test.mjs
+ * checks that the two agree. Shown only as an estimate, before an account exists.
+ */
+export function estimatedWordsPerDay(minutes: number): number {
+  return Math.max(5, Math.round((minutes || RECOMMENDED_MINUTES) * 1.2));
+}
+
+/** The three onboarding stages (both flows: app/(auth)/get-started.tsx and app/onboarding.tsx). */
+export const ONBOARDING_STAGES = ['english', 'goals', 'routine'] as const;
+export type OnboardingStage = (typeof ONBOARDING_STAGES)[number];
+
+/** Goals in the order onboarding shows them: the six main ones first, then the others. */
+export const ONBOARDING_GOAL_ORDER: LearningGoal[] = ['everyday', 'academic', 'proficiency_test', 'professional',
+  'speaking', 'reading', 'writing', 'study_abroad', 'career'];
+
 export function defaultPreferences(): Preferences {
   return {
     country_code: null,
@@ -102,6 +125,8 @@ export type OnboardingDraft = {
   explanation_language: string;
   english_variant: EnglishVariant;
   learning_goals: LearningGoal[];
+  /** CEFR level the learner chose; null or absent = "Not sure" (and drafts saved before levels were asked). */
+  level?: OnboardingLevel | null;
   daily_minutes: number;
   notifications: Pick<NotificationPrefs, 'daily_reminder' | 'review_reminder' | 'streak_reminder'>;
   timezone: string | null;
@@ -118,6 +143,7 @@ export function newDraft(interfaceLocale: InterfaceLocale = 'en', timezone: stri
     explanation_language: 'en',
     english_variant: 'international',
     learning_goals: [],
+    level: null,
     daily_minutes: RECOMMENDED_MINUTES,
     // Off by default: reminders are not sent yet, so nothing is switched on for the user.
     notifications: { daily_reminder: false, review_reminder: false, streak_reminder: false },
@@ -148,8 +174,10 @@ export function draftToOnboardingBody(d: OnboardingDraft) {
   };
   if (d.country_code) preferences.country_code = d.country_code;
   if (d.timezone) preferences.timezone = d.timezone;
-  // Level is not asked before sign-up; B1 matches the existing onboarding's "Not sure".
-  return { reason, level: 'B1', daily_minutes: d.daily_minutes, preferences };
+  // "Not sure" (or a draft from before levels were asked) starts at B1, as it always has.
+  const level: OnboardingLevel = isLevel(d.level) ? d.level : 'B1';
+  const daily_minutes = (DAILY_MINUTES as readonly number[]).includes(d.daily_minutes) ? d.daily_minutes : RECOMMENDED_MINUTES;
+  return { reason, level, daily_minutes, preferences };
 }
 
 /** A finished draft is applied once after sign-up; an unfinished or stale one is ignored. */

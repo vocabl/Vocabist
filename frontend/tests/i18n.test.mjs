@@ -90,8 +90,9 @@ test('long translations stay within layout limits (wrapping text, no truncation)
     }
   }
   // Option and summary text in onboarding wraps (flex: 1, no single-line truncation).
-  const g = src('app/(auth)/get-started.tsx');
+  const g = src('src/components/onboarding/OnboardingStages.tsx');
   assert.ok(!/numberOfLines=\{1\}/.test(g));
+  assert.ok(!/numberOfLines=\{1\}/.test(src('app/(auth)/get-started.tsx')));
   assert.match(g, /<View style=\{\{ flex: 1 \}\}>\s*<AppText variant="bodyStrong">\{title\}<\/AppText>/);
 });
 
@@ -273,15 +274,19 @@ test('first launch: welcome -> onboarding before sign-up; returning users go to 
   assert.match(w, /t\('welcome\.haveAccount'\)/);
   const g = src('app/(auth)/get-started.tsx');
   // Phase 7.2: no reminders step until reminders exist
-  assert.match(g, /const STEPS = \['country', 'language', 'english', 'goals', 'daily', 'summary'\] as const;/);
+  // Phase 2: three stages, shared by both onboarding entry points
+  assert.match(g, /const STEPS = ONBOARDING_STAGES;/);
+  assert.match(src('src/i18n/preferences.ts'), /export const ONBOARDING_STAGES = \['english', 'goals', 'routine'\] as const;/);
   assert.doesNotMatch(g, /<Switch/);
   assert.match(g, /router\.push\('\/\(auth\)\/register' as Href\)/);
   assert.match(src('app/(auth)/_layout.tsx'), /name="get-started"/);
 });
 
 test('country choice never changes language or English variant in onboarding', () => {
-  const g = src('app/(auth)/get-started.tsx');
-  for (const m of g.matchAll(/change\(\{ country_code: [^}]*\}\)/g)) {
+  const g = src('src/components/onboarding/OnboardingStages.tsx');
+  const found = [...g.matchAll(/onChange\(\{ country_code: [^}]*\}\)/g)];
+  assert.equal(found.length, 2);
+  for (const m of found) {
     assert.ok(!/interface_locale|english_variant/.test(m[0]), m[0]);
   }
 });

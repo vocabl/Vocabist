@@ -67,10 +67,14 @@ test('defaults: English interface, International English, 10 minutes, device zon
   assert.equal(p.country_code, null);
 });
 
-test('country is optional: Skip on the country step; only goals block Continue', () => {
+test('nothing blocks onboarding: country and goals are optional, every stage can continue', () => {
   const g = src('app/(auth)/get-started.tsx');
-  assert.match(g, /current === 'country' \? \(\s*<Pressable onPress=\{next\}[^>]*testID="onb-skip"/);
-  assert.match(g, /const canContinue = current !== 'goals' \|\| draft\.learning_goals\.length > 0;/);
+  assert.match(g, /current === 'goals' && draft\.learning_goals\.length === 0 \? \(\s*<Pressable onPress=\{next\}[^>]*testID="onb-skip"/);
+  assert.match(g, /<Button testID="onb-continue" label=\{t\('common\.continue'\)\} onPress=\{next\} \/>/);   // never disabled
+  assert.doesNotMatch(g, /disabled=\{/);
+  const o = src('app/onboarding.tsx');
+  assert.match(o, /testID="onboarding-skip"/);
+  assert.match(src('src/components/onboarding/OnboardingStages.tsx'), /t\('onb\.country'\)/);
 });
 
 test('onboarding resumes at the saved step after the app is closed', () => {
@@ -82,8 +86,10 @@ test('onboarding resumes at the saved step after the app is closed', () => {
 
 test('if applying the choices fails, the manual path still sends them, and drops them only on 422', () => {
   const o = src('app/onboarding.tsx');
-  assert.match(o, /const fromDraft = usableDraft\(draft\) \? draftToOnboardingBody\(draft\)\.preferences : undefined;/);
-  assert.match(o, /if \(!fromDraft \|\| !\(e instanceof ApiError\) \|\| e\.status !== 422\) throw e;/);
+  // the draft's choices become the form's values, so finishing here still sends them
+  assert.match(o, /setChoices\(\{ \.\.\.draft, completed_at: null \}\);/);
+  assert.match(o, /const body = draftToOnboardingBody\(\{ \.\.\.choices,/);
+  assert.match(o, /if \(!\(e instanceof ApiError\) \|\| e\.status !== 422\) throw e;/);
   assert.match(o, /storage\.removeItem\(DRAFT_KEY\)/);
 });
 
@@ -108,7 +114,7 @@ test('the Germany combination is kept exactly on the device as well', () => {
 test('only English is shown as complete; every other language says "Partly translated"', () => {
   assert.equal(appTranslationStatus('en'), 'complete');
   for (const l of INTERFACE_LOCALES.filter((x) => x.code !== 'en')) assert.equal(appTranslationStatus(l.code), 'partial', l.code);
-  for (const f of ['app/(auth)/get-started.tsx', 'app/preferences.tsx']) {
+  for (const f of ['src/components/onboarding/OnboardingStages.tsx', 'app/preferences.tsx']) {
     const s = src(f);
     assert.match(s, /appTranslationStatus\(l\.code\) === 'partial'/, f);
     assert.ok(!/coverage\(DICTIONARIES/.test(s), `${f} must not use dictionary coverage as the user-facing label`);
@@ -187,8 +193,7 @@ test('the daily goal offers the same choices everywhere, and shows a legacy valu
   assert.deepEqual(dailyMinuteOptions(7), [5, 10, 15, 20]);          // never offer an unknown value
   assert.match(src('app/preferences.tsx'), /dailyMinuteOptions\(dailyMinutes\)\.map/);
   assert.match(src('app/(tabs)/profile.tsx'), /dailyMinuteOptions\(minutes\)\.map/);
-  assert.match(src('app/onboarding.tsx'), /const MINUTES = DAILY_MINUTES;/);
-  assert.match(src('app/(auth)/get-started.tsx'), /DAILY_MINUTES\.map/);
+  assert.match(src('src/components/onboarding/OnboardingStages.tsx'), /DAILY_MINUTES\.map/);   // both onboarding flows
   const backend = readFileSync(new URL('../../backend/preferences.py', import.meta.url), 'utf8');
   assert.match(backend, /DAILY_MINUTES = \(5, 10, 15, 20, 30\)/);   // the server accepts every value shown
 });

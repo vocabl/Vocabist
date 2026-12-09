@@ -73,6 +73,36 @@ const en = {
   'notify.streak': 'Streak reminder',
   'notify.note': "Reminders come in a future update. We'll ask your permission before sending any.",
 
+  'onb.english.title': 'Your English',
+
+  'onb.english.subtitle': 'This helps Vocabist choose words at the right level. You can change everything later.',
+
+  'onb.level': 'Your level',
+
+  'onb.levelHint': 'Not sure? Choose “Not sure”: Vocabist starts at B1 and adapts as you practise.',
+
+  'onb.notSure': 'Not sure',
+
+  'onb.variety': 'English variety',
+
+  'onb.country': 'Country (optional)',
+
+  'onb.countrySuggested': 'Use {country}',
+
+  'onb.goals.title': 'Your goals',
+
+  'onb.goals.subtitle': 'Choose any that apply, or skip this for now.',
+
+  'onb.routine.title': 'Your routine',
+
+  'onb.routine.words': 'About {count} words a day',
+
+  'onb.routine.note': 'The number of words is an estimate: reviews that are due come first, then new words.',
+
+  'onb.createAccount': 'Create my account',
+
+  'onb.startLearning': 'Start learning',
+
   'summary.title': 'Your learning journey starts here.',
   'summary.country': 'Based in',
   'summary.language': 'App language',

@@ -7,22 +7,19 @@ import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
 import { Icon } from '@/src/components/Icon';
 import { ProgressBar } from '@/src/components/ProgressBar';
-import { SearchPicker, type PickerSection } from '@/src/components/SearchPicker';
 import { storage } from '@/src/utils/storage';
-import { appTranslationStatus, EXPLANATION_LANGUAGES, INTERFACE_LOCALES, resolveLocale, translate, type InterfaceLocale } from '@/src/i18n/core';
+import { resolveLocale, translate } from '@/src/i18n/core';
 import { DICTIONARIES } from '@/src/i18n/messages';
 import type { MessageKey } from '@/src/i18n/messages/en';
-import { countryName, flagEmoji, popularCountries, searchCountries, sortedCountries, suggestedCountry } from '@/src/i18n/countries';
+import { suggestedCountry } from '@/src/i18n/countries';
 import { deviceTimeZone } from '@/src/i18n/timezones';
-import {
-  DAILY_MINUTES, DRAFT_KEY, ENGLISH_VARIANTS, LEARNING_GOALS, newDraft, RECOMMENDED_MINUTES,
-  type EnglishVariant, type LearningGoal, type OnboardingDraft,
-} from '@/src/i18n/preferences';
+import { DRAFT_KEY, newDraft, ONBOARDING_STAGES, type OnboardingDraft } from '@/src/i18n/preferences';
+import { OnboardingStages, type OnboardingChoices } from '@/src/components/onboarding/OnboardingStages';
 import { ScrollView } from '@/src/components/Scrollable';
 
-// No reminders step: reminders are not implemented yet, so onboarding does not offer them (Phase 7.2).
-const STEPS = ['country', 'language', 'english', 'goals', 'daily', 'summary'] as const;
-type Step = (typeof STEPS)[number];
+// Three stages: Your English, Your goals, Your routine (src/components/onboarding/OnboardingStages.tsx).
+// No reminders step: reminders are not implemented yet (Phase 7.2).
+const STEPS = ONBOARDING_STAGES;
 
 function deviceLocales(): string[] {
   try {
@@ -41,7 +38,6 @@ export default function GetStarted() {
   const [draft, setDraft] = useState<OnboardingDraft>(() =>
     newDraft(resolveLocale(null, deviceLocales()), deviceTimeZone()));
   const [step, setStep] = useState(0);
-  const [picker, setPicker] = useState<'country' | 'explanation' | null>(null);
   const loc = draft.interface_locale;
   const t = useCallback((k: MessageKey, p?: Record<string, string | number>) => translate(DICTIONARIES, loc, k, p), [loc]);
 
@@ -55,7 +51,7 @@ export default function GetStarted() {
     }).catch(() => {});
   }, []);
 
-  const change = (patch: Partial<OnboardingDraft>) => {
+  const change = (patch: Partial<OnboardingChoices>) => {
     setDraft((d) => {
       const next = { ...d, ...patch };
       storage.setJSON(DRAFT_KEY, next).catch(() => {});
@@ -63,7 +59,8 @@ export default function GetStarted() {
     });
   };
 
-  const current: Step = STEPS[step];
+  const current = STEPS[step];
+  const last = step === STEPS.length - 1;
   const goTo = (s: number) => {
     setStep(s);
     setDraft((d) => {
@@ -82,24 +79,6 @@ export default function GetStarted() {
   };
 
   const suggestion = useMemo(() => suggestedCountry(deviceLocales()), []);
-  const countrySections = useCallback((q: string): PickerSection[] => {
-    const row = (c: { code: string; name: string }) => ({ key: c.code, label: c.name, sublabel: c.code, leading: flagEmoji(c.code) });
-    if (q.trim()) return [{ title: '', data: searchCountries(q, loc).map(row) }];
-    return [
-      { title: t('country.popular'), data: popularCountries(loc).map(row) },
-      { title: t('country.all'), data: sortedCountries(loc).map(row) },
-    ];
-  }, [loc, t]);
-  const explanationSections = useCallback((q: string): PickerSection[] => {
-    const ql = q.trim().toLowerCase();
-    const data = EXPLANATION_LANGUAGES
-      .filter((l) => !ql || l.englishName.toLowerCase().includes(ql) || l.nativeName.toLowerCase().includes(ql) || l.code === ql)
-      .map((l) => ({ key: l.code, label: l.nativeName, sublabel: l.englishName }));
-    return [{ title: '', data }];
-  }, []);
-
-  const explanationName = EXPLANATION_LANGUAGES.find((l) => l.code === draft.explanation_language)?.nativeName ?? 'English';
-  const canContinue = current !== 'goals' || draft.learning_goals.length > 0;
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]} testID="get-started">
@@ -114,200 +93,21 @@ export default function GetStarted() {
       </View>
 
       <ScrollView resetKey={step} contentContainerStyle={[styles.body, { paddingBottom: 24 }]} keyboardShouldPersistTaps="handled">
-        {current === 'country' ? (
-          <View testID="onb-country">
-            <Title title={t('country.title')} subtitle={t('country.subtitle')} />
-            <Option
-              testID="onb-country-open"
-              title={draft.country_code ? countryName(draft.country_code, loc) : t('country.search')}
-              leading={draft.country_code ? flagEmoji(draft.country_code) : undefined}
-              icon={draft.country_code ? undefined : 'magnify'}
-              selected={!!draft.country_code}
-              onPress={() => setPicker('country')}
-            />
-            {!draft.country_code && suggestion ? (
-              <Option
-                testID="onb-country-suggested"
-                title={countryName(suggestion, loc)}
-                leading={flagEmoji(suggestion)}
-                onPress={() => change({ country_code: suggestion })}
-              />
-            ) : null}
-          </View>
-        ) : null}
-
-        {current === 'language' ? (
-          <View testID="onb-language">
-            <Title title={t('language.title')} />
-            <AppText variant="label" style={styles.groupLabel}>{t('language.interface')}</AppText>
-            <AppText variant="caption" color={colors.muted} style={styles.groupHint}>{t('language.interfaceHint')}</AppText>
-            {INTERFACE_LOCALES.map((l) => {
-              const partial = appTranslationStatus(l.code) === 'partial';
-              return (
-                <Option
-                  key={l.code}
-                  testID={`onb-locale-${l.code}`}
-                  title={l.nativeName}
-                  subtitle={l.code === 'en' ? undefined : partial ? `${l.englishName} · ${translate(DICTIONARIES, l.code, 'language.partial')}` : l.englishName}
-                  selected={draft.interface_locale === l.code}
-                  onPress={() => change({ interface_locale: l.code as InterfaceLocale })}
-                />
-              );
-            })}
-            <AppText variant="label" style={[styles.groupLabel, { marginTop: 20 }]}>{t('language.explanation')}</AppText>
-            <AppText variant="caption" color={colors.muted} style={styles.groupHint}>{t('language.explanationHint')}</AppText>
-            <Option testID="onb-explanation-open" title={explanationName} icon="translate" onPress={() => setPicker('explanation')} />
-          </View>
-        ) : null}
-
-        {current === 'english' ? (
-          <View testID="onb-english">
-            <Title title={t('english.title')} subtitle={t('english.subtitle')} />
-            {ENGLISH_VARIANTS.map((v) => (
-              <Option
-                key={v}
-                testID={`onb-english-${v}`}
-                title={t(`english.${v}` as MessageKey)}
-                subtitle={t(`english.${v}Desc` as MessageKey)}
-                selected={draft.english_variant === v}
-                onPress={() => change({ english_variant: v as EnglishVariant })}
-              />
-            ))}
-          </View>
-        ) : null}
-
-        {current === 'goals' ? (
-          <View testID="onb-goals">
-            <Title title={t('goals.title')} subtitle={t('goals.subtitle')} />
-            {LEARNING_GOALS.map((g) => {
-              const on = draft.learning_goals.includes(g);
-              return (
-                <Option
-                  key={g}
-                  testID={`onb-goal-${g}`}
-                  title={t(`goal.${g}` as MessageKey)}
-                  selected={on}
-                  multi
-                  onPress={() => change({ learning_goals: on ? draft.learning_goals.filter((x) => x !== g) : [...draft.learning_goals, g as LearningGoal] })}
-                />
-              );
-            })}
-          </View>
-        ) : null}
-
-        {current === 'daily' ? (
-          <View testID="onb-daily">
-            <Title title={t('daily.title')} subtitle={t('daily.subtitle')} />
-            {DAILY_MINUTES.map((m) => (
-              <Option
-                key={m}
-                testID={`onb-daily-${m}`}
-                title={t('daily.minutes', { count: m })}
-                badge={m === RECOMMENDED_MINUTES ? t('daily.recommended') : undefined}
-                selected={draft.daily_minutes === m}
-                onPress={() => change({ daily_minutes: m })}
-              />
-            ))}
-          </View>
-        ) : null}
-
-        {current === 'summary' ? (
-          <View testID="onb-summary">
-            <Title title={t('summary.title')} subtitle={t('summary.account')} />
-            <View style={styles.summary}>
-              <SummaryRow label={t('summary.country')} value={draft.country_code ? `${flagEmoji(draft.country_code)}  ${countryName(draft.country_code, loc)}` : t('common.notSet')} />
-              <SummaryRow label={t('summary.language')} value={INTERFACE_LOCALES.find((l) => l.code === loc)?.nativeName ?? 'English'} />
-              <SummaryRow label={t('summary.english')} value={t(`english.${draft.english_variant}` as MessageKey)} />
-              <SummaryRow label={t('summary.goal')} value={draft.learning_goals.length ? t(`goal.${draft.learning_goals[0]}` as MessageKey) + (draft.learning_goals.length > 1 ? ` +${draft.learning_goals.length - 1}` : '') : t('common.notSet')} />
-              <SummaryRow label={t('summary.daily')} value={t('daily.minutes', { count: draft.daily_minutes })} last />
-            </View>
-          </View>
-        ) : null}
+        <OnboardingStages stage={current} value={draft} onChange={change} t={t} suggestedCountry={suggestion} />
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
-        {current === 'summary' ? (
-          <Button testID="onb-start" label={t('summary.start')} onPress={finish} />
+        {last ? (
+          <Button testID="onb-start" label={t('onb.createAccount')} onPress={finish} />
         ) : (
-          <Button testID="onb-continue" label={t('common.continue')} onPress={next} disabled={!canContinue} />
+          <Button testID="onb-continue" label={t('common.continue')} onPress={next} />
         )}
-        {current === 'country' ? (
+        {current === 'goals' && draft.learning_goals.length === 0 ? (
           <Pressable onPress={next} style={styles.skip} accessibilityRole="button" testID="onb-skip">
             <AppText variant="label" color={colors.muted}>{t('common.skip')}</AppText>
           </Pressable>
         ) : null}
       </View>
-
-      <SearchPicker
-        testID="country-picker"
-        visible={picker === 'country'}
-        title={t('country.title')}
-        placeholder={t('country.search')}
-        emptyText={t('common.noMatches')}
-        closeLabel={t('common.cancel')}
-        sectionsFor={countrySections}
-        selectedKey={draft.country_code}
-        onSelect={(code) => { change({ country_code: code }); setPicker(null); }}
-        onClose={() => setPicker(null)}
-      />
-      <SearchPicker
-        testID="explanation-picker"
-        visible={picker === 'explanation'}
-        title={t('language.explanation')}
-        placeholder={t('common.search')}
-        emptyText={t('common.noMatches')}
-        closeLabel={t('common.cancel')}
-        sectionsFor={explanationSections}
-        selectedKey={draft.explanation_language}
-        onSelect={(code) => { change({ explanation_language: code }); setPicker(null); }}
-        onClose={() => setPicker(null)}
-      />
-    </View>
-  );
-}
-
-function Title({ title, subtitle }: { title: string; subtitle?: string }) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ marginBottom: 20 }}>
-      <AppText variant="title" accessibilityRole="header">{title}</AppText>
-      {subtitle ? <AppText variant="body" color={colors.muted} style={{ marginTop: 6 }}>{subtitle}</AppText> : null}
-    </View>
-  );
-}
-
-function Option({ title, subtitle, selected, onPress, testID, leading, icon, badge, multi }: {
-  title: string; subtitle?: string; selected?: boolean; onPress: () => void; testID: string;
-  leading?: string; icon?: React.ComponentProps<typeof Icon>['name']; badge?: string; multi?: boolean;
-}) {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      testID={testID}
-      accessibilityRole={multi ? 'checkbox' : 'radio'}
-      accessibilityState={multi ? { checked: !!selected } : { selected: !!selected }}
-      style={({ pressed }) => [styles.option, selected && styles.optionOn, pressed && { opacity: 0.8 }]}
-    >
-      {leading ? <AppText size={24}>{leading}</AppText> : icon ? <Icon name={icon} size={22} color={colors.muted} /> : null}
-      <View style={{ flex: 1 }}>
-        <AppText variant="bodyStrong">{title}</AppText>
-        {subtitle ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>{subtitle}</AppText> : null}
-      </View>
-      {badge ? <View style={styles.badge}><AppText variant="caption" color={colors.onBrandTertiary}>{badge}</AppText></View> : null}
-      {selected ? <Icon name={multi ? 'checkbox-marked' : 'check-circle'} size={22} color={colors.brand} /> : multi ? <Icon name="checkbox-blank-outline" size={22} color={colors.borderStrong} /> : null}
-    </Pressable>
-  );
-}
-
-function SummaryRow({ label, value, last }: { label: string; value: string; last?: boolean }) {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.summaryRow, !last && styles.summaryDivider]}>
-      <AppText variant="caption" color={colors.muted} style={{ width: 110 }}>{label}</AppText>
-      <AppText variant="bodyStrong" style={{ flex: 1 }}>{value}</AppText>
     </View>
   );
 }
@@ -316,21 +116,6 @@ const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.surface },
   top: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, marginBottom: t.spacing.md },
   body: { paddingHorizontal: t.spacing.xl, paddingTop: t.spacing.md },
-  groupLabel: { marginBottom: 2 },
-  groupHint: { marginBottom: t.spacing.sm },
-  option: {
-    flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, padding: t.spacing.lg, marginBottom: t.spacing.sm,
-    borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surfaceSecondary,
-  },
-  optionOn: { borderColor: t.colors.brand, backgroundColor: t.colors.brandTertiary },
-  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: t.colors.brandTertiary },
-  switchRow: {
-    flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingVertical: t.spacing.md,
-    borderBottomWidth: 1, borderBottomColor: t.colors.divider,
-  },
-  summary: { borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surfaceSecondary, paddingHorizontal: t.spacing.lg },
-  summaryRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: t.spacing.md },
-  summaryDivider: { borderBottomWidth: 1, borderBottomColor: t.colors.divider },
   footer: { paddingHorizontal: t.spacing.xl, paddingTop: t.spacing.md, borderTopWidth: 1, borderTopColor: t.colors.divider, backgroundColor: t.colors.surface },
   skip: { alignItems: 'center', paddingVertical: 12 },
 }));
