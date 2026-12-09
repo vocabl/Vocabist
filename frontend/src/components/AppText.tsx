@@ -1,6 +1,6 @@
 import React from 'react';
 import { Text, TextProps } from 'react-native';
-import { colors, fontFamily, fontSize, typography, type TypeVariant } from '@/src/theme';
+import { fontFamily, fontSize, typography, useTheme, type TypeVariant } from '@/src/theme';
 
 type Weight = 'regular' | 'medium' | 'semibold';
 export type Family = 'sans' | 'serif';
@@ -23,6 +23,7 @@ export function fontFor(family: Family, weight: Weight): string {
 }
 
 export function AppText({ variant, size, weight, family, color, style, children, ...rest }: Props) {
+  const { colors } = useTheme();
   const preset = variant ? typography[variant] : undefined;
   const w: Weight = weight ?? (preset?.weight as Weight | undefined) ?? 'regular';
   const f: Family = family ?? (preset?.family as Family | undefined) ?? 'sans';

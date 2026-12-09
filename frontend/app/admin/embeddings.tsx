@@ -183,7 +183,7 @@ function StatItem({ label, value, color }: { label: string; value: number; color
 
 function StatusChip({ status }: { status: string }) {
   const { colors } = useTheme();
-  const bg = status === 'COMPLETED' ? '#E7F5EC' : status === 'RUNNING' ? '#E0F0FF' : status === 'FAILED' ? '#FFE8E8' : '#F4F4F2';
+  const bg = status === 'COMPLETED' ? colors.successSoft : status === 'RUNNING' ? colors.brandTertiary : status === 'FAILED' ? colors.errorSoft : colors.neutralSoft;
   const fg = status === 'COMPLETED' ? colors.success : status === 'RUNNING' ? colors.info : status === 'FAILED' ? colors.error : colors.muted;
   return (
     <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: bg }}>

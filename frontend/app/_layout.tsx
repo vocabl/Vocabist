@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ActivityIndicator, Text, Pressable } from 'react-native';
+import { View, ActivityIndicator, Text, Pressable, useColorScheme } from 'react-native';
 import { Stack, usePathname, useRootNavigationState, useRouter, useSegments, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -10,9 +10,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider, useAuth } from '@/src/auth/AuthContext';
-import { PreferencesProvider } from '@/src/i18n/PreferencesProvider';
+import { PreferencesProvider, usePreferences } from '@/src/i18n/PreferencesProvider';
 import { ToastProvider } from '@/src/components/Toast';
-import { colors, FONT_FILES } from '@/src/theme';
+import * as SystemUI from 'expo-system-ui';
+import { colors as lightColors, darkColors, FONT_FILES, ThemeProvider, useTheme } from '@/src/theme';
+import { resolveScheme, statusBarStyle } from '@/src/utils/appearance';
 import { createSplashGuard, isLanded, isStalled, navTarget, routeFor } from '@/src/startup/startup';
 import { BUILD_ID, DIAGNOSTIC_BANNER, diag, trace } from '@/src/startup/trace';
 import { DiagnosticBanner, StallPanel } from '@/src/startup/StartupDiagnostics';
@@ -56,19 +58,20 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
   }
   render() {
     if (this.state.hasError) {
-      // Plain RN text: custom fonts/components may be what failed.
+      // Plain RN text: custom fonts/components may be what failed. Light colours: the theme
+      // provider may be what failed.
       return (
-        <View style={{ flex: 1, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
-          <Text style={{ fontSize: 20, fontWeight: '600', color: colors.onSurface, marginBottom: 8 }}>Something went wrong</Text>
-          <Text style={{ fontSize: 15, color: colors.muted, textAlign: 'center', marginBottom: 24 }}>
+        <View style={{ flex: 1, backgroundColor: lightColors.surface, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+          <Text style={{ fontSize: 20, fontWeight: '600', color: lightColors.onSurface, marginBottom: 8 }}>Something went wrong</Text>
+          <Text style={{ fontSize: 15, color: lightColors.muted, textAlign: 'center', marginBottom: 24 }}>
             Vocabist hit an unexpected problem. Your progress is saved on the server.
           </Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => this.setState({ hasError: false })}
-            style={{ backgroundColor: colors.brand, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 }}
+            style={{ backgroundColor: lightColors.brand, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 }}
           >
-            <Text style={{ color: colors.onBrand, fontSize: 16, fontWeight: '600' }}>Try again</Text>
+            <Text style={{ color: lightColors.onBrand, fontSize: 16, fontWeight: '600' }}>Try again</Text>
           </Pressable>
         </View>
       );
@@ -84,6 +87,7 @@ const OVERLAY = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zI
 const STALL_LIMITS = { bootingMs: 45_000, readyMs: 8_000 };
 
 function Loading() {
+  const { colors } = useTheme();
   // If startup is slow (cold server, weak signal) say so instead of spinning silently.
   const [slow, setSlow] = useState(false);
   const [stuckAt, setStuckAt] = useState<string | null>(null);
@@ -114,6 +118,7 @@ function Loading() {
 
 /** Shown when startup could not reach the server. The saved sign-in is kept. */
 function ConnectionError({ onRetry }: { onRetry: () => void }) {
+  const { colors } = useTheme();
   return (
     <View
       testID="connection-error"
@@ -139,6 +144,7 @@ function ConnectionError({ onRetry }: { onRetry: () => void }) {
 }
 
 function RootNav({ fontsReady }: { fontsReady: boolean }) {
+  const { colors } = useTheme();
   const { user, status, retry } = useAuth();
   const segments = useSegments();
   const pathname = usePathname();
@@ -246,6 +252,27 @@ function RootNav({ fontsReady }: { fontsReady: boolean }) {
   );
 }
 
+/**
+ * Light, dark or the phone's setting (Settings → Appearance). useColorScheme() re-renders when
+ * the phone switches while the app is open, so "System" follows it live. The status bar icons
+ * and the native window background (seen behind transitions and the keyboard) follow too.
+ */
+function AppearanceRoot({ children }: { children: React.ReactNode }) {
+  const { prefs } = usePreferences();
+  const device = useColorScheme();
+  const scheme = resolveScheme(prefs.appearance, device);
+  useEffect(() => {
+    trace.mark('appearance', { scheme });
+    SystemUI.setBackgroundColorAsync(scheme === 'dark' ? darkColors.surface : lightColors.surface).catch(() => {});
+  }, [scheme]);
+  return (
+    <ThemeProvider scheme={scheme}>
+      <StatusBar style={statusBarStyle(scheme)} />
+      {children}
+    </ThemeProvider>
+  );
+}
+
 export default function RootLayout() {
   // DM Sans + Cormorant Garamond (src/theme.ts FONT_FILES). The loading overlay stays until they
   // are ready, so no screen is ever drawn in a fallback font and then re-laid out.
@@ -278,10 +305,11 @@ export default function RootLayout() {
               <AuthProvider>
                 {/* Renders children immediately with defaults; never delays startup. */}
                 <PreferencesProvider>
-                  <ToastProvider>
-                    <StatusBar style="dark" />
-                    <RootNav fontsReady={fontsReady} />
-                  </ToastProvider>
+                  <AppearanceRoot>
+                    <ToastProvider>
+                      <RootNav fontsReady={fontsReady} />
+                    </ToastProvider>
+                  </AppearanceRoot>
                 </PreferencesProvider>
               </AuthProvider>
             </QueryClientProvider>

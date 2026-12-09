@@ -3,10 +3,11 @@ import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { Icon } from '@/src/components/Icon';
-import { colors, fontFamily } from '@/src/theme';
+import { fontFamily, useTheme } from '@/src/theme';
 import { TABS, usesNativeTabs } from '@/src/navigation';
 
 export default function TabsLayout() {
+  const { colors } = useTheme();
   if (usesNativeTabs) {
     return (
       <NativeTabs tintColor={colors.brand}>

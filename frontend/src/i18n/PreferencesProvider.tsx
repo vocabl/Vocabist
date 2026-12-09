@@ -86,14 +86,16 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       if (hadUser.current) {
         // Signed out: the next person on this device starts from defaults, not this user's settings.
         hadUser.current = false;
-        const d = mergePreferences(null);
+        // Appearance belongs to this device (light, dark or system), not to the account: keep it.
+        const keep = { appearance: shown.current.appearance };
+        const d = mergePreferences(null, keep);
         confirmed.current = d;
         confirmedMinutes.current = null;
         seq.current = {};
         show(d);
         setDailyMinutes(null);
         setNeeds(false);
-        storage.removeItem(PREFERENCES_KEY).catch(() => {});
+        storage.removeItem(PREFERENCES_KEY).then(() => storage.setJSON(PREFERENCES_KEY, keep)).catch(() => {});
       }
       return;
     }

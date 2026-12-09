@@ -95,7 +95,7 @@ test('if applying the choices fails, the manual path still sends them, and drops
 
 test('signing out clears this device copy of the preferences', () => {
   const p = src('src/i18n/PreferencesProvider.tsx');
-  assert.match(p, /if \(!userId\) \{\s*if \(hadUser\.current\) \{[\s\S]{0,400}storage\.removeItem\(PREFERENCES_KEY\)/);
+  assert.match(p, /if \(!userId\) \{\s*if \(hadUser\.current\) \{[\s\S]{0,700}storage\.removeItem\(PREFERENCES_KEY\)/);
 });
 
 test('the Germany combination is kept exactly on the device as well', () => {
@@ -123,11 +123,13 @@ test('only English is shown as complete; every other language says "Partly trans
 
 test('settings that would only store a value are not offered; nothing asks for notification permission', () => {
   const p = src('app/preferences.tsx');
-  // Product-quality Phase 1: a setting appears active only when it works. Appearance is light only,
-  // week start and difficulty have no effect yet: none of them can be chosen or saved.
-  assert.match(p, /testID="pref-appearance-note">\{t\('prefs\.appearanceLightOnly'\)\}/);
-  assert.doesNotMatch(p, /save\(\{ appearance|save\(\{ week_start|save\(\{ difficulty/);
-  assert.doesNotMatch(p, /pref-appearance-\$\{|pref-week-\$\{|pref-difficulty-\$\{|savedNotActive/);
+  // Product-quality Phase 1: a setting appears active only when it works. Week start and
+  // difficulty have no effect yet: they cannot be chosen or saved. Appearance works since the
+  // Phase 9 addendum (light, dark, system; owner-approved), so it can be chosen.
+  assert.match(p, /save\(\{ appearance: a \}\)/);
+  assert.match(p, /testID=\{`pref-appearance-\$\{a\}`\}/);
+  assert.doesNotMatch(p, /save\(\{ week_start|save\(\{ difficulty/);
+  assert.doesNotMatch(p, /pref-week-\$\{|pref-difficulty-\$\{|savedNotActive/);
   assert.match(p, /testID="pref-date-note"/);
   // Phase 7.2: reminders are shown off and disabled, with a note; nothing can switch them on
   assert.match(p, /t\('prefs\.notifyUnavailable'\)/);

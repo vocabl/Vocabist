@@ -27,13 +27,13 @@ export function preferenceSection(v: unknown): PreferenceSection | null {
   return typeof s === 'string' && (PREFERENCE_SECTIONS as readonly string[]).includes(s) ? (s as PreferenceSection) : null;
 }
 
-export function settingsDestinations(o: { planLine: string; supportEmail?: string | null }): SettingsDestination[] {
+export function settingsDestinations(o: { planLine: string; supportEmail?: string | null; appearanceLine?: string }): SettingsDestination[] {
   return [
     { id: 'learning', title: 'Learning preferences', subtitle: 'Level, daily goal, goals, exam and pronunciation',
       href: '/settings/learning', icon: 'school-outline', testID: 'settings-learning' },
     { id: 'region', title: 'Language & region', subtitle: 'Country, languages, time zone, formats',
       href: '/preferences?section=region', icon: 'earth', testID: 'profile-preferences' },
-    { id: 'appearance', title: 'Appearance', subtitle: 'Light',
+    { id: 'appearance', title: 'Appearance', subtitle: o.appearanceLine ?? 'System',
       href: '/preferences?section=appearance', icon: 'palette-outline', testID: 'settings-appearance' },
     // Reminders are not built yet: the destination says so instead of offering switches that do nothing.
     { id: 'notifications', title: 'Notifications', subtitle: "Reminders aren't available yet",

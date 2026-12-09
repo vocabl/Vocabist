@@ -209,7 +209,7 @@ const useStyles = makeStyles((t) => ({
   close: { marginLeft: t.spacing.lg, width: 40, height: 40, justifyContent: 'center' },
   scroll: { paddingHorizontal: t.spacing.xl, paddingBottom: t.spacing.xl },
   crown: {
-    width: 68, height: 68, borderRadius: 34, backgroundColor: '#FBF3E2',
+    width: 68, height: 68, borderRadius: 34, backgroundColor: t.colors.warningSoft,
     alignItems: 'center', justifyContent: 'center', marginTop: t.spacing.sm,
   },
   title: { marginTop: t.spacing.lg },

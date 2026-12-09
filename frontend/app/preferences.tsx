@@ -6,6 +6,7 @@ import { Screen } from '@/src/components/Screen';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
 import { Chip } from '@/src/components/Chip';
+import { APPEARANCE_OPTIONS } from '@/src/utils/appearance';
 import { Icon } from '@/src/components/Icon';
 import { SectionHeader } from '@/src/components/SectionHeader';
 import { SearchPicker, type PickerSection } from '@/src/components/SearchPicker';
@@ -132,10 +133,17 @@ export default function PreferencesScreen() {
 
   const appearance = (
     <>
-      {/* Light only: dark mode is not built, so there is nothing to choose and nothing is saved. */}
+      {/* Light, dark or the phone's setting. Applied at once (every screen reads the theme),
+          kept on this device and in the account (PATCH /preferences). */}
       <AppText variant="label" style={styles.label}>{t('prefs.appearance')}</AppText>
-      <AppText variant="body" testID="pref-appearance">{t('appearance.light')}</AppText>
-      <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-appearance-note">{t('prefs.appearanceLightOnly')}</AppText>
+      <View style={styles.chips} testID="pref-appearance" accessibilityRole="radiogroup">
+        {APPEARANCE_OPTIONS.map((a) => (
+          <Chip key={a} label={t(`appearance.${a}` as MessageKey)} selected={prefs.appearance === a}
+            onPress={() => { if (prefs.appearance !== a) void save({ appearance: a }); }}
+            accessibilityLabel={t(`appearance.${a}` as MessageKey)} testID={`pref-appearance-${a}`} />
+        ))}
+      </View>
+      <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-appearance-note">{t('prefs.appearanceChoice')}</AppText>
     </>
   );
 

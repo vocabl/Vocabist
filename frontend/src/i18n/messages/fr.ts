@@ -58,6 +58,7 @@ const fr: Partial<Messages> = {
   'prefs.display': 'Affichage', 'prefs.appearance': 'Apparence', 'appearance.system': 'Système', 'appearance.light': 'Clair', 'appearance.dark': 'Sombre',
   'prefs.appearanceNote': 'Vocabist utilise pour le moment une apparence claire. Votre choix est enregistré pour une future mise à jour.',
   'prefs.appearanceLightOnly': "Vocabist utilise un affichage clair. Le mode sombre n'est pas encore disponible.",
+  'prefs.appearanceChoice': 'Système suit le réglage clair ou sombre de ton téléphone. Ton choix est enregistré sur cet appareil et dans ton compte.',
   'prefs.timeFormat': "Format de l'heure", 'time.auto': 'Automatique', 'time.12h': '12 heures', 'time.24h': '24 heures',
   'prefs.dateFormat': 'Format de la date', 'date.auto': 'Automatique', 'prefs.weekStart': 'La semaine commence le',
   'week.auto': 'Automatique', 'week.monday': 'Lundi', 'week.sunday': 'Dimanche', 'week.saturday': 'Samedi',

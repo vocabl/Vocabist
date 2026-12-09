@@ -228,7 +228,7 @@ export default function AdminReview() {
                       onChange={(v) => setEditing((e) => ({ ...e, [w.id]: { ...draft, register: v } }))} />
                     <View style={rStyles.actions}>
                       <Pressable onPress={() => saveEdit(w)} disabled={!!busy} style={[rStyles.actionBtn, { backgroundColor: c.brand }]} testID={`save-${w.id}`}>
-                        <AppText size={13} weight="medium" color="#fff">Save changes</AppText>
+                        <AppText size={13} weight="medium" color={c.onBrand}>Save changes</AppText>
                       </Pressable>
                       <Pressable onPress={() => setEditing((e) => omit(e, w.id))} style={[rStyles.actionBtn, rStyles.reject]}>
                         <AppText size={13} weight="medium" color={c.onSurfaceTertiary}>Cancel</AppText>
@@ -281,8 +281,8 @@ export default function AdminReview() {
                   <Pressable onPress={() => act(w.id, () => adminApi.publishReviewed(w.id, isReviewed), 'Published')}
                     disabled={!!busy || blocking.length > 0 || !!draft}
                     style={[rStyles.actionBtn, { backgroundColor: c.brand, opacity: blocking.length || draft ? 0.4 : 1 }]} testID={`publish-${w.id}`}>
-                    <Icon name="check" size={16} color="#fff" />
-                    <AppText size={13} weight="medium" color="#fff">Publish</AppText>
+                    <Icon name="check" size={16} color={c.onBrand} />
+                    <AppText size={13} weight="medium" color={c.onBrand}>Publish</AppText>
                   </Pressable>
                   <Pressable onPress={() => act(w.id, () => adminApi.reject(w.id), 'Rejected')} disabled={!!busy} style={[rStyles.actionBtn, rStyles.reject]} testID={`reject-${w.id}`}>
                     <Icon name="close" size={16} color={c.error} />
@@ -302,11 +302,11 @@ export default function AdminReview() {
 const rStyles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: '#73736E55', minHeight: 32, justifyContent: 'center' },
-  fieldBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: '#0B254555', backgroundColor: '#E2E8F0', alignSelf: 'flex-start' },
+  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(135,146,165,0.45)', minHeight: 32, justifyContent: 'center' },
+  fieldBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(135,146,165,0.45)', backgroundColor: 'rgba(135,146,165,0.16)', alignSelf: 'flex-start' },
   check: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 4 },
   actionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderRadius: 10 },
-  reject: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#B54D4D55' },
+  reject: { backgroundColor: 'transparent', borderWidth: 1, borderColor: 'rgba(181,77,77,0.55)' },
   empty: { alignItems: 'center', paddingVertical: 40 },
 });

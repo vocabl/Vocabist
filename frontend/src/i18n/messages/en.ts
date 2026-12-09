@@ -132,6 +132,7 @@ const en = {
   'appearance.dark': 'Dark',
   'prefs.appearanceNote': 'Vocabist uses a light appearance for now. Your choice is saved for a later update.',
   'prefs.appearanceLightOnly': "Vocabist uses a light appearance. Dark mode isn't available yet.",
+  'prefs.appearanceChoice': "System follows your phone's light or dark setting. Your choice is kept on this device and in your account.",
   'prefs.timeFormat': 'Time format',
   'time.auto': 'Automatic',
   'time.12h': '12-hour',

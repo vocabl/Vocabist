@@ -104,7 +104,8 @@ test('8. Settings has the seven destinations, honest about what is not available
     'Account & security', 'Subscription', 'Support & legal']);
   assert.deepEqual(d.map((x) => x.href), ['/settings/learning', '/preferences?section=region', '/preferences?section=appearance',
     '/preferences?section=notifications', '/settings/account', '/paywall', '/settings/support']);
-  assert.equal(d.find((x) => x.id === 'appearance').subtitle, 'Light');
+  assert.equal(d.find((x) => x.id === 'appearance').subtitle, 'System');           // the default choice
+  assert.equal(settingsDestinations({ planLine: 'Free', appearanceLine: 'Dark' }).find((x) => x.id === 'appearance').subtitle, 'Dark');
   assert.equal(d.find((x) => x.id === 'notifications').subtitle, "Reminders aren't available yet");
   assert.equal(d.find((x) => x.id === 'subscription').subtitle, 'Vocabist Free');
   assert.equal(d.find((x) => x.id === 'support').subtitle, 'Privacy policy and terms');
@@ -137,7 +138,7 @@ test('10. Profile is an overview: identity, level, streak, words learned, today,
   }
   assert.match(p, /s\.totals\.streak/);
   assert.match(p, /s\.totals\.words_learned/);
-  assert.match(p, /settingsDestinations\(\{ planLine: planName, supportEmail: legal\.supportEmail \}\)/);
+  assert.match(p, /settingsDestinations\(\{ planLine: planName, supportEmail: legal\.supportEmail, appearanceLine: appearanceLabel\(prefs\.appearance\) \}\)/);
   // no settings controls on the overview: each lives in its destination
   for (const re of [/<Chip/, /<TextInput/, /dailyMinuteOptions/, /setPreferredAccent/, /\/auth\/password/, /method: 'PATCH'/]) {
     assert.ok(!re.test(p), `Profile still has ${re}`);

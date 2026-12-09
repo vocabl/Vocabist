@@ -167,7 +167,7 @@ export default function AdminPrereview() {
 
 const pStyles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: '#73736E55', minHeight: 32, justifyContent: 'center' },
-  btn: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: '#0B254555', backgroundColor: '#E2E8F0', alignSelf: 'flex-start' },
-  compare: { gap: 2, padding: 8, borderRadius: 8, borderWidth: 1, borderColor: '#73736E33' },
+  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(135,146,165,0.45)', minHeight: 32, justifyContent: 'center' },
+  btn: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(135,146,165,0.45)', backgroundColor: 'rgba(135,146,165,0.16)', alignSelf: 'flex-start' },
+  compare: { gap: 2, padding: 8, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(135,146,165,0.3)' },
 });

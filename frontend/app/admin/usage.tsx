@@ -69,6 +69,6 @@ export default function AdminUsage() {
 
 const bStyles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: '#F4F4F2', overflow: 'hidden' },
+  track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: 'rgba(135,146,165,0.16)', overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 5 },
 });

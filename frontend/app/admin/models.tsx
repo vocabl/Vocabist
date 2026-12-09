@@ -63,7 +63,7 @@ export default function AdminModels() {
                 onValueChange={() => toggle(m)}
                 disabled={busy === m.key}
                 trackColor={{ true: c.brand, false: c.borderStrong }}
-                thumbColor="#fff"
+                thumbColor={c.surfaceSecondary}
               />
             </View>
             <Pressable onPress={() => ping(m)} disabled={!!busy} style={rowStyles.pingBtn} testID={`ping-${m.key}`}>
@@ -86,5 +86,5 @@ const rowStyles = StyleSheet.create({
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  pingBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: '#0B254555' },
+  pingBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(135,146,165,0.45)' },
 });

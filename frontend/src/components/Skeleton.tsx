@@ -1,9 +1,10 @@
 import React, { useEffect } from 'react';
 import { View, ViewStyle } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, withSequence } from 'react-native-reanimated';
-import { colors, radius } from '@/src/theme';
+import { radius, useTheme } from '@/src/theme';
 
 export function Skeleton({ width, height, style, rounded }: { width?: number | string; height?: number; style?: ViewStyle; rounded?: number }) {
+  const { colors } = useTheme();
   const opacity = useSharedValue(0.5);
   useEffect(() => {
     opacity.value = withRepeat(withSequence(withTiming(1, { duration: 700 }), withTiming(0.5, { duration: 700 })), -1, false);

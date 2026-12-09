@@ -32,8 +32,8 @@ export default function AdminRouting() {
           <View style={rowStyles.chain}>
             {r.chain.map((m, i) => (
               <View key={m + i} style={rowStyles.chainItem}>
-                <View style={[rowStyles.pill, i === 0 && rowStyles.primaryPill, r.invalid_models.includes(m) && rowStyles.invalidPill]}>
-                  <AppText size={11} weight="medium" color={i === 0 ? '#fff' : c.onSurfaceTertiary}>
+                <View style={[rowStyles.pill, i === 0 && { backgroundColor: c.brand, borderColor: c.brand }, r.invalid_models.includes(m) && rowStyles.invalidPill]}>
+                  <AppText size={11} weight="medium" color={i === 0 ? c.onBrand : c.onSurfaceTertiary}>
                     {i === 0 ? '★ ' : ''}{m}
                   </AppText>
                 </View>
@@ -55,7 +55,6 @@ const rowStyles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   chain: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   chainItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  pill: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: '#D6D6D2', backgroundColor: '#F4F4F2' },
-  primaryPill: { backgroundColor: '#0B2545', borderColor: '#0B2545' },
-  invalidPill: { borderColor: '#B54D4D', backgroundColor: '#B54D4D22' },
+  pill: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(135,146,165,0.45)', backgroundColor: 'rgba(135,146,165,0.16)' },
+  invalidPill: { borderColor: 'rgba(181,77,77,0.9)', backgroundColor: 'rgba(181,77,77,0.14)' },
 });

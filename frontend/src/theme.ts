@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 
 // ============================================================================
-// Vocabist theme — light mode only. Brand: midnight navy, warm ivory, muted gold, with
+// Vocabist theme: light and dark. Brand: midnight navy, warm ivory, muted gold, with
 // pale blue-grey tints. Green is used only for "correct / success" states, never as brand.
-// No other hues, gradients, glows or glass.
+// No other hues, gradients, glows or glass. Every colour on screen comes from these tokens:
+// components read them through useTheme() / makeStyles(), so they follow the active scheme.
 // ============================================================================
 
 export const palette = {
@@ -62,6 +63,58 @@ export const colors = {
   /** Empty bar / track colour for progress indicators. */
   track: '#E6E0D3',
 } as const;
+
+export type ColorTokens = { [K in keyof typeof colors]: string };
+
+/**
+ * Dark scheme: the same identity at night. Deep midnight navy surfaces (never pure black),
+ * warm ivory text, muted gold accents, pale blue-grey for interactive brand colour (navy text
+ * on it). Contrast on `surface`: onSurface 15.1:1, muted 7.7:1, brand 13.4:1, accent 7.5:1, success 6.8:1,
+ * error 6.9:1; navy on brand 11.8:1 (tests/appearance.test.mjs checks every text pair against 4.5:1).
+ */
+export const darkColors: ColorTokens = {
+  surface: '#0E1A2C',
+  onSurface: '#F3EEE2',
+  surfaceSecondary: '#15233A',
+  onSurfaceSecondary: '#F3EEE2',
+  surfaceTertiary: '#1C2C46',
+  onSurfaceTertiary: '#D5D9E1',
+  surfaceInverse: palette.ivory,
+  onSurfaceInverse: palette.navy,
+
+  brand: '#D9E2F0',
+  onBrand: palette.navy,
+  brandPrimary: '#D9E2F0',
+  onBrandPrimary: palette.navy,
+  brandSecondary: '#5B6B85',
+  onBrandSecondary: '#F3EEE2',
+  brandTertiary: '#22334F',
+  onBrandTertiary: '#D9E2F0',
+  accent: '#D9A04A',
+  onAccent: palette.navy,
+
+  success: '#6FAF84',
+  onSuccess: palette.navy,
+  warning: '#D9A04A',
+  onWarning: palette.navy,
+  error: '#E58A8A',
+  onError: palette.navy,
+  info: '#D9E2F0',
+  onInfo: palette.navy,
+
+  border: '#2A3A55',
+  borderStrong: '#3A4B68',
+  divider: '#223149',
+  muted: '#A3ADBD',
+
+  successSoft: '#1D3A2C',
+  warningSoft: '#3A2E1A',
+  onWarningSoft: '#F0C98A',
+  errorSoft: '#3D2226',
+  onErrorSoft: '#F2A7A7',
+  neutralSoft: '#1C2C46',
+  track: '#25354F',
+};
 
 export const spacing = {
   xs: 4,
@@ -174,8 +227,11 @@ export const layout = {
   minTouch: 44,
 } as const;
 
+export type ColorScheme = 'light' | 'dark';
+
 export type Theme = {
-  colors: typeof colors;
+  scheme: ColorScheme;
+  colors: ColorTokens;
   spacing: typeof spacing;
   radius: typeof radius;
   fontFamily: typeof fontFamily;
@@ -185,17 +241,29 @@ export type Theme = {
   layout: typeof layout;
 };
 
-const theme: Theme = { colors, spacing, radius, fontFamily, fontSize, shadow, typography, layout };
+const base = { spacing, radius, fontFamily, fontSize, shadow, typography, layout };
+export const lightTheme: Theme = { scheme: 'light', colors, ...base };
+export const darkTheme: Theme = { scheme: 'dark', colors: darkColors, ...base };
 
-export function useTheme(): Theme {
-  return theme;
+const ThemeContext = createContext<Theme>(lightTheme);
+
+/** Provides the active theme (app/_layout.tsx resolves Light / Dark / System). */
+export function ThemeProvider({ scheme, children }: { scheme: ColorScheme; children: React.ReactNode }) {
+  return React.createElement(ThemeContext.Provider, { value: scheme === 'dark' ? darkTheme : lightTheme }, children);
 }
 
-// makeStyles: build a StyleSheet from a factory that receives the theme.
+/** The active theme; light outside a provider (e.g. the error boundary). */
+export function useTheme(): Theme {
+  return useContext(ThemeContext);
+}
+
+// makeStyles: build a StyleSheet from a factory that receives the theme. Rebuilt only when
+// the scheme changes, so switching appearance restyles every mounted screen.
 export function makeStyles<T extends StyleSheet.NamedStyles<T>>(
   factory: (t: Theme) => T | StyleSheet.NamedStyles<T>
 ): () => T {
   return function useStyles(): T {
-    return useMemo(() => StyleSheet.create(factory(theme) as T), []);
+    const theme = useTheme();
+    return useMemo(() => StyleSheet.create(factory(theme) as T), [theme]);
   };
 }

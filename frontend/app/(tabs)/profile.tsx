@@ -23,6 +23,7 @@ import { legal } from '@/src/legal';
 import { freePlanLine } from '@/src/utils/plans';
 import { isCefrLevel, LEVEL_NAMES } from '@/src/utils/cefr';
 import { settingsDestinations } from '@/src/utils/settings';
+import { appearanceLabel } from '@/src/utils/appearance';
 import { DayMetrics } from '@/src/components/learning/DayMetrics';
 
 type ProfileData = {
@@ -44,7 +45,7 @@ export default function Profile() {
   const { user } = useAuth();
   const ent = useEntitlement();
   const { isAdmin } = useIsAdmin();
-  const { fmt } = usePreferences();
+  const { fmt, prefs } = usePreferences();
   const go = (href: string) => router.push(href as Href);
 
   const profQ = useQuery({ queryKey: ['profile'], queryFn: () => api<ProfileData>('/profile') });
@@ -59,7 +60,7 @@ export default function Profile() {
   const storedLevel = prof?.level;
   const level = isCefrLevel(storedLevel) ? storedLevel : null;
   const planName = ent.isPro ? 'Vocabist Pro' : 'Vocabist Free';
-  const destinations = settingsDestinations({ planLine: planName, supportEmail: legal.supportEmail });
+  const destinations = settingsDestinations({ planLine: planName, supportEmail: legal.supportEmail, appearanceLine: appearanceLabel(prefs.appearance) });
 
   return (
     <Screen testID="profile-screen" refreshing={profQ.isRefetching || sumQ.isRefetching}

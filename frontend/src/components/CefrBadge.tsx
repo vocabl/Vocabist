@@ -9,13 +9,21 @@ const CEFR_COLORS: Record<string, string> = {
   B1: '#0B2545', B2: '#0B2545',
   C1: '#7A4E12', C2: '#7A4E12',
 };
+// Dark theme: the same bands from theme tokens (A quieter, B brand, C warm), above 4.5:1 on
+// the dark badge.
+function bandColor(level: string, t: ReturnType<typeof useTheme>): string {
+  if (t.scheme === 'light') return CEFR_COLORS[level] ?? t.colors.onBrandTertiary;
+  const band = level[0];
+  return band === 'A' ? t.colors.onSurfaceTertiary : band === 'C' ? t.colors.onWarningSoft : t.colors.onBrandTertiary;
+}
 export function CefrBadge({ level, small }: { level?: string | null; small?: boolean }) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   if (!level) return null;
   return (
     <View style={[styles.badge, small && styles.small, { backgroundColor: colors.brandTertiary }]}>
-      <AppText weight="semibold" size={small ? 11 : 12} color={CEFR_COLORS[level] ?? colors.onBrandTertiary}>
+      <AppText weight="semibold" size={small ? 11 : 12} color={bandColor(level, theme)}>
         {level}
       </AppText>
     </View>

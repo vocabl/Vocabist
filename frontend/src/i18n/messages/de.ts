@@ -58,6 +58,7 @@ const de: Partial<Messages> = {
   'prefs.display': 'Darstellung', 'prefs.appearance': 'Erscheinungsbild', 'appearance.system': 'System', 'appearance.light': 'Hell', 'appearance.dark': 'Dunkel',
   'prefs.appearanceNote': 'Vocabist verwendet derzeit ein helles Erscheinungsbild. Deine Wahl wird für ein späteres Update gespeichert.',
   'prefs.appearanceLightOnly': 'Vocabist verwendet eine helle Darstellung. Der dunkle Modus ist noch nicht verfügbar.',
+  'prefs.appearanceChoice': 'System folgt der hellen oder dunklen Einstellung deines Telefons. Deine Wahl wird auf diesem Gerät und in deinem Konto gespeichert.',
   'prefs.timeFormat': 'Zeitformat', 'time.auto': 'Automatisch', 'time.12h': '12 Stunden', 'time.24h': '24 Stunden',
   'prefs.dateFormat': 'Datumsformat', 'date.auto': 'Automatisch', 'prefs.weekStart': 'Woche beginnt am',
   'week.auto': 'Automatisch', 'week.monday': 'Montag', 'week.sunday': 'Sonntag', 'week.saturday': 'Samstag',

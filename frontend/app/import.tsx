@@ -252,5 +252,5 @@ const useStyles = makeStyles((t) => ({
   context: { padding: t.spacing.md, borderRadius: t.radius.md, borderLeftWidth: 3, borderLeftColor: t.colors.accent, backgroundColor: t.colors.surfaceSecondary },
   resetRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', marginTop: t.spacing.xxl, padding: t.spacing.sm, minHeight: 44 },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.md, backgroundColor: t.colors.surface, borderTopWidth: 1, borderTopColor: t.colors.divider },
-  loadingOverlay: { ...({ position: 'absolute' } as any), top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(248,244,234,0.6)', alignItems: 'center', justifyContent: 'center' },
+  loadingOverlay: { ...({ position: 'absolute' } as any), top: 0, left: 0, right: 0, bottom: 0, backgroundColor: `${t.colors.surface}99`, alignItems: 'center', justifyContent: 'center' },
 }));

@@ -124,5 +124,5 @@ const boxStyles = StyleSheet.create({
   box: { width: '33.3%', paddingVertical: 8, alignItems: 'center' },
   healthRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   navCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-  navIcon: { width: 40, height: 40, borderRadius: 10, backgroundColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center' },
+  navIcon: { width: 40, height: 40, borderRadius: 10, backgroundColor: 'rgba(135,146,165,0.16)', alignItems: 'center', justifyContent: 'center' },
 });

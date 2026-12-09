@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "vocabist",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "description": "Learn the English words that matter: daily missions, spaced review, pronunciation and real practice.",
     "primaryColor": "#0B2545",
     "backgroundColor": "#FDF8F2",

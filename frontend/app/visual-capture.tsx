@@ -401,7 +401,7 @@ export default function VisualCapture() {
                           ]}
                         >
                           {c.selected && (
-                            <Icon name="check" size={14} color="#FFF" />
+                            <Icon name="check" size={14} color={colors.onBrand} />
                           )}
                         </View>
                       )}
@@ -642,7 +642,7 @@ const useStyles = makeStyles((t) => ({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.9)',
+    backgroundColor: `${t.colors.surfaceSecondary}E6`,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -708,8 +708,8 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: 2,
     borderRadius: t.radius.sm,
   },
-  confHigh: { backgroundColor: '#E7F5EC' },
-  confMed: { backgroundColor: '#FFF4E0' },
-  confLow: { backgroundColor: '#FFE8E8' },
+  confHigh: { backgroundColor: t.colors.successSoft },
+  confMed: { backgroundColor: t.colors.warningSoft },
+  confLow: { backgroundColor: t.colors.errorSoft },
   emptyResults: { alignItems: 'center', paddingVertical: 32 },
 }));

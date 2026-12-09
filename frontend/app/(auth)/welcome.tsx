@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Pressable, Text, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { fontFamily, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Icon } from '@/src/components/Icon';
@@ -61,6 +62,10 @@ export default function Welcome() {
     <View style={{ flex: 1, backgroundColor: C.ivory, paddingHorizontal: 24,
                    paddingTop: insets.top + (tiny ? 12 : compact ? 16 : 28),
                    paddingBottom: insets.bottom + (tiny ? 12 : compact ? 16 : 24) }}>
+      {/* The welcome screen keeps its ivory brand treatment in every appearance: the approved logo
+          artwork (navy lettering cut from an ivory background) is shown unchanged on the colour it
+          was made for. Dark status-bar icons to match. */}
+      <StatusBar style="dark" />
       {/* Brand */}
       <View style={{ alignItems: 'center' }}>
         <BrandLogo width={sz.logo} testID="welcome-logo" />
