@@ -14,6 +14,8 @@ import re
 import json
 import secrets
 import hashlib
+import time
+from urllib.parse import quote
 from datetime import datetime, timezone, timedelta, date
 from typing import Optional, List, Any, Dict, Literal
 
@@ -33,6 +35,7 @@ from vocab_schema import (
 )
 from content_ingest import ingest_word, migrate_content_lifecycle, migrate_canonical, bulk_ingest
 from graph_service import build_word_graph, resolve_all_relationship_refs
+from reading_tools import extract_candidates, lookup_candidates, normalize_lookup, pick_sense
 from db import get_db
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -3107,9 +3110,14 @@ async def check_article(article_id: str, body: ArticleCheckBody, user: dict = De
     results = [{"correct": a == q.get("answer"), "answer": q.get("answer"), "explanation": q.get("explanation")}
                for a, q in zip(body.answers, qs)]
     correct = sum(r["correct"] for r in results)
-    await repo.log_event(user["user_id"], "article_completed", {
-        "article_id": article_id, "level": art.get("level"), "correct": correct, "total": len(qs)})
-    return {"results": results, "correct": correct, "total": len(qs)}
+    # One completion per article: trying the questions again scores them, but is not a second
+    # article read (Progress counts reading activity from these events).
+    done = await repo.get_events_since(user["user_id"], "article_completed", now_utc() - timedelta(days=365))
+    already = any((e.get("props") or {}).get("article_id") == article_id for e in done)
+    if not already:
+        await repo.log_event(user["user_id"], "article_completed", {
+            "article_id": article_id, "level": art.get("level"), "correct": correct, "total": len(qs)})
+    return {"results": results, "correct": correct, "total": len(qs), "first_completion": not already}
 
 
 # ---------------------------------------------------------------------------
@@ -3690,14 +3698,41 @@ async def speaking_assess(body: SpeakingBody, user: dict = Depends(get_current_u
 AI_DEFINE_TIMEOUT_S = 12.0
 
 
-async def ai_define(word: str) -> Optional[dict]:
+# Small in-process caches for words that are not in the dictionary, so repeated taps on the
+# same word do not repeat network or AI calls. Bounded; entries expire.
+_LOOKUP_CACHE_MAX = 1000
+_LOOKUP_TTL_S = 24 * 3600
+_dict_cache: Dict[str, tuple] = {}
+_ai_cache: Dict[tuple, tuple] = {}
+
+
+def _cache_get(cache: dict, key):
+    hit = cache.get(key)
+    if hit and time.time() - hit[0] < _LOOKUP_TTL_S:
+        return True, hit[1]
+    return False, None
+
+
+def _cache_put(cache: dict, key, value) -> None:
+    if len(cache) >= _LOOKUP_CACHE_MAX:
+        cache.pop(next(iter(cache)))
+    cache[key] = (time.time(), value)
+
+
+async def ai_define(word: str, context: Optional[str] = None) -> Optional[dict]:
     """AI dictionary fallback, routed through the centralized AI Gateway
-    (vocabulary_enrichment chain: usage-tracked, retired models excluded)."""
+    (vocabulary_enrichment chain: usage-tracked, retired models excluded). With a sentence,
+    the model is asked for the meaning in that sentence. The result is labelled source "ai"."""
+    ctx = " ".join((context or "").split())[:300]
+    found, cached = _cache_get(_ai_cache, (word, ctx))
+    if found:
+        return cached
     try:
         from ai.gateway import gateway as ai_gateway
         from ai.schemas import Task as AITask
         # No pronunciation is asked for: an AI-written IPA cannot be verified (Phase 7.2).
-        prompt = (f'Define the English word "{word}". Return ONLY JSON: '
+        where = (f' as it is used in this sentence: "{ctx}". Define only that meaning' if ctx else "")
+        prompt = (f'Define the English word "{word}"{where}. Return ONLY JSON: '
                   '{"simple_definition":"one clear sentence",'
                   '"example":"one natural example sentence","part_of_speech":"noun|verb|adjective|adverb"}. '
                   'If it is not a real English word, return {"invalid":true}.')
@@ -3707,70 +3742,131 @@ async def ai_define(word: str) -> Optional[dict]:
             {"role": "user", "content": prompt},
         ], max_tokens=400), timeout=AI_DEFINE_TIMEOUT_S)
         parsed = res.data if isinstance(res.data, dict) else {}
-        if parsed.get("invalid") or not parsed.get("simple_definition"):
+        if parsed.get("invalid") or not isinstance(parsed.get("simple_definition"), str) \
+                or not parsed["simple_definition"].strip():
+            _cache_put(_ai_cache, (word, ctx), None)
             return None
-        return {"simple_definition": parsed["simple_definition"].strip(),
-                "phonetic": "",
-                "example": (parsed.get("example") or "").strip(),
-                "part_of_speech": (parsed.get("part_of_speech") or "").strip(),
-                "source": "ai"}
+        out = {"simple_definition": parsed["simple_definition"].strip()[:400],
+               "phonetic": "",
+               "example": str(parsed.get("example") or "").strip()[:300],
+               "part_of_speech": str(parsed.get("part_of_speech") or "").strip()[:30],
+               "source": "ai", "in_context": bool(ctx)}
+        _cache_put(_ai_cache, (word, ctx), out)
+        return out
     except Exception:
+        return None          # not cached: a timeout or provider error may pass
+
+
+async def _dictionary_senses(word: str) -> Optional[dict]:
+    """{phonetic, senses:[{part_of_speech, definition, example}]} from the Free Dictionary API,
+    or None if it has no entry. Cached per word (including "no entry"); errors are not cached."""
+    found, cached = _cache_get(_dict_cache, word)
+    if found:
+        return cached
+    async with httpx.AsyncClient(timeout=4) as http:
+        r = await http.get(f"https://api.dictionaryapi.dev/api/v2/entries/en/{quote(word)}")
+    if r.status_code == 404:
+        _cache_put(_dict_cache, word, None)
         return None
+    r.raise_for_status()
+    entries = r.json() if isinstance(r.json(), list) else []
+    senses = []
+    for entry in entries:
+        for m in entry.get("meanings", []) or []:
+            for d in m.get("definitions", []) or []:
+                if d.get("definition"):
+                    senses.append({"part_of_speech": m.get("partOfSpeech", ""), "definition": d["definition"],
+                                   "example": d.get("example", "")})
+    out = {"phonetic": (entries[0].get("phonetic") if entries else "") or "", "senses": senses[:12]} if senses else None
+    _cache_put(_dict_cache, word, out)
+    return out
 
 
-async def dictionary_lookup(word: str) -> Optional[dict]:
+async def dictionary_lookup(word: str, context: Optional[str] = None) -> Optional[dict]:
+    """The dictionary meaning, the one that best fits `context` when given (else the first);
+    the AI definition (labelled "ai") when the dictionary has none."""
     try:
-        async with httpx.AsyncClient(timeout=4) as http:
-            r = await http.get(f"https://api.dictionaryapi.dev/api/v2/entries/en/{word}")
-        if r.status_code != 200:
-            return await ai_define(word)
-        entry = r.json()[0]
-        phonetic = entry.get("phonetic") or ""
-        definition = example = pos = ""
-        for m in entry.get("meanings", []):
-            pos = pos or m.get("partOfSpeech", "")
-            for d in m.get("definitions", []):
-                definition = definition or d.get("definition", "")
-                example = example or d.get("example", "")
-                if definition:
-                    break
-            if definition:
-                break
-        if not definition:
-            return await ai_define(word)
-        return {"phonetic": phonetic, "simple_definition": definition,
-                "example": example, "part_of_speech": pos, "source": "dictionary"}
+        d = await _dictionary_senses(word)
     except Exception:
-        return await ai_define(word)
+        d = None
+    if not d:
+        return await ai_define(word, context)
+    idx, score = pick_sense(d["senses"], context, word)
+    s = d["senses"][idx]
+    return {"phonetic": d["phonetic"], "simple_definition": s["definition"], "example": s["example"],
+            "part_of_speech": s["part_of_speech"], "source": "dictionary",
+            "meaning_count": len(d["senses"]), "in_context": idx > 0 and score > 0}
+
+
+async def _published_word_for(candidates: List[str]) -> Optional[Dict[str, Any]]:
+    """The first PUBLISHED dictionary word for these forms (the tapped form, then base forms)."""
+    for c in candidates:
+        try:
+            w = await repo.get_word_by_canonical_or_headword(normalize_headword(c), c)
+        except Exception:      # e.g. several rows with this headword; try the next form
+            w = None
+        # Only published words: drafts and AI content waiting for review never reach learners.
+        if w and (w.get("status") or "PUBLISHED") == "PUBLISHED":
+            return w
+    return None
+
+
+def _relation_headwords(w: Dict[str, Any], field: str, n: int = 4) -> List[str]:
+    out = []
+    for v in w.get(field) or []:
+        h = v.get("headword") if isinstance(v, dict) else v
+        if isinstance(h, str) and h.strip() and h not in out:
+            out.append(h.strip())
+    return out[:n]
 
 
 @api.get("/lookup")
-async def lookup(word: str = Query(...), user: dict = Depends(get_current_user)):
-    norm = re.sub(r"[^a-z]", "", word.lower())
+async def lookup(word: str = Query(..., max_length=80), context: Optional[str] = Query(None, max_length=600),
+                 user: dict = Depends(get_current_user)):
+    """A word tapped while reading. `context` is the sentence it was read in (optional): it is
+    used only to choose which stored meaning to show first. Read-only for progress: looking a
+    word up never creates progress or counts as practice."""
+    norm = normalize_lookup(word)
     if not norm:
         raise HTTPException(status_code=400, detail="Invalid word")
-    try:
-        w = await repo.get_word_by_headword(norm)
-    except Exception:          # e.g. several rows with this headword; fall back to the dictionary
-        w = None
-    # Only published words: drafts and AI content waiting for review never reach learners.
-    if w and (w.get("status") or "PUBLISHED") == "PUBLISHED":
+    candidates = lookup_candidates(norm)
+    w = await _published_word_for(candidates)
+    if w:
         saved = await repo.find_saved_word(user["user_id"], w["id"])
-        return {"in_bank": True, "found": True, "source": "vocabist", "id": w["id"], "headword": w["headword"],
-                "phonetic": w.get("phonetic"), "simple_definition": w["simple_definition"],
-                "example": w.get("example"), "cefr": w.get("cefr"),
-                "part_of_speech": w.get("part_of_speech"), "saved": bool(saved)}
-    d = await dictionary_lookup(norm)
+        out = {"in_bank": True, "found": True, "source": "vocabist", "id": w["id"], "headword": w["headword"],
+               "phonetic": w.get("phonetic"), "phonetic_us": w.get("phonetic_us"), "phonetic_uk": w.get("phonetic_uk"),
+               "simple_definition": w["simple_definition"], "example": w.get("example"), "cefr": w.get("cefr"),
+               "part_of_speech": w.get("part_of_speech"), "saved": bool(saved),
+               "synonyms": _relation_headwords(w, "synonyms")}
+        if normalize_headword(w["headword"]) != normalize_headword(norm):
+            out["tapped"] = norm                       # "studies" -> the entry for "study"
+        senses = [m for m in (w.get("meanings") or []) if isinstance(m, dict) and m.get("definition")]
+        out["meaning_count"] = max(1, len(senses))
+        if len(senses) > 1:
+            idx, score = pick_sense(senses, context, w["headword"])
+            if idx > 0 and score > 0:
+                m = senses[idx]
+                out["context_sense"] = {"definition": m["definition"], "example": m.get("example") or None,
+                                        "part_of_speech": m.get("part_of_speech") or w.get("part_of_speech")}
+        return out
+    d = await dictionary_lookup(norm, context)
+    if not d and len(candidates) > 1:
+        d = await dictionary_lookup(candidates[1], context)
     if not d:
         return {"in_bank": False, "headword": norm, "simple_definition": None, "found": False}
     return {"in_bank": False, "found": True, "headword": norm, **d, "saved": False}
 
 
 async def ensure_word(headword: str) -> Optional[str]:
-    """Return a word id for `headword`, creating an imported entry if needed."""
-    norm = re.sub(r"[^a-z]", "", headword.lower())
+    """Return a word id for `headword`, creating an imported entry if needed.
+    Apostrophes and hyphens inside a word are kept ("well-known"); base forms of a published
+    word are reused ("studies" -> "study") instead of creating a second entry."""
+    norm = normalize_lookup(headword)
     if not norm:
         return None
+    base = await _published_word_for(lookup_candidates(norm)[1:])
+    if base:
+        return base["id"]
     ckey = normalize_headword(headword)
     existing = await repo.get_word_by_canonical_or_headword(ckey, norm)
     if existing:
@@ -3792,31 +3888,36 @@ async def import_word(body: ImportBody, user: dict = Depends(get_current_user)):
     return {"id": wid}
 
 
+EXTRACT_MAX_CHARS = 50_000
+
+
 def tokenize_vocab(text: str) -> List[str]:
-    words = re.findall(r"[A-Za-z][A-Za-z'-]+", text.lower())
-    seen, out = set(), []
-    for w in words:
-        w = w.strip("'-")
-        if len(w) < 4 or w in STOPWORDS or w in seen:
-            continue
-        seen.add(w)
-        out.append(w)
-    return out[:60]
+    """Candidate vocabulary in text order (reading_tools.extract_candidates)."""
+    return extract_candidates(text, STOPWORDS, limit=60)["words"]
 
 
 async def classify_words(user_id: str, candidates: List[str]) -> dict:
-    bank_list = await repo.find_words_by_headwords(candidates)
+    # Base forms too ("studies" -> "study"), in the same single query.
+    forms = {hw: lookup_candidates(hw) for hw in candidates}
+    wanted = list(dict.fromkeys(f for fs in forms.values() for f in fs))
+    bank_list = await repo.find_words_by_headwords(wanted)
     bank = {w["headword"]: w for w in bank_list}
     ids = [w["id"] for w in bank.values()]
     prog = {p["word_id"]: p.get("status", "NEW")
             for p in await repo.find_progress_by_words(user_id, ids)}
     known, learning, new = [], [], []
+    seen_ids: set = set()
     for hw in candidates:
-        b = bank.get(hw)
+        b = next((bank[f] for f in forms[hw] if f in bank), None)
+        if b and b["id"] in seen_ids:
+            continue                                   # "walks" and "walked" are one entry
         if b:
+            seen_ids.add(b["id"])
             status = prog.get(b["id"], "NEW")
-            item = {"headword": hw, "in_bank": True, "id": b["id"],
+            item = {"headword": b["headword"], "in_bank": True, "id": b["id"],
                     "simple_definition": b.get("simple_definition"), "cefr": b.get("cefr")}
+            if b["headword"] != hw:
+                item["form"] = hw
             if status in ("MASTERED", "RECALLING"):
                 known.append(item)
             elif status in ("LEARNING", "SEEN"):
@@ -3831,9 +3932,24 @@ async def classify_words(user_id: str, candidates: List[str]) -> dict:
 
 @api.post("/extract")
 async def extract_text(body: TextBody, user: dict = Depends(get_current_user)):
+    """Words to learn from pasted text. Read-only: nothing is saved and no progress is created
+    until the learner starts a session with the words they choose."""
     if not body.text or not body.text.strip():
         raise HTTPException(status_code=400, detail="Please paste some text")
-    return await classify_words(user["user_id"], tokenize_vocab(body.text))
+    if len(body.text) > EXTRACT_MAX_CHARS:
+        raise HTTPException(status_code=413, detail=f"That text is too long. Paste up to {EXTRACT_MAX_CHARS:,} characters.")
+    return await _extract_response(user["user_id"], body.text)
+
+
+async def _extract_response(user_id: str, text: str) -> dict:
+    ex = extract_candidates(text, STOPWORDS, limit=60)
+    out = await classify_words(user_id, ex["words"])
+    for group in ("known", "learning", "new"):
+        for item in out[group]:
+            item["context"] = ex["contexts"].get(item.get("form") or item["headword"])
+    out["skipped_names"] = ex["skipped_names"]
+    out["truncated"] = ex["truncated"]
+    return out
 
 
 @api.post("/extract-pdf", max_body_size=9 * 1024 * 1024)
@@ -3850,7 +3966,7 @@ async def extract_pdf(file: UploadFile = File(...), user: dict = Depends(get_cur
         raise HTTPException(status_code=400, detail="Could not read that PDF")
     if not text.strip():
         raise HTTPException(status_code=422, detail="No readable text found in the PDF")
-    return await classify_words(user["user_id"], tokenize_vocab(text))
+    return await _extract_response(user["user_id"], text[:EXTRACT_MAX_CHARS])
 
 
 @api.post("/practice/build")
@@ -3934,9 +4050,28 @@ async def hybrid_search(
 # Visual Capture — image → vocabulary extraction (student-facing)
 # ---------------------------------------------------------------------------
 
+class VisualExtractBody(BaseModel):
+    image: str = Field(max_length=10 * 1024 * 1024 + 64)
+    max_words: int = Field(default=15, ge=1, le=30)
+    instruction: str = Field(default="", max_length=500)
+
+
+class CapturedWord(BaseModel):
+    headword: str = Field(min_length=1, max_length=80)
+    simple_definition: Optional[str] = Field(default=None, max_length=500)
+    cefr: Optional[str] = Field(default=None, max_length=4)
+    part_of_speech: Optional[str] = Field(default=None, max_length=30)
+    example: Optional[str] = Field(default=None, max_length=500)
+    detected_context: Optional[str] = Field(default=None, max_length=500)
+
+
+class VisualImportBody(BaseModel):
+    words: List[CapturedWord] = Field(min_length=1, max_length=50)
+
+
 @api.post("/visual-capture/extract")
 async def visual_capture_extract(
-    payload: dict,
+    body: VisualExtractBody,
     user: dict = Depends(get_current_user),
 ):
     """Extract vocabulary from an image (vision model routed by the AI Gateway).
@@ -3950,7 +4085,7 @@ async def visual_capture_extract(
     from ai.tasks.multimodal import extract_from_image, apply_semantic_hints
     from ai.errors import AIError as _AIError
 
-    image = str(payload.get("image", "")).strip()
+    image = body.image.strip()
     if not image.startswith("data:image"):
         raise HTTPException(status_code=400, detail="Image must be a data URL (data:image/...)")
 
@@ -3958,8 +4093,8 @@ async def visual_capture_extract(
     if len(image) > 10 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Image is too large (max ~7 MB)")
 
-    max_words = min(int(payload.get("max_words", 15)), 30)
-    instruction = str(payload.get("instruction", ""))
+    max_words = body.max_words
+    instruction = body.instruction
     if not os.environ.get("NVIDIA_API_KEY"):
         # same honest state as /capabilities (visual_capture_ai: false); no provider call
         raise HTTPException(status_code=503, detail="Reading words from photos is not available: AI is not configured")
@@ -4060,7 +4195,7 @@ async def visual_capture_extract(
 
 @api.post("/visual-capture/import")
 async def visual_capture_import(
-    payload: dict,
+    body: VisualImportBody,
     user: dict = Depends(get_current_user),
 ):
     """Import selected visual capture candidates into the vocabulary bank.
@@ -4069,11 +4204,8 @@ async def visual_capture_import(
     Source context (detected_context) is preserved as the example if no better
     example was generated.
     """
-    words = payload.get("words", [])
-    if not words or not isinstance(words, list):
-        raise HTTPException(status_code=400, detail="No words to import")
-    if len(words) > 50:
-        raise HTTPException(status_code=400, detail="Too many words in one import (max 50)")
+    # Only the known fields reach ingestion; anything else in the request is ignored.
+    words = [w.model_dump(exclude_none=True) for w in body.words]
 
     # Preserve detected_context → example if example is absent
     for w in words:
