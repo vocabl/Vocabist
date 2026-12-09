@@ -325,7 +325,7 @@ def scroll_reset_checks():
     """Every screen starts at the top when entered or re-entered (tabs, re-tap, pushed screen
     and back, rapid switching), and normal scrolling is left alone."""
     open_link("home")
-    n, root = wait_for(["today's plan", "Nothing left in today's plan", "Explore vocabulary"], 30, "sr-home")
+    n, root = wait_for(["words practised today", "today's plan", "Nothing left in today's plan", "Explore vocabulary"], 30, "sr-home")
     tabs = tab_centers(root)
     if len(tabs) < 5:
         return record("scroll reset: tab bar found", False, sorted(tabs))
@@ -407,7 +407,7 @@ def scroll_reset_checks():
     print(f"INFO {diagnostics[-1]['check']}" + ("" if burst_ok else f" — {why}"))
     if not burst_ok:
         launch()
-        wait_for(["today's plan", "Nothing left in today's plan", "Explore vocabulary"], 30, "sr-burst-relaunch")
+        wait_for(["words practised today", "today's plan", "Nothing left in today's plan", "Explore vocabulary"], 30, "sr-burst-relaunch")
     # Gated: rapid switching at about 3 taps a second, faster than a person taps a tab bar.
     adb("logcat", "-c")
     trace = []
@@ -430,7 +430,7 @@ def scroll_reset_checks():
         detail = (f"app not in the foreground after tap {left}; crash: {crash_summary(crash) or 'none'}; "
                   f"resumed: {resumed[:120]}")
         launch()
-        wait_for(["today's plan", "Nothing left in today's plan", "Explore vocabulary"], 30, "sr-relaunch")
+        wait_for(["words practised today", "today's plan", "Nothing left in today's plan", "Explore vocabulary"], 30, "sr-relaunch")
     record("scroll reset: rapid tab switching ends at the top, app still running", ok and foreground_is_app(root), detail)
 
     # 7. normal scrolling without navigation is left alone
@@ -496,6 +496,11 @@ def brand_captures():
     time.sleep(2.5)
     root = snap("brand-launcher")
     icon = next((n for n in nodes(root) if (n.get("text") or n.get("content-desc") or "").strip() == "Vocabist"), None)
+    if icon is not None and _bounds(icon)[3] > h * 0.9:      # bottom row is cut off: scroll the drawer a little
+        adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.7)), str(w // 2), str(int(h * 0.45)), "400")
+        time.sleep(2)
+        root = snap("brand-launcher-2")
+    icon = next((n for n in nodes(root) if (n.get("text") or n.get("content-desc") or "").strip() == "Vocabist"), None)
     bounds = icon.get("bounds") if icon is not None else None
     diagnostics.append({"check": f"launcher icon captured: {'yes, bounds ' + bounds if bounds else 'Vocabist not found in the app drawer'}",
                         "failures": []})
@@ -508,8 +513,10 @@ def base():
     launch()
     if not sign_in(*LEARNER):
         return
-    _, root = wait_for(["today's plan", "Nothing left in today's plan", "Explore vocabulary"], 30, "home-plan")
-    record("Home shows the daily plan", find(root, "today's plan") is not None or find(root, "Nothing left") is not None)
+    _, root = wait_for(["words practised today", "today's plan", "Nothing left in today's plan", "Explore vocabulary"], 30, "home-plan")
+    # The goal card leads with "N of M words practised today" (src/utils/dailyGoal.ts goalLabel);
+    # "See today's plan" can be below the fold on a small screen.
+    record("Home shows the daily plan", any(find(root, t) is not None for t in ("words practised today", "today's plan", "Nothing left")))
 
     tab = find(snap("tabs"), "Discover", exact=True)
     if tab is not None:
