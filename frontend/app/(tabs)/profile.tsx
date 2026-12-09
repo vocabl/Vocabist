@@ -69,7 +69,8 @@ export default function Profile() {
 
       {/* Identity */}
       <View style={styles.identity} testID="profile-identity">
-        <Avatar name={name} picture={user?.picture} size={64} />
+        <Avatar name={name} picture={user?.picture} size={64} onPress={() => go('/settings/photo')}
+          accessibilityLabel="Change your profile photo" testID="profile-avatar" />
         <View style={{ flex: 1 }}>
           <AppText variant="heading" testID="profile-name">{name || 'Add your name'}</AppText>
           {user?.email ? <AppText variant="caption" color={colors.muted}>{user.email}</AppText> : null}

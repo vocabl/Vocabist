@@ -153,11 +153,11 @@ export class ApiError extends Error {
   status: number;
   /** true when the request never reached the server (offline, DNS, timeout, no server set). */
   network: boolean;
-  /** 'timeout' when the request exceeded its time limit. */
-  code?: 'timeout';
+  /** 'timeout' when the request exceeded its time limit; 'cancelled' when the caller aborted it. */
+  code?: 'timeout' | 'cancelled';
   /** The server's structured `detail` when it is an object (e.g. publish-gate results). */
   detail?: unknown;
-  constructor(status: number, message: string, network = false, code?: 'timeout', detail?: unknown) {
+  constructor(status: number, message: string, network = false, code?: 'timeout' | 'cancelled', detail?: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
@@ -173,6 +173,8 @@ type Options = {
   auth?: boolean;
   /** Abort after this many ms (Visual Capture passes a longer limit). */
   timeoutMs?: number;
+  /** Cancel from the caller (an upload's Cancel button). */
+  signal?: AbortSignal;
 };
 
 // Set by the auth layer: called when a request with a token gets 401 (see isSessionExpiry).
@@ -182,7 +184,7 @@ export function onSessionExpiry(fn: (() => void) | null): void {
 }
 
 export async function api<T = any>(path: string, opts: Options = {}): Promise<T> {
-  const { method = 'GET', body, auth = true, timeoutMs = DEFAULT_TIMEOUT_MS } = opts;
+  const { method = 'GET', body, auth = true, timeoutMs = DEFAULT_TIMEOUT_MS, signal } = opts;
   if (!apiConfigured()) throw new ApiError(0, 'No server is set. Open Server settings to connect.', true);
   const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
   if (auth) {
@@ -198,6 +200,7 @@ export async function api<T = any>(path: string, opts: Options = {}): Promise<T>
       `${API}${path}`,
       { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined },
       timeoutMs,
+      signal,
     );
   } catch (e) {
     if (e instanceof NetworkFailure) throw new ApiError(0, e.message, true, e.code);

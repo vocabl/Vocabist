@@ -19,8 +19,8 @@
       "buildNumber": "1",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSCameraUsageDescription": "Vocabist uses the camera to photograph a page so it can find vocabulary for you to study. Photos are processed to extract words and are not stored.",
-        "NSPhotoLibraryUsageDescription": "Vocabist lets you choose a photo of study material so it can find vocabulary for you to study. Photos are not stored."
+        "NSCameraUsageDescription": "Vocabist uses the camera to photograph a page to find vocabulary for you to study (processed and not stored), or to take a profile photo for your account (stored until you remove it).",
+        "NSPhotoLibraryUsageDescription": "Vocabist lets you choose a photo of study material to find vocabulary for you to study (not stored), or a profile photo for your account (stored until you remove it)."
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,
@@ -44,6 +44,14 @@
           },
           {
             "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeOtherUserContent",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypePhotosorVideos",
             "NSPrivacyCollectedDataTypeLinked": true,
             "NSPrivacyCollectedDataTypeTracking": false,
             "NSPrivacyCollectedDataTypePurposes": [
@@ -113,8 +121,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Vocabist lets you choose a photo of study material so it can find vocabulary for you to study. Photos are not stored.",
-          "cameraPermission": "Vocabist uses the camera to photograph a page so it can find vocabulary for you to study. Photos are processed to extract words and are not stored.",
+          "photosPermission": "Vocabist lets you choose a photo of study material to find vocabulary for you to study (not stored), or a profile photo for your account (stored until you remove it).",
+          "cameraPermission": "Vocabist uses the camera to photograph a page to find vocabulary for you to study (processed and not stored), or to take a profile photo for your account (stored until you remove it).",
           "microphonePermission": "Vocabist uses the microphone only while you record yourself in Speaking practice. Recordings are checked and not stored."
         }
       ],

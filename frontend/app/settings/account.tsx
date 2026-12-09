@@ -4,6 +4,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
+import { Avatar } from '@/src/components/Avatar';
 import { BackHeader } from '@/src/components/BackHeader';
 import { Button } from '@/src/components/Button';
 import { Icon } from '@/src/components/Icon';
@@ -101,6 +102,12 @@ export default function AccountSettings() {
             <AppText variant="bodyStrong" testID="account-email">{email}</AppText>
           </View>
         ) : null}
+        <Pressable onPress={() => router.push('/settings/photo' as Href)} accessibilityRole="button" testID="account-photo"
+          style={[styles.divider, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+          <Avatar name={name} picture={user?.picture} size={40} />
+          <AppText variant="body" style={{ flex: 1 }}>Profile photo</AppText>
+          <Icon name="chevron-right" size={18} color={colors.muted} />
+        </Pressable>
       </View>
 
       <View style={styles.section}>

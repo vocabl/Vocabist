@@ -231,6 +231,7 @@ function RootNav({ fontsReady }: { fontsReady: boolean }) {
         <Stack.Screen name="settings/learning" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="settings/account" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="settings/support" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="settings/photo" options={{ animation: 'slide_from_right' }} />
       </Stack>
       {status === 'booting' || !fontsReady ? <Loading /> : null}
       {status === 'unreachable' ? <ConnectionError onRetry={retry} /> : null}

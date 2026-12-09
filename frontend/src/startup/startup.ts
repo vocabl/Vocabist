@@ -233,8 +233,8 @@ export function routeFor(
 // ---------------------------------------------------------------------------
 
 export class NetworkFailure extends Error {
-  code?: 'timeout';
-  constructor(message: string, code?: 'timeout') {
+  code?: 'timeout' | 'cancelled';
+  constructor(message: string, code?: 'timeout' | 'cancelled') {
     super(message);
     this.name = 'NetworkFailure';
     this.code = code;
@@ -257,13 +257,18 @@ export async function exchange(
   url: string,
   init: { method: string; headers: Record<string, string>; body?: string },
   timeoutMs: number,
+  /** The caller's cancel (e.g. a Cancel button); aborting it ends the request like the deadline. */
+  signal?: AbortSignal,
 ): Promise<{ status: number; ok: boolean; data: any }> {
   const controller = new AbortController();
+  if (signal?.aborted) throw new NetworkFailure('Cancelled.', 'cancelled');
+  signal?.addEventListener('abort', () => controller.abort(), { once: true });
   const run = (async () => {
     let res;
     try {
       res = await fetchImpl(url, { ...init, signal: controller.signal });
     } catch (e) {
+      if (signal?.aborted) throw new NetworkFailure('Cancelled.', 'cancelled');
       if ((e as Error)?.name === 'AbortError') throw new NetworkFailure('The server took too long to respond.', 'timeout');
       throw new NetworkFailure('No connection. Check your internet and try again.');
     }
