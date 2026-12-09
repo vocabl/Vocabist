@@ -4,12 +4,7 @@ import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 import { Icon } from '../Icon';
 import { playWordPronunciation, type PlaySource, type WordAudio } from '@/src/utils/audio';
-
-const SOURCE_LABEL: Record<Exclude<PlaySource, 'none'>, string> = {
-  dictionary: 'Recorded pronunciation',
-  generated: 'Generated voice',
-  device: "Your device's voice",
-};
+import { sourceLine } from '@/src/utils/pronunciation';
 
 type Props = { wordId: string; headword: string };
 
@@ -26,6 +21,7 @@ export function PronunciationControls({ wordId, headword }: Props) {
   const [source, setSource] = useState<PlaySource | null>(null);
 
   const [slow, setSlow] = useState(false);
+  const [played, setPlayed] = useState<'us' | 'uk' | null>(null);
 
   const play = async (accent?: 'us' | 'uk', slower = false) => {
     if (loading) return;
@@ -35,6 +31,7 @@ export function PronunciationControls({ wordId, headword }: Props) {
     try {
       const res = await playWordPronunciation(wordId, headword, accent, audio, slower);
       if (res.audio) setAudio(res.audio);
+      setPlayed(res.played ?? null);
       setSource(res.source);
     } finally {
       setLoading(false);
@@ -75,7 +72,7 @@ export function PronunciationControls({ wordId, headword }: Props) {
           Couldn't play audio. Check your sound and try again.
         </AppText>
       ) : source ? (
-        <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }} testID="pron-source">{slow ? `${SOURCE_LABEL[source]}, slowed down` : SOURCE_LABEL[source]}</AppText>
+        <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }} testID="pron-source">{sourceLine(source, played, slow)}</AppText>
       ) : null}
     </View>
   );

@@ -11,6 +11,24 @@ export function pickRecording(a: Recordings | null | undefined, accent: 'us' | '
 }
 
 
+/** The accent label of a recording URL picked by `pickRecording`: 'us' / 'uk' only when the
+ *  dictionary labelled it so, null for a recording of unknown accent. */
+export function recordingAccent(a: Recordings | null | undefined, url: string | null): 'us' | 'uk' | null {
+  if (!a || !url) return null;
+  if (url === a.us_url) return 'us';
+  if (url === a.uk_url) return 'uk';
+  return null;
+}
+
+/** The line shown under the Listen button once audio really started. Generated audio is an
+ *  American voice (NVIDIA Magpie en-US); the device voice is the phone's own engine. */
+export function sourceLine(source: 'dictionary' | 'generated' | 'device', accent: 'us' | 'uk' | null, slow: boolean): string {
+  const base = source === 'dictionary'
+    ? (accent === 'us' ? 'US recording' : accent === 'uk' ? 'UK recording' : 'Recorded pronunciation (accent not stated)')
+    : source === 'generated' ? 'Generated voice (American English)' : "Your device's voice";
+  return slow ? `${base}, slowed down` : base;
+}
+
 /** Symbols that only one accent uses in standard dictionary IPA (same rules as the backend audit,
  *  backend/tools/content_audit.py): /ɒ/ and /əʊ/ are British; /oʊ/, /ɝ/, /ɚ/ and a rhotic /ɑːr/, /ɔːr/ are American. */
 const UK_ONLY = /ɒ|əʊ|\(r\)/;

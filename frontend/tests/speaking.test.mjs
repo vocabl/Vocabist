@@ -10,6 +10,7 @@ import {
   sentenceIndex,
 } from '../src/utils/speaking.ts';
 import { MODE_LABEL } from '../src/utils/practiceSession.ts';
+import { recordingAccent, sourceLine } from '../src/utils/pronunciation.ts';
 
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -101,5 +102,18 @@ test('listening: slower replay, sentence prompts and their label', () => {
   assert.equal(MODE_LABEL.listening_sentence, 'Listen to a sentence');
   const p = src('src/components/word/PronunciationControls.tsx');
   assert.match(p, /testID="pron-slow"/);
-  assert.match(p, /slowed down/);
+  assert.match(p, /sourceLine\(source, played, slow\)/);
+});
+
+test('the source line names the accent that really played, never a guessed one', () => {
+  const a = { us_url: 'https://x/us.mp3', uk_url: null, url: 'https://x/a.mp3' };
+  assert.equal(recordingAccent(a, a.us_url), 'us');
+  assert.equal(recordingAccent(a, a.url), null);                         // unknown accent stays unlabelled
+  assert.equal(recordingAccent(null, 'x'), null);
+  assert.equal(sourceLine('dictionary', 'us', false), 'US recording');  // asked for UK, only US existed
+  assert.equal(sourceLine('dictionary', 'uk', true), 'UK recording, slowed down');
+  assert.equal(sourceLine('dictionary', null, false), 'Recorded pronunciation (accent not stated)');
+  assert.equal(sourceLine('generated', null, false), 'Generated voice (American English)');
+  assert.equal(sourceLine('device', null, true), "Your device's voice, slowed down");
+  assert.match(src('src/utils/audio.ts'), /played: recordingAccent\(a, recorded\)/);
 });

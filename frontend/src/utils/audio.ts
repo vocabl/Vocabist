@@ -2,7 +2,7 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer, type AudioStatu
 import * as Speech from 'expo-speech';
 import { api, mediaUrl } from '@/src/api/client';
 import { storage } from '@/src/utils/storage';
-import { pickRecording } from '@/src/utils/pronunciation';
+import { pickRecording, recordingAccent } from '@/src/utils/pronunciation';
 import { playbackRates } from '@/src/utils/speaking';
 
 let player: AudioPlayer | null = null;
@@ -162,7 +162,7 @@ export async function playWordPronunciation(
   accent: 'us' | 'uk' | undefined,
   cached: WordAudio | null,
   slow = false,
-): Promise<{ source: PlaySource; audio: WordAudio | null }> {
+): Promise<{ source: PlaySource; audio: WordAudio | null; played?: Accent | null }> {
   accent = accent ?? (await getPreferredAccent());
   const rate = playbackRates(slow).file;
   let a = cached;
@@ -177,7 +177,8 @@ export async function playWordPronunciation(
   if (recorded) {
     try {
       await playAudioUrl(mediaUrl(recorded), rate);
-      return { source: 'dictionary', audio: a };
+      // which accent really played: the preferred one may be missing and the other used instead
+      return { source: 'dictionary', audio: a, played: recordingAccent(a, recorded) };
     } catch {
       /* try generated audio next */
     }
