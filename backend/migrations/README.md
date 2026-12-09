@@ -37,6 +37,14 @@ application, designed to faithfully represent the existing MongoDB data model.
 | `023_expressions_and_comparisons.sql` | words.entry_type + phrasal / literal_meaning / regional_notes / dialogue / practice_items; word_comparisons (RLS, service_role only) and `set_comparison_status`; scenarios.response_tasks and the meeting_people category. Additive. See docs/PHASE_6_RELEASE_CHECKLIST.md | — |
 | `024_content_prereviews.sql` | content_prereviews (NVIDIA editorial pre-reviews stored apart from content; RLS, service_role SELECT/INSERT only, one row per subject + content hash + prompt version). Additive; changes no existing row. Run before the API that serves /api/admin/prereview/*. See docs/PHASE_7_1_COMPLETION_REPORT.md | — |
 
+**Proposed, not in the reviewed production sequence:** `proposed/025_user_avatars.sql` (profile
+photos: one row per account, RLS, service_role only, ON DELETE CASCADE). Additive. Needs owner
+approval; then run it once in the Supabase SQL editor (one transaction). Until then the photo
+routes answer 503 and the app shows initials. It is kept in `proposed/` so that
+`tools/classify_migrations.py` and `tools/prod_migrate.py` (and their reviewed hash list) are
+unchanged; to adopt it, move it next to 024 and add it to those tools. CI applies it in
+`tests/test_pg_avatars.py`.
+
 ---
 
 ## How to Run

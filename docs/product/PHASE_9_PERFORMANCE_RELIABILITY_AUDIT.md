@@ -188,3 +188,33 @@ uptime monitor at `/readyz`. Changing `render.yaml` is a production setting and 
    index (F-134).
 7. Unchanged from earlier phases: legal details (F-01), payment provider (F-10), Azure
    credentials (F-51).
+
+## Addendum: profile photo, dark mode, administrator access
+
+Audited before the addendum changes (commit `72c3dcf`).
+
+| ID | Finding | Class | Sev | Evidence |
+|---|---|---|---|---|
+| F-149 | No way to add a profile photo; `users.picture` held only a Google picture URL | P | M | `server.py` `ProfileUpdateBody` (no picture), `Avatar.tsx` |
+| F-150 | Supabase Storage is not used anywhere, has no bucket, policy, migration or test, and database backups do not include Storage files | I | – | grep of backend, migrations and docs; `docs/SUPABASE_BACKUP_AND_RECOVERY.md` |
+| F-151 | Light appearance only: `useTheme()` returned a constant, `makeStyles` built styles once, eight files imported the static colours, about 70 hard-coded colours, `userInterfaceStyle: "light"` | P | M | `src/theme.ts`, `app.json` |
+| F-152 | Original administrator cannot sign in ("Invalid email or password") | ? | H | owner report; see diagnosis below |
+| F-153 | Sign-in looked emails up with an exact, case-sensitive match; rows migrated from MongoDB were not lower-cased | D | M | `db/supabase_repo.py` `get_user_by_email` (`.eq`) |
+| F-154 | No operator tool to diagnose an account or issue a reset link when email delivery is not configured (the reset request then answers 200 and sends nothing) | P | M | `password_reset.py` `issue_reset`, `email_delivery.py` |
+| F-155 | If the admin account is deleted while `ADMIN_EMAILS` lists its address and `ADMIN_USER_IDS` is empty, anyone could register that address (no email verification) and become administrator | P | H | `admin_routes.py` `is_admin_user` docstring |
+| F-156 | The privacy policy said speaking recordings are deleted from the phone right after sending; since Phase 7 they stay until the next recording or leaving the screen | D | L | `app/legal/privacy.tsx` |
+
+### Administrator diagnosis (F-152)
+
+Without production access the account itself could not be inspected. The code shows:
+
+- one sign-in path for everyone; admin access is `ADMIN_EMAILS` (+ `ADMIN_USER_IDS` when set),
+  server-side only; no role column, no endpoint that changes it;
+- the 401 message is the same for unknown email, wrong password, Google-only account and an
+  unreadable hash (deliberately, to avoid revealing which emails exist);
+- no code path in the programme changed any password or hash; the Phase 9 thread change keeps the
+  same function and arguments; passlib-era `$2b$12$` hashes verify unchanged;
+- likely causes: a different password, a Google-only account, an email stored in another letter
+  case (fixed, F-153), or a deleted or other-environment account.
+
+The exact owner procedure is `docs/ADMIN_ACCOUNT_RECOVERY.md`.

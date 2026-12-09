@@ -83,6 +83,21 @@ mobile).
 7. Record and check. **Expect:** scores only from the service; Play my recording; Hear it.
 8. Double-tap Record quickly. **Expect:** one recording.
 
+## 6a. Appearance and profile photo (Phase 9 addendum)
+
+1. Settings → Appearance → Dark. **Expect:** every tab, a practice session, a word page, an
+   article with the word sheet, Speaking, Settings and a toast are dark navy with readable text;
+   the status bar icons are light. The welcome screen stays ivory with the unchanged logo.
+2. Choose System; switch the phone between light and dark while the app is open. **Expect:** the
+   app follows at once. Force-close and reopen: the choice is kept. Sign out: it is still kept.
+3. Profile → tap the avatar → Choose a photo. Crop it in the editor; check the preview; Save.
+   **Expect:** the photo on Profile, Home and Account. Repeat with Take a photo (camera).
+4. Start saving with airplane mode on: "You're offline…" and Try again works once online.
+   Cancel during "Preparing" and "Saving".
+5. Remove photo. **Expect:** initials everywhere. Sign in as another account: the first
+   account's photo is never shown.
+   Before migration 025 is applied, Save answers "Profile photos are not available yet".
+
 ## 7. Stability and memory
 
 1. A 20-minute session of mixed practice with audio. **Expect:** no slowdown or crash.

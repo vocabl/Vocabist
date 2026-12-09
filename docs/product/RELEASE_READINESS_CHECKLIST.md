@@ -35,6 +35,7 @@ Status at the end of Phase 9. Each line says what the evidence is and who verifi
   developer account.
 - [~] Startup, session persistence, critical journeys: verified on the emulator only.
 - [x] Audio and microphone limits documented (Phase 7 report; checklist section 6).
+- [~] Dark mode and profile photo: built and tested in code; not yet seen on a phone (checklist). Profile photos need the owner-approved migration 025.
 
 ## Backend
 

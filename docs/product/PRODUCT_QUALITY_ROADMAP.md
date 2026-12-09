@@ -26,7 +26,7 @@ for their own sake.
 | 6. Reading, learning tools, real-world English | High | **Partially completed**: reading, tap-to-learn, Learn from Text and Capture Words improved and tested; server-side save context and a phone check need the owner (`PHASE_6_IMPLEMENTATION_REPORT.md`) | `ab3a943`, `76189a4`, `aa142f1` |
 | 7. Speaking and listening | Medium | **Partially completed**: slow playback, accent labels, listen-to-a-sentence questions and Speaking Studio reliability done and tested; real pronunciation scoring needs Azure credentials and a phone check (`PHASE_7_IMPLEMENTATION_REPORT.md`) | `2bc033d`, `7ddd065` |
 | 8. Design system and international polish | Medium | Fonts and palette done in WP1; approved logo on every brand placement; accessibility items open | `da2f91c`, `7af147b` |
-| 9. Performance, reliability, release readiness | High | **Partially completed**: secret scan fixed; event paging, event-loop blocking, filter escaping, bounded caches, session expiry and retry behaviour fixed and tested; CI green. Physical-device tests (F-90), production checks and owner decisions remain (`PHASE_9_IMPLEMENTATION_REPORT.md`, `RELEASE_READINESS_CHECKLIST.md`) | `d9d75b2`, `311bc1f`, `f0bd804` |
+| 9. Performance, reliability, release readiness | High | **Partially completed** (addendum: dark mode done in code; profile photo done in code, table migration awaiting owner approval; administrator access requires the owner, see `docs/ADMIN_ACCOUNT_RECOVERY.md`): secret scan fixed; event paging, event-loop blocking, filter escaping, bounded caches, session expiry and retry behaviour fixed and tested; CI green. Physical-device tests (F-90), production checks and owner decisions remain (`PHASE_9_IMPLEMENTATION_REPORT.md`, `RELEASE_READINESS_CHECKLIST.md`) | `d9d75b2`, `311bc1f`, `f0bd804`, `ebb7da5`, `ca5ceb5`, `70f0b18`, `1c1fe40` |
 
 **Release readiness: not ready for public launch.** Three blockers remain, none of which code
 can resolve:
@@ -77,7 +77,7 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 | F-11 | Pro benefits listed "Deeper insights" and "Premium tools: higher limits", which the server does not provide | D | H | no `require_pro` route; `ENTITLEMENTS` in `server.py` | **Fixed (`e936c93`):** benefits are the four real differences: new words, AI Coach, GRE/GMAT lists, hourly AI limits. A test checks them against the backend constants |
 | F-12 | Locked exam showed "Unlock with Pro" although Pro cannot be bought; Profile said "Compare plans" | UX | M | `app/exam/[slug].tsx`, `profile.tsx` | **Fixed (`e936c93`):** "See what Pro includes", with a note that Pro can't be bought yet |
 | F-13 | Free users shown Pro? | – | – | `useEntitlement` reads `is_pro` from the server only | No issue found; kept |
-| F-20 | Appearance offered System / Light / Dark and saved the choice "for a later update"; the app is light only | D | H | `app/preferences.tsx`; `src/theme.ts` "light mode only" | **Fixed (`b712068`):** shows "Light" with "Dark mode isn't available yet"; nothing is saved. Stored values of existing users are left untouched |
+| F-20 | Appearance offered System / Light / Dark and saved the choice "for a later update"; the app is light only | D | H | `app/preferences.tsx`; `src/theme.ts` "light mode only" | **Fixed (`b712068`):** shows "Light" with "Dark mode isn't available yet"; nothing is saved. Stored values of existing users are left untouched. **Superseded (Phase 9 addendum, `ca5ceb5`, owner-approved):** Light / Dark / System work and are saved (F-151) |
 | F-21 | Week start and Difficulty were saved but have no effect (`firstDayOfWeek` has no caller; nothing reads `difficulty`) | D | M | `src/i18n/core.ts`, `backend/preferences.py` | **Fixed (`b712068`):** not offered until something uses them; stored values kept |
 | F-22 | Daily-goal options differed: sign-up and Preferences 5/10/15/20, old onboarding 5/10/15/30, Profile 5/10/15/20/30; a learner on 30 min saw no selection in Preferences | D | M | the four files | **Fixed (`b712068`):** one list (`DAILY_MINUTES`) plus the learner's legacy 30 when set (`dailyMinuteOptions`) |
 | F-23 | Reminders | – | – | shown off and disabled with an explanation (Phase 7.2) | Already fixed; kept |
@@ -204,6 +204,14 @@ Severity: **C** critical, **H** high, **M** medium, **L** low.
 | F-146 | AI, speaking and login limits are per process | P | L | `server.py`, `password_reset.py` | See F-126 |
 | F-147 | Session cleanup cron not in any migration | ? | L | `db/supabase_repo.py:7` | **Requires owner action:** confirm the pg_cron job |
 | F-148 | `CORS_ORIGINS` defaults to `*` | I | L | `server.py:44` | Kept (bearer tokens, no cookies) |
+| F-149 | No profile photo option | P | M | `Avatar.tsx`, `ProfileUpdateBody` | **Partially completed (`70f0b18`, `1c1fe40`):** app and API done and tested; **requires owner action:** approve and run `migrations/proposed/025_user_avatars.sql` (until then 503 and initials); device check |
+| F-150 | Supabase Storage unused and outside backups | I | – | backend, docs | Decision: photos in a service-role-only table, not Storage |
+| F-151 | Light appearance only | P | M | `theme.ts` | **Completed in code (`ca5ceb5`):** Light / Dark / System, saved, live; device check of every screen pending (F-90 checklist) |
+| F-152 | Original administrator cannot sign in | ? | H | owner report | **Requires owner action:** production not changed; diagnosis and procedure in `docs/ADMIN_ACCOUNT_RECOVERY.md`, tooling and tests in `ebb7da5` |
+| F-153 | Case-sensitive email lookup at sign-in | D | M | `get_user_by_email` | **Completed (`ebb7da5`)** |
+| F-154 | No operator diagnosis or reset path without email delivery | P | M | `password_reset.py` | **Completed (`ebb7da5`):** `tools/admin_account.py` |
+| F-155 | A listed admin address could be re-registered by anyone if `ADMIN_USER_IDS` is empty | P | H | `admin_routes.py` | **Requires owner action:** set `ADMIN_USER_IDS` with the admin's user id (procedure step 3) |
+| F-156 | Privacy text said recordings leave the phone at once | D | L | `privacy.tsx` | **Completed (`1c1fe40`)** |
 
 ## Phase 1 report
 

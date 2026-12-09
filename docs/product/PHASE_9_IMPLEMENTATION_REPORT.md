@@ -134,3 +134,126 @@ See the release checklist (`docs/product/RELEASE_READINESS_CHECKLIST.md`) and th
 decisions. The main items are the ARM64 and iPhone tests, legal details, the payment provider,
 Azure credentials, the speaking-event retention period, the session-cleanup cron job and the
 database password rotation.
+
+## Addendum: profile photo, dark mode, administrator access
+
+Commits: `ebb7da5` (admin recovery), `ca5ceb5` (appearance), `70f0b18` (photo API, proposed
+migration), `1c1fe40` (photo in the app, lockfile), `7f82991` (test fix), and the docs commit.
+
+### Administrator access (F-152 to F-155)
+
+- **Production restoration: not done.** It needs the production database and the Render
+  settings, which only the owner has. Procedure: `docs/ADMIN_ACCOUNT_RECOVERY.md`.
+- `backend/tools/admin_account.py`:
+  - `diagnose EMAIL` prints facts only: accounts matching ignoring case, user id, password
+    present, hash format accepted, Google-only, admin-list membership (if the owner exports
+    the values), active sessions, and what they mean. Never a hash, token or password.
+  - `reset-link EMAIL --confirm EMAIL --base-url https://…` creates the normal single-use reset
+    link (hash stored, 30 minutes, earlier links cancelled; using it signs out every session)
+    and prints it once to the operator's terminal; records `account_recovery_link_issued`
+    without credentials. Refuses a mismatched confirmation, an unknown account and a non-https
+    address.
+- `password_reset.create_reset_link` is shared by the email flow and the tool (no behaviour change
+  for the email flow).
+- Sign-in finds an account whose stored email differs only in case (exact match first; then a
+  case-insensitive match with LIKE wildcards escaped, used only if exactly one account matches).
+- No universal password, no new account, no role column, no endpoint that grants admin.
+- Tests (`tests/test_admin_recovery.py`, in process): diagnosis without secrets; the reset link
+  restores sign-in on the **same** account (user id, XP and tier kept), old sessions stop working,
+  the link is single use; refusals; admin endpoints 200 for the listed account and 403 for an
+  ordinary one and for a re-registered address when `ADMIN_USER_IDS` is set; the profile update
+  body accepts no role; the allowlist is read only in `admin_routes.py`; LIKE escaping.
+
+### Dark mode (F-151)
+
+- `src/theme.ts`: `ColorTokens`, the unchanged light `colors`, a new `darkColors` (midnight navy
+  `#0E1A2C` surfaces, warm ivory text, muted gold accents, pale blue-grey brand with navy text on
+  it; no pure black, no violet, no green branding), `lightTheme` / `darkTheme`, a theme context,
+  `useTheme()` reading it, and `makeStyles` rebuilding styles when the scheme changes.
+- `app/_layout.tsx` `AppearanceRoot`: resolves the preference with `useColorScheme()` (System
+  follows the phone live), provides the theme to every screen and toast, sets the status bar style
+  and the native window background. `app.json` `userInterfaceStyle: "automatic"`.
+- Settings → Appearance: System / Light / Dark chips; saved immediately on the device and in the
+  account (`PATCH /preferences`, field existed already); kept for the device after sign-out. The
+  Profile row shows the current choice. Messages in en, es, fr, de.
+- Static colour imports removed from the root and auth layouts, tabs, `AppText`, `Skeleton`,
+  `Toast`, the loading and connection screens; hard-coded colours replaced with tokens in
+  `CefrBadge` (light shades unchanged), paywall, Visual Capture, the exam and import overlays and
+  every admin screen (admin borders and tints now use translucent navy-mist, which reads on both
+  backgrounds). The error boundary keeps light colours on purpose (it may draw outside the theme).
+- The welcome screen keeps its ivory brand treatment and dark status-bar icons in every mode: the
+  approved logo artwork is unchanged and stays on the background it was made for. The native
+  splash stays ivory.
+- Tests (`tests/appearance.test.mjs`): resolution rules; every dark token present; the light
+  palette unchanged; 25 dark text/background pairs at WCAG AA 4.5:1 or better (lowest:
+  onBrandSecondary on brandSecondary 4.7:1, then 6.0:1; body text 15.1:1); no pure black, no
+  violet hues; context wiring; live system changes; status bar; persistence and sign-out; logo.
+  Updated: `phase1.test.mjs` (appearance can now be saved; week start and difficulty still
+  cannot), `structure.test.mjs` (subtitle follows the choice).
+- Not verified on a device: the look of every screen in dark mode. CI typechecks and lints every
+  file; the emulator journeys run in the light scheme. Screen-by-screen dark checks are in the
+  device checklist.
+
+### Profile photo (F-149, F-150)
+
+- Storage decision: a database table, not Supabase Storage. The project has no Storage setup;
+  Storage files are outside database backups; a table gets the same RLS baseline, migration
+  tooling, account deletion (ON DELETE CASCADE) and CI tests as every other table.
+- `backend/migrations/proposed/025_user_avatars.sql` (**not applied anywhere but CI**): one row per
+  account, content type, bytes, size, pixel size, SHA-256; RLS on with no policies; no rights for
+  PUBLIC, anon or authenticated; service_role SELECT/INSERT/UPDATE/DELETE; checks for type,
+  300 KB, 64-1024 px and the hash. Kept outside the reviewed production sequence until approved.
+- API (`server.py`, `avatar_images.py`): `GET /api/profile/avatar` (own photo as a data URL,
+  `Cache-Control: private, no-store`), `PUT` (data URL; type read from the file header, not from
+  the declared type; JPEG/PNG/WebP only; 300 KB; 64-1024 px; square within 1.25), `DELETE`
+  (idempotent; also removes a Google picture). No route takes a user id. `users.picture` holds a
+  version marker (`vocabist-avatar:<16 hex>`), never a URL. Without the table: 503 "Profile photos
+  are not available yet" and the app shows initials. No Pillow: the API never decodes images.
+- App (`app/settings/photo.tsx`, `src/utils/avatar.ts`, `useAvatarSource`, `Avatar`):
+  - choose from photos or take a photo (expo-image-picker, already configured), the system square
+    editor to crop and reposition (`allowsEditing`, `aspect: [1, 1]`), EXIF not read;
+  - centre-square crop if needed, resize to 512 px and JPEG compression on the phone
+    (expo-image-manipulator 57.0.23, added; 0.82, then 0.65, then 0.5 until it fits 300 KB);
+    HEIC and PNG become JPEG;
+  - preview, Save, Choose another, Cancel (also during "Preparing" and "Saving"; the request is
+    aborted, and the stored state is re-read in case it already arrived), clear errors, Try
+    again with the same photo after offline or server errors, permission denied with Open
+    settings and Try again;
+  - replace and remove; the same photo on Home, Profile and Account, fetched once per version and
+    shared; a photo that fails to load shows initials.
+  - Progress is shown as stages ("Preparing your photo…", "Saving…"): React Native's fetch gives no
+    upload byte progress, and the upload is about 40-120 KB.
+- Privacy: permission texts (iOS and Android), the Apple privacy manifest (Photos, linked, app
+  functionality) and the privacy policy say profile photos are stored until removed; the speaking
+  sentence was corrected (F-156).
+- Tests: `tests/test_avatar_images.py` (header sniffing, declared type ignored, size, pixel and
+  shape limits), `tests/test_avatars.py` (upload, replace, remove, owner-only, no id routes,
+  rejected and failed uploads change nothing, 503 without the table, Google picture removable),
+  `tests/test_pg_avatars.py` (PostgreSQL: RLS, no client-role rights, one row per account, limits
+  enforced by the database, cascade on account deletion, idempotent), `tests/profile-photo.test.mjs`
+  (rules and wiring).
+
+### Owner actions added
+
+1. Run `docs/ADMIN_ACCOUNT_RECOVERY.md` (diagnose, reset, set `ADMIN_EMAILS` and `ADMIN_USER_IDS`).
+2. Approve and run `proposed/025_user_avatars.sql`; until then photos answer 503.
+3. Check dark mode and the photo flow on an Android phone and an iPhone (checklist).
+
+### Addendum test results (CI)
+
+| Check | Run | Result |
+|---|---|---|
+| Frontend checks (tests, TypeScript, ESLint, Expo compatibility) | 48305264443 (`1c1fe40`) | 334 / 334 tests; typecheck and lint pass; "Dependencies are up to date" |
+| Backend tests, main suite | 48305343415 (`7f82991`) | 975 passed |
+| PostgreSQL integration (with `test_pg_avatars.py`) | same run | 136 passed, 2 deselected; performance 2 passed |
+| API end-to-end | same run | base 101/101, NVIDIA stub 17/17, further step 24/24 |
+| Android preview APK (arm64) | 48305264531 (`1c1fe40`, last app change) | success; APK 52,582,876 bytes, SHA-256 `e20f8dcd71bc6c7dbe009bfbe83cfb07d770c5ecc1642d4bd4f018021cabe6c6`, artifact 16286390827; installed on the emulator |
+| Android emulator smoke and end-to-end | 48305343565 (`7f82991`), first attempt | success; UI base 31/31, NVIDIA stub 2/2, admin 7/7; no crash in the logs |
+| Secret scan, dependency audit | every addendum commit | success |
+
+Failed on the way: `70f0b18` (package.json without its lockfile, so `npm ci` failed in the app
+workflows; fixed by `1c1fe40`) and one test in `test_avatars.py` that listed routes from the app
+instead of the API router (fixed by `7f82991`).
+
+The emulator journeys run in the light scheme; dark mode and the photo picker were not driven on
+the emulator. Production: no migration applied, no setting changed, no account touched.
