@@ -1,5 +1,7 @@
 import React, { useCallback, useState } from 'react';
-import { clockQuery } from '@/src/utils/dailyPlan';
+import { clientClock, clockQuery } from '@/src/utils/dailyPlan';
+import { goalA11yLabel, goalLabel, goalProgress, homeSummaryKey, type GoalSummary } from '@/src/utils/dailyGoal';
+import { useLocalDay } from '@/src/hooks/useLocalDay';
 import { View, Pressable } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -28,7 +30,7 @@ type Overview = {
   reviews: ReviewCounts;
   weak_count: number; saved_count: number; practised_count: number;
 };
-type Summary = { goal: { target: number; done: number }; today: { answered: number; new_words: number; reviews: number } };
+type Summary = GoalSummary;
 
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
@@ -39,9 +41,9 @@ export default function Practice() {
   const { user } = useAuth();
   const go = (href: string) => router.push(href as Href);
 
-  const tz = new Date().getTimezoneOffset();
   const overviewQ = useQuery({ queryKey: ['practice-overview'], queryFn: () => api<Overview>(`/practice/overview?${clockQuery()}`) });
-  const summaryQ = useQuery({ queryKey: ['home-summary', tz], queryFn: () => api<Summary>(`/home/summary?${clockQuery()}`) });
+  const day = useLocalDay();
+  const summaryQ = useQuery({ queryKey: homeSummaryKey(clientClock(), day), queryFn: () => api<Summary>(`/home/summary?${clockQuery()}`) });
   const topicsQ = useQuery({ queryKey: ['topics'], queryFn: () => api<{ topics: Topic[] }>('/topics'), staleTime: 10 * 60_000 });
   const recsQ = useQuery({ queryKey: ['practice-recommendations'],
     queryFn: () => api<{ recommendations: Recommendation[] }>('/practice/recommendations') });
@@ -80,10 +82,10 @@ export default function Practice() {
           {sm ? (
             <>
               <AppText variant="heading" style={{ marginTop: 4 }}>
-                {sm.goal.done >= sm.goal.target ? "Today's goal is done" : `${sm.goal.done} of ${sm.goal.target} words practised`}
+                {goalProgress(sm).complete ? "Today's goal is done" : goalLabel(goalProgress(sm))}
               </AppText>
-              <ProgressBar value={sm.goal.target ? sm.goal.done / sm.goal.target : 0} style={{ marginTop: 10 }}
-                accessibilityLabel={`${sm.goal.done} of ${sm.goal.target} words practised today`} />
+              <ProgressBar value={goalProgress(sm).fraction} style={{ marginTop: 10 }}
+                accessibilityLabel={goalA11yLabel(goalProgress(sm))} />
             </>
           ) : null}
           <View style={styles.dailyStats}>

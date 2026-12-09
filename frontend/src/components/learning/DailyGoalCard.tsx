@@ -4,6 +4,7 @@ import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 import { Button } from '../Button';
 import { ProgressBar } from '../ProgressBar';
+import { goalA11yLabel, goalLabel } from '@/src/utils/dailyGoal';
 
 type Action = { label: string; onPress: () => void; testID?: string };
 
@@ -18,8 +19,8 @@ type Props = {
   primaryAction: Action;
   secondaryAction?: Action;
   testID?: string;
-  /** What `done` and `target` count. Default "words"; the daily plan counts "steps". */
-  unit?: string;
+  /** Words to go and the time left, or what was done (dailyGoal.goalNote). */
+  note?: string | null;
   /** Replaces the "Up next" line built from `remaining`. */
   nextText?: string | null;
   /** Streak status line, e.g. "3 days in a row. Today counts." */
@@ -41,10 +42,13 @@ function remainingLine(r: Props['remaining']): string | null {
   return `Up next: ${parts.join(' and ')}${r.minutes ? ` · about ${r.minutes} min` : ''}`;
 }
 
-/** Today's target, progress toward it and the main action to keep learning. */
+/**
+ * Today's goal in words practised (the same number Practice and Profile show), progress
+ * toward it and the main action to keep learning.
+ */
 export function DailyGoalCard({
   done, target, newToday, reviewsToday, remaining, primaryAction, secondaryAction, testID,
-  unit = 'words', nextText, streakText, completeTitle = "Today's goal is done",
+  note, nextText, streakText, completeTitle = "Today's goal is done",
 }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -55,16 +59,16 @@ export function DailyGoalCard({
       <AppText variant="overline" color={colors.brand}>Your daily learning</AppText>
       <View style={styles.titleRow}>
         <AppText variant="title" accessibilityRole="header">
-          {complete ? completeTitle : `${done} of ${target} ${unit}`}
+          {complete ? completeTitle : goalLabel({ done, target })}
         </AppText>
-        {complete ? null : <AppText variant="caption" color={colors.muted}>today</AppText>}
       </View>
       <ProgressBar
         value={target ? done / target : 0}
-        accessibilityLabel={`Daily goal: ${done} of ${target} ${unit} done today`}
+        accessibilityLabel={goalA11yLabel({ done, target })}
         style={{ marginTop: 12 }}
         testID="daily-goal-progress"
       />
+      {note ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }} testID="daily-goal-note">{note}</AppText> : null}
 
       <View style={styles.stats}>
         <View style={styles.stat}>

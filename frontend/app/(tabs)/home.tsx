@@ -6,7 +6,6 @@ import { useQuery } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Avatar } from '@/src/components/Avatar';
-import { Chip } from '@/src/components/Chip';
 import { EmptyState } from '@/src/components/EmptyState';
 import { InlineNotice } from '@/src/components/InlineNotice';
 import { ListRow } from '@/src/components/ListRow';
@@ -25,7 +24,9 @@ import { sourceMeta } from '@/src/utils/practiceSession';
 import { usePreferences } from '@/src/i18n/PreferencesProvider';
 import { SETUP_DISMISSED_KEY } from '@/src/i18n/preferences';
 import { storage } from '@/src/utils/storage';
-import { clockQuery, nextLine, planPath, planQueryKey, primaryPlanAction, streakLine, type DailyPlan } from '@/src/utils/dailyPlan';
+import { clientClock, clockQuery, nextLine, planPath, planQueryKey, primaryPlanAction, streakLine, type DailyPlan } from '@/src/utils/dailyPlan';
+import { goalNote, goalProgress, homeSummaryKey, isStale, pickContinuation, planNote } from '@/src/utils/dailyGoal';
+import { useLocalDay } from '@/src/hooks/useLocalDay';
 import { ScrollView } from '@/src/components/Scrollable';
 
 type Mission = {
@@ -47,7 +48,8 @@ type Summary = {
 
 type Exam = { slug: string; name: string; word_count: number; active?: boolean };
 
-const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+/** Home shows a small Discover selection; the full catalogue is in Discover. */
+const HOME_TOPICS = 5;
 
 function greeting(d = new Date()) {
   const h = d.getHours();
@@ -82,14 +84,16 @@ export default function Home() {
     storage.getItem(SETUP_DISMISSED_KEY).then((v) => setSetupDismissed(v === '1')).catch(() => setSetupDismissed(false));
   }, []);
 
-  const tzOffset = new Date().getTimezoneOffset();
+  // Keys carry the local day, so the first render after midnight (or after returning to the
+  // app on a new day) fetches the new day instead of showing yesterday's numbers.
+  const day = useLocalDay();
   const summaryQ = useQuery({
-    queryKey: ['home-summary', tzOffset],
+    queryKey: homeSummaryKey(clientClock(), day),
     queryFn: () => api<Summary>(`/home/summary?${clockQuery()}`),
   });
-  const missionQ = useQuery({ queryKey: ['mission'], queryFn: () => api<Mission>(`/mission?${clockQuery()}`) });
+  const missionQ = useQuery({ queryKey: ['mission', day], queryFn: () => api<Mission>(`/mission?${clockQuery()}`) });
   // Today's plan (stable for the day). If it can't load, the card falls back to summary + mission.
-  const planQ = useQuery({ queryKey: planQueryKey(), queryFn: () => api<DailyPlan>(planPath()) });
+  const planQ = useQuery({ queryKey: [...planQueryKey(), day], queryFn: () => api<DailyPlan>(planPath()) });
   const topicsQ = useQuery({
     queryKey: ['topics'],
     queryFn: () => api<{ topics: Collection[] }>('/topics'),
@@ -124,6 +128,13 @@ export default function Home() {
     }, [user?.user_id]),
   );
 
+  // A response cached on an earlier day (the server's day is behind the device's): refresh it.
+  const staleSummary = isStale(summaryQ.data, day);
+  useEffect(() => {
+    if (staleSummary && !summaryQ.isFetching) summaryQ.refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staleSummary]);
+
   const refreshing = summaryQ.isRefetching || missionQ.isRefetching || planQ.isRefetching;
   const onRefresh = () => {
     summaryQ.refetch(); missionQ.refetch(); planQ.refetch(); topicsQ.refetch(); examsQ.refetch(); activeQ.refetch(); nextQ.refetch();
@@ -135,7 +146,6 @@ export default function Home() {
   const plan = planQ.data;
   const firstName = (user?.name || '').trim().split(/\s+/)[0];
   const topics = (topicsQ.data?.topics ?? []).filter((t) => t.word_count > 0).sort((a, b) => b.word_count - a.word_count);
-  const activeExam = examsQ.data?.exams?.find((e) => e.active);
 
   const header = (
     <View style={styles.header}>
@@ -179,8 +189,11 @@ export default function Home() {
 
   const isNew = !!s?.is_new_student;
   const rec = homeRecommendation(nextQ.data);
+  const path = nextQ.data?.path ?? null;
+  const reading = nextQ.data?.reading ?? null;
   const missionLeft = m ? m.review_count + m.new_count : 0;
   const done = s?.goal.done ?? 0;
+  const goal = s ? goalProgress(s) : null;
 
   const primary = (() => {
     if (m && missionLeft > 0) {
@@ -197,6 +210,12 @@ export default function Home() {
     : { label: 'Explore new words', onPress: () => router.push(tabHref('discover')), testID: 'explore-button' };
 
   const cont = pickContinue(activeQ.data, activeQ.isError, resume);
+  // C. One continuation, most relevant first: unfinished session, path step, last word.
+  const continuation = pickContinuation({
+    sessionHref: cont?.kind === 'server' ? continueHref(cont.session) : cont?.kind === 'device' ? resumeHref(cont.resume) : null,
+    pathHref: path?.next_activity ? path.next_activity.href ?? `/paths/${path.id}` : null,
+    wordHref: m?.continue_word && !isNew ? `/word/${m.continue_word.id}` : null,
+  });
   const resumeTitle = (r: { source: string; ref?: string | null }) => {
     switch (r.source) {
       case 'topic': return topics.find((t) => t.slug === r.ref)?.name ?? 'Topic practice';
@@ -215,17 +234,17 @@ export default function Home() {
       ) : plan && s ? (
         (() => {
           const action = primaryPlanAction(plan);
+          const g = goalProgress(s);
           return (
             <DailyGoalCard
               testID="today-mission-card"
-              done={plan.done_items}
-              target={plan.total_items}
-              unit="steps"
-              completeTitle="Today's plan is done"
+              done={g.done}
+              target={g.target}
+              note={goalNote(g, s)}
               newToday={s.today.new_words}
               reviewsToday={s.today.reviews}
               remaining={null}
-              nextText={plan.completed ? 'Come back tomorrow for your next plan.' : plan.total_items ? nextLine(plan) : "Nothing planned today."}
+              nextText={planNote(plan) ?? nextLine(plan)}
               streakText={streakLine(plan)}
               primaryAction={action.href
                 ? { label: action.label, onPress: () => go(action.href!), testID: 'start-plan-button' }
@@ -239,8 +258,9 @@ export default function Home() {
       ) : s ? (
         <DailyGoalCard
           testID="today-mission-card"
-          done={done}
-          target={s.goal.target}
+          done={goal!.done}
+          target={goal!.target}
+          note={goalNote(goal!, s)}
           newToday={s.today.new_words}
           reviewsToday={s.today.reviews}
           remaining={m ? { reviews: m.review_count, newWords: m.new_count, minutes: m.estimated_minutes } : null}
@@ -284,42 +304,47 @@ export default function Home() {
         </View>
       ) : null}
 
-      {/* C. Continue learning */}
-      {cont?.kind === 'server' ? (
-        <View style={styles.section}>
+      {/* C. Continue learning: the single most relevant continuation */}
+      {continuation ? (
+        <View style={styles.section} testID="home-continue">
           <SectionHeader title="Continue learning" />
-          <ListRow
-            testID="resume-session-card"
-            icon="play"
-            title={resumeTitle(cont.session)}
-            subtitle={continueSubtitle(cont.session)}
-            accessibilityHint="Continues at your next unanswered question"
-            onPress={() => go(continueHref(cont.session))}
-          />
-        </View>
-      ) : cont?.kind === 'device' ? (
-        <View style={styles.section}>
-          <SectionHeader title="Continue learning" />
-          <ListRow
-            testID="resume-session-card"
-            icon="play"
-            title={resumeTitle(cont.resume)}
-            subtitle={`${cont.resume.answered} of ${cont.resume.total} answered · ${timeAgo(cont.resume.updatedAt)} · saved on this device`}
-            accessibilityHint="Continues at your next unanswered question"
-            onPress={() => go(resumeHref(cont.resume))}
-          />
-        </View>
-      ) : m?.continue_word && !isNew ? (
-        <View style={styles.section}>
-          <SectionHeader title="Continue learning" />
-          <ListRow
-            testID="continue-word-card"
-            icon="book-open-variant"
-            eyebrow="Last word you studied"
-            title={m.continue_word.headword}
-            subtitle={m.continue_word.simple_definition}
-            onPress={() => go(`/word/${m.continue_word!.id}`)}
-          />
+          {cont?.kind === 'server' ? (
+            <ListRow
+              testID="resume-session-card"
+              icon="play"
+              title={resumeTitle(cont.session)}
+              subtitle={continueSubtitle(cont.session)}
+              accessibilityHint="Continues at your next unanswered question"
+              onPress={() => go(continueHref(cont.session))}
+            />
+          ) : cont?.kind === 'device' ? (
+            <ListRow
+              testID="resume-session-card"
+              icon="play"
+              title={resumeTitle(cont.resume)}
+              subtitle={`${cont.resume.answered} of ${cont.resume.total} answered · ${timeAgo(cont.resume.updatedAt)} · saved on this device`}
+              accessibilityHint="Continues at your next unanswered question"
+              onPress={() => go(resumeHref(cont.resume))}
+            />
+          ) : continuation.kind === 'path' && path?.next_activity ? (
+            <ListRow
+              testID="home-path-next"
+              icon="map-marker-path"
+              eyebrow={path.title}
+              title={`Next: ${path.next_activity.title}`}
+              subtitle={pathProgressLabel(path)}
+              onPress={() => go(continuation.href)}
+            />
+          ) : m?.continue_word ? (
+            <ListRow
+              testID="continue-word-card"
+              icon="book-open-variant"
+              eyebrow="Last word you studied"
+              title={m.continue_word.headword}
+              subtitle={m.continue_word.simple_definition}
+              onPress={() => go(continuation.href)}
+            />
+          ) : null}
         </View>
       ) : null}
 
@@ -353,7 +378,7 @@ export default function Home() {
         </View>
       ) : null}
 
-      {/* D2. Today's recommendation and learning path (secondary rows: the plan card stays the one primary action) */}
+      {/* E. One recommended activity: the evidence-based pick, else a reading, else a path to start */}
       {rec ? (
         <View style={styles.section} testID="home-recommendation">
           <SectionHeader title="Recommended for you" />
@@ -366,37 +391,23 @@ export default function Home() {
             onPress={rec.href ? () => go(rec.href!) : undefined}
           />
         </View>
-      ) : null}
-
-      {nextQ.data?.path ? (
-        <View style={styles.section} testID="home-path">
-          <SectionHeader title="Your learning path" action={{ label: 'Open', onPress: () => go(`/paths/${nextQ.data!.path!.id}`), testID: 'home-path-open' }} />
-          <ListRow
-            testID="home-path-next"
-            icon="map-marker-path"
-            eyebrow={nextQ.data.path.title}
-            title={nextQ.data.path.next_activity ? `Next: ${nextQ.data.path.next_activity.title}` : 'All stages done'}
-            subtitle={pathProgressLabel(nextQ.data.path)}
-            onPress={() => go(nextQ.data!.path!.next_activity?.href ?? `/paths/${nextQ.data!.path!.id}`)}
-          />
+      ) : reading ? (
+        <View style={styles.section} testID="home-recommendation">
+          <SectionHeader title="Recommended for you" />
+          <ListRow testID="home-read-next" icon="newspaper-variant-outline" tone="neutral"
+            eyebrow="Read next" title={reading.title}
+            subtitle={`${reading.level} · ${reading.minutes} min${reading.reasons[0] ? ` · ${reading.reasons[0]}` : ''}`}
+            onPress={() => go(`/read/${reading.id}`)} />
         </View>
-      ) : s && !isNew && nextQ.data ? (
-        <View style={styles.section}>
+      ) : !path && s && !isNew && nextQ.data ? (
+        <View style={styles.section} testID="home-recommendation">
+          <SectionHeader title="Recommended for you" />
           <ListRow testID="home-path-start" icon="map-marker-path" tone="neutral" title="Follow a learning path"
             subtitle="A step-by-step plan for your goal, from the words you already know" onPress={() => go('/paths')} />
         </View>
       ) : null}
 
-      {nextQ.data?.reading ? (
-        <View style={styles.section} testID="home-reading">
-          <ListRow testID="home-read-next" icon="newspaper-variant-outline" tone="neutral"
-            eyebrow="Read next" title={nextQ.data.reading.title}
-            subtitle={`${nextQ.data.reading.level} · ${nextQ.data.reading.minutes} min · ${nextQ.data.reading.reasons[0] ?? ''}`}
-            onPress={() => go(`/read/${nextQ.data!.reading!.id}`)} />
-        </View>
-      ) : null}
-
-      {/* E. Explore vocabulary */}
+      {/* F. A small Discover selection (levels and exams live in Discover) */}
       <View style={styles.section}>
         <SectionHeader
           title="Explore vocabulary"
@@ -417,41 +428,16 @@ export default function Home() {
             contentContainerStyle={styles.railContent}
             testID="home-topics-rail"
           >
-            {topics.slice(0, 8).map((t) => (
+            {topics.slice(0, HOME_TOPICS).map((t) => (
               <CollectionTile key={t.slug} item={t} onPress={() => go(`/topic/${t.slug}`)} testID={`home-topic-${t.slug}`} />
             ))}
           </ScrollView>
         ) : (
           <AppText variant="caption" color={colors.muted}>New topics are on the way.</AppText>
         )}
-
-        <AppText variant="label" color={colors.onSurfaceTertiary} style={{ marginTop: 20, marginBottom: 10 }}>Browse by level</AppText>
-        <View style={styles.levels}>
-          {LEVELS.map((l) => (
-            <Chip
-              key={l}
-              label={l}
-              accessibilityLabel={`Browse ${l} level words`}
-              onPress={() => go(`/(tabs)/discover?level=${l}&t=${Date.now()}`)}
-              testID={`home-level-${l}`}
-            />
-          ))}
-        </View>
-
-        {activeExam ? (
-          <ListRow
-            style={{ marginTop: 16 }}
-            testID="active-exam-card"
-            icon="school-outline"
-            eyebrow="Your exam"
-            title={`${activeExam.name} vocabulary`}
-            subtitle={`${activeExam.word_count} key words`}
-            onPress={() => go(`/exam/${activeExam.slug}`)}
-          />
-        ) : null}
       </View>
 
-      {/* F. Your progress */}
+      {/* G. This week (details in Progress) */}
       <View style={styles.section}>
         <SectionHeader
           title="Your progress"
@@ -497,5 +483,4 @@ const useStyles = makeStyles((t) => ({
   section: { marginTop: t.layout.sectionGap },
   rail: { marginHorizontal: -t.layout.screenPadding },
   railContent: { paddingHorizontal: t.layout.screenPadding, gap: t.spacing.md },
-  levels: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm },
 }));

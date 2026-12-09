@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { clockQuery } from '@/src/utils/dailyPlan';
+import { clientClock, clockQuery } from '@/src/utils/dailyPlan';
+import { dailyTarget, goalA11yLabel, goalLabel, goalProgress, homeSummaryKey, type GoalSummary } from '@/src/utils/dailyGoal';
+import { useLocalDay } from '@/src/hooks/useLocalDay';
 import { usePreferences } from '@/src/i18n/PreferencesProvider';
 import { View, Pressable, TextInput, Linking, Platform } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
@@ -31,13 +33,13 @@ type ProfileData = {
   user: { user_id: string; email?: string; name?: string; picture?: string | null; created_at?: string };
   profile: { daily_minutes?: number; level?: string | null; reason?: string | null; exam_slug?: string | null };
 };
-type Summary = { goal: { target: number; done: number } };
+type Summary = GoalSummary;
 
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const REASONS = ['School', 'English test', 'IELTS', 'TOEFL', 'SAT', 'GRE', 'Study abroad', 'Career', 'Everyday English', 'Academic English'];
 
 /** Words per day for a time budget: the same rule the daily plan uses. */
-const wordsFor = (minutes: number) => Math.max(5, Math.round(minutes * 1.2));
+const wordsFor = dailyTarget;
 
 function errMsg(e: unknown) {
   if (e instanceof ApiError) return e.network ? "You're offline. Try again when connected." : e.message;
@@ -53,11 +55,11 @@ export default function Profile() {
   const { user, signOut, refresh } = useAuth();
   const ent = useEntitlement();
   const { isAdmin } = useIsAdmin();
-  const tz = new Date().getTimezoneOffset();
   const { fmt, prefs: userPrefs } = usePreferences();
 
   const profQ = useQuery({ queryKey: ['profile'], queryFn: () => api<ProfileData>('/profile') });
-  const sumQ = useQuery({ queryKey: ['home-summary', tz], queryFn: () => api<Summary>(`/home/summary?${clockQuery()}`) });
+  const day = useLocalDay();
+  const sumQ = useQuery({ queryKey: homeSummaryKey(clientClock(), day), queryFn: () => api<Summary>(`/home/summary?${clockQuery()}`) });
   const prof = profQ.data?.profile;
 
   // ---- device preferences ----
@@ -113,7 +115,7 @@ export default function Profile() {
   };
 
   const minutes = prof?.daily_minutes ?? 10;
-  const goal = sumQ.data?.goal;
+  const goal = sumQ.data ? goalProgress(sumQ.data) : null;
   const newCap = ent.limits?.daily_new_words;
   const name = profQ.data?.user.name || user?.name || '';
   const joined = profQ.data?.user.created_at ? new Date(profQ.data.user.created_at) : null;
@@ -165,8 +167,8 @@ export default function Profile() {
           <View testID="profile-goal">
             {goal ? (
               <>
-                <AppText variant="bodyStrong">{goal.done} of {goal.target} words today</AppText>
-                <ProgressBar value={goal.target ? goal.done / goal.target : 0} style={{ marginTop: 8 }} accessibilityLabel={`${goal.done} of ${goal.target} words practised today`} />
+                <AppText variant="bodyStrong">{goalLabel(goal)}</AppText>
+                <ProgressBar value={goal.fraction} style={{ marginTop: 8 }} accessibilityLabel={goalA11yLabel(goal)} />
               </>
             ) : null}
             <AppText variant="label" color={colors.onSurfaceTertiary} style={styles.sub}>Time each day</AppText>
