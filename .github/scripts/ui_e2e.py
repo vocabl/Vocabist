@@ -303,13 +303,18 @@ def scroll_content(times=3):
 
 
 def tab_centers(root):
-    """Where to tap each tab: its icon, just above the label (the lowest exact match on screen).
-    The labels sit on the bottom edge of a small emulator screen, inside the system gesture
-    area, where a burst of taps can be taken as a system gesture."""
+    """Where to tap each tab: just inside the top edge of its tab button. The tab bar sits on
+    the bottom edge of a small emulator screen, inside the system gesture area; taps near the
+    labels (about 25 px from the bottom) were taken as a HOME gesture in fast sequences
+    (system log: HOME intent from the launcher, no crash). Falls back to just above the label."""
     out = {}
     for label_ in ("Home", "Discover", "Practice", "Saved", "Profile"):
+        buttons = [n for n in nodes(root) if (n.get("content-desc") or "") == label_ and n.get("clickable") == "true"]
         hits = [n for n in nodes(root) if (n.get("text") or "") == label_ or (n.get("content-desc") or "") == label_]
-        if hits:
+        if buttons:
+            n = max(buttons, key=lambda n: center(n)[1])
+            out[label_] = (center(n)[0], _bounds(n)[1] + 6)
+        elif hits:
             n = max(hits, key=lambda n: center(n)[1])
             x, _ = center(n)
             out[label_] = (x, max(_bounds(n)[1] - 14, 0))
