@@ -555,12 +555,18 @@ def base():
     chip = next((x for x in nodes(root) if re.search(r" · (A1|A2|B1|B2|C1|C2)$", x.get("text") or "")), None)
     if chip is not None:
         tap(chip)
-        n, root = wait_for("no score is shown", 20, "speaking-word")
         # Learning Experience Expansion: recording is local and always offered; without Azure there
-        # is no Send button, no score, and the microphone is requested only after tapping Record
+        # is no Send button, no score, and the microphone is requested only after tapping Record.
+        # The "no score" note sits below the fold on small screens, so scroll to it.
+        n, root = wait_for("Record yourself", 20, "speaking-word")
+        has_record = n is not None and find(root, "Record", exact=True) is not None
+        no_prompt = not permission_dialog(root)
+        note, root2 = scroll_to("no score is shown", name="speaking-word-note")
         record("listen-and-repeat without Azure (local Record, no Send, no score)",
-               n is not None and find(root, "Record", exact=True) is not None
-               and find(root, "Send for pronunciation feedback") is None and not permission_dialog(root))
+               has_record and no_prompt and note is not None
+               and find(root, "Send for pronunciation feedback") is None
+               and find(root2, "Send for pronunciation feedback") is None,
+               f"record={has_record} prompt={not no_prompt} note={note is not None}")
     else:
         record("listen-and-repeat without Azure (local Record, no Send, no score)", False, "no word chip")
     open_link("visual-capture")
