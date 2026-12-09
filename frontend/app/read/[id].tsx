@@ -55,7 +55,9 @@ export default function Reader() {
 
   // ---- reading position (this device only) -------------------------------------------
   const scrollRef = useRef<any>(null);
-  const openedAt = useRef(Date.now());
+  const openedAt = useRef(0);
+  useEffect(() => { openedAt.current = Date.now(); }, [id]);
+  const [minutesHere, setMinutesHere] = useState(0);   // measured when the answers are checked
   const pos = useRef<{ progress: number; offset: number; dirty: boolean }>({ progress: 0, offset: 0, dirty: false });
   const [saved, setSaved] = useState<ReadingEntry | null>(null);   // the stored position when the article opened
   const [restored, setRestored] = useState(false);
@@ -119,6 +121,7 @@ export default function Reader() {
     setChecking(true);
     try {
       setResult(await api<CheckResult>(`/articles/${id}/check`, { method: 'POST', body: { answers: ready } }));
+      setMinutesHere(openedAt.current ? Math.round((Date.now() - openedAt.current) / 60000) : 0);
       persist({ completed: true, progress: 1 });
       for (const k of ['articles', 'articles-recommended', 'progress-overview']) qc.invalidateQueries({ queryKey: [k] });
     } catch { toast.show('Could not check your answers. Please try again.', 'error'); }
@@ -206,7 +209,6 @@ export default function Reader() {
     );
   }
 
-  const minutesHere = Math.round((Date.now() - openedAt.current) / 60000);
   const resumed = restored && !!saved;
 
   return (
