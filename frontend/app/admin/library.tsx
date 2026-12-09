@@ -43,7 +43,8 @@ export default function AdminLibrary() {
   const [reason, setReason] = useState<Record<string, string>>({});
   const [edit, setEdit] = useState<Record<string, string>>({});
   useEffect(() => { const t = setTimeout(() => setTerm(search), 300); return () => clearTimeout(t); }, [search]);
-  useEffect(() => { setCategory(null); setOpen(null); }, [kind]);
+  // a new kind: its own categories, nothing open
+  const switchKind = (k: LibraryKind) => { if (k !== kind) { setKind(k); setCategory(null); setOpen(null); } };
 
   const list = useInfiniteQuery({
     queryKey: ['admin-library', kind, term.trim(), status, category, level],
@@ -51,7 +52,7 @@ export default function AdminLibrary() {
     initialPageParam: 0,
     getNextPageParam: (last: LibraryPreview, pages: LibraryPreview[]) => nextOffset(last, pages.map((p) => p.items)),
   });
-  const pages = list.data?.pages ?? [];
+  const pages = useMemo(() => list.data?.pages ?? [], [list.data]);
   const items = useMemo(() => mergeById(pages.map((p) => p.items)), [pages]);
   const first = pages[0];
   const detail = useQuery({ queryKey: ['admin-library-record', kind, open], enabled: !!open,
@@ -92,8 +93,8 @@ export default function AdminLibrary() {
     <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40 }]}>
       <AdminHeader title="Content library" subtitle={first ? `${first.library_total} records · version ${first.version}` : 'Loading'} />
       <View style={rs.row}>
-        <Chip label="Real-world English" selected={kind === 'scenarios'} onPress={() => setKind('scenarios')} testID="library-kind-scenarios" />
-        <Chip label="Confused words" selected={kind === 'comparisons'} onPress={() => setKind('comparisons')} testID="library-kind-comparisons" />
+        <Chip label="Real-world English" selected={kind === 'scenarios'} onPress={() => switchKind('scenarios')} testID="library-kind-scenarios" />
+        <Chip label="Confused words" selected={kind === 'comparisons'} onPress={() => switchKind('comparisons')} testID="library-kind-comparisons" />
       </View>
       {first ? (
         <AppText size={12} color={c.muted} testID="library-counts">

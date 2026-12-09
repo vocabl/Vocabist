@@ -25,7 +25,7 @@ export function useLibraryList<T extends { id: string }, K extends string>(base:
     getNextPageParam: (last: Page, pages: Page[]) => nextOffset(last, pages.map((p) => p[key] ?? [])),
     staleTime: 60_000,
   });
-  const pages = q.data?.pages ?? [];
+  const pages = useMemo(() => q.data?.pages ?? [], [q.data]);
   const items = useMemo(() => mergeById(pages.map((p) => p[key] ?? [])), [pages, key]);
   const first = pages[0];
   return {
