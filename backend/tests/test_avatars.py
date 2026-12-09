@@ -79,7 +79,7 @@ def test_a_photo_is_only_ever_served_to_its_owner(env):
     assert c.get("/api/profile/avatar").status_code == 401
     assert c.put("/api/profile/avatar", json={"image": url(jpeg())}).status_code == 401
     # no route accepts another account's id
-    paths = [r.path for r in server.app.routes if "avatar" in getattr(r, "path", "")]
+    paths = [r.path for r in list(server.app.routes) + list(server.api.routes) if "avatar" in getattr(r, "path", "")]
     assert paths and all("{" not in p for p in paths), paths
     # B replacing or removing their photo leaves A's alone
     c.put("/api/profile/avatar", headers=B, json={"image": url(png(), "image/png")})
