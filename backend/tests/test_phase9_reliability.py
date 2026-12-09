@@ -7,7 +7,7 @@
 - bcrypt runs in a worker thread, so other requests are not stalled while a password is checked;
 - /words reads progress only for the words on the page;
 - PDF parsing runs off the event loop.
-Measurements are written to the GitHub job summary when GITHUB_STEP_SUMMARY is set."""
+Measurements appear in pytest's warnings summary (and the GitHub job summary when GITHUB_STEP_SUMMARY is set)."""
 import asyncio
 import os
 import sys
@@ -23,7 +23,13 @@ import process_state as ps  # noqa: E402
 BACKEND = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+class Measurement(UserWarning):
+    """A measured number, shown in pytest's warnings summary so CI logs keep it."""
+
+
 def _summary(line: str) -> None:
+    import warnings
+    warnings.warn(line, Measurement)
     path = os.environ.get("GITHUB_STEP_SUMMARY")
     if path:
         with open(path, "a") as fh:

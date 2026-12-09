@@ -1405,7 +1405,7 @@ _RECENT_ATTEMPTS: dict = {}     # (user_id, attempt_id) -> response; first line 
 _RECENT_ATTEMPTS_MAX = 5000
 # Ceilings for the other in-process dicts (process_state.py). One worker per instance today.
 _COMPLETED_SESSIONS_MAX = 5000
-_AUDIO_URL_CHECKS_MAX = 5000
+_AUDIO_CHECK_CACHE_MAX = 5000
 _HITS_MAX_USERS = 10000          # hourly-limit dicts: users with a hit in the last hour
 _SPEAK_RESULTS_MAX = 2000
 
@@ -2824,7 +2824,7 @@ async def audio_url_ok(url: Optional[str]) -> bool:
         ok = r.status_code in (200, 206) and (ctype.startswith("audio/") or audio_media_type(r.content) is not None)
     except Exception:
         ok = False
-    bounded_put(_AUDIO_URL_CHECKS, url, (ok, _t.monotonic()), _AUDIO_URL_CHECKS_MAX)
+    bounded_put(_AUDIO_URL_CHECKS, url, (ok, _t.monotonic()), _AUDIO_CHECK_CACHE_MAX)
     return ok
 
 
