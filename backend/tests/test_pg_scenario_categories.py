@@ -20,11 +20,20 @@ pytestmark = pytest.mark.skipif(not DSN, reason="VOCABIST_PG_TEST_DSN not set (P
 MIGRATION = os.path.join(os.path.dirname(HERE), "migrations", "proposed", "026_scenario_categories.sql")
 
 
+CREATED = {"scenarios": [], "word_comparisons": []}
+
+
 @pytest.fixture(scope="module")
 def pg():
     from pg_allowance_worker import connect
     conn = connect(_safe_dsn())
     yield conn
+    # Later test modules re-run migrations 022/023, whose narrower CHECK would fail on rows left
+    # in the new categories: remove every row this module created.
+    with conn.cursor() as c:
+        for table, ids in CREATED.items():
+            if ids:
+                c.execute(f"DELETE FROM public.{table} WHERE id = ANY(%s)", (ids,))
     conn.close()
 
 
@@ -35,6 +44,7 @@ def _insert(pg, sid, category, **over):
     vals = [json.dumps(v) if isinstance(v, (list, dict)) else v for v in row.values()]
     with pg.cursor() as c:
         c.execute(f"INSERT INTO public.scenarios ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))})", vals)
+    CREATED["scenarios"].append(sid)
 
 
 def _constraint(pg):
@@ -85,4 +95,5 @@ def test_library_records_fit_the_tables(pg):
                       "'AI_GENERATED')",
                       (cid, cmp["title"], cmp["level"], json.dumps(cmp["headwords"]), cmp["summary"], json.dumps(cmp["items"]),
                        json.dumps(cmp["typical_errors"]), json.dumps(cmp["questions"]), json.dumps(cmp["regional_notes"])))
+            CREATED["word_comparisons"].append(cid)
     assert len(seen) >= 20 and len(kinds) == 7
