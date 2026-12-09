@@ -33,7 +33,7 @@ CONFUSION_MIN = 2
 LISTENING_MIN_ANSWERS = 5
 LISTENING_WEAK = 0.6
 MAX_WORDS = 8
-LISTENING_MODES = {"listening_choice", "listening_spelling"}
+LISTENING_MODES = {"listening_choice", "listening_spelling", "listening_sentence"}
 
 
 def _skills(p: Dict[str, Any]) -> Dict[str, Any]:

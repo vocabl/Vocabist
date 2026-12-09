@@ -48,7 +48,9 @@ test('speaking records only on tap, deletes the file and has no unknown-accent l
   const s = src('app/speaking/index.tsx');
   assert.match(s, /const start = async \(\) => \{[\s\S]*requestRecordingPermissionsAsync/);   // permission on Record only
   assert.doesNotMatch(s, /useEffect\(\(\) => \{\s*requestRecordingPermissionsAsync/);
-  assert.match(s, /discard\(uri\);\s*\/\/ the recording leaves the phone only as this request/);
+  // Phase 7 (speech): the file is kept for "Play my recording" and deleted on the next recording or on leaving
+  assert.match(s, /keepRecording\(uri\);\s*\/\/ the recording leaves the phone only as this request/);
+  assert.match(s, /discard\(myRecordingRef\.current\)/);
   assert.match(s, /testID="speaking-unavailable"/);
   assert.match(s, /testID="speaking-cancel"/);
   const app = JSON.parse(src('app.json'));

@@ -23,6 +23,10 @@ export type Question = {
   input?: 'text' | 'sentence';
   hint?: string | null;
   audio?: boolean;
+  /** listening_sentence: the prompt is one stored example sentence, not the word alone */
+  audio_kind?: 'word' | 'sentence';
+  sentence?: string | null;
+  example_index?: number | null;
   teach?: boolean;
   reinforce?: boolean;
   status?: string;
@@ -84,6 +88,7 @@ export const MODE_LABEL: Record<string, string> = {
   context_choice: 'Meaning in context',
   listening_choice: 'Listening',
   listening_spelling: 'Listen and spell',
+  listening_sentence: 'Listen to a sentence',
   collocation: 'Natural word partners',
   sentence_usage: 'Use it',
   true_false: 'True or false',

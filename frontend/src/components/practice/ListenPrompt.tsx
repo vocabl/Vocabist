@@ -3,15 +3,20 @@ import { View, Pressable, ActivityIndicator } from 'react-native';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 import { Icon } from '../Icon';
-import { playWordPronunciation, type WordAudio } from '@/src/utils/audio';
+import { playExampleSentence, playWordPronunciation, type WordAudio } from '@/src/utils/audio';
 
-type Props = { wordId: string; headword: string; onUnavailable: () => void };
+type Props = {
+  wordId: string; headword: string; onUnavailable: () => void;
+  /** listening_sentence: play this stored example sentence (its index in the word's examples) */
+  sentence?: string | null; exampleIndex?: number | null;
+};
 
 /**
- * Plays the word (dictionary → generated → device voice). If nothing can play,
- * the student is offered to skip; a listening question is never forced.
+ * Plays the word (dictionary → generated → device voice), or one stored example sentence
+ * (generated → device voice), at normal speed or slower. If nothing can play, the student is
+ * offered to skip; a listening question is never forced.
  */
-export function ListenPrompt({ wordId, headword, onUnavailable }: Props) {
+export function ListenPrompt({ wordId, headword, onUnavailable, sentence, exampleIndex }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const [audio, setAudio] = useState<WordAudio | null>(null);
@@ -19,14 +24,22 @@ export function ListenPrompt({ wordId, headword, onUnavailable }: Props) {
   const [failed, setFailed] = useState(false);
   const [played, setPlayed] = useState(false);
 
-  const play = async () => {
+  const what = sentence ? 'sentence' : 'word';
+
+  const play = async (slow = false) => {
     if (loading) return;
     setLoading(true);
     setFailed(false);
     try {
-      const res = await playWordPronunciation(wordId, headword, undefined, audio);
-      if (res.audio) setAudio(res.audio);
-      if (res.source === 'none') setFailed(true);
+      let ok: boolean;
+      if (sentence) {
+        ok = (await playExampleSentence(wordId, sentence, exampleIndex ?? 0, slow)) !== 'none';
+      } else {
+        const res = await playWordPronunciation(wordId, headword, undefined, audio, slow);
+        if (res.audio) setAudio(res.audio);
+        ok = res.source !== 'none';
+      }
+      if (!ok) setFailed(true);
       else setPlayed(true);
     } finally {
       setLoading(false);
@@ -37,10 +50,10 @@ export function ListenPrompt({ wordId, headword, onUnavailable }: Props) {
     <View style={styles.wrap}>
       <Pressable
         testID="listen-play"
-        onPress={play}
+        onPress={() => play()}
         style={({ pressed }) => [styles.play, pressed && { opacity: 0.85 }]}
         accessibilityRole="button"
-        accessibilityLabel={played ? 'Play the word again' : 'Play the word'}
+        accessibilityLabel={played ? `Play the ${what} again` : `Play the ${what}`}
         accessibilityState={{ busy: loading }}
       >
         {loading ? <ActivityIndicator color={colors.onBrand} /> : <Icon name="volume-high" size={30} color={colors.onBrand} />}
@@ -48,6 +61,12 @@ export function ListenPrompt({ wordId, headword, onUnavailable }: Props) {
       <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }}>
         {loading ? 'Loading audio…' : played ? 'Tap to hear it again' : 'Tap to listen'}
       </AppText>
+      {played && !loading ? (
+        <Pressable onPress={() => play(true)} accessibilityRole="button" accessibilityLabel={`Play the ${what} more slowly`}
+          hitSlop={8} style={styles.skip} testID="listen-slow">
+          <AppText variant="label" color={colors.brand}>Play it slower</AppText>
+        </Pressable>
+      ) : null}
       {failed ? (
         <View style={styles.failed} accessibilityLiveRegion="polite">
           <AppText variant="caption" color={colors.onErrorSoft} style={{ textAlign: 'center' }}>

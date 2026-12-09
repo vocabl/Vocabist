@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Pressable, Linking } from 'react-native';
+import { View, Pressable, Linking, AppState, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import {
-  AudioQuality, IOSOutputFormat, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder,
-  type RecordingOptions,
+  AudioQuality, IOSOutputFormat, getRecordingPermissionsAsync, requestRecordingPermissionsAsync, setAudioModeAsync,
+  useAudioRecorder, type RecordingOptions,
 } from 'expo-audio';
 import { File } from 'expo-file-system';
 import { makeStyles, useTheme } from '@/src/theme';
@@ -17,15 +17,19 @@ import { Screen, ScreenHeader } from '@/src/components/Screen';
 import { SectionHeader } from '@/src/components/SectionHeader';
 import { Skeleton } from '@/src/components/Skeleton';
 import { api, ApiError } from '@/src/api/client';
-import { playExampleSentence, playWordPronunciation } from '@/src/utils/audio';
+import {
+  getPreferredAccent, playAudioUrl, playExampleSentence, playWordPronunciation, speakOnDevice, stopAudio,
+} from '@/src/utils/audio';
 import { newRequestId } from '@/src/utils/serverSession';
 import {
-  audioDataUrl, canRecord, languageLabel, metricRows, resultSummary, speakingChoices, speakingError, wordIssues,
+  audioDataUrl, canRecord, canRetrySend, flaggedWords, languageLabel, metricRows, pickerPath, resultSummary,
+  sentenceIndex, speakingChoices, speakingError,
   type PickWord, type RecordState, type SpeakingResult, type SpeakingStatus,
 } from '@/src/utils/speaking';
 
 type Kind = 'word' | 'sentence' | 'reply';
 type WordDetail = { word: { id: string; headword: string; example?: string | null; easy_example?: string | null } };
+type ProfileLevel = { profile?: { level?: string | null } };
 
 // 16 kHz mono. iOS records WAV PCM directly; Android records AAC, which the server converts.
 const RECORDING: RecordingOptions = {
@@ -35,6 +39,8 @@ const RECORDING: RecordingOptions = {
     linearPCMBitDepth: 16, linearPCMIsBigEndian: false, linearPCMIsFloat: false },
   web: { mimeType: 'audio/webm' },
 };
+// Android's AAC needs converting on the server (ffmpeg); iOS sends WAV, which never does.
+const COMPRESSED_RECORDING = Platform.OS === 'android';
 
 function discard(uri: string | null) {
   if (!uri) return;
@@ -42,10 +48,13 @@ function discard(uri: string | null) {
 }
 
 /**
- * Speaking studio. Listen, then say it. Pronunciation feedback appears only when the server
- * has a pronunciation-assessment provider; otherwise this is a listen-and-repeat practice and
- * the microphone is never used. Recording starts only when the learner taps Record, stops at
- * 30 seconds, and the file is deleted from the phone as soon as it has been sent.
+ * Speaking studio. Listen (normal or slower), then say it. Pronunciation feedback appears only
+ * when the server has a pronunciation-assessment provider; otherwise this is a listen-and-repeat
+ * practice and the microphone is never used. Recording starts only when the learner taps
+ * Record and stops at 30 seconds. The file stays on the phone (so the learner can play it back)
+ * only until they record again, cancel, choose another word or leave this screen; it is sent
+ * once to the speech service and Vocabist does not store it. Leaving the app while recording
+ * discards the recording. Speaking never changes progress or the daily goal.
  */
 export default function SpeakingScreen() {
   const styles = useStyles();
@@ -57,11 +66,19 @@ export default function SpeakingScreen() {
   const [kind, setKind] = useState<Kind>(params.kind === 'reply' ? 'reply' : params.kind === 'sentence' ? 'sentence' : 'word');
   const statusQ = useQuery({ queryKey: ['speaking-status'], queryFn: () => api<SpeakingStatus>('/speaking/status') });
   const wordQ = useQuery({ queryKey: ['word', wordId], enabled: !!wordId, queryFn: () => api<WordDetail>(`/words/${wordId}`) });
-  // Opened from the Practice tab without a word: offer saved words, then other published words.
+  // Opened from the Practice tab without a word: offer saved words, then published words at
+  // the learner's level (all levels when the level is not set or nothing is at that level).
   const pickNeeded = !wordId && params.kind !== 'reply';
+  const profileQ = useQuery({ queryKey: ['profile'], enabled: pickNeeded, queryFn: () => api<ProfileLevel>('/profile') });
+  const level = profileQ.data?.profile?.level ?? null;
   const savedQ = useQuery({ queryKey: ['saved'], enabled: pickNeeded, queryFn: () => api<{ words: PickWord[] }>('/saved') });
-  const othersQ = useQuery({ queryKey: ['speaking-words'], enabled: pickNeeded,
-    queryFn: () => api<{ words: PickWord[] }>('/words?limit=12') });
+  const othersQ = useQuery({ queryKey: ['speaking-words', level], enabled: pickNeeded && !profileQ.isLoading,
+    queryFn: async () => {
+      const atLevel = await api<{ words: PickWord[] }>(pickerPath(level));
+      if (atLevel.words?.length || pickerPath(level) === pickerPath(null)) return { ...atLevel, level: pickerPath(level) !== pickerPath(null) };
+      return { ...(await api<{ words: PickWord[] }>(pickerPath(null))), level: false };
+    } });
+  const pickedLevel = othersQ.data?.level && level ? String(level).toUpperCase() : null;
   const choices = speakingChoices(savedQ.data?.words, othersQ.data?.words);
   const recorder = useAudioRecorder(RECORDING);
   const [state, setState] = useState<RecordState>('idle');
@@ -69,30 +86,69 @@ export default function SpeakingScreen() {
   const [error, setError] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
   const requestId = useRef<string | null>(null);
-  // kept only while an offline retry is possible; state (not a ref) because the retry button depends on it
+  // kept only while a retry is possible; state (not a ref) because the retry button depends on it
   const [pendingAudio, setPendingAudio] = useState<string | null>(null);
+  // the learner's own recording, on this phone only, for "Play my recording"
+  const [myRecording, setMyRecording] = useState<string | null>(null);
+  const myRecordingRef = useRef<string | null>(null);
   const elapsed = useRef(0);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  // one recording at a time: set synchronously so a double tap cannot start a second one
+  const busy = useRef(false);
+  const recording = useRef(false);
+  const finishing = useRef(false);
+  const finishRef = useRef<() => void>(() => {});
+  const cancelRef = useRef<(why?: string) => void>(() => {});
+  const deniedRef = useRef(false);
   const status = statusQ.data;
-  const recordable = canRecord(status);
+  const recordable = canRecord(status, COMPRESSED_RECORDING);
   const maxSeconds = status?.max_seconds ?? 30;
 
   const w = wordQ.data?.word;
   const sentence = (w?.easy_example || w?.example || '').trim();
   const target = kind === 'reply' ? replyText : kind === 'sentence' ? sentence : w?.headword ?? '';
+  const busyNow = state === 'asking' || state === 'recording' || state === 'checking';
+
+  const keepRecording = (uri: string | null) => {
+    if (myRecordingRef.current && myRecordingRef.current !== uri) discard(myRecordingRef.current);
+    myRecordingRef.current = uri;
+    setMyRecording(uri);
+  };
 
   useEffect(() => () => {
     if (timer.current) clearInterval(timer.current);
     recorder.stop().then(() => discard(recorder.uri)).catch(() => {});
+    discard(myRecordingRef.current);
     setAudioModeAsync({ allowsRecording: false }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const listen = async () => {
+  // Leaving the app while recording discards that recording (nothing half-finished is sent).
+  // Coming back after allowing the microphone in Settings makes Record usable again.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next !== 'active' && recording.current) cancelRef.current('Recording stopped because you left the app. Nothing was sent.');
+      if (next === 'active' && deniedRef.current) {
+        getRecordingPermissionsAsync().then((p) => {
+          if (p.granted) { deniedRef.current = false; setState('idle'); }
+        }).catch(() => {});
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  const listen = async (slow = false) => {
     if (!w) return;
-    if (kind === 'sentence' && sentence) await playExampleSentence(w.id, sentence);
-    else await playWordPronunciation(w.id, w.headword, undefined, null);
+    if (kind === 'sentence' && sentence) await playExampleSentence(w.id, sentence, sentenceIndex(w.example, w.easy_example), slow);
+    else await playWordPronunciation(w.id, w.headword, undefined, null, slow);
   };
+
+  const playMine = async () => {
+    if (!myRecording) return;
+    try { await playAudioUrl(myRecording); } catch { setError('Your recording could not be played.'); }
+  };
+
+  const hearWord = async (word: string) => { await speakOnDevice(word, await getPreferredAccent(), true); };
 
   const send = async (dataUrl: string) => {
     setState('checking');
@@ -108,39 +164,54 @@ export default function SpeakingScreen() {
       setPendingAudio(null);
       requestId.current = null;
     } catch (e) {
-      const offline = e instanceof ApiError && e.network;
-      if (!offline) { setPendingAudio(null); requestId.current = null; }   // keep only for an offline retry
-      setError(speakingError(offline ? null : e instanceof ApiError ? e.status : 0, e instanceof Error ? e.message : undefined));
+      const code = e instanceof ApiError && e.network ? null : e instanceof ApiError ? e.status : 0;
+      // the same recording and request id can be sent again (never charged twice) only when it
+      // did not reach the service or the service failed; otherwise it is dropped
+      if (!canRetrySend(code)) { setPendingAudio(null); requestId.current = null; }
+      setError(speakingError(code, e instanceof Error ? e.message : undefined));
       setState('error');
+    } finally {
+      busy.current = false;
     }
   };
 
   const start = async () => {
+    if (busy.current) return;                           // already asking, recording or checking
+    busy.current = true;
+    stopAudio();
+    keepRecording(null);                                // a new recording replaces the last one
+    setPendingAudio(null);
+    requestId.current = null;
     setError(null);
     setResult(null);
     setState('asking');
     const perm = await requestRecordingPermissionsAsync().catch(() => null);
-    if (!perm?.granted) { setState('denied'); return; }
+    if (!perm?.granted) { deniedRef.current = true; busy.current = false; setState('denied'); return; }
+    deniedRef.current = false;
     try {
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
       recorder.record();
     } catch {
+      busy.current = false;
       setError('The microphone could not start. Please try again.');
       setState('error');
       return;
     }
+    recording.current = true;
+    finishing.current = false;
     elapsed.current = 0;
     setSeconds(0);
     setState('recording');
     timer.current = setInterval(() => {
       elapsed.current += 1;
       setSeconds(elapsed.current);
-      if (elapsed.current >= maxSeconds) finish();     // the provider's limit (30 s)
+      if (elapsed.current >= maxSeconds) finishRef.current();     // the provider's limit (30 s)
     }, 1000);
   };
 
   const stopRecorder = async (): Promise<string | null> => {
+    recording.current = false;
     if (timer.current) { clearInterval(timer.current); timer.current = null; }
     try { await recorder.stop(); } catch { /* not recording */ }
     await setAudioModeAsync({ allowsRecording: false }).catch(() => {});
@@ -148,16 +219,19 @@ export default function SpeakingScreen() {
   };
 
   const finish = async () => {
+    if (finishing.current || !recording.current) return;   // Stop tapped twice, or the 30 s limit at the same time
+    finishing.current = true;
     const uri = await stopRecorder();
-    if (!uri) { setState('error'); setError('Nothing was recorded. Please try again.'); return; }
+    if (!uri) { busy.current = false; setState('error'); setError('Nothing was recorded. Please try again.'); return; }
     let dataUrl: string;
     try {
       const b64 = await new File(uri).base64();
-      discard(uri);                                      // the recording leaves the phone only as this request
+      keepRecording(uri);   // the recording leaves the phone only as this request; the file is deleted on the next recording or on leaving
       dataUrl = audioDataUrl(b64, uri);
       setPendingAudio(dataUrl);
     } catch {
       discard(uri);
+      busy.current = false;
       setState('error');
       setError('The recording could not be read. Please try again.');
       return;
@@ -165,8 +239,25 @@ export default function SpeakingScreen() {
     await send(dataUrl);
   };
 
-  const cancel = async () => {
+  const cancel = async (why?: string) => {
+    if (!recording.current) return;
     discard(await stopRecorder());
+    busy.current = false;
+    setError(why ?? null);
+    setState(why ? 'error' : 'idle');
+  };
+
+  useEffect(() => {
+    finishRef.current = () => { finish(); };
+    cancelRef.current = (why?: string) => { cancel(why); };
+  });
+
+  const resetForNewTarget = () => {
+    keepRecording(null);
+    setPendingAudio(null);
+    requestId.current = null;
+    setResult(null);
+    setError(null);
     setState('idle');
   };
 
@@ -186,19 +277,23 @@ export default function SpeakingScreen() {
 
       {kind !== 'reply' && w ? (
         <View style={styles.chips}>
-          <Chip label="The word" selected={kind === 'word'} onPress={() => { setKind('word'); setResult(null); }} testID="speak-kind-word" />
-          {sentence ? <Chip label="A sentence" selected={kind === 'sentence'} onPress={() => { setKind('sentence'); setResult(null); }} testID="speak-kind-sentence" /> : null}
+          <Chip label="The word" selected={kind === 'word'}
+            onPress={() => { if (kind !== 'word' && !busyNow) { resetForNewTarget(); setKind('word'); } }} testID="speak-kind-word" />
+          {sentence ? (
+            <Chip label="A sentence" selected={kind === 'sentence'}
+              onPress={() => { if (kind !== 'sentence' && !busyNow) { resetForNewTarget(); setKind('sentence'); } }} testID="speak-kind-sentence" />
+          ) : null}
         </View>
       ) : null}
 
       {!target && pickNeeded ? (
         <View style={styles.section} testID="speaking-pick">
-          <SectionHeader title="Choose a word" subtitle="Your saved words come first" />
+          <SectionHeader title="Choose a word" subtitle={pickedLevel ? `Your saved words come first, then words at ${pickedLevel}` : 'Your saved words come first'} />
           {savedQ.isLoading || othersQ.isLoading ? <Skeleton height={64} /> : choices.length ? (
             <View style={styles.pickWrap}>
               {choices.map((c) => (
                 <Chip key={c.id} label={c.cefr ? `${c.headword} · ${c.cefr}` : c.headword}
-                  onPress={() => { setResult(null); setKind('word'); router.setParams({ word: c.id }); }}
+                  onPress={() => { resetForNewTarget(); setKind('word'); router.setParams({ word: c.id }); }}
                   accessibilityLabel={`Practise saying ${c.headword}`} testID={`speaking-choice-${c.id}`} />
               ))}
             </View>
@@ -222,10 +317,17 @@ export default function SpeakingScreen() {
           <AppText variant="overline" color={colors.onSurfaceTertiary}>{kind === 'reply' ? 'Your reply' : 'Say this'}</AppText>
           <AppText variant={kind === 'word' ? 'display' : 'title'} style={{ marginTop: 4 }}>{target}</AppText>
           {kind !== 'reply' && w ? (
-            <Pressable onPress={listen} accessibilityRole="button" style={styles.listen} testID="speaking-listen">
-              <Icon name="volume-high" size={20} color={colors.brand} />
-              <AppText variant="label" color={colors.brand}>Listen first</AppText>
-            </Pressable>
+            <View style={styles.listenRow}>
+              <Pressable onPress={() => listen()} disabled={state === 'recording'} accessibilityRole="button" style={styles.listen}
+                testID="speaking-listen">
+                <Icon name="volume-high" size={20} color={colors.brand} />
+                <AppText variant="label" color={colors.brand}>Listen first</AppText>
+              </Pressable>
+              <Pressable onPress={() => listen(true)} disabled={state === 'recording'} accessibilityRole="button" style={styles.listen}
+                accessibilityLabel="Listen slowly" testID="speaking-listen-slow">
+                <AppText variant="label" color={colors.brand}>Slower</AppText>
+              </Pressable>
+            </View>
           ) : null}
         </View>
       )}
@@ -237,39 +339,51 @@ export default function SpeakingScreen() {
               <AppText variant="bodyStrong" testID="speaking-recording">{`Recording… ${seconds}s of ${maxSeconds}s`}</AppText>
               <ProgressBar value={seconds / maxSeconds} accessibilityLabel={`${seconds} seconds recorded`} />
               <View style={{ flexDirection: 'row', gap: 12 }}>
-                <Button label="Stop and check" icon="stop" onPress={finish} style={{ flex: 1 }} testID="speaking-stop" />
-                <Button label="Cancel" variant="secondary" onPress={cancel} testID="speaking-cancel" />
+                <Button label="Stop and check" icon="stop" onPress={() => finish()} style={{ flex: 1 }} testID="speaking-stop" />
+                <Button label="Cancel" variant="secondary" onPress={() => cancel()} testID="speaking-cancel" />
               </View>
             </View>
           ) : (
             <Button label={state === 'done' ? 'Record again' : 'Record'} icon="microphone" loading={state === 'checking' || state === 'asking'}
-              onPress={start} testID="speaking-record" />
+              disabled={busyNow} onPress={() => start()} testID="speaking-record" />
           )}
           {state === 'denied' ? (
             <View style={{ gap: 6, marginTop: 8 }} testID="speaking-denied">
               <AppText variant="body">Vocabist needs microphone access to check your pronunciation. You can still listen and repeat.</AppText>
-              <Pressable onPress={() => Linking.openSettings()} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center' }}>
-                <AppText variant="label" color={colors.brand}>Open settings</AppText>
-              </Pressable>
+              <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
+                <Pressable onPress={() => Linking.openSettings()} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center' }}
+                  testID="speaking-open-settings">
+                  <AppText variant="label" color={colors.brand}>Open settings</AppText>
+                </Pressable>
+                <Pressable onPress={() => start()} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center' }}
+                  testID="speaking-permission-retry">
+                  <AppText variant="label" color={colors.brand}>Try again</AppText>
+                </Pressable>
+              </View>
             </View>
           ) : null}
           {error ? (
             <View style={{ gap: 6, marginTop: 8 }}>
               <AppText variant="caption" color={colors.onErrorSoft} accessibilityLiveRegion="polite" testID="speaking-error">{error}</AppText>
-              {pendingAudio ? (
-                <Button label="Try sending again" variant="secondary" size="md" onPress={() => send(pendingAudio)} testID="speaking-retry" />
+              {pendingAudio && state === 'error' ? (
+                <Button label="Try sending again" variant="secondary" size="md"
+                  onPress={() => { if (!busy.current) { busy.current = true; send(pendingAudio); } }} testID="speaking-retry" />
               ) : null}
             </View>
           ) : null}
           <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }}>
-            Recording starts only when you tap Record and stops after {maxSeconds} seconds. {status?.note}
+            Recording starts only when you tap Record and stops after {maxSeconds} seconds. {status?.note} The recording stays on
+            this phone only until you record again or leave this screen. Speaking practice does not change your progress or daily goal.
           </AppText>
         </View>
       ) : target ? (
         <View style={styles.section} testID="speaking-unavailable">
-          <AppText variant="body">Listen, say it aloud, then listen again and compare.</AppText>
+          <AppText variant="body">Listen, say it aloud, then listen again and compare. Try the slower version first if it is new to you.</AppText>
           {kind !== 'reply' && w ? (
-            <Button label="Listen" icon="volume-high" variant="secondary" onPress={listen} style={{ marginTop: 8 }} testID="speaking-listen-again" />
+            <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>
+              <Button label="Listen" icon="volume-high" variant="secondary" onPress={() => listen()} style={{ flex: 1 }} testID="speaking-listen-again" />
+              <Button label="Slower" variant="secondary" onPress={() => listen(true)} testID="speaking-listen-again-slow" />
+            </View>
           ) : null}
           <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }}>
             Automatic pronunciation feedback is not available yet, so nothing is recorded and no score is shown.
@@ -291,9 +405,36 @@ export default function SpeakingScreen() {
               <AppText variant="caption" color={colors.muted}>{m.help}</AppText>
             </View>
           ))}
-          {wordIssues(result.words).map((t) => <AppText key={t} variant="body" style={{ marginTop: 6 }}>{`• ${t}`}</AppText>)}
+          {flaggedWords(result.words).map((f, i) => (
+            <View key={`${f.word}-${i}`} style={styles.flag} testID={`speaking-flag-${i}`}>
+              <View style={{ flex: 1 }}>
+                <AppText variant="body">{f.text}</AppText>
+                {f.accuracy != null ? <AppText variant="caption" color={colors.muted}>{`Accuracy for this word: ${f.accuracy} / 100`}</AppText> : null}
+              </View>
+              <Pressable onPress={() => hearWord(f.word)} accessibilityRole="button" accessibilityLabel={`Hear ${f.word} slowly`}
+                style={styles.hear} testID={`speaking-hear-${i}`}>
+                <Icon name="volume-high" size={18} color={colors.brand} />
+                <AppText variant="label" color={colors.brand}>Hear it</AppText>
+              </Pressable>
+            </View>
+          ))}
           {result.recognized_text ? (
             <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }}>{`We heard: “${result.recognized_text}”`}</AppText>
+          ) : null}
+        </View>
+      ) : null}
+
+      {myRecording && (state === 'done' || state === 'error') ? (
+        <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap', marginTop: 12 }}>
+          <Pressable onPress={playMine} accessibilityRole="button" style={styles.listen} testID="speaking-play-mine">
+            <Icon name="play" size={20} color={colors.brand} />
+            <AppText variant="label" color={colors.brand}>Play my recording</AppText>
+          </Pressable>
+          {kind !== 'reply' && w ? (
+            <Pressable onPress={() => listen()} accessibilityRole="button" style={styles.listen} testID="speaking-compare">
+              <Icon name="volume-high" size={20} color={colors.brand} />
+              <AppText variant="label" color={colors.brand}>Compare with the model</AppText>
+            </Pressable>
           ) : null}
         </View>
       ) : null}
@@ -308,7 +449,7 @@ export default function SpeakingScreen() {
             <AppText variant="label" color={colors.brand}>{`Open “${w.headword}”`}</AppText>
           </Pressable>
           {state === 'recording' || state === 'checking' ? null : (
-            <Pressable onPress={() => { setResult(null); setError(null); setState('idle'); router.setParams({ word: '' }); }}
+            <Pressable onPress={() => { resetForNewTarget(); router.setParams({ word: '' }); }}
               style={{ minHeight: 40, justifyContent: 'center' }} accessibilityRole="button" testID="speaking-choose-another">
               <AppText variant="label" color={colors.brand}>Choose another word</AppText>
             </Pressable>
@@ -325,6 +466,9 @@ const useStyles = makeStyles((t) => ({
   card: { marginTop: t.spacing.lg, padding: t.spacing.lg, borderRadius: t.radius.md, backgroundColor: t.colors.surfaceSecondary,
     borderWidth: 1, borderColor: t.colors.border, gap: 4 },
   listen: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, marginTop: 8 },
+  listenRow: { flexDirection: 'row', alignItems: 'center', gap: 20, flexWrap: 'wrap' },
+  flag: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 },
+  hear: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 4 },
   section: { marginTop: t.spacing.xl, gap: 4 },
   pickWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
 }));

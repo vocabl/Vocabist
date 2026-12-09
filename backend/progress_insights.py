@@ -309,7 +309,7 @@ def window_start(now: datetime, tz: LocalTZ, days: int = WINDOW_DAYS, today: Opt
 
 # --------------------------------------------------------------------------- skills & reading
 SKILLS = ("recognition", "recall", "context")
-LISTENING = {"listening_choice", "listening_spelling"}
+LISTENING = {"listening_choice", "listening_spelling", "listening_sentence"}
 
 
 def skill_accuracy(events: Iterable[Dict[str, Any]]) -> Dict[str, Any]:

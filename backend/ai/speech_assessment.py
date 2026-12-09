@@ -83,6 +83,12 @@ def wav_seconds(b: bytes) -> float:
     return max(0.0, (len(b) - 44) / (16000 * 2))
 
 
+def accepts_compressed() -> bool:
+    """True when this server can convert compressed recordings (Android records AAC in MP4).
+    Without ffmpeg only WAV PCM 16 kHz mono (iOS) and OGG/Opus can be assessed."""
+    return shutil.which("ffmpeg") is not None
+
+
 def prepare_audio(data: bytes, mime: str) -> Dict[str, Any]:
     """Return {"bytes", "content_type"} the provider accepts. WAV PCM 16 kHz mono and OGG/Opus
     pass through; anything else (Android records AAC in MP4) is converted in memory with

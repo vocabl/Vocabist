@@ -3,6 +3,7 @@ import * as Speech from 'expo-speech';
 import { api, mediaUrl } from '@/src/api/client';
 import { storage } from '@/src/utils/storage';
 import { pickRecording } from '@/src/utils/pronunciation';
+import { playbackRates } from '@/src/utils/speaking';
 
 let player: AudioPlayer | null = null;
 let configured = false;
@@ -25,7 +26,7 @@ async function ensureMode() {
  * player error (dead link, unsupported file) or if nothing starts in time, so the
  * caller can fall back to the next source instead of reporting success.
  */
-export async function playAudioUrl(url: string): Promise<void> {
+export async function playAudioUrl(url: string, rate = 1): Promise<void> {
   await ensureMode();
   Speech.stop();
   if (!player) player = createAudioPlayer();
@@ -44,17 +45,31 @@ export async function playAudioUrl(url: string): Promise<void> {
     };
     const sub = p.addListener('playbackStatusUpdate', (s: AudioStatus) => {
       if (s.error) finish(new Error(s.error));
-      else if (s.playing || s.currentTime > 0 || s.didJustFinish) finish();
+      else if (s.playing || s.currentTime > 0 || s.didJustFinish) {
+        // some players drop a rate set before the file loaded: apply it again once it plays
+        if (s.playing && typeof s.playbackRate === 'number' && Math.abs(s.playbackRate - rate) > 0.01) setRate(p, rate);
+        finish();
+      }
     });
     const timer = setTimeout(() => finish(new Error('Audio did not start')), START_TIMEOUT_MS);
     try {
       p.replace({ uri: url });
       p.seekTo(0).catch(() => {});
+      setRate(p, rate);              // the player is shared: always set it, so a slow play never carries over
       p.play();
     } catch (e) {
       finish(e instanceof Error ? e : new Error('Audio failed'));
     }
   });
+}
+
+/** Slower playback keeps the voice's pitch ('high' quality pitch correction). */
+function setRate(p: AudioPlayer, rate: number) {
+  try {
+    p.setPlaybackRate(rate, 'high');
+  } catch {
+    /* rate not supported here: plays at normal speed */
+  }
 }
 
 export function stopAudio(): void {
@@ -70,7 +85,7 @@ export function stopAudio(): void {
  * On-device speech (iOS AVSpeechSynthesizer / Android TextToSpeech). Resolves
  * true only when the engine reports that speaking started.
  */
-export async function speakOnDevice(text: string, accent: 'us' | 'uk' = 'us'): Promise<boolean> {
+export async function speakOnDevice(text: string, accent: 'us' | 'uk' = 'us', slow = false): Promise<boolean> {
   try {
     await ensureMode();
     try {
@@ -95,7 +110,7 @@ export async function speakOnDevice(text: string, accent: 'us' | 'uk' = 'us'): P
     try {
       Speech.speak(text, {
         language: accent === 'uk' ? 'en-GB' : 'en-US',
-        rate: 0.92,
+        rate: playbackRates(slow).device,
         onStart: () => done(true),
         onDone: () => done(true),
         onError: () => done(false),
@@ -146,8 +161,10 @@ export async function playWordPronunciation(
   headword: string,
   accent: 'us' | 'uk' | undefined,
   cached: WordAudio | null,
+  slow = false,
 ): Promise<{ source: PlaySource; audio: WordAudio | null }> {
   accent = accent ?? (await getPreferredAccent());
+  const rate = playbackRates(slow).file;
   let a = cached;
   if (!a) {
     try {
@@ -159,7 +176,7 @@ export async function playWordPronunciation(
   const recorded = pickRecording(a, accent);
   if (recorded) {
     try {
-      await playAudioUrl(mediaUrl(recorded));
+      await playAudioUrl(mediaUrl(recorded), rate);
       return { source: 'dictionary', audio: a };
     } catch {
       /* try generated audio next */
@@ -167,13 +184,13 @@ export async function playWordPronunciation(
   }
   if (a?.tts_url) {
     try {
-      await playAudioUrl(mediaUrl(a.tts_url));
+      await playAudioUrl(mediaUrl(a.tts_url), rate);
       return { source: 'generated', audio: a };
     } catch {
       /* fall through to device speech */
     }
   }
-  const ok = await speakOnDevice(headword, accent);
+  const ok = await speakOnDevice(headword, accent, slow);
   return { source: ok ? 'device' : 'none', audio: a };
 }
 
@@ -182,12 +199,13 @@ export async function playWordPronunciation(
  * has it, else device speech. `index` matches the `examples` list from the word
  * detail response (0 = the main example).
  */
-export async function playExampleSentence(wordId: string, sentence: string, index = 0): Promise<PlaySource> {
+export async function playExampleSentence(wordId: string, sentence: string, index = 0, slow = false): Promise<PlaySource> {
   try {
     const res = await api<{ url: string }>(`/words/${wordId}/example-audio?index=${index}`, { timeoutMs: 25000 });
-    await playAudioUrl(mediaUrl(res.url));
+    await playAudioUrl(mediaUrl(res.url), playbackRates(slow).file);
     return 'generated';
   } catch {
-    return (await speakOnDevice(sentence)) ? 'device' : 'none';
+    // generated audio is an en-US voice; the device fallback follows the learner's accent
+    return (await speakOnDevice(sentence, await getPreferredAccent(), slow)) ? 'device' : 'none';
   }
 }

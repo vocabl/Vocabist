@@ -1316,6 +1316,7 @@ async def practice_start(
     now = now_utc()
     questions = []
     session_modes: List[str] = []
+    unrecalled_n = 0                 # listening: words not yet recalled, to alternate their question kind
     for wid in word_ids:
         w = pool_by_id.get(wid)
         if not w:
@@ -1323,11 +1324,20 @@ async def practice_start(
         prog = progresses.get(wid)
         req_mode = mode
         if source == "listening" and not mode:
-            # hear and choose while the word is being learned; hear and spell once it is recalled
-            req_mode = ("listening_spelling" if (prog or {}).get("status") in ("RECALLING", "MASTERED")
-                        else "listening_choice")
+            # hear and spell once the word is recalled; before that, alternate between hearing
+            # the word alone and hearing it in one of its stored example sentences (a word with
+            # no usable sentence gets the single-word question instead)
+            if (prog or {}).get("status") in ("RECALLING", "MASTERED"):
+                req_mode = "listening_spelling"
+            else:
+                req_mode = "listening_sentence" if unrecalled_n % 2 == 1 else "listening_choice"
+                unrecalled_n += 1
         q = generate_question(w, pool, prog, requested_mode=req_mode, session_modes=session_modes,
                               allow_audio=audio, now=now)
+        if req_mode == "listening_sentence" and (not q or q["mode"] != "listening_sentence"):
+            # no stored sentence can be used for this word: stay a listening question
+            q = generate_question(w, pool, prog, requested_mode="listening_choice", session_modes=session_modes,
+                                  allow_audio=audio, now=now)
         if not q:
             continue  # graceful skip: no reliable question for this word
         session_modes.append(q["mode"])
@@ -3611,6 +3621,8 @@ async def speaking_status(user: dict = Depends(get_current_user)):
     lang = spa.language_for(await _speaking_variant(user["user_id"]))
     return {"available": spa.available(), "provider": spa.PROVIDER if spa.available() else None,
             "max_seconds": spa.MAX_SECONDS, **lang,
+            # Android records AAC; the server can check it only when it can convert it (ffmpeg)
+            "accepts_compressed": spa.accepts_compressed(),
             "metrics": ["pronunciation", "accuracy", "fluency", "completeness"] if spa.available() else [],
             "note": "Your recording is sent to the speech service, checked and not stored by Vocabist."}
 
@@ -3676,13 +3688,20 @@ async def speaking_assess(body: SpeakingBody, user: dict = Depends(get_current_u
     lang = spa.language_for(await _speaking_variant(uid))
     try:
         raw = spa.decode_data_url(body.audio)
-        audio = spa.prepare_audio(raw["bytes"], raw["mime"])
+        # ffmpeg conversion can take seconds: run it off the event loop
+        audio = await asyncio.to_thread(spa.prepare_audio, raw["bytes"], raw["mime"])
     except spa.SpeechError as e:
         raise HTTPException(status_code=413 if e.code == "too_long" else 415, detail=str(e))
     _speak_hits[uid] = hits + [now]
     try:
         result = await spa.assess(audio, ref["text"], lang["language"], user_id=uid)
     except spa.SpeechError as e:
+        if e.code != "no_speech":
+            # the service did not check the recording (timeout, outage, error): the learner's
+            # hourly allowance is not used up by an attempt that gave no feedback
+            left = _speak_hits.get(uid) or []
+            if now in left:
+                left.remove(now)
         status = {"no_speech": 422, "timeout": 504, "unavailable": 503}.get(e.code, 502)
         raise HTTPException(status_code=status, detail=str(e))
     out = {"reference_text": ref["text"], **lang, **result, "duplicate": False,

@@ -94,6 +94,8 @@ jobs:
           tests/test_phase5_content.py
           tests/test_reading_tools.py
           tests/test_phase6_reading.py
+          tests/test_listening_sentence.py
+          tests/test_speaking_api.py
           tests/test_phase7_api.py
           tests/test_content_review.py
           tests/test_prereview_api.py

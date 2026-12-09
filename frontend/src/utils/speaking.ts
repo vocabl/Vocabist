@@ -2,7 +2,7 @@
 
 export type SpeakingStatus = {
   available: boolean; provider: string | null; max_seconds: number; language: string; default_used: boolean;
-  metrics: string[]; note: string;
+  metrics: string[]; note: string; accepts_compressed?: boolean;
 };
 export type WordFeedback = { word: string; accuracy: number | null; issue: string | null };
 export type SpeakingResult = {
@@ -96,7 +96,66 @@ export function speakingChoices(saved: PickWord[] | null | undefined, others: Pi
 }
 
 /** The microphone is offered (and its permission requested) only when the server can assess
- * pronunciation. Without a provider the screen is listen-and-repeat and never records. */
-export function canRecord(status: Pick<SpeakingStatus, 'available'> | null | undefined): boolean {
-  return status?.available === true;
+ * pronunciation. Without a provider the screen is listen-and-repeat and never records.
+ * `compressedRecording` is true where the phone records AAC (Android): the server must then be
+ * able to convert it (`accepts_compressed`); an older server without the field is trusted. */
+export function canRecord(
+  status: Pick<SpeakingStatus, 'available' | 'accepts_compressed'> | null | undefined,
+  compressedRecording = false,
+): boolean {
+  if (status?.available !== true) return false;
+  return !compressedRecording || status.accepts_compressed !== false;
+}
+
+// Playback speeds. Device speech: 1.0 is the engine's normal rate; 0.92 is slightly slower and
+// clearer for learners. Files are slowed with pitch correction so the voice is not deepened.
+export const DEVICE_RATE = 0.92;
+export const DEVICE_SLOW_RATE = 0.6;
+export const FILE_SLOW_RATE = 0.7;
+
+/** Speech rate for on-device speech and playback rate for audio files. */
+export function playbackRates(slow: boolean): { device: number; file: number } {
+  return slow ? { device: DEVICE_SLOW_RATE, file: FILE_SLOW_RATE } : { device: DEVICE_RATE, file: 1 };
+}
+
+/** A failed check can be sent again with the same recording (and the same request id, so the
+ * server never charges it twice) when it never reached the service or the service failed:
+ * offline, timeout (504), service error (502) or outage (503). Not for limits or bad audio. */
+export function canRetrySend(status: number | null): boolean {
+  return status === null || status === 502 || status === 503 || status === 504;
+}
+
+export type FlaggedWord = { word: string; accuracy: number | null; text: string };
+
+/** Words the service flagged, with its accuracy for that word when it gave one (0-100). */
+export function flaggedWords(words: WordFeedback[] | null | undefined): FlaggedWord[] {
+  return (words ?? [])
+    .filter((w) => w.word && w.issue && ISSUE_TEXT[w.issue])
+    .map((w) => ({
+      word: w.word,
+      accuracy: typeof w.accuracy === 'number' ? Math.round(w.accuracy) : null,
+      text: `“${w.word}” ${ISSUE_TEXT[w.issue!]}.`,
+    }));
+}
+
+function norm(s: string | null | undefined): string {
+  return (s ?? '').split(/\s+/).filter(Boolean).join(' ');
+}
+
+/** Index of the sentence the speaking screen shows (easy example first) in the word's stored
+ * example list (example, easy example, then meanings; duplicates removed), so the generated
+ * audio is of the same sentence. */
+export function sentenceIndex(example: string | null | undefined, easyExample: string | null | undefined): number {
+  const ex = norm(example);
+  const easy = norm(easyExample);
+  if (!easy || !ex) return 0;
+  return ex.toLowerCase() === easy.toLowerCase() ? 0 : 1;
+}
+
+const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+/** Word list path for the speaking picker: words at the learner's level when it is known. */
+export function pickerPath(level: string | null | undefined): string {
+  const l = (level ?? '').toUpperCase();
+  return CEFR.includes(l) ? `/words?limit=12&cefr=${l}` : '/words?limit=12';
 }

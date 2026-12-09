@@ -26,12 +26,13 @@ MODES = [
     "multiple_choice", "synonym_select", "antonym_select", "true_false",
     "spelling", "fill_blank", "definition_recall", "sentence_completion",
     "context_choice", "word_usage", "confusing_words", "word_family",
-    "word_recognition", "listening_choice", "listening_spelling", "sentence_usage",
+    "word_recognition", "listening_choice", "listening_spelling", "listening_sentence", "sentence_usage",
     "collocation", "particle_choice", "word_order", "expression_context", "mixed_adaptive",
 ]
 OPTION_MODES = {"multiple_choice", "synonym_select", "antonym_select", "true_false",
                 "fill_blank", "sentence_completion", "context_choice", "word_usage",
-                "confusing_words", "word_family", "word_recognition", "listening_choice", "collocation",
+                "confusing_words", "word_family", "word_recognition", "listening_choice", "listening_sentence",
+                "collocation",
                 "particle_choice", "word_order", "expression_context"}
 # Phrasal verbs, idioms and expressions (migration 023): hand-written practice_items.
 EXPRESSION_TYPES = {"phrasal_verb", "idiom", "expression"}
@@ -41,7 +42,7 @@ TEXT_MODES = {"spelling", "definition_recall", "listening_spelling"}
 # sentence-feedback endpoint and never changes progress.
 UNSCORED_MODES = {"sentence_usage"}
 # Modes whose prompt is audio; the app may skip them when audio cannot play.
-AUDIO_MODES = {"listening_choice", "listening_spelling"}
+AUDIO_MODES = {"listening_choice", "listening_spelling", "listening_sentence"}
 RELATION_FIELDS = ("synonyms", "antonyms", "related", "confusing_words", "word_family")
 MIN_OPTIONS = 4
 CEFR_RANK = {"A1": 0, "A2": 1, "B1": 2, "B2": 3, "C1": 4, "C2": 5}
@@ -328,6 +329,61 @@ def _listening_choice(word, pool, rng):
     return _finish(q, word["headword"], opts)
 
 
+LISTENING_SENTENCE_MAX_WORDS = 25
+
+
+def _in_text(headword: str, text_low: str, tokens: set) -> bool:
+    """True if the headword (or a simple inflection of it) is in the text as a whole word."""
+    h = (headword or "").lower().strip()
+    if not h:
+        return False
+    if " " in h or "-" in h:
+        return re.search(rf"(?<![a-z]){re.escape(h)}(?![a-z])", text_low) is not None
+    return any(f in tokens for f in word_forms(h))
+
+
+def listening_sentence_source(word: Dict[str, Any]) -> Optional[Tuple[int, str]]:
+    """(index, sentence): the first stored example (word_lesson.word_examples order, the same
+    list /words/{id}/example-audio indexes) that contains the headword in its exact form and is
+    short enough to follow by ear. None when no stored sentence qualifies."""
+    from word_lesson import word_examples
+    hw = (word.get("headword") or "").strip()
+    if not hw:
+        return None
+    pat = re.compile(rf"(?<![A-Za-z]){re.escape(hw)}(?![A-Za-z])", re.IGNORECASE)
+    for i, ex in enumerate(word_examples(word)):
+        if pat.search(ex) and len(ex.split()) <= LISTENING_SENTENCE_MAX_WORDS:
+            return i, ex
+    return None
+
+
+def _listening_sentence(word, pool, rng):
+    """Hear one stored example sentence, then choose which word was in it. Every option except
+    the answer is absent from the sentence (no inflection of it either), so exactly one option
+    can be heard. The app shows the sentence only in the feedback after answering."""
+    src = listening_sentence_source(word)
+    if not src:
+        return None
+    index, sentence = src
+    low = sentence.lower()
+    tokens = set(re.findall(r"[a-z]+(?:'[a-z]+)?", low))
+    absent = [w for w in pool if not _in_text(_headword(w), low, tokens)]
+    pairs = pick_distractor_words(word, absent, 3, rng, value=_headword)
+    if len(pairs) < 3:
+        return None
+    opts = [word["headword"]] + [v for v, _ in pairs]
+    rng.shuffle(opts)
+    q = _base(word, "listening_sentence")
+    q["prompt"] = "Listen to the sentence, then choose the word you heard in it."
+    q["audio"] = True
+    q["audio_kind"] = "sentence"
+    q["sentence"] = sentence
+    q["example_index"] = index
+    q["example"] = sentence          # shown, with the word highlighted, after answering
+    q["metadata"]["option_notes"] = {v: "This word was not in the sentence." for v, _ in pairs}
+    return _finish(q, word["headword"], opts)
+
+
 def _listening_spelling(word, pool, rng):
     hw = word["headword"]
     if " " in hw.strip() or len(hw) < 3:
@@ -602,6 +658,7 @@ _BUILDERS = {
     "word_recognition": _word_recognition,
     "listening_choice": _listening_choice,
     "listening_spelling": _listening_spelling,
+    "listening_sentence": _listening_sentence,
     "sentence_usage": _sentence_usage,
     "collocation": _collocation,
     "particle_choice": _particle_choice,

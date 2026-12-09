@@ -505,7 +505,10 @@ export default function Session() {
         ) : (
           <View testID={`question-${q.mode}`}>
             <QuestionPrompt q={q} />
-            {q.audio ? <ListenPrompt key={q.attempt_key} wordId={q.word_id} headword={q.headword} onUnavailable={advance} /> : null}
+            {q.audio ? (
+              <ListenPrompt key={q.attempt_key} wordId={q.word_id} headword={q.headword} onUnavailable={advance}
+                sentence={q.audio_kind === 'sentence' ? q.sentence : null} exampleIndex={q.example_index} />
+            ) : null}
             {isText ? (
               <View>
                 <TextInput
