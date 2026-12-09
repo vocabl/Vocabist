@@ -8,6 +8,7 @@ Mounted by server.py via build_admin_router(repo, get_current_user).
 """
 from __future__ import annotations
 
+import logging
 import os
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -643,7 +644,161 @@ def build_admin_router(repo, get_current_user):
                         "by_level": levels(ARTICLES_P7)})
         batches.append({"name": "p7-scenarios", "kind": "scenarios", "count": len(SCENARIOS_P7),
                         "by_level": levels(SCENARIOS_P7)})
+        from content_batches import LIBRARIES, LIBRARY_VERSION
+        for kind, named in LIBRARIES.items():
+            for name, b in named.items():
+                batches.append({"name": name, "kind": kind, "count": len(b), "by_level": levels(b),
+                                "version": LIBRARY_VERSION, "import_route": "/api/admin/library/import"})
         return {"provenance": PROVENANCE, "import_status": "REVIEW", "batches": batches}
+
+    # ------------------------------------------------------------------ #
+    # REAL-WORLD ENGLISH / EASILY CONFUSED WORDS LIBRARY (content_batches/library.py)
+    # Repository drafts, previewed from the files (works before any import or migration),
+    # imported as REVIEW + AI_GENERATED, then reviewed and published one by one through the
+    # scenario / comparison routes above (publish needs {"reviewed": true}; reject = archive).
+    # ------------------------------------------------------------------ #
+    LIBRARY_STATUSES = ("NOT_IMPORTED", "DRAFT", "REVIEW", "PUBLISHED", "ARCHIVED")
+
+    def _library_kind(kind: str) -> str:
+        if kind not in ("scenarios", "comparisons"):
+            raise HTTPException(status_code=422, detail="kind must be scenarios or comparisons")
+        return kind
+
+    async def _library_rows(kind: str) -> Dict[str, Any]:
+        """Stored rows by id, or {"error": ...} when the table is not available."""
+        flag = "SCENARIOS_SQL" if kind == "scenarios" else "COMPARISONS_SQL"
+        if not getattr(repo, flag, False):
+            return {"rows": {}, "error": "needs migration " + ("022" if kind == "scenarios" else "023")}
+        try:
+            rows = await (repo.list_scenarios(None) if kind == "scenarios" else repo.list_comparisons(None))
+            return {"rows": {r["id"]: r for r in rows if r.get("id")}, "error": None}
+        except Exception as e:  # preview still works from the files
+            logging.getLogger("vocabist").warning("library rows unavailable: %s", type(e).__name__)
+            return {"rows": {}, "error": "the stored rows could not be read"}
+
+    def _library_item(kind: str, batch: str, r: Dict[str, Any], row: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        import scenarios as sc
+        from content_batches.library import COMPARISON_CATEGORIES, comparison_category
+        status = (row or {}).get("status") or "NOT_IMPORTED"
+        if kind == "scenarios":
+            cat = r.get("category")
+            item = {"id": r["id"], "title": r.get("title"), "level": r.get("level"), "category": cat,
+                    "category_name": sc.CATEGORIES.get(cat, cat), "objective": r.get("objective"),
+                    "needs_migration": cat not in sc.STORED_CATEGORIES and not row}
+        else:
+            cat = comparison_category(r)
+            item = {"id": r["id"], "title": r.get("title"), "level": r.get("level"), "category": cat,
+                    "category_name": COMPARISON_CATEGORIES.get(cat, cat), "headwords": r.get("headwords"),
+                    "summary": r.get("summary"), "needs_migration": False}
+        return {**item, "batch": batch, "status": status,
+                "review_state": {"NOT_IMPORTED": "draft", "DRAFT": "draft", "REVIEW": "pending_review",
+                                 "PUBLISHED": "published", "ARCHIVED": "rejected_or_archived"}.get(status, status.lower()),
+                "edited_since_import": bool(row) and any(row.get(k) != r.get(k) for k in r if k in row),
+                "reviewed_by": (row or {}).get("reviewed_by"), "reviewed_at": (row or {}).get("reviewed_at")}
+
+    @router.get("/library")
+    async def library_preview(kind: str = "scenarios", q: Optional[str] = None, category: Optional[str] = None,
+                              level: Optional[str] = None, status: Optional[str] = None, batch: Optional[str] = None,
+                              offset: int = 0, limit: int = 20, admin: dict = Depends(get_current_admin)):
+        """Owner / admin preview of the whole library from the repository files, with the stored
+        status of each record (NOT_IMPORTED, REVIEW, PUBLISHED, ARCHIVED) and its quality checks.
+        Search, category, level, status and batch filters; paginated. Read-only."""
+        import content_listing as cl
+        import library_quality as lq
+        from content_batches import LIBRARIES, LIBRARY_VERSION, PROVENANCE, library_records
+        kind = _library_kind(kind)
+        if batch and batch not in LIBRARIES[kind]:
+            raise HTTPException(status_code=422, detail=f"batch must be one of {sorted(LIBRARIES[kind])}")
+        st = (status or "").upper() or None
+        if st and st not in LIBRARY_STATUSES:
+            raise HTTPException(status_code=422, detail=f"status must be one of {list(LIBRARY_STATUSES)}")
+        stored = await _library_rows(kind)
+        records = {r["id"]: r for _, r in library_records(kind)}
+        items = [_library_item(kind, b, r, stored["rows"].get(r["id"])) for b, r in library_records(kind)]
+        text = cl.scenario_text if kind == "scenarios" else cl.comparison_text
+        all_items = items
+        items = [i for i in items if (not batch or i["batch"] == batch) and (not st or i["status"] == st)]
+        items = [i for i in items if i["id"] in {r["id"] for r in cl.filter_rows(
+            [records[i["id"]] for i in items], text=text,
+            category_of=lambda r: _library_item(kind, "", r, None)["category"], q=q, category=category, level=level)}]
+        pg = cl.clamp_page(offset, limit, default_limit=20)
+        page = cl.paginate(items, pg["offset"], pg["limit"])
+        check = lq.scenario_problems if kind == "scenarios" else lq.comparison_problems
+        return {"kind": kind, "version": LIBRARY_VERSION, "provenance": PROVENANCE, "stored_error": stored["error"],
+                "items": [{**i, "problems": check(records[i["id"]])} for i in page["items"]],
+                "total": page["total"], "offset": page["offset"], "limit": page["limit"], "has_more": page["has_more"],
+                "library_total": len(all_items),
+                "by_status": cl.facet(all_items, lambda i: i["status"]),
+                "by_category": cl.facet(all_items, lambda i: i["category"]),
+                "category_names": {i["category"]: i["category_name"] for i in all_items},
+                "by_level": cl.level_facet(all_items),
+                "batches": {n: len(b) for n, b in LIBRARIES[kind].items()}}
+
+    @router.get("/library/{kind}/{record_id}")
+    async def library_record(kind: str, record_id: str, admin: dict = Depends(get_current_admin)):
+        """One library record: the repository draft, the stored row (if imported) and its checks."""
+        import expressions as ex
+        import library_quality as lq
+        import scenarios as sc
+        from content_batches import library_records
+        kind = _library_kind(kind)
+        found = next(((b, r) for b, r in library_records(kind) if r["id"] == record_id), None)
+        if not found:
+            raise HTTPException(status_code=404, detail="Not in the library")
+        stored = await _library_rows(kind)
+        row = stored["rows"].get(record_id)
+        current = row or found[1]
+        gate = sc.readiness(current) if kind == "scenarios" else ex.comparison_readiness(current)
+        check = lq.scenario_problems if kind == "scenarios" else lq.comparison_problems
+        return {"item": _library_item(kind, found[0], found[1], row), "draft": found[1], "stored": row,
+                "readiness": gate, "problems": check(current), "stored_error": stored["error"]}
+
+    @router.post("/library/import")
+    async def library_import(body: Dict[str, Any] = Body(...), admin: dict = Depends(get_current_admin)):
+        """Insert library records that are not stored yet, as REVIEW with provenance AI_GENERATED.
+        Never overwrites or publishes. Situations in categories added by proposed migration 026
+        are reported as needs_migration while the table's CHECK rejects them."""
+        import expressions as ex
+        import scenarios as sc
+        from content_batches import LIBRARIES, LIBRARY_VERSION, PROVENANCE
+        kind = _library_kind(str((body or {}).get("kind") or ""))
+        (_scenarios_on if kind == "scenarios" else _comparisons_on)()
+        batch = (body or {}).get("batch")
+        if batch is not None and batch not in LIBRARIES[kind]:
+            raise HTTPException(status_code=422, detail=f"batch must be one of {sorted(LIBRARIES[kind])}")
+        names = [batch] if batch else list(LIBRARIES[kind])
+        out: Dict[str, Any] = {"kind": kind, "version": LIBRARY_VERSION, "batches": names, "status": "REVIEW",
+                               "added": [], "exists": [], "needs_migration": [], "not_ready": [], "failed": []}
+        insert = repo.insert_scenario if kind == "scenarios" else repo.insert_comparison
+        subject = "scenario:" if kind == "scenarios" else "comparison:"
+        for name in names:
+            for r in LIBRARIES[kind][name]:
+                doc = {**r, "status": "REVIEW", "provenance": PROVENANCE}
+                gate = sc.readiness(doc, reviewed=True) if kind == "scenarios" else \
+                    ex.comparison_readiness(doc, reviewed=True)
+                if not gate["ready"]:
+                    out["not_ready"].append({"id": r["id"], "blocking": [b["code"] for b in gate["blocking"]]})
+                    continue
+                try:
+                    ok = await insert(doc)
+                except Exception as e:
+                    if kind == "scenarios" and r.get("category") not in sc.STORED_CATEGORIES:
+                        out["needs_migration"].append(r["id"])
+                    else:
+                        logging.getLogger("vocabist").warning("library import %s failed: %s", r["id"], type(e).__name__)
+                        out["failed"].append(r["id"])
+                    continue
+                if not ok:
+                    out["exists"].append(r["id"])
+                    continue
+                out["added"].append(r["id"])
+                await repo.add_content_audit(subject + r["id"], "import", admin["user_id"], None,
+                                             {"provenance": PROVENANCE, "status": "REVIEW", "batch": name,
+                                              "version": LIBRARY_VERSION})
+        if out["needs_migration"]:
+            out["note"] = ("These situations use categories added by proposed migration 026, which is not "
+                           "applied. Nothing else changed; import again after the owner applies it.")
+        return out
 
     @router.post("/vocabulary/import-batch")
     async def import_word_batch(body: Dict[str, Any] = Body(...), admin: dict = Depends(get_current_admin)):
@@ -760,7 +915,9 @@ def build_admin_router(repo, get_current_user):
         c = await repo.get_comparison(comparison_id)
         if not c:
             raise HTTPException(status_code=404, detail="Comparison not found")
-        readiness = ex.comparison_readiness({**c, **body})
+        # A published row was reviewed by a person before publishing, and the editor making this
+        # change is a person, so the review requirement (AI_NOT_REVIEWED) counts as met here.
+        readiness = ex.comparison_readiness({**c, **body}, reviewed=c.get("status") == "PUBLISHED")
         if c.get("status") == "PUBLISHED" and not readiness["ready"]:
             raise HTTPException(status_code=422, detail={"message": "A published comparison must keep passing the checks",
                                                          "readiness": readiness})
@@ -820,7 +977,9 @@ def build_admin_router(repo, get_current_user):
         s0 = await repo.get_scenario(scenario_id)
         if not s0:
             raise HTTPException(status_code=404, detail="Scenario not found")
-        readiness = sc.readiness({**s0, **body})
+        # A published row was reviewed by a person before publishing, and the editor making this
+        # change is a person, so the review requirement (AI_NOT_REVIEWED) counts as met here.
+        readiness = sc.readiness({**s0, **body}, reviewed=s0.get("status") == "PUBLISHED")
         if s0.get("status") == "PUBLISHED" and not readiness["ready"]:
             raise HTTPException(status_code=422, detail={"message": "A published scenario must keep passing the checks",
                                                          "readiness": readiness})

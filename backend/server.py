@@ -3470,23 +3470,32 @@ async def add_path_word(path_id: str, body: PathWordBody, user: dict = Depends(g
 # ---------------------------------------------------------------------------
 
 @api.get("/scenarios")
-async def list_scenarios(category: Optional[str] = None, user: dict = Depends(get_current_user)):
+async def list_scenarios(category: Optional[str] = None, q: Optional[str] = None, level: Optional[str] = None,
+                         offset: Optional[int] = None, limit: Optional[int] = None,
+                         user: dict = Depends(get_current_user)):
+    """Published situations, recommended order. Optional search (q), category and CEFR level
+    filters and pagination (offset/limit; without limit every match is returned, as before)."""
+    import content_listing as cl
     import learning_paths as lp
     import scenarios as sc
     uid = user["user_id"]
-    pub = await _published_scenarios()
-    if category:
-        pub = [s for s in pub if s.get("category") == category]
+    all_pub = await _published_scenarios()
+    pub = cl.filter_rows(all_pub, text=cl.scenario_text, category_of=lambda s: s.get("category"),
+                         q=q, category=category, level=level)
     done = await _event_ids(uid, "scenario_completed", "scenario_id")
     prof = await get_or_create_profile(uid)
     goals = (prof.get("preferences") or {}).get("learning_goals") or []
     cats = [c for g in goals for c in lp.GOALS.get(g, {}).get("scenarios", [])]
     ordered = sc.recommend(pub, (prof.get("level") or "").upper() or None, cats, done)
+    pg = cl.clamp_page(offset, limit)
+    page = cl.paginate(ordered, pg["offset"], pg["limit"])
+    counts = cl.facet(all_pub, lambda s: s.get("category"))
     return {"available": getattr(repo, "SCENARIOS_SQL", False),
             "scenarios": [{**sc.summary(s), "done": s["id"] in done,
-                           "for_your_goals": s.get("category") in cats} for s in ordered],
-            "categories": [{"slug": k, "name": v} for k, v in sc.CATEGORIES.items()
-                           if any(s.get("category") == k for s in pub)]}
+                           "for_your_goals": s.get("category") in cats} for s in page["items"]],
+            "total": page["total"], "offset": page["offset"], "has_more": page["has_more"],
+            "categories": [{"slug": k, "name": v, "count": counts[k]} for k, v in sc.CATEGORIES.items() if k in counts],
+            "levels": cl.level_facet(all_pub)}
 
 
 @api.get("/scenarios/{scenario_id}")
@@ -3635,14 +3644,31 @@ async def _published_comparisons() -> List[dict]:
 
 
 @api.get("/comparisons")
-async def list_comparisons(user: dict = Depends(get_current_user)):
+async def list_comparisons(q: Optional[str] = None, category: Optional[str] = None, level: Optional[str] = None,
+                           offset: Optional[int] = None, limit: Optional[int] = None,
+                           user: dict = Depends(get_current_user)):
+    """Published comparisons: not done first, then by level. Optional search (q), category
+    (verbs, nouns, ... from content_batches.library.COMPARISON_CATEGORIES) and CEFR level
+    filters and pagination (without limit every match is returned, as before)."""
+    import content_listing as cl
     import expressions as ex
+    from content_batches.library import COMPARISON_CATEGORIES, comparison_category
     done = await _event_ids(user["user_id"], "comparison_completed", "comparison_id")
-    rows = await _published_comparisons()
-    order = {c: i for i, c in enumerate(("A1", "A2", "B1", "B2", "C1", "C2"))}
+    all_rows = await _published_comparisons()
+    rows = cl.filter_rows(all_rows, text=cl.comparison_text, category_of=comparison_category,
+                          q=q, category=category, level=level)
+    order = {c: i for i, c in enumerate(cl.LEVELS)}
     rows.sort(key=lambda c: (c["id"] in done, order.get(c.get("level"), 9), c["id"]))
+    pg = cl.clamp_page(offset, limit)
+    page = cl.paginate(rows, pg["offset"], pg["limit"])
+    counts = cl.facet(all_rows, comparison_category)
     return {"available": getattr(repo, "COMPARISONS_SQL", False),
-            "comparisons": [{**ex.comparison_summary(c), "done": c["id"] in done} for c in rows]}
+            "comparisons": [{**ex.comparison_summary(c), "category": comparison_category(c), "done": c["id"] in done}
+                            for c in page["items"]],
+            "total": page["total"], "offset": page["offset"], "has_more": page["has_more"],
+            "categories": [{"slug": k, "name": v, "count": counts[k]} for k, v in COMPARISON_CATEGORIES.items()
+                           if k in counts],
+            "levels": cl.level_facet(all_rows)}
 
 
 @api.get("/comparisons/{comparison_id}")

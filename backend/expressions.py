@@ -165,6 +165,8 @@ def comparison_view(c: Dict[str, Any], word_id_by_key: Optional[Dict[str, str]] 
     return {
         "id": c.get("id"), "title": c.get("title"), "level": c.get("level"), "summary": c.get("summary"),
         "items": [{**{k: i.get(k) for k in ("headword", "meaning", "grammar", "example")},
+                   # library records (content_batches/library.py) add these; older rows have none
+                   **{k: i[k] for k in ("part_of_speech", "use", "examples", "confusion") if i.get(k)},
                    "word_id": keys.get(str(i.get("headword") or "").lower())}
                   for i in c.get("items") or [] if isinstance(i, dict)],
         "typical_errors": [{"wrong": e.get("wrong"), "right": e.get("right")} for e in c.get("typical_errors") or []

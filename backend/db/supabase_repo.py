@@ -838,7 +838,7 @@ class SupabaseRepository(DatabaseRepository):
         q = sb.table("scenarios").select("*")
         if status:
             q = q.eq("status", status)
-        r = await q.order("level").limit(500).execute()
+        r = await q.order("level").limit(2000).execute()   # the library holds 250+ records
         return _normalize_docs(r.data or [])
 
     async def get_scenario(self, scenario_id: str) -> Optional[Dict[str, Any]]:
@@ -874,7 +874,7 @@ class SupabaseRepository(DatabaseRepository):
         q = sb.table("word_comparisons").select("*")
         if status:
             q = q.eq("status", status)
-        r = await q.order("level").limit(500).execute()
+        r = await q.order("level").limit(2000).execute()   # the library holds 250+ records
         return _normalize_docs(r.data or [])
 
     async def get_comparison(self, comparison_id: str) -> Optional[Dict[str, Any]]:

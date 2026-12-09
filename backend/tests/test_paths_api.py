@@ -293,7 +293,8 @@ def test_without_migration_022_the_features_report_unavailable(env, monkeypatch)
     monkeypatch.setattr(PathRepo, "SCENARIOS_SQL", False)
     assert c.get("/api/paths").json()["available"] is False
     assert c.post("/api/paths", json={"goal": "everyday", "request_id": "req_000001"}).status_code == 503
-    assert c.get("/api/scenarios").json() == {"available": False, "scenarios": [], "categories": []}
+    assert c.get("/api/scenarios").json() == {"available": False, "scenarios": [], "categories": [], "levels": {},
+                                              "total": 0, "offset": 0, "has_more": False}
 
 
 def test_home_next_combines_path_recommendation_and_reading(env):
