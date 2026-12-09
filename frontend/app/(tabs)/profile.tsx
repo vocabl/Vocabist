@@ -84,7 +84,7 @@ export default function Profile() {
         ) : (
           <>
             <View style={styles.stats}>
-              <Stat value={level ?? '–'} label={level ? LEVEL_NAMES[level] : 'Level not set'} testID="profile-level" />
+              <Stat value={level ?? '–'} label={level ? 'level' : 'level not set'} a11y={level ? `Level ${level}, ${LEVEL_NAMES[level]}` : 'Level not set'} testID="profile-level" />
               <Stat value={s ? String(s.totals.streak) : '–'} label="day streak" testID="profile-streak" />
               <Stat value={s ? String(s.totals.words_learned) : '–'} label="words learned" testID="profile-words-learned" />
             </View>
@@ -126,10 +126,10 @@ export default function Profile() {
   );
 }
 
-function Stat({ value, label, testID }: { value: string; label: string; testID?: string }) {
+function Stat({ value, label, a11y, testID }: { value: string; label: string; a11y?: string; testID?: string }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flex: 1 }} testID={testID}>
+    <View style={{ flex: 1 }} testID={testID} accessible accessibilityLabel={a11y ?? `${value} ${label}`}>
       <AppText variant="heading">{value}</AppText>
       <AppText variant="caption" color={colors.muted}>{label}</AppText>
     </View>
