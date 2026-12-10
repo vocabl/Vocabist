@@ -98,7 +98,7 @@ test('formatting and labels never invent values', () => {
 });
 
 test('navigation covers every module and marks the active page', () => {
-  assert.deepEqual(NAV.map((n) => n.href), ['/', '/analytics', '/users', '/vocabulary', '/comparisons', '/situations', '/health', '/settings']);
+  assert.deepEqual(NAV.map((n) => n.href), ['/', '/analytics', '/users', '/vocabulary', '/comparisons', '/situations', '/ai', '/health', '/settings']);
   assert.equal(isActive('/vocabulary/w1', '/vocabulary'), true);
   assert.equal(isActive('/vocabulary', '/'), false);
   assert.equal(isActive('/', '/'), true);

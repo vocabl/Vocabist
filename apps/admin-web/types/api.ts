@@ -10,12 +10,63 @@ export type UsageAgg = {
   avg_latency_ms: number | null;
   by_model: Record<string, number>; by_task: Record<string, number>; by_provider: Record<string, number>;
   total_tokens: number | null; token_info: string; estimated_cost: string;
+  // Phase 2 additions (optional: an older backend does not send them)
+  rate_limit_events?: number; retries_total?: number;
+  tokens?: { reported: { prompt: number; completion: number; total: number; calls: number };
+    estimated: { total: number; calls: number }; estimated_call_share_pct: number; note: string };
+  by_model_detail?: Record<string, UsageBucket>;
+  pricing?: { billing_model: string; priced_models: string[]; actual_billed_cost: string; estimated_cost: string };
 };
+
+export type UsageBucket = {
+  calls: number; success: number; failed: number; fallback_calls: number; retries: number; rate_limit_events: number;
+  prompt_tokens_reported: number; completion_tokens_reported: number; total_tokens_reported: number;
+  tokens_estimated: number; calls_estimated: number; avg_latency_ms: number | null; success_rate: number; last_ts: string | null;
+};
+
+export type Lifecycle = 'active' | 'inactive' | 'experimental' | 'retired';
+
+export type BenchmarkHeadline = { metric: string; value: number | null; scale: string; basis: string };
 
 export type ModelInfo = {
   key: string; provider: string; model_id: string; display_name: string; capabilities: string[];
   enabled: boolean; status: string; status_reason?: string; last_success?: string | null;
   failure_count?: number; last_latency_ms?: number | null;
+  // Phase 2 registry metadata (optional: an older backend does not send it)
+  lifecycle?: Lifecycle; family?: string; notes?: string; timeout_s?: number; routable?: boolean;
+  routing_blockers?: string[]; embedding_dims?: number | null; endpoint_type?: string;
+  benchmark_score?: BenchmarkHeadline | null; benchmark_date?: string | null;
+  latency_ms?: { calls: number; median: number | null; p95: number | null } | null;
+  reliability?: { http_calls: number; http_ok: number } | null;
+};
+
+export type AiEndpoint = { purpose: string; host: string };
+export type AiProviderGroup = {
+  provider: string; configured: boolean; status: string; capabilities: string[]; endpoints: AiEndpoint[];
+  last_health_check: string | null; models_active: number; models_experimental: number; models_retired: number;
+  models: ModelInfo[];
+};
+
+export type AiHealth = {
+  breaker: { enabled: boolean; threshold: number; cooldown_s: number };
+  models: { model: string; display_name: string; status: string; lifecycle: Lifecycle; last_success: string | null;
+    last_latency_ms: number | null; failure_count: number;
+    circuit: { state: 'closed' | 'open' | 'half_open'; consecutive_failures: number; retry_in_s?: number | null } }[];
+};
+
+export type AiBudget = { task: string; daily_limit: number | null; used_today: number; remaining: number | null;
+  exhausted: boolean; source: string | null };
+
+export type AiBenchmarkModel = {
+  label?: string; kind?: string; availability?: { status: string | null; http: number | null };
+  headline?: BenchmarkHeadline | null; latency_ms?: { calls: number; median: number | null; p95: number | null };
+  vocabulary?: { stage: string; samples: number | null; score: number | null; new_unique: number | null; expected: number | null };
+};
+export type AiBenchmark = {
+  run: { main_run: { id: string; url: string; date: string; calls: number | null; commit: string } | null;
+    closure_run?: { id?: string; url?: string; date?: string } | null; notes: string[] };
+  models: Record<string, AiBenchmarkModel>;
+  registry_keys: Record<string, string>;
 };
 
 export type Dashboard = {
@@ -93,8 +144,12 @@ export type Insights = {
   tasks: Record<string, unknown> | unknown[];
 };
 
+export type ChainEntry = { key: string; role: 'primary' | 'fallback'; model_id: string | null; display_name: string | null;
+  provider: string | null; timeout_s: number | null; lifecycle: Lifecycle | null; fallback_eligible: boolean };
+export type TaskPolicy = { retries: number | null; backoff_base_s: number | null; backoff_max_s: number; jitter: number;
+  output_validation: string; fallback: boolean; rate_limit_policy: string; usage_policy: string; note: string };
 export type RouteInfo = { task: string; required_capability: string; chain: string[]; enabled: boolean; is_override: boolean;
-  invalid_models: string[] };
+  invalid_models: string[]; chain_detail?: ChainEntry[]; default_chain?: string[]; policy?: TaskPolicy };
 
 export type EntitlementHistory = {
   user_id: string; tier: string | null; pro_until: string | null;
