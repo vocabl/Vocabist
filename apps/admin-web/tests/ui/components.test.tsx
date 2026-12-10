@@ -50,3 +50,23 @@ describe('pagination', () => {
     expect(onChange).toHaveBeenCalledWith(25);
   });
 });
+
+describe('dialog focus', () => {
+  it('keeps focus in the field while typing (re-renders do not move it)', async () => {
+    const { useState } = await import('react');
+    function Harness() {
+      const [v, setV] = useState('');
+      return (
+        <ConfirmDialog open onClose={() => {}} onConfirm={() => {}} title="Reason" confirmLabel="OK">
+          <label htmlFor="r">Why</label><textarea id="r" value={v} onChange={(e) => setV(e.target.value)} />
+        </ConfirmDialog>
+      );
+    }
+    render(<Harness />);
+    const field = screen.getByLabelText('Why') as HTMLTextAreaElement;
+    await userEvent.click(field);
+    await userEvent.type(field, 'two words here');
+    expect(field.value).toBe('two words here');
+    expect(document.activeElement).toBe(field);
+  });
+});

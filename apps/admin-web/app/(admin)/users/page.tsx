@@ -18,7 +18,7 @@ import type { EntitlementHistory } from '@/types/api';
 const MISSING = 'The backend has no admin endpoint to list or search users, or to read their learning activity (see docs/ADMIN_WEB_ARCHITECTURE.md).';
 
 const grantSchema = z.object({
-  days: z.coerce.number().int('Whole days only.').min(1, '1–366 days.').max(366, '1–366 days.'),
+  days: z.number({ error: 'Enter a number of days.' }).int('Whole days only.').min(1, '1–366 days.').max(366, '1–366 days.'),
   reason: z.string().trim().min(3, 'A reason of at least 3 characters is required.').max(500),
 });
 type GrantValues = z.infer<typeof grantSchema>;
@@ -130,7 +130,7 @@ function Account({ h, onChanged }: { h: EntitlementHistory; onChanged: () => voi
       <ConfirmDialog open={dialog === 'grant'} onClose={() => setDialog(null)} onConfirm={grant} busy={busy} confirmLabel="Grant Pro"
         title="Grant Pro" description="Extends Pro for this account. Recorded with your administrator ID and the reason.">
         <div className="grid gap-4">
-          <Field label="Days" htmlFor="days" error={form.formState.errors.days?.message}><Input id="days" type="number" min={1} max={366} {...form.register('days')} /></Field>
+          <Field label="Days" htmlFor="days" error={form.formState.errors.days?.message}><Input id="days" type="number" min={1} max={366} {...form.register('days', { valueAsNumber: true })} /></Field>
           <Field label="Reason" htmlFor="greason" error={form.formState.errors.reason?.message}><Textarea id="greason" maxLength={500} {...form.register('reason')} /></Field>
         </div>
       </ConfirmDialog>

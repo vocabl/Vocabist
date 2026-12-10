@@ -9,6 +9,10 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
   open: boolean; onClose: () => void; title: string; description?: ReactNode; children?: ReactNode; footer?: ReactNode; wide?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // the latest onClose, without re-running the focus effect on every render (that moved focus
+  // away from the field being typed in)
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
   const titleId = useId();
   const descId = useId();
   useEffect(() => {
@@ -20,7 +24,7 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
     ) ?? []);
     (focusables()[0] ?? node)?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); onClose(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); closeRef.current(); return; }
       if (e.key !== 'Tab') return;
       const f = focusables();
       if (!f.length) return;
@@ -31,7 +35,7 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
     };
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('keydown', onKey); previous?.focus?.(); };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
