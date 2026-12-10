@@ -60,7 +60,7 @@ Omar: I love it, but I'm still getting used to the weather.""",
       ("You", "Introduce your sister to a classmate and mention something they have in common.",
        "this is", "Ana, this is my sister Clara. Clara, this is Ana. You both love climbing!")),
 
-    S("lib-networking-event", "Small talk at a networking event", "meeting_people", "B2",
+    S("lib-networking-event", "Joining a conversation at a networking event", "meeting_people", "B2",
       "Start a conversation with a stranger, find common ground and exchange contacts.",
       "You are at a professional networking event for people who work in renewable energy. You approach someone standing alone.",
       """You: Hi, do you mind if I join you? I don't know many people here.

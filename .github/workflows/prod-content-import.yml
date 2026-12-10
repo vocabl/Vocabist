@@ -1,0 +1,72 @@
+name: Production content import (manual, dry run only)
+
+# MANUAL ONLY: no push, pull_request or schedule trigger. Stage "dryrun" is read-only:
+# backend/tools/library_import.py runs SELECT statements only, in a session set to
+# default_transaction_read_only = on, and checks that a write is refused. It reports, for the
+# Real-world English and Easily Confused Words library, the live schema (all 25 scenario
+# categories after migration 026), the stored rows by status, and per record: insert / update
+# (always 0) / skip / duplicate / blocked. No import stage exists yet: writing is a separate,
+# reviewed change after the owner has seen this report.
+#
+# The connection string comes only from the environment secret VOCABIST_PROD_DB_URL of the
+# protected environment "vocabist-production-db", handled by tools/prod_migrate.Db (masked,
+# password in a 0600 file, never printed). Never deploys, never touches Render.
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "dryrun (read-only)"
+        type: choice
+        options: [dryrun]
+        default: dryrun
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vocabist-production-db
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: vocabist-production-db
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tools
+        run: psql --version
+
+      - name: Dry run (secret used only here; read-only)
+        env:
+          VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
+          STAGE: ${{ inputs.stage }}
+        run: python tools/library_import.py "$STAGE" --out "$RUNNER_TEMP/library-import"
+
+      - name: Summary
+        if: always()
+        run: |
+          f="$RUNNER_TEMP/library-import/library-dryrun.md"
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+          s="$RUNNER_TEMP/library-import/STOP.txt"
+          if [ -f "$s" ]; then { echo "**STOPPED:**"; head -c 1500 "$s"; } >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: library-import-${{ inputs.stage }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/library-import
+          if-no-files-found: warn
+          retention-days: 30
