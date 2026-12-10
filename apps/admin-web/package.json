@@ -46,6 +46,8 @@
     "vitest": "^3.1.0"
   },
   "overrides": {
-    "postcss": "$postcss"
+    "next": {
+      "postcss": "^8.5.34"
+    }
   }
 }
