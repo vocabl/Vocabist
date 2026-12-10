@@ -66,7 +66,7 @@ export default function AdminRouting() {
     );
   };
 
-  const useDefault = (r: RouteInfo) => {
+  const resetToDefault = (r: RouteInfo) => {
     Alert.alert(
       `Use default routing for ${r.task.replace(/_/g, ' ')}?`,
       'The custom order is removed and the built-in chain is used again.',
@@ -151,7 +151,7 @@ export default function AdminRouting() {
                 <View style={rowStyles.buttons}>
                   <Button label="Save" size="md" loading={saving} disabled={sameChain(draft, r.chain)} onPress={() => save(r)} testID={`route-save-${r.task}`} />
                   <Button label="Cancel" size="md" variant="ghost" disabled={saving} onPress={cancel} />
-                  {r.is_override ? <Button label="Use default routing" size="md" variant="secondary" disabled={saving} onPress={() => useDefault(r)} /> : null}
+                  {r.is_override ? <Button label="Use default routing" size="md" variant="secondary" disabled={saving} onPress={() => resetToDefault(r)} /> : null}
                 </View>
               </View>
             )}

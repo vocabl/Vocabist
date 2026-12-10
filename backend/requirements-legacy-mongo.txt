@@ -1,0 +1,8 @@
+# Legacy MongoDB drivers. NOT installed in the production image.
+#
+# Needed only to run db/mongo_repo.py, db/dual_write_repo.py and migrations/migrate_mongodb_to_supabase.py
+# (migration tooling, rollback rehearsal) and the tests that validate them. Those code paths refuse to
+# start unless VOCABIST_ALLOW_LEGACY_DB=1 (see db/__init__.py). Versions are the ones CI tested; the
+# same pins stay in constraints.txt.
+motor==3.7.1
+pymongo==4.18.3

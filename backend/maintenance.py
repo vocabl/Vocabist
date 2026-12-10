@@ -17,7 +17,7 @@ IMPORTANT:
   systemd, etc.).  It is an operator tool.
 - The DB_BACKEND environment variable controls which database is targeted.
   Confirm DB_BACKEND before running:
-      echo $DB_BACKEND        # blank = mongo (default)
+      echo $DB_BACKEND        # must be supabase; blank fails
       DB_BACKEND=supabase python maintenance.py canonical
 - Do NOT run during peak traffic.  These operations load all vocabulary
   records and update them iteratively.
@@ -76,7 +76,7 @@ Available commands:
 """ + "\n".join(f"  {k:<16} {v}" for k, v in COMMANDS.items()) + """
 
 Environment:
-  DB_BACKEND    mongo (default) | supabase | dual
+  DB_BACKEND    supabase (required; legacy mongo/dual need VOCABIST_ALLOW_LEGACY_DB=1)
   DUAL_WRITE_ENABLED  true | false (default)
 
 Examples:
@@ -124,7 +124,7 @@ async def promote_reviewed(repo, apply: bool = False, actor: str = "maintenance:
 async def run(cmd: str) -> None:
     get_db, migrate_content_lifecycle, resolve_all_relationship_refs, migrate_canonical = _imports()
     repo = get_db()
-    backend = os.environ.get("DB_BACKEND", "mongo")
+    backend = os.environ.get("DB_BACKEND", "<not set>")
     print(f"[maintenance] DB_BACKEND={backend}")
 
     if cmd in ("canonical", "all"):

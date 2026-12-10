@@ -5,8 +5,8 @@ onboarding, vocabulary engine, word detail + knowledge graph, saved words,
 daily mission, adaptive spaced-review practice engine, progress / streak / XP,
 entitlements and analytics events.
 
-DB_BACKEND=mongo (default) → MongoRepository (Motor)
-DB_BACKEND=supabase        → SupabaseRepository (supabase-py AsyncClient)
+DB_BACKEND=supabase → SupabaseRepository (supabase-py AsyncClient). This is the only supported value and
+it must be set: an unset or legacy value fails at startup (see db/__init__.py).
 """
 import asyncio
 import base64

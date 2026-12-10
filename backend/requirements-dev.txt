@@ -1,5 +1,6 @@
 # Local development, tests and maintenance tooling (not installed in production).
 -r requirements.txt
+-r requirements-legacy-mongo.txt
 pytest==9.1.1
 requests==2.32.5
 numpy==2.4.6

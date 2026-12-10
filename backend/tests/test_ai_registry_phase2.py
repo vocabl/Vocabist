@@ -197,7 +197,7 @@ def test_routing_view_reports_policy_timeouts_and_roles():
 
 
 def test_default_vocabulary_route_follows_the_phase1_evidence():
-    ev = {k: benchmark_summary.effective(registry_key=k) for k in
+    ev = {k: benchmark_summary.effective(registry.get_model(k).model_id, k) for k in
           ("nemotron-super-vl", "nemotron-bolt", "inkling-2-mini", "nemotron-lightning")}
     order = router.DEFAULT_ROUTING[Task.VOCABULARY_GENERATION]
     assert order == ["nemotron-super-vl", "nemotron-bolt", "inkling-2-mini", "nemotron-lightning"]
@@ -233,7 +233,7 @@ def test_inkling_evidence_equals_the_committed_closure_artifacts():
         targeted = json.load(f)
     mini = "thinkingmachines/inkling-2-mini"
     stage = followup["stage1"][mini]["score"]
-    ev = benchmark_summary.effective(registry_key="inkling-2-mini")
+    ev = benchmark_summary.effective(mini, "inkling-2-mini")
     assert ev["vocabulary"]["score"] == stage["score"] == 93.4
     assert (ev["vocabulary"]["new_unique"], ev["vocabulary"]["expected"]) == (stage["new_unique"], stage["expected"])
     # default effort used the whole budget on reasoning: the evidence for adding reasoning_effort

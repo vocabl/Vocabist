@@ -58,7 +58,9 @@ jobs:
       - name: Install dependencies
         # fsrs==6.3.4 is the official py-fsrs, installed here only so tests/test_fsrs.py can
         # compare backend/fsrs_scheduler.py with it; the app itself does not depend on it.
-        run: pip install -r requirements.txt -c constraints.txt pytest==9.1.1 fsrs==6.3.4
+        # requirements-legacy-mongo.txt: the tests below use DB_BACKEND=mongo as an inert placeholder
+        # (server.repo is replaced), which needs the legacy driver; the production image does not install it.
+        run: pip install -r requirements.txt -r requirements-legacy-mongo.txt -c constraints.txt pytest==9.1.1 fsrs==6.3.4
 
       - name: Compile check
         run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py content_listing.py library_quality.py library_import_plan.py tools/library_import.py tools/library_write.py content_batches/*.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py answer_leak.py tools/answer_leak_audit.py content_ingest.py vocab_schema.py vocab_generation.py generation_job_store.py ai/jobs.py ai/health.py ai/budget.py ai/policy.py ai/pricing.py ai/benchmark_summary.py tools/ai_benchmark_summary.py tools/word_key_repair.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py knowledge_graph.py learning_paths.py scenarios.py scenario_content.py practice_recommendations.py reading_intelligence.py expressions.py expression_content.py ai/speech_assessment.py tools/content_audit.py reading_tools.py content_audit_rules.py content_corrections.py tools/phase5_audit.py tools/apply_content_corrections.py tools/classify_migrations.py tools/prod_migrate.py tests/e2e/prod_smoke.py db/*.py
@@ -66,6 +68,7 @@ jobs:
       - name: Tests
         env:
           DB_BACKEND: mongo   # never contacted: the tests replace server.repo
+          VOCABIST_ALLOW_LEGACY_DB: "1"   # legacy backends are refused without this (db/__init__.py)
           FSRS_REFERENCE_REQUIRED: "1"   # test_fsrs.py must compare with py-fsrs, not skip
         run: >-
           python -m pytest -q
@@ -144,6 +147,7 @@ jobs:
           tests/test_ai_registry_phase2.py
           tests/test_ai_gateway_phase2.py
           tests/test_ai_admin_phase2.py
+          tests/test_db_backend_selection.py
           tests/test_gateway_nvidia.py
           tests/test_vocab_generation.py
           tests/test_generation_durability.py
@@ -173,6 +177,7 @@ jobs:
     env:
       VOCABIST_PG_TEST_DSN: postgresql://vocabist@localhost:5432/vocabist_test
       DB_BACKEND: mongo   # never contacted: the tests replace server.repo
+      VOCABIST_ALLOW_LEGACY_DB: "1"   # legacy backends are refused without this (db/__init__.py)
       VOCABIST_PG_LEGACY_FIXTURE: "1"   # tests/test_pg_upgrade_path.py: the fixture step below ran
     steps:
       - uses: actions/checkout@v4
@@ -184,7 +189,7 @@ jobs:
           cache-dependency-path: backend/requirements.txt
 
       - name: Install dependencies
-        run: pip install -r requirements.txt -c constraints.txt pytest==9.1.1 psycopg2-binary==2.9.10
+        run: pip install -r requirements.txt -r requirements-legacy-mongo.txt -c constraints.txt pytest==9.1.1 psycopg2-binary==2.9.10
 
       - name: Supabase roles and default privileges (as on a Supabase project)
         # Supabase grants anon / authenticated ALL on new tables and EXECUTE on new
@@ -555,11 +560,11 @@ jobs:
           - 27017:27017
     steps:
       - uses: actions/checkout@v4
-      - name: Build the API image
-        run: docker build -t vocabist-api:ci backend
+      - name: Build the API image (with the legacy MongoDB driver, for this job's stand-in database only)
+        run: docker build --build-arg WITH_LEGACY_MONGO=1 -t vocabist-api:ci backend
       - name: Start it
         run: |
-          docker run -d --name api --network host -e PORT=8080 -e DB_BACKEND=mongo \
+          docker run -d --name api --network host -e PORT=8080 -e DB_BACKEND=mongo -e VOCABIST_ALLOW_LEGACY_DB=1 \
             -e MONGO_URL=mongodb://127.0.0.1:27017 -e DB_NAME=vocabist_ci vocabist-api:ci
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8080/healthz && break; sleep 1; done
           docker exec api python -c "import fastapi, starlette, pymongo; print('fastapi', fastapi.__version__, 'starlette', starlette.__version__, 'pymongo', pymongo.__version__)"
@@ -588,6 +593,19 @@ jobs:
       - name: Container log (request lines only; no headers or bodies are logged)
         if: always()
         run: docker logs api 2>&1 | tail -40
+      - name: The production image has no MongoDB driver and will not start on a legacy or missing database setting
+        run: |
+          set -e
+          docker build -t vocabist-api:prod backend
+          if docker run --rm vocabist-api:prod python -c "import motor" 2>/dev/null; then echo "motor is installed in the production image"; exit 1; fi
+          if docker run --rm vocabist-api:prod python -c "import pymongo" 2>/dev/null; then echo "pymongo is installed in the production image"; exit 1; fi
+          out=$(timeout 90 docker run --rm -e PORT=8081 vocabist-api:prod 2>&1 || true)
+          echo "$out" | tail -5
+          echo "$out" | grep -q "DB_BACKEND is not set"
+          out=$(timeout 90 docker run --rm -e PORT=8081 -e DB_BACKEND=mongo vocabist-api:prod 2>&1 || true)
+          echo "$out" | tail -5
+          echo "$out" | grep -q "legacy backend"
+          echo "production image checks passed"
 
   # migrations/run_staging_audit.ps1 must also work in Windows PowerShell 5.1, the default
   # shell on Windows. This parses it there and checks that it refuses to start without its
