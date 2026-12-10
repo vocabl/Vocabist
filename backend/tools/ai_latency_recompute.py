@@ -19,7 +19,7 @@ import hashlib
 import json
 import statistics
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 NOTE = (
     "Recomputed from calls.json of run 48598650133 (commit edb93d9). The harness timers in that run "
@@ -42,25 +42,31 @@ def pct(xs: List[float], q: float) -> Optional[float]:
     return xs[i]
 
 
-def _ok_http(call: Dict[str, Any]) -> bool:
-    return (call.get("kind") == "http" and call.get("status") == 200
+MAIN_KINDS = ("http",)
+# the closure probes also make raw direct requests (diagnostics, reasoning-effort probes); their
+# latency is a network time too, so those are counted for the closure runs
+CLOSURE_KINDS = ("http", "http-direct")
+
+
+def _ok_http(call: Dict[str, Any], kinds: Tuple[str, ...] = MAIN_KINDS) -> bool:
+    return (call.get("kind") in kinds and call.get("status") == 200
             and bool(call.get("model")) and isinstance(call.get("ms"), int))
 
 
-def per_model(calls: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+def per_model(calls: List[Dict[str, Any]], kinds: Tuple[str, ...] = MAIN_KINDS) -> Dict[str, Dict[str, Any]]:
     groups: Dict[str, List[int]] = {}
     for c in calls:
-        if _ok_http(c):
+        if _ok_http(c, kinds):
             groups.setdefault(c["model"], []).append(c["ms"])
     return {m: {"calls": len(v), "median": statistics.median(v), "p95": pct(v, 0.95)}
             for m, v in sorted(groups.items())}
 
 
-def per_workload(calls: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+def per_workload(calls: List[Dict[str, Any]], kinds: Tuple[str, ...] = MAIN_KINDS) -> Dict[str, Dict[str, Any]]:
     groups: Dict[str, List[int]] = {}
     for c in calls:
         tag = c.get("tag") or ""
-        if _ok_http(c) and ":" in tag:
+        if _ok_http(c, kinds) and ":" in tag:
             groups.setdefault(tag, []).append(c["ms"])
     return {t: {"calls": len(v), "median": statistics.median(v), "max": max(v)}
             for t, v in sorted(groups.items())}
@@ -86,10 +92,12 @@ def vocabulary_effect(calls: List[Dict[str, Any]], results: Dict[str, Any]) -> D
     return out
 
 
-def build(calls_bytes: bytes, results_bytes: bytes) -> Dict[str, Any]:
+def build(calls_bytes: bytes, results_bytes: bytes,
+          closure: Optional[Dict[str, bytes]] = None) -> Dict[str, Any]:
+    """closure: {name: calls json bytes} for the Phase 1 closure runs (calls_targeted*.json)."""
     calls = json.loads(calls_bytes)
     results = json.loads(results_bytes)
-    return {
+    doc: Dict[str, Any] = {
         "note": NOTE,
         # results.json also carries later closure data; only the run's own vocabulary section is
         # an input here, so that is what is fingerprinted.
@@ -101,6 +109,17 @@ def build(calls_bytes: bytes, results_bytes: bytes) -> Dict[str, Any]:
         "per_workload_model_ms": per_workload(calls),
         "vocabulary_score_effect": vocabulary_effect(calls, results),
     }
+    if closure:
+        doc["closure_runs"] = {}
+        for name in sorted(closure):
+            cc = json.loads(closure[name])
+            doc["closure_runs"][name] = {
+                "source": {"calls_json_sha256": hashlib.sha256(closure[name]).hexdigest(), "calls": len(cc)},
+                "note": "Network time of successful calls (gateway and direct), measured after the rate-limit "
+                        "slot was granted; the closure harness uses the same limiter-excluding timers.",
+                "per_model_ms": per_model(cc, CLOSURE_KINDS),
+            }
+    return doc
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -108,8 +127,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("calls")
     ap.add_argument("results")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--closure", action="append", default=[], metavar="NAME=PATH",
+                    help="a closure run's call log, e.g. targeted=benchmarks/phase1/calls_targeted.json")
     a = ap.parse_args(argv)
-    doc = build(Path(a.calls).read_bytes(), Path(a.results).read_bytes())
+    closure = {}
+    for item in a.closure:
+        name, _, path = item.partition("=")
+        closure[name] = Path(path).read_bytes()
+    doc = build(Path(a.calls).read_bytes(), Path(a.results).read_bytes(), closure or None)
     Path(a.out).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
     print(f"wrote {a.out}")
     return 0
