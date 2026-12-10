@@ -1,5 +1,5 @@
 {
- "note": "Recomputed from calls.json of run 48598650133 (commit edb93d9). The harness timers in that run wrapped the rate limiter's sleep, so any latency it reported for short calls (translation, embeddings, coach, quiz, reasoning, vision) included about 3 s of pacing at 20 requests/min. The per-call 'ms' in calls.json is measured inside the provider call after the slot was granted and is not affected. Successful HTTP calls only; gRPC TTS calls are listed in results.json. Vocabulary scores were checked the same way: recomputed latency changes any score by at most 0.1 point.",
+ "note": "Recomputed from calls.json of run 48598650133 (commit edb93d9). The harness timers in that run wrapped the rate limiter's sleep, so any latency it reported for short calls (translation, embeddings, coach, quiz, reasoning, vision) included about 3 s of pacing at 20 requests/min. The per-call 'ms' in calls.json is measured inside the provider call after the slot was granted and is not affected. Successful HTTP calls only; gRPC TTS calls are listed in results.json. Vocabulary scores were checked the same way: recomputed latency changes any score by at most 0.1 point. Every number in this file is produced by tools/ai_latency_recompute.py from the committed calls.json and results.json; tests/test_ai_benchmark_latency.py fails if they differ.",
  "per_model_ms": {
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
    "calls": 19,
@@ -60,297 +60,318 @@
  "per_workload_model_ms": {
   "cards:bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
    "calls": 1,
-   "median": 2418,
-   "max": 2418
+   "max": 2418,
+   "median": 2418
   },
   "cards:bench:nvidia/nemotron-3-ultra-550b-a55b": {
    "calls": 1,
-   "median": 5955,
-   "max": 5955
+   "max": 5955,
+   "median": 5955
   },
   "cards:bench:stepfun-ai/step-5-preview": {
    "calls": 1,
-   "median": 18282,
-   "max": 18282
+   "max": 18282,
+   "median": 18282
   },
   "cards:bench:thinkingmachines/inkling-2-mini": {
    "calls": 1,
-   "median": 2957,
-   "max": 2957
+   "max": 2957,
+   "median": 2957
   },
   "cards:bench:thinkingmachines/inkling-2-small": {
    "calls": 1,
-   "median": 53212,
-   "max": 53212
+   "max": 53212,
+   "median": 53212
   },
   "cards:nemotron-bolt": {
    "calls": 1,
-   "median": 2275,
-   "max": 2275
+   "max": 2275,
+   "median": 2275
   },
   "cards:nemotron-lightning": {
    "calls": 1,
-   "median": 3018,
-   "max": 3018
+   "max": 3018,
+   "median": 3018
   },
   "cards:nemotron-super-vl": {
    "calls": 1,
-   "median": 3273,
-   "max": 3273
+   "max": 3273,
+   "median": 3273
   },
   "coach:bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
    "calls": 3,
-   "median": 1176,
-   "max": 1370
+   "max": 1370,
+   "median": 1176
   },
   "coach:bench:nvidia/nemotron-3-ultra-550b-a55b": {
    "calls": 3,
-   "median": 4143,
-   "max": 5717
+   "max": 5717,
+   "median": 4143
   },
   "coach:bench:stepfun-ai/step-5-preview": {
    "calls": 3,
-   "median": 24048,
-   "max": 52999
+   "max": 52999,
+   "median": 24048
   },
   "coach:bench:thinkingmachines/inkling-2-mini": {
    "calls": 3,
-   "median": 2168,
-   "max": 2213
+   "max": 2213,
+   "median": 2168
   },
   "coach:bench:thinkingmachines/inkling-2-small": {
    "calls": 3,
-   "median": 53229,
-   "max": 120790
+   "max": 120790,
+   "median": 53229
   },
   "coach:nemotron-bolt": {
    "calls": 3,
-   "median": 1239,
-   "max": 1469
+   "max": 1469,
+   "median": 1239
   },
   "coach:nemotron-lightning": {
    "calls": 3,
-   "median": 4901,
-   "max": 9114
+   "max": 9114,
+   "median": 4901
   },
   "coach:nemotron-super-vl": {
    "calls": 3,
-   "median": 2015,
-   "max": 2404
+   "max": 2404,
+   "median": 2015
   },
   "embed:bench:nvidia/nemotron-3.5-embed-8b": {
    "calls": 21,
-   "median": 333,
-   "max": 1305
+   "max": 1305,
+   "median": 333
   },
   "embed:nemotron-embed-v2": {
    "calls": 21,
-   "median": 274,
-   "max": 360
+   "max": 360,
+   "median": 274
   },
   "engine:nemotron-bolt": {
    "calls": 9,
-   "median": 16126,
-   "max": 18643
+   "max": 18643,
+   "median": 16126
   },
   "engine:nemotron-lightning": {
    "calls": 14,
-   "median": 15576.5,
-   "max": 68936
+   "max": 68936,
+   "median": 15576.5
   },
   "engine:nemotron-super-vl": {
    "calls": 12,
-   "median": 15695.5,
-   "max": 38898
+   "max": 38898,
+   "median": 15695.5
   },
   "judge:bench:nvidia/nemotron-3-ultra-550b-a55b": {
    "calls": 12,
-   "median": 3962.0,
-   "max": 5880
+   "max": 5880,
+   "median": 3962.0
   },
   "judge:nemotron-super-vl": {
    "calls": 4,
-   "median": 2106.5,
-   "max": 2389
+   "max": 2389,
+   "median": 2106.5
   },
   "oldloop:nemotron-lightning": {
    "calls": 1,
-   "median": 13429,
-   "max": 13429
+   "max": 13429,
+   "median": 13429
   },
   "quiz:bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
    "calls": 1,
-   "median": 2226,
-   "max": 2226
+   "max": 2226,
+   "median": 2226
   },
   "quiz:bench:nvidia/nemotron-3-ultra-550b-a55b": {
    "calls": 1,
-   "median": 17036,
-   "max": 17036
+   "max": 17036,
+   "median": 17036
   },
   "quiz:bench:stepfun-ai/step-5-preview": {
    "calls": 1,
-   "median": 46064,
-   "max": 46064
+   "max": 46064,
+   "median": 46064
   },
   "quiz:bench:thinkingmachines/inkling-2-mini": {
    "calls": 1,
-   "median": 3488,
-   "max": 3488
+   "max": 3488,
+   "median": 3488
   },
   "quiz:bench:thinkingmachines/inkling-2-small": {
    "calls": 1,
-   "median": 77604,
-   "max": 77604
+   "max": 77604,
+   "median": 77604
   },
   "quiz:nemotron-bolt": {
    "calls": 1,
-   "median": 2980,
-   "max": 2980
+   "max": 2980,
+   "median": 2980
   },
   "quiz:nemotron-lightning": {
    "calls": 1,
-   "median": 2087,
-   "max": 2087
+   "max": 2087,
+   "median": 2087
   },
   "quiz:nemotron-super-vl": {
    "calls": 1,
-   "median": 2188,
-   "max": 2188
+   "max": 2188,
+   "median": 2188
   },
   "reason:bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
    "calls": 1,
-   "median": 680,
-   "max": 680
+   "max": 680,
+   "median": 680
   },
   "reason:bench:nvidia/nemotron-3-ultra-550b-a55b": {
    "calls": 1,
-   "median": 2133,
-   "max": 2133
+   "max": 2133,
+   "median": 2133
   },
   "reason:bench:stepfun-ai/step-5-preview": {
    "calls": 1,
-   "median": 9159,
-   "max": 9159
+   "max": 9159,
+   "median": 9159
   },
   "reason:bench:thinkingmachines/inkling-2-mini": {
    "calls": 1,
-   "median": 1167,
-   "max": 1167
+   "max": 1167,
+   "median": 1167
   },
   "reason:bench:thinkingmachines/inkling-2-small": {
    "calls": 1,
-   "median": 64062,
-   "max": 64062
+   "max": 64062,
+   "median": 64062
   },
   "reason:nemotron-bolt": {
    "calls": 1,
-   "median": 571,
-   "max": 571
+   "max": 571,
+   "median": 571
   },
   "reason:nemotron-lightning": {
    "calls": 1,
-   "median": 476,
-   "max": 476
+   "max": 476,
+   "median": 476
   },
   "reason:nemotron-super-vl": {
    "calls": 1,
-   "median": 617,
-   "max": 617
+   "max": 617,
+   "median": 617
   },
   "translate:nemotron-bolt": {
    "calls": 18,
-   "median": 399.5,
-   "max": 498
+   "max": 498,
+   "median": 399.5
   },
   "translate:nemotron-super-vl": {
    "calls": 18,
-   "median": 546.0,
-   "max": 1719
+   "max": 1719,
+   "median": 546.0
   },
   "translate:riva-translate": {
    "calls": 18,
-   "median": 374.5,
-   "max": 678
+   "max": 678,
+   "median": 374.5
   },
   "vision:bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
    "calls": 1,
-   "median": 7790,
-   "max": 7790
+   "max": 7790,
+   "median": 7790
   },
   "vision:bench:stepfun-ai/step-5-preview": {
    "calls": 1,
-   "median": 88370,
-   "max": 88370
+   "max": 88370,
+   "median": 88370
   },
   "vision:bench:thinkingmachines/inkling-2-mini": {
    "calls": 1,
-   "median": 4785,
-   "max": 4785
+   "max": 4785,
+   "median": 4785
   },
   "vision:bench:thinkingmachines/inkling-2-small": {
    "calls": 1,
-   "median": 67588,
-   "max": 67588
+   "max": 67588,
+   "median": 67588
   },
   "vision:nemotron-super-vl": {
    "calls": 1,
-   "median": 6356,
-   "max": 6356
+   "max": 6356,
+   "median": 6356
   },
   "vocab:bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
    "calls": 12,
-   "median": 5020.0,
-   "max": 18304
+   "max": 18304,
+   "median": 5020.0
   },
   "vocab:bench:nvidia/nemotron-3-ultra-550b-a55b": {
    "calls": 30,
-   "median": 30777.5,
-   "max": 57606
+   "max": 57606,
+   "median": 30777.5
   },
   "vocab:bench:stepfun-ai/step-5-preview": {
    "calls": 12,
-   "median": 59252.0,
-   "max": 110008
+   "max": 110008,
+   "median": 59252.0
   },
   "vocab:bench:thinkingmachines/inkling-2-mini": {
    "calls": 12,
-   "median": 8821.0,
-   "max": 21456
+   "max": 21456,
+   "median": 8821.0
   },
   "vocab:nemotron-bolt": {
    "calls": 30,
-   "median": 8302.5,
-   "max": 11886
+   "max": 11886,
+   "median": 8302.5
   },
   "vocab:nemotron-lightning": {
    "calls": 12,
-   "median": 9296.0,
-   "max": 22598
+   "max": 22598,
+   "median": 9296.0
   },
   "vocab:nemotron-super-vl": {
    "calls": 30,
-   "median": 10311.0,
-   "max": 27793
+   "max": 27793,
+   "median": 10311.0
   }
  },
+ "source": {
+  "calls": 528,
+  "calls_json_sha256": "0421d8b4b596848fdbcc1e00f756be662ede8604ce8a5970560a1098abd37f72",
+  "results_vocabulary_sha256": "2cb0b8921421a295a618055b781ffaeb375cc78a550895ee6cebf596c681f747"
+ },
  "vocabulary_score_effect": {
-  "nemotron-lightning": [
-   68.0,
-   68.1
-  ],
-  "nemotron-bolt": [
-   88.3,
-   88.3
-  ],
-  "nemotron-super-vl": [
-   88.6,
-   88.6
+  "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": [
+   58.4,
+   58.4
   ],
   "bench:nvidia/nemotron-3-ultra-550b-a55b": [
    91.7,
    91.8
   ],
-  "format": "[published stage-2 or stage-1 score, recomputed]"
+  "bench:stepfun-ai/step-5-preview": [
+   0.0,
+   0.0
+  ],
+  "bench:thinkingmachines/inkling-2-mini": [
+   0.0,
+   0.0
+  ],
+  "bench:thinkingmachines/inkling-2-small": [
+   0.0,
+   0.0
+  ],
+  "format": "[published score, recomputed score]",
+  "nemotron-bolt": [
+   88.3,
+   88.3
+  ],
+  "nemotron-lightning": [
+   68.0,
+   68.1
+  ],
+  "nemotron-super-vl": [
+   88.6,
+   88.6
+  ]
  }
 }
