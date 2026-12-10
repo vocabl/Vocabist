@@ -1,0 +1,113 @@
+name: Production content import (manual, WRITES 249 draft records)
+
+# MANUAL ONLY: no push, pull_request or schedule trigger. This workflow WRITES to production:
+# it inserts the Real-world English and Easily Confused Words library records that are absent,
+# as REVIEW (pending review) with provenance AI_GENERATED, plus one audit row each, in one
+# transaction (backend/tools/library_write.py). It never updates, deletes or publishes, and
+# touches no user, progress, session or account table. Re-running it after success writes
+# nothing.
+#
+# Gates, all required:
+#   1. the protected environment "vocabist-production-db" (required reviewer);
+#   2. confirm = insert-library-drafts;
+#   3. backup_verified = true (the owner checked a recent backup: docs/CONTENT_IMPORT_RUNBOOK.md);
+#   4. expected_project_sha256 = SHA-256 of the intended Supabase project ref; a connection to
+#      any other project stops before reading;
+#   5. expected counts (from the latest dry run) must equal the plan computed at run time;
+#   6. the reviewed read-only dry-run checks pass first (write probe refused, schema, RLS).
+#
+# Connection: only the environment secret VOCABIST_PROD_DB_URL, handled by tools/prod_migrate.Db
+# (TLS verify-full to the pinned Supabase roots, masked, password in a 0600 file). The
+# repository is public: the log shows aggregate counts and fixed categories only, and no artifact
+# is uploaded. Never deploys, never touches Render.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type exactly: insert-library-drafts'
+        type: string
+        default: ""
+      expected_project_sha256:
+        description: "SHA-256 (64 hex) of the production Supabase project ref: printf '%s' '<ref>' | sha256sum"
+        type: string
+        default: ""
+      expected_scenarios:
+        description: "Expected new situations (latest dry run)"
+        type: string
+        default: "100"
+      expected_comparisons:
+        description: "Expected new comparisons (latest dry run)"
+        type: string
+        default: "149"
+      backup_verified:
+        description: "I confirmed a recent production backup (runbook step 2)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vocabist-production-db
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: vocabist-production-db
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Inputs (validated before anything else)
+        working-directory: .
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          FP: ${{ inputs.expected_project_sha256 }}
+          NS: ${{ inputs.expected_scenarios }}
+          NC: ${{ inputs.expected_comparisons }}
+          BACKUP: ${{ inputs.backup_verified }}
+        run: |
+          [ "$CONFIRM" = "insert-library-drafts" ] || { echo "::error::confirm must be insert-library-drafts"; exit 1; }
+          [ "$BACKUP" = "true" ] || { echo "::error::backup_verified must be true (runbook step 2)"; exit 1; }
+          printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex"; exit 1; }
+          printf '%s' "$NS" | grep -Eqx '[0-9]{1,3}' || { echo "::error::expected_scenarios must be a number"; exit 1; }
+          printf '%s' "$NC" | grep -Eqx '[0-9]{1,3}' || { echo "::error::expected_comparisons must be a number"; exit 1; }
+          echo "inputs ok at $(git rev-parse --short HEAD 2>/dev/null || echo checkout-pending)"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+        with:
+          python-version: "3.12"
+
+      - name: Tools
+        run: psql --version
+
+      - name: Import (secret used only here; one transaction, inserts only)
+        env:
+          VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
+          FP: ${{ inputs.expected_project_sha256 }}
+          NS: ${{ inputs.expected_scenarios }}
+          NC: ${{ inputs.expected_comparisons }}
+          RUN_ID: ${{ github.run_id }}
+        run: >-
+          python tools/library_write.py import --out "$RUNNER_TEMP/library-write"
+          --confirm insert-library-drafts --backup-verified
+          --expect-project-sha256 "$FP" --expect-scenarios "$NS" --expect-comparisons "$NC"
+          --actor "workflow:prod-content-write run $RUN_ID"
+
+      - name: Summary (aggregates only)
+        if: always()
+        run: |
+          f="$RUNNER_TEMP/library-write/summary.md"
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Remove local output
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/library-write"
