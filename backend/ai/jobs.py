@@ -277,6 +277,8 @@ async def create_generation_job(repo, params: Dict[str, Any], admin_id: str,
     async with _create_lock():
         dup = await _active_with_signature(store, sig)     # also catches legacy records without a signature
         if dup:
+            if idempotency_key and dup.get("idempotency_key") == idempotency_key and dup.get("admin_id") == admin_id:
+                return vg.job_view(dup)                     # a retried request: the job it already created
             raise DuplicateActiveJob(dup)
         job = vg.new_job_record("job_" + uuid.uuid4().hex[:12], params, admin_id, time.time(),
                                 signature=sig, idempotency_key=(idempotency_key or None))

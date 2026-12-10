@@ -963,8 +963,9 @@ def _admin_job_flow(monkeypatch, jobs, state_store):
         with pytest.raises(jobs.DuplicateActiveJob):
             await jobs.create_generation_job(None, dict(params), "admin")
         # idempotent create: the same key returns the same job, no second job
-        k1 = await jobs.create_generation_job(None, {"count": 3, "cefr": "C1"}, "admin", idempotency_key="req-12345678")
-        k2 = await jobs.create_generation_job(None, {"count": 3, "cefr": "C1"}, "admin", idempotency_key="req-12345678")
+        retried = "same-request"
+        k1 = await jobs.create_generation_job(None, {"count": 3, "cefr": "C1"}, "admin", idempotency_key=retried)
+        k2 = await jobs.create_generation_job(None, {"count": 3, "cefr": "C1"}, "admin", idempotency_key=retried)
         assert k1["id"] == k2["id"]
         await jobs.cancel_job(None, k1["id"])
         c = await jobs.cancel_job(None, j["id"])
