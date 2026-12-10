@@ -448,7 +448,10 @@ class BatchPersister:
                     break        # target met: never save more than requested (no overshoot)
                 attempted += 1
                 try:
-                    out = await self.ingest_fn(self.repo, e, provenance=PROVENANCE, context=self.context)
+                    # insert-only: a word committed elsewhere since the check above is never
+                    # overwritten; it comes back as "exists" (a duplicate)
+                    out = await self.ingest_fn(self.repo, e, provenance=PROVENANCE, context=self.context,
+                                               insert_only=True)
                 except Exception as ex:  # noqa: BLE001
                     raise PersistenceError(f"saving '{key}' failed: {type(ex).__name__}: {ex}", res)
                 action = out.get("action")

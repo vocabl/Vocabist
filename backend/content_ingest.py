@@ -91,12 +91,17 @@ async def ingest_word(
     provenance: str,
     requested_status: Optional[str] = None,
     context: Optional[Dict[str, Any]] = None,
+    insert_only: bool = False,
 ) -> Dict[str, Any]:
     """Ingest a single record. Returns a structured outcome; never raises for
     validation problems.
 
     outcome = {action, id, status, validation}
       action ∈ {"exists", "created", "rejected"}
+
+    insert_only=True writes with repo.insert_word_if_absent, so a word that another
+    writer created after `context` was built is reported as "exists" instead of being
+    overwritten (AI generation jobs use this).
     """
     prov = standardize_provenance(provenance) or "IMPORTED"
     ckey = normalize_headword(raw.get("headword"))
@@ -141,7 +146,13 @@ async def ingest_word(
     topic_slugs = context.get("topic_slugs")
     if topic_slugs is not None and doc.get("topic") and doc["topic"] not in topic_slugs:
         doc["topic"] = None
-    await repo.upsert_word(wid, doc)
+    if insert_only:
+        if not await repo.insert_word_if_absent(wid, doc):
+            context["id_by_key"][ckey] = wid
+            context["known_word_ids"].add(wid)
+            return {"action": "exists", "id": wid, "status": None, "validation": None}
+    else:
+        await repo.upsert_word(wid, doc)
 
     # keep shared context consistent for deterministic bulk runs
     context["id_by_key"][ckey] = wid

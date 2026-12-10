@@ -95,6 +95,14 @@ class FakeRepo:
         if self.crash_after_upsert is not None and self.upserts >= self.crash_after_upsert:
             raise Crash("process killed")
 
+    async def insert_word_if_absent(self, wid, doc):
+        """Like the Supabase INSERT: refuses an existing id or canonical_key."""
+        if wid in self.words or any(w.get("canonical_key", w.get("headword")) == doc.get("canonical_key")
+                                    for w in self.words.values()):
+            return False
+        await self.upsert_word(wid, doc)
+        return True
+
     async def find_words_with_relation_headword(self, key):
         return []
 
@@ -313,6 +321,42 @@ def test_F2_word_created_elsewhere_after_index_load_is_not_overwritten():
     job = run(eng.run("job_test"))
     assert repo.words["kettle"]["provenance"] == "IMPORTED"
     assert job["word_ids"] == ["teapot"] and job["duplicate_breakdown"]["existing"] == 1
+
+
+def test_F3_word_committed_between_check_and_write_is_never_overwritten():
+    """Review finding: the per-batch lookup ran before up to 20 sequential writes, and
+    upsert_word overwrote a word another writer committed in that window (a PUBLISHED
+    word became AI_GENERATED / REVIEW and was counted as new)."""
+    class RacyRepo(FakeRepo):
+        async def find_words_by_ids(self, ids):
+            out = await super().find_words_by_ids(ids)
+            self.words["kettle"] = {"id": "kettle", "headword": "kettle", "canonical_key": "kettle",
+                                    "status": "PUBLISHED", "provenance": "CURATED",
+                                    "simple_definition": "curated text"}
+            return out
+
+    batches = [[entry("teapot"), entry("kettle")], [entry("spoon")]]
+    eng, store, repo, _ = make(2, repo=RacyRepo(), gen=Script(batches))
+    job = run(eng.run("job_test"))
+    k = repo.words["kettle"]
+    assert (k["status"], k["provenance"], k["simple_definition"]) == ("PUBLISHED", "CURATED", "curated text")
+    assert job["status"] == vg.COMPLETED and sorted(job["word_ids"]) == ["spoon", "teapot"]
+    assert job["duplicate_breakdown"]["existing"] == 1
+
+
+def test_F4_same_canonical_key_under_a_legacy_id_is_refused():
+    repo = FakeRepo()
+    repo.words["w_000123"] = {"id": "w_000123", "headword": "kettle", "canonical_key": "kettle",
+                              "status": "PUBLISHED", "provenance": "IMPORTED"}
+
+    async def no_index():
+        return []                                  # e.g. a truncated index read
+
+    repo.load_words_lexical_index = no_index
+    eng, store, repo, _ = make(1, repo=repo, gen=Script([[entry("kettle"), entry("teapot")]]))
+    job = run(eng.run("job_test"))
+    assert job["word_ids"] == ["teapot"] and "kettle" not in repo.words
+    assert repo.words["w_000123"]["status"] == "PUBLISHED"
 
 
 def test_G_invalid_entries_are_rejected_not_counted():
@@ -929,3 +973,92 @@ def _admin_job_flow(monkeypatch, jobs, state_store):
         assert "seen_keys" not in views[k["id"]]
 
     asyncio.run(flow())
+
+
+# --------------------------------------------------------------------------- #
+# SupabaseRepository word reads/writes against a fake PostgREST client (CI)
+# --------------------------------------------------------------------------- #
+class _Res:
+    def __init__(self, data):
+        self.data = data
+
+
+class _FakeTable:
+    def __init__(self, db, max_rows):
+        self.db, self.max_rows, self.op, self.rng, self.payload = db, max_rows, None, None, None
+
+    def select(self, cols):
+        self.op, self.cols = "select", cols.split(",")
+        return self
+
+    def order(self, col):
+        return self
+
+    def range(self, a, b):
+        self.rng = (a, b)
+        return self
+
+    def insert(self, payload):
+        self.op, self.payload = "insert", payload
+        return self
+
+    async def execute(self):
+        if self.op == "select":
+            rows = sorted(self.db.values(), key=lambda r: r["id"])
+            a, b = self.rng if self.rng else (0, len(rows) - 1)
+            b = min(b, a + self.max_rows - 1)        # PostgREST max-rows silently truncates
+            return _Res([{c: r.get(c) for c in self.cols} for r in rows[a:b + 1]])
+        p = self.payload
+        if p["id"] in self.db or any(r.get("canonical_key") == p.get("canonical_key") for r in self.db.values()):
+            err = Exception("duplicate key value violates unique constraint")
+            err.code = "23505"
+            raise err
+        self.db[p["id"]] = dict(p)
+        return _Res([p])
+
+
+class _FakeSb:
+    def __init__(self, db, max_rows=1000):
+        self.db, self.max_rows = db, max_rows
+
+    def table(self, name):
+        return _FakeTable(self.db, self.max_rows)
+
+
+def _supabase_repo(db, max_rows=1000):
+    pytest.importorskip("supabase")
+    pytest.importorskip("dotenv")
+    from db.supabase_repo import SupabaseRepository
+    r = SupabaseRepository.__new__(SupabaseRepository)
+    sb = _FakeSb(db, max_rows)
+
+    async def client():
+        return sb
+
+    r._client = client
+    return r
+
+
+def test_supabase_word_index_is_paged_past_1000_rows():
+    db = {f"w{i:05d}": {"id": f"w{i:05d}", "headword": f"word{i}", "part_of_speech": "noun", "cefr": "A1"}
+          for i in range(2503)}
+    repo = _supabase_repo(db)
+    rows = run(repo.load_words_lexical_index())
+    assert len(rows) == 2503 and len({r["id"] for r in rows}) == 2503
+    assert set(rows[0]) == {"id", "headword", "part_of_speech", "cefr"}
+    assert len(run(repo.load_all_words_minimal())) == 2503
+    assert len(run(repo.load_all_word_ids())) == 2503
+
+
+def test_supabase_insert_if_absent_never_overwrites():
+    db = {"kettle": {"id": "kettle", "headword": "kettle", "canonical_key": "kettle", "status": "PUBLISHED"},
+          "w_9": {"id": "w_9", "headword": "lamp", "canonical_key": "lamp", "status": "PUBLISHED"}}
+    repo = _supabase_repo(db)
+    assert run(repo.insert_word_if_absent("kettle", {"headword": "kettle", "canonical_key": "kettle",
+                                                     "status": "REVIEW"})) is False
+    assert run(repo.insert_word_if_absent("lamp", {"headword": "lamp", "canonical_key": "lamp",
+                                                   "status": "REVIEW"})) is False
+    assert db["kettle"]["status"] == "PUBLISHED" and "lamp" not in db
+    assert run(repo.insert_word_if_absent("teapot", {"headword": "teapot", "canonical_key": "teapot",
+                                                     "status": "REVIEW"})) is True
+    assert db["teapot"]["status"] == "REVIEW"

@@ -75,6 +75,10 @@ limits.
 * Normalized headword key (`vocab_schema.normalize_headword`) against the bank and against
   every word proposed earlier in the same job, including within one batch.
 * Canonical-id collisions (`well being` vs `well-being`) count as duplicates.
+* Job writes are insert-only (`repo.insert_word_if_absent`, a plain INSERT on Supabase).
+  A word another writer commits after the duplicate check is refused by the
+  database (unique `id` or `canonical_key`) and counted as a duplicate, never
+  overwritten. Other ingest callers keep their upsert behaviour.
 * Inflections are checked conservatively. A candidate counts as a duplicate only if it is
   a regular noun plural or verb form (‑s, ‑es, ‑ies, ‑ed, ‑ing, doubled consonants) of a
   bank or job word with the same part of speech. So `building` (noun) and `build` (verb)
@@ -142,10 +146,21 @@ No provider was added.
   Each batch adds one `find_words_by_ids` query of at most 20 ids.
 * The prompt carries at most 200 excluded headwords (about 400–600 tokens), never the
   whole bank.
-* Prompt, completion and total tokens are summed per job (`tokens`).
-* Worst case per run: 5 × remaining candidates, about 125 model calls for 500 words
-  (about 450k tokens with standard enrichment). The saturation and failure limits
-  usually stop a run long before that.
+* Prompt, completion and total tokens of successful responses are summed per job
+  (`tokens`). Failed attempts are not included (the gateway gets no usage for them), so
+  this under-reports when fallbacks happen.
+* Token bounds for a 500-word job (standard enrichment; per call about 1.1k prompt tokens
+  with a full exclusion list, `max_tokens` 3,500 for 20 words):
+  * typical (mock run): 27 calls, about 90k tokens;
+  * one model per batch at the full budget: 125 batches × 4.6k = about 575k;
+  * worst case per run, where every batch first truncates on two models (a truncated answer is
+    billed at the full `max_tokens`) and the 150-call limit is reached: about 2.1M tokens.
+    Rich enrichment (5,900 per call) raises that to about 3.2M;
+  * each of up to 5 resumes gets a new budget of 5 × the words still missing, so the
+    theoretical ceiling for one job is about 6 × the per-run figure.
+* On NVIDIA's hosted free tier there is no per-token billing; the binding limit is about
+  40 requests per minute per key, shared with every other AI feature. A job makes one
+  call at a time (30-60 s each), well under that.
 * Batches from concurrent jobs are saved one at a time, so two jobs never both count
   the same word.
 
@@ -194,5 +209,13 @@ claiming success.
   uvicorn process.
 * Letter focus constrains initial letters for large banks. Reviewers may see batches
   clustered by letter.
-* The inflection check covers regular forms only. Irregular forms (`children`, `went`)
-  are left to human review.
+* The inflection check covers regular forms only. Irregular forms (`children`, `went`),
+  `-ves` plurals (`leaves`), `-ses`/`-sis` (`analyses`) and UK/US spellings are left to
+  human review. Plurals with their own sense (`spectacles`, `quarters`, `minutes`) are
+  discarded as duplicates when the singular exists.
+* Pre-existing: `normalize_headword` drops non-ASCII letters and `ingest_word` stores
+  that key as the headword, so `résumé` is saved as `rsum` and `naïve` collides with
+  `nave`. Such words reach REVIEW only.
+* The Supabase page loop assumes the server returns full 1,000-row pages (the default
+  `max-rows`). A lower project setting truncates the index; insert-only writes keep
+  that from overwriting anything, at the cost of wasted candidates.

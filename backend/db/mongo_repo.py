@@ -222,6 +222,12 @@ class MongoRepository(DatabaseRepository):
             {"id": word_id}, {"$set": doc}, upsert=True
         )
 
+    async def insert_word_if_absent(self, word_id: str, doc: Dict[str, Any]) -> bool:
+        res = await self._db.words.update_one(
+            {"id": word_id}, {"$setOnInsert": {**doc, "id": word_id}}, upsert=True
+        )
+        return res.upserted_id is not None
+
     async def update_word(self, word_id: str, updates: Dict[str, Any]) -> None:
         await self._db.words.update_one({"id": word_id}, {"$set": updates})
 

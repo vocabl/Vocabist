@@ -164,6 +164,11 @@ class DatabaseRepository:
     async def upsert_word(self, word_id: str, doc: Dict[str, Any]) -> None:
         raise NotImplementedError
 
+    async def insert_word_if_absent(self, word_id: str, doc: Dict[str, Any]) -> bool:
+        """Create the word only if no row with this id (or canonical_key) exists; never
+        modify an existing row. Returns True when inserted. Must be atomic in the store."""
+        raise NotImplementedError
+
     async def update_word(self, word_id: str, updates: Dict[str, Any]) -> None:
         raise NotImplementedError
 

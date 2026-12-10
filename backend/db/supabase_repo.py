@@ -569,6 +569,19 @@ class SupabaseRepository(DatabaseRepository):
         # (Supabase upsert will use column defaults for absent fields)
         await sb.table("words").upsert(clean, on_conflict="id").execute()
 
+    async def insert_word_if_absent(self, word_id: str, doc: Dict[str, Any]) -> bool:
+        """Plain INSERT: never touches an existing row. A unique violation (same id, or
+        same canonical_key under another id) means the word already exists -> False."""
+        sb = await self._client()
+        clean = _serialize_doc({**doc, "id": word_id})
+        try:
+            await sb.table("words").insert(clean).execute()
+        except Exception as e:  # postgrest APIError
+            if str(getattr(e, "code", "") or "") == "23505" or "23505" in str(e):
+                return False
+            raise
+        return True
+
     async def update_word(self, word_id: str, updates: Dict[str, Any]) -> None:
         sb = await self._client()
         await sb.table("words").update(
