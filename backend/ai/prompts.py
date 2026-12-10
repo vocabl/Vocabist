@@ -88,7 +88,8 @@ def vocab_generation_prompt(
         '"easy_meaning":"an even simpler paraphrase","example":"a natural example sentence",'
         f'{rich}"topic":"short topic label"}}]}}\n'
         "Rules: headword is a single lemma (lowercase), no duplicates, definitions must be "
-        "accurate and self-contained, example must actually use the headword."
+        "accurate and self-contained, example must actually use the headword. Keep the "
+        "standard spelling with its accents where English uses them (café, naïve, résumé)."
     )
 
 

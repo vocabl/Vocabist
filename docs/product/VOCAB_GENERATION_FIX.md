@@ -135,34 +135,95 @@ re-verified here because the sandbox has no credentials. Timeouts are 90 s, 120 
 | A JSON answer with no usable entries counted as success. | `vocabulary.generate` passes a validator; it raises `MalformedOutput`, so the next model is tried. |
 | Truncated output (`finish_reason=length`) is raised as `MalformedOutput` and falls back. Large batches with a tight budget made this likely; job 1 ran on the fallback model. | Batches are capped at 20 and the budget is scaled by enrichment level: 90, 160 or 280 tokens per entry plus 300, capped at 8,000. |
 | When the whole route failed, `NoModelAvailable` dropped the per-model reasons. | The gateway attaches `attempts`. The job uses them to tell rate limits (longer backoff) from configuration errors (stop at once) from transient failures (retry). |
-| Each model call has one bounded same-model retry for 429/5xx/connection errors and no retry for timeouts. | Unchanged. The job adds its own bounded backoff between batches. |
+| Each model call had one bounded same-model retry for 429/5xx and ignored `Retry-After`. | The NVIDIA provider reads `Retry-After` (seconds or HTTP date) on 429 and 503. The gateway waits inline only up to 5 s; a longer wait is raised to the job, which sleeps in 5 s slices (renewing its lease, checking for cancellation), capped at `VOCAB_GEN_MAX_RETRY_AFTER_S` (300). |
+| After a 429 every other model on the same key was tried and refused too. | `AI_RATE_LIMIT_SCOPE` (`auto` default): after two 429s from one provider in one request its remaining models are skipped; `provider` skips after the first, `model` never skips. NVIDIA's hosted limits depend on the model, so one 429 does not prove the key is exhausted. |
 | Default temperatures of 0.2–0.4 encourage repeats. | Generation calls use 0.7. |
 
 No provider was added.
 
-## Cost and performance
+## Cost, tokens and budgets
 
-* The word index is read once per run, in 1,000-row pages, instead of once per batch.
-  Each batch adds one `find_words_by_ids` query of at most 20 ids.
-* The prompt carries at most 200 excluded headwords (about 400–600 tokens), never the
-  whole bank.
-* Prompt, completion and total tokens of successful responses are summed per job
-  (`tokens`). Failed attempts are not included (the gateway gets no usage for them), so
-  this under-reports when fallbacks happen.
-* Token bounds for a 500-word job (standard enrichment; per call about 1.1k prompt tokens
-  with a full exclusion list, `max_tokens` 3,500 for 20 words):
-  * typical (mock run): 27 calls, about 90k tokens;
-  * one model per batch at the full budget: 125 batches × 4.6k = about 575k;
-  * worst case per run, where every batch first truncates on two models (a truncated answer is
-    billed at the full `max_tokens`) and the 150-call limit is reached: about 2.1M tokens.
-    Rich enrichment (5,900 per call) raises that to about 3.2M;
-  * each of up to 5 resumes gets a new budget of 5 × the words still missing, so the
-    theoretical ceiling for one job is about 6 × the per-run figure.
-* On NVIDIA's hosted free tier there is no per-token billing; the binding limit is about
-  40 requests per minute per key, shared with every other AI feature. A job makes one
-  call at a time (30-60 s each), well under that.
-* Batches from concurrent jobs are saved one at a time, so two jobs never both count
-  the same word.
+* The word index is read once per run with keyset pagination (`id > last`, ordered by id,
+  1,000 per request) that stops only on an empty page: correct whatever the server's
+  max-rows, and rows inserted or deleted during the read cannot shift later pages. Each
+  batch adds one `find_words_by_ids` query of at most 20 ids.
+* The prompt carries at most 200 excluded headwords (about 400–600 tokens), never the bank.
+* Every model call is accounted, failed ones included: the gateway returns `calls` (model,
+  ok, reason, usage) for each attempt. A cut-off answer carries the provider's usage (it is
+  billed in full); when a provider reports nothing the gateway estimates ~4 characters per
+  token and flags it (`estimated`). A call refused before inference (429, auth, 400) counts 0;
+  a timeout counts the estimated prompt. The job stores `tokens` {prompt, completion, total,
+  failed_calls_total, estimated_total}, `model_calls` {model: calls, failures, tokens},
+  `retry_count`, `retry_waits_s` and, with a price set, `estimated_cost`.
+* Budgets (whole job, across resumes): `VOCAB_GEN_MAX_TOKENS` (default 2,000,000) and
+  `VOCAB_GEN_MAX_COST` with `VOCAB_GEN_COST_PER_1K_TOKENS` (default 0 = no price, no cost
+  limit); per job `token_budget` / `cost_budget` on create, raised on resume. Before each
+  batch the job projects its cost (the larger of the configured estimate and the job's
+  observed average per call) and stops with `token_budget_exhausted` /
+  `cost_budget_exhausted` instead of exceeding it. A single batch can still exceed the
+  projection when fallbacks multiply calls; the overshoot is bounded by one batch.
+* Token bounds for a 500-word job (standard enrichment; ~1.1k prompt tokens with a full
+  exclusion list, `max_tokens` 3,500 for 20 words): typical (mock) 27 calls, ~90k tokens;
+  one model per batch at the full budget 125 × 4.6k ≈ 575k; worst case per run (two cut-off
+  fallbacks per batch, 150-call limit) ≈ 2.1M, rich enrichment ≈ 3.2M. The default token
+  budget stops a job at 2M.
+* NVIDIA's hosted free tier has no per-token billing but is rate limited (about 40 requests
+  per minute per key for most models, shared with every AI feature); it is not unlimited.
+  A job makes one call at a time (30–60 s each).
+
+## Durable jobs (proposed migration 027)
+
+* `ai_generation_jobs` holds each job (status, counters, lease, version, full record as
+  JSONB). The API writes only through `ai_job_*` SQL functions: create (idempotent per
+  admin + `Idempotency-Key`; one QUEUED/RUNNING job per settings, enforced by a partial
+  unique index) and a compare-and-swap update that applies only to the version the caller
+  read and never changes a COMPLETED or CANCELLED status. CHECK constraints refuse
+  `valid_count > requested_count` and a RUNNING job without a worker. RLS on, no client
+  role privileges, service_role SELECT/INSERT/UPDATE (no DELETE) and EXECUTE only.
+* Every engine write is a guarded edit inside that compare-and-swap: it applies only
+  while the worker holds the claim and renews the lease (`VOCAB_GEN_LEASE_S`, 900 s,
+  longer than one model call through the whole route). A job can be claimed only when
+  QUEUED or when its lease expired, so two instances never run it together and a stale
+  worker can never overwrite newer state.
+* Recovery: each instance sweeps at startup and every `VOCAB_GEN_SWEEP_S` (60 s) and
+  resumes QUEUED/RUNNING jobs whose lease expired; the claim decides atomically which
+  instance wins. Words saved but not yet recorded when a process died are adopted
+  (`pending_ids`), so nothing is lost or double-counted. After
+  `VOCAB_GEN_MAX_AUTO_RECOVERIES` (3) takeovers a job is marked PARTIAL/FAILED
+  `interrupted` for an admin. On a graceful shutdown (deploys) the instance releases its
+  leases and another continues at once; a release is not counted as a crash.
+* Store selection (`AI_JOB_STORE`): `auto` (default) uses the database once migration 027
+  is applied and keeps the previous instance-local files until then (now with an OS file
+  lock and versions). The list response reports `job_store` {kind, durable, note}; the
+  admin screen warns when jobs are not durable. A database outage is an error (503), never
+  a silent switch to files.
+* Legacy job files: `POST /api/admin/ai/jobs/import-legacy` (dry run unless
+  `{"dry_run": false}`) copies them in. Insert only (an existing id is skipped), active
+  legacy jobs are imported as `interrupted` (never auto-run), files are never changed or
+  deleted, unreadable files are reported.
+* Rollback: `027_ai_generation_jobs_rollback.sql` drops the functions (the API falls back
+  to files) and keeps every row in `ai_generation_jobs_rolled_back_027`; it refuses to
+  overwrite an earlier rollback. Restore after re-applying 027 with one INSERT … SELECT.
+
+## Unicode
+
+* `normalize_headword` now keeps letters of every script with their accents, composed
+  (NFC); curly apostrophes become `'`. For ASCII input it is byte-for-byte the old
+  function (checked on 200,000 random strings and every headword in the repo), so no
+  existing ASCII key changes. `résumé` and `resume` are different keys.
+* `canonical_id` keeps the ASCII slug for ASCII keys; an accented key gets the folded slug
+  plus 8 hex of a hash of the full key (`résumé` → `resume-uf8918de2`), so it never takes
+  the id of the plain word.
+* Generation counts an accent variant (`café` when `cafe` exists) as a duplicate only
+  with the same part of speech; `résumé` (noun) beside `resume` (verb) is kept.
+* Learner answer checking folds accents, so `cafe` and `café` are both accepted.
+* Stored words damaged by the old key (`rsum`, `caf`): `tools/word_key_repair.py audit`
+  (read-only) proposes evidence-based repairs (the row's own definition/examples contain
+  the accented word) and lists conflicts and suspects; `apply` (confirmation phrase, one
+  transaction, aborts if any row changed since the audit) backs up every old value in
+  `word_key_repairs` (proposed migration 028); `rollback` restores a batch. Only
+  `headword` and `canonical_key` change; ids, statuses and content never do. Nothing runs
+  automatically and production use needs owner approval.
 
 ## Simulated comparison (mock model, not production evidence)
 
@@ -184,38 +245,31 @@ claiming success.
 
 ## Files
 
-* `backend/vocab_generation.py`: engine, dedupe, exclusions, lifecycle helpers (new).
-* `backend/ai/jobs.py`: wiring, cancel, resume, duplicate-job guard, recovery.
-* `backend/ai/tasks/vocabulary.py`: output validation, token budget, temperature, usage.
-* `backend/ai/prompts.py`: bounded exclusion text, letter focus.
-* `backend/ai/gateway.py`: `NoModelAvailable.attempts`.
-* `backend/ai/state_store.py`: `mutate_job` (atomic read-modify-write).
-* `backend/content_ingest.py`: `context_from_words` (reuse one index per job).
-* `backend/db/supabase_repo.py`, `base.py`, `mongo_repo.py`: paged word-index reads,
-  `load_words_lexical_index`.
-* `backend/admin_routes.py`: job views, 409s, `POST /ai/jobs/{id}/resume`.
-* `frontend/app/admin/jobs.tsx`, `frontend/src/utils/generationJob.ts`,
-  `frontend/src/api/admin.ts`: progress ("47 / 500 unique words generated"), remaining,
-  batches, duplicate breakdown, model, fallback, reason, last error, timestamps, resume.
-* Tests: `backend/tests/test_vocab_generation.py`,
-  `backend/tests/test_admin_ai_platform_integration.py` (routes) and
+* `backend/vocab_generation.py`: engine (leases, waits, budgets, accounting, cancellation).
+* `backend/generation_job_store.py`: versioned job store (PostgreSQL / file / memory).
+* `backend/migrations/proposed/027_*`, `028_*`: durable jobs, repair backups, rollbacks.
+* `backend/ai/jobs.py`: store selection, create/cancel/resume, recovery, legacy import.
+* `backend/ai/gateway.py`, `ai/errors.py`, `ai/providers/nvidia.py`: Retry-After,
+  per-call usage, rate-limit skipping.
+* `backend/vocab_schema.py`, `practice_engine.py`, `tools/word_key_repair.py`: Unicode.
+* `backend/db/supabase_repo.py`: keyset pagination, `ai_job_*` RPCs, insert-only writes.
+* `backend/admin_routes.py`, `server.py` (lifespan: recovery start, lease release).
+* Frontend: `app/admin/jobs.tsx`, `src/utils/generationJob.ts`, `src/api/admin.ts`.
+* Tests: `test_vocab_generation.py`, `test_generation_durability.py`,
+  `test_pg_generation_jobs.py` (real PostgreSQL), `test_admin_ai_platform_integration.py`,
   `frontend/tests/generation-jobs.test.mjs`.
 
 ## Known limits
 
-* The job store is still JSON files on the API instance's disk, as before. A
-  redeploy on an ephemeral disk loses job records; the words themselves are in the
-  database. Claims and the persist lock are per process; the deployment runs one
-  uvicorn process.
-* Letter focus constrains initial letters for large banks. Reviewers may see batches
+* Migrations 027 and 028 are proposed, not applied. Until 027 is applied, jobs stay
+  instance-local files and are lost by a redeploy on Render (no persistent disk).
+* Leases use the API instances' clocks (NTP-synchronised on Render); a clock skew larger
+  than the 900 s lease could let an instance take over a live job early. Insert-only word
+  writes still prevent any overwrite in that case.
+* Letter focus constrains initial letters for large banks; reviewers may see batches
   clustered by letter.
-* The inflection check covers regular forms only. Irregular forms (`children`, `went`),
-  `-ves` plurals (`leaves`), `-ses`/`-sis` (`analyses`) and UK/US spellings are left to
-  human review. Plurals with their own sense (`spectacles`, `quarters`, `minutes`) are
-  discarded as duplicates when the singular exists.
-* Pre-existing: `normalize_headword` drops non-ASCII letters and `ingest_word` stores
-  that key as the headword, so `résumé` is saved as `rsum` and `naïve` collides with
-  `nave`. Such words reach REVIEW only.
-* The Supabase page loop assumes the server returns full 1,000-row pages (the default
-  `max-rows`). A lower project setting truncates the index; insert-only writes keep
-  that from overwriting anything, at the cost of wasted candidates.
+* The inflection check covers regular forms only (not `children`, `went`, `leaves`,
+  `analyses`, UK/US spellings); plurals with their own sense (`spectacles`) are discarded
+  when the singular exists.
+* Token estimates (when a provider reports no usage) are approximate (~4 characters per
+  token) and flagged; budgets can be exceeded by at most one batch.

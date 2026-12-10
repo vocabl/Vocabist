@@ -19,7 +19,9 @@ keyed by the same canonical ``id``.
 """
 from __future__ import annotations
 
+import hashlib
 import re
+import unicodedata
 from typing import Any, Dict, List, Optional
 
 SCHEMA_VERSION = 1
@@ -38,14 +40,13 @@ MORPH_FIELDS = ["word_family", "roots", "prefixes", "suffixes"]
 RELATION_FIELDS = WORD_RELATION_FIELDS + MORPH_FIELDS
 
 
-def normalize_headword(text: Optional[str]) -> str:
-    """Canonical key for a headword.
+_APOSTROPHES = {"\u2019": "'", "\u2018": "'", "\u02bc": "'", "\u00b4": "'"}   # ASCII ` stays dropped (legacy)
+_ASCII_CONTROL_WS = "\t\n\r\x0b\x0c"
 
-    Lowercase, trim, collapse internal whitespace, and drop characters other
-    than letters/digits/space/apostrophe/hyphen. Two spellings that differ only
-    by case, spacing or stray punctuation collapse to the same key, which is
-    what the unique index uses to prevent duplicate canonical words.
-    """
+
+def legacy_normalize_headword(text: Optional[str]) -> str:
+    """The pre-Unicode key (kept for audits and repairs): it DROPPED every non-ASCII
+    letter, so 'résumé' became 'rsum' and 'naïve' collided with 'nave'."""
     if not text:
         return ""
     t = str(text).lower().strip()
@@ -54,14 +55,60 @@ def normalize_headword(text: Optional[str]) -> str:
     return t
 
 
+def normalize_headword(text: Optional[str]) -> str:
+    """Canonical comparison key for a headword.
+
+    Unicode NFC, lowercase, trimmed, internal whitespace collapsed; keeps letters and
+    digits of every script (with their accents), spaces, apostrophes and hyphens and
+    drops other punctuation. Curly apostrophes become "'". Two spellings that differ
+    only by case, spacing, stray punctuation or Unicode composition (e + U+0301 vs é)
+    get the same key, which is what the unique canonical_key index relies on.
+
+    For pure-ASCII input the result is identical to legacy_normalize_headword, so no
+    existing ASCII key changes. Accents are meaningful and kept: 'résumé' and 'resume'
+    are different keys (see accent_folded_key for the deliberate, softer comparison).
+    """
+    if not text:
+        return ""
+    t = unicodedata.normalize("NFC", str(text))
+    t = unicodedata.normalize("NFC", t.lower())
+    out = []
+    for ch in t:
+        if ch in _APOSTROPHES:
+            out.append("'")
+        elif ch in _ASCII_CONTROL_WS:
+            continue                                  # legacy: dropped, not turned into a space
+        elif ch.isspace():
+            out.append(" ")
+        elif ch in " '-" or ch.isalnum() or unicodedata.category(ch).startswith("M"):
+            out.append(ch)
+    t = re.sub(r" +", " ", "".join(out)).strip()
+    return t
+
+
+def accent_folded_key(key: str) -> str:
+    """normalize_headword key without diacritics ('café' -> 'cafe'). Used only as a
+    soft duplicate signal (same part of speech required), never as the stored key."""
+    d = unicodedata.normalize("NFKD", key or "")
+    return unicodedata.normalize("NFC", "".join(c for c in d if not unicodedata.combining(c)))
+
+
 def canonical_id(headword: Optional[str]) -> str:
     """Deterministic canonical word id for a *new* word.
 
     Existing words keep their stored ``id``; this is only used when creating new
-    canonical words (import/admin) so the id is stable and slug-like.
+    canonical words (import/admin) so the id is stable and slug-like. ASCII keys keep the
+    historic slug. A key with non-ASCII letters gets the accent-folded slug plus a short
+    hash of the full key ('résumé' -> 'resume-u1a2b3c4d'), so it can never take the id
+    of the different ASCII word ('resume') and two accented words never share an id.
     """
     key = normalize_headword(headword)
-    return re.sub(r"[^a-z0-9]+", "-", key).strip("-")
+    if key.isascii():
+        return re.sub(r"[^a-z0-9]+", "-", key).strip("-")
+    folded = accent_folded_key(key)
+    slug = re.sub(r"[^a-z0-9]+", "-", folded.encode("ascii", "ignore").decode()).strip("-")
+    digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:8]
+    return f"{slug}-u{digest}" if slug else f"u{digest}"
 
 
 def _as_headword(entry: Any) -> str:

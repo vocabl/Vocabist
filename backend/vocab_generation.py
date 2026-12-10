@@ -28,6 +28,7 @@ import asyncio
 import math
 import os
 import random
+import re
 import time
 import uuid
 import weakref
@@ -35,7 +36,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
-from vocab_schema import canonical_id, normalize_headword
+from vocab_schema import accent_folded_key, canonical_id, normalize_headword
 
 # --------------------------------------------------------------------------- #
 # Statuses and stop reasons (string values match ai.schemas.JobStatus)
@@ -57,6 +58,8 @@ R_PROVIDER_CONFIG = "provider_configuration"
 R_DATABASE = "database_error"
 R_INTERRUPTED = "interrupted"
 R_INTERNAL = "internal_error"
+R_TOKEN_BUDGET = "token_budget_exhausted"
+R_COST_BUDGET = "cost_budget_exhausted"
 
 PROVENANCE = "AI_GENERATED"
 
@@ -97,9 +100,25 @@ class GenerationConfig:
     exclusion_job_share: float = 0.5    # up to this share comes from this job's own words
     exclusion_char_budget: int = 3000
     seen_keys_cap: int = 5000           # in-job dedupe memory persisted with the job
-    stale_after_s: float = 900.0        # RUNNING without heartbeat for this long = interrupted
+    # Worker lease: every write renews it to now + stale_after_s. Another worker (this or
+    # another instance) may take a RUNNING job over only after its lease expired. It must
+    # exceed the longest single step (a model call through the whole route, ~5 min).
+    stale_after_s: float = 900.0
     max_resumes: int = 5
+    max_auto_recoveries: int = 3        # automatic takeovers of an interrupted job before it needs an admin
     log_cap: int = 50
+    # waits (backoff / provider Retry-After) are slept in slices, renewing the lease and
+    # checking for cancellation between slices
+    wait_poll_s: float = 5.0
+    max_retry_after_s: float = 300.0    # a longer Retry-After is capped (the job never sleeps unbounded)
+    stop_check_interval_s: float = 2.0  # cancellation checks between word saves
+    # Budgets (whole job, across resumes). Tokens include failed calls; when a provider
+    # reports no usage the gateway's estimate is used. 0 disables a limit.
+    max_tokens_per_job: int = 2_000_000
+    cost_per_1k_tokens: float = 0.0     # set to the price of the plan in use; 0 = unknown
+    max_cost_per_job: float = 0.0
+    est_prompt_tokens: int = 1200       # projection of the next call, for the budget check
+    est_tokens_per_word: int = 160
 
     @classmethod
     def from_env(cls) -> "GenerationConfig":
@@ -112,6 +131,12 @@ class GenerationConfig:
         c.max_consecutive_failures = max(1, _env_int("VOCAB_GEN_MAX_FAILURES", c.max_consecutive_failures))
         c.max_zero_yield_batches = max(1, _env_int("VOCAB_GEN_MAX_ZERO_YIELD", c.max_zero_yield_batches))
         c.exclusion_cap = max(0, _env_int("VOCAB_GEN_EXCLUSION_CAP", c.exclusion_cap))
+        c.stale_after_s = max(120.0, _env_float("VOCAB_GEN_LEASE_S", c.stale_after_s))
+        c.max_auto_recoveries = max(0, _env_int("VOCAB_GEN_MAX_AUTO_RECOVERIES", c.max_auto_recoveries))
+        c.max_retry_after_s = max(1.0, _env_float("VOCAB_GEN_MAX_RETRY_AFTER_S", c.max_retry_after_s))
+        c.max_tokens_per_job = max(0, _env_int("VOCAB_GEN_MAX_TOKENS", c.max_tokens_per_job))
+        c.cost_per_1k_tokens = max(0.0, _env_float("VOCAB_GEN_COST_PER_1K_TOKENS", c.cost_per_1k_tokens))
+        c.max_cost_per_job = max(0.0, _env_float("VOCAB_GEN_MAX_COST", c.max_cost_per_job))
         return c
 
 
@@ -239,6 +264,7 @@ class WordIndex:
         self.by_key: Dict[str, Dict[str, Any]] = {}
         self.ids: Set[str] = set()
         self._groups: Dict[Tuple[str, str], List[str]] = {}
+        self._folded: Dict[str, List[str]] = {}      # accent-folded key -> keys
         for r in rows:
             self.add(r.get("headword", ""), r.get("id"), r.get("part_of_speech"), r.get("cefr"), row=r)
 
@@ -251,12 +277,25 @@ class WordIndex:
             return
         rec = {"id": wid, "pos": norm_pos(pos), "cefr": str(cefr or "").upper()}
         self.by_key[key] = rec
+        self._folded.setdefault(accent_folded_key(key), []).append(key)
         self.rows.append(row if row is not None else {"id": wid, "headword": key})
         for g in ((rec["cefr"], rec["pos"]), (rec["cefr"], ""), ("", rec["pos"]), ("", "")):
             self._groups.setdefault(g, []).append(key)
 
     def get(self, key: str) -> Optional[Dict[str, Any]]:
         return self.by_key.get(key)
+
+    def variant_of(self, key: str, pos: Any) -> Optional[str]:
+        """An existing key that differs only by accents ('cafe' vs 'café') AND has the same
+        known part of speech. Accents can separate real words ('resume' verb vs 'résumé'
+        noun), so without a part-of-speech match this is never treated as a duplicate."""
+        p = norm_pos(pos)
+        if not p:
+            return None
+        for other in self._folded.get(accent_folded_key(key), []):
+            if other != key and self.by_key[other]["pos"] == p:
+                return other
+        return None
 
     def group(self, cefr: Optional[str], pos: Optional[str]) -> List[str]:
         return self._groups.get((str(cefr or "").upper(), norm_pos(pos)), [])
@@ -367,13 +406,15 @@ class BatchOutcome:
     dup_existing: int = 0
     dup_job: int = 0
     dup_inflection: int = 0
+    dup_variant: int = 0      # same word without/with accents and the same part of speech (cafe / café)
     rejected: int = 0
     surplus: int = 0          # valid-looking, not saved: the target was already met
+    stopped: bool = False     # the save loop stopped early (cancelled / claim lost)
     reject_codes: Dict[str, int] = field(default_factory=dict)
 
     @property
     def duplicates(self) -> int:
-        return self.dup_existing + self.dup_job + self.dup_inflection
+        return self.dup_existing + self.dup_job + self.dup_inflection + self.dup_variant
 
 
 _persist_locks: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()
@@ -401,7 +442,8 @@ class BatchPersister:
         self.ingest_fn = ingest_fn
 
     async def persist(self, entries: List[Dict[str, Any]], remaining: int, seen: "SeenKeys",
-                      on_pending: Optional[Callable[[List[str]], Awaitable[None]]] = None) -> BatchOutcome:
+                      on_pending: Optional[Callable[[List[str]], Awaitable[None]]] = None,
+                      should_stop: Optional[Callable[[], Awaitable[bool]]] = None) -> BatchOutcome:
         res = BatchOutcome()
         candidates: List[Tuple[Dict[str, Any], str, str]] = []
         for e in entries:
@@ -419,6 +461,9 @@ class BatchPersister:
                 continue
             if find_inflection_duplicate(key, e.get("part_of_speech"), self.index.get):
                 res.dup_inflection += 1
+                continue
+            if self.index.variant_of(key, e.get("part_of_speech")):
+                res.dup_variant += 1
                 continue
             cid = canonical_id(key)
             if not cid or cid in self.index.ids:
@@ -446,6 +491,9 @@ class BatchPersister:
             for e, key, cid in todo:
                 if len(res.created) >= remaining:
                     break        # target met: never save more than requested (no overshoot)
+                if should_stop is not None and await should_stop():
+                    res.stopped = True       # cancelled (or claim lost) during the save
+                    break
                 attempted += 1
                 try:
                     # insert-only: a word committed elsewhere since the check above is never
@@ -465,7 +513,11 @@ class BatchPersister:
                     for err in ((out.get("validation") or {}).get("errors") or []):
                         c = err.get("code", "INVALID")
                         res.reject_codes[c] = res.reject_codes.get(c, 0) + 1
-            res.surplus = len(todo) - attempted
+            if res.stopped:
+                for _e, key, _c in todo[attempted:]:
+                    seen.discard(key)        # never saved: still a candidate if the job resumes
+            else:
+                res.surplus = len(todo) - attempted
         return res
 
 
@@ -481,6 +533,9 @@ class SeenKeys:
     def add(self, k: str) -> None:
         self._d.pop(k, None)
         self._d[k] = None
+
+    def discard(self, k: str) -> None:
+        self._d.pop(k, None)
 
     def newest_first(self, n: Optional[int] = None) -> List[str]:
         keys = list(self._d.keys())
@@ -498,43 +553,73 @@ def iso(ts: float) -> str:
     return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
 
 
+_TS_RE = re.compile(
+    r"^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(:\d{2})?(\.\d+)?)?\s*(Z|z|[+-]\d{2}(?::?\d{2})?)?$")
+
+
 def _parse_ts(v: Any) -> Optional[float]:
+    """Epoch seconds from a number, datetime or timestamp string, in every form PostgreSQL /
+    PostgREST / Python emit: '2026-12-06T14:03:59.123456+00:00', '2026-12-06 14:03:59.1234567+00',
+    '...Z', '+0530', no offset (UTC), date only. None when unparseable."""
+    if isinstance(v, bool):
+        return None
     if isinstance(v, (int, float)):
         return float(v)
     if isinstance(v, datetime):
         return v.timestamp() if v.tzinfo else v.replace(tzinfo=timezone.utc).timestamp()
-    if isinstance(v, str) and v:
-        try:
-            d = datetime.fromisoformat(v.replace("Z", "+00:00"))
-            return d.timestamp() if d.tzinfo else d.replace(tzinfo=timezone.utc).timestamp()
-        except ValueError:
-            return None
-    return None
+    if not isinstance(v, str) or not v.strip():
+        return None
+    m = _TS_RE.match(v.strip())
+    if not m:
+        return None
+    date, hm, sec, frac, off = m.groups()
+    text = f"{date}T{hm or '00:00'}{sec or ':00'}"
+    if frac:
+        text += (frac + "000000")[:7]                  # '.' + exactly 6 digits
+    if not off or off in ("Z", "z"):
+        off = "+00:00"
+    elif len(off) == 3:
+        off += ":00"
+    elif ":" not in off:
+        off = off[:3] + ":" + off[3:]
+    try:
+        return datetime.fromisoformat(text + off).timestamp()
+    except ValueError:
+        return None
 
 
-def new_job_record(job_id: str, params: Dict[str, Any], admin_id: str, now: float) -> Dict[str, Any]:
+def new_job_record(job_id: str, params: Dict[str, Any], admin_id: str, now: float,
+                   signature: Optional[str] = None, idempotency_key: Optional[str] = None) -> Dict[str, Any]:
     requested = int(params.get("count", 10))
     return {
         "id": job_id,
         "task": "vocabulary_generation",
         "status": QUEUED,
         "params": params,
+        "settings_signature": signature,
+        "idempotency_key": idempotency_key,
         "requested_count": requested,
         "generated_count": 0,         # candidates returned by the model
         "valid_count": 0,             # NEW, VALID, UNIQUE words saved (the target counter)
         "invalid_count": 0,           # rejected by validation or malformed
         "duplicate_count": 0,
-        "duplicate_breakdown": {"existing": 0, "in_job": 0, "inflection": 0},
+        "duplicate_breakdown": {"existing": 0, "in_job": 0, "inflection": 0, "variant": 0},
         "surplus_count": 0,
         "remaining": requested,
         "batches": 0,
         "failed_batches": 0,
+        "retry_count": 0,             # waits on rate limits / failures (job level + same-model retries)
+        "retry_waits_s": [],          # the last waits, seconds
         "model": None,
         "provider": None,
-        "models_used": {},
+        "models_used": {},            # successful batches per model
+        "model_calls": {},            # every call per model: {calls, failures, tokens}
         "fallback_used": False,
         "fallback_batches": 0,
-        "tokens": {"prompt": 0, "completion": 0, "total": 0},
+        "tokens": {"prompt": 0, "completion": 0, "total": 0, "failed_calls_total": 0,
+                   "estimated_total": 0},
+        "estimated_cost": None,
+        "budgets": {"tokens": None, "cost": None},
         "word_ids": [],
         "seen_keys": [],
         "pending_ids": [],
@@ -545,6 +630,9 @@ def new_job_record(job_id: str, params: Dict[str, Any], admin_id: str, now: floa
         "stop_detail": None,
         "worker_id": None,
         "heartbeat_ts": None,
+        "lease_expires_ts": None,
+        "claim_count": 0,
+        "recoveries": 0,
         "resume_count": 0,
         "admin_id": admin_id,
         "created_at": iso(now),
@@ -563,21 +651,36 @@ def heartbeat_of(job: Dict[str, Any]) -> float:
     return 0.0
 
 
+def lease_expiry(job: Dict[str, Any], stale_after_s: float) -> float:
+    """When the current worker's lease ends (records from before leases: last heartbeat
+    + stale_after_s)."""
+    t = _parse_ts(job.get("lease_expires_ts"))
+    return t if t is not None else heartbeat_of(job) + stale_after_s
+
+
+def lease_expired(job: Dict[str, Any], now: float, stale_after_s: float) -> bool:
+    return now > lease_expiry(job, stale_after_s)
+
+
 def try_claim(job: Optional[Dict[str, Any]], worker_id: str, now: float,
               stale_after_s: float) -> Optional[Dict[str, Any]]:
-    """Atomic claim (run inside the store's read-modify-write). Only a QUEUED job, or a
-    RUNNING job whose worker stopped heart-beating, can be claimed; a live claim by
-    another worker is never taken over."""
+    """Atomic claim (runs inside the store's compare-and-swap). Only a QUEUED job, or a
+    RUNNING job whose lease expired, can be claimed; a live lease held by another worker
+    (in this or any other instance) is never taken over."""
     if not job:
         return None
     st = job.get("status")
-    if st == QUEUED or (st == RUNNING and job.get("worker_id") != worker_id
-                        and now - heartbeat_of(job) > stale_after_s):
-        if st == RUNNING:
-            _log(job, "previous worker stopped responding; run taken over", 50)
+    takeover = (st == RUNNING and job.get("worker_id") != worker_id
+                and lease_expired(job, now, stale_after_s))
+    if st == QUEUED or takeover:
+        if takeover:
+            job["recoveries"] = int(job.get("recoveries") or 0) + 1
+            _log(job, "previous worker's lease expired (restart or crash); run taken over", 50)
         job["status"] = RUNNING
         job["worker_id"] = worker_id
+        job["claim_count"] = int(job.get("claim_count") or 0) + 1
         job["heartbeat_ts"] = now
+        job["lease_expires_ts"] = now + stale_after_s
         job["started_at"] = job.get("started_at") or iso(now)
         job["updated_at"] = iso(now)
         return job
@@ -593,11 +696,12 @@ def final_status(job: Dict[str, Any]) -> str:
 
 def stale_recovery_patch(job: Dict[str, Any], now: float, stale_after_s: float,
                          active_ids: Set[str]) -> bool:
-    """Mark an orphaned QUEUED/RUNNING job (its process died) as interrupted, in place.
-    Returns True when the job changed. A COMPLETED job is never touched."""
+    """Mark an orphaned QUEUED/RUNNING job (no live worker, lease expired) as interrupted,
+    in place, so an admin can resume it. Returns True when the job changed. A COMPLETED
+    or CANCELLED job is never touched."""
     if job.get("status") not in ACTIVE_STATUSES or job.get("id") in active_ids:
         return False
-    if now - heartbeat_of(job) <= stale_after_s:
+    if not lease_expired(job, now, stale_after_s):
         return False
     job["status"] = final_status(job)
     if job["status"] == COMPLETED:          # every word was saved before the crash
@@ -607,14 +711,17 @@ def stale_recovery_patch(job: Dict[str, Any], now: float, stale_after_s: float,
         job["stop_detail"] = ("The server stopped while this job was running. Words saved "
                               "so far are kept in REVIEW; resume to generate the rest.")
     job["worker_id"] = None
+    job["lease_expires_ts"] = None
     job["completed_at"] = iso(now)
     job["updated_at"] = iso(now)
-    _log(job, "marked interrupted (no heartbeat)", 50)
+    _log(job, "marked interrupted (lease expired, no live worker)", 50)
     return True
 
 
-def prepare_resume(job: Dict[str, Any], now: float, max_resumes: int) -> Optional[str]:
-    """Reset a PARTIAL/FAILED job to QUEUED in place. Returns an error string if not allowed."""
+def prepare_resume(job: Dict[str, Any], now: float, max_resumes: int,
+                   budgets: Optional[Dict[str, Any]] = None) -> Optional[str]:
+    """Reset a PARTIAL/FAILED job to QUEUED in place. Returns an error string if not allowed.
+    `budgets` ({tokens, cost}) may raise the job's budgets for the resumed run."""
     if job.get("status") not in RESUMABLE_STATUSES:
         return f"only PARTIAL or FAILED jobs can be resumed (status is {job.get('status')})"
     if int(job.get("valid_count") or 0) >= int(job.get("requested_count") or 0):
@@ -623,11 +730,19 @@ def prepare_resume(job: Dict[str, Any], now: float, max_resumes: int) -> Optiona
         return f"this job was already resumed {max_resumes} times; start a new job"
     job.setdefault("seen_keys", [])
     job.setdefault("pending_ids", [])
+    if budgets:
+        b = dict(job.get("budgets") or {})
+        for k in ("tokens", "cost"):
+            if budgets.get(k) is not None:
+                b[k] = budgets[k]
+        job["budgets"] = b
     job["status"] = QUEUED
     job["resume_count"] = int(job.get("resume_count") or 0) + 1
     job["stop_reason"] = job["stop_detail"] = None
     job["completed_at"] = None
     job["worker_id"] = None
+    job["lease_expires_ts"] = None
+    job["recoveries"] = 0
     job["heartbeat_ts"] = now
     job["updated_at"] = iso(now)
     _log(job, f"resumed (#{job['resume_count']}) for the remaining "
@@ -641,9 +756,12 @@ def _log(job: Dict[str, Any], line: str, cap: int) -> None:
     job["log"] = log[-cap:]
 
 
-def job_view(job: Dict[str, Any]) -> Dict[str, Any]:
+_VIEW_HIDDEN = ("seen_keys", "worker_id", "heartbeat_ts", "_version", "idempotency_key")
+
+
+def job_view(job: Dict[str, Any], now: Optional[float] = None, stale_after_s: float = 900.0) -> Dict[str, Any]:
     """API shape: the stored record plus derived progress; drops internal bookkeeping."""
-    out = {k: v for k, v in job.items() if k not in ("seen_keys", "worker_id", "heartbeat_ts")}
+    out = {k: v for k, v in job.items() if k not in _VIEW_HIDDEN}
     requested = int(job.get("requested_count") or 0)
     done = min(int(job.get("valid_count") or 0), requested)
     pct = int(100 * done / requested) if requested else 0
@@ -652,10 +770,14 @@ def job_view(job: Dict[str, Any]) -> Dict[str, Any]:
     out["remaining"] = max(0, requested - done)
     out["progress"] = {"done": done, "total": requested, "percent": pct,
                        "label": f"{done} / {requested} unique words generated"}
-    out["seen_count"] = len(job.get("seen_keys") or [])
+    out["seen_count"] = len(job.get("seen_keys") or []) if "seen_keys" in job else int(job.get("seen_count") or 0)
     out["resumable"] = (job.get("status") in RESUMABLE_STATUSES and done < requested)
+    out["has_worker"] = bool(job.get("worker_id"))
+    if job.get("status") in ACTIVE_STATUSES and now is not None:
+        out["lease_expired"] = lease_expired(job, now, stale_after_s)
     out.setdefault("stop_reason", None)
     out.setdefault("last_error", job.get("error"))
+    out.setdefault("retry_count", 0)
     return out
 
 
@@ -680,13 +802,83 @@ def backoff_s(kind: str, n: int, cfg: GenerationConfig) -> float:
 GenerateFn = Callable[[int, List[str], Dict[str, Any], Dict[str, Any]], Awaitable[Dict[str, Any]]]
 
 
+def _calls_of(src: Any) -> List[Dict[str, Any]]:
+    """Model calls (each with usage) from a generate result dict or a provider exception.
+    Older/simple sources without per-call data fall back to the reported usage."""
+    calls = (src.get("calls") if isinstance(src, dict) else getattr(src, "calls", None)) or []
+    if calls:
+        return list(calls)
+    if isinstance(src, dict):
+        u = src.get("usage") or {}
+        if any(u.get(k) for k in ("prompt_tokens", "completion_tokens", "total_tokens")):
+            p, c = int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0)
+            return [{"model": src.get("model_key"), "ok": True, "reason": None,
+                     "usage": {"prompt": p, "completion": c, "total": int(u.get("total_tokens") or p + c),
+                               "estimated": False}}]
+        return []
+    out = []
+    for a in getattr(src, "attempts", None) or []:
+        if isinstance(a, dict) and a.get("usage"):
+            out.append({"model": a.get("model"), "ok": False, "reason": a.get("reason"), "usage": a["usage"]})
+    return out
+
+
+def _retries_of(src: Any) -> List[Dict[str, Any]]:
+    r = (src.get("retries") if isinstance(src, dict) else getattr(src, "retries", None)) or []
+    return list(r)
+
+
+def account_calls(job: Dict[str, Any], calls: List[Dict[str, Any]], retries: List[Dict[str, Any]],
+                  cfg: GenerationConfig) -> None:
+    """Add every model call (failed ones too) to the job's token and per-model counters."""
+    t = dict(job.get("tokens") or {})
+    for k in ("prompt", "completion", "total", "failed_calls_total", "estimated_total"):
+        t[k] = int(t.get(k) or 0)
+    mc = {k: dict(v) for k, v in (job.get("model_calls") or {}).items()}
+    for c in calls:
+        u = c.get("usage") or {}
+        p, comp = int(u.get("prompt") or 0), int(u.get("completion") or 0)
+        tot = int(u.get("total") or (p + comp))
+        t["prompt"] += p
+        t["completion"] += comp
+        t["total"] += tot
+        if not c.get("ok"):
+            t["failed_calls_total"] += tot
+        if u.get("estimated"):
+            t["estimated_total"] += tot
+        key = c.get("model") or "unknown"
+        m = mc.setdefault(key, {"calls": 0, "failures": 0, "tokens": 0})
+        m["calls"] = int(m.get("calls", 0)) + 1
+        m["failures"] = int(m.get("failures", 0)) + (0 if c.get("ok") else 1)
+        m["tokens"] = int(m.get("tokens", 0)) + tot
+    job["tokens"] = t
+    job["model_calls"] = mc
+    if retries:
+        job["retry_count"] = int(job.get("retry_count") or 0) + len(retries)
+    if cfg.cost_per_1k_tokens > 0:
+        job["estimated_cost"] = round(t["total"] / 1000.0 * cfg.cost_per_1k_tokens, 6)
+
+
+def job_budgets(job: Dict[str, Any], cfg: GenerationConfig) -> Tuple[int, float]:
+    """(token budget, cost budget) for the job: per-job values (set at creation or on
+    resume) override the configured defaults. 0 = no limit."""
+    b = job.get("budgets") or {}
+    params = job.get("params") or {}
+    tok = b.get("tokens") or params.get("token_budget") or cfg.max_tokens_per_job
+    cost = b.get("cost") or params.get("cost_budget") or cfg.max_cost_per_job
+    return int(tok or 0), float(cost or 0.0)
+
+
 class GenerationEngine:
     """Runs one job to a terminal status. `store` provides:
 
         async get(job_id) -> job | None
-        async mutate(job_id, fn) -> job | None   # atomic read-modify-write; fn edits the
+        async mutate(job_id, fn) -> job | None   # atomic compare-and-swap edit; fn edits the
                                                  # job in place and returns it, or None to skip
+        async status(job_id) -> {status, worker_id} | None    (optional, cheap)
     """
+
+    STORE_RETRIES = 3
 
     def __init__(self, *, store, repo, generate_fn: GenerateFn,
                  config: Optional[GenerationConfig] = None,
@@ -704,20 +896,43 @@ class GenerationEngine:
         self.ingest_fn = ingest_fn
 
     # ---- store helpers -------------------------------------------------- #
+    async def _mutate(self, job_id: str, fn):
+        """store.mutate with a few retries on store errors (a network blip must not end a run;
+        if the store stays down the lease expires and recovery takes over)."""
+        from generation_job_store import DuplicateActive, InvariantViolation
+        for n in range(self.STORE_RETRIES):
+            try:
+                return await self.store.mutate(job_id, fn)
+            except (DuplicateActive, InvariantViolation):
+                raise
+            except Exception:  # noqa: BLE001
+                if n == self.STORE_RETRIES - 1:
+                    raise
+                await self.sleep(1.0 * (n + 1))
+
+    async def _status(self, job_id: str) -> Optional[Dict[str, Any]]:
+        fn = getattr(self.store, "status", None)
+        if fn is not None:
+            return await fn(job_id)
+        j = await self.store.get(job_id)
+        return {"status": j.get("status"), "worker_id": j.get("worker_id")} if j else None
+
     async def _write(self, job_id: str, apply: Callable[[Dict[str, Any]], None]) -> Optional[Dict[str, Any]]:
-        """Guarded update: applies only while this worker holds the claim."""
+        """Guarded update: applies only while this worker holds the claim; renews the lease."""
         wid = self.worker_id
         now = self.clock()
+        lease = self.cfg.stale_after_s
 
         def fn(job):
             if not job or job.get("worker_id") != wid:
                 return None
             apply(job)
             job["heartbeat_ts"] = now
+            job["lease_expires_ts"] = now + lease
             job["updated_at"] = iso(now)
             return job
 
-        return await self.store.mutate(job_id, fn)
+        return await self._mutate(job_id, fn)
 
     async def _finish(self, job_id: str, reason: str, detail: str,
                       error: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -746,25 +961,73 @@ class GenerationEngine:
                     job["error"] = error
             job["remaining"] = max(0, int(job["requested_count"]) - int(job.get("valid_count") or 0))
             job["worker_id"] = None
+            job["lease_expires_ts"] = None
             job["completed_at"] = job.get("completed_at") or iso(now)
             job["updated_at"] = iso(now)
             _log(job, f"finished: {job['status']} ({job.get('stop_reason')})", cap)
             return job
 
+        return await self._mutate(job_id, fn)
+
+    async def release(self, job_id: str) -> Optional[Dict[str, Any]]:
+        """Graceful shutdown: end this worker's lease now (status stays RUNNING) so another
+        instance resumes the job at once instead of after the lease timeout. Not counted
+        as a crash recovery."""
+        wid = self.worker_id
+        now = self.clock()
+
+        def fn(job):
+            if not job or job.get("worker_id") != wid or job.get("status") != RUNNING:
+                return None
+            job["lease_expires_ts"] = now - 1
+            job["released"] = True
+            job["updated_at"] = iso(now)
+            _log(job, "worker released the job at shutdown", self.cfg.log_cap)
+            return job
+
         return await self.store.mutate(job_id, fn)
+
+    async def _wait(self, job_id: str, seconds: float) -> Optional[str]:
+        """Sleep `seconds` in slices; between slices renew the lease and check the job.
+        Returns None when the wait completed, 'cancelled' or 'lost' when it was cut short."""
+        left = max(0.0, float(seconds))
+        while left > 0:
+            chunk = min(self.cfg.wait_poll_s, left)
+            await self.sleep(chunk)
+            left -= chunk
+            st = await self._status(job_id)
+            if not st or st.get("worker_id") != self.worker_id:
+                return "lost"
+            if st.get("status") == CANCELLED:
+                return "cancelled"
+            if left > 0 and await self._write(job_id, lambda j: None) is None:
+                return "lost"
+        return None
 
     # ---- main ------------------------------------------------------------ #
     async def run(self, job_id: str) -> Optional[Dict[str, Any]]:
         now = self.clock()
         stale = self.cfg.stale_after_s
-        job = await self.store.mutate(job_id, lambda j: try_claim(j, self.worker_id, now, stale))
+
+        def claim(j):
+            was_released = bool(j and j.get("released"))
+            out = try_claim(j, self.worker_id, now, stale)
+            if out is not None and was_released:
+                out["recoveries"] = max(0, int(out.get("recoveries") or 0) - 1)   # handover, not a crash
+                out.pop("released", None)
+            return out
+
+        job = await self._mutate(job_id, claim)
         if not job or job.get("worker_id") != self.worker_id:
             return None                      # not claimable: cancelled, finished or owned by a live worker
         try:
             return await self._run_claimed(job_id, job)
         except Exception as e:  # noqa: BLE001 - last resort: never leave a job RUNNING
-            return await self._finish(job_id, R_INTERNAL, "Unexpected error in the generation worker.",
-                                      error=f"{type(e).__name__}: {e}"[:400])
+            try:
+                return await self._finish(job_id, R_INTERNAL, "Unexpected error in the generation worker.",
+                                          error=f"{type(e).__name__}: {e}"[:400])
+            except Exception:  # noqa: BLE001 - store down: the lease expires and recovery takes over
+                return None
 
     async def _adopt_pending(self, job_id: str, job: Dict[str, Any]) -> None:
         """A crash between saving words and recording them leaves `pending_ids`. Words
@@ -785,7 +1048,8 @@ class GenerationEngine:
 
         def apply(j):
             room = max(0, int(j["requested_count"]) - int(j.get("valid_count") or 0))
-            got = adopt[:room]
+            known = set(j.get("word_ids") or [])
+            got = [a for a in adopt if a not in known][:room]
             j["word_ids"] = list(j.get("word_ids") or []) + got
             j["valid_count"] = int(j.get("valid_count") or 0) + len(got)
             j["remaining"] = max(0, int(j["requested_count"]) - j["valid_count"])
@@ -812,6 +1076,7 @@ class GenerationEngine:
         job = await self.store.get(job_id) or job
         persister = BatchPersister(self.repo, index, context, ingest_fn=self.ingest_fn)
         seen = SeenKeys(job.get("seen_keys") or [])
+        token_budget, cost_budget = job_budgets(job, cfg)
 
         started = self.clock()
         remaining0 = max(0, requested - int(job.get("valid_count") or 0))
@@ -821,6 +1086,15 @@ class GenerationEngine:
         letter_start = random.Random(job_id).randrange(len(LETTER_GROUPS))
         letter_zero: Dict[str, int] = {}     # consecutive no-new-word batches per letter group
         focus_round = 0
+        last_stop_check = [float("-inf")]
+
+        async def should_stop() -> bool:
+            now = self.clock()
+            if now - last_stop_check[0] < cfg.stop_check_interval_s:
+                return False
+            last_stop_check[0] = now
+            st = await self._status(job_id)
+            return (not st) or st.get("worker_id") != self.worker_id or st.get("status") == CANCELLED
 
         while True:
             cur = await self.store.get(job_id)
@@ -847,6 +1121,26 @@ class GenerationEngine:
 
             size = next_batch_size(remaining, valid, int(cur.get("generated_count") or 0), cfg)
             size = max(1, min(size, budget - run_candidates))
+
+            # token / cost budgets: stop before a call that would exceed them
+            spent = int((cur.get("tokens") or {}).get("total") or 0)
+            # the next batch's cost: the configured estimate, or this job's observed average
+            # per batch when that is higher (so real costs, not guesses, bound the overshoot)
+            done_batches = int(cur.get("batches") or 0) + int(cur.get("failed_batches") or 0)
+            observed = math.ceil(spent / done_batches) if done_batches else 0
+            projected = max(cfg.est_prompt_tokens + cfg.est_tokens_per_word * size, observed)
+            if token_budget and spent + projected > token_budget:
+                return await self._finish(job_id, R_TOKEN_BUDGET,
+                                          f"Stopped: {spent} tokens used of the {token_budget} token budget; "
+                                          f"the next batch (about {projected}) would exceed it. Resume with a "
+                                          "larger budget to continue.")
+            if cost_budget and cfg.cost_per_1k_tokens > 0:
+                spent_cost = spent / 1000.0 * cfg.cost_per_1k_tokens
+                if spent_cost + projected / 1000.0 * cfg.cost_per_1k_tokens > cost_budget:
+                    return await self._finish(job_id, R_COST_BUDGET,
+                                              f"Stopped: estimated cost {spent_cost:.4f} of the {cost_budget:g} "
+                                              "budget; the next batch would exceed it.")
+
             batch_no = int(cur.get("batches") or 0) + int(cur.get("failed_batches") or 0) + 1
             rng = random.Random(f"{job_id}:{batch_no}")
             letters: Optional[str] = None
@@ -863,7 +1157,8 @@ class GenerationEngine:
             call_params = dict(params, initial_letters=letters) if letters else params
             avoid = build_exclusions(seen.newest_first(), index, params, cfg, rng, letters=letters)
 
-            await self._write(job_id, lambda j: None)     # heartbeat before a long model call
+            if await self._write(job_id, lambda j: None) is None:     # heartbeat before a long model call
+                return await self.store.get(job_id)
             try:
                 gen = await self.generate_fn(size, avoid, call_params, cur)
             except Exception as e:  # noqa: BLE001
@@ -872,11 +1167,23 @@ class GenerationEngine:
                 run_batches += 1
                 consecutive_failures += 1
                 n_fail = consecutive_failures
+                delay = backoff_s(kind, n_fail, cfg)
+                ra = getattr(e, "retry_after", None)
+                if isinstance(ra, (int, float)) and ra > 0:
+                    delay = max(delay, min(float(ra), cfg.max_retry_after_s))
+                calls, retries = _calls_of(e), _retries_of(e)
+                will_wait = kind != "fatal" and n_fail < cfg.max_consecutive_failures
 
-                def apply_fail(j, code=code, last_error=last_error):
+                def apply_fail(j, code=code, last_error=last_error, calls=calls, retries=retries,
+                               delay=delay, will_wait=will_wait):
                     j["failed_batches"] = int(j.get("failed_batches") or 0) + 1
                     j["last_error"] = last_error
-                    _log(j, f"batch {batch_no}: generation failed ({code})", cfg.log_cap)
+                    account_calls(j, calls, retries, cfg)
+                    if will_wait:
+                        j["retry_count"] = int(j.get("retry_count") or 0) + 1
+                        j["retry_waits_s"] = (list(j.get("retry_waits_s") or []) + [round(delay, 2)])[-20:]
+                    _log(j, f"batch {batch_no}: generation failed ({code})"
+                            + (f"; waiting {delay:g} s" if will_wait else ""), cfg.log_cap)
 
                 if await self._write(job_id, apply_fail) is None:
                     return await self.store.get(job_id)
@@ -891,7 +1198,11 @@ class GenerationEngine:
                                               f"{n_fail} consecutive generation attempts failed, each after "
                                               f"trying every model in the route (last error: {code}).",
                                               error=last_error)
-                await self.sleep(backoff_s(kind, n_fail, cfg))
+                outcome = await self._wait(job_id, delay)
+                if outcome == "cancelled":
+                    return await self._finish(job_id, R_CANCELLED, "Cancelled by an administrator.")
+                if outcome == "lost":
+                    return await self.store.get(job_id)
                 continue
 
             consecutive_failures = 0
@@ -908,40 +1219,44 @@ class GenerationEngine:
 
             db_error: Optional[PersistenceError] = None
             try:
-                out = await persister.persist(entries, remaining, seen, on_pending=on_pending)
+                out = await persister.persist(entries, remaining, seen, on_pending=on_pending,
+                                              should_stop=should_stop)
             except PersistenceError as pe:
                 db_error = pe
                 out = pe.partial
 
-            usage = gen.get("usage") or {}
             model_key = gen.get("model_key")
             fb = bool(gen.get("fallback_used"))
+            calls, retries = _calls_of(gen), _retries_of(gen)
             seen_list = seen.newest_first(cfg.seen_keys_cap)[::-1]
             line = (f"batch {batch_no}: asked {size}, got {raw_count} -> +{len(out.created)} new, "
                     f"{out.duplicates} dup ({out.dup_existing} existing, {out.dup_job} in job, "
-                    f"{out.dup_inflection} inflection), {out.rejected + malformed} rejected"
+                    f"{out.dup_inflection} inflection, {out.dup_variant} accent variant), "
+                    f"{out.rejected + malformed} rejected"
                     + (f", {out.surplus} unused" if out.surplus else "")
+                    + (", save stopped early" if out.stopped else "")
                     + (f", letters {'/'.join(letters)}" if letters else "")
                     + (f" [{model_key}{' fallback' if fb else ''}]" if model_key else ""))
 
             def apply_batch(j, out=out, malformed=malformed, raw_count=raw_count, line=line,
-                            usage=usage, model_key=model_key, fb=fb, seen_list=seen_list, db_error=db_error):
+                            calls=calls, retries=retries, model_key=model_key, fb=fb, seen_list=seen_list,
+                            db_error=db_error):
                 created_ids = [c["id"] for c in out.created]
                 j["batches"] = int(j.get("batches") or 0) + 1
                 j["generated_count"] = int(j.get("generated_count") or 0) + max(raw_count, len(entries))
                 j["valid_count"] = int(j.get("valid_count") or 0) + len(created_ids)
                 j["duplicate_count"] = int(j.get("duplicate_count") or 0) + out.duplicates
-                b = dict(j.get("duplicate_breakdown") or {"existing": 0, "in_job": 0, "inflection": 0})
-                b["existing"] = int(b.get("existing", 0)) + out.dup_existing
-                b["in_job"] = int(b.get("in_job", 0)) + out.dup_job
-                b["inflection"] = int(b.get("inflection", 0)) + out.dup_inflection
+                b = dict(j.get("duplicate_breakdown") or {})
+                for k, v in (("existing", out.dup_existing), ("in_job", out.dup_job),
+                             ("inflection", out.dup_inflection), ("variant", out.dup_variant)):
+                    b[k] = int(b.get(k, 0)) + v
                 j["duplicate_breakdown"] = b
                 j["invalid_count"] = int(j.get("invalid_count") or 0) + out.rejected + malformed
                 j["surplus_count"] = int(j.get("surplus_count") or 0) + out.surplus
                 j["word_ids"] = list(j.get("word_ids") or []) + created_ids
                 j["remaining"] = max(0, int(j["requested_count"]) - j["valid_count"])
                 j["seen_keys"] = seen_list
-                if db_error is None:
+                if db_error is None and not out.stopped:
                     j["pending_ids"], j["pending_since"] = [], None
                 else:   # keep the ids that may or may not have been written; resume adopts them
                     j["pending_ids"] = [p for p in (j.get("pending_ids") or []) if p not in set(created_ids)]
@@ -954,11 +1269,7 @@ class GenerationEngine:
                 if fb:
                     j["fallback_used"] = True
                     j["fallback_batches"] = int(j.get("fallback_batches") or 0) + 1
-                t = dict(j.get("tokens") or {"prompt": 0, "completion": 0, "total": 0})
-                t["prompt"] = int(t.get("prompt", 0)) + int(usage.get("prompt_tokens") or 0)
-                t["completion"] = int(t.get("completion", 0)) + int(usage.get("completion_tokens") or 0)
-                t["total"] = int(t.get("total", 0)) + int(usage.get("total_tokens") or 0)
-                j["tokens"] = t
+                account_calls(j, calls, retries, cfg)
                 _log(j, line, cfg.log_cap)
 
             written = await self._write(job_id, apply_batch)
@@ -969,6 +1280,8 @@ class GenerationEngine:
                                           "The database failed while saving words; words already saved are "
                                           "kept in REVIEW. Resume once the database is healthy.",
                                           error=str(db_error)[:400])
+            if out.stopped:
+                continue        # loop top: CANCELLED -> finish cancelled; claim lost -> stop quietly
             zero_yield = 0 if out.created else zero_yield + 1
             if letters:
                 letter_zero[letters] = 0 if out.created else letter_zero.get(letters, 0) + 1

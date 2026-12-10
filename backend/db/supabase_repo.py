@@ -569,6 +569,59 @@ class SupabaseRepository(DatabaseRepository):
         # (Supabase upsert will use column defaults for absent fields)
         await sb.table("words").upsert(clean, on_conflict="id").execute()
 
+    # ------------------------------------------------------------------ #
+    # AI generation jobs (proposed migration 027; see generation_job_store.py)
+    # ------------------------------------------------------------------ #
+    @staticmethod
+    def _ai_job_error(e: Exception) -> Exception:
+        from generation_job_store import DuplicateActive, JobStoreUnavailable
+        code = str(getattr(e, "code", "") or "")
+        text = f"{code} {e}"
+        if code in ("PGRST202", "PGRST205", "42883", "42P01") or "ai_job_" in text and "not find" in text:
+            return JobStoreUnavailable("migration 027 (ai_generation_jobs) is not applied")
+        if code == "23505" and "one_active_per_settings" in text:
+            return DuplicateActive()
+        return e
+
+    async def _ai_job_rpc(self, fn: str, args: Dict[str, Any]):
+        sb = await self._client()
+        try:
+            r = await sb.rpc(fn, args).execute()
+        except Exception as e:  # postgrest APIError
+            raise self._ai_job_error(e) from e
+        return r.data
+
+    async def ai_job_get(self, job_id: str):
+        rows = await self._ai_job_rpc("ai_job_get", {"p_id": job_id}) or []
+        return (rows[0]["o_job"], int(rows[0]["o_version"])) if rows else None
+
+    async def ai_job_status(self, job_id: str):
+        rows = await self._ai_job_rpc("ai_job_status", {"p_id": job_id}) or []
+        if not rows:
+            return None
+        r = rows[0]
+        return {"status": r["o_status"], "worker_id": r["o_worker_id"], "version": int(r["o_version"]),
+                "lease_expires_at": r.get("o_lease_expires_at")}
+
+    async def ai_job_cas(self, job_id: str, version: int, job: Dict[str, Any]):
+        rows = await self._ai_job_rpc("ai_job_cas", {"p_id": job_id, "p_expected_version": int(version),
+                                                     "p_job": json.loads(json.dumps(job, default=str))}) or []
+        return (rows[0]["o_job"], int(rows[0]["o_version"])) if rows else None
+
+    async def ai_job_create(self, job: Dict[str, Any]):
+        rows = await self._ai_job_rpc("ai_job_create", {"p_job": json.loads(json.dumps(job, default=str))}) or []
+        if not rows:
+            raise RuntimeError("ai_job_create returned no row")
+        r = rows[0]
+        return r["o_job"], int(r["o_version"]), bool(r["o_created"])
+
+    async def ai_job_list(self, limit: int = 100, active_only: bool = False):
+        rows = await self._ai_job_rpc("ai_job_list", {"p_limit": int(limit), "p_active_only": bool(active_only)}) or []
+        return [r["o_job"] for r in rows]
+
+    async def ai_job_import(self, job: Dict[str, Any]) -> bool:
+        return bool(await self._ai_job_rpc("ai_job_import", {"p_job": json.loads(json.dumps(job, default=str))}))
+
     async def insert_word_if_absent(self, word_id: str, doc: Dict[str, Any]) -> bool:
         """Plain INSERT: never touches an existing row. A unique violation (same id, or
         same canonical_key under another id) means the word already exists -> False."""
@@ -591,22 +644,32 @@ class SupabaseRepository(DatabaseRepository):
     # PostgREST returns at most `max-rows` (1,000 on Supabase) per request and truncates
     # silently. Word-index reads feed duplicate detection, so a truncated read would let
     # an existing word look new (and be overwritten by upsert_word). Fetch in pages.
+    #
+    # Keyset pagination (id > last id, ordered by id) that stops only on an EMPTY page: it
+    # assumes nothing about the server's page size (a project max-rows of 500 or 1,000 both
+    # work), and rows inserted or deleted while reading cannot shift later pages.
     WORDS_PAGE = 1000
-    WORDS_MAX_ROWS = 500_000
+    WORDS_MAX_ROWS = 1_000_000
 
     async def _paged_words(self, columns: str) -> List[Dict[str, Any]]:
         sb = await self._client()
+        cols = columns if "id" in columns.split(",") else "id," + columns
         out: List[Dict[str, Any]] = []
-        start = 0
-        while start < self.WORDS_MAX_ROWS:
-            r = await (sb.table("words").select(columns).order("id")
-                       .range(start, start + self.WORDS_PAGE - 1).execute())
+        last: Optional[str] = None
+        while len(out) < self.WORDS_MAX_ROWS:
+            q = sb.table("words").select(cols).order("id")
+            if last is not None:
+                q = q.gt("id", last)
+            r = await q.limit(self.WORDS_PAGE).execute()
             rows = r.data or []
+            if not rows:
+                return out
+            nxt = rows[-1].get("id")
+            if nxt is None or nxt == last:      # equality only: DB collation order != Python's
+                raise RuntimeError("word index pagination did not advance")   # never a silent partial read
             out.extend(rows)
-            if len(rows) < self.WORDS_PAGE:
-                break
-            start += self.WORDS_PAGE
-        return out
+            last = nxt
+        raise RuntimeError(f"word index exceeds {self.WORDS_MAX_ROWS} rows")
 
     async def load_all_words_minimal(self) -> List[Dict[str, Any]]:
         return await self._paged_words("id,headword")

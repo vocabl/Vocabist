@@ -11,9 +11,10 @@ from __future__ import annotations
 import logging
 import os
 from datetime import datetime, timezone
+import re
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request
 
 from ai import registry, router as ai_router, usage as ai_usage, state_store, jobs
 from ai.gateway import gateway
@@ -149,7 +150,10 @@ def build_admin_router(repo, get_current_user):
         cfg_models = cfg.get("models", {})
         providers = [registry.merge_state(s, cfg_models) for s in registry.all_models()]
         usage_agg = await ai_usage.aggregate()
-        all_jobs = await state_store.list_jobs(limit=100)
+        try:
+            all_jobs = await jobs.list_job_views(repo, limit=100)
+        except Exception:  # noqa: BLE001 - the dashboard must render without the job store
+            all_jobs = []
         job_summary = {
             "total": len(all_jobs),
             "running": sum(1 for j in all_jobs if j.get("status") == "RUNNING"),
@@ -247,21 +251,39 @@ def build_admin_router(repo, get_current_user):
     # ------------------------------------------------------------------ #
     # AI — JOBS
     # ------------------------------------------------------------------ #
-    async def _start_generation_job(params: Dict[str, Any], admin_id: str) -> Dict[str, Any]:
+    _IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9_.:-]{8,128}$")
+
+    def _job_store_unavailable(e: Exception):
+        return HTTPException(status_code=503, detail={
+            "message": "The generation job store is unavailable. Try again shortly.",
+            "reason": type(e).__name__})
+
+    async def _start_generation_job(params: Dict[str, Any], admin_id: str,
+                                    idempotency_key: Optional[str] = None) -> Dict[str, Any]:
+        if idempotency_key is not None and not _IDEMPOTENCY_KEY.match(idempotency_key):
+            raise HTTPException(status_code=400, detail="Invalid Idempotency-Key (8-128 of A-Z a-z 0-9 _ . : -)")
         try:
-            return await jobs.create_generation_job(repo, params, admin_id)
+            return await jobs.create_generation_job(repo, params, admin_id, idempotency_key=idempotency_key)
         except jobs.DuplicateActiveJob as e:
             raise HTTPException(status_code=409, detail={
                 "message": "A generation job with the same settings is already running. "
                            "Wait for it to finish or cancel it first.",
                 "job_id": e.job.get("id"), "status": e.job.get("status")})
+        except jobs.JobStoreUnavailable as e:
+            raise _job_store_unavailable(e)
 
     @router.get("/ai/jobs")
     async def list_jobs(admin: dict = Depends(get_current_admin)):
-        return {"jobs": await jobs.list_job_views(limit=100)}
+        try:
+            views = await jobs.list_job_views(repo, limit=100)
+            pending = await jobs.legacy_pending_count(repo)
+        except jobs.JobStoreUnavailable as e:
+            raise _job_store_unavailable(e)
+        return {"jobs": views, "job_store": jobs.store_info(), "legacy_pending": pending}
 
     @router.post("/ai/jobs")
-    async def create_job(body: GenerateBody, admin: dict = Depends(get_current_admin)):
+    async def create_job(body: GenerateBody, admin: dict = Depends(get_current_admin),
+                         idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key")):
         if body.cefr and body.cefr not in {"A1", "A2", "B1", "B2", "C1", "C2"}:
             raise HTTPException(status_code=400, detail="Invalid CEFR")
         if body.exam:
@@ -270,34 +292,69 @@ def build_admin_router(repo, get_current_user):
                 raise HTTPException(status_code=400, detail=f"Unknown exam '{body.exam}'")
         if body.model and not ai_router.capability_valid("vocabulary_generation", body.model):
             raise HTTPException(status_code=400, detail="Chosen model cannot generate vocabulary")
-        return await _start_generation_job(body.model_dump(), admin["user_id"])
+        return await _start_generation_job(body.model_dump(), admin["user_id"], idempotency_key)
+
+    @router.post("/ai/jobs/import-legacy")
+    async def import_legacy_jobs(payload: Optional[Dict[str, Any]] = None,
+                                 admin: dict = Depends(get_current_admin)):
+        """Copy this instance's legacy job files into the database job store (migration 027).
+        Dry run unless {"dry_run": false}. Inserts only; never overwrites a stored job and
+        never deletes a file."""
+        dry_run = not (isinstance(payload, dict) and payload.get("dry_run") is False)
+        try:
+            return await jobs.import_legacy_jobs(repo, dry_run=dry_run)
+        except jobs.JobStoreUnavailable as e:
+            raise HTTPException(status_code=409, detail=str(e))
 
     @router.get("/ai/jobs/{job_id}")
     async def get_job(job_id: str, admin: dict = Depends(get_current_admin)):
-        job = await jobs.get_job_view(job_id)
+        try:
+            job = await jobs.get_job_view(repo, job_id)
+        except jobs.JobStoreUnavailable as e:
+            raise _job_store_unavailable(e)
         if not job:
             raise HTTPException(status_code=404, detail="Job not found")
         return job
 
     @router.post("/ai/jobs/{job_id}/cancel")
     async def cancel_job(job_id: str, admin: dict = Depends(get_current_admin)):
-        job = await jobs.cancel_job(job_id)
+        try:
+            job = await jobs.cancel_job(repo, job_id)
+        except jobs.JobStoreUnavailable as e:
+            raise _job_store_unavailable(e)
         if not job:
             raise HTTPException(status_code=404, detail="Job not found")
         return job
 
     @router.post("/ai/jobs/{job_id}/resume")
-    async def resume_job(job_id: str, admin: dict = Depends(get_current_admin)):
+    async def resume_job(job_id: str, payload: Optional[Dict[str, Any]] = None,
+                         admin: dict = Depends(get_current_admin)):
         """Continue a PARTIAL/FAILED job for its remaining words (same id and settings).
-        Words already saved are kept and counted; new words still land in REVIEW."""
+        Words already saved are kept and counted; new words still land in REVIEW.
+        Optional body {"token_budget": int, "cost_budget": number} raises the job's budgets."""
+        budgets = None
+        if isinstance(payload, dict) and (payload.get("token_budget") is not None
+                                          or payload.get("cost_budget") is not None):
+            try:
+                tb = payload.get("token_budget")
+                cb = payload.get("cost_budget")
+                tb = int(tb) if tb is not None else None
+                cb = float(cb) if cb is not None else None
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=400, detail="token_budget / cost_budget must be numbers")
+            if (tb is not None and not (1000 <= tb <= 50_000_000)) or (cb is not None and not (0 < cb <= 100_000)):
+                raise HTTPException(status_code=400, detail="token_budget 1000-50000000, cost_budget > 0")
+            budgets = {"tokens": tb, "cost": cb}
         try:
-            job = await jobs.resume_job(repo, job_id)
+            job = await jobs.resume_job(repo, job_id, budgets=budgets)
         except jobs.JobNotResumable as e:
             raise HTTPException(status_code=409, detail=str(e))
         except jobs.DuplicateActiveJob as e:
             raise HTTPException(status_code=409, detail={
                 "message": "Another job with the same settings is running; resume this one after it finishes.",
                 "job_id": e.job.get("id"), "status": e.job.get("status")})
+        except jobs.JobStoreUnavailable as e:
+            raise _job_store_unavailable(e)
         if not job:
             raise HTTPException(status_code=404, detail="Job not found")
         return job
@@ -1181,7 +1238,8 @@ def build_admin_router(repo, get_current_user):
     # BULK VOCABULARY — enhanced generation with full config
     # ------------------------------------------------------------------ #
     @router.post("/vocabulary/bulk-generate")
-    async def bulk_generate(payload: Dict[str, Any], admin: dict = Depends(get_current_admin)):
+    async def bulk_generate(payload: Dict[str, Any], admin: dict = Depends(get_current_admin),
+                            idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key")):
         count = int(payload.get("count", 10))
         if count > 500:
             raise HTTPException(status_code=400, detail="Maximum 500 words per job")
@@ -1203,6 +1261,8 @@ def build_admin_router(repo, get_current_user):
             vocabulary_type=payload.get("vocabulary_type"),
             model=payload.get("model"),
             enrichment_level=payload.get("enrichment_level", "standard"),
+            token_budget=payload.get("token_budget"),
+            cost_budget=payload.get("cost_budget"),
         )
         if body.cefr and body.cefr not in {"A1", "A2", "B1", "B2", "C1", "C2"}:
             raise HTTPException(status_code=400, detail="Invalid CEFR")
@@ -1210,7 +1270,7 @@ def build_admin_router(repo, get_current_user):
             slugs = await repo.get_exam_slugs()
             if body.exam not in slugs:
                 raise HTTPException(status_code=400, detail=f"Unknown exam '{body.exam}'")
-        return await _start_generation_job(body.model_dump(), admin["user_id"])
+        return await _start_generation_job(body.model_dump(), admin["user_id"], idempotency_key)
 
     # ------------------------------------------------------------------ #
     # BULK APPROVE / REJECT

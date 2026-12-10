@@ -99,6 +99,7 @@ def _models(client):
     ("get", "/api/admin/ai/jobs", None),
     ("post", "/api/admin/ai/jobs/job_x/resume", None),
     ("post", "/api/admin/ai/jobs/job_x/cancel", None),
+    ("post", "/api/admin/ai/jobs/import-legacy", None),
 ])
 def test_admin_endpoints_require_admin(client, method, path, body):
     kw = {"json": body} if body is not None else {}
@@ -263,7 +264,10 @@ def test_usage_is_aggregated(client):
 
 def test_jobs_listing_uses_isolated_state(client):
     r = client.get("/api/admin/ai/jobs", headers=H("admin-token"))
-    assert r.status_code == 200 and r.json() == {"jobs": []}
+    assert r.status_code == 200 and r.json()["jobs"] == []
+    # extra keys only (API compatible): where jobs are stored and whether that survives a redeploy
+    assert r.json()["job_store"]["kind"] == "file" and r.json()["job_store"]["durable"] is False
+    assert r.json()["legacy_pending"] == 0
 
 
 # --------------------------------------------------------------------------- #
@@ -289,8 +293,13 @@ def test_generation_job_routes(client, monkeypatch):
     assert client.post(f"/api/admin/ai/jobs/{job['id']}/resume", headers=H("admin-token")).status_code == 409
     assert client.post("/api/admin/ai/jobs/job_missing/resume", headers=H("admin-token")).status_code == 404
 
-    asyncio.run(state_store.mutate_job(job["id"], lambda j: j.update(
-        {"status": "PARTIAL", "valid_count": 5, "stop_reason": "saturated"}) or j))
+    async def to_partial():
+        store = await jobs.get_store(None)
+        await store.mutate(job["id"], lambda j: j.update({"status": "PARTIAL", "valid_count": 5,
+                                                          "stop_reason": "saturated"}) or j)
+    asyncio.run(to_partial())
+    bad = client.post(f"/api/admin/ai/jobs/{job['id']}/resume", json={"token_budget": 5}, headers=H("admin-token"))
+    assert bad.status_code == 400
     r = client.post(f"/api/admin/ai/jobs/{job['id']}/resume", headers=H("admin-token"))
     assert r.status_code == 200 and r.json()["status"] == "QUEUED" and r.json()["remaining"] == 7
 
@@ -299,3 +308,26 @@ def test_generation_job_routes(client, monkeypatch):
     listed = client.get("/api/admin/ai/jobs", headers=H("admin-token")).json()["jobs"]
     assert [j["id"] for j in listed] == [job["id"]] and listed[0]["valid_count"] == 5
     assert client.get(f"/api/admin/ai/jobs/{job['id']}", headers=H("admin-token")).json()["status"] == "CANCELLED"
+
+
+def test_generation_job_idempotency_and_legacy_import_routes(client, monkeypatch):
+    from ai import jobs
+
+    async def no_run(repo, job_id):
+        return None
+
+    monkeypatch.setattr(jobs, "_run_job", no_run)
+    body = {"count": 7, "cefr": "B1", "token_budget": 20000}
+    hdr = {**H("admin-token"), "Idempotency-Key": "client-req-0001"}
+    a = client.post("/api/admin/ai/jobs", json=body, headers=hdr)
+    b = client.post("/api/admin/ai/jobs", json=body, headers=hdr)          # retried request: same job, no 409
+    assert a.status_code == b.status_code == 200 and a.json()["id"] == b.json()["id"]
+    assert a.json()["budgets"]["tokens"] == 20000 and "idempotency_key" not in a.json()
+    assert client.post("/api/admin/ai/jobs", json=body,
+                       headers={**H("admin-token"), "Idempotency-Key": "x"}).status_code == 400
+    assert client.post("/api/admin/ai/jobs", json={"count": 7, "token_budget": 10},
+                       headers=H("admin-token")).status_code == 422
+    # legacy import needs the database store (migration 027); on the file store it is refused
+    r = client.post("/api/admin/ai/jobs/import-legacy", json={"dry_run": True}, headers=H("admin-token"))
+    assert r.status_code == 409 and "027" in r.json()["detail"]
+    assert client.post("/api/admin/ai/jobs/import-legacy", json={}, headers=H("student-token")).status_code == 403

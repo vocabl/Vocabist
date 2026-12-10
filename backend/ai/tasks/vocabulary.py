@@ -7,6 +7,7 @@ vocabulary schema here.
 """
 from __future__ import annotations
 
+import unicodedata
 from typing import Any, Dict, List, Optional
 
 from .. import prompts
@@ -23,7 +24,8 @@ _ALLOWED_FIELDS = {
 def _clean_entry(raw: Dict[str, Any], exam: Optional[str]) -> Optional[Dict[str, Any]]:
     if not isinstance(raw, dict):
         return None
-    hw = str(raw.get("headword", "")).strip()
+    # NFC: a model may emit 'é' as e + U+0301; keep the accent, in one canonical form
+    hw = unicodedata.normalize("NFC", str(raw.get("headword", ""))).strip()
     if not hw:
         return None
     out: Dict[str, Any] = {}
@@ -89,6 +91,11 @@ async def generate(
         "fallback_used": res.fallback_used,
         "attempts": res.attempts,
         "usage": res.usage or {},
+        # every model call of this batch (failed fallbacks included) with token usage,
+        # and the same-model retries; the job adds them all to its accounting
+        "calls": res.calls,
+        "retries": res.retries,
+        "max_tokens": generation_token_budget(count, enrichment_level),
     }
 
 

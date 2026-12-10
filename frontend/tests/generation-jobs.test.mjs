@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canCancel, canResume, formatJobTime, jobProgress, stopReasonText } from '../src/utils/generationJob.ts';
+import { canCancel, canResume, formatJobTime, jobProgress, jobStateText, modelCallLines, stopReasonText, tokenSummary } from '../src/utils/generationJob.ts';
 
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -54,4 +54,38 @@ test('jobs screen shows progress, remaining, batches, reason, timestamps and res
     assert.ok(s.includes(needle), `jobs.tsx should contain ${needle}`);
   }
   assert.match(src('src/api/admin.ts'), /resumeJob: \(id: string\) => api<Job>\(`\/admin\/ai\/jobs\/\$\{id\}\/resume`/);
+});
+
+test('token summary counts failed and estimated calls; empty usage shows nothing', () => {
+  assert.equal(tokenSummary({ total: 12400, failed_calls_total: 1300, estimated_total: 800 }),
+    '12,400 tokens (1,300 in failed calls, 800 estimated)');
+  assert.equal(tokenSummary({ total: 900 }), '900 tokens');
+  assert.equal(tokenSummary({ total: 0 }), null);
+  assert.equal(tokenSummary(undefined), null);
+});
+
+test('model calls list every model used, failures included, most used first', () => {
+  assert.deepEqual(modelCallLines({
+    'nemotron-super-vl': { calls: 3, failures: 0, tokens: 9000 },
+    'nemotron-lightning': { calls: 5, failures: 2, tokens: 12000 },
+    'nemotron-bolt': { calls: 1, failures: 1, tokens: 0 },
+  }), ['nemotron-lightning 5 calls (2 failed)', 'nemotron-super-vl 3 calls', 'nemotron-bolt 1 call (1 failed)']);
+  assert.deepEqual(modelCallLines(undefined), []);
+});
+
+test('job state says when a running job lost its worker', () => {
+  assert.equal(jobStateText({ status: 'RUNNING', lease_expired: true }), 'Running: worker stopped, waiting for recovery');
+  assert.equal(jobStateText({ status: 'RUNNING', lease_expired: false }), 'Running');
+  assert.equal(jobStateText({ status: 'QUEUED' }), 'Queued');
+  assert.equal(jobStateText({ status: 'PARTIAL' }), 'Partial');
+  assert.match(stopReasonText({ stop_reason: 'token_budget_exhausted' }), /token budget/);
+});
+
+test('jobs screen shows store durability, legacy import, retries, tokens and model calls', () => {
+  const s = src('app/admin/jobs.tsx');
+  for (const needle of ['job-store-warning', 'importLegacyJobs(false)', 'label="retries"', 'tokenSummary(j.tokens)',
+    'modelCallLines(j.model_calls)', 'jobStateText(j)', 'Token budget']) {
+    assert.ok(s.includes(needle), `jobs.tsx should contain ${needle}`);
+  }
+  assert.match(src('src/api/admin.ts'), /importLegacyJobs: \(dryRun: boolean\)/);
 });

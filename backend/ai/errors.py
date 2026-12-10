@@ -16,10 +16,16 @@ class AIError(Exception):
     code = "ai_error"
     fallbackable = False
 
-    def __init__(self, message: str = "", *, detail: str = ""):
+    def __init__(self, message: str = "", *, detail: str = "",
+                 retry_after: "float | None" = None, usage: "dict | None" = None):
         super().__init__(message or self.code)
         self.message = message or self.code
         self.detail = detail
+        # seconds the provider asked us to wait (HTTP Retry-After), when it said so
+        self.retry_after = retry_after
+        # token usage the provider reported for a failed call (e.g. output cut off at
+        # max_tokens is billed in full), when it reported any
+        self.usage = usage
 
 
 class ConfigurationError(AIError):

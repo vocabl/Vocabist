@@ -393,7 +393,8 @@ def test_I_rate_limit_backs_off_longer_each_time():
     eng, store, repo, sleeps = make(10, gen=gen)
     job = run(eng.run("job_test"))
     assert job["status"] == vg.COMPLETED
-    assert sleeps.delays == [10.0, 20.0, 40.0]
+    assert job["retry_waits_s"] == [10.0, 20.0, 40.0] and job["retry_count"] == 3
+    assert sum(sleeps.delays) == 70.0 and max(sleeps.delays) <= 5.0      # sliced: lease renewed, cancel checked
 
 
 def test_J_fallback_model_success_is_recorded():
@@ -414,7 +415,7 @@ def test_K_every_model_failing_ends_failed_with_error():
     job = run(eng.run("job_test"))
     assert job["status"] == vg.FAILED and job["stop_reason"] == vg.R_PROVIDER
     assert job["error"] and "nemotron-bolt:provider_server_error" in job["error"]
-    assert job["failed_batches"] == 4 and len(sleeps.delays) == 3       # bounded: no endless retry
+    assert job["failed_batches"] == 4 and job["retry_waits_s"] == [2.0, 4.0, 8.0]   # bounded: no endless retry
 
 
 def test_K2_failures_after_progress_end_partial():
@@ -549,11 +550,12 @@ def test_O_cancellation_stops_before_next_batch_and_keeps_counts():
             await store.mutate("job_test", lambda j: j.update({"status": vg.CANCELLED}) or j)
         return {"entries": [entry(synth(calls["n"] * 100 + i)) for i in range(5)], "raw_count": 5}
 
-    cfg = vg.GenerationConfig(max_batch_size=5)
+    cfg = vg.GenerationConfig(max_batch_size=5, stop_check_interval_s=0)
     eng, store, repo, _ = make(100, gen=gen, store=store, cfg=cfg)
     job = run(eng.run("job_test"))
     assert job["status"] == vg.CANCELLED and job["stop_reason"] == vg.R_CANCELLED
-    assert calls["n"] == 3 and job["valid_count"] == 15 == len(repo.generated())
+    # cancelled while batch 3 was generating: none of its words is saved after the cancel
+    assert calls["n"] == 3 and job["valid_count"] == 10 == len(repo.generated())
     assert vg.prepare_resume(job, 0, 5) is not None      # cancelled jobs are not resumed
 
 
@@ -939,40 +941,63 @@ def test_admin_job_api_resume_cancel_and_duplicates(monkeypatch, tmp_path):
 
 
 def _admin_job_flow(monkeypatch, jobs, state_store):
+    started = []
 
     async def fake_run(repo, job_id):
+        started.append(job_id)
         return None                                           # keep the job QUEUED
 
     monkeypatch.setattr(jobs, "_run_job", fake_run)
+    jobs.reset_store_cache()
+    store_box = {}
+
+    async def mutate(job_id, fn):
+        return await store_box["s"].mutate(job_id, fn)
 
     async def flow():
+        store_box["s"] = await jobs.get_store(None)
+        assert jobs.store_info()["kind"] == "file" and not jobs.store_info()["durable"]
         params = {"count": 10, "cefr": "A1", "part_of_speech": "noun"}
         j = await jobs.create_generation_job(None, params, "admin")
         assert j["status"] == vg.QUEUED and j["progress"]["label"] == "0 / 10 unique words generated"
         with pytest.raises(jobs.DuplicateActiveJob):
             await jobs.create_generation_job(None, dict(params), "admin")
-        c = await jobs.cancel_job(j["id"])
+        # idempotent create: the same key returns the same job, no second job
+        k1 = await jobs.create_generation_job(None, {"count": 3, "cefr": "C1"}, "admin", idempotency_key="req-12345678")
+        k2 = await jobs.create_generation_job(None, {"count": 3, "cefr": "C1"}, "admin", idempotency_key="req-12345678")
+        assert k1["id"] == k2["id"]
+        await jobs.cancel_job(None, k1["id"])
+        c = await jobs.cancel_job(None, j["id"])
         assert c["status"] == vg.CANCELLED and c["stop_reason"] == vg.R_CANCELLED
         with pytest.raises(jobs.JobNotResumable):
             await jobs.resume_job(None, j["id"])
-        # a PARTIAL job resumes; a COMPLETED one does not and is never touched by recovery
-        await state_store.mutate_job(j["id"], lambda x: x.update({"status": vg.PARTIAL, "valid_count": 4}) or x)
-        r = await jobs.resume_job(None, j["id"])
+        # a PARTIAL job resumes (with a larger token budget); a COMPLETED one never changes
+        await mutate(j["id"], lambda x: x.update({"status": vg.PARTIAL, "valid_count": 4}) or x)
+        r = await jobs.resume_job(None, j["id"], budgets={"tokens": 50_000})
         assert r["status"] == vg.QUEUED and r["resume_count"] == 1 and r["remaining"] == 6
-        await state_store.mutate_job(j["id"], lambda x: x.update(
+        assert r["budgets"]["tokens"] == 50_000
+        await mutate(j["id"], lambda x: x.update(
             {"status": vg.COMPLETED, "valid_count": 10, "heartbeat_ts": 0, "updated_at": None}) or x)
-        assert await jobs.recover_stale_jobs() == 0
-        assert (await jobs.get_job_view(j["id"]))["status"] == vg.COMPLETED
-        # an orphaned RUNNING job (no live task, old heartbeat) becomes PARTIAL / interrupted
+        assert await jobs.recover_stale_jobs(None) == 0
+        assert (await jobs.get_job_view(None, j["id"]))["status"] == vg.COMPLETED
+        # an orphaned RUNNING job (no live task, lease expired) is resumed automatically ...
         k = await jobs.create_generation_job(None, {"count": 5, "cefr": "B2"}, "admin")
         jobs._ACTIVE.pop(k["id"], None)
-        await state_store.mutate_job(k["id"], lambda x: x.update(
-            {"status": vg.RUNNING, "valid_count": 2, "heartbeat_ts": 1.0, "worker_id": "dead"}) or x)
-        views = {v["id"]: v for v in await jobs.list_job_views()}
+        await mutate(k["id"], lambda x: x.update(
+            {"status": vg.RUNNING, "valid_count": 2, "heartbeat_ts": 1.0, "lease_expires_ts": 1.0,
+             "worker_id": "dead"}) or x)
+        started.clear()
+        await jobs.list_job_views(None)
+        assert started == [k["id"]]
+        # ... until it used up its automatic recoveries: then PARTIAL / interrupted, resumable
+        jobs._ACTIVE.pop(k["id"], None)
+        await mutate(k["id"], lambda x: x.update({"recoveries": 3}) or x)
+        views = {v["id"]: v for v in await jobs.list_job_views(None)}
         assert views[k["id"]]["status"] == vg.PARTIAL and views[k["id"]]["stop_reason"] == vg.R_INTERRUPTED
-        assert "seen_keys" not in views[k["id"]]
+        assert "seen_keys" not in views[k["id"]] and views[k["id"]]["resumable"]
 
     asyncio.run(flow())
+    jobs.reset_store_cache()
 
 
 # --------------------------------------------------------------------------- #
@@ -984,8 +1009,12 @@ class _Res:
 
 
 class _FakeTable:
-    def __init__(self, db, max_rows):
-        self.db, self.max_rows, self.op, self.rng, self.payload = db, max_rows, None, None, None
+    """Just enough of the PostgREST query builder: select/order/gt/limit (keyset pages,
+    truncated to the server's max-rows like PostgREST) and insert (unique violations)."""
+
+    def __init__(self, db, max_rows, on_page=None):
+        self.db, self.max_rows, self.op, self.payload = db, max_rows, None, None
+        self.after, self.lim, self.on_page = None, None, on_page
 
     def select(self, cols):
         self.op, self.cols = "select", cols.split(",")
@@ -994,8 +1023,12 @@ class _FakeTable:
     def order(self, col):
         return self
 
-    def range(self, a, b):
-        self.rng = (a, b)
+    def gt(self, col, value):
+        self.after = value
+        return self
+
+    def limit(self, n):
+        self.lim = n
         return self
 
     def insert(self, payload):
@@ -1004,10 +1037,13 @@ class _FakeTable:
 
     async def execute(self):
         if self.op == "select":
+            if self.on_page:
+                self.on_page(self.db)
             rows = sorted(self.db.values(), key=lambda r: r["id"])
-            a, b = self.rng if self.rng else (0, len(rows) - 1)
-            b = min(b, a + self.max_rows - 1)        # PostgREST max-rows silently truncates
-            return _Res([{c: r.get(c) for c in self.cols} for r in rows[a:b + 1]])
+            if self.after is not None:
+                rows = [r for r in rows if r["id"] > self.after]
+            n = min(self.lim or len(rows), self.max_rows)        # PostgREST max-rows silently truncates
+            return _Res([{c: r.get(c) for c in self.cols} for r in rows[:n]])
         p = self.payload
         if p["id"] in self.db or any(r.get("canonical_key") == p.get("canonical_key") for r in self.db.values()):
             err = Exception("duplicate key value violates unique constraint")
@@ -1018,19 +1054,22 @@ class _FakeTable:
 
 
 class _FakeSb:
-    def __init__(self, db, max_rows=1000):
-        self.db, self.max_rows = db, max_rows
+    def __init__(self, db, max_rows=1000, on_page=None):
+        self.db, self.max_rows, self.on_page = db, max_rows, on_page
+        self.pages = 0
 
     def table(self, name):
-        return _FakeTable(self.db, self.max_rows)
+        self.pages += 1
+        return _FakeTable(self.db, self.max_rows, self.on_page)
 
 
-def _supabase_repo(db, max_rows=1000):
+def _supabase_repo(db, max_rows=1000, on_page=None):
     pytest.importorskip("supabase")
     pytest.importorskip("dotenv")
     from db.supabase_repo import SupabaseRepository
     r = SupabaseRepository.__new__(SupabaseRepository)
-    sb = _FakeSb(db, max_rows)
+    sb = _FakeSb(db, max_rows, on_page)
+    r._fake_sb = sb
 
     async def client():
         return sb
@@ -1048,6 +1087,33 @@ def test_supabase_word_index_is_paged_past_1000_rows():
     assert set(rows[0]) == {"id", "headword", "part_of_speech", "cefr"}
     assert len(run(repo.load_all_words_minimal())) == 2503
     assert len(run(repo.load_all_word_ids())) == 2503
+
+
+@pytest.mark.parametrize("max_rows", [1000, 500, 333, 1])
+def test_supabase_word_index_does_not_assume_the_page_size(max_rows):
+    """Review finding: the loop assumed full 1,000-row pages; a smaller server max-rows
+    truncated the index silently. Keyset pages now end only on an empty page."""
+    db = {f"w{i:05d}": {"id": f"w{i:05d}", "headword": f"word{i}"} for i in range(1700 if max_rows > 1 else 40)}
+    repo = _supabase_repo(db, max_rows=max_rows)
+    assert len(run(repo.load_all_words_minimal())) == len(db)
+
+
+def test_supabase_word_index_with_concurrent_inserts_and_deletes():
+    db = {f"w{i:05d}": {"id": f"w{i:05d}", "headword": f"word{i}"} for i in range(2500)}
+    state = {"page": 0}
+
+    def churn(d):
+        state["page"] += 1
+        if state["page"] == 2:
+            d.pop("w00010", None)                               # deleted before the cursor
+            d["a_new"] = {"id": "a_new", "headword": "anew"}    # inserted before the cursor
+            d["w99999"] = {"id": "w99999", "headword": "late"}  # inserted after the cursor
+
+    repo = _supabase_repo(db, on_page=churn)
+    ids = [r["id"] for r in run(repo.load_all_words_minimal())]
+    assert len(ids) == len(set(ids))                          # nothing read twice
+    assert {f"w{i:05d}" for i in range(11, 2500)} <= set(ids)  # nothing after the cursor skipped
+    assert "w99999" in ids
 
 
 def test_supabase_insert_if_absent_never_overwrites():

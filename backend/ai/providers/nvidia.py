@@ -97,8 +97,37 @@ def _strip_reasoning(text: str) -> str:
     return _THINK_RE.sub("", text).strip()
 
 
-def _raise_for_status(status: int, body: str) -> None:
+RETRY_AFTER_MAX_S = 3600.0
+
+
+def parse_retry_after(value: Optional[str], now: Optional[float] = None) -> Optional[float]:
+    """HTTP Retry-After: delta-seconds or an HTTP-date. None when absent/unparseable.
+    Clamped to [0, RETRY_AFTER_MAX_S]; callers cap it further."""
+    if value is None:
+        return None
+    v = str(value).strip()
+    if not v:
+        return None
+    try:
+        secs = float(v)
+    except ValueError:
+        from email.utils import parsedate_to_datetime
+        try:
+            when = parsedate_to_datetime(v)
+        except (TypeError, ValueError, IndexError):
+            return None
+        if when is None:
+            return None
+        import time as _t
+        secs = when.timestamp() - (_t.time() if now is None else now)
+    if secs != secs:          # NaN
+        return None
+    return max(0.0, min(RETRY_AFTER_MAX_S, secs))
+
+
+def _raise_for_status(status: int, body: str, headers: Optional[Dict[str, str]] = None) -> None:
     snippet = (body or "")[:300]
+    retry_after = parse_retry_after((headers or {}).get("retry-after") or (headers or {}).get("Retry-After"))
     if status in (401, 403):
         raise AuthError("NVIDIA auth failed", detail=snippet)
     if status == 404:
@@ -106,11 +135,12 @@ def _raise_for_status(status: int, body: str) -> None:
     if status == 410:
         raise ModelUnavailable("NVIDIA model retired (HTTP 410)", detail=snippet)
     if status == 429:
-        raise RateLimited("NVIDIA rate limited", detail=snippet)
+        raise RateLimited("NVIDIA rate limited", detail=snippet, retry_after=retry_after)
     if status == 400:
         raise BadRequest("bad request to NVIDIA", detail=snippet)
     if status >= 500:
-        raise ProviderServerError(f"NVIDIA server error {status}", detail=snippet)
+        raise ProviderServerError(f"NVIDIA server error {status}", detail=snippet,
+                                  retry_after=retry_after if status == 503 else None)
     if status >= 400:
         raise ModelUnavailable(f"NVIDIA error {status}", detail=snippet)
 
@@ -132,7 +162,7 @@ class NvidiaProvider(BaseProvider):
         except httpx.HTTPError as e:
             raise ConnectionError_(f"NVIDIA connection error: {type(e).__name__}")
         if resp.status_code >= 400:
-            _raise_for_status(resp.status_code, resp.text)
+            _raise_for_status(resp.status_code, resp.text, {k.lower(): v for k, v in resp.headers.items()})
         try:
             return resp.json()
         except Exception:
@@ -196,6 +226,7 @@ class NvidiaProvider(BaseProvider):
             raise MalformedOutput(
                 f"model output truncated at max_tokens={max_tokens}",
                 detail=f"completion_tokens={(data.get('usage') or {}).get('completion_tokens')}",
+                usage=data.get("usage") or None,     # a cut-off answer is still billed
             )
         return {
             "text": text,

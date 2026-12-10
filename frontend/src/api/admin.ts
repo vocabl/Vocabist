@@ -63,13 +63,20 @@ export type Job = {
   created_at: string; started_at?: string | null; completed_at?: string | null; log?: string[];
   // Present on jobs created after the generation fix; older records may lack them.
   remaining?: number; batches?: number; failed_batches?: number; fallback_batches?: number;
-  duplicate_breakdown?: { existing: number; in_job: number; inflection: number };
+  duplicate_breakdown?: { existing: number; in_job: number; inflection: number; variant?: number };
   surplus_count?: number; models_used?: Record<string, number>;
   tokens?: { prompt: number; completion: number; total: number };
   progress?: { done: number; total: number; percent: number; label: string };
   stop_reason?: string | null; stop_detail?: string | null; last_error?: string | null;
   resumable?: boolean; resume_count?: number; updated_at?: string | null;
+  // Durable store, retries and full token accounting (failed fallback calls included).
+  retry_count?: number; retry_waits_s?: number[];
+  model_calls?: Record<string, { calls: number; failures: number; tokens: number }>;
+  estimated_cost?: number | null; budgets?: { tokens?: number | null; cost?: number | null };
+  recoveries?: number; has_worker?: boolean; lease_expired?: boolean;
 };
+
+export type JobStoreInfo = { kind: 'database' | 'file' | null; durable: boolean; note: string };
 
 export type AdminScenario = {
   id: string; title: string; category: string; category_label: string; level: string; objective: string; questions: number;
@@ -104,7 +111,11 @@ export const adminApi = {
     api<{ model: string; status: string; latency_ms?: number; error?: string }>(`/admin/ai/models/${key}/ping`, { method: 'POST' }),
   routing: () => api<{ routing: RouteInfo[]; tasks: string[] }>('/admin/ai/routing'),
   usage: () => api<UsageAgg>('/admin/ai/usage'),
-  jobs: () => api<{ jobs: Job[] }>('/admin/ai/jobs'),
+  jobs: () => api<{ jobs: Job[]; job_store?: JobStoreInfo; legacy_pending?: number }>('/admin/ai/jobs'),
+  /** Copy this server's legacy job files into the database store (dry run unless dryRun=false). */
+  importLegacyJobs: (dryRun: boolean) =>
+    api<{ dry_run: boolean; files: number; would_import: number; imported: number; already_present: number;
+      unreadable: number; failed: number }>('/admin/ai/jobs/import-legacy', { method: 'POST', body: { dry_run: dryRun } }),
   job: (id: string) => api<Job>(`/admin/ai/jobs/${id}`),
   createJob: (body: any) => api<Job>('/admin/ai/jobs', { method: 'POST', body }),
   cancelJob: (id: string) => api<Job>(`/admin/ai/jobs/${id}/cancel`, { method: 'POST' }),

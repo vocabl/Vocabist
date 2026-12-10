@@ -12,7 +12,7 @@ import { Icon } from '@/src/components/Icon';
 import { adminApi, Job } from '@/src/api/admin';
 import { AdminHeader, Loading, StatusBadge, adminStyles } from '@/src/components/admin/AdminUI';
 import { ScrollView } from '@/src/components/Scrollable';
-import { canCancel, canResume, formatJobTime, jobProgress, stopReasonText } from '@/src/utils/generationJob';
+import { canCancel, canResume, formatJobTime, jobProgress, jobStateText, modelCallLines, stopReasonText, tokenSummary } from '@/src/utils/generationJob';
 
 const CEFRS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const LEVELS = ['minimal', 'standard', 'rich'];
@@ -113,6 +113,17 @@ export default function AdminJobs() {
   const cancel = (id: string) => act(id, adminApi.cancelJob);
   const resume = (id: string) => act(id, adminApi.resumeJob);
   const jobs = q.data?.jobs ?? [];
+  const store = q.data?.job_store;
+  const legacyPending = q.data?.legacy_pending ?? 0;
+  const [importMsg, setImportMsg] = useState('');
+  const importLegacy = async () => {
+    setImportMsg('');
+    try {
+      const r = await adminApi.importLegacyJobs(false);
+      setImportMsg(`Imported ${r.imported} job record(s); ${r.already_present} already stored; ${r.unreadable + r.failed} not imported.`);
+    } catch (e: any) { setImportMsg(e?.message || 'Import failed'); }
+    q.refetch();
+  };
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40 }]}>
@@ -180,6 +191,18 @@ export default function AdminJobs() {
 
       {/* Jobs list */}
       <AppText weight="medium" size={15} style={styles.sectionTitle}>Generation History</AppText>
+      {store && !store.durable ? (
+        <AppText size={11} color={c.error} testID="job-store-warning">
+          Job records are stored on this server only{store.note ? ` (${store.note})` : ''}: a restart or deployment can lose them.
+        </AppText>
+      ) : null}
+      {legacyPending > 0 ? (
+        <Pressable onPress={importLegacy} style={fStyles.cancel} testID="job-import-legacy">
+          <Icon name="file-import-outline" size={16} color={c.brand} />
+          <AppText size={12} color={c.brand}>Import {legacyPending} older job record(s) into the database</AppText>
+        </Pressable>
+      ) : null}
+      {importMsg ? <AppText size={11} color={c.muted}>{importMsg}</AppText> : null}
       {q.isLoading ? <Loading /> : jobs.length === 0 ? (
         <AppText size={13} color={c.muted}>No jobs yet.</AppText>
       ) : jobs.map((j: Job) => {
@@ -198,6 +221,7 @@ export default function AdminJobs() {
             <StatusBadge status={j.status} />
           </View>
           <AppText size={12} weight="medium" testID={`job-progress-${j.id}`}>{p.label}{p.remaining ? ` · ${p.remaining} remaining` : ''}</AppText>
+          <AppText size={11} color={c.muted} testID={`job-state-${j.id}`}>{jobStateText(j)}</AppText>
           <View style={[fStyles.bar, { backgroundColor: c.surfaceTertiary }]}>
             <View style={[fStyles.barFill, { width: `${p.percent}%`, backgroundColor: j.status === 'COMPLETED' ? c.success : c.brand }]} />
           </View>
@@ -207,6 +231,7 @@ export default function AdminJobs() {
             <Count label="rejected" value={j.invalid_count} color={c.error} />
             <Count label="gen" value={j.generated_count} color={c.onSurface} />
             <Count label="batches" value={j.batches ?? 0} color={c.onSurface} />
+            <Count label="retries" value={j.retry_count ?? 0} color={c.muted} />
           </View>
           {reason && j.status !== 'COMPLETED' ? <AppText size={11} color={j.status === 'FAILED' ? c.error : c.muted}>{reason}</AppText> : null}
           {open === j.id && (
@@ -215,11 +240,16 @@ export default function AdminJobs() {
               {j.provider ? <AppText size={11} color={c.muted}>Provider: {j.provider}</AppText> : null}
               {j.duplicate_breakdown ? (
                 <AppText size={11} color={c.muted}>
-                  Duplicates: {j.duplicate_breakdown.existing} already in the bank · {j.duplicate_breakdown.in_job} repeated in this job · {j.duplicate_breakdown.inflection} inflected forms
+                  Duplicates: {j.duplicate_breakdown.existing} already in the bank · {j.duplicate_breakdown.in_job} repeated in this job · {j.duplicate_breakdown.inflection} inflected forms{j.duplicate_breakdown.variant ? ` · ${j.duplicate_breakdown.variant} accent variants` : ''}
                 </AppText>
               ) : null}
               {j.failed_batches ? <AppText size={11} color={c.muted}>Failed model calls: {j.failed_batches} (retried)</AppText> : null}
-              {j.tokens?.total ? <AppText size={11} color={c.muted}>Tokens: {j.tokens.total}</AppText> : null}
+              {tokenSummary(j.tokens) ? <AppText size={11} color={c.muted}>Tokens: {tokenSummary(j.tokens)}{j.estimated_cost != null ? ` · estimated cost ${j.estimated_cost}` : ''}</AppText> : null}
+              {j.budgets?.tokens ? <AppText size={11} color={c.muted}>Token budget: {j.budgets.tokens.toLocaleString('en-US')}</AppText> : null}
+              {modelCallLines(j.model_calls).length ? (
+                <AppText size={11} color={c.muted}>Model calls: {modelCallLines(j.model_calls).join(' · ')}</AppText>
+              ) : null}
+              {j.retry_count ? <AppText size={11} color={c.muted}>Retries: {j.retry_count}{j.retry_waits_s?.length ? ` (last waits ${j.retry_waits_s.slice(-3).join(', ')} s)` : ''}</AppText> : null}
               <AppText size={11} color={c.muted}>
                 Created {formatJobTime(j.created_at)} · started {formatJobTime(j.started_at)} · finished {formatJobTime(j.completed_at)} (UTC)
               </AppText>

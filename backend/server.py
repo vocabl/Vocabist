@@ -68,7 +68,14 @@ repo = get_db()
 async def _lifespan(_app):
     # Starlette 1.0 removed on_event; FastAPI keeps it only as a deprecated shim.
     await startup()
-    yield
+    # AI generation jobs: resume jobs whose worker lease expired (restart / deploy) and,
+    # on shutdown, release this instance's leases so another instance continues at once.
+    from ai import jobs as _generation_jobs
+    _generation_jobs.start_background(repo)
+    try:
+        yield
+    finally:
+        await _generation_jobs.stop_background()
 
 
 # max_body_size: FastAPI/Starlette enforce it while the body streams in (chunked uploads

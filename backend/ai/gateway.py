@@ -12,6 +12,7 @@ Responsibilities:
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import json
 import time
@@ -42,6 +43,11 @@ class GatewayResult:
     attempts: List[Dict[str, Any]] = field(default_factory=list)
     usage: Dict[str, Any] = field(default_factory=dict)
     request_id: str = ""
+    # every model call made for this request, failed and successful, in order, each with
+    # {model, provider, ok, reason, usage{prompt,completion,total,estimated}}; plus the
+    # same-model retries (rate limit / 5xx waits)
+    calls: List[Dict[str, Any]] = field(default_factory=list)
+    retries: List[Dict[str, Any]] = field(default_factory=list)
 
 
 _FENCE_RE = re.compile(r"^```(?:json)?|```$", re.MULTILINE)
@@ -104,14 +110,74 @@ def _translation_cache_put(key: Tuple[str, str, str], value: Dict[str, Any]) -> 
         _translation_cache.popitem(last=False)
 
 
+# A provider's Retry-After up to this many seconds is honoured inline (same model, bounded
+# retries). A longer one is not slept on inside a request: the error is raised with
+# `retry_after` so the caller decides (generation jobs wait with heartbeats and
+# cancellation checks; interactive features fail fast).
+RETRY_AFTER_INLINE_MAX_S = 5.0
+
+
+def rate_limit_skip_after(provider: str) -> int:
+    """How many 429s from one provider in one request before its remaining models are
+    skipped (another call on the same exhausted key would only be refused too).
+
+    AI_RATE_LIMIT_SCOPE_<PROVIDER> / AI_RATE_LIMIT_SCOPE:
+      'provider' - one key-wide limit: skip after the first 429;
+      'model'    - per-model limits: never skip, fall back as usual;
+      'auto'     - default: skip after two 429s from the same provider. NVIDIA's hosted
+                   limits depend on the model, so one 429 does not prove the key is
+                   exhausted, but two in one request is strong evidence that it is.
+    """
+    v = (os.environ.get(f"AI_RATE_LIMIT_SCOPE_{provider.upper()}")
+         or os.environ.get("AI_RATE_LIMIT_SCOPE") or "auto").strip().lower()
+    return {"provider": 1, "model": 10 ** 6}.get(v, 2)
+
+
+def estimate_tokens(text: str) -> int:
+    """Rough token count (~4 characters per token) for when a provider reports no usage."""
+    return (len(text or "") + 3) // 4
+
+
+def _prompt_chars(messages: List[Dict[str, Any]]) -> int:
+    n = 0
+    for m in messages or []:
+        c = m.get("content", "")
+        n += len(c) if isinstance(c, str) else len(json.dumps(c, default=str))
+    return n
+
+
+def call_usage(reported: Optional[Dict[str, Any]], *, messages: List[Dict[str, Any]],
+               output: Optional[str] = None, prompt_processed: bool = True) -> Dict[str, Any]:
+    """Token usage of one model call: the provider's numbers when it reported them,
+    otherwise an estimate flagged `estimated: True`. A call rejected before inference
+    (429, auth, bad request, connection failure) costs nothing: prompt_processed=False."""
+    if reported and any(isinstance(reported.get(k), (int, float)) and reported.get(k)
+                        for k in ("prompt_tokens", "completion_tokens", "total_tokens")):
+        p = int(reported.get("prompt_tokens") or 0)
+        c = int(reported.get("completion_tokens") or 0)
+        t = int(reported.get("total_tokens") or (p + c))
+        return {"prompt": p, "completion": c, "total": t, "estimated": False}
+    if not prompt_processed:
+        return {"prompt": 0, "completion": 0, "total": 0, "estimated": False}
+    p = (_prompt_chars(messages) + 3) // 4
+    c = estimate_tokens(output or "")
+    return {"prompt": p, "completion": c, "total": p + c, "estimated": True}
+
+
+# Failures after which the model did run on the prompt (and may have produced output).
+_PROCESSED_FAILURES = {"malformed_output", "timeout"}
+
+
 class Gateway:
     async def _with_retry(self, call, *, retries: int, spec, task: str, attempt: int,
-                          request_id: str, user_id=None, admin_id=None, job_id=None):
+                          request_id: str, user_id=None, admin_id=None, job_id=None,
+                          retry_log: Optional[List[Dict[str, Any]]] = None):
         for n in range(retries + 1):
             try:
                 return await call()
             except TRANSIENT_ERRORS as e:
-                if n >= retries:
+                ra = getattr(e, "retry_after", None)
+                if n >= retries or (ra is not None and ra > RETRY_AFTER_INLINE_MAX_S):
                     raise
                 # keep the transient failure visible in usage analytics
                 await usage.record(
@@ -119,7 +185,12 @@ class Gateway:
                     latency_ms=0, fallback=(attempt > 0), attempt=attempt, error_code=e.code,
                     user_id=user_id, admin_id=admin_id, job_id=job_id, request_id=request_id,
                 )
-                await asyncio.sleep(RETRY_BACKOFF_S * (2 ** n))
+                wait = max(RETRY_BACKOFF_S * (2 ** n), ra or 0.0)
+                if retry_log is not None:
+                    retry_log.append({"model": spec.key, "provider": spec.provider, "reason": e.code,
+                                      "retry_after": ra, "wait_s": round(wait, 2),
+                                      "usage": {"prompt": 0, "completion": 0, "total": 0, "estimated": False}})
+                await asyncio.sleep(wait)
 
     async def _update_status(self, spec, *, success: bool, latency_ms: int, error: str = "") -> None:
         patch: Dict[str, Any] = {"last_latency_ms": latency_ms}
@@ -168,13 +239,22 @@ class Gateway:
         # other models are skipped, but models of OTHER providers are still tried:
         # each provider has its own key.
         blocked: set = set()
+        rate_limited: set = set()      # providers treated as exhausted for this request
+        limited_count: Dict[str, int] = {}
+        calls: List[Dict[str, Any]] = []
+        retries: List[Dict[str, Any]] = []
+        skipped: List[str] = []
         for i, spec in enumerate(chain):
             if spec.provider in blocked:
+                continue
+            if spec.provider in rate_limited:
+                skipped.append(spec.key)     # same key, same limit: another call would only be refused
                 continue
             # vision guard: only route images to vision-capable models
             use_images = images if (images and "vision" in spec.capabilities) else None
             provider = get_provider(spec.provider)
             start = time.monotonic()
+            out: Optional[Dict[str, Any]] = None
             try:
                 out = await self._with_retry(
                     lambda: provider.chat(
@@ -182,7 +262,7 @@ class Gateway:
                         expect_json=expect_json, images=use_images,
                     ),
                     retries=CHAT_RETRIES, spec=spec, task=task, attempt=i, request_id=request_id,
-                    user_id=user_id, admin_id=admin_id, job_id=job_id,
+                    user_id=user_id, admin_id=admin_id, job_id=job_id, retry_log=retries,
                 )
                 data = None
                 if expect_json:
@@ -196,10 +276,14 @@ class Gateway:
                     latency_ms=latency, fallback=(i > 0), attempt=i, usage=out.get("usage"),
                     user_id=user_id, admin_id=admin_id, job_id=job_id, request_id=request_id,
                 )
+                calls.append({"model": spec.key, "provider": spec.provider, "ok": True, "reason": None,
+                              "attempt": i, "latency_ms": latency,
+                              "usage": call_usage(out.get("usage"), messages=messages, output=out.get("text"))})
                 return GatewayResult(
                     ok=True, task=task, text=out["text"], data=data, model_key=spec.key,
                     provider=spec.provider, model_id=spec.model_id, fallback_used=(i > 0),
                     attempts=attempts, usage=out.get("usage") or {}, request_id=request_id,
+                    calls=calls, retries=retries,
                 )
             except AIError as e:
                 latency = int((time.monotonic() - start) * 1000)
@@ -209,10 +293,20 @@ class Gateway:
                     latency_ms=latency, fallback=(i > 0), attempt=i, error_code=e.code,
                     user_id=user_id, admin_id=admin_id, job_id=job_id, request_id=request_id,
                 )
+                reported = e.usage or (out or {}).get("usage")
+                u = call_usage(reported, messages=messages, output=(out or {}).get("text"),
+                               prompt_processed=e.code in _PROCESSED_FAILURES)
                 attempts.append({
                     "model": spec.key, "provider": spec.provider, "reason": e.code,
-                    "detail": e.detail, "attempt": i,
+                    "detail": e.detail, "attempt": i, "usage": u,
+                    "retry_after": getattr(e, "retry_after", None),
                 })
+                calls.append({"model": spec.key, "provider": spec.provider, "ok": False, "reason": e.code,
+                              "attempt": i, "latency_ms": latency, "usage": u})
+                if isinstance(e, RateLimited):
+                    limited_count[spec.provider] = limited_count.get(spec.provider, 0) + 1
+                    if limited_count[spec.provider] >= rate_limit_skip_after(spec.provider):
+                        rate_limited.add(spec.provider)
                 if not e.fallbackable:
                     if isinstance(e, (ConfigurationError, AuthError)):
                         # this provider's key is unusable; other providers may still work
@@ -226,6 +320,11 @@ class Gateway:
             detail=", ".join(f"{a['model']}:{a['reason']}" for a in attempts),
         )
         err.attempts = attempts   # callers (generation jobs) classify the failure from these
+        err.calls = calls
+        err.retries = retries
+        err.skipped = skipped
+        waits = [a["retry_after"] for a in attempts if a.get("retry_after") is not None]
+        err.retry_after = max(waits) if waits else None
         raise err
 
     # ------------------------------------------------------------------ #

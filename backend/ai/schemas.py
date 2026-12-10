@@ -126,6 +126,10 @@ class GenerateBody(BaseModel):
     model: Optional[str] = None                  # force a specific model key (Auto if None)
     enrichment_level: str = "standard"           # minimal | standard | rich
     quality: str = "standard"                    # standard | high | maximum
+    # Per-job budgets (whole job, failed calls included); None = server defaults
+    # (VOCAB_GEN_MAX_TOKENS / VOCAB_GEN_MAX_COST). cost_budget needs VOCAB_GEN_COST_PER_1K_TOKENS.
+    token_budget: Optional[int] = Field(default=None, ge=1000, le=50_000_000)
+    cost_budget: Optional[float] = Field(default=None, gt=0, le=100_000)
 
 
 class RegenerateFieldBody(BaseModel):
