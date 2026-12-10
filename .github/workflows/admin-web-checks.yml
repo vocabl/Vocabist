@@ -1,0 +1,97 @@
+name: Admin web checks
+
+# apps/admin-web (Next.js admin site, deployed separately on Vercel). Lint, types, unit and UI tests,
+# a production build, and a smoke test of the built server: unauthenticated pages redirect to
+# /login, the proxy refuses requests without a session, and the security headers are present.
+# No secrets: the backend URL is a placeholder that is never contacted.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - apps/admin-web/**
+      - .github/workflows/admin-web-checks.yml
+  pull_request:
+    paths:
+      - apps/admin-web/**
+      - .github/workflows/admin-web-checks.yml
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/admin-web
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      VOCABIST_API_BASE_URL: https://vocabist-api.invalid
+      ADMIN_WEB_ORIGIN: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install (the committed lockfile when present)
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+          npm ls next react react-dom typescript --depth=0
+
+      - name: Lockfile for review (uploaded, never committed by CI)
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/lock"
+          cp package-lock.json "$RUNNER_TEMP/lock/" 2>/dev/null || true
+          npm audit --omit=dev --json > "$RUNNER_TEMP/lock/audit-prod.json" || true
+          echo "production audit: $(jq -c '.metadata.vulnerabilities' "$RUNNER_TEMP/lock/audit-prod.json" 2>/dev/null)"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: admin-web-lockfile
+          path: ${{ runner.temp }}/lock/
+          retention-days: 14
+
+      - name: Unit tests (server security layer, client logic)
+        run: npm run test:unit
+
+      - name: UI tests
+        run: npm run test:ui
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Production build
+        run: npm run build
+
+      - name: Smoke test the built server
+        run: |
+          npm run start -- -p 3000 > "$RUNNER_TEMP/next.log" 2>&1 &
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:3000/login && break; sleep 1; done
+          fail() { echo "::error::$1"; cat "$RUNNER_TEMP/next.log"; exit 1; }
+          h=$(curl -sS -D - -o /dev/null http://localhost:3000/login)
+          echo "$h" | grep -qi '^HTTP/1.1 200' || fail "/login is not 200"
+          echo "$h" | grep -qi "^content-security-policy:.*script-src 'self' 'nonce-" || fail "no nonce CSP on /login"
+          echo "$h" | grep -qi '^x-frame-options: DENY' || fail "no X-Frame-Options"
+          echo "$h" | grep -qi '^set-cookie: vx_csrf=.*SameSite=Strict' || fail "no CSRF cookie"
+          r=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost:3000/vocabulary)
+          case "$r" in 307\ *"/login?next=%2Fvocabulary") ;; *) fail "protected page did not redirect to login: $r";; esac
+          c=$(curl -sS -o /dev/null -w '%{http_code}' http://localhost:3000/api/proxy/admin/dashboard)
+          [ "$c" = 401 ] || fail "proxy without a session: $c"
+          c=$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -H 'origin: https://evil.example' \
+            -d '{"email":"a@b.c","password":"x"}' http://localhost:3000/api/auth/login)
+          [ "$c" = 403 ] || fail "cross-site login not refused: $c"
+          c=$(curl -sS -o /dev/null -w '%{http_code}' http://localhost:3000/api/proxy/auth/me)
+          [ "$c" = 401 ] || [ "$c" = 404 ] || fail "non-admin backend path reachable: $c"
+          if grep -rqE 'VOCABIST_API_BASE_URL|vocabist-api\.invalid' .next/static; then fail "server configuration leaked into the browser bundle"; fi
+          echo "smoke test passed"

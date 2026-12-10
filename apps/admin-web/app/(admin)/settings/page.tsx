@@ -1,0 +1,88 @@
+'use client';
+
+import { useState } from 'react';
+import { Card, HealthBadge, Skeleton } from '@/components/ui/primitives';
+import { DataTable, PageHeader, type Column } from '@/components/ui/data';
+import { ErrorState, NotAvailable } from '@/components/ui/states';
+import { ConfirmDialog } from '@/components/ui/Dialog';
+import { useToast } from '@/components/ui/Toast';
+import { useApi } from '@/hooks/useApi';
+import { ApiError, adminGet, adminSend } from '@/lib/client/api';
+import { titleCase } from '@/lib/client/format';
+import type { ModelInfo, RouteInfo } from '@/types/api';
+
+export default function SettingsPage() {
+  const toast = useToast();
+  const models = useApi('models', (s) => adminGet<{ models: ModelInfo[] }>('ai/models', undefined, s));
+  const routing = useApi('routing', (s) => adminGet<{ routing: RouteInfo[]; tasks: string[] }>('ai/routing', undefined, s));
+  const [pending, setPending] = useState<ModelInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const toggle = async () => {
+    if (!pending) return;
+    setBusy(true);
+    try {
+      await adminSend('POST', `ai/models/${encodeURIComponent(pending.key)}/toggle`, { enabled: !pending.enabled });
+      toast.show(`${pending.display_name} ${pending.enabled ? 'disabled' : 'enabled'}.`, 'success');
+      setPending(null);
+      models.reload();
+      routing.reload();
+    } catch (e) {
+      toast.show(e instanceof ApiError ? e.message : 'The change failed.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const mCols: Column<ModelInfo>[] = [
+    { key: 'name', header: 'Model', cell: (m) => <div><p className="font-medium text-ink">{m.display_name}</p><p className="text-xs text-muted">{m.model_id}</p></div> },
+    { key: 'cap', header: 'Capabilities', hideOnMobile: true, cell: (m) => m.capabilities.map(titleCase).join(', ') },
+    { key: 'on', header: 'Enabled', cell: (m) => (
+      <button type="button" role="switch" aria-checked={m.enabled} aria-label={`${m.enabled ? 'Disable' : 'Enable'} ${m.display_name}`}
+        onClick={() => setPending(m)}
+        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${m.enabled ? 'bg-brand' : 'bg-border-strong'}`}>
+        <span className={`inline-block h-5 w-5 transform rounded-full bg-surface-2 shadow transition-transform ${m.enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+      </button>
+    ) },
+  ];
+  const rCols: Column<RouteInfo>[] = [
+    { key: 'task', header: 'Task', cell: (r) => <span className="font-medium text-ink">{titleCase(r.task)}</span> },
+    { key: 'chain', header: 'Model order (first available is used)', cell: (r) => r.chain.join(' → ') || '—' },
+    { key: 'state', header: 'State', cell: (r) => <HealthBadge state={r.invalid_models.length ? 'bad' : r.enabled ? 'ok' : 'unknown'}
+      okText={r.is_override ? 'Custom' : 'Default'} badText="Invalid model" unknownText="Disabled" /> },
+  ];
+
+  return (
+    <>
+      <PageHeader title="Settings" crumbs={[{ label: 'Overview', href: '/' }, { label: 'Settings' }]}
+        description="Only settings the backend supports. Each change takes effect on the backend immediately and is recorded there." />
+
+      <Card title="AI models" padded={false}>
+        {models.loading && !models.data ? <div className="p-5"><Skeleton className="h-40" /></div> : models.error ? <ErrorState error={models.error} onRetry={models.reload} />
+          : <DataTable caption="AI models" columns={mCols} rows={models.data!.models} rowKey={(m) => m.key} />}
+      </Card>
+
+      <Card className="mt-6" title="Task routing" padded={false}>
+        {routing.loading && !routing.data ? <div className="p-5"><Skeleton className="h-40" /></div> : routing.error ? <ErrorState error={routing.error} onRetry={routing.reload} />
+          : <DataTable caption="Task routing" columns={rCols} rows={routing.data!.routing} rowKey={(r) => r.task} />}
+        <p className="px-5 pb-4 text-xs text-muted">Changing the routing order is available in the mobile admin (PUT /api/admin/ai/routing); this site shows it read-only.</p>
+      </Card>
+
+      <Card className="mt-6" title="Not available">
+        <div className="space-y-3">
+          {[['Announcements', 'The backend has no announcements feature.'],
+            ['Subscription configuration', 'Prices and plans are configured with the payment provider, not in the backend.'],
+            ['Feature flags', 'Features are enabled by backend configuration (environment), which this site never reads or changes.'],
+            ['Administrator list', 'Set on the backend with ADMIN_EMAILS and ADMIN_USER_IDS; not changeable here.']].map(([t, r]) => (
+            <div key={t}><p className="text-sm font-medium text-ink">{t}</p><NotAvailable reason={r!} /></div>
+          ))}
+        </div>
+      </Card>
+
+      <ConfirmDialog open={!!pending} onClose={() => setPending(null)} onConfirm={toggle} busy={busy} danger={!!pending?.enabled}
+        confirmLabel={pending?.enabled ? 'Disable' : 'Enable'} title={`${pending?.enabled ? 'Disable' : 'Enable'} ${pending?.display_name ?? ''}?`}
+        description={pending?.enabled ? 'Tasks routed to this model use the next model in their chain, or fail if there is none.'
+          : 'Tasks whose routing includes this model can use it again.'} />
+    </>
+  );
+}

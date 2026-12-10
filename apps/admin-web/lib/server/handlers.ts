@@ -1,0 +1,245 @@
+// Same-origin backend-for-frontend (BFF) handlers. Standard Request -> Response only, so they are
+// tested without Next.js (tests/unit/handlers.test.ts). app/api/**/route.ts re-export these.
+//
+// Lifecycle: POST /api/auth/login -> backend /api/auth/login (token) -> backend /api/admin/me with
+// that token -> only an administrator gets the HttpOnly session cookie; a non-administrator's
+// fresh backend session is revoked at once. Every later request carries the cookie; the proxy
+// adds `Authorization: Bearer` server-side and the backend re-checks admin rights each time.
+
+import { config as defaultConfig, ConfigError, type AdminConfig } from './config.ts';
+import { clearSessionCookie, csrfCookie, sessionCookie, sessionToken } from './cookies.ts';
+import { checkMutation, isSafeMethod, newCsrfToken } from './csrf.ts';
+import { backend, BackendUnavailable, detailText, type BackendCall } from './backend.ts';
+import { checkProxyPath, checkQuery, MAX_BODY_BYTES, PROXY_METHODS } from './proxy-policy.ts';
+import { clientKey, loginLimiter } from './ratelimit.ts';
+
+export type Deps = { cfg?: AdminConfig; fetchImpl?: BackendCall['fetchImpl']; now?: () => number };
+
+const NO_STORE = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' };
+
+export function json(status: number, body: unknown, cookies: string[] = [], extra: Record<string, string> = {}): Response {
+  const headers = new Headers({ ...NO_STORE, ...extra });
+  for (const c of cookies) headers.append('Set-Cookie', c);
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+function cfgOf(d: Deps): AdminConfig {
+  return d.cfg ?? defaultConfig();
+}
+
+function misconfigured(): Response {
+  // the message names the setting, never a value
+  return json(500, { error: 'server_misconfigured', message: 'The admin site is not configured. See docs/ADMIN_WEB_DEPLOYMENT.md.' });
+}
+
+function unavailable(e: BackendUnavailable): Response {
+  return json(502, { error: 'backend_unavailable', message: e.reason === 'timeout'
+    ? 'The Vocabist API did not answer in time. Try again.'
+    : 'The Vocabist API could not be reached. Try again.' });
+}
+
+async function wrap(fn: () => Promise<Response>): Promise<Response> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof ConfigError) return misconfigured();
+    if (e instanceof BackendUnavailable) return unavailable(e);
+    return json(500, { error: 'internal_error', message: 'Something went wrong. Try again.' });
+  }
+}
+
+async function readJson(req: Request, limit: number): Promise<unknown | undefined> {
+  const len = Number(req.headers.get('content-length') ?? '0');
+  if (len > limit) throw new RangeError('too large');
+  const text = await req.text();
+  if (text.length > limit) throw new RangeError('too large');
+  if (!text) return undefined;
+  return JSON.parse(text);
+}
+
+// ------------------------------------------------------------------ login
+type AdminMe = { is_admin?: boolean; email?: string };
+
+export async function login(req: Request, d: Deps = {}): Promise<Response> {
+  return wrap(async () => {
+    const cfg = cfgOf(d);
+    const bad = checkMutation(cfg, req);
+    if (bad) return json(403, { error: bad, message: 'This request was refused. Reload the page and try again.' });
+
+    const key = clientKey(req);
+    const now = d.now?.() ?? Date.now();
+    const wait = loginLimiter.retryAfter(key, now);
+    if (wait !== null) {
+      return json(429, { error: 'rate_limited', message: 'Too many sign-in attempts. Try again later.' }, [],
+        { 'Retry-After': String(wait) });
+    }
+
+    let body: unknown;
+    try {
+      body = await readJson(req, 4096);
+    } catch {
+      return json(400, { error: 'invalid_request', message: 'Enter your email and password.' });
+    }
+    const b = (body ?? {}) as { email?: unknown; password?: unknown };
+    const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
+    const password = typeof b.password === 'string' ? b.password : '';
+    if (!email || email.length > 254 || !email.includes('@') || !password || password.length > 1024) {
+      return json(400, { error: 'invalid_request', message: 'Enter your email and password.' });
+    }
+
+    const r = await backend(cfg, { method: 'POST', path: 'auth/login', body: { email, password }, fetchImpl: d.fetchImpl });
+    if (r.status === 429) {
+      return json(429, { error: 'rate_limited', message: detailText(r.data) ?? 'Too many sign-in attempts. Try again later.' },
+        [], r.retryAfter ? { 'Retry-After': r.retryAfter } : {});
+    }
+    if (r.status === 401 || r.status === 422) {
+      loginLimiter.hit(key, now);
+      return json(401, { error: 'invalid_credentials', message: 'Invalid email or password.' });
+    }
+    const token = (r.data as { token?: unknown } | null)?.token;
+    if (r.status !== 200 || typeof token !== 'string' || !/^[A-Za-z0-9_-]{20,200}$/.test(token)) {
+      return json(502, { error: 'backend_unavailable', message: 'Sign-in failed. Try again.' });
+    }
+
+    const me = await backend(cfg, { path: 'admin/me', token, fetchImpl: d.fetchImpl });
+    const info = (me.data ?? {}) as AdminMe;
+    if (me.status !== 200 || info.is_admin !== true) {
+      // not an administrator: end the backend session created a moment ago
+      await backend(cfg, { method: 'POST', path: 'auth/logout', token, fetchImpl: d.fetchImpl }).catch(() => null);
+      loginLimiter.hit(key, now);
+      return json(403, { error: 'not_admin', message: 'This account does not have administrator access.' });
+    }
+    loginLimiter.reset(key);
+    return json(200, { ok: true, email: info.email ?? email }, [sessionCookie(cfg, token), csrfCookie(cfg, newCsrfToken())]);
+  });
+}
+
+// ------------------------------------------------------------------ logout
+export async function logout(req: Request, d: Deps = {}): Promise<Response> {
+  return wrap(async () => {
+    const cfg = cfgOf(d);
+    const bad = checkMutation(cfg, req);
+    if (bad) return json(403, { error: bad, message: 'This request was refused. Reload the page and try again.' });
+    const token = sessionToken(cfg, req);
+    if (token) {
+      // revoke the backend session; the cookie is cleared whatever the backend answers
+      await backend(cfg, { method: 'POST', path: 'auth/logout', token, fetchImpl: d.fetchImpl }).catch(() => null);
+    }
+    return json(200, { ok: true }, [clearSessionCookie(cfg), csrfCookie(cfg, newCsrfToken())]);
+  });
+}
+
+// ------------------------------------------------------------------ session
+export type AdminState =
+  | { state: 'ok'; email: string }
+  | { state: 'anonymous' }
+  | { state: 'expired' }
+  | { state: 'forbidden' }
+  | { state: 'unavailable' };
+
+/** Server-side admin check for a token (used by the session route and the page guard). */
+export async function verifyAdmin(cfg: AdminConfig, token: string | null, fetchImpl?: BackendCall['fetchImpl']): Promise<AdminState> {
+  if (!token) return { state: 'anonymous' };
+  try {
+    const r = await backend(cfg, { path: 'admin/me', token, fetchImpl });
+    if (r.status === 401) return { state: 'expired' };
+    const info = (r.data ?? {}) as AdminMe;
+    if (r.status === 200 && info.is_admin === true) return { state: 'ok', email: String(info.email ?? '') };
+    if (r.status === 200 || r.status === 403) return { state: 'forbidden' };
+    return { state: 'unavailable' };
+  } catch (e) {
+    if (e instanceof BackendUnavailable) return { state: 'unavailable' };
+    throw e;
+  }
+}
+
+export async function session(req: Request, d: Deps = {}): Promise<Response> {
+  return wrap(async () => {
+    const cfg = cfgOf(d);
+    const s = await verifyAdmin(cfg, sessionToken(cfg, req), d.fetchImpl);
+    if (s.state === 'ok') return json(200, { authenticated: true, is_admin: true, email: s.email });
+    if (s.state === 'unavailable') return json(502, { error: 'backend_unavailable', message: 'The Vocabist API could not be reached.' });
+    const clear = s.state === 'expired' ? [clearSessionCookie(cfg)] : [];
+    return json(s.state === 'forbidden' ? 403 : 401, { authenticated: false, is_admin: false, reason: s.state }, clear);
+  });
+}
+
+// ------------------------------------------------------------------ proxy
+export async function proxy(req: Request, segments: readonly string[], d: Deps = {}): Promise<Response> {
+  return wrap(async () => {
+    const cfg = cfgOf(d);
+    const method = req.method.toUpperCase();
+    if (!PROXY_METHODS.has(method)) return json(405, { error: 'method_not_allowed' });
+    const p = checkProxyPath(segments);
+    if (!p.ok) return json(404, { error: 'not_found' });
+    if (!isSafeMethod(method)) {
+      const bad = checkMutation(cfg, req);
+      if (bad) return json(403, { error: bad, message: 'This request was refused. Reload the page and try again.' });
+    }
+    const token = sessionToken(cfg, req);
+    if (!token) return json(401, { error: 'session_expired', message: 'Sign in again.' });
+    const query = checkQuery(new URL(req.url).search);
+    if (query === null) return json(414, { error: 'query_too_long' });
+
+    let body: unknown;
+    if (!isSafeMethod(method)) {
+      const type = req.headers.get('content-type') ?? '';
+      if (req.headers.get('content-length') !== '0' && type && !type.startsWith('application/json')) {
+        return json(415, { error: 'unsupported_media_type' });
+      }
+      try {
+        body = await readJson(req, MAX_BODY_BYTES);
+      } catch (e) {
+        return e instanceof RangeError ? json(413, { error: 'payload_too_large' }) : json(400, { error: 'invalid_json' });
+      }
+    }
+
+    const r = await backend(cfg, { method, path: p.path, query, token, body, fetchImpl: d.fetchImpl });
+    if (r.status === 401) {
+      return json(401, { error: 'session_expired', message: 'Your session has ended. Sign in again.' }, [clearSessionCookie(cfg)]);
+    }
+    if (r.status === 403) {
+      return json(403, { error: 'forbidden', message: detailText(r.data) ?? 'Administrator access required.' });
+    }
+    if (r.status >= 500) {
+      return json(502, { error: 'backend_error', message: 'The Vocabist API reported an error. Try again.' });
+    }
+    // backend headers are not passed on (no Set-Cookie, no server details), except Retry-After
+    return json(r.status, r.data ?? {}, [], r.retryAfter ? { 'Retry-After': r.retryAfter } : {});
+  });
+}
+
+// ------------------------------------------------------------------ health
+export async function health(req: Request, d: Deps = {}): Promise<Response> {
+  return wrap(async () => {
+    const cfg = cfgOf(d);
+    const s = await verifyAdmin(cfg, sessionToken(cfg, req), d.fetchImpl);
+    if (s.state === 'anonymous' || s.state === 'expired') return json(401, { error: 'session_expired' });
+    if (s.state === 'forbidden') return json(403, { error: 'forbidden' });
+    const now = d.now ?? Date.now;
+    const probe = async (path: string) => {
+      const t = now();
+      try {
+        const r = await backend(cfg, { path, raw: true, fetchImpl: d.fetchImpl });
+        return { reachable: true, status: r.status, latency_ms: Math.max(0, Math.round(now() - t)), data: r.data };
+      } catch {
+        return { reachable: false, status: null, latency_ms: null, data: null };
+      }
+    };
+    const [live, ready] = await Promise.all([probe('/healthz'), probe('/readyz')]);
+    const checks = ((ready.data ?? {}) as { checks?: Record<string, unknown> }).checks ?? {};
+    return json(200, {
+      checked_at: new Date(now()).toISOString(),
+      admin_api_reachable: s.state === 'ok',
+      liveness: { reachable: live.reachable, ok: live.status === 200, latency_ms: live.latency_ms },
+      readiness: {
+        reachable: ready.reachable,
+        ok: ready.status === 200,
+        latency_ms: ready.latency_ms,
+        // booleans only: never values
+        database: typeof checks.database === 'boolean' ? checks.database : null,
+        nvidia_configured: typeof checks.nvidia_configured === 'boolean' ? checks.nvidia_configured : null,
+      },
+    });
+  });
+}

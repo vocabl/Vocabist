@@ -1,0 +1,68 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Vocabist palette (frontend/src/theme.ts): midnight navy #0B2545, warm ivory #F8F4EA,
+   muted gold #D08A2B and pale blue-grey tints. Values are "R G B" for Tailwind alpha. */
+:root {
+  --surface: 248 244 234;        /* ivory */
+  --surface-2: 255 253 248;
+  --surface-3: 239 234 223;
+  --ink: 20 33 58;
+  --ink-2: 46 59 82;
+  --muted: 86 97 117;
+  --brand: 11 37 69;             /* midnight navy */
+  --on-brand: 255 255 255;
+  --brand-soft: 226 232 240;     /* blue-grey */
+  --accent: 208 138 43;          /* muted gold */
+  --on-accent: 11 37 69;
+  --border: 229 223 209;
+  --border-strong: 207 200 182;
+  --success: 62 123 81;
+  --success-soft: 230 239 232;
+  --warning: 160 104 26;
+  --warning-soft: 246 232 211;
+  --on-warning-soft: 110 71 16;
+  --danger: 181 77 77;
+  --danger-soft: 248 231 228;
+  --on-danger-soft: 138 47 47;
+  --sidebar: 11 37 69;
+  --on-sidebar: 243 238 226;
+  color-scheme: light;
+}
+
+.dark {
+  --surface: 14 26 44;
+  --surface-2: 21 35 58;
+  --surface-3: 28 44 70;
+  --ink: 243 238 226;
+  --ink-2: 213 217 225;
+  --muted: 160 170 186;
+  --brand: 217 226 240;
+  --on-brand: 11 37 69;
+  --brand-soft: 34 51 79;
+  --accent: 217 160 74;
+  --on-accent: 11 37 69;
+  --border: 40 58 88;
+  --border-strong: 60 80 112;
+  --success: 111 175 132;
+  --success-soft: 26 52 40;
+  --warning: 217 160 74;
+  --warning-soft: 58 44 22;
+  --on-warning-soft: 240 210 160;
+  --danger: 229 138 138;
+  --danger-soft: 62 30 34;
+  --on-danger-soft: 245 190 190;
+  --sidebar: 9 19 34;
+  --on-sidebar: 243 238 226;
+  color-scheme: dark;
+}
+
+html, body { background: rgb(var(--surface)); color: rgb(var(--ink)); }
+body { font-family: var(--font-sans), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+
+:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; border-radius: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

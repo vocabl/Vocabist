@@ -33,6 +33,8 @@ on:
       - .github/workflows/backend-auth-tests.yml
       - .github/scripts/e2e-stack.sh
       - .github/scripts/nvidia_stub.py
+      - apps/admin-web/lib/server/**
+      - apps/admin-web/tests/integration/**
 
 permissions:
   contents: read
@@ -454,6 +456,19 @@ jobs:
       - name: API checks without NVIDIA or Azure
         working-directory: backend
         run: python tests/e2e/api_e2e.py --phase base
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Admin web BFF against this API (login, admin check, proxy, CSRF, logout; apps/admin-web)
+        working-directory: apps/admin-web
+        env:
+          # the throwaway accounts tests/e2e/api_e2e.py registered on this local stack (not secrets)
+          VOCABIST_IT_API: http://127.0.0.1:8000
+          IT_ADMIN_EMAIL: e2e-admin@example.com
+          IT_ADMIN_PASSWORD: e2e-admin-pass-1
+          IT_LEARNER_EMAIL: e2e-learner@example.com
+          IT_LEARNER_PASSWORD: e2e-learner-pass-1
+        run: node --test tests/integration/backend.test.ts
       - name: Phase 6 provenance correction tool on the e2e database
         working-directory: backend
         run: |
