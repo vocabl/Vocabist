@@ -972,7 +972,11 @@ def _admin_job_flow(monkeypatch, jobs, state_store):
         assert c["status"] == vg.CANCELLED and c["stop_reason"] == vg.R_CANCELLED
         with pytest.raises(jobs.JobNotResumable):
             await jobs.resume_job(None, j["id"])
+        # a cancelled job can never be turned into anything else, even by a direct store edit
+        with pytest.raises(Exception):
+            await mutate(j["id"], lambda x: x.update({"status": vg.PARTIAL}) or x)
         # a PARTIAL job resumes (with a larger token budget); a COMPLETED one never changes
+        j = await jobs.create_generation_job(None, {"count": 10, "cefr": "A2", "part_of_speech": "verb"}, "admin")
         await mutate(j["id"], lambda x: x.update({"status": vg.PARTIAL, "valid_count": 4}) or x)
         r = await jobs.resume_job(None, j["id"], budgets={"tokens": 50_000})
         assert r["status"] == vg.QUEUED and r["resume_count"] == 1 and r["remaining"] == 6

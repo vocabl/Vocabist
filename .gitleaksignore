@@ -23,3 +23,10 @@ cloudflare-poc/results/G.json:generic-api-key:14
 # dry-run secret masking (backend/tests/test_library_import_plan.py), committed in 397ef73
 # and assembled at run time since. Reviewed in docs/security/CONTENT_IMPORT_DRY_RUN_SECURITY_REVIEW.md.
 397ef737869f61e3e2c67d4ba3b206e18da54880:backend/tests/test_library_import_plan.py:postgres-url-with-password:259
+
+# Reviewed false positive (not a secret): a test Idempotency-Key literal ("req-" + eight
+# digits) in an AI generation job test, flagged by generic-api-key. Replaced in the current
+# tree by a plain variable; the history entry stays. Reviewed in
+# docs/product/VOCAB_GENERATION_FIX.md (durable jobs, idempotent create).
+9c0426a9c9ad16e29ef2174684208036fa15317f:backend/tests/test_vocab_generation.py:generic-api-key:966
+9c0426a9c9ad16e29ef2174684208036fa15317f:backend/tests/test_vocab_generation.py:generic-api-key:967
