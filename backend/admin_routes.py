@@ -18,10 +18,11 @@ from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Requ
 
 from ai import registry, router as ai_router, usage as ai_usage, state_store, jobs
 from ai import budget as ai_budget, health as ai_health, benchmark_summary as ai_benchmark
+from ai import monitor as ai_monitor
 from ai.gateway import gateway
 from ai.schemas import (
     RoutingUpdateBody, ModelToggleBody, BudgetUpdateBody, GenerateBody, RegenerateFieldBody,
-    TranslateBody, RejectBody, ALL_TASKS, ModelStatus,
+    TranslateBody, RejectBody, ALL_TASKS, ModelStatus, MonitorSettingsBody, MonitorModelBody,
 )
 from ai.tasks import translation as t_translation
 from ai.tasks import embeddings as t_embeddings
@@ -55,6 +56,12 @@ def is_admin_user(user: dict) -> bool:
         return False
     ids = _admin_user_ids()
     return not ids or user.get("user_id") in ids
+
+
+INSTANCE_SCOPE_NOTE = (
+    "Per instance. The circuit breaker, the token-budget counters, the usage log and the model-health state of "
+    "this response describe only the instance that served it; they are not shared between instances. "
+    "Run a single backend instance for exact budgets and a single monitor scheduler (docs/ai/MONITORING.md).")
 
 
 def _now_iso() -> str:
@@ -301,13 +308,14 @@ def build_admin_router(repo, get_current_user):
                          "lifecycle": m["lifecycle"], "last_success": m["last_success"],
                          "last_latency_ms": m["last_latency_ms"], "failure_count": m["failure_count"],
                          "circuit": circuits.get(spec.key, {"state": "closed", "consecutive_failures": 0})})
-        return {"breaker": {"enabled": ai_health.breaker.enabled, "threshold": ai_health.breaker.threshold,
+        return {"scope": INSTANCE_SCOPE_NOTE,
+                "breaker": {"enabled": ai_health.breaker.enabled, "threshold": ai_health.breaker.threshold,
                             "cooldown_s": ai_health.breaker.cooldown_s}, "models": rows}
 
     @router.get("/ai/budgets")
     async def get_budgets(admin: dict = Depends(get_current_admin)):
         cfg = await state_store.load_config()
-        return {"budgets": await ai_budget.status(cfg, ALL_TASKS),
+        return {"budgets": await ai_budget.status(cfg, ALL_TASKS), "scope": INSTANCE_SCOPE_NOTE,
                 "note": "Soft daily limit per task, UTC day. Checked before each request; one request in "
                         "flight can overshoot. 0 removes the limit."}
 
@@ -321,6 +329,72 @@ def build_admin_router(repo, get_current_user):
             body.task, body.daily_tokens, body.enabled, admin.get("user_id"))
         cfg = await state_store.load_config()
         return {"budgets": await ai_budget.status(cfg, ALL_TASKS)}
+
+    # ------------------------------------------------------------------ #
+    # AI — MODEL HEALTH MONITOR (see docs/ai/MONITORING.md)
+    # Probes call the provider with a minimal request; they never write vocabulary, never change routing,
+    # and never feed the circuit breaker. State and history are per instance.
+    # ------------------------------------------------------------------ #
+    _audit = logging.getLogger("vocabist.admin")
+
+    @router.get("/ai/monitor")
+    async def monitor_overview(admin: dict = Depends(get_current_admin)):
+        return await ai_monitor.overview()
+
+    @router.get("/ai/monitor/history")
+    async def monitor_history(model: Optional[str] = Query(default=None, max_length=64),
+                              limit: int = Query(default=100, ge=1, le=500),
+                              admin: dict = Depends(get_current_admin)):
+        if model is not None and not registry.get_model(model):
+            raise HTTPException(status_code=404, detail="Unknown model")
+        return {"history": await state_store.read_health(model, limit), "model": model,
+                "retention": {"days": ai_monitor.retention_days(), "keep_per_model": ai_monitor.keep_per_model()}}
+
+    @router.post("/ai/monitor/{key}/check")
+    async def monitor_check_now(key: str, admin: dict = Depends(get_current_admin)):
+        if not registry.get_model(key):
+            raise HTTPException(status_code=404, detail="Unknown model")
+        try:
+            rec = await ai_monitor.monitor.manual_check(key)
+        except ai_monitor.ManualRateLimited as e:
+            raise HTTPException(status_code=429, detail=str(e),
+                                headers={"Retry-After": str(max(1, int(e.retry_in_s + 0.999)))})
+        except ai_monitor.AlreadyRunning:
+            raise HTTPException(status_code=409, detail="A check for this model is already running")
+        except ai_monitor.MonitorError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        _audit.info("ai monitor manual check: model=%s status=%s by admin=%s", key, rec.get("status"),
+                    admin.get("user_id"))
+        return {"model": key, "status": rec.get("status"), "last_checked": rec.get("last_checked"),
+                "latency_ms": rec.get("last_latency_ms"), "consecutive_failures": rec.get("consecutive_failures", 0),
+                "error_category": rec.get("last_error_category"), "error": rec.get("last_error", ""),
+                "paused_reason": rec.get("paused_reason")}
+
+    @router.put("/ai/monitor/settings")
+    async def monitor_put_settings(body: MonitorSettingsBody, admin: dict = Depends(get_current_admin)):
+        patch = body.model_dump(exclude_none=True)
+        if not patch:
+            raise HTTPException(status_code=400, detail="Nothing to change")
+        try:
+            await ai_monitor.update_settings(global_patch=patch)
+        except ai_monitor.MonitorError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        _audit.info("ai monitor settings changed: %s by admin=%s", patch, admin.get("user_id"))
+        return await ai_monitor.overview()
+
+    @router.put("/ai/monitor/{key}")
+    async def monitor_put_model(key: str, body: MonitorModelBody, admin: dict = Depends(get_current_admin)):
+        patch = body.model_dump(exclude_none=True)
+        if not patch:
+            raise HTTPException(status_code=400, detail="Nothing to change")
+        if not registry.get_model(key):
+            raise HTTPException(status_code=404, detail="Unknown model")
+        try:
+            await ai_monitor.update_settings(model=key, model_patch=patch)
+        except ai_monitor.MonitorError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        _audit.info("ai monitor model settings changed: model=%s %s by admin=%s", key, patch, admin.get("user_id"))
+        return await ai_monitor.overview()
 
     # ------------------------------------------------------------------ #
     # AI — JOBS

@@ -151,8 +151,15 @@ def _finish(b: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+MONITOR_TASK = "model_health_check"        # the availability monitor's probes (ai/monitor.py)
+
+
 async def aggregate() -> Dict[str, Any]:
-    events = await state_store.read_usage(limit=8000)
+    all_events = await state_store.read_usage(limit=8000)
+    # Health-check probes are real provider calls with real tokens, but they are not application traffic:
+    # they stay out of the user-facing statistics and are reported on their own under "monitoring".
+    events = [e for e in all_events if e.get("task") != MONITOR_TASK]
+    probes = [e for e in all_events if e.get("task") == MONITOR_TASK]
     now = _now()
     today = now.date()
     week_ago = now - timedelta(days=7)
@@ -252,5 +259,12 @@ async def aggregate() -> Dict[str, Any]:
         "by_model_detail": {k: _finish(v) for k, v in sorted(detail_model.items())},
         "by_provider_detail": {k: _finish(v) for k, v in sorted(detail_provider.items())},
         "by_task_detail": {k: _finish(v) for k, v in sorted(detail_task.items())},
+        "monitoring": {
+            "probes": len(probes), "failed": sum(1 for e in probes if not e.get("success")),
+            "tokens_reported": sum(_num(e.get("total_tokens")) or 0 for e in probes),
+            "tokens_estimated": sum(_num(e.get("est_total_tokens")) or 0 for e in probes if e.get("tokens_estimated")),
+            "note": "Availability probes (ai/monitor.py): real provider calls, counted here and against the "
+                    "model_health_check budget, never in the statistics above.",
+        },
         "pricing": price,
     }

@@ -100,6 +100,106 @@ async def set_budget(task: str, daily_tokens: int, enabled: bool = True) -> None
         _write_json(_CONFIG_PATH, cfg)
 
 
+# ----------------------------- model health monitor ------------------------ #
+async def get_monitor_settings() -> Dict[str, Any]:
+    async with _lock:
+        return dict(_read_json(_CONFIG_PATH, {}).get("monitor") or {})
+
+
+async def set_monitor_settings(patch: Dict[str, Any], model: Optional[str] = None) -> Dict[str, Any]:
+    """Merge a settings patch: global ({enabled, default_interval_s}) or per model ({enabled, interval_s})."""
+    async with _lock:
+        cfg = _read_json(_CONFIG_PATH, {"models": {}, "routing": {}})
+        mon = cfg.setdefault("monitor", {})
+        target = mon.setdefault("models", {}).setdefault(model, {}) if model else mon
+        target.update(patch)
+        _write_json(_CONFIG_PATH, cfg)
+        return dict(mon)
+
+
+def monitor_state_path() -> str:
+    return os.path.join(_DIR, "monitor_state.json")
+
+
+def monitor_lock_path() -> str:
+    return os.path.join(_DIR, "monitor.lock")
+
+
+def _health_path() -> str:
+    return os.path.join(_DIR, "health.jsonl")
+
+
+async def load_monitor_state() -> Dict[str, Any]:
+    async with _lock:
+        return _read_json(monitor_state_path(), {})
+
+
+async def save_monitor_state(state: Dict[str, Any]) -> None:
+    async with _lock:
+        _write_json(monitor_state_path(), state)
+
+
+async def append_health(record: Dict[str, Any]) -> None:
+    async with _lock:
+        try:
+            with open(_health_path(), "a") as f:
+                f.write(json.dumps(record, default=str) + "\n")
+        except Exception:
+            pass
+
+
+async def read_health(model: Optional[str] = None, limit: int = 100) -> List[Dict[str, Any]]:
+    """Newest first."""
+    async with _lock:
+        if not os.path.exists(_health_path()):
+            return []
+        try:
+            with open(_health_path(), "r") as f:
+                lines = f.readlines()
+        except Exception:
+            return []
+    out: List[Dict[str, Any]] = []
+    for ln in reversed(lines):
+        try:
+            rec = json.loads(ln)
+        except Exception:
+            continue
+        if model is None or rec.get("model") == model:
+            out.append(rec)
+            if len(out) >= limit:
+                break
+    return out
+
+
+async def prune_health(keep_per_model: int, cutoff_iso: str) -> int:
+    """Retention: drop records older than cutoff_iso and all but the newest keep_per_model per model.
+    Returns the number of records removed."""
+    async with _lock:
+        if not os.path.exists(_health_path()):
+            return 0
+        with open(_health_path(), "r") as f:
+            lines = f.readlines()
+        kept, seen, removed = [], {}, 0
+        for ln in reversed(lines):
+            try:
+                rec = json.loads(ln)
+            except Exception:
+                removed += 1
+                continue
+            m = rec.get("model")
+            seen[m] = seen.get(m, 0) + 1
+            if str(rec.get("ts", "")) < cutoff_iso or seen[m] > keep_per_model:
+                removed += 1
+            else:
+                kept.append(ln)
+        if removed:
+            tmp = _health_path() + ".tmp"
+            with open(tmp, "w") as f:
+                f.writelines(reversed(kept))
+            os.replace(tmp, _health_path())
+        return removed
+
+
 # ----------------------------- usage -------------------------------------- #
 async def append_usage(record: Dict[str, Any]) -> None:
     async with _lock:

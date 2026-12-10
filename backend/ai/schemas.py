@@ -134,6 +134,20 @@ class BudgetUpdateBody(BaseModel):
     enabled: bool = True
 
 
+class MonitorSettingsBody(BaseModel):
+    """Global monitor settings. Unknown fields are rejected; intervals are checked against 30/60/300."""
+    model_config = {"extra": "forbid"}
+    enabled: Optional[bool] = None
+    default_interval_s: Optional[int] = Field(default=None, ge=1, le=3600)
+
+
+class MonitorModelBody(BaseModel):
+    """Per-model monitor settings."""
+    model_config = {"extra": "forbid"}
+    enabled: Optional[bool] = None
+    interval_s: Optional[int] = Field(default=None, ge=1, le=3600)
+
+
 class ModelToggleBody(BaseModel):
     enabled: bool
 

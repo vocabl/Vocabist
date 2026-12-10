@@ -72,9 +72,13 @@ async def _lifespan(_app):
     # on shutdown, release this instance's leases so another instance continues at once.
     from ai import jobs as _generation_jobs
     _generation_jobs.start_background(repo)
+    # AI model health monitor: starts only on the one instance that sets AI_MONITOR_SCHEDULER=1
+    from ai import monitor as _ai_monitor
+    _ai_monitor.start_background()
     try:
         yield
     finally:
+        await _ai_monitor.stop_background()
         await _generation_jobs.stop_background()
 
 

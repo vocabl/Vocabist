@@ -80,7 +80,7 @@ async def _seed() -> None:
             _c.used[e["task"]] = _c.used.get(e["task"], 0) + tokens_of(e)
 
 
-def limit_for(task: str, cfg: Optional[Dict[str, Any]]) -> Optional[int]:
+def limit_for(task: str, cfg: Optional[Dict[str, Any]], default: Optional[int] = None) -> Optional[int]:
     entry = ((cfg or {}).get("budgets") or {}).get(task)
     if isinstance(entry, dict):
         if entry.get("enabled", True) is False:
@@ -96,12 +96,13 @@ def limit_for(task: str, cfg: Optional[Dict[str, Any]]) -> Optional[int]:
             return n if n > 0 else None
         except ValueError:
             return None
-    return None
+    return default
 
 
-async def check(task: str, cfg: Optional[Dict[str, Any]]) -> None:
-    """Raise BudgetExceeded if the task has used its daily budget. No-op without a limit."""
-    limit = limit_for(task, cfg)
+async def check(task: str, cfg: Optional[Dict[str, Any]], default: Optional[int] = None) -> None:
+    """Raise BudgetExceeded if the task has used its daily budget. No-op without a limit.
+    `default` is the limit for an internal task (model health checks) that has no admin or environment setting."""
+    limit = limit_for(task, cfg, default)
     if limit is None:
         return
     await _seed()

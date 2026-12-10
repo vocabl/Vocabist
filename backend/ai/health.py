@@ -78,7 +78,7 @@ class CircuitBreaker:
 
     def _entry(self, key: str) -> Dict[str, Any]:
         return self._state.setdefault(key, {"failures": 0, "opened_at": None, "probing": False,
-                                            "last_error": "", "opened_count": 0})
+                                            "probe_started": None, "last_error": "", "opened_count": 0})
 
     def status(self, key: str) -> str:
         if not self.enabled:
@@ -98,20 +98,30 @@ class CircuitBreaker:
         if st == OPEN:
             return False
         e = self._entry(key)
-        if e["probing"]:
+        if e["probing"] and not self._probe_stale(e):
             return False
         e["probing"] = True
+        e["probe_started"] = self._clock()
         return True
+
+    def _probe_stale(self, e: Dict[str, Any]) -> bool:
+        """A probe whose outcome was never reported (the request died with an unexpected exception, or the
+        process was cancelled mid-call) must not hold the half-open slot forever: after one more cool-down the
+        slot is given up and another probe may go."""
+        started = e.get("probe_started")
+        return started is not None and self._clock() - started >= self.cooldown_s
 
     def would_allow(self, key: str) -> bool:
         """allow() without taking the half-open probe slot (used to look at a whole chain)."""
         st = self.status(key)
-        return st == CLOSED or (st == HALF_OPEN and not self._entry(key)["probing"])
+        if st == CLOSED:
+            return True
+        return st == HALF_OPEN and (not self._entry(key)["probing"] or self._probe_stale(self._entry(key)))
 
     def record_success(self, key: str) -> None:
         e = self._state.get(key)
         if e:
-            e.update(failures=0, opened_at=None, probing=False, last_error="")
+            e.update(failures=0, opened_at=None, probing=False, probe_started=None, last_error="")
 
     def record_failure(self, key: str, err: BaseException) -> None:
         if not self.enabled or not counts_toward_circuit(err):
