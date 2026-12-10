@@ -147,9 +147,13 @@ one attempt", not a measured failure rate.
 
 ### Verification of the fix
 
-Pushing the harness fix runs no CI that executes `tests/test_ai_model_benchmark.py` (the `Backend tests`
-workflow runs only on `main`). The fix was compiled locally, but the sandbox has no access to PyPI, so
-pytest was not run here. See the final report for the CI run that exercises it.
+Commit `c068363` carries the harness fix. Run 48617818496 (https://github.com/vocabl/Vocabist/actions/runs/48617818496),
+dispatched with `max_calls=1` so it could make at most one call, passed the `mocked` job, which runs the
+full orchestration against a fake NVIDIA through the real gateway (`tests/test_ai_model_benchmark.py`).
+Gitleaks and the pre-commit checker also passed on that commit. The sandbox has no PyPI access, so
+pytest was not run locally. The capped run's `live` job is not a benchmark result and must not be used
+as one. The latency fix has not yet been exercised by a full live run, so `latency_corrected.json`
+(recomputed from `calls.json`) is the source of corrected latencies for run 48598650133.
 
 ## 1. Repository audit
 
