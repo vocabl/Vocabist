@@ -230,6 +230,11 @@ class MongoRepository(DatabaseRepository):
             {}, {"_id": 0, "id": 1, "headword": 1}
         ).to_list(200000)
 
+    async def load_words_lexical_index(self) -> List[Dict[str, Any]]:
+        return await self._db.words.find(
+            {}, {"_id": 0, "id": 1, "headword": 1, "part_of_speech": 1, "cefr": 1}
+        ).to_list(200000)
+
     async def load_all_word_ids(self) -> Set[str]:
         docs = await self._db.words.find({}, {"_id": 0, "id": 1}).to_list(200000)
         return {d["id"] for d in docs if d.get("id")}

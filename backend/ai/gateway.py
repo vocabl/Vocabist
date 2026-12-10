@@ -221,7 +221,12 @@ class Gateway:
                     break  # bad request: another model would fail the same way
                 continue
 
-        raise NoModelAvailable(f"all models failed for task '{task}'")
+        err = NoModelAvailable(
+            f"all models failed for task '{task}'",
+            detail=", ".join(f"{a['model']}:{a['reason']}" for a in attempts),
+        )
+        err.attempts = attempts   # callers (generation jobs) classify the failure from these
+        raise err
 
     # ------------------------------------------------------------------ #
     # SPEECH (text-to-speech)

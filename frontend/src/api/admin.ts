@@ -56,10 +56,19 @@ export type RouteInfo = {
 
 export type Job = {
   id: string; task: string; status: string; params: any;
+  /** valid_count = NEW, VALID, UNIQUE words saved (the target counter). */
   requested_count: number; generated_count: number; valid_count: number;
   invalid_count: number; duplicate_count: number; model?: string; provider?: string;
   fallback_used?: boolean; word_ids: string[]; error?: string | null;
   created_at: string; started_at?: string | null; completed_at?: string | null; log?: string[];
+  // Present on jobs created after the generation fix; older records may lack them.
+  remaining?: number; batches?: number; failed_batches?: number; fallback_batches?: number;
+  duplicate_breakdown?: { existing: number; in_job: number; inflection: number };
+  surplus_count?: number; models_used?: Record<string, number>;
+  tokens?: { prompt: number; completion: number; total: number };
+  progress?: { done: number; total: number; percent: number; label: string };
+  stop_reason?: string | null; stop_detail?: string | null; last_error?: string | null;
+  resumable?: boolean; resume_count?: number; updated_at?: string | null;
 };
 
 export type AdminScenario = {
@@ -99,6 +108,8 @@ export const adminApi = {
   job: (id: string) => api<Job>(`/admin/ai/jobs/${id}`),
   createJob: (body: any) => api<Job>('/admin/ai/jobs', { method: 'POST', body }),
   cancelJob: (id: string) => api<Job>(`/admin/ai/jobs/${id}/cancel`, { method: 'POST' }),
+  /** Continue a PARTIAL/FAILED job for its remaining words (same id and settings). */
+  resumeJob: (id: string) => api<Job>(`/admin/ai/jobs/${id}/resume`, { method: 'POST' }),
   reviewQueue: (f: string | ReviewFilters = '') =>
     api<{ total: number; words: ReviewWord[]; scanned?: number; scan_complete?: boolean }>(`/admin/vocabulary/review?${reviewQuery(typeof f === 'string' ? { search: f } : f)}`),
   /** Edit content fields (server allows only EDITABLE_WORD_FIELDS); audited. */

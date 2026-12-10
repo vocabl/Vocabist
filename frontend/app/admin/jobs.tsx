@@ -12,6 +12,7 @@ import { Icon } from '@/src/components/Icon';
 import { adminApi, Job } from '@/src/api/admin';
 import { AdminHeader, Loading, StatusBadge, adminStyles } from '@/src/components/admin/AdminUI';
 import { ScrollView } from '@/src/components/Scrollable';
+import { canCancel, canResume, formatJobTime, jobProgress, stopReasonText } from '@/src/utils/generationJob';
 
 const CEFRS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const LEVELS = ['minimal', 'standard', 'rich'];
@@ -103,7 +104,14 @@ export default function AdminJobs() {
     } finally { setSubmitting(false); }
   };
 
-  const cancel = async (id: string) => { await adminApi.cancelJob(id); q.refetch(); };
+  const [actionError, setActionError] = useState<Record<string, string>>({});
+  const act = async (id: string, fn: (id: string) => Promise<unknown>) => {
+    setActionError((m) => ({ ...m, [id]: '' }));
+    try { await fn(id); } catch (e: any) { setActionError((m) => ({ ...m, [id]: e?.message || 'Request failed' })); }
+    q.refetch();
+  };
+  const cancel = (id: string) => act(id, adminApi.cancelJob);
+  const resume = (id: string) => act(id, adminApi.resumeJob);
   const jobs = q.data?.jobs ?? [];
 
   return (
@@ -174,7 +182,11 @@ export default function AdminJobs() {
       <AppText weight="medium" size={15} style={styles.sectionTitle}>Generation History</AppText>
       {q.isLoading ? <Loading /> : jobs.length === 0 ? (
         <AppText size={13} color={c.muted}>No jobs yet.</AppText>
-      ) : jobs.map((j: Job) => (
+      ) : jobs.map((j: Job) => {
+        const p = jobProgress(j);
+        const reason = stopReasonText(j);
+        const lastError = j.last_error || j.error;
+        return (
         <Card key={j.id} padded onPress={() => setOpen(open === j.id ? null : j.id)} style={{ gap: 6 }} testID={`job-${j.id}`}>
           <View style={fStyles.jobHead}>
             <View style={{ flex: 1 }}>
@@ -185,28 +197,53 @@ export default function AdminJobs() {
             </View>
             <StatusBadge status={j.status} />
           </View>
+          <AppText size={12} weight="medium" testID={`job-progress-${j.id}`}>{p.label}{p.remaining ? ` · ${p.remaining} remaining` : ''}</AppText>
+          <View style={[fStyles.bar, { backgroundColor: c.surfaceTertiary }]}>
+            <View style={[fStyles.barFill, { width: `${p.percent}%`, backgroundColor: j.status === 'COMPLETED' ? c.success : c.brand }]} />
+          </View>
           <View style={fStyles.counts}>
             <Count label="new" value={j.valid_count} color={c.success} />
             <Count label="dup" value={j.duplicate_count} color={c.muted} />
             <Count label="rejected" value={j.invalid_count} color={c.error} />
             <Count label="gen" value={j.generated_count} color={c.onSurface} />
+            <Count label="batches" value={j.batches ?? 0} color={c.onSurface} />
           </View>
+          {reason && j.status !== 'COMPLETED' ? <AppText size={11} color={j.status === 'FAILED' ? c.error : c.muted}>{reason}</AppText> : null}
           {open === j.id && (
             <View style={{ gap: 6, marginTop: 4 }}>
-              {j.model ? <AppText size={11} color={c.muted}>Model: {j.model} {j.fallback_used ? '(fallback used)' : ''}</AppText> : null}
+              {j.model ? <AppText size={11} color={c.muted}>Model: {j.model}{j.fallback_used ? ` (fallback used in ${j.fallback_batches ?? '?'} batches)` : ''}</AppText> : null}
               {j.provider ? <AppText size={11} color={c.muted}>Provider: {j.provider}</AppText> : null}
+              {j.duplicate_breakdown ? (
+                <AppText size={11} color={c.muted}>
+                  Duplicates: {j.duplicate_breakdown.existing} already in the bank · {j.duplicate_breakdown.in_job} repeated in this job · {j.duplicate_breakdown.inflection} inflected forms
+                </AppText>
+              ) : null}
+              {j.failed_batches ? <AppText size={11} color={c.muted}>Failed model calls: {j.failed_batches} (retried)</AppText> : null}
+              {j.tokens?.total ? <AppText size={11} color={c.muted}>Tokens: {j.tokens.total}</AppText> : null}
+              <AppText size={11} color={c.muted}>
+                Created {formatJobTime(j.created_at)} · started {formatJobTime(j.started_at)} · finished {formatJobTime(j.completed_at)} (UTC)
+              </AppText>
+              <AppText size={11} color={c.muted}>New words are in REVIEW and need approval before publishing.</AppText>
               {(j.log || []).map((l, i) => <AppText key={i} size={11} color={c.onSurfaceTertiary}>• {l}</AppText>)}
-              {j.error ? <AppText size={11} color={c.error}>{j.error}</AppText> : null}
-              {(j.status === 'RUNNING' || j.status === 'QUEUED') && (
+              {lastError ? <AppText size={11} color={c.error}>Last error: {lastError}</AppText> : null}
+              {actionError[j.id] ? <AppText size={11} color={c.error}>{actionError[j.id]}</AppText> : null}
+              {canCancel(j) && (
                 <Pressable onPress={() => cancel(j.id)} style={fStyles.cancel} testID={`cancel-${j.id}`}>
                   <Icon name="close-circle-outline" size={16} color={c.error} />
                   <AppText size={12} color={c.error}>Cancel</AppText>
                 </Pressable>
               )}
+              {canResume(j) && (
+                <Pressable onPress={() => resume(j.id)} style={fStyles.cancel} testID={`resume-${j.id}`}>
+                  <Icon name="play-circle-outline" size={16} color={c.brand} />
+                  <AppText size={12} color={c.brand}>Resume for the remaining {p.remaining} words</AppText>
+                </Pressable>
+              )}
             </View>
           )}
         </Card>
-      ))}
+        );
+      })}
     </ScrollView>
   );
 }
@@ -225,6 +262,8 @@ const fStyles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   jobHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   counts: { flexDirection: 'row', marginTop: 4 },
+  bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  barFill: { height: 6, borderRadius: 3 },
   cancel: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
   advancedToggle: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

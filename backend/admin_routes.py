@@ -247,9 +247,18 @@ def build_admin_router(repo, get_current_user):
     # ------------------------------------------------------------------ #
     # AI — JOBS
     # ------------------------------------------------------------------ #
+    async def _start_generation_job(params: Dict[str, Any], admin_id: str) -> Dict[str, Any]:
+        try:
+            return await jobs.create_generation_job(repo, params, admin_id)
+        except jobs.DuplicateActiveJob as e:
+            raise HTTPException(status_code=409, detail={
+                "message": "A generation job with the same settings is already running. "
+                           "Wait for it to finish or cancel it first.",
+                "job_id": e.job.get("id"), "status": e.job.get("status")})
+
     @router.get("/ai/jobs")
     async def list_jobs(admin: dict = Depends(get_current_admin)):
-        return {"jobs": await state_store.list_jobs(limit=100)}
+        return {"jobs": await jobs.list_job_views(limit=100)}
 
     @router.post("/ai/jobs")
     async def create_job(body: GenerateBody, admin: dict = Depends(get_current_admin)):
@@ -261,12 +270,11 @@ def build_admin_router(repo, get_current_user):
                 raise HTTPException(status_code=400, detail=f"Unknown exam '{body.exam}'")
         if body.model and not ai_router.capability_valid("vocabulary_generation", body.model):
             raise HTTPException(status_code=400, detail="Chosen model cannot generate vocabulary")
-        job = await jobs.create_generation_job(repo, body.model_dump(), admin["user_id"])
-        return job
+        return await _start_generation_job(body.model_dump(), admin["user_id"])
 
     @router.get("/ai/jobs/{job_id}")
     async def get_job(job_id: str, admin: dict = Depends(get_current_admin)):
-        job = await state_store.get_job(job_id)
+        job = await jobs.get_job_view(job_id)
         if not job:
             raise HTTPException(status_code=404, detail="Job not found")
         return job
@@ -274,6 +282,22 @@ def build_admin_router(repo, get_current_user):
     @router.post("/ai/jobs/{job_id}/cancel")
     async def cancel_job(job_id: str, admin: dict = Depends(get_current_admin)):
         job = await jobs.cancel_job(job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Job not found")
+        return job
+
+    @router.post("/ai/jobs/{job_id}/resume")
+    async def resume_job(job_id: str, admin: dict = Depends(get_current_admin)):
+        """Continue a PARTIAL/FAILED job for its remaining words (same id and settings).
+        Words already saved are kept and counted; new words still land in REVIEW."""
+        try:
+            job = await jobs.resume_job(repo, job_id)
+        except jobs.JobNotResumable as e:
+            raise HTTPException(status_code=409, detail=str(e))
+        except jobs.DuplicateActiveJob as e:
+            raise HTTPException(status_code=409, detail={
+                "message": "Another job with the same settings is running; resume this one after it finishes.",
+                "job_id": e.job.get("id"), "status": e.job.get("status")})
         if not job:
             raise HTTPException(status_code=404, detail="Job not found")
         return job
@@ -1186,8 +1210,7 @@ def build_admin_router(repo, get_current_user):
             slugs = await repo.get_exam_slugs()
             if body.exam not in slugs:
                 raise HTTPException(status_code=400, detail=f"Unknown exam '{body.exam}'")
-        job = await jobs.create_generation_job(repo, body.model_dump(), admin["user_id"])
-        return job
+        return await _start_generation_job(body.model_dump(), admin["user_id"])
 
     # ------------------------------------------------------------------ #
     # BULK APPROVE / REJECT

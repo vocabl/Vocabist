@@ -575,16 +575,38 @@ class SupabaseRepository(DatabaseRepository):
             _serialize_doc(updates)
         ).eq("id", word_id).execute()
 
-    async def load_all_words_minimal(self) -> List[Dict[str, Any]]:
+    # PostgREST returns at most `max-rows` (1,000 on Supabase) per request and truncates
+    # silently. Word-index reads feed duplicate detection, so a truncated read would let
+    # an existing word look new (and be overwritten by upsert_word). Fetch in pages.
+    WORDS_PAGE = 1000
+    WORDS_MAX_ROWS = 500_000
+
+    async def _paged_words(self, columns: str) -> List[Dict[str, Any]]:
         sb = await self._client()
-        r = await sb.table("words").select("id,headword").execute()
-        return r.data or []
+        out: List[Dict[str, Any]] = []
+        start = 0
+        while start < self.WORDS_MAX_ROWS:
+            r = await (sb.table("words").select(columns).order("id")
+                       .range(start, start + self.WORDS_PAGE - 1).execute())
+            rows = r.data or []
+            out.extend(rows)
+            if len(rows) < self.WORDS_PAGE:
+                break
+            start += self.WORDS_PAGE
+        return out
+
+    async def load_all_words_minimal(self) -> List[Dict[str, Any]]:
+        return await self._paged_words("id,headword")
+
+    async def load_words_lexical_index(self) -> List[Dict[str, Any]]:
+        """id, headword, part_of_speech, cefr for every word (duplicate checks and
+        relevant exclusion lists for AI generation). Paged like load_all_words_minimal."""
+        return await self._paged_words("id,headword,part_of_speech,cefr")
 
     async def load_all_word_ids(self) -> Set[str]:
-        """Single bulk query — avoids N individual HTTP round-trips."""
-        sb = await self._client()
-        r = await sb.table("words").select("id").execute()
-        return {row["id"] for row in (r.data or []) if row.get("id")}
+        """Paged bulk read — avoids N individual HTTP round-trips."""
+        rows = await self._paged_words("id")
+        return {row["id"] for row in rows if row.get("id")}
 
     async def load_all_words_full(self) -> List[Dict[str, Any]]:
         sb = await self._client()

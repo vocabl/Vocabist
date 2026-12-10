@@ -24,6 +24,9 @@ def vocab_generation_system() -> str:
     )
 
 
+AVOID_PROMPT_CAP = 250
+
+
 def vocab_generation_prompt(
     count: int,
     *,
@@ -34,6 +37,7 @@ def vocab_generation_prompt(
     vocabulary_type: Optional[str] = None,
     avoid: Optional[List[str]] = None,
     enrichment_level: str = "standard",
+    initial_letters: Optional[str] = None,
 ) -> str:
     constraints = []
     if cefr:
@@ -44,12 +48,21 @@ def vocab_generation_prompt(
         constraints.append(f"part of speech: {part_of_speech}")
     if vocabulary_type:
         constraints.append(f"vocabulary type: {vocabulary_type}")
+    if initial_letters:
+        letters = ", ".join(c for c in str(initial_letters) if c.isalpha())
+        constraints.append(f"every headword starts with one of these letters: {letters}")
     cons = ("; ".join(constraints)) or "general English vocabulary"
 
     avoid_txt = ""
     if avoid:
-        sample = ", ".join(avoid[:60])
-        avoid_txt = f"\nDo NOT include any of these existing words: {sample}."
+        # Callers pass a bounded, relevant list (see vocab_generation.build_exclusions);
+        # the cap here only guards against an unbounded list from another caller.
+        sample = ", ".join(avoid[:AVOID_PROMPT_CAP])
+        avoid_txt = (
+            "\nThese words are ALREADY in the word bank. Do NOT output any of them, nor "
+            f"their plurals or other inflected forms: {sample}.\n"
+            "Choose other, less obvious words that still fit the constraints."
+        )
 
     rich = ""
     if enrichment_level == "rich":

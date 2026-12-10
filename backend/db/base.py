@@ -319,6 +319,11 @@ class DatabaseRepository:
         """All words with id + headword — for index building."""
         raise NotImplementedError
 
+    async def load_words_lexical_index(self) -> List[Dict[str, Any]]:
+        """All words with id, headword, part_of_speech, cefr. Default: the minimal index
+        (no part of speech / level), so callers degrade to headword-only checks."""
+        return await self.load_all_words_minimal()
+
     async def load_all_word_ids(self) -> Set[str]:
         """Return set of all word IDs — single bulk query for existence checks."""
         raise NotImplementedError

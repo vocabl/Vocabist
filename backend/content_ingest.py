@@ -59,6 +59,15 @@ def resolve_status(provenance: str, result, requested_status: Optional[str],
 async def _load_context(repo) -> Dict[str, Any]:
     """Build the shared context (id_by_key map + known exam slugs)."""
     words = await repo.load_all_words_minimal()
+    return await context_from_words(repo, words)
+
+
+async def context_from_words(repo, words: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """The ingest context for an already-loaded word index ({id, headword, ...} rows).
+
+    Lets a long-running caller (AI generation jobs) read the word index once and reuse
+    the context across batches; ingest_word keeps it current as words are created.
+    """
     id_by_key: Dict[str, str] = {}
     for w in words:
         k = normalize_headword(w.get("headword", ""))

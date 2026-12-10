@@ -175,6 +175,22 @@ async def update_job(job_id: str, patch: Dict[str, Any]) -> Optional[Dict[str, A
         return job
 
 
+async def mutate_job(job_id: str, fn) -> Optional[Dict[str, Any]]:
+    """Atomic read-modify-write: `fn(job)` edits the job in place and returns it to save,
+    or returns None to leave the file unchanged. Returns the saved job, or None when
+    nothing was written (missing job, or fn declined). Used for job claims and for
+    writes that must only happen while a worker still holds the claim."""
+    async with _lock:
+        job = _read_json(_job_path(job_id), None)
+        if job is None:
+            return None
+        out = fn(job)
+        if out is None:
+            return None
+        _write_json(_job_path(job_id), out)
+        return out
+
+
 async def list_jobs(limit: int = 100) -> List[Dict[str, Any]]:
     async with _lock:
         files = [f for f in os.listdir(_JOBS_DIR) if f.endswith(".json")]
