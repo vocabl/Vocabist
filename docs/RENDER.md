@@ -26,7 +26,7 @@ Environment variables:
 
 | Key | In `render.yaml` | Purpose |
 |---|---|---|
-| `DB_BACKEND` | `supabase` (value) | **Required.** If unset, the backend falls back to the legacy Mongo repository |
+| `DB_BACKEND` | `supabase` (value) | **Required.** If unset (or any other value) the backend refuses to start with an explicit message; it no longer falls back to MongoDB |
 | `SUPABASE_URL` | `sync: false` | Secret (Dashboard only) |
 | `SUPABASE_SERVICE_ROLE_KEY` | `sync: false` | Secret (Dashboard only) |
 | `NVIDIA_API_KEY` | `sync: false` | Secret (Dashboard only) |

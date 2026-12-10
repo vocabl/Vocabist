@@ -125,8 +125,17 @@ def parse_retry_after(value: Optional[str], now: Optional[float] = None) -> Opti
     return max(0.0, min(RETRY_AFTER_MAX_S, secs))
 
 
+_SECRET_SHAPES = re.compile(r"(nvapi-[A-Za-z0-9_\-]{8,}|Bearer\s+[A-Za-z0-9._~+/=\-]{8,})")
+
+
+def _redact(text: str) -> str:
+    """Defence in depth: a provider error body is stored in job logs and shown to admins. It should never
+    contain a credential, but if one is ever echoed back it is removed here, before it can be stored."""
+    return _SECRET_SHAPES.sub("[redacted]", text or "")
+
+
 def _raise_for_status(status: int, body: str, headers: Optional[Dict[str, str]] = None) -> None:
-    snippet = (body or "")[:300]
+    snippet = _redact((body or "")[:300])
     retry_after = parse_retry_after((headers or {}).get("retry-after") or (headers or {}).get("Retry-After"))
     if status in (401, 403):
         raise AuthError("NVIDIA auth failed", detail=snippet, http_status=status)

@@ -645,3 +645,38 @@ def test_when_super_vl_and_bolt_fail_vocabulary_generation_is_served_by_inkling_
     assert served["model"] == "inkling-2-mini" and served["fallback"] is True and served["attempt"] == 2
     assert served["total_tokens"] == 3000 and served["served_model"] == "thinkingmachines/inkling-2-mini"
     assert any("ai fallback" in m and "inkling-2-mini" in m for m in caplog.messages)
+
+
+# --------------------------------------------------------------------------- #
+# Safe logging and error handling
+# --------------------------------------------------------------------------- #
+def test_a_key_echoed_in_a_provider_error_body_is_redacted_before_it_is_stored():
+    fake = "nvapi-" + "A1b2C3d4E5f6G7h8I9j0"                  # synthetic, assembled at run time
+    with pytest.raises(errors.AuthError) as e:
+        nv._raise_for_status(401, f'invalid key {fake} / header Authorization: Bearer abcdef0123456789xyz', {})
+    assert fake not in e.value.detail and "abcdef0123456789xyz" not in e.value.detail
+    assert "[redacted]" in e.value.detail
+
+
+def test_no_logging_call_in_the_ai_package_or_admin_routes_can_emit_a_credential_or_a_prompt():
+    """Static check: every logger call in backend/ai and admin_routes.py avoids headers, payloads, messages and key
+    material in its arguments."""
+    import ast
+    banned = ("headers", "authorization", "payload", "messages", "api_key", "apikey", "password", "secret", "bearer")
+    files = []
+    for dirpath, _dirs, names in os.walk(os.path.join(BACKEND, "ai")):
+        files += [os.path.join(dirpath, n) for n in names if n.endswith(".py")]
+    files.append(os.path.join(BACKEND, "admin_routes.py"))
+    checked = 0
+    for path in files:
+        src = open(path, encoding="utf-8").read()
+        for node in ast.walk(ast.parse(src)):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    and node.func.attr in ("debug", "info", "warning", "error", "exception", "critical")
+                    and isinstance(node.func.value, (ast.Name, ast.Call, ast.Attribute))
+                    and "log" in ast.get_source_segment(src, node.func.value).lower()):
+                text = (ast.get_source_segment(src, node) or "").lower()
+                checked += 1
+                for word in banned:
+                    assert word not in text, f"{os.path.relpath(path, BACKEND)}:{node.lineno} logs '{word}'"
+    assert checked >= 5          # the gateway and the admin routes do log; the check is not vacuous
