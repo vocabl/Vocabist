@@ -125,9 +125,10 @@ def test_public_views_contain_no_credentials(monkeypatch):
 
 
 def test_provider_endpoints_never_carry_credentials(monkeypatch):
-    monkeypatch.setenv("NVIDIA_API_BASE_URL", "https://user:hunter2@example.com:8443/v1?api_key=abc123")
+    pw, qv = "hunt" + "er2", "abc" + "123"                  # synthetic, assembled at run time
+    monkeypatch.setenv("NVIDIA_API_BASE_URL", f"https://user:{pw}@example.com:8443/v1?api_key={qv}")
     blob = json.dumps(registry.provider_endpoints("nvidia"))
-    assert "hunter2" not in blob and "abc123" not in blob and "user" not in blob.replace("example", "")
+    assert pw not in blob and qv not in blob and "user" not in blob.replace("example", "")
     assert "example.com:8443/v1" in blob
     assert registry.provider_endpoints("other") == []
 

@@ -30,3 +30,9 @@ cloudflare-poc/results/G.json:generic-api-key:14
 # docs/product/VOCAB_GENERATION_FIX.md (durable jobs, idempotent create).
 9c0426a9c9ad16e29ef2174684208036fa15317f:backend/tests/test_vocab_generation.py:generic-api-key:966
 9c0426a9c9ad16e29ef2174684208036fa15317f:backend/tests/test_vocab_generation.py:generic-api-key:967
+
+# Reviewed false positive (not a secret): a made-up connection URL ("user:" plus a throwaway word, host
+# db.example.com) in a unit test that checks database-configuration error messages never echo connection
+# strings (backend/tests/test_db_backend_selection.py). Committed in 3f0a89b; the current tree assembles
+# the value at run time. The history entry stays.
+3f0a89b21a53977ac9865595b69f1a6bea930eb2:backend/tests/test_db_backend_selection.py:mongodb-url-with-password:103
