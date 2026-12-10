@@ -37,7 +37,7 @@ export type ModelInfo = {
   routing_blockers?: string[]; embedding_dims?: number | null; endpoint_type?: string;
   benchmark_score?: BenchmarkHeadline | null; benchmark_date?: string | null;
   latency_ms?: { calls: number; median: number | null; p95: number | null } | null;
-  reliability?: { http_calls: number; http_ok: number } | null;
+  reliability?: { http_calls?: number; http_ok?: number; valid_output?: number; valid_output_of?: number } | null;
 };
 
 export type AiEndpoint = { purpose: string; host: string };

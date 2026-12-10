@@ -1,4 +1,746 @@
 {
+ "closure": {
+  "calls": {
+   "followup_total": 20,
+   "logged": 76,
+   "total": 56
+  },
+  "models": {
+   "minimaxai/minimax-m3.1-flash": {
+    "best": "effort-low",
+    "json_mode": {
+     "class": "ok",
+     "entries": 10,
+     "http": 200,
+     "json": true,
+     "ms": 117464
+    },
+    "label": "MiniMax M3.1 Flash",
+    "latency_ms": {
+     "calls": 2,
+     "median": 129799.0,
+     "p95": 142134
+    },
+    "runs": [
+     {
+      "calls_ok": 1,
+      "completion_tokens_per_call": [
+       0,
+       945
+      ],
+      "config": "effort-low",
+      "diagnostic": {
+       "class": "timeout",
+       "completion_tokens": null,
+       "content_chars": null,
+       "entries": null,
+       "finish_reason": null,
+       "http": null,
+       "json": null,
+       "ms": 150105,
+       "reasoning_tokens": null
+      },
+      "expected": 20,
+      "max_tokens_override": 6000,
+      "median_call_s": 142.135,
+      "new_unique": 7,
+      "p95_call_s": 142.135,
+      "params": {
+       "reasoning_effort": "low"
+      },
+      "parts": {
+       "definition": 0.8,
+       "difficulty": 1.0,
+       "example": 1.0,
+       "json": 0.25,
+       "latency": 0.0,
+       "uniqueness": 0.35
+      },
+      "samples": 2,
+      "score": 64.0,
+      "tokens_per_new_word": 277.4
+     }
+    ],
+    "third_party": {
+     "attempts": [
+      {
+       "attempt": 1,
+       "class": "timeout",
+       "completion_tokens": null,
+       "detail": "ReadTimeout",
+       "finish_reason": null,
+       "http": null,
+       "ms": 90223,
+       "reasoning_tokens": null
+      },
+      {
+       "attempt": 2,
+       "class": "timeout",
+       "completion_tokens": null,
+       "detail": "ReadTimeout",
+       "finish_reason": null,
+       "http": null,
+       "ms": 90162,
+       "reasoning_tokens": null
+      },
+      {
+       "attempt": 3,
+       "class": "timeout",
+       "completion_tokens": null,
+       "detail": "ReadTimeout",
+       "finish_reason": null,
+       "http": null,
+       "ms": 90199,
+       "reasoning_tokens": null
+      }
+     ],
+     "verdict": "FAILED_TIMEOUT"
+    }
+   },
+   "moonshotai/kimi-k3.1-pro": {
+    "best": null,
+    "json_mode": null,
+    "label": "Kimi K3.1 Pro",
+    "latency_ms": {
+     "calls": 2,
+     "median": 27985.0,
+     "p95": 45578
+    },
+    "runs": [
+     {
+      "calls_ok": 0,
+      "completion_tokens_per_call": [
+       0,
+       0
+      ],
+      "config": "effort-low",
+      "diagnostic": {
+       "class": "ok",
+       "completion_tokens": 519,
+       "content_chars": 1689,
+       "entries": 10,
+       "finish_reason": "stop",
+       "http": 200,
+       "json": true,
+       "ms": 45578,
+       "reasoning_tokens": 86
+      },
+      "expected": 20,
+      "max_tokens_override": 6000,
+      "median_call_s": null,
+      "new_unique": 0,
+      "p95_call_s": null,
+      "params": {
+       "reasoning_effort": "low"
+      },
+      "parts": {
+       "definition": null,
+       "difficulty": null,
+       "example": null,
+       "json": 0.0,
+       "latency": 0.0,
+       "uniqueness": 0.0
+      },
+      "samples": 2,
+      "score": 0.0,
+      "tokens_per_new_word": null
+     }
+    ],
+    "third_party": {
+     "attempts": [
+      {
+       "attempt": 1,
+       "class": "provider_error",
+       "completion_tokens": null,
+       "detail": "{\"message\": \"router policy class \\\"default\\\" queue max_wait_ms limit reached (current=15000, limit=15000)\", \"type\": \"Overloaded\", \"code\": 503, \"details\": {\"policy_class\": \"default\", \"limit_kind\": \"max_wait_ms\", \"current\": 15000, \"limit\": 15",
+       "finish_reason": null,
+       "http": 503,
+       "ms": 15141,
+       "reasoning_tokens": null
+      },
+      {
+       "attempt": 2,
+       "class": "ok",
+       "completion_tokens": 23,
+       "detail": null,
+       "finish_reason": "stop",
+       "http": 200,
+       "ms": 10392,
+       "reasoning_tokens": 13
+      },
+      {
+       "attempt": 3,
+       "class": "provider_error",
+       "completion_tokens": null,
+       "detail": "{\"message\": \"router policy class \\\"default\\\" queue max_wait_ms limit reached (current=15001, limit=15000)\", \"type\": \"Overloaded\", \"code\": 503, \"details\": {\"policy_class\": \"default\", \"limit_kind\": \"max_wait_ms\", \"current\": 15001, \"limit\": 15",
+       "finish_reason": null,
+       "http": 503,
+       "ms": 15177,
+       "reasoning_tokens": null
+      }
+     ],
+     "verdict": "INTERMITTENT"
+    }
+   },
+   "stepfun-ai/step-5-preview": {
+    "best": "effort-low-cap6000",
+    "default_effort": {
+     "calls_ok": 0,
+     "completion_tokens_per_call": [
+      0,
+      0
+     ],
+     "config": "default-effort-cap6000",
+     "diagnostic": {
+      "class": "ok",
+      "completion_tokens": 1164,
+      "content_chars": 1698,
+      "entries": 10,
+      "finish_reason": "stop",
+      "http": 200,
+      "json": true,
+      "ms": 43705,
+      "reasoning_tokens": 725
+     },
+     "expected": 20,
+     "max_tokens_override": 6000,
+     "median_call_s": null,
+     "new_unique": 0,
+     "p95_call_s": null,
+     "params": {},
+     "parts": {
+      "definition": null,
+      "difficulty": null,
+      "example": null,
+      "json": 0.0,
+      "latency": 0.0,
+      "uniqueness": 0.0
+     },
+     "samples": 2,
+     "score": 0.0,
+     "tokens_per_new_word": null
+    },
+    "json_mode": {
+     "class": "ok",
+     "entries": 10,
+     "http": 200,
+     "json": true,
+     "ms": 40926
+    },
+    "label": "Step 5 Preview",
+    "latency_ms": {
+     "calls": 9,
+     "median": 52822,
+     "p95": 79548
+    },
+    "runs": [
+     {
+      "calls_ok": 0,
+      "completion_tokens_per_call": [
+       1900,
+       1900,
+       1900,
+       1900
+      ],
+      "config": "effort-low",
+      "diagnostic": {
+       "class": "ok",
+       "completion_tokens": 832,
+       "content_chars": 1646,
+       "entries": 10,
+       "finish_reason": "stop",
+       "http": 200,
+       "json": true,
+       "ms": 52822,
+       "reasoning_tokens": 400
+      },
+      "expected": 40,
+      "max_tokens_override": null,
+      "median_call_s": null,
+      "new_unique": 0,
+      "p95_call_s": null,
+      "params": {
+       "reasoning_effort": "low"
+      },
+      "parts": {
+       "definition": null,
+       "difficulty": null,
+       "example": null,
+       "json": 0.0,
+       "latency": 0.0,
+       "uniqueness": 0.0
+      },
+      "samples": 4,
+      "score": 0.0,
+      "tokens_per_new_word": null
+     },
+     {
+      "calls_ok": 1,
+      "completion_tokens_per_call": [
+       0,
+       0,
+       3293,
+       0
+      ],
+      "config": "effort-low-cap6000",
+      "diagnostic": {
+       "class": "ok",
+       "completion_tokens": 937,
+       "content_chars": 1707,
+       "entries": 10,
+       "finish_reason": "stop",
+       "http": 200,
+       "json": true,
+       "ms": 23746,
+       "reasoning_tokens": 491
+      },
+      "expected": 40,
+      "max_tokens_override": 6000,
+      "median_call_s": 79.549,
+      "new_unique": 7,
+      "p95_call_s": 79.549,
+      "params": {
+       "reasoning_effort": "low"
+      },
+      "parts": {
+       "definition": 1.0,
+       "difficulty": 0.933,
+       "example": 1.0,
+       "json": 0.062,
+       "latency": 0.0,
+       "uniqueness": 0.175
+      },
+      "samples": 4,
+      "score": 62.6,
+      "tokens_per_new_word": 701.4
+     }
+    ]
+   },
+   "thinkingmachines/inkling-2-mini": {
+    "best": "effort-low-cap6000",
+    "default_effort": {
+     "calls_ok": 0,
+     "completion_tokens_per_call": [
+      6000,
+      6000
+     ],
+     "config": "default-effort-cap6000",
+     "diagnostic": {
+      "class": "ok",
+      "completion_tokens": 1046,
+      "content_chars": 1601,
+      "entries": 10,
+      "finish_reason": "stop",
+      "http": 200,
+      "json": true,
+      "ms": 8423,
+      "reasoning_tokens": 382
+     },
+     "expected": 20,
+     "max_tokens_override": 6000,
+     "median_call_s": null,
+     "new_unique": 0,
+     "p95_call_s": null,
+     "params": {},
+     "parts": {
+      "definition": null,
+      "difficulty": null,
+      "example": null,
+      "json": 0.0,
+      "latency": 0.0,
+      "uniqueness": 0.0
+     },
+     "samples": 2,
+     "score": 0.0,
+     "tokens_per_new_word": null
+    },
+    "json_mode": {
+     "class": "ok",
+     "entries": 10,
+     "http": 200,
+     "json": true,
+     "ms": 5455
+    },
+    "label": "Inkling 2 Mini",
+    "latency_ms": {
+     "calls": 32,
+     "median": 12326.0,
+     "p95": 28789
+    },
+    "runs": [
+     {
+      "calls_ok": 0,
+      "completion_tokens_per_call": [
+       1900,
+       1900,
+       1900,
+       1900
+      ],
+      "config": "effort-none",
+      "diagnostic": {
+       "class": "ok",
+       "completion_tokens": 874,
+       "content_chars": 1460,
+       "entries": 10,
+       "finish_reason": "stop",
+       "http": 200,
+       "json": true,
+       "ms": 3442,
+       "reasoning_tokens": 246
+      },
+      "expected": 40,
+      "max_tokens_override": null,
+      "median_call_s": null,
+      "new_unique": 0,
+      "p95_call_s": null,
+      "params": {
+       "reasoning_effort": "none"
+      },
+      "parts": {
+       "definition": null,
+       "difficulty": null,
+       "example": null,
+       "json": 0.0,
+       "latency": 0.0,
+       "uniqueness": 0.0
+      },
+      "samples": 4,
+      "score": 0.0,
+      "tokens_per_new_word": null
+     },
+     {
+      "calls_ok": 1,
+      "completion_tokens_per_call": [
+       1887,
+       1900,
+       1900,
+       1900
+      ],
+      "config": "effort-low",
+      "diagnostic": {
+       "class": "ok",
+       "completion_tokens": 857,
+       "content_chars": 1567,
+       "entries": 10,
+       "finish_reason": "stop",
+       "http": 200,
+       "json": true,
+       "ms": 2821,
+       "reasoning_tokens": 215
+      },
+      "expected": 40,
+      "max_tokens_override": null,
+      "median_call_s": 7.269,
+      "new_unique": 10,
+      "p95_call_s": 7.269,
+      "params": {
+       "reasoning_effort": "low"
+      },
+      "parts": {
+       "definition": 1.0,
+       "difficulty": 0.717,
+       "example": 0.4,
+       "json": 0.062,
+       "latency": 0.25,
+       "uniqueness": 0.25
+      },
+      "samples": 4,
+      "score": 50.9,
+      "tokens_per_new_word": 946.8
+     },
+     {
+      "calls_ok": 4,
+      "completion_tokens_per_call": [
+       3254,
+       2715,
+       2009,
+       1947
+      ],
+      "config": "effort-low-cap6000",
+      "diagnostic": {
+       "class": "ok",
+       "completion_tokens": 844,
+       "content_chars": 1390,
+       "entries": 10,
+       "finish_reason": "stop",
+       "http": 200,
+       "json": true,
+       "ms": 2437,
+       "reasoning_tokens": 235
+      },
+      "expected": 40,
+      "max_tokens_override": 6000,
+      "median_call_s": 14.255,
+      "new_unique": 34,
+      "p95_call_s": 29.141,
+      "params": {
+       "reasoning_effort": "low"
+      },
+      "parts": {
+       "definition": 1.0,
+       "difficulty": 0.887,
+       "example": 0.975,
+       "json": 1.0,
+       "latency": 0.915,
+       "uniqueness": 0.85
+      },
+      "samples": 4,
+      "score": 94.7,
+      "tokens_per_new_word": 347.2
+     }
+    ],
+    "stage1_12": {
+     "calls_ok": 12,
+     "completion_tokens_per_call": [
+      2681,
+      2579,
+      2465,
+      2793,
+      2815,
+      2206,
+      2992,
+      4640,
+      4539,
+      2564,
+      2305,
+      2572
+     ],
+     "config": "effort-low-cap6000",
+     "diagnostic": {
+      "class": "ok",
+      "completion_tokens": 844,
+      "content_chars": 1392,
+      "entries": 10,
+      "finish_reason": "stop",
+      "http": 200,
+      "json": true,
+      "ms": 2655,
+      "reasoning_tokens": 235
+     },
+     "expected": 120,
+     "max_tokens_override": 6000,
+     "median_call_s": 13.286,
+     "new_unique": 104,
+     "p95_call_s": 26.6,
+     "params": {
+      "reasoning_effort": "low"
+     },
+     "parts": {
+      "definition": 0.983,
+      "difficulty": 0.912,
+      "example": 0.892,
+      "json": 1.0,
+      "latency": 0.934,
+      "uniqueness": 0.867
+     },
+     "run": "followup",
+     "samples": 12,
+     "score": 93.4,
+     "tokens_per_new_word": 391.4
+    }
+   },
+   "thinkingmachines/inkling-2-small": {
+    "best": "effort-low",
+    "json_mode": {
+     "class": "ok",
+     "entries": 10,
+     "http": 200,
+     "json": true,
+     "ms": 34056
+    },
+    "label": "Inkling 2 Small",
+    "latency_ms": {
+     "calls": 3,
+     "median": 82133,
+     "p95": 89093
+    },
+    "runs": [
+     {
+      "calls_ok": 1,
+      "completion_tokens_per_call": [
+       0,
+       1754
+      ],
+      "config": "effort-low",
+      "diagnostic": {
+       "class": "ok",
+       "completion_tokens": 980,
+       "content_chars": 1568,
+       "entries": 10,
+       "finish_reason": "stop",
+       "http": 200,
+       "json": true,
+       "ms": 89093,
+       "reasoning_tokens": 334
+      },
+      "expected": 20,
+      "max_tokens_override": null,
+      "median_call_s": 82.135,
+      "new_unique": 10,
+      "p95_call_s": 82.135,
+      "params": {
+       "reasoning_effort": "low"
+      },
+      "parts": {
+       "definition": 1.0,
+       "difficulty": 0.95,
+       "example": 1.0,
+       "json": 0.25,
+       "latency": 0.0,
+       "uniqueness": 0.5
+      },
+      "samples": 2,
+      "score": 70.5,
+      "tokens_per_new_word": 266.7
+     }
+    ]
+   },
+   "z-ai/glm-5.3-flash": {
+    "best": "effort-low",
+    "json_mode": {
+     "class": "timeout",
+     "entries": null,
+     "http": null,
+     "json": null,
+     "ms": 150117
+    },
+    "label": "GLM-5.3-Flash",
+    "latency_ms": {
+     "calls": 3,
+     "median": 100419,
+     "p95": 110915
+    },
+    "runs": [
+     {
+      "calls_ok": 2,
+      "completion_tokens_per_call": [
+       694,
+       781
+      ],
+      "config": "effort-low",
+      "diagnostic": {
+       "class": "ok",
+       "completion_tokens": 430,
+       "content_chars": 1749,
+       "entries": 10,
+       "finish_reason": "stop",
+       "http": 200,
+       "json": true,
+       "ms": 100419,
+       "reasoning_tokens": 0
+      },
+      "expected": 20,
+      "max_tokens_override": 6000,
+      "median_call_s": 79.954,
+      "new_unique": 18,
+      "p95_call_s": 110.916,
+      "params": {
+       "reasoning_effort": "low"
+      },
+      "parts": {
+       "definition": 1.0,
+       "difficulty": 0.892,
+       "example": 0.95,
+       "json": 1.0,
+       "latency": 0.0,
+       "uniqueness": 0.9
+      },
+      "samples": 2,
+      "score": 85.9,
+      "tokens_per_new_word": 128.2
+     }
+    ],
+    "third_party": {
+     "attempts": [
+      {
+       "attempt": 1,
+       "class": "timeout",
+       "completion_tokens": null,
+       "detail": "ReadTimeout",
+       "finish_reason": null,
+       "http": null,
+       "ms": 90096,
+       "reasoning_tokens": null
+      },
+      {
+       "attempt": 2,
+       "class": "timeout",
+       "completion_tokens": null,
+       "detail": "ReadTimeout",
+       "finish_reason": null,
+       "http": null,
+       "ms": 90068,
+       "reasoning_tokens": null
+      },
+      {
+       "attempt": 3,
+       "class": "timeout",
+       "completion_tokens": null,
+       "detail": "ReadTimeout",
+       "finish_reason": null,
+       "http": null,
+       "ms": 90175,
+       "reasoning_tokens": null
+      }
+     ],
+     "verdict": "FAILED_TIMEOUT"
+    }
+   }
+  },
+  "pii": {
+   "recall": null,
+   "tried": [
+    {
+     "detail": "{\"error\": {\"message\": \"invalid extraction request; check model, messages, labels and parameters\"}}",
+     "http": 422,
+     "ms": 263,
+     "shape": "messages-only"
+    },
+    {
+     "detail": "{\"error\": {\"message\": \"invalid extraction request; check model, messages, labels and parameters\"}}",
+     "http": 422,
+     "ms": 431,
+     "shape": "schema-entities-list"
+    },
+    {
+     "detail": "{\"error\": {\"message\": \"invalid extraction request; check model, messages, labels and parameters\"}}",
+     "http": 422,
+     "ms": 215,
+     "shape": "schema-entities-dict"
+    },
+    {
+     "detail": "{\"error\": {\"message\": \"invalid extraction request; check model, messages, labels and parameters\"}}",
+     "http": 422,
+     "ms": 228,
+     "shape": "labels-toplevel"
+    }
+   ],
+   "working_shape": null
+  }
+ },
+ "closure_run": {
+  "followup": {
+   "calls": 20,
+   "commit": "2235aed",
+   "date": "2026-12-10",
+   "finished": "2026-12-10T19:38:17Z",
+   "id": "48628250880",
+   "started": "2026-12-10T19:28:06Z",
+   "url": "https://github.com/vocabl/Vocabist/actions/runs/48628250880",
+   "workflow": "AI targeted probes (Phase 1 closure, live)"
+  },
+  "max_rpm": 20.0,
+  "targeted": {
+   "calls": 56,
+   "commit": "20edbcb51893de34c7c643352373212685bfeda2",
+   "date": "2026-12-10",
+   "finished": "2026-12-10T19:25:25Z",
+   "id": "48623499103",
+   "started": "2026-12-10T19:04:08Z",
+   "url": "https://github.com/vocabl/Vocabist/actions/runs/48623499103",
+   "workflow": "AI targeted probes (Phase 1 closure, live)"
+  }
+ },
  "main_run": {
   "calls": 528,
   "commit": "edb93d997d9b57110f0236927af88610ecd6274c",
@@ -158,6 +900,10 @@
     "p95": 10946
    },
    "listed_in_v1_models": true,
+   "output_reliability": {
+    "valid_output": 7,
+    "valid_output_of": 12
+   },
    "vocabulary": {
     "bank_duplicates": 4,
     "calls_ok": 7,
@@ -229,6 +975,10 @@
     "p95": 56097
    },
    "listed_in_v1_models": true,
+   "output_reliability": {
+    "valid_output": 30,
+    "valid_output_of": 30
+   },
    "vocabulary": {
     "bank_duplicates": 27,
     "calls_ok": 30,
@@ -296,6 +1046,10 @@
     "p95": 16386
    },
    "listed_in_v1_models": true,
+   "output_reliability": {
+    "valid_output": 30,
+    "valid_output_of": 30
+   },
    "translation": {
     "chrf": 92.5,
     "target_language_ok": 1.0
@@ -456,6 +1210,10 @@
     "p95": 51777
    },
    "listed_in_v1_models": true,
+   "output_reliability": {
+    "valid_output": 6,
+    "valid_output_of": 12
+   },
    "vocabulary": {
     "bank_duplicates": 5,
     "calls_ok": 6,
@@ -595,6 +1353,10 @@
     "p95": 25285
    },
    "listed_in_v1_models": true,
+   "output_reliability": {
+    "valid_output": 26,
+    "valid_output_of": 30
+   },
    "translation": {
     "chrf": 95.1,
     "target_language_ok": 1.0
@@ -716,6 +1478,10 @@
     "p95": 88370
    },
    "listed_in_v1_models": true,
+   "output_reliability": {
+    "valid_output": 0,
+    "valid_output_of": 12
+   },
    "vocabulary": {
     "bank_duplicates": 0,
     "calls_ok": 0,
@@ -771,6 +1537,10 @@
     "p95": 19286
    },
    "listed_in_v1_models": true,
+   "output_reliability": {
+    "valid_output": 0,
+    "valid_output_of": 12
+   },
    "vocabulary": {
     "bank_duplicates": 0,
     "calls_ok": 0,
@@ -826,6 +1596,10 @@
     "p95": 120790
    },
    "listed_in_v1_models": true,
+   "output_reliability": {
+    "valid_output": 0,
+    "valid_output_of": 12
+   },
    "vocabulary": {
     "bank_duplicates": 0,
     "calls_ok": 0,

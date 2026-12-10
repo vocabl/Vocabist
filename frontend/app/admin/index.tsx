@@ -35,7 +35,8 @@ const NAV = [
   { href: '/admin/providers', icon: 'shield-check-outline', title: 'Provider readiness', sub: 'Speech, AI, email, purchases, sign-in', section: 'AI' },
   { href: '/admin/models', icon: 'chip', title: 'Providers & Models', sub: 'NVIDIA hosted inference', section: 'AI' },
   { href: '/admin/routing', icon: 'call-split', title: 'Task Routing', sub: 'Model routing & fallback', section: 'AI' },
-  { href: '/admin/usage', icon: 'chart-line', title: 'AI Usage', sub: 'Requests, tokens, events', section: 'AI' },
+  { href: '/admin/usage', icon: 'chart-line', title: 'AI Usage', sub: 'Requests, tokens, budgets, fallbacks', section: 'AI' },
+  { href: '/admin/benchmark', icon: 'speedometer', title: 'Benchmark', sub: 'Latest completed model benchmark', section: 'AI' },
 ] as const;
 
 export default function AdminDashboard() {

@@ -41,3 +41,47 @@ def run_info() -> Dict[str, Any]:
 
 def closure_for(model_id: str) -> Optional[Dict[str, Any]]:
     return (((load().get("closure") or {}).get("models")) or {}).get(model_id)
+
+
+def effective(model_id: Optional[str] = None, registry_key: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """The evidence a registry row shows for a model.
+
+    The full run (48598650133) measured every candidate under one fixed request shape. Where the closure
+    runs later established the correct request settings for a model and re-measured it with them
+    (`stage1_12`), that measurement supersedes the full run's for the headline, latency and output
+    reliability; the full run's own figures stay under `full_run_vocabulary` so nothing is hidden.
+    """
+    ev = for_model(model_id, registry_key)
+    doc = load()
+    mid = (doc.get("registry_keys") or {}).get(registry_key or "") or model_id
+    cl = closure_for(mid) if mid else None
+    if ev is None and cl is None:
+        return None
+    out: Dict[str, Any] = dict(ev or {})
+    s12 = (cl or {}).get("stage1_12")
+    if s12 and s12.get("score") is not None:
+        params = dict(s12.get("params") or {})
+        settings = ", ".join([f"{k}={v}" for k, v in sorted(params.items())]
+                             + ([f"max_tokens={s12['max_tokens_override']}"] if s12.get("max_tokens_override") else []))
+        out["full_run_vocabulary"] = (ev or {}).get("vocabulary")
+        out["vocabulary"] = {"stage": "closure stage 1", "samples": s12.get("samples"), "score": s12["score"],
+                             "new_unique": s12.get("new_unique"), "expected": s12.get("expected"),
+                             "calls_ok": s12.get("calls_ok"), "parts": s12.get("parts"),
+                             "median_call_s": s12.get("median_call_s"), "settings": settings,
+                             "tokens_per_new_word": s12.get("tokens_per_new_word")}
+        out["headline"] = {"metric": "vocabulary_generation_score", "value": s12["score"], "scale": "0-100",
+                           "basis": f"{s12.get('samples')} samples at {settings}; deterministic checks only (no LLM judge)"}
+        out["output_reliability"] = {"valid_output": s12.get("calls_ok"), "valid_output_of": s12.get("samples")}
+        if cl.get("latency_ms"):
+            out["latency_ms"] = cl["latency_ms"]
+        out["evidence_source"] = "closure run (reasoning controls applied)"
+    return out
+
+
+def evidence_date(effective_evidence: Optional[Dict[str, Any]]) -> Optional[str]:
+    if not effective_evidence:
+        return None
+    runs = load().get("closure_run") or {}
+    if effective_evidence.get("evidence_source"):
+        return (runs.get("followup") or {}).get("date") or (load().get("main_run") or {}).get("date")
+    return (load().get("main_run") or {}).get("date")

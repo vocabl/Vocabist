@@ -114,7 +114,7 @@ class ModelSpec:
         return Lifecycle.ACTIVE if self.enabled else Lifecycle.INACTIVE
 
     def to_public(self) -> Dict[str, Any]:
-        ev = benchmark_summary.for_model(self.model_id, self.key)
+        ev = benchmark_summary.effective(self.model_id, self.key)
         return {
             # --- existing fields (unchanged) ---
             "key": self.key,
@@ -152,9 +152,10 @@ class ModelSpec:
             "verified_on": self.verified_on,
             "benchmark": ev,
             "benchmark_score": (ev or {}).get("headline"),
-            "benchmark_date": ((benchmark_summary.load().get("main_run") or {}).get("date") if ev else None),
+            "benchmark_date": benchmark_summary.evidence_date(ev),
             "latency_ms": (ev or {}).get("latency_ms"),
-            "reliability": (ev or {}).get("http_reliability"),
+            "reliability": ({**((ev or {}).get("http_reliability") or {}), **((ev or {}).get("output_reliability") or {})}
+                            or None),
         }
 
 
@@ -250,6 +251,19 @@ _MODELS: Dict[str, ModelSpec] = {
         notes="Vision-language model. Primary for Visual Capture (image → vocabulary).",
         # Reasoning mode is a chat-template switch on this model; keep JSON output clean.
         request_params={"chat_template_kwargs": {"enable_thinking": False}},
+    ),
+    # Third-party model on NVIDIA's hosted catalogue. Phase 1 scored it 0.0 because the request let reasoning
+    # consume the whole output budget; the closure runs (48623499103, 48628250880) found the two settings it
+    # needs. With reasoning_effort=low and a 6,000-token output floor: 12 of 12 valid calls, 104 of 120 new
+    # unique words, median call 13 s. At default effort it used all 6,000 tokens on reasoning (2 of 2 calls).
+    "inkling-2-mini": ModelSpec(
+        "inkling-2-mini", "nvidia", "thinkingmachines/inkling-2-mini", "Inkling 2 Mini",
+        [Capability.CHAT, Capability.STRUCTURED_OUTPUT],
+        Modality.TEXT, default_temperature=0.4,
+        notes="Third-party finalist (Thinking Machines). Fallback for bulk vocabulary generation behind Super VL "
+              "and Bolt. Needs reasoning_effort=low and a 6,000-token output floor (both applied by the registry); "
+              "uses about twice the tokens per new word of the Nemotron models.",
+        request_params={"reasoning_effort": "low"}, min_output_tokens=6000, timeout_s=60.0,
     ),
     # Retired by NVIDIA (HTTP 410 Gone, observed 2026-12-01). Kept registered so
     # historical usage/insights still resolve; removed from all routing chains.
@@ -351,6 +365,8 @@ _METADATA: Dict[str, Dict[str, Any]] = {
                            verified_on=_VERIFIED),
     "magpie-tts": dict(family="Magpie TTS", endpoint_type="nvcf_grpc_tts", api_compat="nvcf_grpc", free_tier=True,
                        rate_limit=NVIDIA_RATE_LIMIT, fallback_eligible=False, verified_on=_VERIFIED),
+    "inkling-2-mini": dict(family="Inkling 2", free_tier=True, rate_limit=NVIDIA_RATE_LIMIT, json_mode=True,
+                           verified_on=_VERIFIED),
     "nemotron-ultra": dict(family="Nemotron 3", free_tier=True, rate_limit=NVIDIA_RATE_LIMIT, verified_on=_VERIFIED),
     "nemotron-nano-omni": dict(family="Nemotron 3", free_tier=True, rate_limit=NVIDIA_RATE_LIMIT, verified_on=_VERIFIED),
     "nemotron-embed-8b": dict(family="Nemotron 3.5", endpoint_type="embeddings", embedding_dims=4096,

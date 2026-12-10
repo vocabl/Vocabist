@@ -136,6 +136,10 @@ def build_main(results: Dict[str, Any], calls: List[Dict[str, Any]]) -> Dict[str
     for mid, v in rel.items():
         slot(mid)["http_reliability"] = v
     for s in models.values():
+        v = s.get("vocabulary")
+        if v and v.get("samples"):
+            # HTTP success says the endpoint answered; this says the answer was usable JSON in the schema
+            s["output_reliability"] = {"valid_output": v.get("calls_ok"), "valid_output_of": v.get("samples")}
         s["headline"] = headline(s)
     return {"models": {k: models[k] for k in sorted(models)},
             "registry_keys": {k: key_to_id[k] for k in sorted(key_to_id)}}
@@ -164,27 +168,34 @@ def headline(s: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return None
 
 
-def build_closure(targeted: Dict[str, Any], calls: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Per-model closure-run findings (reasoning controls, third-party attempts, PII shapes)."""
+def _run_row(r: Dict[str, Any]) -> Dict[str, Any]:
+    d = r.get("diagnostic") or {}
+    sc = r.get("score") or {}
+    return {"config": r["config"], "params": r.get("params"), "max_tokens_override": r.get("max_tokens_override"),
+            "diagnostic": {k: d.get(k) for k in ("class", "http", "finish_reason", "completion_tokens",
+                                                 "reasoning_tokens", "content_chars", "json", "entries", "ms")},
+            "samples": sc.get("samples"), "calls_ok": sc.get("calls_ok"), "score": sc.get("score"),
+            "parts": sc.get("parts"), "new_unique": sc.get("new_unique"), "expected": sc.get("expected"),
+            "median_call_s": sc.get("median_s"), "p95_call_s": sc.get("p95_s"),
+            "tokens_per_new_word": sc.get("tokens_per_new_word"),
+            "completion_tokens_per_call": [(c.get("usage") or {}).get("completion")
+                                           for smp in (r.get("samples") or []) for c in (smp.get("calls") or [])]}
+
+
+def build_closure(targeted: Dict[str, Any], calls: List[Dict[str, Any]],
+                  followup: Optional[Dict[str, Any]] = None,
+                  followup_calls: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """Per-model closure findings: reasoning controls, third-party attempts, PII shapes, and the
+    follow-up's default-effort baseline and 12-sample stage."""
     out: Dict[str, Any] = {"models": {}, "pii": None}
     for mid, v in (targeted.get("reasoning") or {}).items():
         if "runs" not in v:
             out["models"][mid] = {"error": v.get("error")}
             continue
-        runs = []
-        for r in v["runs"]:
-            d = r.get("diagnostic") or {}
-            sc = r.get("score") or {}
-            runs.append({"config": r["config"], "params": r.get("params"),
-                         "max_tokens_override": r.get("max_tokens_override"),
-                         "diagnostic": {k: d.get(k) for k in ("class", "http", "finish_reason", "completion_tokens",
-                                                              "reasoning_tokens", "content_chars", "json", "entries", "ms")},
-                         "samples": sc.get("samples"), "calls_ok": sc.get("calls_ok"), "score": sc.get("score"),
-                         "parts": sc.get("parts"), "new_unique": sc.get("new_unique"), "expected": sc.get("expected"),
-                         "median_call_s": sc.get("median_s")})
-        out["models"][mid] = {"label": v.get("label"), "best": v.get("best"), "runs": runs,
-                              "json_mode": v.get("json_mode") and {k: v["json_mode"].get(k) for k in
-                                                                   ("class", "http", "json", "entries", "ms")}}
+        out["models"][mid] = {
+            "label": v.get("label"), "best": v.get("best"), "runs": [_run_row(r) for r in v["runs"]],
+            "json_mode": v.get("json_mode") and {k: v["json_mode"].get(k) for k in
+                                                 ("class", "http", "json", "entries", "ms")}}
     for mid, v in (targeted.get("third_party") or {}).items():
         out["models"].setdefault(mid, {})["third_party"] = {
             "verdict": v.get("verdict"),
@@ -192,16 +203,35 @@ def build_closure(targeted: Dict[str, Any], calls: List[Dict[str, Any]]) -> Dict
                                                 "reasoning_tokens", "completion_tokens", "detail")}
                          for a in v.get("attempts", [])]}
     pii = targeted.get("pii")
-    if pii:
-        out["pii"] = {"working_shape": pii.get("working_shape"), "recall": pii.get("recall"),
-                      "tried": pii.get("tried")}
-    out["calls"] = {"total": (targeted.get("calls") or {}).get("total"), "logged": len(calls)}
+    tried = list((pii or {}).get("tried") or [])
+    if followup:
+        for mid, b in (followup.get("baseline") or {}).items():
+            out["models"].setdefault(mid, {})["default_effort"] = _run_row(b)
+        for mid, r in (followup.get("stage1") or {}).items():
+            out["models"].setdefault(mid, {})["stage1_12"] = {**_run_row(r), "run": "followup"}
+        tried += list((followup.get("pii") or {}).get("tried") or [])
+    if pii or tried:
+        out["pii"] = {"working_shape": (pii or {}).get("working_shape"), "recall": (pii or {}).get("recall"),
+                      "tried": tried}
+    # network latency of successful calls in both closure runs (gateway and direct)
+    g: Dict[str, List[int]] = {}
+    for c in list(calls) + list(followup_calls or []):
+        if c.get("kind") in ("http", "http-direct") and c.get("status") == 200 and c.get("model") \
+                and isinstance(c.get("ms"), int):
+            g.setdefault(c["model"], []).append(c["ms"])
+    for mid, v in g.items():
+        out["models"].setdefault(mid, {})["latency_ms"] = {"calls": len(v), "median": statistics.median(v),
+                                                           "p95": _pct(v, 0.95)}
+    out["calls"] = {"total": (targeted.get("calls") or {}).get("total"),
+                    "followup_total": ((followup or {}).get("calls") or {}).get("total"),
+                    "logged": len(calls) + len(followup_calls or [])}
     return out
 
 
 def build(results: Dict[str, Any], calls: List[Dict[str, Any]],
           targeted: Optional[Dict[str, Any]] = None, targeted_calls: Optional[List[Dict[str, Any]]] = None,
-          closure_run: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+          closure_run: Optional[Dict[str, Any]] = None, followup: Optional[Dict[str, Any]] = None,
+          followup_calls: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     doc: Dict[str, Any] = {
         "schema": 1,
         "main_run": {**MAIN_RUN, "date": str(results.get("started", ""))[:10], "started": results.get("started"),
@@ -214,19 +244,22 @@ def build(results: Dict[str, Any], calls: List[Dict[str, Any]],
     doc.update(build_main(results, calls))
     if targeted is not None:
         doc["closure_run"] = closure_run or {}
-        doc["closure"] = build_closure(targeted, targeted_calls or [])
+        doc["closure"] = build_closure(targeted, targeted_calls or [], followup, followup_calls)
     return doc
 
 
 def load_inputs():
     results = json.loads((PHASE1 / "results.json").read_text())
     calls = json.loads((PHASE1 / "calls.json").read_text())
-    targeted = targeted_calls = closure_run = None
+    targeted = targeted_calls = closure_run = followup = followup_calls = None
     if (PHASE1 / "results_targeted.json").exists():
         targeted = json.loads((PHASE1 / "results_targeted.json").read_text())
         targeted_calls = json.loads((PHASE1 / "calls_targeted.json").read_text())
         closure_run = json.loads(CLOSURE_RUN_FILE.read_text()) if CLOSURE_RUN_FILE.exists() else {}
-    return results, calls, targeted, targeted_calls, closure_run
+    if (PHASE1 / "results_targeted_followup.json").exists():
+        followup = json.loads((PHASE1 / "results_targeted_followup.json").read_text())
+        followup_calls = json.loads((PHASE1 / "calls_targeted_followup.json").read_text())
+    return results, calls, targeted, targeted_calls, closure_run, followup, followup_calls
 
 
 def render() -> str:

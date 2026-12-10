@@ -187,7 +187,8 @@ def test_routing_view_reports_policy_timeouts_and_roles():
     rows = {r["task"]: r for r in router.routing_view({})}
     assert set(rows) == set(ALL_TASKS)
     gen = rows[Task.VOCABULARY_GENERATION]
-    assert [c["key"] for c in gen["chain_detail"]] == ["nemotron-super-vl", "nemotron-bolt", "nemotron-lightning"]
+    assert [c["key"] for c in gen["chain_detail"]] == ["nemotron-super-vl", "nemotron-bolt", "inkling-2-mini",
+                                                       "nemotron-lightning"]
     assert gen["chain_detail"][0]["role"] == "primary" and gen["chain_detail"][1]["role"] == "fallback"
     assert all(c["timeout_s"] for c in gen["chain_detail"])
     assert gen["policy"]["output_validation"] == "json" and gen["default_chain"] == gen["chain"]
@@ -196,12 +197,63 @@ def test_routing_view_reports_policy_timeouts_and_roles():
 
 
 def test_default_vocabulary_route_follows_the_phase1_evidence():
-    ev = {k: benchmark_summary.for_model(registry_key=k) for k in
-          ("nemotron-super-vl", "nemotron-bolt", "nemotron-lightning")}
-    score = {k: v["vocabulary"]["stage1_score"] for k, v in ev.items()}
+    ev = {k: benchmark_summary.effective(registry_key=k) for k in
+          ("nemotron-super-vl", "nemotron-bolt", "inkling-2-mini", "nemotron-lightning")}
     order = router.DEFAULT_ROUTING[Task.VOCABULARY_GENERATION]
-    assert order == sorted(order, key=lambda k: -score[k])           # best measured first
-    assert ev["nemotron-lightning"]["vocabulary"]["calls_ok"] < ev["nemotron-bolt"]["vocabulary"]["calls_ok"]
+    assert order == ["nemotron-super-vl", "nemotron-bolt", "inkling-2-mini", "nemotron-lightning"]
+    # the two Nemotron models were measured in the same run with the same judge: best first
+    assert ev["nemotron-super-vl"]["vocabulary"]["stage1_score"] > ev["nemotron-bolt"]["vocabulary"]["stage1_score"]
+    # the last fallback is the one with the worst valid-output rate and yield, judge-independent measures
+    lightning = ev["nemotron-lightning"]["output_reliability"]
+    for k in ("nemotron-super-vl", "nemotron-bolt", "inkling-2-mini"):
+        o = ev[k]["output_reliability"]
+        assert o["valid_output"] / o["valid_output_of"] > lightning["valid_output"] / lightning["valid_output_of"], k
+    assert lightning["valid_output"] == 6 and lightning["valid_output_of"] == 12
+
+
+def test_inkling_record_carries_the_two_settings_the_closure_runs_found_and_both_reach_the_request():
+    s = registry.get_model("inkling-2-mini")
+    assert s.model_id == "thinkingmachines/inkling-2-mini" and s.lifecycle == Lifecycle.ACTIVE and s.routable
+    assert s.request_params == {"reasoning_effort": "low"} and s.min_output_tokens == 6000
+    assert s.system_thinking_off is False and "reasoning" not in s.capabilities       # no Nemotron-only prompt
+    assert s.json_mode is True and s.verified_on == "2026-12-10"
+    pub = s.to_public()
+    assert pub["benchmark_score"]["value"] == 93.4 and pub["benchmark_date"] == "2026-12-10"
+    assert pub["benchmark"]["evidence_source"].startswith("closure run")
+    # the full run measured it under the faulty configuration: that result is kept, not hidden
+    assert pub["benchmark"]["full_run_vocabulary"]["score"] == 0.0
+    assert pub["reliability"]["valid_output"] == 12 and pub["reliability"]["valid_output_of"] == 12
+    assert 5000 < pub["latency_ms"]["median"] < 20000
+
+
+def test_inkling_evidence_equals_the_committed_closure_artifacts():
+    with open(os.path.join(PHASE1, "results_targeted_followup.json")) as f:
+        followup = json.load(f)
+    with open(os.path.join(PHASE1, "results_targeted.json")) as f:
+        targeted = json.load(f)
+    mini = "thinkingmachines/inkling-2-mini"
+    stage = followup["stage1"][mini]["score"]
+    ev = benchmark_summary.effective(registry_key="inkling-2-mini")
+    assert ev["vocabulary"]["score"] == stage["score"] == 93.4
+    assert (ev["vocabulary"]["new_unique"], ev["vocabulary"]["expected"]) == (stage["new_unique"], stage["expected"])
+    # default effort used the whole budget on reasoning: the evidence for adding reasoning_effort
+    base = followup["baseline"][mini]
+    assert base["params"] == {} and base["score"]["calls_ok"] == 0
+    assert all(c["usage"]["completion"] == 6000 for smp in base["samples"] for c in smp["calls"])
+    closure = benchmark_summary.closure_for(mini)
+    assert closure["default_effort"]["calls_ok"] == 0 and closure["stage1_12"]["calls_ok"] == 12
+    assert {r["config"] for r in targeted["reasoning"][mini]["runs"]} == {"effort-none", "effort-low", "effort-low-cap6000"}
+
+
+def test_models_that_were_rejected_are_documented_but_not_registered():
+    registered = {s.model_id for s in _specs()}
+    for model_id in ("stepfun-ai/step-5-preview", "thinkingmachines/inkling-2-small", "z-ai/glm-5.3-flash",
+                     "minimaxai/minimax-m3.1-flash", "moonshotai/kimi-k3.1-pro"):
+        assert model_id not in registered, model_id
+        verdict = benchmark_summary.closure_for(model_id)
+        assert verdict is not None, model_id                              # but the evidence for the decision is kept
+    assert benchmark_summary.closure_for("minimaxai/minimax-m3.1-flash")["third_party"]["verdict"] == "FAILED_TIMEOUT"
+    assert benchmark_summary.closure_for("moonshotai/kimi-k3.1-pro")["third_party"]["verdict"] == "INTERMITTENT"
 
 
 # --------------------------------------------------------------------------- #
@@ -244,7 +296,8 @@ def test_reliability_counts_come_from_the_call_log():
         calls = json.load(f)
     bolt = [c for c in calls if c.get("model") == "nvidia/nemotron-3.5-bolt-e4b" and c.get("kind") in ("http", "http-direct")]
     rel = registry.get_model("nemotron-bolt").to_public()["reliability"]
-    assert rel == {"http_calls": len(bolt), "http_ok": sum(1 for c in bolt if c.get("status") == 200)}
+    assert (rel["http_calls"], rel["http_ok"]) == (len(bolt), sum(1 for c in bolt if c.get("status") == 200))
+    assert (rel["valid_output"], rel["valid_output_of"]) == (30, 30)          # stage 2: 30 of 30 usable answers
 
 
 def test_models_without_a_measured_score_report_none_not_zero():

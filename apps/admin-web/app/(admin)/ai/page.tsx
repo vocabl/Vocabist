@@ -57,8 +57,13 @@ function ModelsTab() {
     ) : <span className="text-muted">Not measured</span> },
     { key: 'lat', header: 'Latency (median / p95)', hideOnMobile: true, cell: (m) => m.latency_ms
       ? `${ms(m.latency_ms.median)} / ${ms(m.latency_ms.p95)}` : '—' },
-    { key: 'rel', header: 'Reliability', hideOnMobile: true, cell: (m) => m.reliability && m.reliability.http_calls > 0
-      ? `${pct((100 * m.reliability.http_ok) / m.reliability.http_calls)} of ${num(m.reliability.http_calls)} calls` : '—' },
+    { key: 'rel', header: 'Reliability', hideOnMobile: true, cell: (m) => {
+      const r = m.reliability;
+      if (!r) return '—';
+      const answered = r.http_calls && r.http_calls > 0 ? `${pct((100 * (r.http_ok ?? 0)) / r.http_calls)} answered (${num(r.http_calls)} calls)` : null;
+      const valid = typeof r.valid_output === 'number' && r.valid_output_of ? `${r.valid_output} of ${r.valid_output_of} valid vocabulary outputs` : null;
+      return answered || valid ? <div className="text-xs"><p>{answered ?? ''}</p><p>{valid ?? ''}</p></div> : '—';
+    } },
     { key: 'to', header: 'Timeout', hideOnMobile: true, cell: (m) => (typeof m.timeout_s === 'number' ? `${m.timeout_s} s` : '—') },
   ];
   return (

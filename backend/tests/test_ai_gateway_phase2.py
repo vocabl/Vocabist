@@ -610,3 +610,38 @@ def test_missing_key_is_a_configuration_error_and_the_key_never_appears_in_it(mo
     with pytest.raises(errors.AIError) as e2:
         run(nv.NvidiaProvider()._post_url("http://127.0.0.1:9/x", {}, 1))      # refused connection
     assert "nvapi-abcdef" not in str(e2.value) and "nvapi-abcdef" not in repr(e2.value.detail)
+
+
+# --------------------------------------------------------------------------- #
+# Inkling 2 Mini through the real registry record and the real default chain
+# --------------------------------------------------------------------------- #
+def test_inkling_request_carries_reasoning_effort_and_the_output_floor(monkeypatch):
+    seen = _capture_chat(monkeypatch, content='{"entries": []}')
+    spec = registry.get_model("inkling-2-mini")
+    run(nv.NvidiaProvider().chat(spec, [{"role": "user", "content": "x"}], expect_json=True, max_tokens=1900))
+    p = seen["payload"]
+    assert p["model"] == "thinkingmachines/inkling-2-mini" and p["reasoning_effort"] == "low"
+    assert p["max_tokens"] == 6000 and seen["timeout"] == 60.0
+    assert all("detailed thinking" not in str(m["content"]) for m in p["messages"])
+    assert "chat_template_kwargs" not in p                       # that switch belongs to Nemotron models
+
+
+def test_when_super_vl_and_bolt_fail_vocabulary_generation_is_served_by_inkling_and_it_is_recorded(env, caplog):
+    def behaviour(spec, n):
+        if spec.key in ("nemotron-super-vl", "nemotron-bolt"):
+            raise errors.TimeoutError_("slow")
+        return ok('{"entries": []}', {"prompt_tokens": 400, "completion_tokens": 2600, "total_tokens": 3000},
+                  served="thinkingmachines/inkling-2-mini")
+
+    provider = FakeProvider(behaviour)
+    env["monkeypatch"].setattr(gw, "get_provider", lambda name: provider)        # default routing, no override
+    with caplog.at_level(logging.INFO, logger="vocabist.ai.gateway"):
+        r = run(gw.gateway.run_chat(Task.VOCABULARY_GENERATION, [{"role": "user", "content": "x"}], expect_json=True))
+    assert provider.calls == ["nemotron-super-vl", "nemotron-bolt", "inkling-2-mini"]
+    assert r.model_key == "inkling-2-mini" and r.fallback_used is True
+    assert [a["reason"] for a in r.attempts] == ["timeout", "timeout"]
+    assert r.served_model == "thinkingmachines/inkling-2-mini"
+    served = [e for e in events() if e["success"]][0]
+    assert served["model"] == "inkling-2-mini" and served["fallback"] is True and served["attempt"] == 2
+    assert served["total_tokens"] == 3000 and served["served_model"] == "thinkingmachines/inkling-2-mini"
+    assert any("ai fallback" in m and "inkling-2-mini" in m for m in caplog.messages)

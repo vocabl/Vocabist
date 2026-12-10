@@ -28,9 +28,42 @@ export type ModelInfo = {
   last_success?: string | null;
   failure_count?: number;
   last_latency_ms?: number | null;
+  // Phase 2 registry metadata (optional: an older backend does not send it)
+  retired?: string | null;
+  lifecycle?: 'active' | 'inactive' | 'experimental' | 'retired';
+  family?: string;
+  timeout_s?: number;
+  routable?: boolean;
+  routing_blockers?: string[];
+  embedding_dims?: number | null;
+  benchmark_score?: { metric: string; value: number | null; scale: string; basis: string } | null;
+  benchmark_date?: string | null;
+  latency_ms?: { calls: number; median: number | null; p95: number | null } | null;
+  reliability?: { http_calls?: number; http_ok?: number; valid_output?: number; valid_output_of?: number } | null;
 };
 
-export type ProviderGroup = { provider: string; configured: boolean; models: ModelInfo[] };
+export type ProviderGroup = {
+  provider: string; configured: boolean; models: ModelInfo[];
+  status?: string; capabilities?: string[]; endpoints?: { purpose: string; host: string }[];
+  last_health_check?: string | null; models_active?: number; models_experimental?: number; models_retired?: number;
+};
+
+export type AiHealth = {
+  breaker: { enabled: boolean; threshold: number; cooldown_s: number };
+  models: { model: string; display_name: string; status: string; lifecycle: string; last_success: string | null;
+    last_latency_ms: number | null; failure_count: number;
+    circuit: { state: 'closed' | 'open' | 'half_open'; consecutive_failures: number; retry_in_s?: number | null } }[];
+};
+
+export type AiBudget = { task: string; daily_limit: number | null; used_today: number; remaining: number | null;
+  exhausted: boolean; source: string | null };
+
+export type AiBenchmark = {
+  run: { main_run: { id: string; url: string; date: string; calls: number | null; commit: string } | null; notes: string[] };
+  models: Record<string, { label?: string; kind?: string; availability?: { status: string | null; http: number | null };
+    headline?: { metric: string; value: number | null; scale: string; basis: string } | null;
+    latency_ms?: { calls: number; median: number | null; p95: number | null } }>;
+};
 
 export type Dashboard = {
   vocabulary: { total: number; published: number; review: number; draft: number; archived: number; ai_generated: number };
@@ -47,11 +80,22 @@ export type UsageAgg = {
   avg_latency_ms: number | null;
   by_model: Record<string, number>; by_task: Record<string, number>; by_provider: Record<string, number>;
   total_tokens: number | null; token_info: string; estimated_cost: string;
+  // Phase 2 additions (optional)
+  rate_limit_events?: number; retries_total?: number;
+  tokens?: { reported: { prompt: number; completion: number; total: number; calls: number };
+    estimated: { total: number; calls: number }; estimated_call_share_pct: number; note: string };
+  by_model_detail?: Record<string, { calls: number; success: number; failed: number; fallback_calls: number; retries: number;
+    rate_limit_events: number; total_tokens_reported: number; tokens_estimated: number; avg_latency_ms: number | null; success_rate: number }>;
+  pricing?: { billing_model: string; priced_models: string[]; actual_billed_cost: string; estimated_cost: string };
 };
 
 export type RouteInfo = {
   task: string; required_capability: string; chain: string[];
   enabled: boolean; is_override: boolean; invalid_models: string[];
+  chain_detail?: { key: string; role: 'primary' | 'fallback'; model_id: string | null; display_name: string | null;
+    timeout_s: number | null; lifecycle: string | null }[];
+  default_chain?: string[];
+  policy?: { retries: number | null; backoff_max_s: number; fallback: boolean; output_validation: string };
 };
 
 export type Job = {
@@ -110,6 +154,14 @@ export const adminApi = {
   pingModel: (key: string) =>
     api<{ model: string; status: string; latency_ms?: number; error?: string }>(`/admin/ai/models/${key}/ping`, { method: 'POST' }),
   routing: () => api<{ routing: RouteInfo[]; tasks: string[] }>('/admin/ai/routing'),
+  /** chain [] with enabled=false removes the override (the task goes back to its default chain). */
+  setRouting: (task: string, chain: string[], enabled = true) =>
+    api<{ routing: RouteInfo[] }>('/admin/ai/routing', { method: 'PUT', body: { task, chain, enabled } }),
+  benchmark: () => api<AiBenchmark>('/admin/ai/benchmark'),
+  aiHealth: () => api<AiHealth>('/admin/ai/health'),
+  budgets: () => api<{ budgets: AiBudget[]; note: string }>('/admin/ai/budgets'),
+  setBudget: (task: string, daily_tokens: number) =>
+    api<{ budgets: AiBudget[] }>('/admin/ai/budgets', { method: 'PUT', body: { task, daily_tokens, enabled: true } }),
   usage: () => api<UsageAgg>('/admin/ai/usage'),
   jobs: () => api<{ jobs: Job[]; job_store?: JobStoreInfo; legacy_pending?: number }>('/admin/ai/jobs'),
   /** Copy this server's legacy job files into the database store (dry run unless dryRun=false). */

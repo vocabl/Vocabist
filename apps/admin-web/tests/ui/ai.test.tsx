@@ -14,7 +14,7 @@ const MODELS = { models: [
   { key: 'nemotron-super-vl', provider: 'nvidia', model_id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', display_name: 'Nemotron 3.5 Super VL',
     capabilities: ['chat', 'vision'], enabled: true, status: 'AVAILABLE', lifecycle: 'active', family: 'Nemotron 3.5', timeout_s: 120,
     benchmark_score: { metric: 'vocabulary_generation_score', value: 88.6, scale: '0-100', basis: '30 samples, stage2' }, benchmark_date: '2026-12-10',
-    latency_ms: { calls: 71, median: 8303, p95: 25285 }, reliability: { http_calls: 72, http_ok: 72 } },
+    latency_ms: { calls: 71, median: 8303, p95: 25285 }, reliability: { http_calls: 72, http_ok: 72, valid_output: 26, valid_output_of: 30 } },
   { key: 'nemotron-ultra', provider: 'nvidia', model_id: 'nvidia/nemotron-3-ultra-550b-a55b', display_name: 'Nemotron 3 Ultra',
     capabilities: ['chat'], enabled: false, status: 'DISABLED', lifecycle: 'experimental', timeout_s: 150, benchmark_score: null },
   { key: 'kimi-k3', provider: 'nvidia', model_id: 'moonshotai/kimi-k3', display_name: 'Kimi K3 (retired)', capabilities: ['chat'],
@@ -86,7 +86,8 @@ describe('AI platform page', () => {
     expect(within(row).getByText('88.6')).toBeTruthy();
     expect(within(row).getByText('Vocabulary generation score')).toBeTruthy();
     expect(within(row).getByText('8,303 ms / 25,285 ms')).toBeTruthy();
-    expect(within(row).getByText('100.0% of 72 calls')).toBeTruthy();
+    expect(within(row).getByText('100.0% answered (72 calls)')).toBeTruthy();
+    expect(within(row).getByText('26 of 30 valid vocabulary outputs')).toBeTruthy();
     const ultra = screen.getByText('Nemotron 3 Ultra').closest('tr')!;
     expect(within(ultra).getByText('Experimental')).toBeTruthy();
     expect(within(ultra).getByText('Not measured')).toBeTruthy();

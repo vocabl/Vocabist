@@ -21,18 +21,22 @@ MAX_CHAIN_LENGTH = 6
 #                      100-word engine run (100/100); translation chrF 95.1; vision recall 1.0
 #   nemotron-bolt      vocabulary stage 1 92.9 / stage 2 88.3; 12/12 and 30/30 calls valid; median
 #                      call 9 s; saturates sooner (64/100 words in the engine run) so it is a fallback
+#   inkling-2-mini    closure run, with reasoning_effort=low and a 6,000-token floor (both set in the registry):
+#                      12/12 valid calls, 104/120 new unique words, median call 13 s. Third in line:
+#                      it has no 30-sample or engine run yet, and costs about 2x the tokens per new word
 #   nemotron-lightning vocabulary 68.0: 6 of 12 calls returned unusable JSON; engine run 45/100,
 #                      stopped as provider_unavailable. Kept as the LAST fallback, not removed:
 #                      it still answers, and a working fallback beats an empty chain
 #
 # Models NOT in a default chain, deliberately: nemotron-ultra (best quality, 31 s median call: offline
-# jobs only, enable and route it in the admin panel), Inkling/Step/GLM/MiniMax/Kimi (see the registry
-# and docs/ai/MODEL_SELECTION.md for the measured reasons).
+# jobs only, enable and route it in the admin panel); Step 5 Preview, Inkling 2 Small, GLM-5.3-Flash,
+# MiniMax M3.1 Flash (80-140 s per call) and Kimi K3.1 Pro (HTTP 503 Overloaded) are not registered:
+# see docs/ai/MODEL_SELECTION.md for the measured reasons.
 #
 # Retired models (HTTP 410: kimi-k3, gpt-oss-20b, nemotron-super, muse-glimmer, nemotron-embed) appear
 # in no chain; the router also drops any model marked `retired` in the registry.
 DEFAULT_ROUTING: Dict[str, List[str]] = {
-    Task.VOCABULARY_GENERATION: ["nemotron-super-vl", "nemotron-bolt", "nemotron-lightning"],
+    Task.VOCABULARY_GENERATION: ["nemotron-super-vl", "nemotron-bolt", "inkling-2-mini", "nemotron-lightning"],
     Task.VOCABULARY_ENRICHMENT: ["nemotron-bolt", "nemotron-super-vl", "nemotron-lightning"],
     Task.ADVANCED_VOCABULARY_ANALYSIS: ["nemotron-super-vl", "nemotron-bolt"],
     Task.PRACTICE_GENERATION: ["nemotron-super-vl", "nemotron-bolt", "nemotron-lightning"],
