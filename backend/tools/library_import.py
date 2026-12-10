@@ -38,16 +38,44 @@ from content_batches import LIBRARY_VERSION, library_records  # noqa: E402
 CONTENT_COLS = {"scenarios": lp.SCENARIO_FIELDS, "comparisons": lp.COMPARISON_FIELDS}
 
 
+def _stop(msg: str):
+    from prod_migrate import Stop
+    return Stop(msg)
+
+
 def _json_query(db, sql: str):
-    rc, out, err = db.psql(["-tA", "-c", sql])
+    """One SELECT returning one JSON value. PostgreSQL reports, in the same transaction, whether
+    that transaction is read-only; anything else stops the run."""
+    wrapped = f"SELECT json_build_object('ro', current_setting('transaction_read_only'), 'v', ({sql}))"
+    rc, out, err = db.psql(["-tA", "-c", wrapped])
     if rc != 0:
-        from prod_migrate import Stop, first_error
-        raise Stop(f"query failed: {first_error(err)}")
+        from prod_migrate import first_error
+        raise _stop(f"query failed: {first_error(err)}")
     text = out.strip()
-    return json.loads(text) if text else None
+    if not text:
+        raise _stop("query returned nothing")
+    res = json.loads(text)
+    if res.get("ro") != "on":
+        raise _stop("a query ran outside a read-only transaction")
+    return res.get("v")
+
+
+# Runs first. Inside an explicit transaction that is rolled back, so even if the read-only
+# setting had not applied, the probe would leave nothing behind; the run then stops before any
+# other query.
+PROBE = ["-c", "BEGIN", "-c", "CREATE TEMP TABLE library_dryrun_write_probe (x int)", "-c", "ROLLBACK"]
+
+
+def write_probe(db) -> bool:
+    rc, _, err = db.psql(PROBE)
+    refused = rc != 0 and "read-only transaction" in err
+    if not refused:
+        raise _stop("the session accepted a write (rolled back); nothing else was read")
+    return refused
 
 
 def read_live(db) -> dict:
+    refused = write_probe(db)
     ro = db.one("SHOW default_transaction_read_only")
     cols = _json_query(db, """
         SELECT coalesce(json_object_agg(t, c), '{}') FROM (
@@ -58,6 +86,15 @@ def read_live(db) -> dict:
     checks = _json_query(db, """
         SELECT coalesce(json_object_agg(conname, pg_get_constraintdef(oid)), '{}') FROM pg_constraint
         WHERE contype = 'c' AND conrelid IN ('public.scenarios'::regclass, 'public.word_comparisons'::regclass)""")
+    # Rows hidden by row-level security would look like "nothing stored" and plan false inserts.
+    visibility = _json_query(db, """
+        SELECT json_object_agg(c.relname, json_build_object(
+                 'rls', c.relrowsecurity, 'force', c.relforcerowsecurity,
+                 'sees_all', (NOT c.relrowsecurity)
+                             OR (NOT c.relforcerowsecurity AND pg_get_userbyid(c.relowner) = current_user)
+                             OR r.rolbypassrls OR r.rolsuper))
+        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace, pg_roles r
+        WHERE n.nspname = 'public' AND c.relname IN ('scenarios', 'word_comparisons') AND r.rolname = current_user""")
     fns = _json_query(db, """
         SELECT coalesce(json_agg(DISTINCT proname), '[]') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname = 'public' AND proname IN ('set_scenario_status', 'set_comparison_status')""")
@@ -67,10 +104,8 @@ def read_live(db) -> dict:
         rows[kind] = _json_query(db, f"""
             SELECT coalesce(json_agg(json_build_object('id', id, 'status', status, 'provenance', provenance,
                    'reviewed', reviewed_by IS NOT NULL, {fields}) ORDER BY id), '[]') FROM public.{table}""")
-    # the session must refuse a write (proves nothing here could have changed data)
-    rc, _, err = db.psql(["-c", "CREATE TEMP TABLE library_dryrun_write_probe (x int)"])
-    return {"read_only": ro, "write_refused": rc != 0 and "read-only" in err, "columns": cols, "checks": checks,
-            "functions": fns, "rows": rows}
+    return {"read_only": ro, "write_refused": refused, "columns": cols, "checks": checks,
+            "functions": fns, "visibility": visibility, "rows": rows}
 
 
 def repo_stand_in() -> dict:
@@ -90,6 +125,10 @@ def build_report(live: dict, source: str) -> dict:
         schema = lp.schema_problems(live["columns"], live["checks"], live["functions"], sc.CATEGORIES)
         if live.get("read_only") != "on" or not live.get("write_refused"):
             schema.append("the session was not confirmed read-only")
+        for table in lp.TABLE.values():
+            v = (live.get("visibility") or {}).get(table)
+            if not v or not v.get("sees_all"):
+                schema.append(f"row-level security may hide rows of public.{table} from this role")
     plans = {k: lp.plan(k, library_records(k), live["rows"][k], allowed if k == "scenarios" else None)
              for k in lp.TABLE}
     return {
@@ -97,7 +136,8 @@ def build_report(live: dict, source: str) -> dict:
         "schema": {"problems": schema, "categories_accepted": sorted(allowed) if allowed is not None else None,
                    "categories_needed": sorted(sc.CATEGORIES),
                    "checks": live.get("checks"), "functions": live.get("functions"),
-                   "read_only": live.get("read_only"), "write_refused": live.get("write_refused")},
+                   "read_only": live.get("read_only"), "write_refused": live.get("write_refused"),
+                   "visibility": live.get("visibility")},
         "plans": plans,
     }
 
@@ -149,6 +189,10 @@ def main(argv=None) -> int:
         except Stop as e:
             say(f"STOP: {e}")
             (a.out / "STOP.txt").write_text(str(e))
+            return 1
+        except Exception as e:  # no traceback: only the type, never a message that could echo values
+            say(f"STOP: unexpected {type(e).__name__}")
+            (a.out / "STOP.txt").write_text(f"unexpected {type(e).__name__}")
             return 1
         finally:
             db.close()

@@ -118,7 +118,9 @@ def plan(kind: str, records: Sequence[Tuple[str, Dict[str, Any]]], existing: Seq
     by_id = {str(e.get("id")): e for e in existing if e.get("id")}
     by_title: Dict[str, List[Dict[str, Any]]] = {}
     by_heads: Dict[Tuple[str, ...], List[Dict[str, Any]]] = {}
+    by_hash: Dict[str, List[Dict[str, Any]]] = {}
     for e in existing:
+        by_hash.setdefault(content_hash(kind, e), []).append(e)
         by_title.setdefault(norm_text(e.get("title")), []).append(e)
         if kind == "comparisons":
             by_heads.setdefault(headword_key(e.get("headwords")), []).append(e)
@@ -136,9 +138,12 @@ def plan(kind: str, records: Sequence[Tuple[str, Dict[str, Any]]], existing: Seq
         elif problems:
             entry.update(action="blocked", problems=problems)
         else:
-            matches = [e for e in by_title.get(norm_text(r.get("title")), []) if e.get("id") != rid]
-            reason = "same title"
-            if kind == "comparisons":
+            matches = [e for e in by_hash.get(content_hash(kind, r), []) if e.get("id") != rid]
+            reason = "same content"
+            if not matches:
+                matches = [e for e in by_title.get(norm_text(r.get("title")), []) if e.get("id") != rid]
+                reason = "same title"
+            if kind == "comparisons" and reason != "same content":
                 same_heads = [e for e in by_heads.get(headword_key(r.get("headwords")), []) if e.get("id") != rid]
                 if same_heads:
                     matches, reason = same_heads + [m for m in matches if m not in same_heads], "same headwords"
@@ -189,12 +194,13 @@ def schema_problems(columns: Dict[str, Dict[str, str]], checks: Dict[str, str], 
         out.append("scenarios_category_check not found")
     elif missing:
         out.append(f"scenarios_category_check lacks {missing}")
-    for name in ("scenarios_status_check", "word_comparisons_status_check"):
-        if checks.get(name) is not None and IMPORT_STATUS not in constraint_values(checks[name]):
-            out.append(f"{name} does not accept {IMPORT_STATUS}")
-    for name in ("scenarios_provenance_check", "word_comparisons_provenance_check"):
-        if checks.get(name) is not None and IMPORT_PROVENANCE not in constraint_values(checks[name]):
-            out.append(f"{name} does not accept {IMPORT_PROVENANCE}")
+    for name, value in (("scenarios_status_check", IMPORT_STATUS), ("word_comparisons_status_check", IMPORT_STATUS),
+                        ("scenarios_provenance_check", IMPORT_PROVENANCE),
+                        ("word_comparisons_provenance_check", IMPORT_PROVENANCE)):
+        if name not in checks:
+            out.append(f"{name} not found")
+        elif value not in constraint_values(checks[name]):
+            out.append(f"{name} does not accept {value}")
     for fn in ("set_scenario_status", "set_comparison_status"):
         if fn not in set(functions):
             out.append(f"function public.{fn} missing (publish / reject would fail)")
