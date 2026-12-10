@@ -166,3 +166,24 @@ export type LibraryPreview = {
   items: { id: string; title: string; level: string; category: string; category_name: string; status: string; review_state: string;
     needs_migration: boolean; problems: string[] }[];
 };
+
+export type MonitorRow = {
+  model: string; display_name: string; provider: string; model_id: string; lifecycle: Lifecycle;
+  monitoring_enabled: boolean; interval_s: number; status: string; status_since: string | null;
+  last_checked: string | null; last_success: string | null; last_failure: string | null; latency_ms: number | null;
+  http_status: number | null; consecutive_failures: number; error_category: string | null; error: string;
+  method: string | null; checks_total: number; paused_reason: string | null; next_check_in_s: number | null; checking: boolean;
+};
+
+export type MonitorOverview = {
+  settings: { enabled: boolean; default_interval_s: number; intervals: number[]; max_fast_models: number };
+  scheduler: { requested_by_environment: boolean; running: boolean; lock_held: boolean; started_at: string | null; in_flight: string[]; scope: string };
+  statuses: string[]; retention: { days: number; keep_per_model: number };
+  token_budget: { task: string; default_daily_tokens: number }; models: MonitorRow[];
+};
+
+export type MonitorHistoryItem = {
+  ts: string; model: string; provider: string; status: string | null; ok: boolean | null; latency_ms?: number | null;
+  http_status?: number | null; error_category?: string | null; error?: string; consecutive_failures?: number;
+  method: string; tokens_total: number; tokens_estimated?: boolean; source: string; skipped?: string;
+};

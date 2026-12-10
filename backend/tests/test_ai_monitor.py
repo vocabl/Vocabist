@@ -471,7 +471,7 @@ def test_one_failing_check_does_not_stop_others(monkeypatch):
 def test_history_retention_by_age_and_count():
     async def go():
         now = datetime.now(timezone.utc)
-        for i in range(30):
+        for i in reversed(range(30)):
             await state_store.append_health({"ts": (now - timedelta(minutes=i)).isoformat(), "model": "a"})
         await state_store.append_health({"ts": (now - timedelta(days=30)).isoformat(), "model": "b"})
         removed = await state_store.prune_health(10, (now - timedelta(days=7)).isoformat())
@@ -547,8 +547,8 @@ ENDPOINTS = [("get", "/api/admin/ai/monitor", None), ("get", "/api/admin/ai/moni
 
 @pytest.mark.parametrize("method,path,body", ENDPOINTS)
 def test_monitor_endpoints_require_admin(client, method, path, body):
-    assert getattr(client, method)(path, json=body).status_code == 401
-    assert getattr(client, method)(path, json=body, headers=U).status_code in (401, 403)
+    assert client.request(method.upper(), path, json=body).status_code == 401
+    assert client.request(method.upper(), path, json=body, headers=U).status_code in (401, 403)
 
 
 def test_overview_shape_and_no_secrets(client):

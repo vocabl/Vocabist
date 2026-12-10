@@ -250,14 +250,19 @@ def transition(prev: Optional[Dict[str, Any]], res: ProbeResult, ts: str, *, thr
         p["consecutive_successes"] = int(p.get("consecutive_successes", 0)) + 1
         p["last_success"] = ts
         p["retry_after_until"] = None
-        if prev_status in RECOVERING_FROM and p["consecutive_successes"] < recover:
+        recovering = bool(p.get("needs_recovery")) or prev_status in RECOVERING_FROM
+        if recovering and p["consecutive_successes"] < recover:
             status = HealthStatus.DEGRADED
         elif res.latency_ms > slow_ms:
             status = HealthStatus.DEGRADED
         else:
             status = HealthStatus.AVAILABLE
         p["last_error_category"] = None if status == HealthStatus.AVAILABLE else (
-            "recovering" if prev_status in RECOVERING_FROM and p["consecutive_successes"] < recover else "slow_response")
+            "recovering" if recovering and p["consecutive_successes"] < recover else "slow_response")
+        if recovering and p["consecutive_successes"] < recover:
+            p["needs_recovery"] = True
+        elif status == HealthStatus.AVAILABLE or p["consecutive_successes"] >= recover:
+            p["needs_recovery"] = False
         if status == HealthStatus.AVAILABLE:
             p["last_error"] = ""
     else:
@@ -273,6 +278,8 @@ def transition(prev: Optional[Dict[str, Any]], res: ProbeResult, ts: str, *, thr
             status = HealthStatus.UNAVAILABLE
         else:
             status = HealthStatus.DEGRADED
+        if status in RECOVERING_FROM:
+            p["needs_recovery"] = True          # a flaky model must show consecutive successes before AVAILABLE
         p["retry_after_until"] = ((datetime.fromisoformat(ts) + timedelta(seconds=res.retry_after)).isoformat()
                                   if res.retry_after else None)
     if status != prev_status:

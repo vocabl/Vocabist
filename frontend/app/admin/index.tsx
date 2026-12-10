@@ -36,6 +36,7 @@ const NAV = [
   { href: '/admin/models', icon: 'chip', title: 'Providers & Models', sub: 'NVIDIA hosted inference', section: 'AI' },
   { href: '/admin/routing', icon: 'call-split', title: 'Task Routing', sub: 'Model routing & fallback', section: 'AI' },
   { href: '/admin/usage', icon: 'chart-line', title: 'AI Usage', sub: 'Requests, tokens, budgets, fallbacks', section: 'AI' },
+  { href: '/admin/health', icon: 'heart-pulse', title: 'AI Model Health', sub: 'Availability checks, latency, failures', section: 'AI' },
   { href: '/admin/benchmark', icon: 'speedometer', title: 'Benchmark', sub: 'Latest completed model benchmark', section: 'AI' },
 ] as const;
 

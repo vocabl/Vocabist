@@ -7,6 +7,7 @@ import { ErrorState } from '@/components/ui/states';
 import { useApi } from '@/hooks/useApi';
 import { adminGet, request } from '@/lib/client/api';
 import { dateTime, num } from '@/lib/client/format';
+import { modelBadgeState, statusText } from '@/lib/client/health';
 import type { Health, ModelInfo, ProviderItem, ProviderReadiness } from '@/types/api';
 
 export default function HealthPage() {
@@ -24,8 +25,8 @@ export default function HealthPage() {
   ];
   const mCols: Column<ModelInfo>[] = [
     { key: 'name', header: 'Model', cell: (m) => <div><p className="font-medium text-ink">{m.display_name}</p><p className="text-xs text-muted">{m.provider}</p></div> },
-    { key: 'status', header: 'Status', cell: (m) => <HealthBadge state={!m.enabled ? 'unknown' : m.status === 'healthy' || m.status === 'available' ? 'ok'
-      : m.status === 'unconfigured' || m.status === 'unknown' ? 'unknown' : 'bad'} okText={m.status} badText={m.status} unknownText={m.enabled ? m.status : 'Disabled'} /> },
+    { key: 'status', header: 'Status', cell: (m) => <HealthBadge state={modelBadgeState(m.enabled, m.status)}
+      okText={statusText(m.status)} badText={statusText(m.status)} unknownText={m.enabled ? statusText(m.status) : 'Disabled'} /> },
     { key: 'last', header: 'Last success', hideOnMobile: true, cell: (m) => dateTime(m.last_success) },
     { key: 'fail', header: 'Failures', hideOnMobile: true, cell: (m) => num(m.failure_count ?? 0) },
   ];

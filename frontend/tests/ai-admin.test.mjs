@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   MAX_CHAIN_LENGTH, addToChain, benchmarkLine, chainProblems, eligibleModels, lifecycleLabel, lifecycleTone, metricName,
+  MONITOR_INTERVALS, healthLabel, healthTone, intervalText, isProblem, nextInterval, normaliseHealth,
   moveInChain, msText, parseDailyTokens, policyText, reliabilityText, removeFromChain, sameChain,
 } from '../src/utils/aiAdmin.ts';
 
@@ -101,4 +102,34 @@ test('the routing editor asks before saving and shows the server\'s refusal inst
   assert.ok(r.includes('Alert.alert'), 'a change is confirmed');
   assert.ok(r.includes('chainProblems'), 'client-side check mirrors the server');
   assert.ok(/catch \(e\)/.test(r) && r.includes('setError'), 'a server error is shown to the admin');
+});
+
+test('model health statuses map to a tone and label whatever their letter case', () => {
+  assert.equal(normaliseHealth(' rate-limited '), 'RATE_LIMITED');
+  assert.equal(normaliseHealth(undefined), 'UNKNOWN');
+  assert.equal(healthTone('AVAILABLE'), 'ok');
+  assert.equal(healthTone('available'), 'ok');
+  assert.equal(healthTone('DEGRADED'), 'warn');
+  assert.equal(healthTone('RATE_LIMITED'), 'warn');
+  for (const s of ['UNAVAILABLE', 'AUTH_ERROR', 'CONFIGURATION_ERROR']) { assert.equal(healthTone(s), 'bad'); assert.ok(isProblem(s)); }
+  assert.equal(healthTone('UNKNOWN'), 'neutral');
+  assert.ok(!isProblem('DEGRADED'));
+  assert.equal(healthLabel('AUTH_ERROR'), 'Auth error');
+  assert.equal(healthLabel('something_new'), 'Something new');
+  assert.deepEqual([...MONITOR_INTERVALS], [30, 60, 300]);
+  assert.equal(intervalText(30), '30 s');
+  assert.equal(intervalText(300), '5 min');
+  assert.equal(nextInterval(30), 60);
+  assert.equal(nextInterval(300), 30);
+  assert.equal(nextInterval(45), 60);
+});
+
+test('the mobile health screen goes through the backend for checks and changes, and is reachable', () => {
+  const api = src('src/api/admin.ts');
+  for (const p of ['/admin/ai/monitor', '/admin/ai/monitor/settings']) assert.ok(api.includes(p), p);
+  const screen = src('app/admin/health.tsx');
+  assert.ok(screen.includes('monitorCheck') && screen.includes('monitorSetModel') && screen.includes('monitorSetGlobal'));
+  assert.ok(/catch \(e\)/.test(screen) && screen.includes('setError'), 'a refused change is shown');
+  assert.ok(!/NVIDIA_API_KEY|nvapi-/i.test(screen), 'no credential in the screen');
+  assert.ok(src('app/admin/index.tsx').includes('/admin/health'), 'reachable from the control center');
 });

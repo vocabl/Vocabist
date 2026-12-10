@@ -128,3 +128,45 @@ export function policyText(p: { retries: number | null; fallback: boolean; outpu
   if (!p) return '—';
   return `${p.fallback ? 'Falls back' : 'No fallback'}; ${p.retries ?? 'default'} retries, backoff capped at ${p.backoff_max_s} s; output check: ${p.output_validation.replace(/_/g, ' ')}`;
 }
+
+// ---- AI model health monitor (GET/PUT/POST /admin/ai/monitor...) ---------------------------------------------
+export const MONITOR_INTERVALS = [30, 60, 300] as const;
+
+export type MonitorTone = 'ok' | 'warn' | 'bad' | 'neutral';
+
+const MONITOR_TONES: Record<string, MonitorTone> = {
+  AVAILABLE: 'ok', DEGRADED: 'warn', RATE_LIMITED: 'warn', UNAVAILABLE: 'bad', AUTH_ERROR: 'bad', CONFIGURATION_ERROR: 'bad', UNKNOWN: 'neutral',
+};
+
+const MONITOR_LABELS: Record<string, string> = {
+  AVAILABLE: 'Available', DEGRADED: 'Degraded', UNAVAILABLE: 'Unavailable', RATE_LIMITED: 'Rate limited',
+  AUTH_ERROR: 'Auth error', CONFIGURATION_ERROR: 'Configuration error', UNKNOWN: 'Unknown',
+};
+
+/** The backend sends upper-case statuses; any letter case or separator is read the same way. */
+export function normaliseHealth(status?: string | null): string {
+  return (status ?? 'UNKNOWN').trim().toUpperCase().replace(/[\s-]+/g, '_') || 'UNKNOWN';
+}
+
+export function healthTone(status?: string | null): MonitorTone {
+  return MONITOR_TONES[normaliseHealth(status)] ?? 'neutral';
+}
+
+export function healthLabel(status?: string | null): string {
+  const n = normaliseHealth(status);
+  return MONITOR_LABELS[n] ?? n.charAt(0) + n.slice(1).toLowerCase().replace(/_/g, ' ');
+}
+
+export function intervalText(seconds: number): string {
+  return seconds < 60 ? `${seconds} s` : `${seconds / 60} min`;
+}
+
+/** The next interval in the 30 / 60 / 300 cycle. */
+export function nextInterval(current: number): number {
+  const i = MONITOR_INTERVALS.indexOf(current as (typeof MONITOR_INTERVALS)[number]);
+  return MONITOR_INTERVALS[(i + 1) % MONITOR_INTERVALS.length] as number;
+}
+
+export function isProblem(status?: string | null): boolean {
+  return healthTone(status) === 'bad';
+}

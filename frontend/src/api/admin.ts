@@ -48,6 +48,17 @@ export type ProviderGroup = {
   last_health_check?: string | null; models_active?: number; models_experimental?: number; models_retired?: number;
 };
 
+export type MonitorRow = {
+  model: string; display_name: string; provider: string; lifecycle: string; monitoring_enabled: boolean; interval_s: number;
+  status: string; last_checked: string | null; last_success: string | null; latency_ms: number | null;
+  consecutive_failures: number; error_category: string | null; error: string; paused_reason: string | null; checking: boolean;
+};
+export type MonitorOverview = {
+  settings: { enabled: boolean; default_interval_s: number; intervals: number[]; max_fast_models: number };
+  scheduler: { running: boolean; requested_by_environment: boolean; scope: string };
+  retention: { days: number; keep_per_model: number }; token_budget: { default_daily_tokens: number }; models: MonitorRow[];
+};
+
 export type AiHealth = {
   breaker: { enabled: boolean; threshold: number; cooldown_s: number };
   models: { model: string; display_name: string; status: string; lifecycle: string; last_success: string | null;
@@ -159,6 +170,12 @@ export const adminApi = {
     api<{ routing: RouteInfo[] }>('/admin/ai/routing', { method: 'PUT', body: { task, chain, enabled } }),
   benchmark: () => api<AiBenchmark>('/admin/ai/benchmark'),
   aiHealth: () => api<AiHealth>('/admin/ai/health'),
+  monitor: () => api<MonitorOverview>('/admin/ai/monitor'),
+  monitorCheck: (model: string) => api<{ status: string }>(`/admin/ai/monitor/${encodeURIComponent(model)}/check`, { method: 'POST', body: {} }),
+  monitorSetModel: (model: string, patch: { enabled?: boolean; interval_s?: number }) =>
+    api<MonitorOverview>(`/admin/ai/monitor/${encodeURIComponent(model)}`, { method: 'PUT', body: patch }),
+  monitorSetGlobal: (patch: { enabled?: boolean; default_interval_s?: number }) =>
+    api<MonitorOverview>('/admin/ai/monitor/settings', { method: 'PUT', body: patch }),
   budgets: () => api<{ budgets: AiBudget[]; note: string }>('/admin/ai/budgets'),
   setBudget: (task: string, daily_tokens: number) =>
     api<{ budgets: AiBudget[] }>('/admin/ai/budgets', { method: 'PUT', body: { task, daily_tokens, enabled: true } }),

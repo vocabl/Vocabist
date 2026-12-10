@@ -6,16 +6,17 @@ import { DataTable, Facts, PageHeader, StatCard, Tabs, type Column } from '@/com
 import { ErrorState, NotAvailable } from '@/components/ui/states';
 import { useApi } from '@/hooks/useApi';
 import { adminGet } from '@/lib/client/api';
+import ModelHealthTab from './ModelHealth';
 import { dateOnly, dateTime, metricLabel, ms, num, pct, titleCase } from '@/lib/client/format';
 import type {
   AiBenchmark, AiBenchmarkModel, AiBudget, AiHealth, AiProviderGroup, Lifecycle, ModelInfo, RouteInfo, UsageAgg, UsageBucket,
 } from '@/types/api';
 
-type Tab = 'models' | 'routing' | 'usage' | 'providers' | 'benchmark';
+type Tab = 'models' | 'routing' | 'usage' | 'providers' | 'health' | 'benchmark';
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'models', label: 'Models' }, { key: 'routing', label: 'Routing' }, { key: 'usage', label: 'Usage' },
-  { key: 'providers', label: 'Providers & health' }, { key: 'benchmark', label: 'Benchmark' },
+  { key: 'providers', label: 'Providers & health' }, { key: 'health', label: 'Model health' }, { key: 'benchmark', label: 'Benchmark' },
 ];
 
 const LIFECYCLE_TONE: Record<Lifecycle, 'success' | 'neutral' | 'warning' | 'danger'> = {
@@ -284,12 +285,13 @@ export default function AiPlatformPage() {
   return (
     <>
       <PageHeader title="AI platform" crumbs={[{ label: 'Overview', href: '/' }, { label: 'AI platform' }]}
-        description="Models, routing, usage and the latest benchmark. Read-only: changes are made in the mobile admin, which validates and records them." />
+        description="Models, routing, usage and the latest benchmark. Routing and budgets are read-only here (change them in the mobile admin, which validates and records them). Model health can be checked and configured on the Model health tab." />
       <Tabs<Tab> label="AI platform sections" tabs={TABS} value={tab} onChange={setTab} />
       {tab === 'models' ? <ModelsTab /> : null}
       {tab === 'routing' ? <RoutingTab /> : null}
       {tab === 'usage' ? <UsageTab /> : null}
       {tab === 'providers' ? <ProvidersTab /> : null}
+      {tab === 'health' ? <ModelHealthTab /> : null}
       {tab === 'benchmark' ? <BenchmarkTab /> : null}
     </>
   );
