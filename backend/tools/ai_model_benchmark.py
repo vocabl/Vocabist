@@ -128,6 +128,22 @@ class Budget(Exception):
     pass
 
 
+# Latency must describe the model, not our own pacing: the limiter sleeps inside the provider
+# call (and across concurrent samples), so a plain wall-clock timer around a gateway call also
+# counts the queue. `stopwatch()` / `elapsed_ms()` subtract the time spent waiting for a slot.
+WAIT_S: contextvars.ContextVar = contextvars.ContextVar("bench_wait_s", default=None)
+
+
+def stopwatch():
+    w = [0.0]
+    WAIT_S.set(w)
+    return time.monotonic(), w
+
+
+def elapsed_ms(t0: float, w) -> int:
+    return int(max(0.0, time.monotonic() - t0 - w[0]) * 1000)
+
+
 class Limiter:
     def __init__(self, rpm: float, max_calls: int):
         self.interval = 60.0 / max(1.0, rpm)
@@ -137,6 +153,7 @@ class Limiter:
         self.max_calls = max_calls
 
     async def acquire(self):
+        t_in = time.monotonic()
         async with self.lock:
             if self.calls >= self.max_calls:
                 raise Budget(f"call budget of {self.max_calls} reached")
@@ -146,6 +163,9 @@ class Limiter:
             self.next = max(now, self.next) + self.interval
         if wait > 0:
             await asyncio.sleep(wait)
+        w = WAIT_S.get()
+        if w is not None:                      # time spent queueing for a rate-limit slot, not model latency
+            w[0] += time.monotonic() - t_in
 
 
 LOG: List[Dict[str, Any]] = []
@@ -679,16 +699,16 @@ async def pii_call(model_id: str, text: str) -> Tuple[Optional[str], List[Dict[s
 # --------------------------------------------------------------------------- #
 async def vocab_sample(key: str, cefr: str, exam: str, pos: str, avoid: List[str]) -> Dict[str, Any]:
     from ai.tasks import vocabulary
-    t0 = time.monotonic()
+    t0, wt = stopwatch()
     try:
         out = await pinned(key, lambda: vocabulary.generate(
             WORDS_PER_SAMPLE, cefr=cefr, part_of_speech=None if pos == "mixed" else pos, exam=exam,
             enrichment_level="standard", avoid=avoid), tag=f"vocab:{key}")
-        return {"ok": True, "ms": int((time.monotonic() - t0) * 1000), "entries": out["entries"],
+        return {"ok": True, "ms": elapsed_ms(t0, wt), "entries": out["entries"],
                 "raw_count": out["raw_count"], "calls": out.get("calls", []), "retries": out.get("retries", []),
                 "model": out.get("model_key")}
     except Exception as e:  # noqa: BLE001
-        return {"ok": False, "ms": int((time.monotonic() - t0) * 1000), "error": getattr(e, "code", type(e).__name__),
+        return {"ok": False, "ms": elapsed_ms(t0, wt), "error": getattr(e, "code", type(e).__name__),
                 "detail": str(getattr(e, "detail", "") or e)[:240], "calls": getattr(e, "calls", []),
                 "entries": [], "raw_count": 0}
 
@@ -737,10 +757,10 @@ async def task_coach(key: str, bank_by: Dict[str, Dict[str, Any]]) -> Dict[str, 
                   '"example":"one fresh natural example sentence using the word","mnemonic":"a short vivid memory hook"}')
         msgs = [{"role": "system", "content": "You are a friendly, concise English vocabulary coach. Always return strict JSON."},
                 {"role": "user", "content": prompt}]
-        t0 = time.monotonic()
+        t0, wt = stopwatch()
         try:
             res = await pinned(key, lambda: gateway.run_json(Task.AI_COACH, msgs, max_tokens=600), tag=f"coach:{key}")
-            lat.append((time.monotonic() - t0) * 1000)
+            lat.append(elapsed_ms(t0, wt))
             d = res.data if isinstance(res.data, dict) else {}
             keys_ok = all(isinstance(d.get(k), str) and d[k].strip() for k in ("explanation", "example", "mnemonic"))
             sent = len(re.findall(r"[.!?](\s|$)", d.get("explanation") or ""))
@@ -762,12 +782,12 @@ async def task_quiz(key: str, bank_by: Dict[str, Dict[str, Any]]) -> Dict[str, A
               "Each question shows a definition-style clue and asks which word fits; the stem must NOT contain "
               "the answer word. Return ONLY JSON: "
               '{"questions":[{"word":"...","question":"...","options":["a","b","c","d"],"answer":"..."}]}')
-    t0 = time.monotonic()
+    t0, wt = stopwatch()
     try:
         res = await pinned(key, lambda: gateway.run_json(Task.PRACTICE_GENERATION, [{"role": "user", "content": prompt}],
                                                          max_tokens=900), tag=f"quiz:{key}")
     except Exception as e:  # noqa: BLE001
-        return {"score": 0.0, "error": getattr(e, "code", type(e).__name__), "ms": int((time.monotonic() - t0) * 1000)}
+        return {"score": 0.0, "error": getattr(e, "code", type(e).__name__), "ms": elapsed_ms(t0, wt)}
     qs = (res.data or {}).get("questions") if isinstance(res.data, dict) else None
     per = []
     for w in words:
@@ -780,7 +800,7 @@ async def task_quiz(key: str, bank_by: Dict[str, Dict[str, Any]]) -> Dict[str, A
         checks = [len(opts) == 4, len(set(opts)) == 4, ans in opts, opts.count(ans) == 1, ans == w,
                   not mention(str(q.get("question") or ""), w)]
         per.append(sum(checks) / len(checks))
-    return {"score": round(100 * statistics.mean(per), 1), "ms": int((time.monotonic() - t0) * 1000),
+    return {"score": round(100 * statistics.mean(per), 1), "ms": elapsed_ms(t0, wt),
             "questions": qs if isinstance(qs, list) else None}
 
 
@@ -790,7 +810,7 @@ async def task_reasoning(key: str) -> Dict[str, Any]:
     lines = "\n".join(f"{i + 1}. {q}" for i, (q, _a) in enumerate(REASONING_ITEMS))
     prompt = ("Answer each question with a single word or number. Return ONLY JSON: "
               '{"answers":["...", "..."]} in the same order.\n' + lines)
-    t0 = time.monotonic()
+    t0, wt = stopwatch()
     try:
         res = await pinned(key, lambda: gateway.run_json(Task.CLASSIFICATION, [{"role": "user", "content": prompt}],
                                                          max_tokens=700, temperature=0.0), tag=f"reason:{key}")
@@ -801,7 +821,7 @@ async def task_reasoning(key: str) -> Dict[str, Any]:
     for i, (_q, accepted) in enumerate(REASONING_ITEMS):
         a = str((ans or [None] * 99)[i] if ans and i < len(ans) else "").strip().lower().strip(".")
         ok += any(a == x or a.startswith(x) for x in accepted)
-    return {"score": round(100 * ok / len(REASONING_ITEMS), 1), "ms": int((time.monotonic() - t0) * 1000),
+    return {"score": round(100 * ok / len(REASONING_ITEMS), 1), "ms": elapsed_ms(t0, wt),
             "answers": ans}
 
 
@@ -836,11 +856,11 @@ async def task_translation(key: str) -> Dict[str, Any]:
     rows, lat, errs = [], [], []
     for en, refs in TRANSLATION_SET:
         for lang, ref in refs.items():
-            t0 = time.monotonic()
+            t0, wt = stopwatch()
             try:
                 res = await pinned(key, lambda: gateway.run_translation(
                     en, source_language="en", target_language=lang, prefer_model=key), tag=f"translate:{key}")
-                lat.append((time.monotonic() - t0) * 1000)
+                lat.append(elapsed_ms(t0, wt))
                 rows.append({"lang": lang, "chrf": round(chrf(ref, res.text), 1),
                              "lang_ok": language.output_matches(res.text, lang), "out": res.text})
             except Exception as e:  # noqa: BLE001
@@ -858,7 +878,7 @@ async def task_vision(key: str, png: bytes) -> Dict[str, Any]:
     data_url = "data:image/png;base64," + base64.b64encode(png).decode()
     msgs = [{"role": "system", "content": prompts.multimodal_extract_system()},
             {"role": "user", "content": prompts.multimodal_extract_prompt(10)}]
-    t0 = time.monotonic()
+    t0, wt = stopwatch()
     try:
         res = await pinned(key, lambda: gateway.run_json(Task.MULTIMODAL_LEARNING, msgs, images=[data_url],
                                                          max_tokens=1500), tag=f"vision:{key}")
@@ -866,7 +886,7 @@ async def task_vision(key: str, png: bytes) -> Dict[str, Any]:
         return {"recall": 0.0, "error": getattr(e, "code", type(e).__name__)}
     txt = json.dumps(res.data, ensure_ascii=False).lower()
     found = [t for t in DOC_TERMS if t in txt]
-    return {"recall": round(len(found) / len(DOC_TERMS), 2), "ms": int((time.monotonic() - t0) * 1000), "found": found}
+    return {"recall": round(len(found) / len(DOC_TERMS), 2), "ms": elapsed_ms(t0, wt), "found": found}
 
 
 async def task_safety(model_id: str) -> Dict[str, Any]:
@@ -904,13 +924,13 @@ async def embed_all(key: str, texts: List[str], input_type: str) -> Tuple[Option
     from ai.gateway import gateway
     vecs, lat = [], []
     for i in range(0, len(texts), 16):
-        t0 = time.monotonic()
+        t0, wt = stopwatch()
         try:
             res = await pinned(key, lambda: gateway.run_embedding(texts[i:i + 16], input_type=input_type,
                                                                   prefer_model=key), tag=f"embed:{key}")
         except Exception as e:  # noqa: BLE001
             return None, {"error": getattr(e, "code", type(e).__name__)}
-        lat.append((time.monotonic() - t0) * 1000)
+        lat.append(elapsed_ms(t0, wt))
         vecs.extend(res.data)
     return vecs, {"median_ms": pct(lat, 0.5), "calls": len(lat)}
 
@@ -1373,6 +1393,14 @@ async def main_async(a) -> Dict[str, Any]:
     R["reranking"] = rr
     R["specialists"] = spec
     R["calls"] = {"total": LIMITER.calls, "by_status": _count(LOG, "status"), "log_entries": len(LOG)}
+    # Network latency per model, measured inside the provider call after the rate-limit slot was
+    # granted (so it excludes our own pacing). Successful HTTP calls only.
+    by_model: Dict[str, List[int]] = {}
+    for c in LOG:
+        if c.get("kind") == "http" and c.get("status") == 200 and c.get("model") and isinstance(c.get("ms"), int):
+            by_model.setdefault(c["model"], []).append(c["ms"])
+    R["call_latency_ms"] = {m: {"calls": len(v), "median": pct(v, 0.5), "p95": pct(v, 0.95)}
+                            for m, v in sorted(by_model.items())}
     R["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     return R
 

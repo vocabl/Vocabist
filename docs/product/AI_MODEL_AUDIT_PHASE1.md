@@ -4,32 +4,152 @@ Branch `audit/ai-model-benchmark-phase1` (from `fix/vocabulary-generation-target
 measures the current gateway with per-call token accounting). Nothing here changes production
 routing, the registry, stored embeddings, the review queue or any database.
 
-## Status: live benchmark BLOCKED (no API credentials available to CI)
+## Status: live benchmark COMPLETED (run 48598650133)
 
-The live harness is built and its full orchestration passed a mocked end-to-end run in CI
-(run 48581123807, job `mocked`). The live job then stopped before making any call:
+| Item | Value |
+|---|---|
+| Workflow run | https://github.com/vocabl/Vocabist/actions/runs/48598650133 (`workflow_dispatch`, success) |
+| Commit benchmarked | `edb93d997d9b57110f0236927af88610ecd6274c` on `audit/ai-model-benchmark-phase1` |
+| Window | 2026-12-10 16:55:37Z to 18:29:42Z (94 min) |
+| Outbound calls | **528** of the 1,400 cap (3 of them gRPC TTS), paced at 20 requests per minute |
+| HTTP outcomes | 483 × 200, 19 × 404, 5 × 410, 3 × 422, 1 × 503, 14 × no response (timeouts), 3 × TTS OK |
+| Discovery | `GET /v1/models` returned HTTP 200 with 33 models |
+| Artifacts | `backend/benchmarks/phase1/`: `results.json`, `report.md`, `calls.json`, `samples/`, `latency_corrected.json` |
 
-* the repository has no `NVIDIA_API_KEY` Actions secret. The existing NVIDIA pre-review
-  workflow on `main` logged "NVIDIA_API_KEY secret is not set" in each of its last three runs
-  (48467090785, 48262595661, 47823828465), so no workflow here has ever had the key;
-* the only key is in the Render production environment, which this audit must not and
-  cannot read;
-* the sandbox has no network route to `integrate.api.nvidia.com` or `build.nvidia.com`.
+The earlier run 48581123807 failed only because the secret had not been added yet. In this run
+the `mocked` job passed and the `live` job passed its secret check. The key appears as `***` in
+the job log, and a search of every artifact for `nvapi-` found nothing. The key is read from the
+environment and only placed in an `Authorization` header.
 
-**No model in this report has been tested live.** Every live column is BLOCKED or NOT
-TESTED. No benchmark score, latency, token figure or quality result has been produced or is
-reported. Model statements below come from NVIDIA's public catalogue pages (cited) or from the
-repository, and are labelled as such.
+Nothing here changes production routing, the registry, stored embeddings, the review queue or any
+database. All figures below come from that run, except where a line says "recomputed".
 
-### To run it
+### Measurement defect found and fixed in the harness
 
-1. Add an Actions secret `NVIDIA_API_KEY` (Settings → Secrets and variables → Actions).
-   Prefer a **separate key** from the production one: the free tier limit (about 40 requests
-   per minute per key) is shared, and the run defaults to 20 requests per minute.
-2. Re-run workflow run 48581123807 ("Re-run all jobs"), or push a change to
-   `backend/benchmarks/phase1/RUN` on this branch. It needs about 30–60 minutes and at most
-   1,400 calls, then uploads the `ai-model-benchmark` artifact (results.json, report.md,
-   calls.json, samples/).
+The harness timers wrapped the rate limiter's sleep. At 20 requests per minute that adds about
+3 s to every short call, so the report printed about 3,000 ms for translation, embeddings and
+similar tasks that really take 270 to 550 ms. The per-call `ms` in `calls.json` is measured after
+the limiter and is correct. The fix (`stopwatch()` / `elapsed_ms()` in `tools/ai_model_benchmark.py`)
+removes the wait from all workload timers and adds a per-model `call_latency_ms` block to
+`results.json` for future runs. Corrected figures for this run are in `latency_corrected.json`.
+Vocabulary scores were affected by at most 0.1 point (calls of 8 to 60 s dwarf the wait), so
+the finalists and their order do not change. The fix was verified only by compilation here; the
+mocked test runs in CI (see "Verification of the fix").
+
+### Vocabulary generation
+
+Stage 1 is 12 samples of 10 words per model. Stage 2 is 30 samples (300 words) for the top 3.
+The weights are in section 4–6.
+
+| Model | Stage 1 score | Stage 2 score | New unique words (stage 2) | JSON | Median call | Tokens per new word |
+|---|---|---|---|---|---|---|
+| Nemotron 3.5 Super VL 120B | 97.8 | 88.6 | 211 / 300 | 0.75 | 10.6 s | 201 |
+| Nemotron 3.5 Bolt E4B | 92.9 | 88.3 | 160 / 300 | 0.82 | 9.1 s | 186 |
+| Nemotron 3 Ultra 550B | 89.7 | **91.7** | 235 / 300 | 1.00 | 31.5 s | 173 |
+| Nemotron 3.5 Lightning 30B (production primary) | 68.0 | not selected | 52 / 120 | 0.24 | 10.9 s | 284 |
+| Nemotron 3 Nano Omni 30B | 58.4 | not selected | 16 / 120 | 0.11 | 1.8 s | 728 |
+| Inkling 2 Mini | 0.0 | not selected | 0 / 120 | 0.00 | none | none |
+| Inkling 2 Small | 0.0 | not selected | 0 / 120 | 0.00 | none | none |
+| Step 5 Preview | 0.0 | not selected | 0 / 120 | 0.00 | none | none |
+
+* **Finalists chosen automatically** (top 3 by stage 1): Super VL, Bolt, Ultra.
+* **Production primary:** Lightning returned unusable JSON on 6 of 12 calls (`malformed_output`, 550 to
+  1,046 completion tokens, so not a token-cap cut-off).
+* **Inkling 2 Mini and Step 5 Preview:** every call used its whole 1,900-token completion budget and
+  came back malformed. The probe responses show the models spend the budget on reasoning tokens (15 of
+  16 and 16 of 16, empty reply). Inkling 2 Small timed out after about 180 s on 12 of 12 calls. These
+  results mean "failed under Vocabist's production request shape", **not** "cannot generate
+  vocabulary": the harness only disables thinking for `nvidia/nemotron-3*` ids. Treat them as not
+  conclusively tested for this workload.
+* **Other findings:** self-duplicates are the main cost (Bolt repeats 55 of 300, Ultra 38, Super VL 34).
+  Ultra is 3 to 5 times slower than the others (p95 58.6 s).
+
+Controlled 100-word runs on the production engine (A1 / IELTS / noun, in-memory, 271-word bank):
+
+| Model | Status | Stop reason | New | Candidates | Duplicates | Failed batches | Tokens | Time |
+|---|---|---|---|---|---|---|---|---|
+| Super VL | COMPLETED | target_reached | **100** | 184 | 80 | 3 | 28,370 | 256 s |
+| Bolt | PARTIAL | saturated | 64 | 196 | 132 | 0 | 16,775 | 146 s |
+| Lightning | PARTIAL | provider_unavailable | 45 | 89 | 27 | 10 | 31,633 | 386 s |
+
+Ultra was not run in the engine test (the harness runs the top 2 plus the current primary).
+Replaying the old `main` loop on Lightning failed on its first call (`no_model_available`), so it
+shows only that the old loop stops on the first failed batch, not a duplicate rate. The mocked
+reproduction in section 7 remains the evidence for the duplicate figures.
+
+### Other text workloads (score 0 to 100; 3 coach words, 1 quiz call and 1 reasoning call per model)
+
+| Model | AI coach | Quiz | Reasoning (8 items) | Vision recall |
+|---|---|---|---|---|
+| Lightning | 100 | 50 | 75 | n/a |
+| Bolt | 100 | 50 | 100 | n/a |
+| Super VL | 100 | 100 | 100 | 1.00 |
+| Inkling 2 Mini | 100 | 100 | 100 | 1.00 |
+| Inkling 2 Small | 100 | 100 | 100 | 1.00 (68 s) |
+| Step 5 Preview | 33.3 | 0 | 100 | 0.00 (88 s) |
+| Nano Omni | 100 | 94.4 | 75 | 1.00 |
+| Ultra | 100 | 50 | 100 | n/a |
+
+The sample is tiny (one quiz call per model), so a 50 against a 100 is one bad question set, not a
+ranking. Flashcards scored 100 for every model, but it is a prospective workload with no product feature.
+
+### Translation (6 sentences × fr / es / de = 18 per model; chrF against one reference)
+
+| Model | chrF | Target language correct | Median latency (recomputed) |
+|---|---|---|---|
+| Super VL | 95.1 | 100% | 546 ms |
+| Bolt | 92.5 | 100% | 400 ms |
+| Riva Translate 4B (current primary) | 91.5 | 100% | 374 ms |
+
+The three are within 4 chrF of each other on one reference per sentence, which is not enough to
+displace Riva.
+
+### Embeddings and reranking (271 definitions, 60 queries)
+
+| Model | Dimensions | recall@1 | recall@5 | MRR | Median call (recomputed) |
+|---|---|---|---|---|---|
+| Embed 1B (current) | 2048 | 0.667 | 0.983 | 0.807 | 274 ms |
+| Embed 8B | **4096** | 0.767 | 0.983 | 0.860 | 333 ms (p95 1,118) |
+| Embed 1B + Rerank 1B | | 0.700 | 0.967 | 0.812 | 225 ms |
+| Embed 1B + Rerank 8B | | **0.900** | **1.000** | **0.944** | 3,941 ms |
+
+* **Embed 8B returns 4096 dimensions.** The earlier assumption in this document (2048-d like the 1B) was
+  wrong. It does not fit `vector(2048)` and is above pgvector's 2,000-dimension index limit; using it
+  would need requested dimensions (not tested) or a schema change plus a full re-embed.
+* **Rerankers:** both work on `https://ai.api.nvidia.com/v1/retrieval/nvidia/<model>/reranking`. The
+  underscore URL form returned 404 once for each, which explains the forum report. Rerank 8B gives the
+  largest accuracy gain but costs about 4 s per query.
+
+### Specialist endpoints
+
+| Endpoint | Result |
+|---|---|
+| Magpie TTS (gRPC) | 3 of 3 valid WAVs, 22,050 Hz, 1.7 to 2.5 s of audio, generated in 258 to 665 ms |
+| Nemotron 3.5 Content Safety | accuracy 1.0 on 6 labelled inputs (small sample) |
+| Nemotron Nano Omni as ASR | WER 4.8% over 3 phrases through chat `input_audio`; `/audio/transcriptions` is 404 |
+| Nemotron Transcribe | **not available**: HTTP 404 on `/audio/transcriptions` and chat `input_audio` (6 calls). It is not in `/v1/models`. |
+| Nemotron 3.5 Parse | **not tested**: HTTP 404 on both chat forms tried. The correct hosted endpoint is unknown. |
+| GLiNER2 PII | **not tested**: chat form returned HTTP 422 (request shape rejected), two other forms 404. |
+
+### Availability
+
+| Model | Result |
+|---|---|
+| Lightning, Bolt, Super VL, Embed 1B, Riva, Inkling 2 Mini, Step 5, Nano Omni, Ultra | AVAILABLE (HTTP 200) |
+| Inkling 2 Small | AVAILABLE but very slow (probe 14.5 s; 12 of 20 calls timed out) |
+| Embed 8B, Rerank 1B, Rerank 8B, Content Safety | AVAILABLE |
+| MiniMax M3.1 Flash, GLM-5.3-Flash | **NO_RESPONSE**: one probe each, 120 s timeout (not retried) |
+| Kimi K3.1 Pro | **HTTP 503** on one probe (router queue wait limit); no authorization error seen |
+| Kimi K3, GPT-OSS-20B, Nemotron 3 Embed 1B, Nemotron 3 Super, Muse Glimmer | **HTTP 410 confirmed live** for all five; none is in `/v1/models` |
+
+MiniMax, GLM and Kimi K3.1 Pro each got a single probe, so "unavailable" means "did not answer in that
+one attempt", not a measured failure rate.
+
+### Verification of the fix
+
+Pushing the harness fix runs no CI that executes `tests/test_ai_model_benchmark.py` (the `Backend tests`
+workflow runs only on `main`). The fix was compiled locally, but the sandbox has no access to PyPI, so
+pytest was not run here. See the final report for the CI run that exercises it.
 
 ## 1. Repository audit
 
@@ -62,34 +182,34 @@ automated fetching, HTTP 403). "Exact id" = the identifier in NVIDIA's own code 
 one was visible; otherwise the catalogue slug, which the harness checks against the live
 `/v1/models` list and never substitutes.
 
-| Grp | Model | Identifier | Source of the id | Publisher | Kind | Catalogue notes | Live |
+| Grp | Model | Identifier | Source of the id | Publisher | Kind | Catalogue notes | Live result (run 48598650133) |
 |---|---|---|---|---|---|---|---|
-| A | Nemotron 3.5 Lightning 30B A3B | `nvidia/nemotron-3.5-lightning-30b-a3b` | registry (verified live 2026-12-02 per MODEL_INVENTORY.md) | NVIDIA | chat | production primary for generation | BLOCKED |
-| A | Nemotron 3.5 Bolt E4B | `nvidia/nemotron-3.5-bolt-e4b` | registry | NVIDIA | chat | light tasks, fallback | BLOCKED |
-| A | Nemotron 3.5 Super VL 120B A12B | `nvidia/nemotron-3.5-super-vl-120b-a12b` | registry | NVIDIA | chat + vision | coach, review, visual capture | BLOCKED |
-| A | Nemotron 3.5 Embed 1B | `nvidia/nemotron-3.5-embed-1b` | registry | NVIDIA | embedding | 2048-d, dynamic dimensions supported ([support matrix](https://docs.nvidia.com/nim/nemo-retriever/embedding/latest/support-matrix.html)) | BLOCKED |
-| A | Riva Translate 4B Instruct v2 | `nvidia/riva-translate-4b-instruct-v2` | registry | NVIDIA | translation | | BLOCKED |
-| A | Magpie TTS Multilingual | NVCF function `877104f7-e885-42b9-8de8-f6e4c6303969` | registry | NVIDIA | TTS (gRPC) | not a chat model id | BLOCKED |
-| B | Inkling 2 Mini | `thinkingmachines/inkling-2-mini` | catalogue slug ([page](https://build.nvidia.com/thinkingmachines/inkling-2-mini)) | Thinking Machines | chat + vision | 26B total / 5B active MoE, up to 1M context ([NeMo docs](https://docs.nvidia.com/nemo/automodel/model-coverage/vision-language-models/thinkingmachines/Inkling-2-Mini)) | BLOCKED |
-| B | Inkling 2 Small | `thinkingmachines/inkling-2-small` | catalogue slug ([page](https://build.nvidia.com/thinkingmachines/inkling-2-small)) | Thinking Machines | chat + vision | separately listed; 594B total / 17B active, adjustable reasoning effort ([model card](https://build.nvidia.com/thinkingmachines/inkling-2-small/modelcard)) | BLOCKED |
-| B | Nemotron 3.5 Parse | `nvidia/nemotron-3.5-parse` | catalogue slug ([page](https://build.nvidia.com/nvidia/nemotron-3.5-parse)) | NVIDIA | document parser | page image → text, tables, layout, bounding boxes; the API reference mentions one PNG/JPEG per request ([API ref](https://build.nvidia.com/nvidia/nemotron-3.5-parse/apireference)) | BLOCKED |
-| B | MiniMax M3.1 Flash | `minimaxai/minimax-m3.1-flash` | catalogue slug ([page](https://build.nvidia.com/minimaxai/minimax-m3.1-flash)) | MiniMax | chat + vision | coding / agentic MoE, 1M context | BLOCKED |
-| B | Step 5 Preview | `stepfun-ai/step-5-preview` | catalogue slug ([page](https://build.nvidia.com/stepfun-ai/step-5-preview/modelcard)) | StepFun | chat + vision | preview; agentic, finance focus | BLOCKED |
-| B | GLM-5.3-Flash | `z-ai/glm-5.3-flash` | NVIDIA code sample ([build page](https://build.nvidia.com/z-ai/glm-5-3-flash/build)) | Z.ai | chat + vision | page lists structured output and reasoning, Free Endpoint available ([page](https://build.nvidia.com/z-ai/glm-5-3-flash)) | BLOCKED |
-| B | Nemotron 3 Nano Omni 30B A3B Reasoning | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` | catalogue slug ([page](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning)) | NVIDIA | omni (text, image, audio, video) | also a candidate for transcription | BLOCKED |
-| B | Nemotron 3 Ultra 550B A55B | `nvidia/nemotron-3-ultra-550b-a55b` | NVIDIA code sample ([build page](https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/build)) | NVIDIA | chat (reasoning) | frontier-scale | BLOCKED |
-| C | Kimi K3.1 Pro | `moonshotai/kimi-k3.1-pro` | catalogue slug ([page](https://build.nvidia.com/moonshotai/kimi-k3_1-pro/build)); a third-party guide uses the same name | Moonshot AI | chat | **risk:** a forum user reports the Free Endpoint works in the playground but returns an authorization error over the API ([forum](https://forums.developer.nvidia.com/t/requesting-public-api-endpoints-access-for-kimi-k3-1-pro-nvidia-nim/390467)) | BLOCKED |
-| C | Nemotron 3.5 Embed 8B | `nvidia/nemotron-3.5-embed-8b` | catalogue slug | NVIDIA | embedding | 2048-d like Embed 1B ([support matrix](https://docs.nvidia.com/nim/nemo-retriever/embedding/latest/support-matrix.html)); catalogue shows Free Endpoint | BLOCKED |
-| C | Nemotron 3.5 Rerank 1B | `nvidia/nemotron-3.5-rerank-1b` | catalogue slug ([API ref](https://build.nvidia.com/nvidia/nemotron-3_5-rerank-1b/apireference)) | NVIDIA | reranking | query + passages, 10,240-token pair limit | BLOCKED |
-| C | Nemotron 3.5 Rerank 8B | `nvidia/nemotron-3.5-rerank-8b` | catalogue slug | NVIDIA | reranking | **risk:** forum report of HTTP 404 for both rerankers through a common client ([forum](https://forums.developer.nvidia.com/t/404-not-found-when-using-nvidia-nemotron-3-5-rerank-8b-and-1b-with-nvidiarerank-in-langchain/391205)); the harness tries three documented URL forms | BLOCKED |
-| C | Nemotron Transcribe | `nvidia/nemotron-transcribe` (catalogue slug); model `Nemotron-3.5-Transcribe-30B-A4B` | [model card](https://build.nvidia.com/nvidia/nemotron-transcribe/modelcard) | NVIDIA | speech recognition | NIM docs: HTTP `/v1/audio/transcriptions` ([docs](https://docs.nvidia.com/nim/speech/latest/reference/api-references/asr/index.html)); a catalogue listing shows it as "Downloadable", so a hosted free endpoint is **not confirmed** | BLOCKED |
-| C | Nemotron 3.5 Content Safety | `nvidia/nemotron-3.5-content-safety` | catalogue slug ([API ref](https://build.nvidia.com/nvidia/nemotron-3.5-content-safety/apireference)) | NVIDIA | moderation | Gemma-3-4B based, multilingual, multimodal | BLOCKED |
-| C | GLiNER2 PII | `fastino/gliner2-pii` | catalogue slug ([model card](https://build.nvidia.com/fastino/gliner2-pii/modelcard)) | Fastino | PII detection | 42 entity types, 7 languages, 16,384-character limit | BLOCKED |
-| D | Kimi K3 | `moonshotai/kimi-k3` | registry | Moonshot AI | chat | retired in registry: HTTP 410, end of life 2026-10-15 | BLOCKED |
-| D | GPT-OSS-20B | `openai/gpt-oss-20b` | registry | OpenAI | chat | retired: HTTP 410, end of life 2026-11-18 | BLOCKED |
-| D | Nemotron 3 Embed 1B | `nvidia/nemotron-3-embed-1b` | registry | NVIDIA | embedding | retired: HTTP 410, end of life 2026-11-23 (767 v1 vectors kept) | BLOCKED |
-| D | Nemotron 3 Super 120B A12B | `nvidia/nemotron-3-super-120b-a12b` | registry | NVIDIA | chat | retired: HTTP 410 observed 2026-12-02 | BLOCKED |
-| D | Muse Glimmer 30B | `meta/muse-glimmer-30b` | registry | Meta | chat + vision | retired: HTTP 410, end of life 2026-11-24 | BLOCKED |
+| A | Nemotron 3.5 Lightning 30B A3B | `nvidia/nemotron-3.5-lightning-30b-a3b` | registry (verified live 2026-12-02 per MODEL_INVENTORY.md) | NVIDIA | chat | production primary for generation | AVAILABLE; vocabulary 68.0, 6/12 calls malformed |
+| A | Nemotron 3.5 Bolt E4B | `nvidia/nemotron-3.5-bolt-e4b` | registry | NVIDIA | chat | light tasks, fallback | AVAILABLE; vocabulary 88.3 (stage 2) |
+| A | Nemotron 3.5 Super VL 120B A12B | `nvidia/nemotron-3.5-super-vl-120b-a12b` | registry | NVIDIA | chat + vision | coach, review, visual capture | AVAILABLE; vocabulary 88.6 (stage 2), engine 100/100 |
+| A | Nemotron 3.5 Embed 1B | `nvidia/nemotron-3.5-embed-1b` | registry | NVIDIA | embedding | 2048-d, dynamic dimensions supported ([support matrix](https://docs.nvidia.com/nim/nemo-retriever/embedding/latest/support-matrix.html)) | AVAILABLE; 2048-d, MRR 0.807 |
+| A | Riva Translate 4B Instruct v2 | `nvidia/riva-translate-4b-instruct-v2` | registry | NVIDIA | translation | | AVAILABLE; chrF 91.5 |
+| A | Magpie TTS Multilingual | NVCF function `877104f7-e885-42b9-8de8-f6e4c6303969` | registry | NVIDIA | TTS (gRPC) | not a chat model id | WORKS; 3/3 valid WAV |
+| B | Inkling 2 Mini | `thinkingmachines/inkling-2-mini` | catalogue slug ([page](https://build.nvidia.com/thinkingmachines/inkling-2-mini)) | Thinking Machines | chat + vision | 26B total / 5B active MoE, up to 1M context ([NeMo docs](https://docs.nvidia.com/nemo/automodel/model-coverage/vision-language-models/thinkingmachines/Inkling-2-Mini)) | AVAILABLE; vocabulary failed (reasoning budget) |
+| B | Inkling 2 Small | `thinkingmachines/inkling-2-small` | catalogue slug ([page](https://build.nvidia.com/thinkingmachines/inkling-2-small)) | Thinking Machines | chat + vision | separately listed; 594B total / 17B active, adjustable reasoning effort ([model card](https://build.nvidia.com/thinkingmachines/inkling-2-small/modelcard)) | AVAILABLE but timeouts (12/12 vocabulary calls) |
+| B | Nemotron 3.5 Parse | `nvidia/nemotron-3.5-parse` | catalogue slug ([page](https://build.nvidia.com/nvidia/nemotron-3.5-parse)) | NVIDIA | document parser | page image → text, tables, layout, bounding boxes; the API reference mentions one PNG/JPEG per request ([API ref](https://build.nvidia.com/nvidia/nemotron-3.5-parse/apireference)) | NOT TESTED (HTTP 404 on tried forms) |
+| B | MiniMax M3.1 Flash | `minimaxai/minimax-m3.1-flash` | catalogue slug ([page](https://build.nvidia.com/minimaxai/minimax-m3.1-flash)) | MiniMax | chat + vision | coding / agentic MoE, 1M context | NO_RESPONSE (120 s, 1 probe) |
+| B | Step 5 Preview | `stepfun-ai/step-5-preview` | catalogue slug ([page](https://build.nvidia.com/stepfun-ai/step-5-preview/modelcard)) | StepFun | chat + vision | preview; agentic, finance focus | AVAILABLE; vocabulary failed (reasoning budget), coach 33.3 |
+| B | GLM-5.3-Flash | `z-ai/glm-5.3-flash` | NVIDIA code sample ([build page](https://build.nvidia.com/z-ai/glm-5-3-flash/build)) | Z.ai | chat + vision | page lists structured output and reasoning, Free Endpoint available ([page](https://build.nvidia.com/z-ai/glm-5-3-flash)) | NO_RESPONSE (120 s, 1 probe) |
+| B | Nemotron 3 Nano Omni 30B A3B Reasoning | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` | catalogue slug ([page](https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning)) | NVIDIA | omni (text, image, audio, video) | also a candidate for transcription | AVAILABLE; vocabulary 58.4; ASR WER 4.8% |
+| B | Nemotron 3 Ultra 550B A55B | `nvidia/nemotron-3-ultra-550b-a55b` | NVIDIA code sample ([build page](https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/build)) | NVIDIA | chat (reasoning) | frontier-scale | AVAILABLE; vocabulary 91.7 (stage 2), 31 s median |
+| C | Kimi K3.1 Pro | `moonshotai/kimi-k3.1-pro` | catalogue slug ([page](https://build.nvidia.com/moonshotai/kimi-k3_1-pro/build)); a third-party guide uses the same name | Moonshot AI | chat | **risk:** a forum user reports the Free Endpoint works in the playground but returns an authorization error over the API ([forum](https://forums.developer.nvidia.com/t/requesting-public-api-endpoints-access-for-kimi-k3-1-pro-nvidia-nim/390467)) | HTTP 503 (1 probe) |
+| C | Nemotron 3.5 Embed 8B | `nvidia/nemotron-3.5-embed-8b` | catalogue slug | NVIDIA | embedding | expected 2048-d like Embed 1B; **live: 4096-d** ([support matrix](https://docs.nvidia.com/nim/nemo-retriever/embedding/latest/support-matrix.html)); catalogue shows Free Endpoint | AVAILABLE; **4096-d**, MRR 0.860 |
+| C | Nemotron 3.5 Rerank 1B | `nvidia/nemotron-3.5-rerank-1b` | catalogue slug ([API ref](https://build.nvidia.com/nvidia/nemotron-3_5-rerank-1b/apireference)) | NVIDIA | reranking | query + passages, 10,240-token pair limit | AVAILABLE; MRR 0.812 |
+| C | Nemotron 3.5 Rerank 8B | `nvidia/nemotron-3.5-rerank-8b` | catalogue slug | NVIDIA | reranking | **risk:** forum report of HTTP 404 for both rerankers through a common client ([forum](https://forums.developer.nvidia.com/t/404-not-found-when-using-nvidia-nemotron-3-5-rerank-8b-and-1b-with-nvidiarerank-in-langchain/391205)); the harness tries three documented URL forms | AVAILABLE; MRR 0.944, ~4 s |
+| C | Nemotron Transcribe | `nvidia/nemotron-transcribe` (catalogue slug); model `Nemotron-3.5-Transcribe-30B-A4B` | [model card](https://build.nvidia.com/nvidia/nemotron-transcribe/modelcard) | NVIDIA | speech recognition | NIM docs: HTTP `/v1/audio/transcriptions` ([docs](https://docs.nvidia.com/nim/speech/latest/reference/api-references/asr/index.html)); a catalogue listing shows it as "Downloadable", so a hosted free endpoint is **not confirmed** | NOT AVAILABLE (HTTP 404) |
+| C | Nemotron 3.5 Content Safety | `nvidia/nemotron-3.5-content-safety` | catalogue slug ([API ref](https://build.nvidia.com/nvidia/nemotron-3.5-content-safety/apireference)) | NVIDIA | moderation | Gemma-3-4B based, multilingual, multimodal | AVAILABLE; accuracy 1.0 (6 inputs) |
+| C | GLiNER2 PII | `fastino/gliner2-pii` | catalogue slug ([model card](https://build.nvidia.com/fastino/gliner2-pii/modelcard)) | Fastino | PII detection | 42 entity types, 7 languages, 16,384-character limit | NOT TESTED (HTTP 422 / 404) |
+| D | Kimi K3 | `moonshotai/kimi-k3` | registry | Moonshot AI | chat | retired in registry: HTTP 410, end of life 2026-10-15 | RETIRED confirmed (HTTP 410) |
+| D | GPT-OSS-20B | `openai/gpt-oss-20b` | registry | OpenAI | chat | retired: HTTP 410, end of life 2026-11-18 | RETIRED confirmed (HTTP 410) |
+| D | Nemotron 3 Embed 1B | `nvidia/nemotron-3-embed-1b` | registry | NVIDIA | embedding | retired: HTTP 410, end of life 2026-11-23 (767 v1 vectors kept) | RETIRED confirmed (HTTP 410) |
+| D | Nemotron 3 Super 120B A12B | `nvidia/nemotron-3-super-120b-a12b` | registry | NVIDIA | chat | retired: HTTP 410 observed 2026-12-02 | RETIRED confirmed (HTTP 410) |
+| D | Muse Glimmer 30B | `meta/muse-glimmer-30b` | registry | Meta | chat + vision | retired: HTTP 410, end of life 2026-11-24 | RETIRED confirmed (HTTP 410) |
 
 Rate limits and quota: on the free tier NVIDIA documents rate limits, not per-token billing. The
 limit is up to about 40 requests per minute for most models and is not unlimited. NVIDIA staff
@@ -101,9 +221,9 @@ as guaranteed availability. Cost per token: none published for the free endpoint
 estimate is given.
 
 Deprecation: the five group D models are retired in the repository on the basis of HTTP 410
-answers recorded in late 2026. That still needs live re-confirmation (BLOCKED).
+answers recorded in late 2026. This was re-confirmed live in run 48598650133: all five answered HTTP 410 and none is listed in `/v1/models`.
 
-## 4–6. Benchmark design (ready; results BLOCKED)
+## 4–6. Benchmark design (results are in the live results section above)
 
 `backend/tools/ai_model_benchmark.py`, run by `.github/workflows/ai-model-benchmark.yml`:
 
@@ -188,48 +308,63 @@ the blocked benchmark. The permanent fix is implemented and CI-verified on
 
 ## 8. Benchmark comparison and classification
 
+Classification is evidence from run 48598650133 only. It changes nothing in production; Phase 2 has not started.
+
 | Workload | Live evidence | Classification |
 |---|---|---|
-| Vocabulary generation | none (BLOCKED) | keep current production (Lightning, Super VL, Bolt); no candidate classified |
-| AI Coach (tutor-like) | none | keep current |
-| Quiz generation | none; no product feature | not applicable yet |
-| Reasoning | none | not classified |
-| Document extraction | none; Parse is the only document parser candidate | Parse: candidate SPECIALIST, untested |
-| Translation | none | keep Riva Translate → Super VL → Bolt |
-| TTS | none | keep Magpie |
-| Speech recognition | none; Transcribe hosted endpoint unconfirmed | Transcribe: candidate SPECIALIST, untested |
-| Embeddings | none | keep Embed 1B (v2); Embed 8B candidate, untested |
-| Reranking | none; no product feature | candidates, untested |
-| Retired group D | repository records only | RETIRED (unchanged) |
-
-Without live evidence no model is RECOMMENDED PRIMARY, RECOMMENDED FALLBACK or EXPERIMENTAL,
-and none is BLOCKED or UNSUPPORTED on the basis of a test. Every group B and C model is
-**NOT TESTED** (credentials).
+| Vocabulary generation | Section "Vocabulary generation" | Super VL: **finalist, strongest on the production engine** (100/100 words, 3 failed batches). Bolt: finalist, fastest and cheapest per call, saturates at 64 of 100. Ultra: finalist, best stage-2 quality (91.7), but a 31 s median call. Lightning (current primary): **underperformed** (68.0; 6/12 malformed; engine 45/100, provider_unavailable). Nano Omni: not suitable (JSON 0.11). Inkling Mini/Small and Step 5: inconclusive (see below). |
+| AI Coach | 100 for every model except Step 5 (33.3) | No separation; keep current |
+| Quiz generation | 1 call per model; no product feature | not classified |
+| Reasoning | 8 items; 75 to 100 | not classified |
+| Document extraction | Parse endpoint not reached (404) | Parse: UNTESTED (endpoint unknown) |
+| Translation | chrF 91.5 / 92.5 / 95.1; 100% language ok | all three acceptable; no evidence to replace Riva |
+| TTS | 3/3 valid | Magpie works |
+| Speech recognition | Transcribe unavailable (404); Nano Omni WER 4.8% (3 phrases) | Transcribe: UNAVAILABLE; Nano Omni: candidate EXPERIMENTAL |
+| Embeddings | 1B MRR 0.807; 8B 0.860 but 4096-d | 8B: candidate EXPERIMENTAL; dimension and re-embed cost |
+| Reranking | 8B MRR 0.944; 1B 0.812 | Rerank 8B: candidate EXPERIMENTAL (no product feature; 4 s) |
+| Content safety / PII | safety 1.0 (6 inputs); PII endpoint not reached | safety: candidate; PII: UNTESTED |
+| Retired group D | HTTP 410 live for all five | RETIRED confirmed |
+| MiniMax M3.1 Flash, GLM-5.3-Flash, Kimi K3.1 Pro | no response / 503 on one probe | UNAVAILABLE in this run; retest before any decision |
 
 ## 9. Deliverables status
 
 | # | Deliverable | Status |
 |---|---|---|
 | 1 | Provider inventory | done (section 2) |
-| 2 | Exact model identifiers | catalogue/registry ids listed; live verification BLOCKED |
-| 3 | Endpoint availability | BLOCKED |
-| 4 | Live API results | BLOCKED (0 live calls) |
-| 5 | Benchmark comparison | BLOCKED (harness ready, mocked-verified) |
-| 6 | Sample vocabulary outputs | BLOCKED (will be in `samples/`) |
-| 7 | Duplicate-rate comparison | BLOCKED (live); reproduction of the reported rates done (mocked) |
-| 8 | Token and latency comparison | BLOCKED |
+| 2 | Exact model identifiers | verified against live `/v1/models` (33 ids); Magpie by NVCF function id |
+| 3 | Endpoint availability | done (live results above) |
+| 4 | Live API results | done: 528 calls |
+| 5 | Benchmark comparison | done for vocabulary, coach, translation, embeddings, reranking, TTS, safety; thin for quiz and reasoning |
+| 6 | Sample vocabulary outputs | `backend/benchmarks/phase1/samples/` (8 files) |
+| 7 | Duplicate-rate comparison | stage 2 self-duplicates and 100-word engine runs; old-loop replay not meaningful |
+| 8 | Token and latency comparison | tokens in results.json; latency corrected in `latency_corrected.json` |
 | 9 | Generation stopping root cause | done (section 7) |
-| 10 | Recommended production routing | keep current until the benchmark runs |
-| 11 | Database and migration risks | done (below) |
-| 12 | Phase 2 plan | done (below) |
+| 10 | Recommended production routing | none; Phase 2 decision (evidence above favours reviewing the Lightning primary) |
+| 11 | Database and migration risks | done (section 10) |
+| 12 | Phase 2 plan | done (section 11) |
+
+### Unresolved blockers and gaps
+
+1. Inkling 2 Mini, Inkling 2 Small and Step 5 Preview are untested for vocabulary generation in a fair
+   configuration (thinking not disabled, 1,900-token budget). A targeted re-run with a higher budget or
+   a reasoning-effort setting would decide them.
+2. Nemotron 3.5 Parse and GLiNER2 PII: the correct hosted request format or URL is unknown (404 / 422).
+3. Nemotron Transcribe has no hosted endpoint on this key.
+4. MiniMax, GLM and Kimi K3.1 Pro each had one probe only.
+5. Ultra was not run through the production engine.
+6. Notes, Exam Architect and PYQ remain NOT TESTED (no feature, no ground truth).
+7. Quiz, reasoning and content-safety samples are very small.
+8. Production's primary (Lightning) failed on half of its 10-word calls in this run. This is a finding for
+   Phase 2, and nothing was changed.
 
 ## 10. Database and migration risks
 
-* **Embedding dimensions and indexes:** Embed 1B and 8B are both 2048-d, so `vector(2048)`
-  fits without a schema change. But pgvector's HNSW and IVFFlat indexes accept at most 2,000
-  dimensions for `vector`. Today there is no index (exact scan, fine at a few hundred words).
-  Indexing later needs `halfvec(2048)`, or requested dimensions below 2,000 (both models
-  support dynamic dimensions). That is a new embedding identity and a full re-embed.
+* **Embedding dimensions and indexes:** Embed 1B returns 2048 dimensions and fits `vector(2048)`.
+  **Embed 8B returned 4096 dimensions live**, so it does not fit the current column without a
+  schema change or a requested lower dimension (not tested). pgvector's HNSW and IVFFlat indexes
+  accept at most 2,000 dimensions for `vector`. Today there is no index (exact scan, fine at a few
+  hundred words). Indexing later needs `halfvec(2048)`, or requested dimensions below 2,000. That is
+  a new embedding identity and a full re-embed.
 * **Embedding spaces:** 1B and 8B (or a different dimension) are different embedding spaces.
   They must get their own `(embedding_model, embedding_version)`, a full re-embed,
   recalibrated thresholds (`ai/dedup.py` profiles) and an explicit switch of
