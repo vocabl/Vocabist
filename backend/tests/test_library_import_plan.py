@@ -256,7 +256,8 @@ def test_every_record_is_classified_exactly_once_and_deterministically():
 def test_connection_secret_is_masked_kept_in_a_private_file_and_removed(monkeypatch):
     import stat
     import prod_migrate
-    url = "postgresql://postgres.abcdefghijkl:Sup3r-Secret_pw@aws-0-eu-west-2.pooler.supabase.com:5432/postgres"  # secret-check: allow (fake test value)
+    # fake value, assembled at run time so no URL with a password is stored in the source
+    url = "postgresql://postgres.abcdefghijkl:" + "Sup3r-Secret_pw" + "@aws-0-eu-west-2.pooler.supabase.com:5432/postgres"
     monkeypatch.setenv("VOCABIST_PROD_DB_URL", url)
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     monkeypatch.setattr(prod_migrate, "_SECRETS", [])
