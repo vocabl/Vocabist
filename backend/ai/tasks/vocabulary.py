@@ -89,6 +89,7 @@ async def generate(
         "provider": res.provider,
         "model_id": res.model_id,
         "fallback_used": res.fallback_used,
+        "served_model": res.served_model,       # the model id the provider says answered
         "attempts": res.attempts,
         "usage": res.usage or {},
         # every model call of this batch (failed fallbacks included) with token usage,

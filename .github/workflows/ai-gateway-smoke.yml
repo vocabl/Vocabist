@@ -1,0 +1,76 @@
+name: AI gateway smoke test (Phase 2, live)
+
+# About a dozen real calls through the modernised gateway (tools/ai_gateway_smoke.py): exact model pinning,
+# default routing, a real fallback (a missing model falls through to Bolt), translation, embeddings,
+# text-to-speech, structured output and usage accounting. Not a benchmark. Uses only the repository
+# secret NVIDIA_API_KEY (environment, Authorization header only); no database; a temporary state
+# directory; the mocked test must pass first.
+#
+# Runs when this workflow or backend/benchmarks/phase2/RUN_SMOKE changes on the Phase 2 branch (that push
+# trigger also registers a workflow that lives off the default branch), or manually.
+on:
+  push:
+    branches: [feature/ai-provider-modernization-phase2]
+    paths:
+      - .github/workflows/ai-gateway-smoke.yml
+      - backend/benchmarks/phase2/RUN_SMOKE
+  workflow_dispatch:
+    inputs:
+      max_calls:
+        description: Hard cap on outbound calls
+        default: "40"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-model-benchmark
+  cancel-in-progress: false
+
+jobs:
+  mocked:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt pytest==9.1.1 pillow==12.0.0 wordfreq==3.1.1
+      - name: Smoke tool against a fake NVIDIA (mocked; not a live result)
+        run: python -m pytest -q tests/test_ai_gateway_smoke.py
+
+  live:
+    needs: mocked
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt pillow==12.0.0 wordfreq==3.1.1
+      - name: Live smoke test
+        run: |
+          if [ -z "$NVIDIA_API_KEY" ]; then echo "::error::NVIDIA_API_KEY secret is not set"; exit 1; fi
+          python tools/ai_gateway_smoke.py --out "$RUNNER_TEMP/smoke" --max-rpm 20 \
+            --max-calls "${{ github.event.inputs.max_calls || '40' }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-gateway-smoke
+          path: ${{ runner.temp }}/smoke
+          retention-days: 30

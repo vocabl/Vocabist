@@ -124,7 +124,7 @@ def _requirements(path):
     for line in _read(*path).splitlines():
         line = line.split("#", 1)[0].strip()
         if line and not line.startswith("-"):
-            out.append(re.split(r"[=<>!~ ]", line, 1)[0].lower())
+            out.append(re.split(r"[=<>!~ ]", line, maxsplit=1)[0].lower())
     return out
 
 
