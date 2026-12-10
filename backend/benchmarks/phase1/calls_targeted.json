@@ -1,0 +1,790 @@
+[
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "moonshotai/kimi-k3.1-pro",
+"status": 503,
+"ms": 15141,
+"retry_after": null,
+"tag": "probe1:moonshotai/kimi-k3.1-pro",
+"t": 1796929469.624
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "moonshotai/kimi-k3.1-pro",
+"status": 200,
+"ms": 10392,
+"retry_after": null,
+"tag": "probe2:moonshotai/kimi-k3.1-pro",
+"t": 1796929480.016
+},
+{
+"kind": "http-direct",
+"path": "https://integrate.api.nvidia.com/v1/chat/completions",
+"model": "minimaxai/minimax-m3.1-flash",
+"status": null,
+"error": "ReadTimeout",
+"ms": 90223,
+"tag": "probe1:minimaxai/minimax-m3.1-flash",
+"t": 1796929538.702
+},
+{
+"kind": "http-direct",
+"path": "https://integrate.api.nvidia.com/v1/chat/completions",
+"model": "z-ai/glm-5.3-flash",
+"status": null,
+"error": "ReadTimeout",
+"ms": 90096,
+"tag": "probe1:z-ai/glm-5.3-flash",
+"t": 1796929541.579
+},
+{
+"kind": "http-direct",
+"path": "https://integrate.api.nvidia.com/v1/chat/completions",
+"model": "minimaxai/minimax-m3.1-flash",
+"status": null,
+"error": "ReadTimeout",
+"ms": 90162,
+"tag": "probe2:minimaxai/minimax-m3.1-flash",
+"t": 1796929628.866
+},
+{
+"kind": "http-direct",
+"path": "https://integrate.api.nvidia.com/v1/chat/completions",
+"model": "z-ai/glm-5.3-flash",
+"status": null,
+"error": "ReadTimeout",
+"ms": 90068,
+"tag": "probe2:z-ai/glm-5.3-flash",
+"t": 1796929631.772
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 3442,
+"retry_after": null,
+"tag": "diag:thinkingmachines/inkling-2-mini:effort-none",
+"t": 1796929635.216
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 12997,
+"usage": {
+"prompt_tokens": 466,
+"completion_tokens": 1900,
+"total_tokens": 2366,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1899
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-none",
+"t": 1796929662.775
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 14255,
+"usage": {
+"prompt_tokens": 520,
+"completion_tokens": 1900,
+"total_tokens": 2420,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1700
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-none",
+"t": 1796929677.031
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 10005,
+"usage": {
+"prompt_tokens": 419,
+"completion_tokens": 1900,
+"total_tokens": 2319,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1899
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-none",
+"t": 1796929687.037
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "stepfun-ai/step-5-preview",
+"status": 200,
+"ms": 52822,
+"retry_after": null,
+"tag": "diag:stepfun-ai/step-5-preview:effort-low",
+"t": 1796929687.599
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "moonshotai/kimi-k3.1-pro",
+"status": 200,
+"ms": 45578,
+"retry_after": null,
+"tag": "diag:moonshotai/kimi-k3.1-pro:effort-low",
+"t": 1796929692.355
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 15726,
+"usage": {
+"prompt_tokens": 468,
+"completion_tokens": 1900,
+"total_tokens": 2368,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1899
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-none",
+"t": 1796929702.764
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 2821,
+"retry_after": null,
+"tag": "diag:thinkingmachines/inkling-2-mini:effort-low",
+"t": 1796929705.586
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "moonshotai/kimi-k3.1-pro",
+"status": 503,
+"error": "provider_server_error",
+"ms": 15162,
+"retry_after": null,
+"detail": "{\"message\":\"router policy class \\\"default\\\" queue max_wait_ms limit reached (current=15000, limit=15000)\",\"type\":\"Overloaded\",\"code\":503,\"details\":{\"policy_class\":\"default\",\"limit_kind\":\"max_wait_ms\",",
+"tag": "vocab:targeted:moonshotai/kimi-k3.1-pro:effort-low",
+"t": 1796929708.201
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 7268,
+"usage": {
+"prompt_tokens": 468,
+"completion_tokens": 1887,
+"total_tokens": 2355,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 830
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low",
+"t": 1796929713.034
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "moonshotai/kimi-k3.1-pro",
+"status": 503,
+"error": "provider_server_error",
+"ms": 15197,
+"retry_after": null,
+"detail": "{\"message\":\"router policy class \\\"default\\\" queue max_wait_ms limit reached (current=15000, limit=15000)\",\"type\":\"Overloaded\",\"code\":503,\"details\":{\"policy_class\":\"default\",\"limit_kind\":\"max_wait_ms\",",
+"tag": "vocab:targeted:moonshotai/kimi-k3.1-pro:effort-low",
+"t": 1796929724.2
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-small",
+"status": 200,
+"ms": 89093,
+"retry_after": null,
+"tag": "diag:thinkingmachines/inkling-2-small:effort-low",
+"t": 1796929726.87
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 17707,
+"usage": {
+"prompt_tokens": 522,
+"completion_tokens": 1900,
+"total_tokens": 2422,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 766
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low",
+"t": 1796929730.742
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 6761,
+"usage": {
+"prompt_tokens": 421,
+"completion_tokens": 1900,
+"total_tokens": 2321,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1364
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low",
+"t": 1796929737.505
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "moonshotai/kimi-k3.1-pro",
+"status": 503,
+"error": "provider_server_error",
+"ms": 15122,
+"retry_after": null,
+"detail": "{\"message\":\"router policy class \\\"default\\\" queue max_wait_ms limit reached (current=15001, limit=15000)\",\"type\":\"Overloaded\",\"code\":503,\"details\":{\"policy_class\":\"default\",\"limit_kind\":\"max_wait_ms\",",
+"tag": "vocab:targeted:moonshotai/kimi-k3.1-pro:effort-low",
+"t": 1796929739.323
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 5760,
+"usage": {
+"prompt_tokens": 470,
+"completion_tokens": 1900,
+"total_tokens": 2370,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 891
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low",
+"t": 1796929743.266
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "z-ai/glm-5.3-flash",
+"status": 200,
+"ms": 100419,
+"retry_after": null,
+"tag": "diag:z-ai/glm-5.3-flash:effort-low",
+"t": 1796929744.196
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 2437,
+"retry_after": null,
+"tag": "diag:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796929746.616
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "stepfun-ai/step-5-preview",
+"status": 200,
+"ms": 62962,
+"usage": {
+"prompt_tokens": 405,
+"completion_tokens": 1900,
+"total_tokens": 2305,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1900
+}
+},
+"tag": "vocab:targeted:stepfun-ai/step-5-preview:effort-low",
+"t": 1796929753.003
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "moonshotai/kimi-k3.1-pro",
+"status": 503,
+"error": "provider_server_error",
+"ms": 15286,
+"retry_after": null,
+"detail": "{\"message\":\"router policy class \\\"default\\\" queue max_wait_ms limit reached (current=15001, limit=15000)\",\"type\":\"Overloaded\",\"code\":503,\"details\":{\"policy_class\":\"default\",\"limit_kind\":\"max_wait_ms\",",
+"tag": "vocab:targeted:moonshotai/kimi-k3.1-pro:effort-low",
+"t": 1796929755.793
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 14254,
+"usage": {
+"prompt_tokens": 468,
+"completion_tokens": 3254,
+"total_tokens": 3722,
+"prompt_tokens_details": {
+"cached_tokens": 384
+},
+"completion_tokens_details": {
+"reasoning_tokens": 2015
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796929764.437
+},
+{
+"kind": "http-direct",
+"path": "https://integrate.api.nvidia.com/v1/chat/completions",
+"model": "minimaxai/minimax-m3.1-flash",
+"status": null,
+"error": "ReadTimeout",
+"ms": 150105,
+"tag": "diag:minimaxai/minimax-m3.1-flash:effort-low",
+"t": 1796929790.883
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 29140,
+"usage": {
+"prompt_tokens": 522,
+"completion_tokens": 2715,
+"total_tokens": 3237,
+"prompt_tokens_details": {
+"cached_tokens": 512
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1376
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796929793.578
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "stepfun-ai/step-5-preview",
+"status": 200,
+"ms": 46209,
+"usage": {
+"prompt_tokens": 456,
+"completion_tokens": 1900,
+"total_tokens": 2356,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1900
+}
+},
+"tag": "vocab:targeted:stepfun-ai/step-5-preview:effort-low",
+"t": 1796929799.389
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 10532,
+"usage": {
+"prompt_tokens": 421,
+"completion_tokens": 2009,
+"total_tokens": 2430,
+"prompt_tokens_details": {
+"cached_tokens": 384
+},
+"completion_tokens_details": {
+"reasoning_tokens": 614
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796929804.418
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 11160,
+"usage": {
+"prompt_tokens": 470,
+"completion_tokens": 1947,
+"total_tokens": 2417,
+"prompt_tokens_details": {
+"cached_tokens": 384
+},
+"completion_tokens_details": {
+"reasoning_tokens": 567
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796929815.58
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 5455,
+"retry_after": null,
+"tag": "jsonmode:thinkingmachines/inkling-2-mini",
+"t": 1796929821.042
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "z-ai/glm-5.3-flash",
+"status": 200,
+"ms": 79953,
+"usage": {
+"prompt_tokens": 391,
+"completion_tokens": 694,
+"total_tokens": 1085,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 26
+}
+},
+"tag": "vocab:targeted:z-ai/glm-5.3-flash:effort-low",
+"t": 1796929827.132
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "stepfun-ai/step-5-preview",
+"status": 200,
+"ms": 75401,
+"usage": {
+"prompt_tokens": 347,
+"completion_tokens": 1900,
+"total_tokens": 2247,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1900
+}
+},
+"tag": "vocab:targeted:stepfun-ai/step-5-preview:effort-low",
+"t": 1796929874.792
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-small",
+"status": null,
+"error": "timeout",
+"ms": 150099,
+"retry_after": null,
+"detail": "",
+"tag": "vocab:targeted:thinkingmachines/inkling-2-small:effort-low",
+"t": 1796929877.301
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "stepfun-ai/step-5-preview",
+"status": 200,
+"ms": 54461,
+"usage": {
+"prompt_tokens": 404,
+"completion_tokens": 1900,
+"total_tokens": 2304,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1900
+}
+},
+"tag": "vocab:targeted:stepfun-ai/step-5-preview:effort-low",
+"t": 1796929929.254
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "z-ai/glm-5.3-flash",
+"status": 200,
+"ms": 110915,
+"usage": {
+"prompt_tokens": 442,
+"completion_tokens": 781,
+"total_tokens": 1223,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:targeted:z-ai/glm-5.3-flash:effort-low",
+"t": 1796929938.049
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "minimaxai/minimax-m3.1-flash",
+"status": null,
+"error": "timeout",
+"ms": 150066,
+"retry_after": null,
+"detail": "",
+"tag": "vocab:targeted:minimaxai/minimax-m3.1-flash:effort-low",
+"t": 1796929940.951
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "stepfun-ai/step-5-preview",
+"status": 200,
+"ms": 23746,
+"retry_after": null,
+"tag": "diag:stepfun-ai/step-5-preview:effort-low-cap6000",
+"t": 1796929953.001
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-small",
+"status": 200,
+"ms": 82133,
+"usage": {
+"prompt_tokens": 522,
+"completion_tokens": 1754,
+"total_tokens": 2276,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 332
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-small:effort-low",
+"t": 1796929959.928
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-small",
+"status": 200,
+"ms": 34056,
+"retry_after": null,
+"tag": "jsonmode:thinkingmachines/inkling-2-small",
+"t": 1796929993.987
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "minimaxai/minimax-m3.1-flash",
+"status": 200,
+"ms": 142134,
+"usage": {
+"prompt_tokens": 606,
+"completion_tokens": 945,
+"total_tokens": 1551,
+"prompt_tokens_details": {
+"cached_tokens": 128
+},
+"completion_tokens_details": {
+"reasoning_tokens": 185
+}
+},
+"tag": "vocab:targeted:minimaxai/minimax-m3.1-flash:effort-low",
+"t": 1796930083.187
+},
+{
+"kind": "http-direct",
+"path": "https://integrate.api.nvidia.com/v1/chat/completions",
+"model": "z-ai/glm-5.3-flash",
+"status": null,
+"error": "ReadTimeout",
+"ms": 150117,
+"tag": "jsonmode:z-ai/glm-5.3-flash",
+"t": 1796930088.169
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "stepfun-ai/step-5-preview",
+"status": null,
+"error": "timeout",
+"ms": 150078,
+"retry_after": null,
+"detail": "",
+"tag": "vocab:targeted:stepfun-ai/step-5-preview:effort-low-cap6000",
+"t": 1796930103.08
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "minimaxai/minimax-m3.1-flash",
+"status": 200,
+"ms": 117464,
+"retry_after": null,
+"tag": "jsonmode:minimaxai/minimax-m3.1-flash",
+"t": 1796930200.655
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "stepfun-ai/step-5-preview",
+"status": null,
+"error": "timeout",
+"ms": 150122,
+"retry_after": null,
+"detail": "",
+"tag": "vocab:targeted:stepfun-ai/step-5-preview:effort-low-cap6000",
+"t": 1796930253.205
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "stepfun-ai/step-5-preview",
+"status": 200,
+"ms": 79548,
+"usage": {
+"prompt_tokens": 347,
+"completion_tokens": 3293,
+"total_tokens": 3640,
+"prompt_tokens_details": {
+"cached_tokens": 320
+},
+"completion_tokens_details": {
+"reasoning_tokens": 2276
+}
+},
+"tag": "vocab:targeted:stepfun-ai/step-5-preview:effort-low-cap6000",
+"t": 1796930332.756
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "stepfun-ai/step-5-preview",
+"status": null,
+"error": "timeout",
+"ms": 150116,
+"retry_after": null,
+"detail": "",
+"tag": "vocab:targeted:stepfun-ai/step-5-preview:effort-low-cap6000",
+"t": 1796930482.874
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "stepfun-ai/step-5-preview",
+"status": 200,
+"ms": 40926,
+"retry_after": null,
+"tag": "jsonmode:stepfun-ai/step-5-preview",
+"t": 1796930523.803
+},
+{
+"kind": "http-direct",
+"path": "https://integrate.api.nvidia.com/v1/chat/completions",
+"model": "minimaxai/minimax-m3.1-flash",
+"status": null,
+"error": "ReadTimeout",
+"ms": 90199,
+"tag": "probe3:minimaxai/minimax-m3.1-flash",
+"t": 1796930614.003
+},
+{
+"kind": "http-direct",
+"path": "https://integrate.api.nvidia.com/v1/chat/completions",
+"model": "z-ai/glm-5.3-flash",
+"status": null,
+"error": "ReadTimeout",
+"ms": 90175,
+"tag": "probe3:z-ai/glm-5.3-flash",
+"t": 1796930704.179
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "moonshotai/kimi-k3.1-pro",
+"status": 503,
+"ms": 15177,
+"retry_after": null,
+"tag": "probe3:moonshotai/kimi-k3.1-pro",
+"t": 1796930719.357
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "fastino/gliner2-pii",
+"status": 422,
+"ms": 263,
+"retry_after": null,
+"tag": "pii-targeted",
+"t": 1796930719.621
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "fastino/gliner2-pii",
+"status": 422,
+"ms": 431,
+"retry_after": null,
+"tag": "pii-targeted",
+"t": 1796930722.792
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "fastino/gliner2-pii",
+"status": 422,
+"ms": 215,
+"retry_after": null,
+"tag": "pii-targeted",
+"t": 1796930725.575
+}
+]

@@ -112,6 +112,20 @@ def test_registered_probe_models_do_not_get_the_nemotron_thinking_hack(monkeypat
         registry._MODELS.pop(key, None)
 
 
+def test_unknown_followup_part_is_rejected_before_any_call(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("NVIDIA_API_KEY", "test-key-not-real")
+    assert tp.main(["--out", str(tmp_path), "--only", "bogus"]) == 2
+    assert "unknown --only parts" in capsys.readouterr().out
+    assert not list(tmp_path.iterdir())
+
+
+def test_followup_uses_a_new_labels_shape_not_a_repeat():
+    first = {name for name, _ in tp.PII_SHAPES}
+    assert {name for name, _ in tp.PII_SHAPES_FOLLOWUP}.isdisjoint(first)
+    body = tp.PII_SHAPES_FOLLOWUP[0][1]("hello")
+    assert "labels" in body and "max_tokens" not in body
+
+
 def test_without_a_key_nothing_is_called(monkeypatch, tmp_path, capsys):
     monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
     assert tp.main(["--out", str(tmp_path)]) == 2
@@ -154,3 +168,31 @@ def test_targeted_probe_end_to_end_against_a_fake_nvidia(monkeypatch, tmp_path):
     assert R["calls"]["total"] == len(bm.LOG)
     for p in tmp_path.iterdir():
         assert "test-key-not-real" not in p.read_text()
+
+
+def test_followup_end_to_end_against_a_fake_nvidia(monkeypatch, tmp_path):
+    pytest.importorskip("pydantic")
+    httpx = pytest.importorskip("httpx")
+    import test_ai_model_benchmark as tb
+    monkeypatch.setattr(tb, "LISTED", tb.LISTED + ["thinkingmachines/inkling-2-mini", "stepfun-ai/step-5-preview",
+                                                   "fastino/gliner2-pii"])
+    monkeypatch.setenv("NVIDIA_API_KEY", "test-key-not-real")
+    monkeypatch.setattr(httpx, "AsyncClient", tb.FakeClient)
+    from ai.providers import nvidia as nv
+    from ai import router
+    monkeypatch.setattr(nv.NvidiaProvider, "chat", nv.NvidiaProvider.chat)
+    monkeypatch.setattr(nv.NvidiaProvider, "_post", nv.NvidiaProvider._post)
+    monkeypatch.setattr(router, "resolve_chain", router.resolve_chain)
+    monkeypatch.setattr(nv, "_raise_for_status", nv._raise_for_status)
+    monkeypatch.setattr(nv, "_riva_synthesize", nv._riva_synthesize)
+    bm.LOG.clear()
+    assert tp.main(["--out", str(tmp_path), "--max-rpm", "100000", "--max-calls", "200",
+                    "--only", "baseline,stage1,pii2"]) == 0
+    R = json.loads((tmp_path / "results_targeted_followup.json").read_text())
+    assert set(R["baseline"]) == {"thinkingmachines/inkling-2-mini", "stepfun-ai/step-5-preview"}
+    assert R["baseline"]["stepfun-ai/step-5-preview"]["params"] == {}            # NO reasoning control
+    mini = R["stage1"]["thinkingmachines/inkling-2-mini"]
+    assert mini["config"] == "effort-low-cap6000" and mini["score"]["samples"] == 12
+    assert R["pii"]["tried"][0]["shape"] == "labels-toplevel"
+    assert R["calls"]["total"] == len(bm.LOG)
+    assert "test-key-not-real" not in (tmp_path / "results_targeted_followup.json").read_text()

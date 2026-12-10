@@ -23,6 +23,9 @@ on:
       max_calls:
         description: Hard cap on outbound calls
         default: "160"
+      only:
+        description: "Follow-up parts only (comma list of baseline,stage1,pii2); empty = the file's only= line, else the full closure run"
+        default: ""
 
 permissions:
   contents: read
@@ -70,9 +73,15 @@ jobs:
       - name: Live targeted probes
         run: |
           if [ -z "$NVIDIA_API_KEY" ]; then echo "::error::NVIDIA_API_KEY secret is not set"; exit 1; fi
+          only="${{ github.event.inputs.only }}"
+          if [ -z "$only" ] && [ -f benchmarks/phase1/RUN_TARGETED ]; then
+            only="$(sed -n 's/^only=//p' benchmarks/phase1/RUN_TARGETED | head -1)"
+          fi
+          echo "follow-up parts: ${only:-<full closure run>}"
           python tools/ai_targeted_probe.py --out "$RUNNER_TEMP/targeted" \
             --max-rpm "${{ github.event.inputs.max_rpm || '20' }}" \
-            --max-calls "${{ github.event.inputs.max_calls || '160' }}"
+            --max-calls "${{ github.event.inputs.max_calls || '160' }}" \
+            ${only:+--only "$only"}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

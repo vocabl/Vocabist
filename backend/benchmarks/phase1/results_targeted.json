@@ -1,0 +1,3458 @@
+{
+ "started": "2026-12-10T19:04:08Z",
+ "base_url": "https://integrate.api.nvidia.com/v1",
+ "config": {
+  "max_rpm": 20.0,
+  "max_calls": 160
+ },
+ "ladders": {
+  "thinkingmachines/inkling-2-mini": [
+   "effort-none",
+   "effort-low",
+   "effort-low-cap6000"
+  ],
+  "stepfun-ai/step-5-preview": [
+   "effort-low",
+   "effort-low-cap6000"
+  ],
+  "thinkingmachines/inkling-2-small": [
+   "effort-low"
+  ],
+  "minimaxai/minimax-m3.1-flash": [
+   "effort-low"
+  ],
+  "z-ai/glm-5.3-flash": [
+   "effort-low"
+  ],
+  "moonshotai/kimi-k3.1-pro": [
+   "effort-low"
+  ]
+ },
+ "third_party": {
+  "minimaxai/minimax-m3.1-flash": {
+   "label": "MiniMax M3.1 Flash",
+   "attempts": [
+    {
+     "class": "timeout",
+     "http": null,
+     "detail": "ReadTimeout",
+     "ms": 90223,
+     "attempt": 1,
+     "at": "19:05:38Z"
+    },
+    {
+     "class": "timeout",
+     "http": null,
+     "detail": "ReadTimeout",
+     "ms": 90162,
+     "attempt": 2,
+     "at": "19:07:08Z"
+    },
+    {
+     "class": "timeout",
+     "http": null,
+     "detail": "ReadTimeout",
+     "ms": 90199,
+     "attempt": 3,
+     "at": "19:23:34Z"
+    }
+   ],
+   "verdict": "FAILED_TIMEOUT"
+  },
+  "z-ai/glm-5.3-flash": {
+   "label": "GLM-5.3-Flash",
+   "attempts": [
+    {
+     "class": "timeout",
+     "http": null,
+     "detail": "ReadTimeout",
+     "ms": 90096,
+     "attempt": 1,
+     "at": "19:05:41Z"
+    },
+    {
+     "class": "timeout",
+     "http": null,
+     "detail": "ReadTimeout",
+     "ms": 90068,
+     "attempt": 2,
+     "at": "19:07:11Z"
+    },
+    {
+     "class": "timeout",
+     "http": null,
+     "detail": "ReadTimeout",
+     "ms": 90175,
+     "attempt": 3,
+     "at": "19:25:04Z"
+    }
+   ],
+   "verdict": "FAILED_TIMEOUT"
+  },
+  "moonshotai/kimi-k3.1-pro": {
+   "label": "Kimi K3.1 Pro",
+   "attempts": [
+    {
+     "class": "provider_error",
+     "http": 503,
+     "detail": "{\"message\": \"router policy class \\\"default\\\" queue max_wait_ms limit reached (current=15000, limit=15000)\", \"type\": \"Overloaded\", \"code\": 503, \"details\": {\"policy_class\": \"default\", \"limit_kind\": \"max_wait_ms\", \"current\": 15000, \"limit\": 15",
+     "ms": 15141,
+     "attempt": 1,
+     "at": "19:04:29Z"
+    },
+    {
+     "http": 200,
+     "finish_reason": "stop",
+     "completion_tokens": 23,
+     "reasoning_tokens": 13,
+     "content_chars": 2,
+     "reasoning_fields": [
+      "reasoning_content"
+     ],
+     "class": "ok",
+     "ms": 10392,
+     "json": false,
+     "entries": 0,
+     "attempt": 2,
+     "at": "19:04:40Z"
+    },
+    {
+     "class": "provider_error",
+     "http": 503,
+     "detail": "{\"message\": \"router policy class \\\"default\\\" queue max_wait_ms limit reached (current=15001, limit=15000)\", \"type\": \"Overloaded\", \"code\": 503, \"details\": {\"policy_class\": \"default\", \"limit_kind\": \"max_wait_ms\", \"current\": 15001, \"limit\": 15",
+     "ms": 15177,
+     "attempt": 3,
+     "at": "19:25:19Z"
+    }
+   ],
+   "verdict": "INTERMITTENT"
+  }
+ },
+ "reasoning": {
+  "thinkingmachines/inkling-2-mini": {
+   "label": "Inkling 2 Mini",
+   "runs": [
+    {
+     "config": "effort-none",
+     "params": {
+      "reasoning_effort": "none"
+     },
+     "max_tokens_override": null,
+     "diagnostic": {
+      "http": 200,
+      "finish_reason": "stop",
+      "completion_tokens": 874,
+      "reasoning_tokens": 246,
+      "content_chars": 1460,
+      "reasoning_fields": [
+       "reasoning_content"
+      ],
+      "class": "ok",
+      "ms": 3442,
+      "json": true,
+      "entries": 10
+     },
+     "samples": [
+      {
+       "ok": false,
+       "ms": 12998,
+       "error": "no_model_available",
+       "detail": "targeted:thinkingmachines/inkling-2-mini:effort-none:malformed_output",
+       "calls": [
+        {
+         "model": "targeted:thinkingmachines/inkling-2-mini:effort-none",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "malformed_output",
+         "attempt": 0,
+         "latency_ms": 27553,
+         "usage": {
+          "prompt": 466,
+          "completion": 1900,
+          "total": 2366,
+          "estimated": false
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "A1",
+       "exam": "ielts",
+       "pos": "noun"
+      },
+      {
+       "ok": false,
+       "ms": 14255,
+       "error": "no_model_available",
+       "detail": "targeted:thinkingmachines/inkling-2-mini:effort-none:malformed_output",
+       "calls": [
+        {
+         "model": "targeted:thinkingmachines/inkling-2-mini:effort-none",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "malformed_output",
+         "attempt": 0,
+         "latency_ms": 14255,
+         "usage": {
+          "prompt": 520,
+          "completion": 1900,
+          "total": 2420,
+          "estimated": false
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "B1",
+       "exam": "gre",
+       "pos": "adjective"
+      },
+      {
+       "ok": false,
+       "ms": 10006,
+       "error": "no_model_available",
+       "detail": "targeted:thinkingmachines/inkling-2-mini:effort-none:malformed_output",
+       "calls": [
+        {
+         "model": "targeted:thinkingmachines/inkling-2-mini:effort-none",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "malformed_output",
+         "attempt": 0,
+         "latency_ms": 10005,
+         "usage": {
+          "prompt": 419,
+          "completion": 1900,
+          "total": 2319,
+          "estimated": false
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "C1",
+       "exam": "gmat",
+       "pos": "mixed"
+      },
+      {
+       "ok": false,
+       "ms": 15726,
+       "error": "no_model_available",
+       "detail": "targeted:thinkingmachines/inkling-2-mini:effort-none:malformed_output",
+       "calls": [
+        {
+         "model": "targeted:thinkingmachines/inkling-2-mini:effort-none",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "malformed_output",
+         "attempt": 0,
+         "latency_ms": 15726,
+         "usage": {
+          "prompt": 468,
+          "completion": 1900,
+          "total": 2368,
+          "estimated": false
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "A2",
+       "exam": "toefl",
+       "pos": "verb"
+      }
+     ],
+     "score": {
+      "score": 0.0,
+      "parts": {
+       "definition": null,
+       "example": null,
+       "difficulty": null,
+       "json": 0.0,
+       "uniqueness": 0.0,
+       "latency": 0.0
+      },
+      "samples": 4,
+      "calls_ok": 0,
+      "entries": 0,
+      "expected": 40,
+      "new_unique": 0,
+      "bank_duplicates": 0,
+      "self_duplicates": 0,
+      "auto": {
+       "definition": null,
+       "example": null
+      },
+      "judge": {
+       "definition": null,
+       "example": null
+      },
+      "median_s": null,
+      "p95_s": null,
+      "tokens": 9473,
+      "failed_call_tokens": 9473,
+      "estimated_tokens": 0,
+      "tokens_per_new_word": null,
+      "validation_errors": [],
+      "multiword_share": null
+     },
+     "errors": [
+      "targeted:thinkingmachines/inkling-2-mini:effort-none:malformed_output"
+     ]
+    },
+    {
+     "config": "effort-low",
+     "params": {
+      "reasoning_effort": "low"
+     },
+     "max_tokens_override": null,
+     "diagnostic": {
+      "http": 200,
+      "finish_reason": "stop",
+      "completion_tokens": 857,
+      "reasoning_tokens": 215,
+      "content_chars": 1567,
+      "reasoning_fields": [
+       "reasoning_content"
+      ],
+      "class": "ok",
+      "ms": 2821,
+      "json": true,
+      "entries": 10
+     },
+     "samples": [
+      {
+       "ok": true,
+       "ms": 7269,
+       "entries": [
+        {
+         "headword": "window",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "a part of a building that lets in light and air",
+         "easy_meaning": "a hole with glass for light",
+         "example": "The window is open.",
+         "synonyms": [
+          "pane"
+         ],
+         "antonyms": [],
+         "topic": "home",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "pillow",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "a soft thing you put your head on when you sleep",
+         "easy_meaning": "a soft head rest",
+         "example": "She sleeps on a pillow.",
+         "synonyms": [
+          "cushion"
+         ],
+         "antonyms": [],
+         "topic": "home",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "blanket",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "a warm cover you use on a bed",
+         "easy_meaning": "a warm bed cover",
+         "example": "He uses a blanket.",
+         "synonyms": [
+          "cover"
+         ],
+         "antonyms": [],
+         "topic": "home",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "spoon",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "a small tool with a shallow bowl for eating soup",
+         "easy_meaning": "a small eating tool",
+         "example": "I eat soup with a spoon.",
+         "synonyms": [
+          "tableware"
+         ],
+         "antonyms": [],
+         "topic": "food",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "fork",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "a small tool with points for picking up food",
+         "easy_meaning": "a pointed eating tool",
+         "example": "She uses a fork.",
+         "synonyms": [
+          "tableware"
+         ],
+         "antonyms": [],
+         "topic": "food",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "clock",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "a machine that shows the time",
+         "easy_meaning": "a time display",
+         "example": "The clock shows noon.",
+         "synonyms": [
+          "watch"
+         ],
+         "antonyms": [],
+         "topic": "time",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "bird",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "a feathered animal with wings that can fly",
+         "easy_meaning": "a flying animal",
+         "example": "A bird sings outside.",
+         "synonyms": [
+          "fowl"
+         ],
+         "antonyms": [],
+         "topic": "animals",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "flower",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "the colorful part of a plant",
+         "easy_meaning": "a plant's colorful part",
+         "example": "A flower grows in the garden.",
+         "synonyms": [
+          "bloom"
+         ],
+         "antonyms": [],
+         "topic": "nature",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "cloud",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "a white or gray mass in the sky",
+         "easy_meaning": "a mass in the sky",
+         "example": "A cloud covers the sun.",
+         "synonyms": [
+          "sky mass"
+         ],
+         "antonyms": [],
+         "topic": "weather",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "rain",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "water that falls from the sky",
+         "easy_meaning": "falling water",
+         "example": "It starts to rain.",
+         "synonyms": [
+          "shower"
+         ],
+         "antonyms": [
+          "sun"
+         ],
+         "topic": "weather",
+         "exam_relevance": [
+          "ielts"
+         ]
+        }
+       ],
+       "raw_count": 10,
+       "calls": [
+        {
+         "model": "targeted:thinkingmachines/inkling-2-mini:effort-low",
+         "provider": "nvidia",
+         "ok": true,
+         "reason": null,
+         "attempt": 0,
+         "latency_ms": 7447,
+         "usage": {
+          "prompt": 468,
+          "completion": 1887,
+          "total": 2355,
+          "estimated": false
+         }
+        }
+       ],
+       "retries": [],
+       "model": "targeted:thinkingmachines/inkling-2-mini:effort-low",
+       "cefr": "A1",
+       "exam": "ielts",
+       "pos": "noun"
+      },
+      {
+       "ok": false,
+       "ms": 17708,
+       "error": "no_model_available",
+       "detail": "targeted:thinkingmachines/inkling-2-mini:effort-low:malformed_output",
+       "calls": [
+        {
+         "model": "targeted:thinkingmachines/inkling-2-mini:effort-low",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "malformed_output",
+         "attempt": 0,
+         "latency_ms": 17707,
+         "usage": {
+          "prompt": 522,
+          "completion": 1900,
+          "total": 2422,
+          "estimated": false
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "B1",
+       "exam": "gre",
+       "pos": "adjective"
+      },
+      {
+       "ok": false,
+       "ms": 6762,
+       "error": "no_model_available",
+       "detail": "targeted:thinkingmachines/inkling-2-mini:effort-low:malformed_output",
+       "calls": [
+        {
+         "model": "targeted:thinkingmachines/inkling-2-mini:effort-low",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "malformed_output",
+         "attempt": 0,
+         "latency_ms": 6761,
+         "usage": {
+          "prompt": 421,
+          "completion": 1900,
+          "total": 2321,
+          "estimated": false
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "C1",
+       "exam": "gmat",
+       "pos": "mixed"
+      },
+      {
+       "ok": false,
+       "ms": 5760,
+       "error": "no_model_available",
+       "detail": "targeted:thinkingmachines/inkling-2-mini:effort-low:malformed_output",
+       "calls": [
+        {
+         "model": "targeted:thinkingmachines/inkling-2-mini:effort-low",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "malformed_output",
+         "attempt": 0,
+         "latency_ms": 5760,
+         "usage": {
+          "prompt": 470,
+          "completion": 1900,
+          "total": 2370,
+          "estimated": false
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "A2",
+       "exam": "toefl",
+       "pos": "verb"
+      }
+     ],
+     "score": {
+      "score": 50.9,
+      "parts": {
+       "definition": 1.0,
+       "example": 0.4,
+       "difficulty": 0.717,
+       "json": 0.062,
+       "uniqueness": 0.25,
+       "latency": 0.25
+      },
+      "samples": 4,
+      "calls_ok": 1,
+      "entries": 10,
+      "expected": 40,
+      "new_unique": 10,
+      "bank_duplicates": 0,
+      "self_duplicates": 0,
+      "auto": {
+       "definition": 1.0,
+       "example": 0.4
+      },
+      "judge": {
+       "definition": null,
+       "example": null
+      },
+      "median_s": 7.269,
+      "p95_s": 7.269,
+      "tokens": 9468,
+      "failed_call_tokens": 7113,
+      "estimated_tokens": 0,
+      "tokens_per_new_word": 946.8,
+      "validation_errors": [],
+      "multiword_share": 0.0
+     },
+     "errors": [
+      "targeted:thinkingmachines/inkling-2-mini:effort-low:malformed_output"
+     ]
+    },
+    {
+     "config": "effort-low-cap6000",
+     "params": {
+      "reasoning_effort": "low"
+     },
+     "max_tokens_override": 6000,
+     "diagnostic": {
+      "http": 200,
+      "finish_reason": "stop",
+      "completion_tokens": 844,
+      "reasoning_tokens": 235,
+      "content_chars": 1390,
+      "reasoning_fields": [
+       "reasoning_content"
+      ],
+      "class": "ok",
+      "ms": 2437,
+      "json": true,
+      "entries": 10
+     },
+     "samples": [
+      {
+       "ok": true,
+       "ms": 14255,
+       "entries": [
+        {
+         "headword": "umbrella",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "A tool used to keep rain or sun off you.",
+         "easy_meaning": "a small cover for rain",
+         "example": "She opened her umbrella before the rain started.",
+         "synonyms": [
+          "parasol"
+         ],
+         "antonyms": [],
+         "topic": "weather",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "window",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "A clear opening in a wall that lets light and air in.",
+         "easy_meaning": "a glass opening",
+         "example": "He looked outside through the window.",
+         "synonyms": [],
+         "antonyms": [],
+         "topic": "home",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "wall",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "A vertical surface that separates rooms or supports a building.",
+         "easy_meaning": "a vertical side",
+         "example": "The poster is on the wall.",
+         "synonyms": [
+          "partition"
+         ],
+         "antonyms": [],
+         "topic": "building",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "floor",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "The flat surface you walk on inside a room.",
+         "easy_meaning": "the bottom of a room",
+         "example": "The floor is clean.",
+         "synonyms": [
+          "ground"
+         ],
+         "antonyms": [
+          "ceiling"
+         ],
+         "topic": "home",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "pillow",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "A soft object you put your head on when you sleep.",
+         "easy_meaning": "a soft head rest",
+         "example": "She used a pillow to rest her head.",
+         "synonyms": [
+          "cushion"
+         ],
+         "antonyms": [],
+         "topic": "bedroom",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "blanket",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "A warm cover you use on a bed.",
+         "easy_meaning": "a warm bed cover",
+         "example": "He pulled the blanket over his legs.",
+         "synonyms": [
+          "quilt"
+         ],
+         "antonyms": [],
+         "topic": "bedroom",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "coat",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "An outer jacket you wear to keep warm.",
+         "easy_meaning": "a warm jacket",
+         "example": "He put on his coat because it was cold.",
+         "synonyms": [
+          "jacket"
+         ],
+         "antonyms": [],
+         "topic": "clothing",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "boot",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "A strong shoe for cold weather or work.",
+         "easy_meaning": "a sturdy shoe",
+         "example": "She wore boots in the snow.",
+         "synonyms": [
+          "shoe"
+         ],
+         "antonyms": [],
+         "topic": "clothing",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "cap",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "A small hat with a flat top and a brim.",
+         "easy_meaning": "a small hat",
+         "example": "He wore a red cap.",
+         "synonyms": [
+          "hat"
+         ],
+         "antonyms": [],
+         "topic": "clothing",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "sock",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "A cloth covering for your foot that fits inside a shoe.",
+         "easy_meaning": "a foot covering for shoes",
+         "example": "I need to find my missing sock.",
+         "synonyms": [
+          "stocking"
+         ],
+         "antonyms": [],
+         "topic": "clothing",
+         "exam_relevance": [
+          "ielts"
+         ]
+        }
+       ],
+       "raw_count": 10,
+       "calls": [
+        {
+         "model": "targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+         "provider": "nvidia",
+         "ok": true,
+         "reason": null,
+         "attempt": 0,
+         "latency_ms": 17820,
+         "usage": {
+          "prompt": 468,
+          "completion": 3254,
+          "total": 3722,
+          "estimated": false
+         }
+        }
+       ],
+       "retries": [],
+       "model": "targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+       "cefr": "A1",
+       "exam": "ielts",
+       "pos": "noun"
+      },
+      {
+       "ok": true,
+       "ms": 29141,
+       "entries": [
+        {
+         "headword": "reluctant",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "unwilling and hesitant to do something",
+         "easy_meaning": "not wanting to do something",
+         "example": "She was reluctant to speak in front of the class.",
+         "synonyms": [
+          "unwilling",
+          "hesitant"
+         ],
+         "antonyms": [
+          "willing",
+          "eager"
+         ],
+         "topic": "attitude",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "awkward",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "causing embarrassment or difficulty",
+         "easy_meaning": "uncomfortable or tricky",
+         "example": "There was a long awkward silence after the mistake.",
+         "synonyms": [
+          "clumsy",
+          "embarrassing"
+         ],
+         "antonyms": [
+          "graceful",
+          "comfortable"
+         ],
+         "topic": "situations",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "vague",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "not clear and not specific",
+         "easy_meaning": "not clear",
+         "example": "His answer was vague and gave no details.",
+         "synonyms": [
+          "unclear",
+          "indefinite"
+         ],
+         "antonyms": [
+          "clear",
+          "precise"
+         ],
+         "topic": "communication",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "scarce",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "not enough and difficult to find",
+         "easy_meaning": "not enough",
+         "example": "Fresh fruit is scarce in the desert.",
+         "synonyms": [
+          "rare",
+          "limited"
+         ],
+         "antonyms": [
+          "plentiful",
+          "common"
+         ],
+         "topic": "resources",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "modest",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "humble or not large in size",
+         "easy_meaning": "small or humble",
+         "example": "She made a modest improvement in her speaking.",
+         "synonyms": [
+          "humble",
+          "small"
+         ],
+         "antonyms": [
+          "boastful",
+          "large"
+         ],
+         "topic": "attitude",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "steady",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "regular and not changing much",
+         "easy_meaning": "stable or calm",
+         "example": "He kept a steady pace during the run.",
+         "synonyms": [
+          "stable",
+          "even"
+         ],
+         "antonyms": [
+          "shaky",
+          "unstable"
+         ],
+         "topic": "progress",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "rigid",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "stiff and not willing to change",
+         "easy_meaning": "strict and not flexible",
+         "example": "The rules are rigid and hard to change.",
+         "synonyms": [
+          "strict",
+          "stiff"
+         ],
+         "antonyms": [
+          "loose",
+          "adaptable"
+         ],
+         "topic": "rules",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "clumsy",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "awkward in movement or handling things",
+         "easy_meaning": "awkward with your hands",
+         "example": "The clumsy waiter dropped the plate.",
+         "synonyms": [
+          "awkward",
+          "bumbling"
+         ],
+         "antonyms": [
+          "graceful",
+          "deft"
+         ],
+         "topic": "behavior",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "restless",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "unable to stay still or calm",
+         "easy_meaning": "fidgety or uneasy",
+         "example": "The restless children kept asking for more.",
+         "synonyms": [
+          "uneasy",
+          "fidgety"
+         ],
+         "antonyms": [
+          "calm",
+          "still"
+         ],
+         "topic": "feelings",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "gloomy",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "dark, sad, or bad in mood",
+         "easy_meaning": "dull and sad",
+         "example": "The gloomy weather made everyone quiet.",
+         "synonyms": [
+          "dull",
+          "bleak"
+         ],
+         "antonyms": [
+          "bright",
+          "cheerful"
+         ],
+         "topic": "mood",
+         "exam_relevance": [
+          "gre"
+         ]
+        }
+       ],
+       "raw_count": 10,
+       "calls": [
+        {
+         "model": "targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+         "provider": "nvidia",
+         "ok": true,
+         "reason": null,
+         "attempt": 0,
+         "latency_ms": 29140,
+         "usage": {
+          "prompt": 522,
+          "completion": 2715,
+          "total": 3237,
+          "estimated": false
+         }
+        }
+       ],
+       "retries": [],
+       "model": "targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+       "cefr": "B1",
+       "exam": "gre",
+       "pos": "adjective"
+      },
+      {
+       "ok": true,
+       "ms": 10533,
+       "entries": [
+        {
+         "headword": "ephemeral",
+         "part_of_speech": "adjective",
+         "cefr": "C1",
+         "simple_definition": "lasting for only a very short time.",
+         "easy_meaning": "short-lived",
+         "example": "The ephemeral trend faded before the next season began.",
+         "synonyms": [
+          "fleeting",
+          "transient"
+         ],
+         "antonyms": [
+          "enduring",
+          "permanent"
+         ],
+         "topic": "time",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "fastidious",
+         "part_of_speech": "adjective",
+         "cefr": "C1",
+         "simple_definition": "very careful about accuracy and detail.",
+         "easy_meaning": "very fussy or precise",
+         "example": "She was fastidious about the wording of every sentence.",
+         "synonyms": [
+          "meticulous",
+          "punctilious"
+         ],
+         "antonyms": [
+          "sloppy",
+          "careless"
+         ],
+         "topic": "attention to detail",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "obfuscate",
+         "part_of_speech": "verb",
+         "cefr": "C1",
+         "simple_definition": "to make something unclear or confusing.",
+         "easy_meaning": "to confuse",
+         "example": "The report obfuscates the real cause of the failure.",
+         "synonyms": [
+          "obscure",
+          "complicate"
+         ],
+         "antonyms": [
+          "clarify",
+          "simplify"
+         ],
+         "topic": "communication",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "tacit",
+         "part_of_speech": "adjective",
+         "cefr": "C1",
+         "simple_definition": "understood without being openly stated.",
+         "easy_meaning": "unspoken but understood",
+         "example": "There was a tacit agreement to keep the negotiation private.",
+         "synonyms": [
+          "implied",
+          "unspoken"
+         ],
+         "antonyms": [
+          "explicit",
+          "stated"
+         ],
+         "topic": "agreement",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "recalcitrant",
+         "part_of_speech": "adjective",
+         "cefr": "C1",
+         "simple_definition": "stubbornly refusing to obey or cooperate.",
+         "easy_meaning": "defiant",
+         "example": "The recalcitrant committee refused to approve the plan.",
+         "synonyms": [
+          "defiant",
+          "obstinate"
+         ],
+         "antonyms": [
+          "compliant",
+          "obedient"
+         ],
+         "topic": "behavior",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "scrupulous",
+         "part_of_speech": "adjective",
+         "cefr": "C1",
+         "simple_definition": "very careful to do what is right and avoid doing wrong.",
+         "easy_meaning": "very honest and careful",
+         "example": "The scrupulous auditor checked every entry twice.",
+         "synonyms": [
+          "conscientious",
+          "exacting"
+         ],
+         "antonyms": [
+          "dishonest",
+          "careless"
+         ],
+         "topic": "ethics",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "vicarious",
+         "part_of_speech": "adjective",
+         "cefr": "C1",
+         "simple_definition": "experienced indirectly through another person.",
+         "easy_meaning": "felt through someone else",
+         "example": "Her vicarious excitement came from reading the athlete's account.",
+         "synonyms": [
+          "indirect",
+          "secondhand"
+         ],
+         "antonyms": [
+          "direct",
+          "personal"
+         ],
+         "topic": "experience",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "paradoxical",
+         "part_of_speech": "adjective",
+         "cefr": "C1",
+         "simple_definition": "seeming contradictory but possibly true.",
+         "easy_meaning": "strangely opposite",
+         "example": "The policy had a paradoxical effect on productivity.",
+         "synonyms": [
+          "contradictory",
+          "puzzling"
+         ],
+         "antonyms": [
+          "consistent",
+          "logical"
+         ],
+         "topic": "logic",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "nebulous",
+         "part_of_speech": "adjective",
+         "cefr": "C1",
+         "simple_definition": "vague and not clearly defined.",
+         "easy_meaning": "unclear",
+         "example": "His nebulous goals left the team unsure what to do.",
+         "synonyms": [
+          "vague",
+          "hazy"
+         ],
+         "antonyms": [
+          "clear",
+          "precise"
+         ],
+         "topic": "clarity",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "capricious",
+         "part_of_speech": "adjective",
+         "cefr": "C1",
+         "simple_definition": "changing suddenly and unpredictably.",
+         "easy_meaning": "unpredictable",
+         "example": "The capricious market moved without a clear reason.",
+         "synonyms": [
+          "fickle",
+          "erratic"
+         ],
+         "antonyms": [
+          "stable",
+          "predictable"
+         ],
+         "topic": "change",
+         "exam_relevance": [
+          "gmat"
+         ]
+        }
+       ],
+       "raw_count": 10,
+       "calls": [
+        {
+         "model": "targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+         "provider": "nvidia",
+         "ok": true,
+         "reason": null,
+         "attempt": 0,
+         "latency_ms": 10839,
+         "usage": {
+          "prompt": 421,
+          "completion": 2009,
+          "total": 2430,
+          "estimated": false
+         }
+        }
+       ],
+       "retries": [],
+       "model": "targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+       "cefr": "C1",
+       "exam": "gmat",
+       "pos": "mixed"
+      },
+      {
+       "ok": true,
+       "ms": 11161,
+       "entries": [
+        {
+         "headword": "borrow",
+         "part_of_speech": "verb",
+         "cefr": "A2",
+         "simple_definition": "to take something temporarily from someone and give it back later",
+         "easy_meaning": "to use something that is not yours for a short time",
+         "example": "May I borrow your book for one day?",
+         "synonyms": [
+          "take",
+          "use temporarily"
+         ],
+         "antonyms": [
+          "return",
+          "lend"
+         ],
+         "topic": "things and money",
+         "exam_relevance": [
+          "toefl"
+         ]
+        },
+        {
+         "headword": "lend",
+         "part_of_speech": "verb",
+         "cefr": "A2",
+         "simple_definition": "to give something to someone for a short time",
+         "easy_meaning": "to let someone use your thing",
+         "example": "She can lend you her umbrella.",
+         "synonyms": [
+          "give",
+          "loan"
+         ],
+         "antonyms": [
+          "borrow",
+          "keep"
+         ],
+         "topic": "things and money",
+         "exam_relevance": [
+          "toefl"
+         ]
+        },
+        {
+         "headword": "miss",
+         "part_of_speech": "verb",
+         "cefr": "A2",
+         "simple_definition": "to feel sad because someone or something is not there",
+         "easy_meaning": "to feel sorry without someone",
+         "example": "I miss my friends when I travel.",
+         "synonyms": [
+          "long for",
+          "regret"
+         ],
+         "antonyms": [
+          "like",
+          "enjoy"
+         ],
+         "topic": "feelings",
+         "exam_relevance": [
+          "toefl"
+         ]
+        },
+        {
+         "headword": "carry",
+         "part_of_speech": "verb",
+         "cefr": "A2",
+         "simple_definition": "to hold or take something from one place to another",
+         "easy_meaning": "to take something with you",
+         "example": "He carries a small bag to work.",
+         "synonyms": [
+          "bring",
+          "hold"
+         ],
+         "antonyms": [
+          "drop",
+          "leave"
+         ],
+         "topic": "daily actions",
+         "exam_relevance": [
+          "toefl"
+         ]
+        },
+        {
+         "headword": "wash",
+         "part_of_speech": "verb",
+         "cefr": "A2",
+         "simple_definition": "to clean something with water and often soap",
+         "easy_meaning": "to clean with water",
+         "example": "She washes her hands before dinner.",
+         "synonyms": [
+          "clean",
+          "rinse"
+         ],
+         "antonyms": [
+          "dirty",
+          "stain"
+         ],
+         "topic": "daily routine",
+         "exam_relevance": [
+          "toefl"
+         ]
+        },
+        {
+         "headword": "cook",
+         "part_of_speech": "verb",
+         "cefr": "A2",
+         "simple_definition": "to prepare food by heating it",
+         "easy_meaning": "to make food",
+         "example": "My mother cooks dinner every evening.",
+         "synonyms": [
+          "prepare",
+          "bake"
+         ],
+         "antonyms": [
+          "eat",
+          "serve"
+         ],
+         "topic": "food",
+         "exam_relevance": [
+          "toefl"
+         ]
+        },
+        {
+         "headword": "tidy",
+         "part_of_speech": "verb",
+         "cefr": "A2",
+         "simple_definition": "to put things in order and make a place neat",
+         "easy_meaning": "to make things neat",
+         "example": "Please tidy your room before guests arrive.",
+         "synonyms": [
+          "neaten",
+          "organize"
+         ],
+         "antonyms": [
+          "mess up",
+          "clutter"
+         ],
+         "topic": "daily routine",
+         "exam_relevance": [
+          "toefl"
+         ]
+        },
+        {
+         "headword": "pack",
+         "part_of_speech": "verb",
+         "cefr": "A2",
+         "simple_definition": "to put things into a bag or box, usually for travel",
+         "easy_meaning": "to put things in a suitcase",
+         "example": "We pack our bags before the trip.",
+         "synonyms": [
+          "bundle",
+          "put away"
+         ],
+         "antonyms": [
+          "unpack",
+          "empty"
+         ],
+         "topic": "travel",
+         "exam_relevance": [
+          "toefl"
+         ]
+        },
+        {
+         "headword": "lock",
+         "part_of_speech": "verb",
+         "cefr": "A2",
+         "simple_definition": "to close a door or container so it cannot be opened easily",
+         "easy_meaning": "to secure with a lock",
+         "example": "Don't forget to lock the front door.",
+         "synonyms": [
+          "secure",
+          "fasten"
+         ],
+         "antonyms": [
+          "unlock",
+          "open"
+         ],
+         "topic": "home and safety",
+         "exam_relevance": [
+          "toefl"
+         ]
+        },
+        {
+         "headword": "switch",
+         "part_of_speech": "verb",
+         "cefr": "A2",
+         "simple_definition": "to turn on or off, or to change from one thing to another",
+         "easy_meaning": "to change the setting",
+         "example": "Please switch the lights off after class.",
+         "synonyms": [
+          "turn",
+          "change"
+         ],
+         "antonyms": [
+          "leave",
+          "stop"
+         ],
+         "topic": "technology and daily life",
+         "exam_relevance": [
+          "toefl"
+         ]
+        }
+       ],
+       "raw_count": 10,
+       "calls": [
+        {
+         "model": "targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+         "provider": "nvidia",
+         "ok": true,
+         "reason": null,
+         "attempt": 0,
+         "latency_ms": 11161,
+         "usage": {
+          "prompt": 470,
+          "completion": 1947,
+          "total": 2417,
+          "estimated": false
+         }
+        }
+       ],
+       "retries": [],
+       "model": "targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+       "cefr": "A2",
+       "exam": "toefl",
+       "pos": "verb"
+      }
+     ],
+     "score": {
+      "score": 94.7,
+      "parts": {
+       "definition": 1.0,
+       "example": 0.975,
+       "difficulty": 0.887,
+       "json": 1.0,
+       "uniqueness": 0.85,
+       "latency": 0.915
+      },
+      "samples": 4,
+      "calls_ok": 4,
+      "entries": 40,
+      "expected": 40,
+      "new_unique": 34,
+      "bank_duplicates": 6,
+      "self_duplicates": 0,
+      "auto": {
+       "definition": 1.0,
+       "example": 0.975
+      },
+      "judge": {
+       "definition": null,
+       "example": null
+      },
+      "median_s": 14.255,
+      "p95_s": 29.141,
+      "tokens": 11806,
+      "failed_call_tokens": 0,
+      "estimated_tokens": 0,
+      "tokens_per_new_word": 347.2,
+      "validation_errors": [],
+      "multiword_share": 0.0
+     },
+     "errors": []
+    }
+   ],
+   "best": "effort-low-cap6000",
+   "json_mode": {
+    "http": 200,
+    "finish_reason": "stop",
+    "completion_tokens": 860,
+    "reasoning_tokens": 215,
+    "content_chars": 1595,
+    "reasoning_fields": [
+     "reasoning_content"
+    ],
+    "class": "ok",
+    "ms": 5455,
+    "json": true,
+    "entries": 10
+   }
+  },
+  "stepfun-ai/step-5-preview": {
+   "label": "Step 5 Preview",
+   "runs": [
+    {
+     "config": "effort-low",
+     "params": {
+      "reasoning_effort": "low"
+     },
+     "max_tokens_override": null,
+     "diagnostic": {
+      "http": 200,
+      "finish_reason": "stop",
+      "completion_tokens": 832,
+      "reasoning_tokens": 400,
+      "content_chars": 1646,
+      "reasoning_fields": [
+       "reasoning_content"
+      ],
+      "class": "ok",
+      "ms": 52822,
+      "json": true,
+      "entries": 10
+     },
+     "samples": [
+      {
+       "ok": false,
+       "ms": 62963,
+       "error": "no_model_available",
+       "detail": "targeted:stepfun-ai/step-5-preview:effort-low:malformed_output",
+       "calls": [
+        {
+         "model": "targeted:stepfun-ai/step-5-preview:effort-low",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "malformed_output",
+         "attempt": 0,
+         "latency_ms": 65402,
+         "usage": {
+          "prompt": 405,
+          "completion": 1900,
+          "total": 2305,
+          "estimated": false
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "A1",
+       "exam": "ielts",
+       "pos": "noun"
+      },
+      {
+       "ok": false,
+       "ms": 46210,
+       "error": "no_model_available",
+       "detail": "targeted:stepfun-ai/step-5-preview:effort-low:malformed_output",
+       "calls": [
+        {
+         "model": "targeted:stepfun-ai/step-5-preview:effort-low",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "malformed_output",
+         "attempt": 0,
+         "latency_ms": 46386,
+         "usage": {
+          "prompt": 456,
+          "completion": 1900,
+          "total": 2356,
+          "estimated": false
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "B1",
+       "exam": "gre",
+       "pos": "adjective"
+      },
+      {
+       "ok": false,
+       "ms": 75402,
+       "error": "no_model_available",
+       "detail": "targeted:stepfun-ai/step-5-preview:effort-low:malformed_output",
+       "calls": [
+        {
+         "model": "targeted:stepfun-ai/step-5-preview:effort-low",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "malformed_output",
+         "attempt": 0,
+         "latency_ms": 75401,
+         "usage": {
+          "prompt": 347,
+          "completion": 1900,
+          "total": 2247,
+          "estimated": false
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "C1",
+       "exam": "gmat",
+       "pos": "mixed"
+      },
+      {
+       "ok": false,
+       "ms": 54462,
+       "error": "no_model_available",
+       "detail": "targeted:stepfun-ai/step-5-preview:effort-low:malformed_output",
+       "calls": [
+        {
+         "model": "targeted:stepfun-ai/step-5-preview:effort-low",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "malformed_output",
+         "attempt": 0,
+         "latency_ms": 54461,
+         "usage": {
+          "prompt": 404,
+          "completion": 1900,
+          "total": 2304,
+          "estimated": false
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "A2",
+       "exam": "toefl",
+       "pos": "verb"
+      }
+     ],
+     "score": {
+      "score": 0.0,
+      "parts": {
+       "definition": null,
+       "example": null,
+       "difficulty": null,
+       "json": 0.0,
+       "uniqueness": 0.0,
+       "latency": 0.0
+      },
+      "samples": 4,
+      "calls_ok": 0,
+      "entries": 0,
+      "expected": 40,
+      "new_unique": 0,
+      "bank_duplicates": 0,
+      "self_duplicates": 0,
+      "auto": {
+       "definition": null,
+       "example": null
+      },
+      "judge": {
+       "definition": null,
+       "example": null
+      },
+      "median_s": null,
+      "p95_s": null,
+      "tokens": 9212,
+      "failed_call_tokens": 9212,
+      "estimated_tokens": 0,
+      "tokens_per_new_word": null,
+      "validation_errors": [],
+      "multiword_share": null
+     },
+     "errors": [
+      "targeted:stepfun-ai/step-5-preview:effort-low:malformed_output"
+     ]
+    },
+    {
+     "config": "effort-low-cap6000",
+     "params": {
+      "reasoning_effort": "low"
+     },
+     "max_tokens_override": 6000,
+     "diagnostic": {
+      "http": 200,
+      "finish_reason": "stop",
+      "completion_tokens": 937,
+      "reasoning_tokens": 491,
+      "content_chars": 1707,
+      "reasoning_fields": [
+       "reasoning_content"
+      ],
+      "class": "ok",
+      "ms": 23746,
+      "json": true,
+      "entries": 10
+     },
+     "samples": [
+      {
+       "ok": false,
+       "ms": 150080,
+       "error": "no_model_available",
+       "detail": "targeted:stepfun-ai/step-5-preview:effort-low-cap6000:timeout",
+       "calls": [
+        {
+         "model": "targeted:stepfun-ai/step-5-preview:effort-low-cap6000",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "timeout",
+         "attempt": 0,
+         "latency_ms": 150078,
+         "usage": {
+          "prompt": 391,
+          "completion": 0,
+          "total": 391,
+          "estimated": true
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "A1",
+       "exam": "ielts",
+       "pos": "noun"
+      },
+      {
+       "ok": false,
+       "ms": 150124,
+       "error": "no_model_available",
+       "detail": "targeted:stepfun-ai/step-5-preview:effort-low-cap6000:timeout",
+       "calls": [
+        {
+         "model": "targeted:stepfun-ai/step-5-preview:effort-low-cap6000",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "timeout",
+         "attempt": 0,
+         "latency_ms": 150122,
+         "usage": {
+          "prompt": 478,
+          "completion": 0,
+          "total": 478,
+          "estimated": true
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "B1",
+       "exam": "gre",
+       "pos": "adjective"
+      },
+      {
+       "ok": true,
+       "ms": 79549,
+       "entries": [
+        {
+         "headword": "ameliorate",
+         "part_of_speech": "verb",
+         "cefr": "C1",
+         "simple_definition": "to make a bad situation better or less harmful",
+         "easy_meaning": "to improve something bad",
+         "example": "The new policy is intended to ameliorate the effects of the housing shortage.",
+         "synonyms": [
+          "improve",
+          "better",
+          "alleviate"
+         ],
+         "antonyms": [
+          "worsen",
+          "aggravate",
+          "deteriorate"
+         ],
+         "topic": "social issues",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "capitulate",
+         "part_of_speech": "verb",
+         "cefr": "C1",
+         "simple_definition": "to stop resisting an opponent or demand and accept their terms",
+         "easy_meaning": "to give in",
+         "example": "After weeks of negotiation, the company finally capitulated to the union's demands.",
+         "synonyms": [
+          "surrender",
+          "yield",
+          "submit"
+         ],
+         "antonyms": [
+          "resist",
+          "defy",
+          "persevere"
+         ],
+         "topic": "conflict",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "coalesce",
+         "part_of_speech": "verb",
+         "cefr": "C1",
+         "simple_definition": "to come together to form one group or whole",
+         "easy_meaning": "to join into one",
+         "example": "Several smaller groups coalesced into a single political party.",
+         "synonyms": [
+          "merge",
+          "unite",
+          "fuse"
+         ],
+         "antonyms": [
+          "separate",
+          "disperse",
+          "split"
+         ],
+         "topic": "organization",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "deleterious",
+         "part_of_speech": "adjective",
+         "cefr": "C1",
+         "simple_definition": "causing harm or damage",
+         "easy_meaning": "harmful",
+         "example": "Scientists warned that the chemical has a deleterious effect on local fish populations.",
+         "synonyms": [
+          "harmful",
+          "damaging",
+          "injurious"
+         ],
+         "antonyms": [
+          "beneficial",
+          "harmless",
+          "helpful"
+         ],
+         "topic": "science",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "disparate",
+         "part_of_speech": "adjective",
+         "cefr": "C1",
+         "simple_definition": "made up of clearly different parts or people",
+         "easy_meaning": "very different",
+         "example": "The committee brought together experts from disparate fields.",
+         "synonyms": [
+          "different",
+          "distinct",
+          "dissimilar"
+         ],
+         "antonyms": [
+          "similar",
+          "identical",
+          "uniform"
+         ],
+         "topic": "society",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "equivocal",
+         "part_of_speech": "adjective",
+         "cefr": "C1",
+         "simple_definition": "not clear or definite; able to be understood in more than one way",
+         "easy_meaning": "unclear or two-sided",
+         "example": "The manager gave an equivocal answer when asked about budget cuts.",
+         "synonyms": [
+          "vague",
+          "evasive",
+          "uncertain"
+         ],
+         "antonyms": [
+          "definite",
+          "clear",
+          "unequivocal"
+         ],
+         "topic": "communication",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "germane",
+         "part_of_speech": "adjective",
+         "cefr": "C1",
+         "simple_definition": "closely connected to the subject being considered",
+         "easy_meaning": "directly related",
+         "example": "The judge ruled that the witness's past remarks were not germane to the case.",
+         "synonyms": [
+          "relevant",
+          "pertinent",
+          "applicable"
+         ],
+         "antonyms": [
+          "irrelevant",
+          "immaterial",
+          "extraneous"
+         ],
+         "topic": "argument",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "laconic",
+         "part_of_speech": "adjective",
+         "cefr": "C1",
+         "simple_definition": "using very few words",
+         "easy_meaning": "short and to the point",
+         "example": "His laconic reply suggested that he did not want to discuss the matter.",
+         "synonyms": [
+          "terse",
+          "concise",
+          "brief"
+         ],
+         "antonyms": [
+          "verbose",
+          "wordy",
+          "long-winded"
+         ],
+         "topic": "communication",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "obfuscate",
+         "part_of_speech": "verb",
+         "cefr": "C1",
+         "simple_definition": "to make something difficult to understand, often deliberately",
+         "easy_meaning": "to confuse on purpose",
+         "example": "The spokesperson seemed to obfuscate rather than answer the reporter's question.",
+         "synonyms": [
+          "obscure",
+          "confuse",
+          "muddle"
+         ],
+         "antonyms": [
+          "clarify",
+          "explain",
+          "illuminate"
+         ],
+         "topic": "communication",
+         "exam_relevance": [
+          "gmat"
+         ]
+        },
+        {
+         "headword": "recalcitrant",
+         "part_of_speech": "adjective",
+         "cefr": "C1",
+         "simple_definition": "refusing to obey rules or follow instructions; stubbornly resistant",
+         "easy_meaning": "stubbornly uncooperative",
+         "example": "The teacher struggled to manage a small group of recalcitrant students.",
+         "synonyms": [
+          "obstinate",
+          "defiant",
+          "unruly"
+         ],
+         "antonyms": [
+          "compliant",
+          "obedient",
+          "manageable"
+         ],
+         "topic": "behavior",
+         "exam_relevance": [
+          "gmat"
+         ]
+        }
+       ],
+       "raw_count": 10,
+       "calls": [
+        {
+         "model": "targeted:stepfun-ai/step-5-preview:effort-low-cap6000",
+         "provider": "nvidia",
+         "ok": true,
+         "reason": null,
+         "attempt": 0,
+         "latency_ms": 79549,
+         "usage": {
+          "prompt": 347,
+          "completion": 3293,
+          "total": 3640,
+          "estimated": false
+         }
+        }
+       ],
+       "retries": [],
+       "model": "targeted:stepfun-ai/step-5-preview:effort-low-cap6000",
+       "cefr": "C1",
+       "exam": "gmat",
+       "pos": "mixed"
+      },
+      {
+       "ok": false,
+       "ms": 150118,
+       "error": "no_model_available",
+       "detail": "targeted:stepfun-ai/step-5-preview:effort-low-cap6000:timeout",
+       "calls": [
+        {
+         "model": "targeted:stepfun-ai/step-5-preview:effort-low-cap6000",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "timeout",
+         "attempt": 0,
+         "latency_ms": 150116,
+         "usage": {
+          "prompt": 401,
+          "completion": 0,
+          "total": 401,
+          "estimated": true
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "A2",
+       "exam": "toefl",
+       "pos": "verb"
+      }
+     ],
+     "score": {
+      "score": 62.6,
+      "parts": {
+       "definition": 1.0,
+       "example": 1.0,
+       "difficulty": 0.933,
+       "json": 0.062,
+       "uniqueness": 0.175,
+       "latency": 0.0
+      },
+      "samples": 4,
+      "calls_ok": 1,
+      "entries": 10,
+      "expected": 40,
+      "new_unique": 7,
+      "bank_duplicates": 3,
+      "self_duplicates": 0,
+      "auto": {
+       "definition": 1.0,
+       "example": 1.0
+      },
+      "judge": {
+       "definition": null,
+       "example": null
+      },
+      "median_s": 79.549,
+      "p95_s": 79.549,
+      "tokens": 4910,
+      "failed_call_tokens": 1270,
+      "estimated_tokens": 1270,
+      "tokens_per_new_word": 701.4,
+      "validation_errors": [],
+      "multiword_share": 0.0
+     },
+     "errors": [
+      "targeted:stepfun-ai/step-5-preview:effort-low-cap6000:timeout"
+     ]
+    }
+   ],
+   "best": "effort-low-cap6000",
+   "json_mode": {
+    "http": 200,
+    "finish_reason": "stop",
+    "completion_tokens": 1134,
+    "reasoning_tokens": 693,
+    "content_chars": 1663,
+    "reasoning_fields": [
+     "reasoning_content"
+    ],
+    "class": "ok",
+    "ms": 40926,
+    "json": true,
+    "entries": 10
+   }
+  },
+  "thinkingmachines/inkling-2-small": {
+   "label": "Inkling 2 Small",
+   "runs": [
+    {
+     "config": "effort-low",
+     "params": {
+      "reasoning_effort": "low"
+     },
+     "max_tokens_override": null,
+     "diagnostic": {
+      "http": 200,
+      "finish_reason": "stop",
+      "completion_tokens": 980,
+      "reasoning_tokens": 334,
+      "content_chars": 1568,
+      "reasoning_fields": [
+       "reasoning_content"
+      ],
+      "class": "ok",
+      "ms": 89093,
+      "json": true,
+      "entries": 10
+     },
+     "samples": [
+      {
+       "ok": false,
+       "ms": 150100,
+       "error": "no_model_available",
+       "detail": "targeted:thinkingmachines/inkling-2-small:effort-low:timeout",
+       "calls": [
+        {
+         "model": "targeted:thinkingmachines/inkling-2-small:effort-low",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "timeout",
+         "attempt": 0,
+         "latency_ms": 150430,
+         "usage": {
+          "prompt": 391,
+          "completion": 0,
+          "total": 391,
+          "estimated": true
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "A1",
+       "exam": "ielts",
+       "pos": "noun"
+      },
+      {
+       "ok": true,
+       "ms": 82135,
+       "entries": [
+        {
+         "headword": "cautious",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "careful to avoid danger, mistakes, or risks",
+         "easy_meaning": "careful and not taking risks",
+         "example": "She was cautious about signing the contract without reading it first.",
+         "synonyms": [
+          "careful",
+          "wary"
+         ],
+         "antonyms": [
+          "reckless",
+          "careless"
+         ],
+         "topic": "personality",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "curious",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "eager to know or learn something",
+         "easy_meaning": "wanting to know or learn",
+         "example": "The curious child asked questions about everything she saw.",
+         "synonyms": [
+          "inquisitive",
+          "interested"
+         ],
+         "antonyms": [
+          "indifferent",
+          "uninterested"
+         ],
+         "topic": "learning",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "eager",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "very willing and excited to do something",
+         "easy_meaning": "really wanting to do something",
+         "example": "He was eager to start his new job on Monday.",
+         "synonyms": [
+          "keen",
+          "enthusiastic"
+         ],
+         "antonyms": [
+          "reluctant",
+          "unwilling"
+         ],
+         "topic": "feelings",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "harsh",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "very strict, severe, or unpleasant",
+         "easy_meaning": "very hard or severe",
+         "example": "The teacher's harsh criticism made the student feel discouraged.",
+         "synonyms": [
+          "severe",
+          "strict"
+         ],
+         "antonyms": [
+          "gentle",
+          "mild"
+         ],
+         "topic": "behavior",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "humble",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "not proud or boastful about your achievements",
+         "easy_meaning": "not acting proud",
+         "example": "Despite winning the award, she remained humble and thanked her team.",
+         "synonyms": [
+          "modest",
+          "unassuming"
+         ],
+         "antonyms": [
+          "arrogant",
+          "proud"
+         ],
+         "topic": "character",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "loyal",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "faithful and supportive of a person, group, or cause",
+         "easy_meaning": "faithful and supportive",
+         "example": "A loyal friend stands by you during difficult times.",
+         "synonyms": [
+          "faithful",
+          "devoted"
+         ],
+         "antonyms": [
+          "disloyal",
+          "unfaithful"
+         ],
+         "topic": "relationships",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "modest",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "not talking much about your abilities or achievements; not large or expensive",
+         "easy_meaning": "not boastful, or not big",
+         "example": "He gave a modest answer when people praised his work.",
+         "synonyms": [
+          "humble",
+          "moderate"
+         ],
+         "antonyms": [
+          "boastful",
+          "extravagant"
+         ],
+         "topic": "character",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "stubborn",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "refusing to change your mind or behavior even when it would be sensible",
+         "easy_meaning": "not willing to change your mind",
+         "example": "She is too stubborn to admit that she made a mistake.",
+         "synonyms": [
+          "obstinate",
+          "headstrong"
+         ],
+         "antonyms": [
+          "flexible",
+          "open-minded"
+         ],
+         "topic": "personality",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "tidy",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "neat and arranged in an orderly way",
+         "easy_meaning": "neat and organized",
+         "example": "Please keep your desk tidy during the lesson.",
+         "synonyms": [
+          "neat",
+          "orderly"
+         ],
+         "antonyms": [
+          "messy",
+          "untidy"
+         ],
+         "topic": "daily life",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "willing",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "ready and happy to do something if needed",
+         "easy_meaning": "ready to do something",
+         "example": "The volunteers were willing to help after the flood.",
+         "synonyms": [
+          "ready",
+          "prepared"
+         ],
+         "antonyms": [
+          "unwilling",
+          "reluctant"
+         ],
+         "topic": "attitude",
+         "exam_relevance": [
+          "gre"
+         ]
+        }
+       ],
+       "raw_count": 10,
+       "calls": [
+        {
+         "model": "targeted:thinkingmachines/inkling-2-small:effort-low",
+         "provider": "nvidia",
+         "ok": true,
+         "reason": null,
+         "attempt": 0,
+         "latency_ms": 82624,
+         "usage": {
+          "prompt": 522,
+          "completion": 1754,
+          "total": 2276,
+          "estimated": false
+         }
+        }
+       ],
+       "retries": [],
+       "model": "targeted:thinkingmachines/inkling-2-small:effort-low",
+       "cefr": "B1",
+       "exam": "gre",
+       "pos": "adjective"
+      }
+     ],
+     "score": {
+      "score": 70.5,
+      "parts": {
+       "definition": 1.0,
+       "example": 1.0,
+       "difficulty": 0.95,
+       "json": 0.25,
+       "uniqueness": 0.5,
+       "latency": 0.0
+      },
+      "samples": 2,
+      "calls_ok": 1,
+      "entries": 10,
+      "expected": 20,
+      "new_unique": 10,
+      "bank_duplicates": 0,
+      "self_duplicates": 0,
+      "auto": {
+       "definition": 1.0,
+       "example": 1.0
+      },
+      "judge": {
+       "definition": null,
+       "example": null
+      },
+      "median_s": 82.135,
+      "p95_s": 82.135,
+      "tokens": 2667,
+      "failed_call_tokens": 391,
+      "estimated_tokens": 391,
+      "tokens_per_new_word": 266.7,
+      "validation_errors": [],
+      "multiword_share": 0.0
+     },
+     "errors": [
+      "targeted:thinkingmachines/inkling-2-small:effort-low:timeout"
+     ]
+    }
+   ],
+   "best": "effort-low",
+   "json_mode": {
+    "http": 200,
+    "finish_reason": "stop",
+    "completion_tokens": 1010,
+    "reasoning_tokens": 367,
+    "content_chars": 1548,
+    "reasoning_fields": [
+     "reasoning_content"
+    ],
+    "class": "ok",
+    "ms": 34056,
+    "json": true,
+    "entries": 10
+   }
+  },
+  "minimaxai/minimax-m3.1-flash": {
+   "label": "MiniMax M3.1 Flash",
+   "runs": [
+    {
+     "config": "effort-low",
+     "params": {
+      "reasoning_effort": "low"
+     },
+     "max_tokens_override": 6000,
+     "diagnostic": {
+      "class": "timeout",
+      "http": null,
+      "detail": "ReadTimeout",
+      "ms": 150105
+     },
+     "samples": [
+      {
+       "ok": false,
+       "ms": 150067,
+       "error": "no_model_available",
+       "detail": "targeted:minimaxai/minimax-m3.1-flash:effort-low:timeout",
+       "calls": [
+        {
+         "model": "targeted:minimaxai/minimax-m3.1-flash:effort-low",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "timeout",
+         "attempt": 0,
+         "latency_ms": 150066,
+         "usage": {
+          "prompt": 391,
+          "completion": 0,
+          "total": 391,
+          "estimated": true
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "A1",
+       "exam": "ielts",
+       "pos": "noun"
+      },
+      {
+       "ok": true,
+       "ms": 142135,
+       "entries": [
+        {
+         "headword": "obvious",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "easy to see, understand, or recognize",
+         "easy_meaning": "clear and easy to notice",
+         "example": "The answer was obvious from the beginning.",
+         "synonyms": [
+          "clear",
+          "evident",
+          "plain"
+         ],
+         "antonyms": [
+          "unclear",
+          "hidden"
+         ],
+         "topic": "describing ideas",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "helpful",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "providing useful help or assistance",
+         "easy_meaning": "useful when you need help",
+         "example": "My colleagues were very helpful when I started the job.",
+         "synonyms": [
+          "useful",
+          "supportive",
+          "valuable"
+         ],
+         "antonyms": [
+          "unhelpful",
+          "useless"
+         ],
+         "topic": "people and behavior",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "suitable",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "appropriate or suitable for a particular purpose",
+         "easy_meaning": "right for a need or situation",
+         "example": "This film is suitable for children over twelve.",
+         "synonyms": [
+          "appropriate",
+          "fitting",
+          "suitable"
+         ],
+         "antonyms": [
+          "unsuitable",
+          "inappropriate"
+         ],
+         "topic": "describing choices",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "sufficient",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "enough in quantity or amount for a need",
+         "easy_meaning": "as much as is needed",
+         "example": "We did not have sufficient time to finish the project.",
+         "synonyms": [
+          "enough",
+          "ample"
+         ],
+         "antonyms": [
+          "insufficient",
+          " inadequate"
+         ],
+         "topic": "quantity and needs",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "essential",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "completely necessary or extremely important",
+         "easy_meaning": "needed and very important",
+         "example": "Sleep is essential for good health.",
+         "synonyms": [
+          "necessary",
+          "crucial",
+          "vital"
+         ],
+         "antonyms": [
+          "unnecessary",
+          "optional"
+         ],
+         "topic": "importance",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "capable",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "able to do something successfully",
+         "easy_meaning": "having the ability to do something",
+         "example": "She is capable of solving difficult problems quickly.",
+         "synonyms": [
+          "able",
+          "competent"
+         ],
+         "antonyms": [
+          "incapable",
+          "unable"
+         ],
+         "topic": "skills and abilities",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "curious",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "eager to know or learn something",
+         "easy_meaning": "wanting to learn more",
+         "example": "The children were curious about the animals in the forest.",
+         "synonyms": [
+          "inquisitive",
+          "questioning"
+         ],
+         "antonyms": [
+          "indifferent",
+          "uninterested"
+         ],
+         "topic": "feelings and character",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "polite",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "behaving in a way that shows respect for other people",
+         "easy_meaning": "showing good manners",
+         "example": "He was polite and asked permission before entering.",
+         "synonyms": [
+          "courteous",
+          "respectful"
+         ],
+         "antonyms": [
+          "rude",
+          "impolite"
+         ],
+         "topic": "social behavior",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "accurate",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "correct and without mistakes",
+         "easy_meaning": "exactly right",
+         "example": "The report gives an accurate description of the event.",
+         "synonyms": [
+          "correct",
+          "precise",
+          "exact"
+         ],
+         "antonyms": [
+          "inaccurate",
+          "wrong"
+         ],
+         "topic": "information and accuracy",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "available",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "able to be obtained, used, or reached",
+         "easy_meaning": "ready to use or obtain",
+         "example": "The manager is available for questions after the meeting.",
+         "synonyms": [
+          "accessible",
+          "obtainable",
+          "free"
+         ],
+         "antonyms": [
+          "unavailable",
+          "unavailable"
+         ],
+         "topic": "availability",
+         "exam_relevance": [
+          "gre"
+         ]
+        }
+       ],
+       "raw_count": 10,
+       "calls": [
+        {
+         "model": "targeted:minimaxai/minimax-m3.1-flash:effort-low",
+         "provider": "nvidia",
+         "ok": true,
+         "reason": null,
+         "attempt": 0,
+         "latency_ms": 142235,
+         "usage": {
+          "prompt": 606,
+          "completion": 945,
+          "total": 1551,
+          "estimated": false
+         }
+        }
+       ],
+       "retries": [],
+       "model": "targeted:minimaxai/minimax-m3.1-flash:effort-low",
+       "cefr": "B1",
+       "exam": "gre",
+       "pos": "adjective"
+      }
+     ],
+     "score": {
+      "score": 64.0,
+      "parts": {
+       "definition": 0.8,
+       "example": 1.0,
+       "difficulty": 1.0,
+       "json": 0.25,
+       "uniqueness": 0.35,
+       "latency": 0.0
+      },
+      "samples": 2,
+      "calls_ok": 1,
+      "entries": 10,
+      "expected": 20,
+      "new_unique": 7,
+      "bank_duplicates": 3,
+      "self_duplicates": 0,
+      "auto": {
+       "definition": 0.8,
+       "example": 1.0
+      },
+      "judge": {
+       "definition": null,
+       "example": null
+      },
+      "median_s": 142.135,
+      "p95_s": 142.135,
+      "tokens": 1942,
+      "failed_call_tokens": 391,
+      "estimated_tokens": 391,
+      "tokens_per_new_word": 277.4,
+      "validation_errors": [
+       "SELF_REFERENCE"
+      ],
+      "multiword_share": 0.0
+     },
+     "errors": [
+      "targeted:minimaxai/minimax-m3.1-flash:effort-low:timeout"
+     ]
+    }
+   ],
+   "best": "effort-low",
+   "json_mode": {
+    "http": 200,
+    "finish_reason": "stop",
+    "completion_tokens": 429,
+    "reasoning_tokens": 0,
+    "content_chars": 1714,
+    "reasoning_fields": [],
+    "class": "ok",
+    "ms": 117464,
+    "json": true,
+    "entries": 10
+   }
+  },
+  "z-ai/glm-5.3-flash": {
+   "label": "GLM-5.3-Flash",
+   "runs": [
+    {
+     "config": "effort-low",
+     "params": {
+      "reasoning_effort": "low"
+     },
+     "max_tokens_override": 6000,
+     "diagnostic": {
+      "http": 200,
+      "finish_reason": "stop",
+      "completion_tokens": 430,
+      "reasoning_tokens": 0,
+      "content_chars": 1749,
+      "reasoning_fields": [],
+      "class": "ok",
+      "ms": 100419,
+      "json": true,
+      "entries": 10
+     },
+     "samples": [
+      {
+       "ok": true,
+       "ms": 79954,
+       "entries": [
+        {
+         "headword": "apple",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "a round fruit with red, green, or yellow skin",
+         "easy_meaning": "a round fruit you can eat",
+         "example": "She eats an apple every day.",
+         "synonyms": [
+          "fruit"
+         ],
+         "antonyms": [],
+         "topic": "food",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "dog",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "a common animal kept as a pet that barks",
+         "easy_meaning": "a pet animal that says woof",
+         "example": "My dog sleeps in the garden.",
+         "synonyms": [
+          "puppy"
+         ],
+         "antonyms": [],
+         "topic": "animals",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "cat",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "a small animal kept as a pet that says meow",
+         "easy_meaning": "a small pet animal with fur",
+         "example": "The cat is sleeping on the bed.",
+         "synonyms": [
+          "kitten"
+         ],
+         "antonyms": [],
+         "topic": "animals",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "sun",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "the star that gives the Earth light and heat during the day",
+         "easy_meaning": "the bright thing in the sky in the day",
+         "example": "The sun is very hot today.",
+         "synonyms": [],
+         "antonyms": [
+          "moon"
+         ],
+         "topic": "weather",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "book",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "a set of printed pages with words that you read",
+         "easy_meaning": "a thing you read",
+         "example": "I am reading a book about animals.",
+         "synonyms": [
+          "novel"
+         ],
+         "antonyms": [],
+         "topic": "school",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "chair",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "a seat for one person with a back",
+         "easy_meaning": "a thing you sit on",
+         "example": "Please sit on this chair.",
+         "synonyms": [
+          "seat"
+         ],
+         "antonyms": [],
+         "topic": "home",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "door",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "a flat part of a room or building that opens so you can go in or out",
+         "easy_meaning": "the thing you open to go into a room",
+         "example": "Close the door, please.",
+         "synonyms": [
+          "gate"
+         ],
+         "antonyms": [],
+         "topic": "home",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "egg",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "an oval food from a bird, usually a chicken, that you can eat",
+         "easy_meaning": "food from a chicken",
+         "example": "I eat an egg for breakfast.",
+         "synonyms": [],
+         "antonyms": [],
+         "topic": "food",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "milk",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "a white drink that comes from cows",
+         "easy_meaning": "a white drink from cows",
+         "example": "He drinks milk every morning.",
+         "synonyms": [],
+         "antonyms": [],
+         "topic": "food",
+         "exam_relevance": [
+          "ielts"
+         ]
+        },
+        {
+         "headword": "tree",
+         "part_of_speech": "noun",
+         "cefr": "A1",
+         "simple_definition": "a tall plant with a trunk, branches, and leaves",
+         "easy_meaning": "a big plant with leaves",
+         "example": "There is a big tree in the park.",
+         "synonyms": [],
+         "antonyms": [],
+         "topic": "nature",
+         "exam_relevance": [
+          "ielts"
+         ]
+        }
+       ],
+       "raw_count": 10,
+       "calls": [
+        {
+         "model": "targeted:z-ai/glm-5.3-flash:effort-low",
+         "provider": "nvidia",
+         "ok": true,
+         "reason": null,
+         "attempt": 0,
+         "latency_ms": 82935,
+         "usage": {
+          "prompt": 391,
+          "completion": 694,
+          "total": 1085,
+          "estimated": false
+         }
+        }
+       ],
+       "retries": [],
+       "model": "targeted:z-ai/glm-5.3-flash:effort-low",
+       "cefr": "A1",
+       "exam": "ielts",
+       "pos": "noun"
+      },
+      {
+       "ok": true,
+       "ms": 110916,
+       "entries": [
+        {
+         "headword": "curious",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "wanting to know or learn more about something",
+         "easy_meaning": "very interested in finding things out",
+         "example": "Children are naturally curious about how things work.",
+         "synonyms": [
+          "inquisitive",
+          "interested"
+         ],
+         "antonyms": [
+          "indifferent",
+          "uninterested"
+         ],
+         "topic": "personality",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "polite",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "behaving in a way that shows respect for other people",
+         "easy_meaning": "nice and respectful to others",
+         "example": "He was polite enough to hold the door open for me.",
+         "synonyms": [
+          "courteous",
+          "respectful"
+         ],
+         "antonyms": [
+          "rude",
+          "impolite"
+         ],
+         "topic": "behaviour",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "curly",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "having hair that forms natural curves or twists",
+         "easy_meaning": "hair with lots of curls",
+         "example": "She has long curly hair that she often ties back.",
+         "synonyms": [
+          "wavy",
+          "frizzy"
+         ],
+         "antonyms": [
+          "straight"
+         ],
+         "topic": "appearance",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "genuine",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "real and sincere, not fake or pretended",
+         "easy_meaning": "truly real or honest",
+         "example": "She showed genuine concern for her friend's health.",
+         "synonyms": [
+          "authentic",
+          "sincere"
+         ],
+         "antonyms": [
+          "fake",
+          "insincere"
+         ],
+         "topic": "character",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "gloomy",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "dark, sad, or depressing in mood or appearance",
+         "easy_meaning": "dark and sad",
+         "example": "The weather has been gloomy all week.",
+         "synonyms": [
+          "dismal",
+          "miserable"
+         ],
+         "antonyms": [
+          "bright",
+          "cheerful"
+         ],
+         "topic": "mood",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "sturdy",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "strong and solidly built, not easily broken",
+         "easy_meaning": "strong and well made",
+         "example": "You'll need a sturdy pair of boots for the mountain hike.",
+         "synonyms": [
+          "strong",
+          "robust"
+         ],
+         "antonyms": [
+          "fragile",
+          "weak"
+         ],
+         "topic": "objects",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "sensible",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "showing good judgment and making practical decisions",
+         "easy_meaning": "thinking carefully and acting wisely",
+         "example": "It's sensible to take an umbrella when rain is forecast.",
+         "synonyms": [
+          "practical",
+          "reasonable"
+         ],
+         "antonyms": [
+          "foolish",
+          "unwise"
+         ],
+         "topic": "behaviour",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "wealthy",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "having a large amount of money or valuable possessions",
+         "easy_meaning": "very rich",
+         "example": "The wealthy businessman donated millions to charity.",
+         "synonyms": [
+          "rich",
+          "affluent"
+         ],
+         "antonyms": [
+          "poor"
+         ],
+         "topic": "money",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "uneasy",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "feeling worried or slightly afraid about something",
+         "easy_meaning": "feeling nervous or worried",
+         "example": "She felt uneasy walking home alone at night.",
+         "synonyms": [
+          "anxious",
+          "nervous"
+         ],
+         "antonyms": [
+          "calm",
+          "relaxed"
+         ],
+         "topic": "feelings",
+         "exam_relevance": [
+          "gre"
+         ]
+        },
+        {
+         "headword": "vivid",
+         "part_of_speech": "adjective",
+         "cefr": "B1",
+         "simple_definition": "producing clear, strong images in the mind, or very bright in colour",
+         "easy_meaning": "very clear or bright",
+         "example": "He still has vivid memories of his childhood holidays.",
+         "synonyms": [
+          "bright",
+          "striking"
+         ],
+         "antonyms": [
+          "dull",
+          "vague"
+         ],
+         "topic": "describing things",
+         "exam_relevance": [
+          "gre"
+         ]
+        }
+       ],
+       "raw_count": 10,
+       "calls": [
+        {
+         "model": "targeted:z-ai/glm-5.3-flash:effort-low",
+         "provider": "nvidia",
+         "ok": true,
+         "reason": null,
+         "attempt": 0,
+         "latency_ms": 110915,
+         "usage": {
+          "prompt": 442,
+          "completion": 781,
+          "total": 1223,
+          "estimated": false
+         }
+        }
+       ],
+       "retries": [],
+       "model": "targeted:z-ai/glm-5.3-flash:effort-low",
+       "cefr": "B1",
+       "exam": "gre",
+       "pos": "adjective"
+      }
+     ],
+     "score": {
+      "score": 85.9,
+      "parts": {
+       "definition": 1.0,
+       "example": 0.95,
+       "difficulty": 0.892,
+       "json": 1.0,
+       "uniqueness": 0.9,
+       "latency": 0.0
+      },
+      "samples": 2,
+      "calls_ok": 2,
+      "entries": 20,
+      "expected": 20,
+      "new_unique": 18,
+      "bank_duplicates": 2,
+      "self_duplicates": 0,
+      "auto": {
+       "definition": 1.0,
+       "example": 0.95
+      },
+      "judge": {
+       "definition": null,
+       "example": null
+      },
+      "median_s": 79.954,
+      "p95_s": 110.916,
+      "tokens": 2308,
+      "failed_call_tokens": 0,
+      "estimated_tokens": 0,
+      "tokens_per_new_word": 128.2,
+      "validation_errors": [],
+      "multiword_share": 0.0
+     },
+     "errors": []
+    }
+   ],
+   "best": "effort-low",
+   "json_mode": {
+    "class": "timeout",
+    "http": null,
+    "detail": "ReadTimeout",
+    "ms": 150117
+   }
+  },
+  "moonshotai/kimi-k3.1-pro": {
+   "label": "Kimi K3.1 Pro",
+   "runs": [
+    {
+     "config": "effort-low",
+     "params": {
+      "reasoning_effort": "low"
+     },
+     "max_tokens_override": 6000,
+     "diagnostic": {
+      "http": 200,
+      "finish_reason": "stop",
+      "completion_tokens": 519,
+      "reasoning_tokens": 86,
+      "content_chars": 1689,
+      "reasoning_fields": [
+       "reasoning_content"
+      ],
+      "class": "ok",
+      "ms": 45578,
+      "json": true,
+      "entries": 10
+     },
+     "samples": [
+      {
+       "ok": false,
+       "ms": 31161,
+       "error": "no_model_available",
+       "detail": "targeted:moonshotai/kimi-k3.1-pro:effort-low:provider_server_error",
+       "calls": [
+        {
+         "model": "targeted:moonshotai/kimi-k3.1-pro:effort-low",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "provider_server_error",
+         "attempt": 0,
+         "latency_ms": 31845,
+         "usage": {
+          "prompt": 0,
+          "completion": 0,
+          "total": 0,
+          "estimated": false
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "A1",
+       "exam": "ielts",
+       "pos": "noun"
+      },
+      {
+       "ok": false,
+       "ms": 31211,
+       "error": "no_model_available",
+       "detail": "targeted:moonshotai/kimi-k3.1-pro:effort-low:provider_server_error",
+       "calls": [
+        {
+         "model": "targeted:moonshotai/kimi-k3.1-pro:effort-low",
+         "provider": "nvidia",
+         "ok": false,
+         "reason": "provider_server_error",
+         "attempt": 0,
+         "latency_ms": 31591,
+         "usage": {
+          "prompt": 0,
+          "completion": 0,
+          "total": 0,
+          "estimated": false
+         }
+        }
+       ],
+       "entries": [],
+       "raw_count": 0,
+       "cefr": "B1",
+       "exam": "gre",
+       "pos": "adjective"
+      }
+     ],
+     "score": {
+      "score": 0.0,
+      "parts": {
+       "definition": null,
+       "example": null,
+       "difficulty": null,
+       "json": 0.0,
+       "uniqueness": 0.0,
+       "latency": 0.0
+      },
+      "samples": 2,
+      "calls_ok": 0,
+      "entries": 0,
+      "expected": 20,
+      "new_unique": 0,
+      "bank_duplicates": 0,
+      "self_duplicates": 0,
+      "auto": {
+       "definition": null,
+       "example": null
+      },
+      "judge": {
+       "definition": null,
+       "example": null
+      },
+      "median_s": null,
+      "p95_s": null,
+      "tokens": 0,
+      "failed_call_tokens": 0,
+      "estimated_tokens": 0,
+      "tokens_per_new_word": null,
+      "validation_errors": [],
+      "multiword_share": null
+     },
+     "errors": [
+      "targeted:moonshotai/kimi-k3.1-pro:effort-low:provider_server_error"
+     ]
+    }
+   ],
+   "best": null
+  }
+ },
+ "pii": {
+  "model_id": "fastino/gliner2-pii",
+  "tried": [
+   {
+    "shape": "messages-only",
+    "http": 422,
+    "ms": 263,
+    "detail": "{\"error\": {\"message\": \"invalid extraction request; check model, messages, labels and parameters\"}}"
+   },
+   {
+    "shape": "schema-entities-list",
+    "http": 422,
+    "ms": 431,
+    "detail": "{\"error\": {\"message\": \"invalid extraction request; check model, messages, labels and parameters\"}}"
+   },
+   {
+    "shape": "schema-entities-dict",
+    "http": 422,
+    "ms": 215,
+    "detail": "{\"error\": {\"message\": \"invalid extraction request; check model, messages, labels and parameters\"}}"
+   }
+  ],
+  "working_shape": null
+ },
+ "calls": {
+  "total": 56,
+  "by_status": {
+   "503": 6,
+   "200": 34,
+   "None": 13,
+   "422": 3
+  },
+  "log_entries": 56
+ },
+ "finished": "2026-12-10T19:25:25Z"
+}
