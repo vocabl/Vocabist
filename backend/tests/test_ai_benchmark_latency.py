@@ -170,8 +170,15 @@ def test_committed_latency_file_matches_the_committed_call_log():
         results_bytes = f.read()
     with open(corrected_path) as f:
         committed = json.load(f)
-    assert committed == lr.build(calls_bytes, results_bytes), \
-        "latency_corrected.json is out of date: run tools/ai_latency_recompute.py"
+    closure = {}
+    for name, fname in (("targeted", "calls_targeted.json"), ("targeted_followup", "calls_targeted_followup.json")):
+        path = os.path.join(PHASE1, fname)
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                closure[name] = f.read()
+    assert committed == lr.build(calls_bytes, results_bytes, closure or None), \
+        "latency_corrected.json is out of date: run tools/ai_latency_recompute.py (with --closure for the closure runs)"
+    assert set(committed.get("closure_runs", {})) == set(closure)
     assert committed["source"]["calls"] == len(json.loads(calls_bytes)) == 528
 
 
@@ -182,3 +189,19 @@ def test_the_defect_is_visible_in_the_original_run_and_removed_in_the_recomputat
     with open(os.path.join(PHASE1, "latency_corrected.json")) as f:
         corrected = json.load(f)["per_workload_model_ms"]["translate:riva-translate"]["median"]
     assert published > 2500 and corrected < 500
+
+
+def test_closure_latency_is_derived_from_the_closure_call_logs_and_excludes_pacing():
+    """Inkling 2 Mini at reasoning_effort=low: median network time about 10-13 s per call (the closure
+    runs paced at 20 requests/min, i.e. 3 s of limiter wait per call, which must not be in this figure)."""
+    with open(os.path.join(PHASE1, "latency_corrected.json")) as f:
+        doc = json.load(f)
+    for name in ("targeted", "targeted_followup"):
+        mini = doc["closure_runs"][name]["per_model_ms"]["thinkingmachines/inkling-2-mini"]
+        with open(os.path.join(PHASE1, f"calls_{name}.json")) as f:
+            calls = json.load(f)
+        ok = sorted(c["ms"] for c in calls if c.get("model") == "thinkingmachines/inkling-2-mini"
+                    and c.get("status") == 200 and c.get("kind") in ("http", "http-direct"))
+        assert mini["calls"] == len(ok) and mini["median"] == (ok[len(ok) // 2] if len(ok) % 2 else
+                                                              (ok[len(ok) // 2 - 1] + ok[len(ok) // 2]) / 2)
+        assert 5000 < mini["median"] < 20000

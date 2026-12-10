@@ -270,13 +270,22 @@ PII_SHAPES = [
 ]
 
 
-async def pii_probe() -> Dict[str, Any]:
+# The Phase 1 closure run's three shapes all returned HTTP 422 "invalid extraction request; check
+# model, messages, labels and parameters". The message names `labels`, so the follow-up tries the one
+# documented-by-the-error shape that was not covered: labels as a top-level request field.
+PII_SHAPES_FOLLOWUP = [
+    ("labels-toplevel", lambda text: {"messages": [{"role": "user", "content": text}],
+                                      "labels": ["person", "email", "phone number", "address", "date of birth"]}),
+]
+
+
+async def pii_probe(shapes=None) -> Dict[str, Any]:
     """Documented Fastino chat-completions shapes. The Phase 1 request sent max_tokens, which an
     extraction endpoint may reject; these omit it. Stops at the first shape that answers 200."""
     model_id = "fastino/gliner2-pii"
     text, spans = B.PII_SET[0]
     tried, winner = [], None
-    for name, make in PII_SHAPES:
+    for name, make in (shapes or PII_SHAPES):
         r = await B.http("POST", f"{B.BASE}/chat/completions", json_body={"model": model_id, **make(text)},
                          model=model_id, tag="pii-targeted", timeout=60)
         rec = {"shape": name, "http": r["status"], "ms": r["ms"],
@@ -316,6 +325,61 @@ async def json_mode_probe(model_id: str, params: Dict[str, Any]) -> Dict[str, An
 def best_config(runs: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     scored = [r for r in runs if r["score"]["calls_ok"] > 0]
     return max(scored, key=lambda r: r["score"]["score"]) if scored else None
+
+
+async def baseline_probe(model_id: str, cap: int, bank, bank_keys) -> Dict[str, Any]:
+    """Default request (NO reasoning control) with a given output budget: one raw diagnostic call for the
+    reasoning/content token split and two real vocabulary samples. Shows what the controls changed."""
+    key = register(model_id, f"default-cap{cap}", {})
+    out: Dict[str, Any] = {"config": f"default-effort-cap{cap}", "params": {}, "max_tokens_override": cap}
+    out["diagnostic"] = await raw_chat(model_id, {}, DIAG_PROMPT, cap, f"baseline-diag:{model_id}:{cap}",
+                                       VOCAB_TIMEOUT_S)
+    samples = []
+    for i in SAMPLE_IDX_SMALL:
+        cefr, exam, pos = B.SAMPLE_PLAN[i]
+        tok = TOKEN_CAP.set(cap)
+        try:
+            s = await B.vocab_sample(key, cefr, exam, pos, B.avoid_for(bank, cefr, pos))
+        except B.Budget as e:
+            s = {"ok": False, "ms": 0, "error": "BUDGET", "detail": str(e), "entries": [], "raw_count": 0}
+        finally:
+            TOKEN_CAP.reset(tok)
+        s.update({"cefr": cefr, "exam": exam, "pos": pos})
+        samples.append(s)
+    out["samples"] = samples
+    out["score"] = B.score_vocab(samples, bank_keys)
+    out["completion_tokens_per_ok_call"] = [
+        (c.get("usage") or {}).get("completion") for s in samples for c in (s.get("calls") or []) if c.get("ok")]
+    return out
+
+
+async def followup_async(a, only) -> Dict[str, Any]:
+    B.LIMITER = B.Limiter(a.max_rpm, a.max_calls)
+    B.install_gateway_hooks()
+    install_token_cap_hook()
+    bank = B.load_bank()
+    bank_keys = {w["headword"] for w in bank}
+    R: Dict[str, Any] = {"started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "base_url": B.BASE,
+                         "config": {"max_rpm": a.max_rpm, "max_calls": a.max_calls, "only": sorted(only)}}
+    if "baseline" in only:
+        R["baseline"] = {}
+        for mid in ("thinkingmachines/inkling-2-mini", "stepfun-ai/step-5-preview"):
+            try:
+                R["baseline"][mid] = await baseline_probe(mid, 6000, bank, bank_keys)
+            except B.Budget:
+                break
+    if "stage1" in only:
+        mid = "thinkingmachines/inkling-2-mini"
+        cfg = LADDERS[mid][2]                        # effort-low-cap6000, the configuration that worked
+        try:
+            R["stage1"] = {mid: await run_config(mid, cfg, bank, bank_keys, list(range(12)))}
+        except B.Budget:
+            pass
+    if "pii2" in only:
+        R["pii"] = await pii_probe(PII_SHAPES_FOLLOWUP)
+    R["calls"] = {"total": B.LIMITER.calls, "by_status": B._count(B.LOG, "status"), "log_entries": len(B.LOG)}
+    R["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    return R
 
 
 async def main_async(a) -> Dict[str, Any]:
@@ -382,6 +446,8 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-rpm", type=float, default=20.0)
     ap.add_argument("--max-calls", type=int, default=160)
+    ap.add_argument("--only", default="", help="comma list of follow-up parts: baseline,stage1,pii2 "
+                                               "(default: the full closure run)")
     a = ap.parse_args(argv)
     if not os.environ.get("NVIDIA_API_KEY"):
         print("NVIDIA_API_KEY is not set: nothing was called (no live results).")
@@ -392,9 +458,19 @@ def main(argv=None) -> int:
     state_store.configure(state)                   # never the production state directory
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    R = asyncio.run(main_async(a))
-    (out / "results_targeted.json").write_text(json.dumps(R, ensure_ascii=False, indent=1, default=str))
-    (out / "calls_targeted.json").write_text(json.dumps(B.LOG, ensure_ascii=False, indent=0, default=str))
+    only = {x.strip() for x in a.only.split(",") if x.strip()}
+    unknown = only - {"baseline", "stage1", "pii2"}
+    if unknown:
+        print(f"unknown --only parts: {sorted(unknown)}")
+        return 2
+    if only:
+        R = asyncio.run(followup_async(a, only))
+        suffix = "_followup"
+    else:
+        R = asyncio.run(main_async(a))
+        suffix = ""
+    (out / f"results_targeted{suffix}.json").write_text(json.dumps(R, ensure_ascii=False, indent=1, default=str))
+    (out / f"calls_targeted{suffix}.json").write_text(json.dumps(B.LOG, ensure_ascii=False, indent=0, default=str))
     print(f"done: {R['calls']['total']} calls -> {out}")
     return 0
 

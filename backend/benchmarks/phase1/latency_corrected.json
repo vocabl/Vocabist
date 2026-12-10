@@ -1,4 +1,64 @@
 {
+ "closure_runs": {
+  "targeted": {
+   "note": "Network time of successful calls (gateway and direct), measured after the rate-limit slot was granted; the closure harness uses the same limiter-excluding timers.",
+   "per_model_ms": {
+    "minimaxai/minimax-m3.1-flash": {
+     "calls": 2,
+     "median": 129799.0,
+     "p95": 142134
+    },
+    "moonshotai/kimi-k3.1-pro": {
+     "calls": 2,
+     "median": 27985.0,
+     "p95": 45578
+    },
+    "stepfun-ai/step-5-preview": {
+     "calls": 8,
+     "median": 53641.5,
+     "p95": 79548
+    },
+    "thinkingmachines/inkling-2-mini": {
+     "calls": 16,
+     "median": 10268.5,
+     "p95": 17707
+    },
+    "thinkingmachines/inkling-2-small": {
+     "calls": 3,
+     "median": 82133,
+     "p95": 89093
+    },
+    "z-ai/glm-5.3-flash": {
+     "calls": 3,
+     "median": 100419,
+     "p95": 110915
+    }
+   },
+   "source": {
+    "calls": 56,
+    "calls_json_sha256": "6112c53c0df210a125e48822158e68135b39afee75217bb979af0e060e37d306"
+   }
+  },
+  "targeted_followup": {
+   "note": "Network time of successful calls (gateway and direct), measured after the rate-limit slot was granted; the closure harness uses the same limiter-excluding timers.",
+   "per_model_ms": {
+    "stepfun-ai/step-5-preview": {
+     "calls": 1,
+     "median": 43705,
+     "p95": 43705
+    },
+    "thinkingmachines/inkling-2-mini": {
+     "calls": 16,
+     "median": 13072.5,
+     "p95": 28789
+    }
+   },
+   "source": {
+    "calls": 20,
+    "calls_json_sha256": "5446d485dd3085808ee7422e5a1c45b679f5133666b46e846db7d10599a033b9"
+   }
+  }
+ },
  "note": "Recomputed from calls.json of run 48598650133 (commit edb93d9). The harness timers in that run wrapped the rate limiter's sleep, so any latency it reported for short calls (translation, embeddings, coach, quiz, reasoning, vision) included about 3 s of pacing at 20 requests/min. The per-call 'ms' in calls.json is measured inside the provider call after the slot was granted and is not affected. Successful HTTP calls only; gRPC TTS calls are listed in results.json. Vocabulary scores were checked the same way: recomputed latency changes any score by at most 0.1 point. Every number in this file is produced by tools/ai_latency_recompute.py from the committed calls.json and results.json; tests/test_ai_benchmark_latency.py fails if they differ.",
  "per_model_ms": {
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {

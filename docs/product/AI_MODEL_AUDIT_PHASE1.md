@@ -155,6 +155,139 @@ pytest was not run locally. The capped run's `live` job is not a benchmark resul
 as one. The latency fix has not yet been exercised by a full live run, so `latency_corrected.json`
 (recomputed from `calls.json`) is the source of corrected latencies for run 48598650133.
 
+## Phase 1 closure: targeted tests and final model selection
+
+Two small live runs resolved the uncertainties the full run left, without repeating it. Both used the
+repository secret, the same 20 requests/minute limiter and the same exact-model pinning; neither touched
+production routing, the registry, a database or a migration.
+
+| Run | Purpose | Calls | Link |
+|---|---|---|---|
+| 48623499103 | reasoning controls for Inkling and Step, three timed attempts at each third-party model, GLiNER2 request shapes | 56 | https://github.com/vocabl/Vocabist/actions/runs/48623499103 |
+| 48628250880 | default-effort baseline, 12-sample Inkling 2 Mini stage, one more GLiNER2 shape | 20 | https://github.com/vocabl/Vocabist/actions/runs/48628250880 |
+
+Together 76 calls (full run: 528). Artifacts: `backend/benchmarks/phase1/results_targeted*.json`,
+`calls_targeted*.json`. The key was masked in both job logs and absent from both artifacts.
+
+### 1. Reasoning controls: why Inkling and Step scored 0.0
+
+The Phase 1 failure was a **request-configuration problem for Inkling 2 Mini, not a capability problem**.
+Documented controls tested (vendor documentation; NVIDIA's own reference pages refuse automated fetching,
+so each field was accepted or rejected by the hosted endpoint itself): `reasoning_effort`, a larger
+`max_tokens`, `response_format`. Samples are the same A1 IELTS noun / B1 GRE adjective / C1 GMAT mixed /
+A2 TOEFL verb plan as the full run; scoring is the same, but without the LLM judge (deterministic checks only),
+so these scores are comparable with the deterministic half of the full run's scores, not with its blended scores.
+
+| Model | Configuration | Valid calls | Score | New unique | Median call | What happened |
+|---|---|---|---|---|---|---|
+| Inkling 2 Mini | `reasoning_effort: none`, 1,900 tokens (production budget) | 0 / 4 | 0.0 | 0 / 40 | none | "none" still reasons (246 reasoning tokens in a diagnostic); a full entry set needs more than 1,900 output tokens |
+| Inkling 2 Mini | `reasoning_effort: low`, 1,900 | 1 / 4 | 50.9 | 10 / 40 | 7.3 s | budget too small |
+| Inkling 2 Mini | **`reasoning_effort: low`, 6,000** | **4 / 4** | 94.7 | 34 / 40 | 14.3 s | works |
+| Inkling 2 Mini | default effort, 6,000 | 0 / 2 | 0.0 | 0 / 20 | none | **both calls used all 6,000 tokens on reasoning and were cut off**: a bigger budget alone does not fix it |
+| Inkling 2 Mini | **`reasoning_effort: low`, 6,000, 12 samples** | **12 / 12** | **93.4** | **104 / 120** | 13.3 s (p95 26.6 s) | 2,206 to 4,640 output tokens per call; 391 tokens per new word |
+| Step 5 Preview | `reasoning_effort: low`, 1,900 | 0 / 4 | 0.0 | 0 / 40 | none | truncated |
+| Step 5 Preview | `reasoning_effort: low`, 6,000 | 1 / 4 | 62.6 | 7 / 40 | 79.5 s | one timeout at 150 s; slow |
+| Step 5 Preview | default effort, 6,000 | 0 / 2 | 0.0 | 0 / 20 | none | both timed out at 150 s |
+| Inkling 2 Small | `reasoning_effort: low`, 1,900 | 1 / 2 | 70.5 | 10 / 20 | 82 s | one timeout at 150 s |
+
+* A diagnostic call per configuration shows where the output tokens go. At the production budget Inkling Mini
+  used 215 to 246 reasoning tokens at effort none/low and 382 at default effort on a small request, and
+  `finish_reason` was `stop`; the real 10-word vocabulary request needs far more output than the diagnostic,
+  which is why the real calls failed at 1,900 tokens.
+* `response_format: {"type": "json_object"}` was accepted by Inkling 2 Mini, Inkling 2 Small, Step 5 Preview and
+  MiniMax M3.1 Flash (each returned 10 parsed entries); the GLM-5.3-Flash JSON-mode call timed out at 150 s.
+* **Harness confound fixed:** the Phase 1 harness gave every candidate the `reasoning` capability, which made the
+  provider prepend a Nemotron-only "detailed thinking off" system message to JSON requests for Inkling, Step and
+  GLM. That instruction is now an explicit per-model flag; the closure probes registered their models without it.
+* **Classification:** Inkling 2 Mini = **RECOMMENDED FALLBACK** for bulk vocabulary generation, *conditional* on
+  `reasoning_effort=low` and an output floor of 6,000 tokens. Step 5 Preview and Inkling 2 Small = **NOT
+  RECOMMENDED**: 54 to 82 s median network time and 150 s timeouts, with no control that switches thinking off
+  (Step documents low / medium / high only).
+
+### 2. Third-party models: three attempts each, failure modes kept apart
+
+Each model got two back-to-back short probes (19:04 to 19:07 UTC) and one more about 18 minutes later,
+using the documented low reasoning effort and a 90 s timeout, then a vocabulary configuration with a 6,000-token
+budget and a 150 s timeout. A single failure ranks nothing; the verdict below is the pattern.
+
+| Model | 3 short probes | Vocabulary configuration | Failure mode | Verdict |
+|---|---|---|---|---|
+| MiniMax M3.1 Flash | timeout, timeout, timeout (90 s each) | 1 of 2 valid (score 64.0); one 142 s call, one 150 s timeout; JSON mode answered in 117 s | **latency** (it answers, after 117 to 142 s; thinking cannot be disabled, "none" is rejected) | NOT RECOMMENDED |
+| GLM-5.3-Flash | timeout, timeout, timeout (90 s each) | 2 of 2 valid (score 85.9, 18 / 20 new unique), calls about 80 s; JSON-mode call timed out at 150 s | **latency** (quality is good; forced thinking) | NOT RECOMMENDED for interactive or bulk use |
+| Kimi K3.1 Pro | HTTP 503 (15.1 s), OK (10.4 s), HTTP 503 (15.2 s) | 0 of 2 (both HTTP 503); a diagnostic call succeeded in 45.6 s | **provider capacity**: `503 Overloaded`, "router policy class default queue max_wait_ms limit reached". No authorization failure and no rate-limit (429) was ever seen | NOT RECOMMENDED (intermittent) |
+
+The earlier forum report that Kimi K3.1 Pro rejects API calls with an authorization error did not reproduce:
+the key was accepted on every call that reached the model.
+
+### 3. Specialist endpoints: documented formats only
+
+| Endpoint | Documentation found | Calls spent | Result and classification |
+|---|---|---|---|
+| Nemotron 3.5 Parse | the hosted API reference describes one PNG/JPEG per request as a multipart upload; the self-hosted NIM documents a `tools` field on chat completions. The hosted reference page refuses automated fetching, so the hosted URL could not be read | 0 (2 in the full run, both 404) | **UNVERIFIED.** Guessing URLs would only repeat 404s; the catalogue page is not evidence of a hosted API |
+| GLiNER2 PII | Fastino documents `/v1/chat/completions` with a `schema` dictionary (entities, classifications, ...) and says a flat label array is deprecated | 4 shapes, 1 call each: messages only, `schema.entities` list, `schema.entities` dict, top-level `labels` | **UNVERIFIED.** Every shape returned HTTP 422 `invalid extraction request; check model, messages, labels and parameters`; the hosted wrapper's request format could not be established |
+| Nemotron Transcribe | NVIDIA's Speech NIM documents HTTP `/v1/audio/transcriptions` for the self-hosted container; the catalogue labels the model "Downloadable" (no hosted endpoint), unlike Parse which is labelled Free Endpoint | 0 (6 in the full run, all 404) | **NOT HOSTED.** Nemotron Nano Omni transcribed 3 test phrases at 4.8% WER through chat `input_audio`, which is a different, experimental route |
+
+### 4. Latency fix verification
+
+* **Implementation:** `stopwatch()` / `elapsed_ms()` in `tools/ai_model_benchmark.py`. The rate limiter adds the time
+  it spent queueing to the caller's wait account, and every workload timer subtracts it, so a measurement is
+  the request's own time.
+* **Tests (`tests/test_ai_benchmark_latency.py`, mocked, run in all three workflow runs above):**
+  1. three sequential acquires wait 0.4 s in total and the "request" takes 0.3 s: the stopwatch reports about
+     300 ms (not about 700 ms), while a wall-clock timer would report about 700 ms;
+  2. with no limiter wait the whole 250 ms call is counted;
+  3. two concurrent requests sharing one limiter each report only their own time (about 100 ms) even though one of
+     them queued 0.3 s;
+  4. an exhausted call budget does not corrupt the wait account;
+  5. the patched provider hook logs about 50 ms for a 50 ms request that queued 0.4 s;
+  6. the committed `latency_corrected.json` equals what `tools/ai_latency_recompute.py` derives from the committed
+     `calls.json` (and the closure call logs), field for field;
+  7. the pacing-inflated published figure (Riva 3,006 ms) differs from the recomputed one (374 ms).
+* **Provenance:** the committed `calls.json` is byte-identical to the CI artifact of run 48598650133 (SHA-256
+  `0421d8b4b596848fdbcc1e00f756be662ede8604ce8a5970560a1098abd37f72`, checked by downloading the artifact again), and
+  `latency_corrected.json` records that hash. Vocabulary scores changed by at most 0.1 point.
+
+### 5. Final model-selection matrix
+
+Rule used: no model is chosen on one metric. Each row weighs quality, new-unique-word yield, latency, valid-output
+rate, endpoint availability and operating constraints (rate limits are per key and unpublished; no price exists
+for these free endpoints). Scores are Phase 1 measurements on Vocabist's prompts.
+
+| Model | Quality (vocabulary) | Yield | Latency (median call) | Valid output | Availability | Verdict |
+|---|---|---|---|---|---|---|
+| Nemotron 3.5 **Super VL** 120B | stage 1 97.8, stage 2 88.6 | 211 / 300; engine run **100 / 100** | 8.3 s | 12 / 12 (stage 1), **26 / 30** (stage 2; JSON 0.75) | all calls answered; 4 of 30 calls needed a fallback | **PRIMARY** for bulk generation, with Bolt behind it |
+| Nemotron 3.5 **Bolt** E4B | stage 1 92.9, stage 2 88.3 | 160 / 300; engine run 64 / 100 (saturates) | 7.2 s | 12 / 12, 30 / 30 | all calls answered | **FALLBACK 1**; also the primary for fast tasks |
+| Nemotron 3 **Ultra** 550B | stage 1 89.7, stage 2 **91.7** | 235 / 300 | **26 to 31 s**, p95 56 s | 12 / 12, 30 / 30 | all calls answered | **OPTIONAL offline tier**: best quality, too slow for interactive use; registered inactive |
+| Inkling 2 **Mini** (effort low, 6,000 tokens) | 93.4 (12 samples, no judge) | 104 / 120 | 10 to 13 s, p95 29 s | 12 / 12 | all calls answered | **FALLBACK 2** (third-party finalist); 391 tokens per new word, 2x the Nemotron models |
+| Nemotron 3.5 **Lightning** 30B (current primary) | 68.0 | 52 / 120; engine run 45 / 100 | 13 s, p95 52 s | 6 / 12 (half returned unusable JSON) | answered, but unreliable | **LAST fallback** only |
+| Nemotron 3 Nano Omni | 58.4 | 16 / 120 | 2.2 s | 7 / 12 (JSON 0.11) | answered | not for generation |
+| Step 5 Preview | 62.6 (1 of 4 valid) | 7 / 40 | 54 s | 1 / 4 | answered, with 150 s timeouts | not recommended |
+| Inkling 2 Small | 70.5 (1 of 2 valid) | 10 / 20 | 82 s | 1 / 2 | answered, with a timeout | not recommended |
+| GLM-5.3-Flash | 85.9 (2 of 2 valid) | 18 / 20 | about 80 to 100 s | 2 / 2 | answered; one 150 s timeout | not recommended (latency) |
+| MiniMax M3.1 Flash | 64.0 (1 of 2 valid) | 7 / 20 | 117 to 142 s | 1 / 2 | answered very slowly | not recommended (latency) |
+| Kimi K3.1 Pro | none (0 of 2 valid) | 0 / 20 | n/a | 0 / 2 | HTTP 503 Overloaded | not recommended (capacity) |
+
+| Workload | Selection | Evidence |
+|---|---|---|
+| Bulk vocabulary generation | Super VL, then Bolt, then Inkling 2 Mini (effort low, 6,000 tokens), then Lightning | table above |
+| Fast generation, enrichment, classification | Bolt, then Super VL, then Lightning | Bolt 12 / 12 valid and 7.2 s median |
+| Advanced reasoning, AI coach | Super VL (unchanged), Lightning, Bolt | coach 100 for all but Step; reasoning 100 for Super VL, Bolt, Ultra, Inkling; 75 for Lightning and Nano Omni (8 items, one call each: weak evidence) |
+| Translation | **Riva** (baseline kept), then Super VL, then Bolt | chrF 91.5 / 95.1 / 92.5 on 18 sentences against one reference, all 100% in the right language; the 4-point spread is not enough to replace the baseline |
+| Embeddings | **Embed 1B (2048-d)** kept | Embed 8B retrieves better (MRR 0.860 vs 0.807) but returns 4096 dimensions: **not adopted** until a migration with rollback exists |
+| Reranking | none (capability exists, nothing routes to it) | Rerank 8B: recall@1 0.900 but 3.9 s per query; Rerank 1B: 0.700, no meaningful gain |
+| TTS | **Magpie** kept | 3 / 3 valid audio |
+| Vision | Super VL kept | Inkling Mini and Nano Omni each scored recall 1.0 on one image: not enough to add a fallback |
+| Document parsing, speech recognition, PII | none | Parse and GLiNER2 hosted formats unverified; Transcribe not hosted |
+| Content safety | none wired | Content Safety 6 / 6 correct: too small a sample to add to a workflow |
+
+### Unresolved after closure
+
+1. Inkling 2 Mini has 12 samples and no stage-2 or 100-word engine run; its quality is not judged by an LLM.
+2. Nemotron Parse and GLiNER2 PII: the hosted request formats are unknown (documentation pages unreachable to automated fetch).
+3. Rerank, content safety, Nano Omni audio: tested on very small sets; nothing in Vocabist needs them.
+4. Quota: NVIDIA publishes no per-model limit; none of the 604 calls across the three runs returned HTTP 429.
+5. Quiz and reasoning scores come from one call per model.
+
 ## 1. Repository audit
 
 | Area | Finding (repository) |
@@ -349,17 +482,8 @@ Classification is evidence from run 48598650133 only. It changes nothing in prod
 
 ### Unresolved blockers and gaps
 
-1. Inkling 2 Mini, Inkling 2 Small and Step 5 Preview are untested for vocabulary generation in a fair
-   configuration (thinking not disabled, 1,900-token budget). A targeted re-run with a higher budget or
-   a reasoning-effort setting would decide them.
-2. Nemotron 3.5 Parse and GLiNER2 PII: the correct hosted request format or URL is unknown (404 / 422).
-3. Nemotron Transcribe has no hosted endpoint on this key.
-4. MiniMax, GLM and Kimi K3.1 Pro each had one probe only.
-5. Ultra was not run through the production engine.
-6. Notes, Exam Architect and PYQ remain NOT TESTED (no feature, no ground truth).
-7. Quiz, reasoning and content-safety samples are very small.
-8. Production's primary (Lightning) failed on half of its 10-word calls in this run. This is a finding for
-   Phase 2, and nothing was changed.
+Superseded by "Phase 1 closure" above, which resolves the Inkling/Step, third-party and specialist-endpoint
+questions with targeted runs. What remains is listed under "Unresolved after closure".
 
 ## 10. Database and migration risks
 
