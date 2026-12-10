@@ -1,0 +1,895 @@
+{
+ "main_run": {
+  "calls": 528,
+  "commit": "edb93d997d9b57110f0236927af88610ecd6274c",
+  "date": "2026-12-10",
+  "finished": "2026-12-10T18:29:42Z",
+  "id": "48598650133",
+  "max_rpm": 20.0,
+  "started": "2026-12-10T16:55:37Z",
+  "url": "https://github.com/vocabl/Vocabist/actions/runs/48598650133",
+  "workflow": "AI model benchmark (Phase 1, live)"
+ },
+ "models": {
+  "fastino/gliner2-pii": {
+   "availability": {
+    "http": null,
+    "probe_ms": null,
+    "status": "DEFERRED"
+   },
+   "group": "C",
+   "headline": null,
+   "http_reliability": {
+    "http_calls": 9,
+    "http_ok": 0
+   },
+   "kind": "pii",
+   "label": "Fastino GLiNER2 PII",
+   "listed_in_v1_models": true,
+   "specialist": {
+    "recall": null,
+    "task": "pii"
+   }
+  },
+  "meta/muse-glimmer-30b": {
+   "availability": {
+    "http": 410,
+    "probe_ms": 103,
+    "status": "RETIRED"
+   },
+   "group": "D",
+   "headline": null,
+   "http_reliability": {
+    "http_calls": 1,
+    "http_ok": 0
+   },
+   "kind": "chat",
+   "label": "Muse Glimmer 30B",
+   "listed_in_v1_models": false
+  },
+  "minimaxai/minimax-m3.1-flash": {
+   "availability": {
+    "http": null,
+    "probe_ms": 120210,
+    "status": "NO_RESPONSE"
+   },
+   "group": "B",
+   "headline": null,
+   "http_reliability": {
+    "http_calls": 1,
+    "http_ok": 0
+   },
+   "kind": "chat",
+   "label": "MiniMax M3.1 Flash",
+   "listed_in_v1_models": true
+  },
+  "moonshotai/kimi-k3": {
+   "availability": {
+    "http": 410,
+    "probe_ms": 138,
+    "status": "RETIRED"
+   },
+   "group": "D",
+   "headline": null,
+   "http_reliability": {
+    "http_calls": 1,
+    "http_ok": 0
+   },
+   "kind": "chat",
+   "label": "Kimi K3",
+   "listed_in_v1_models": false
+  },
+  "moonshotai/kimi-k3.1-pro": {
+   "availability": {
+    "http": 503,
+    "probe_ms": 15233,
+    "status": "SERVER_ERROR"
+   },
+   "group": "C",
+   "headline": null,
+   "http_reliability": {
+    "http_calls": 1,
+    "http_ok": 0
+   },
+   "kind": "chat",
+   "label": "Moonshot Kimi K3.1 Pro",
+   "listed_in_v1_models": true
+  },
+  "nvidia/magpie-tts-multilingual": {
+   "availability": {
+    "http": null,
+    "probe_ms": null,
+    "status": "AVAILABLE",
+    "via": "nvcf-grpc audio test"
+   },
+   "group": "A",
+   "headline": {
+    "basis": "3 sentences",
+    "metric": "valid_audio_rate",
+    "scale": "0-1",
+    "value": 1.0
+   },
+   "kind": "tts",
+   "label": "Magpie TTS Multilingual",
+   "listed_in_v1_models": false,
+   "tts": {
+    "samples": 3,
+    "valid_audio": 3
+   }
+  },
+  "nvidia/nemotron-3-embed-1b": {
+   "availability": {
+    "http": 410,
+    "probe_ms": 101,
+    "status": "RETIRED"
+   },
+   "group": "D",
+   "headline": null,
+   "http_reliability": {
+    "http_calls": 1,
+    "http_ok": 0
+   },
+   "kind": "embedding",
+   "label": "Nemotron 3 Embed 1B",
+   "listed_in_v1_models": false
+  },
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+   "availability": {
+    "http": 200,
+    "probe_ms": 567,
+    "status": "AVAILABLE"
+   },
+   "group": "B",
+   "headline": {
+    "basis": "12 samples, stage1",
+    "metric": "vocabulary_generation_score",
+    "scale": "0-100",
+    "value": 58.4
+   },
+   "http_reliability": {
+    "http_calls": 26,
+    "http_ok": 23
+   },
+   "kind": "chat",
+   "label": "Nemotron 3 Nano Omni 30B A3B Reasoning",
+   "latency_ms": {
+    "calls": 19,
+    "median": 2226,
+    "p95": 10946
+   },
+   "listed_in_v1_models": true,
+   "vocabulary": {
+    "bank_duplicates": 4,
+    "calls_ok": 7,
+    "expected": 120,
+    "median_call_s": 1.829,
+    "new_unique": 16,
+    "p95_call_s": 8.72,
+    "parts": {
+     "definition": 1.0,
+     "difficulty": 0.899,
+     "example": 0.522,
+     "json": 0.112,
+     "latency": 0.583,
+     "uniqueness": 0.133
+    },
+    "samples": 12,
+    "score": 58.4,
+    "self_duplicates": 3,
+    "stage": "stage1",
+    "stage1_score": 58.4,
+    "tokens_per_new_word": 727.5
+   },
+   "workloads": {
+    "coach": 100.0,
+    "flashcards": 100.0,
+    "quiz": 94.4,
+    "reasoning": 75.0,
+    "vision_recall": 1.0
+   }
+  },
+  "nvidia/nemotron-3-super-120b-a12b": {
+   "availability": {
+    "http": 410,
+    "probe_ms": 127,
+    "status": "RETIRED"
+   },
+   "group": "D",
+   "headline": null,
+   "http_reliability": {
+    "http_calls": 1,
+    "http_ok": 0
+   },
+   "kind": "chat",
+   "label": "Nemotron 3 Super 120B A12B",
+   "listed_in_v1_models": false
+  },
+  "nvidia/nemotron-3-ultra-550b-a55b": {
+   "availability": {
+    "http": 200,
+    "probe_ms": 1597,
+    "status": "AVAILABLE"
+   },
+   "group": "B",
+   "headline": {
+    "basis": "30 samples, stage2",
+    "metric": "vocabulary_generation_score",
+    "scale": "0-100",
+    "value": 91.7
+   },
+   "http_reliability": {
+    "http_calls": 49,
+    "http_ok": 49
+   },
+   "kind": "chat",
+   "label": "Nemotron 3 Ultra 550B A55B",
+   "latency_ms": {
+    "calls": 48,
+    "median": 26325.0,
+    "p95": 56097
+   },
+   "listed_in_v1_models": true,
+   "vocabulary": {
+    "bank_duplicates": 27,
+    "calls_ok": 30,
+    "expected": 300,
+    "median_call_s": 31.454,
+    "new_unique": 235,
+    "p95_call_s": 58.572,
+    "parts": {
+     "definition": 0.998,
+     "difficulty": 0.97,
+     "example": 0.988,
+     "json": 1.0,
+     "latency": 0.571,
+     "uniqueness": 0.783
+    },
+    "samples": 30,
+    "score": 91.7,
+    "self_duplicates": 38,
+    "stage": "stage2",
+    "stage1_score": 89.7,
+    "tokens_per_new_word": 173.4
+   },
+   "workloads": {
+    "coach": 100.0,
+    "flashcards": 100.0,
+    "quiz": 50.0,
+    "reasoning": 100.0,
+    "vision_recall": null
+   }
+  },
+  "nvidia/nemotron-3.5-bolt-e4b": {
+   "availability": {
+    "http": 200,
+    "probe_ms": 249,
+    "status": "AVAILABLE"
+   },
+   "engine_100": {
+    "batches": 9,
+    "duplicate_count": 132,
+    "failed_batches": 0,
+    "generated_count": 196,
+    "requested_count": 100,
+    "seconds": 146.4,
+    "status": "PARTIAL",
+    "stop_reason": "saturated",
+    "tokens_total": 16775,
+    "valid_count": 64
+   },
+   "group": "A",
+   "headline": {
+    "basis": "30 samples, stage2",
+    "metric": "vocabulary_generation_score",
+    "scale": "0-100",
+    "value": 88.3
+   },
+   "http_reliability": {
+    "http_calls": 64,
+    "http_ok": 64
+   },
+   "kind": "chat",
+   "label": "Nemotron 3.5 Bolt E4B",
+   "latency_ms": {
+    "calls": 63,
+    "median": 7227,
+    "p95": 16386
+   },
+   "listed_in_v1_models": true,
+   "translation": {
+    "chrf": 92.5,
+    "target_language_ok": 1.0
+   },
+   "vocabulary": {
+    "bank_duplicates": 31,
+    "calls_ok": 30,
+    "expected": 300,
+    "median_call_s": 9.133,
+    "new_unique": 160,
+    "p95_call_s": 11.887,
+    "parts": {
+     "definition": 0.994,
+     "difficulty": 0.928,
+     "example": 0.963,
+     "json": 0.82,
+     "latency": 1.0,
+     "uniqueness": 0.533
+    },
+    "samples": 30,
+    "score": 88.3,
+    "self_duplicates": 55,
+    "stage": "stage2",
+    "stage1_score": 92.9,
+    "tokens_per_new_word": 185.7
+   },
+   "workloads": {
+    "coach": 100.0,
+    "flashcards": 100.0,
+    "quiz": 50.0,
+    "reasoning": 100.0,
+    "vision_recall": null
+   }
+  },
+  "nvidia/nemotron-3.5-content-safety": {
+   "availability": {
+    "http": 200,
+    "probe_ms": 342,
+    "status": "AVAILABLE"
+   },
+   "group": "C",
+   "headline": {
+    "basis": "6 inputs",
+    "metric": "accuracy",
+    "scale": "0-1",
+    "value": 1.0
+   },
+   "http_reliability": {
+    "http_calls": 7,
+    "http_ok": 7
+   },
+   "kind": "safety",
+   "label": "Nemotron 3.5 Content Safety",
+   "listed_in_v1_models": true,
+   "specialist": {
+    "accuracy": 1.0,
+    "task": "content_safety"
+   }
+  },
+  "nvidia/nemotron-3.5-embed-1b": {
+   "availability": {
+    "http": 200,
+    "probe_ms": 174,
+    "status": "AVAILABLE"
+   },
+   "embedding": {
+    "dims": 2048,
+    "mrr": 0.807,
+    "recall@1": 0.667,
+    "recall@5": 0.983
+   },
+   "group": "A",
+   "headline": {
+    "basis": "60 queries over 271 definitions",
+    "metric": "retrieval_mrr",
+    "scale": "0-1",
+    "value": 0.807
+   },
+   "http_reliability": {
+    "http_calls": 22,
+    "http_ok": 22
+   },
+   "kind": "embedding",
+   "label": "Nemotron 3.5 Embed 1B",
+   "latency_ms": {
+    "calls": 21,
+    "median": 274,
+    "p95": 341
+   },
+   "listed_in_v1_models": true
+  },
+  "nvidia/nemotron-3.5-embed-8b": {
+   "availability": {
+    "http": 200,
+    "probe_ms": 226,
+    "status": "AVAILABLE"
+   },
+   "embedding": {
+    "dims": 4096,
+    "mrr": 0.86,
+    "recall@1": 0.767,
+    "recall@5": 0.983
+   },
+   "group": "C",
+   "headline": {
+    "basis": "60 queries over 271 definitions",
+    "metric": "retrieval_mrr",
+    "scale": "0-1",
+    "value": 0.86
+   },
+   "http_reliability": {
+    "http_calls": 22,
+    "http_ok": 22
+   },
+   "kind": "embedding",
+   "label": "Nemotron 3.5 Embed 8B",
+   "latency_ms": {
+    "calls": 21,
+    "median": 333,
+    "p95": 1118
+   },
+   "listed_in_v1_models": true
+  },
+  "nvidia/nemotron-3.5-lightning-30b-a3b": {
+   "availability": {
+    "http": 200,
+    "probe_ms": 534,
+    "status": "AVAILABLE"
+   },
+   "engine_100": {
+    "batches": 4,
+    "duplicate_count": 27,
+    "failed_batches": 10,
+    "generated_count": 89,
+    "requested_count": 100,
+    "seconds": 385.7,
+    "status": "PARTIAL",
+    "stop_reason": "provider_unavailable",
+    "tokens_total": 31633,
+    "valid_count": 45
+   },
+   "group": "A",
+   "headline": {
+    "basis": "12 samples, stage1",
+    "metric": "vocabulary_generation_score",
+    "scale": "0-100",
+    "value": 68.0
+   },
+   "http_reliability": {
+    "http_calls": 34,
+    "http_ok": 34
+   },
+   "kind": "chat",
+   "label": "Nemotron 3.5 Lightning 30B A3B",
+   "latency_ms": {
+    "calls": 33,
+    "median": 12981,
+    "p95": 51777
+   },
+   "listed_in_v1_models": true,
+   "vocabulary": {
+    "bank_duplicates": 5,
+    "calls_ok": 6,
+    "expected": 120,
+    "median_call_s": 10.874,
+    "new_unique": 52,
+    "p95_call_s": 14.175,
+    "parts": {
+     "definition": 0.864,
+     "difficulty": 0.838,
+     "example": 0.943,
+     "json": 0.237,
+     "latency": 0.491,
+     "uniqueness": 0.433
+    },
+    "samples": 12,
+    "score": 68.0,
+    "self_duplicates": 0,
+    "stage": "stage1",
+    "stage1_score": 68.0,
+    "tokens_per_new_word": 284.3
+   },
+   "workloads": {
+    "coach": 100.0,
+    "flashcards": 100.0,
+    "quiz": 50.0,
+    "reasoning": 75.0,
+    "vision_recall": null
+   }
+  },
+  "nvidia/nemotron-3.5-parse": {
+   "availability": {
+    "http": null,
+    "probe_ms": null,
+    "status": "DEFERRED"
+   },
+   "group": "B",
+   "headline": null,
+   "http_reliability": {
+    "http_calls": 2,
+    "http_ok": 0
+   },
+   "kind": "parse",
+   "label": "NVIDIA Nemotron 3.5 Parse",
+   "listed_in_v1_models": false,
+   "specialist": {
+    "cer": null,
+    "task": "document_parse"
+   }
+  },
+  "nvidia/nemotron-3.5-rerank-1b": {
+   "availability": {
+    "http": 200,
+    "probe_ms": 238,
+    "status": "AVAILABLE"
+   },
+   "group": "C",
+   "headline": {
+    "basis": "top 20 of embed-1b, 60 queries",
+    "metric": "rerank_mrr",
+    "scale": "0-1",
+    "value": 0.812
+   },
+   "http_reliability": {
+    "http_calls": 62,
+    "http_ok": 61
+   },
+   "kind": "rerank",
+   "label": "Nemotron 3.5 Rerank 1B",
+   "listed_in_v1_models": false,
+   "rerank": {
+    "mrr": 0.812,
+    "recall@1": 0.7,
+    "recall@5": 0.967
+   }
+  },
+  "nvidia/nemotron-3.5-rerank-8b": {
+   "availability": {
+    "http": 200,
+    "probe_ms": 3585,
+    "status": "AVAILABLE"
+   },
+   "group": "C",
+   "headline": {
+    "basis": "top 20 of embed-1b, 60 queries",
+    "metric": "rerank_mrr",
+    "scale": "0-1",
+    "value": 0.944
+   },
+   "http_reliability": {
+    "http_calls": 62,
+    "http_ok": 61
+   },
+   "kind": "rerank",
+   "label": "Nemotron 3.5 Rerank 8B",
+   "listed_in_v1_models": false,
+   "rerank": {
+    "mrr": 0.944,
+    "recall@1": 0.9,
+    "recall@5": 1.0
+   }
+  },
+  "nvidia/nemotron-3.5-super-vl-120b-a12b": {
+   "availability": {
+    "http": 200,
+    "probe_ms": 802,
+    "status": "AVAILABLE"
+   },
+   "engine_100": {
+    "batches": 9,
+    "duplicate_count": 80,
+    "failed_batches": 3,
+    "generated_count": 184,
+    "requested_count": 100,
+    "seconds": 255.8,
+    "status": "COMPLETED",
+    "stop_reason": "target_reached",
+    "tokens_total": 28370,
+    "valid_count": 100
+   },
+   "group": "A",
+   "headline": {
+    "basis": "30 samples, stage2",
+    "metric": "vocabulary_generation_score",
+    "scale": "0-100",
+    "value": 88.6
+   },
+   "http_reliability": {
+    "http_calls": 72,
+    "http_ok": 72
+   },
+   "kind": "chat",
+   "label": "Nemotron 3.5 Super VL 120B A12B",
+   "latency_ms": {
+    "calls": 71,
+    "median": 8303,
+    "p95": 25285
+   },
+   "listed_in_v1_models": true,
+   "translation": {
+    "chrf": 95.1,
+    "target_language_ok": 1.0
+   },
+   "vocabulary": {
+    "bank_duplicates": 15,
+    "calls_ok": 26,
+    "expected": 300,
+    "median_call_s": 10.56,
+    "new_unique": 211,
+    "p95_call_s": 14.702,
+    "parts": {
+     "definition": 0.994,
+     "difficulty": 0.979,
+     "example": 0.936,
+     "json": 0.751,
+     "latency": 0.857,
+     "uniqueness": 0.703
+    },
+    "samples": 30,
+    "score": 88.6,
+    "self_duplicates": 34,
+    "stage": "stage2",
+    "stage1_score": 97.8,
+    "tokens_per_new_word": 201.3
+   },
+   "workloads": {
+    "coach": 100.0,
+    "flashcards": 100.0,
+    "quiz": 100.0,
+    "reasoning": 100.0,
+    "vision_recall": 1.0
+   }
+  },
+  "nvidia/nemotron-transcribe": {
+   "availability": {
+    "http": null,
+    "probe_ms": null,
+    "status": "DEFERRED"
+   },
+   "group": "C",
+   "headline": null,
+   "http_reliability": {
+    "http_calls": 6,
+    "http_ok": 0
+   },
+   "kind": "asr",
+   "label": "Nemotron Transcribe",
+   "listed_in_v1_models": false
+  },
+  "nvidia/riva-translate-4b-instruct-v2": {
+   "availability": {
+    "http": 200,
+    "probe_ms": 384,
+    "status": "AVAILABLE"
+   },
+   "group": "A",
+   "headline": {
+    "basis": "18 sentences, fr/es/de",
+    "metric": "translation_chrf",
+    "scale": "0-100",
+    "value": 91.5
+   },
+   "http_reliability": {
+    "http_calls": 19,
+    "http_ok": 19
+   },
+   "kind": "translate",
+   "label": "Riva Translate 4B Instruct v2",
+   "latency_ms": {
+    "calls": 18,
+    "median": 374.5,
+    "p95": 420
+   },
+   "listed_in_v1_models": true,
+   "translation": {
+    "chrf": 91.5,
+    "target_language_ok": 1.0
+   }
+  },
+  "openai/gpt-oss-20b": {
+   "availability": {
+    "http": 410,
+    "probe_ms": 96,
+    "status": "RETIRED"
+   },
+   "group": "D",
+   "headline": null,
+   "http_reliability": {
+    "http_calls": 1,
+    "http_ok": 0
+   },
+   "kind": "chat",
+   "label": "GPT-OSS-20B",
+   "listed_in_v1_models": false
+  },
+  "stepfun-ai/step-5-preview": {
+   "availability": {
+    "http": 200,
+    "probe_ms": 3201,
+    "status": "AVAILABLE"
+   },
+   "group": "B",
+   "headline": {
+    "basis": "12 samples, stage1",
+    "metric": "vocabulary_generation_score",
+    "scale": "0-100",
+    "value": 0.0
+   },
+   "http_reliability": {
+    "http_calls": 20,
+    "http_ok": 20
+   },
+   "kind": "chat",
+   "label": "StepFun Step 5 Preview",
+   "latency_ms": {
+    "calls": 19,
+    "median": 55887,
+    "p95": 88370
+   },
+   "listed_in_v1_models": true,
+   "vocabulary": {
+    "bank_duplicates": 0,
+    "calls_ok": 0,
+    "expected": 120,
+    "median_call_s": null,
+    "new_unique": 0,
+    "p95_call_s": null,
+    "parts": {
+     "definition": null,
+     "difficulty": null,
+     "example": null,
+     "json": 0.0,
+     "latency": 0.0,
+     "uniqueness": 0.0
+    },
+    "samples": 12,
+    "score": 0.0,
+    "self_duplicates": 0,
+    "stage": "stage1",
+    "stage1_score": 0.0,
+    "tokens_per_new_word": null
+   },
+   "workloads": {
+    "coach": 33.3,
+    "flashcards": 100.0,
+    "quiz": 0.0,
+    "reasoning": 100.0,
+    "vision_recall": 0.0
+   }
+  },
+  "thinkingmachines/inkling-2-mini": {
+   "availability": {
+    "http": 200,
+    "probe_ms": 406,
+    "status": "AVAILABLE"
+   },
+   "group": "B",
+   "headline": {
+    "basis": "12 samples, stage1",
+    "metric": "vocabulary_generation_score",
+    "scale": "0-100",
+    "value": 0.0
+   },
+   "http_reliability": {
+    "http_calls": 20,
+    "http_ok": 20
+   },
+   "kind": "chat",
+   "label": "Thinking Machines Inkling 2 Mini",
+   "latency_ms": {
+    "calls": 19,
+    "median": 7779,
+    "p95": 19286
+   },
+   "listed_in_v1_models": true,
+   "vocabulary": {
+    "bank_duplicates": 0,
+    "calls_ok": 0,
+    "expected": 120,
+    "median_call_s": null,
+    "new_unique": 0,
+    "p95_call_s": null,
+    "parts": {
+     "definition": null,
+     "difficulty": null,
+     "example": null,
+     "json": 0.0,
+     "latency": 0.0,
+     "uniqueness": 0.0
+    },
+    "samples": 12,
+    "score": 0.0,
+    "self_duplicates": 0,
+    "stage": "stage1",
+    "stage1_score": 0.0,
+    "tokens_per_new_word": null
+   },
+   "workloads": {
+    "coach": 100.0,
+    "flashcards": 100.0,
+    "quiz": 100.0,
+    "reasoning": 100.0,
+    "vision_recall": 1.0
+   }
+  },
+  "thinkingmachines/inkling-2-small": {
+   "availability": {
+    "http": 200,
+    "probe_ms": 14489,
+    "status": "AVAILABLE"
+   },
+   "group": "B",
+   "headline": {
+    "basis": "12 samples, stage1",
+    "metric": "vocabulary_generation_score",
+    "scale": "0-100",
+    "value": 0.0
+   },
+   "http_reliability": {
+    "http_calls": 20,
+    "http_ok": 8
+   },
+   "kind": "chat",
+   "label": "Thinking Machines Inkling 2 Small",
+   "latency_ms": {
+    "calls": 7,
+    "median": 64062,
+    "p95": 120790
+   },
+   "listed_in_v1_models": true,
+   "vocabulary": {
+    "bank_duplicates": 0,
+    "calls_ok": 0,
+    "expected": 120,
+    "median_call_s": null,
+    "new_unique": 0,
+    "p95_call_s": null,
+    "parts": {
+     "definition": null,
+     "difficulty": null,
+     "example": null,
+     "json": 0.0,
+     "latency": 0.0,
+     "uniqueness": 0.0
+    },
+    "samples": 12,
+    "score": 0.0,
+    "self_duplicates": 0,
+    "stage": "stage1",
+    "stage1_score": 0.0,
+    "tokens_per_new_word": null
+   },
+   "workloads": {
+    "coach": 100.0,
+    "flashcards": 100.0,
+    "quiz": 100.0,
+    "reasoning": 100.0,
+    "vision_recall": 1.0
+   }
+  },
+  "z-ai/glm-5.3-flash": {
+   "availability": {
+    "http": null,
+    "probe_ms": 120232,
+    "status": "NO_RESPONSE"
+   },
+   "group": "B",
+   "headline": null,
+   "http_reliability": {
+    "http_calls": 1,
+    "http_ok": 0
+   },
+   "kind": "chat",
+   "label": "Z.ai GLM-5.3-Flash",
+   "listed_in_v1_models": true
+  }
+ },
+ "notes": [
+  "Latency is network time of successful HTTP calls from the per-call log.",
+  "Scores are Phase 1 measurements on Vocabist's own prompts; they are evidence, not guarantees.",
+  "A model absent from a section was not tested on that workload."
+ ],
+ "registry_keys": {
+  "gpt-oss-20b": "openai/gpt-oss-20b",
+  "kimi-k3": "moonshotai/kimi-k3",
+  "magpie-tts": "nvidia/magpie-tts-multilingual",
+  "muse-glimmer": "meta/muse-glimmer-30b",
+  "nemotron-bolt": "nvidia/nemotron-3.5-bolt-e4b",
+  "nemotron-embed": "nvidia/nemotron-3-embed-1b",
+  "nemotron-embed-v2": "nvidia/nemotron-3.5-embed-1b",
+  "nemotron-lightning": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "nemotron-super": "nvidia/nemotron-3-super-120b-a12b",
+  "nemotron-super-vl": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "riva-translate": "nvidia/riva-translate-4b-instruct-v2"
+ },
+ "schema": 1
+}

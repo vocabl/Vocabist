@@ -7,30 +7,45 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from . import registry
+from . import registry, policy
 from .schemas import Task, TASK_REQUIRED_CAPABILITY, ALL_TASKS
 
-# Default routing: ordered list of model keys (primary → fallbacks).
-# Every NVIDIA model below was verified live on 2026-12-02 against Vocabist's own
-# prompts (JSON validity + content rules). Retired models (HTTP 410: kimi-k3,
-# gpt-oss-20b, nemotron-super, muse-glimmer, nemotron-embed) appear in no chain;
-# the router also drops any model marked `retired` in the registry.
-#   nemotron-lightning : best generation latency; failed the affect/effect reasoning check
-#   nemotron-super-vl  : passed every text task + vision; strongest reasoning
-#   nemotron-bolt      : small/fast, passed every text task (GPT-OSS replacement)
+MAX_CHAIN_LENGTH = 6
+
+# Default routing: ordered list of model keys (primary -> fallbacks).
+#
+# Phase 1 evidence (live benchmark run 48598650133 + closure run; backend/benchmarks/phase1/ and
+# docs/product/AI_MODEL_AUDIT_PHASE1.md) decides the structured-generation routes:
+#
+#   nemotron-super-vl  vocabulary stage 1 97.8 / stage 2 88.6; the only model that completed the
+#                      100-word engine run (100/100); translation chrF 95.1; vision recall 1.0
+#   nemotron-bolt      vocabulary stage 1 92.9 / stage 2 88.3; 12/12 and 30/30 calls valid; median
+#                      call 9 s; saturates sooner (64/100 words in the engine run) so it is a fallback
+#   nemotron-lightning vocabulary 68.0: 6 of 12 calls returned unusable JSON; engine run 45/100,
+#                      stopped as provider_unavailable. Kept as the LAST fallback, not removed:
+#                      it still answers, and a working fallback beats an empty chain
+#
+# Models NOT in a default chain, deliberately: nemotron-ultra (best quality, 31 s median call: offline
+# jobs only, enable and route it in the admin panel), Inkling/Step/GLM/MiniMax/Kimi (see the registry
+# and docs/ai/MODEL_SELECTION.md for the measured reasons).
+#
+# Retired models (HTTP 410: kimi-k3, gpt-oss-20b, nemotron-super, muse-glimmer, nemotron-embed) appear
+# in no chain; the router also drops any model marked `retired` in the registry.
 DEFAULT_ROUTING: Dict[str, List[str]] = {
-    Task.VOCABULARY_GENERATION: ["nemotron-lightning", "nemotron-super-vl", "nemotron-bolt"],
-    Task.VOCABULARY_ENRICHMENT: ["nemotron-lightning", "nemotron-bolt", "nemotron-super-vl"],
+    Task.VOCABULARY_GENERATION: ["nemotron-super-vl", "nemotron-bolt", "nemotron-lightning"],
+    Task.VOCABULARY_ENRICHMENT: ["nemotron-bolt", "nemotron-super-vl", "nemotron-lightning"],
     Task.ADVANCED_VOCABULARY_ANALYSIS: ["nemotron-super-vl", "nemotron-bolt"],
-    Task.PRACTICE_GENERATION: ["nemotron-lightning", "nemotron-super-vl", "nemotron-bolt"],
+    Task.PRACTICE_GENERATION: ["nemotron-super-vl", "nemotron-bolt", "nemotron-lightning"],
     Task.CLASSIFICATION: ["nemotron-bolt", "nemotron-lightning"],
     # Single-model chain on purpose: embedding vectors are only comparable within
     # one identity, so there is no fallback (the gateway also enforces this).
     # Must equal registry.ACTIVE_EMBEDDING_KEY; v1 ("nemotron-embed") is retired.
+    # Embed 8B (better retrieval) returns 4096 dimensions and is blocked until a migration exists.
     Task.SEMANTIC_EMBEDDING: ["nemotron-embed-v2"],
     # Riva primary (0.5-3 s healthy, 5 s timeout for latency spikes); Nemotron chat
     # models translate correctly as fallbacks. Output language is verified in
-    # gateway.run_translation, so a wrong-language answer also falls through.
+    # gateway.run_translation, so a wrong-language answer also falls through. Phase 1 chrF: Riva 91.5,
+    # Bolt 92.5, Super VL 95.1: too close on one reference per sentence to displace the baseline.
     Task.TRANSLATION: ["riva-translate", "nemotron-super-vl", "nemotron-bolt"],
     # Visual Capture. Super VL is the only NVIDIA vision model that passed the
     # 2026-12-02 evaluation (Kimi K3.1 Pro timed out, Nano Omni returned no words),
@@ -108,6 +123,59 @@ def is_retired(model_key: str) -> bool:
     return bool(spec and spec.retired)
 
 
+def validate_chain(task: str, chain: List[str]) -> List[str]:
+    """Reasons a proposed routing override is not acceptable ([] = fine). Used by the admin API, so a
+    bad override is refused at write time instead of being silently dropped at read time."""
+    problems: List[str] = []
+    if task not in ALL_TASKS:
+        return ["unknown task"]
+    if not chain:
+        return ["the chain is empty; disable the route instead"]
+    if len(chain) > MAX_CHAIN_LENGTH:
+        problems.append(f"at most {MAX_CHAIN_LENGTH} models per chain")
+    if len(set(chain)) != len(chain):
+        problems.append("a model appears more than once")
+    for k in chain:
+        spec = registry.get_model(k)
+        if spec is None:
+            problems.append(f"'{k}' is not a registered model")
+        elif spec.retired:
+            problems.append(f"'{k}' is retired by its provider")
+        elif spec.routing_blockers:
+            problems.append(f"'{k}' cannot be routed: " + "; ".join(spec.routing_blockers))
+        elif not spec.has(TASK_REQUIRED_CAPABILITY.get(task, "chat")):
+            problems.append(f"'{k}' lacks the '{TASK_REQUIRED_CAPABILITY.get(task, 'chat')}' capability required for {task}")
+    if task == Task.SEMANTIC_EMBEDDING and not problems:
+        # vectors from different models must never be mixed in one index
+        if len(chain) != 1:
+            problems.append("embedding routes take exactly one model: vectors from different models are not comparable")
+        elif chain[0] not in registry.EMBEDDING_IDENTITIES:
+            problems.append(f"'{chain[0]}' has no stored embedding identity; add one with a migration plan first")
+    return problems
+
+
+def supported_tasks(model_key: str) -> List[str]:
+    """Tasks this model could serve (capability-valid), whether or not it is in their chains."""
+    spec = registry.get_model(model_key)
+    if not spec or not spec.routable:
+        return []
+    return [t for t in ALL_TASKS if spec.has(TASK_REQUIRED_CAPABILITY.get(t, "chat"))]
+
+
+def _chain_detail(task: str, chain: List[str]) -> List[Dict[str, Any]]:
+    out = []
+    for i, k in enumerate(chain):
+        spec = registry.get_model(k)
+        out.append({"key": k, "role": "primary" if i == 0 else "fallback",
+                    "model_id": spec.model_id if spec else None,
+                    "display_name": spec.display_name if spec else None,
+                    "provider": spec.provider if spec else None,
+                    "timeout_s": spec.timeout_s if spec else None,
+                    "lifecycle": spec.lifecycle if spec else None,
+                    "fallback_eligible": bool(spec and spec.fallback_eligible and spec.routable)})
+    return out
+
+
 def routing_view(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Admin view of all task routes (effective chain + validity)."""
     out: List[Dict[str, Any]] = []
@@ -123,5 +191,9 @@ def routing_view(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
             "is_override": bool(entry.get("chain")),
             "invalid_models": [k for k in chain if not capability_valid(task, k) or is_retired(k)],
             "retired_models": [k for k in chain if is_retired(k)],
+            # --- Phase 2 ---
+            "chain_detail": _chain_detail(task, chain),
+            "default_chain": list(DEFAULT_ROUTING.get(task, [])),
+            "policy": policy.policy_for(task).to_public(),
         })
     return out

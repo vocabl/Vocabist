@@ -88,6 +88,18 @@ async def set_routing(task: str, chain: List[str], enabled: bool = True) -> None
         _write_json(_CONFIG_PATH, cfg)
 
 
+async def set_budget(task: str, daily_tokens: int, enabled: bool = True) -> None:
+    """Per-task daily token budget (ai/budget.py). daily_tokens=0 removes the entry."""
+    async with _lock:
+        cfg = _read_json(_CONFIG_PATH, {"models": {}, "routing": {}})
+        budgets = cfg.setdefault("budgets", {})
+        if daily_tokens <= 0:
+            budgets.pop(task, None)
+        else:
+            budgets[task] = {"daily_tokens": int(daily_tokens), "enabled": bool(enabled)}
+        _write_json(_CONFIG_PATH, cfg)
+
+
 # ----------------------------- usage -------------------------------------- #
 async def append_usage(record: Dict[str, Any]) -> None:
     async with _lock:

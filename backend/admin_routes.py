@@ -17,9 +17,10 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request
 
 from ai import registry, router as ai_router, usage as ai_usage, state_store, jobs
+from ai import budget as ai_budget, health as ai_health, benchmark_summary as ai_benchmark
 from ai.gateway import gateway
 from ai.schemas import (
-    RoutingUpdateBody, ModelToggleBody, GenerateBody, RegenerateFieldBody,
+    RoutingUpdateBody, ModelToggleBody, BudgetUpdateBody, GenerateBody, RegenerateFieldBody,
     TranslateBody, RejectBody, ALL_TASKS, ModelStatus,
 )
 from ai.tasks import translation as t_translation
@@ -186,6 +187,21 @@ def build_admin_router(repo, get_current_user):
                 "models": [],
             })
             bucket["models"].append(m)
+        for bucket in by_provider.values():
+            ms = bucket["models"]
+            live = [m for m in ms if m["lifecycle"] != "retired"]
+            seen = [m["last_success"] for m in ms if m.get("last_success")]
+            bucket.update({
+                # host only: never a key, never a path with credentials
+                "endpoints": registry.provider_endpoints(bucket["provider"]),
+                "capabilities": sorted({c for m in live for c in m["capabilities"]}),
+                "status": ("UNAVAILABLE" if not bucket["configured"] else
+                           "AVAILABLE" if any(m["status"] == "AVAILABLE" for m in live) else "UNKNOWN"),
+                "last_health_check": max(seen) if seen else None,
+                "models_active": sum(1 for m in ms if m["lifecycle"] == "active" and m["enabled"]),
+                "models_experimental": sum(1 for m in ms if m["lifecycle"] == "experimental"),
+                "models_retired": sum(1 for m in ms if m["lifecycle"] == "retired"),
+            })
         return {"providers": list(by_provider.values())}
 
     @router.get("/providers/readiness")
@@ -206,6 +222,9 @@ def build_admin_router(repo, get_current_user):
             raise HTTPException(status_code=404, detail="Unknown model")
         if body.enabled and registry.get_model(key).retired:
             raise HTTPException(status_code=409, detail=f"Model '{key}' is retired by its provider")
+        if body.enabled and registry.get_model(key).routing_blockers:
+            raise HTTPException(status_code=409, detail=f"Model '{key}' cannot be enabled: "
+                                + "; ".join(registry.get_model(key).routing_blockers))
         await state_store.update_model_state(key, {"enabled": body.enabled})
         cfg = await state_store.load_config()
         return registry.merge_state(registry.get_model(key), cfg.get("models", {}))
@@ -237,7 +256,15 @@ def build_admin_router(repo, get_current_user):
         retired = [k for k in body.chain if ai_router.is_retired(k)]
         if retired:
             raise HTTPException(status_code=400, detail=f"Models {retired} are retired by their provider")
+        # {"chain": [], "enabled": false} clears an override (the task goes back to its default chain);
+        # every other write is validated in full, so a bad override is refused now, not dropped at read time
+        problems = ai_router.validate_chain(body.task, body.chain) if (body.chain or body.enabled) else []
+        if problems:
+            raise HTTPException(status_code=400, detail="; ".join(problems))
         await state_store.set_routing(body.task, body.chain, body.enabled)
+        logging.getLogger("vocabist.admin").info(
+            "ai routing changed: task=%s chain=%s enabled=%s by admin=%s",
+            body.task, body.chain, body.enabled, admin.get("user_id"))
         cfg = await state_store.load_config()
         return {"routing": ai_router.routing_view(cfg)}
 
@@ -247,6 +274,53 @@ def build_admin_router(repo, get_current_user):
     @router.get("/ai/usage")
     async def ai_usage_view(admin: dict = Depends(get_current_admin)):
         return await ai_usage.aggregate()
+
+    # ------------------------------------------------------------------ #
+    # AI — BENCHMARK EVIDENCE, HEALTH, BUDGETS (read-only except budgets)
+    # ------------------------------------------------------------------ #
+    @router.get("/ai/benchmark")
+    async def ai_benchmark_view(admin: dict = Depends(get_current_admin)):
+        """The committed Phase 1 benchmark evidence (ai/benchmark_summary.json): run, date and per-model
+        results. Read-only; nothing here triggers a benchmark or calls a provider."""
+        doc = ai_benchmark.load()
+        return {"run": ai_benchmark.run_info(), "models": doc.get("models", {}),
+                "registry_keys": doc.get("registry_keys", {}), "closure": doc.get("closure")}
+
+    @router.get("/ai/health")
+    async def ai_health_view(admin: dict = Depends(get_current_admin)):
+        """Circuit-breaker state per model plus the persisted last status, success and latency."""
+        cfg = await state_store.load_config()
+        cfg_models = cfg.get("models", {})
+        rows = []
+        circuits = {c["model"]: c for c in ai_health.breaker.snapshot()}
+        for spec in registry.all_models():
+            if spec.retired:
+                continue
+            m = registry.merge_state(spec, cfg_models)
+            rows.append({"model": spec.key, "display_name": spec.display_name, "status": m["status"],
+                         "lifecycle": m["lifecycle"], "last_success": m["last_success"],
+                         "last_latency_ms": m["last_latency_ms"], "failure_count": m["failure_count"],
+                         "circuit": circuits.get(spec.key, {"state": "closed", "consecutive_failures": 0})})
+        return {"breaker": {"enabled": ai_health.breaker.enabled, "threshold": ai_health.breaker.threshold,
+                            "cooldown_s": ai_health.breaker.cooldown_s}, "models": rows}
+
+    @router.get("/ai/budgets")
+    async def get_budgets(admin: dict = Depends(get_current_admin)):
+        cfg = await state_store.load_config()
+        return {"budgets": await ai_budget.status(cfg, ALL_TASKS),
+                "note": "Soft daily limit per task, UTC day. Checked before each request; one request in "
+                        "flight can overshoot. 0 removes the limit."}
+
+    @router.put("/ai/budgets")
+    async def put_budget(body: BudgetUpdateBody, admin: dict = Depends(get_current_admin)):
+        if body.task not in ALL_TASKS:
+            raise HTTPException(status_code=400, detail="Unknown task")
+        await state_store.set_budget(body.task, body.daily_tokens, body.enabled)
+        logging.getLogger("vocabist.admin").info(
+            "ai budget changed: task=%s daily_tokens=%s enabled=%s by admin=%s",
+            body.task, body.daily_tokens, body.enabled, admin.get("user_id"))
+        cfg = await state_store.load_config()
+        return {"budgets": await ai_budget.status(cfg, ALL_TASKS)}
 
     # ------------------------------------------------------------------ #
     # AI — JOBS

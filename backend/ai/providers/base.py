@@ -35,3 +35,10 @@ class BaseProvider:
         """Return {audio: bytes, content_type: str}. Raise ai.errors.AIError on failure."""
         from ..errors import ModelUnavailable
         raise ModelUnavailable(f"provider '{self.name}' does not support speech synthesis")
+
+    async def rerank(
+        self, spec: ModelSpec, query: str, passages: List[str],
+    ) -> Dict[str, Any]:
+        """Return {rankings:[{index,logit}] best first, usage:dict}."""
+        from ..errors import UnsupportedOperation
+        raise UnsupportedOperation(f"provider '{self.name}' does not support reranking")

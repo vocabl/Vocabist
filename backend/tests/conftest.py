@@ -11,4 +11,12 @@ def _empty_lookup_caches():
         cache = getattr(srv, name, None) if srv else None
         if isinstance(cache, dict):
             cache.clear()
+    # per-process AI state must not leak between tests: a circuit opened by one test's simulated
+    # outage, or a budget counter, would otherwise change the next test's routing
+    try:
+        from ai import budget, health
+        health.breaker.reset()
+        budget.reset()
+    except ImportError:          # the AI package needs pydantic; pure-Python test runs may lack it
+        pass
     yield

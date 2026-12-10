@@ -129,30 +129,32 @@ def _raise_for_status(status: int, body: str, headers: Optional[Dict[str, str]] 
     snippet = (body or "")[:300]
     retry_after = parse_retry_after((headers or {}).get("retry-after") or (headers or {}).get("Retry-After"))
     if status in (401, 403):
-        raise AuthError("NVIDIA auth failed", detail=snippet)
+        raise AuthError("NVIDIA auth failed", detail=snippet, http_status=status)
     if status == 404:
-        raise ModelUnavailable("model not found on endpoint", detail=snippet)
+        raise ModelUnavailable("model not found on endpoint", detail=snippet, http_status=status)
     if status == 410:
-        raise ModelUnavailable("NVIDIA model retired (HTTP 410)", detail=snippet)
+        raise ModelUnavailable("NVIDIA model retired (HTTP 410)", detail=snippet, http_status=status)
     if status == 429:
-        raise RateLimited("NVIDIA rate limited", detail=snippet, retry_after=retry_after)
+        raise RateLimited("NVIDIA rate limited", detail=snippet, retry_after=retry_after, http_status=status)
     if status == 400:
-        raise BadRequest("bad request to NVIDIA", detail=snippet)
+        raise BadRequest("bad request to NVIDIA", detail=snippet, http_status=status)
     if status >= 500:
         raise ProviderServerError(f"NVIDIA server error {status}", detail=snippet,
-                                  retry_after=retry_after if status == 503 else None)
+                                  retry_after=retry_after if status == 503 else None, http_status=status)
     if status >= 400:
-        raise ModelUnavailable(f"NVIDIA error {status}", detail=snippet)
+        raise ModelUnavailable(f"NVIDIA error {status}", detail=snippet, http_status=status)
 
 
 class NvidiaProvider(BaseProvider):
     name = "nvidia"
 
     async def _post(self, path: str, payload: Dict[str, Any], timeout: float) -> Dict[str, Any]:
+        return await self._post_url(f"{_base_url()}{path}", payload, timeout)
+
+    async def _post_url(self, url: str, payload: Dict[str, Any], timeout: float) -> Dict[str, Any]:
         key = _api_key()
         if not key:
             raise ConfigurationError("NVIDIA_API_KEY is not configured")
-        url = f"{_base_url()}{path}"
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
         try:
             async with httpx.AsyncClient(timeout=timeout) as client:
@@ -180,11 +182,12 @@ class NvidiaProvider(BaseProvider):
     ) -> Dict[str, Any]:
         msgs = [dict(m) for m in messages]
 
-        # Nemotron reasoning models: keep structured-generation output clean.
-        # Models that expose reasoning via chat_template_kwargs use that switch instead.
-        uses_template_switch = "chat_template_kwargs" in spec.request_params
-        if (expect_json and not uses_template_switch
-                and "reasoning" in spec.capabilities and spec.provider == "nvidia"):
+        # Legacy switch for models that read "detailed thinking off" from the system prompt. It is an
+        # explicit per-model flag (ModelSpec.system_thinking_off). It used to be inferred from the
+        # 'reasoning' capability, which also sent a Nemotron-only instruction to every other model
+        # (Phase 1 applied it to Inkling, Step and GLM). Models with a request-level control
+        # (chat_template_kwargs, reasoning_effort) never get it.
+        if expect_json and spec.system_thinking_off:
             if not msgs or msgs[0].get("role") != "system":
                 msgs.insert(0, {"role": "system", "content": "detailed thinking off"})
             else:
@@ -202,6 +205,11 @@ class NvidiaProvider(BaseProvider):
                     content.append({"type": "image_url", "image_url": {"url": img}})
                 last_user["content"] = content
 
+        # Reasoning models spend part of the output budget on reasoning tokens. Phase 1: Inkling 2 Mini
+        # returned truncated, unusable JSON at the 1,900-token generation budget and valid JSON on 4 of 4
+        # calls at 6,000. A model that needs headroom declares a floor (ModelSpec.min_output_tokens).
+        if spec.min_output_tokens:
+            max_tokens = max(max_tokens, spec.min_output_tokens)
         payload: Dict[str, Any] = {
             "model": spec.model_id,
             "messages": msgs,
@@ -231,6 +239,7 @@ class NvidiaProvider(BaseProvider):
         return {
             "text": text,
             "usage": data.get("usage") or {},
+            "served_model": data.get("model"),
             "raw": {"finish_reason": choices[0].get("finish_reason")},
         }
 
@@ -275,4 +284,28 @@ class NvidiaProvider(BaseProvider):
         data = await self._post("/embeddings", payload, timeout=spec.timeout_s)
         rows = data.get("data") or []
         vectors = [r.get("embedding") for r in rows]
-        return {"vectors": vectors, "usage": data.get("usage") or {}}
+        return {"vectors": vectors, "usage": data.get("usage") or {}, "served_model": data.get("model")}
+
+    async def rerank(
+        self, spec: ModelSpec, query: str, passages: List[str],
+    ) -> Dict[str, Any]:
+        """Score passages against a query on NVIDIA's hosted retrieval endpoint.
+
+        URL verified in Phase 1 (HTTP 200 for both rerankers):
+            https://ai.api.nvidia.com/v1/retrieval/<model id>/reranking
+        The underscore form (nemotron-3_5-rerank-...) answers 404. Returns
+        {rankings: [{index, logit}] best first, usage}. Not routed by any task: reranking is a
+        capability of the provider layer, available to a caller that names the model.
+        """
+        if not passages:
+            return {"rankings": [], "usage": {}}
+        base = os.environ.get("NVIDIA_RETRIEVAL_BASE_URL", "https://ai.api.nvidia.com/v1").rstrip("/")
+        payload = {"model": spec.model_id, "query": {"text": query},
+                   "passages": [{"text": p} for p in passages], "truncate": "END"}
+        data = await self._post_url(f"{base}/retrieval/{spec.model_id}/reranking", payload, spec.timeout_s)
+        rows = data.get("rankings")
+        if not isinstance(rows, list):
+            raise MalformedOutput("rerank response has no rankings")
+        ranked = sorted(({"index": int(r["index"]), "logit": float(r.get("logit", 0.0))} for r in rows
+                         if isinstance(r, dict) and "index" in r), key=lambda r: -r["logit"])
+        return {"rankings": ranked, "usage": data.get("usage") or {}}

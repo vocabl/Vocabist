@@ -65,8 +65,10 @@ def test_resolve_chain_drops_incapable_and_respects_order():
     cfg = {"models": {}, "routing": {}}
     chain = router.resolve_chain(Task.VOCABULARY_GENERATION, cfg)
     keys = [s.key for s in chain]
-    # nemotron-lightning primary, verified NVIDIA fallbacks behind it
-    assert keys == ["nemotron-lightning", "nemotron-super-vl", "nemotron-bolt"]
+    # Phase 1 evidence (docs/product/AI_MODEL_AUDIT_PHASE1.md): Super VL first (stage 1 97.8, the only model
+    # that finished the 100-word engine run), Bolt second (12/12 valid calls), Lightning last (6 of 12
+    # calls returned unusable JSON). Admin overrides in the state store still win over these defaults.
+    assert keys == ["nemotron-super-vl", "nemotron-bolt", "nemotron-lightning"]
     # embedding model must never appear in a chat task
     assert "nemotron-embed" not in keys
 

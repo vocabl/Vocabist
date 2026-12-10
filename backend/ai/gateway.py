@@ -12,7 +12,9 @@ Responsibilities:
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
+import random
 import re
 import json
 import time
@@ -21,13 +23,16 @@ from dataclasses import dataclass, field
 from collections import OrderedDict
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from . import registry, router, usage, state_store
+from . import registry, router, usage, state_store, budget, health, policy
 from .providers import get_provider
 from .errors import (
     AIError, NoModelAvailable, MalformedOutput, ConfigurationError, AuthError,
     RateLimited, ProviderServerError, ConnectionError_, BadRequest as BadRequestError,
+    UnsupportedOperation,
 )
-from .schemas import ModelStatus, Task
+from .schemas import ModelStatus, Task, Capability
+
+log = logging.getLogger("vocabist.ai.gateway")
 
 
 @dataclass
@@ -48,6 +53,10 @@ class GatewayResult:
     # same-model retries (rate limit / 5xx waits)
     calls: List[Dict[str, Any]] = field(default_factory=list)
     retries: List[Dict[str, Any]] = field(default_factory=list)
+    # the model id the provider says actually answered (may differ from model_id, e.g. an alias)
+    served_model: Optional[str] = None
+    # chain members passed over without a call: {model, reason} (open circuit, rate-limited provider)
+    skipped: List[Dict[str, Any]] = field(default_factory=list)
 
 
 _FENCE_RE = re.compile(r"^```(?:json)?|```$", re.MULTILINE)
@@ -168,6 +177,18 @@ def call_usage(reported: Optional[Dict[str, Any]], *, messages: List[Dict[str, A
 _PROCESSED_FAILURES = {"malformed_output", "timeout"}
 
 
+def backoff_seconds(task: str, n: int, retry_after: Optional[float] = None) -> float:
+    """Wait before same-model retry number n+1: exponential, capped, with +/- jitter so concurrent
+    jobs hitting the same limit do not retry in lockstep (a retry storm). A provider's Retry-After
+    is a floor. RETRY_BACKOFF_S is read at call time so a test can set it to 0."""
+    pol = policy.policy_for(task)
+    base = RETRY_BACKOFF_S if pol.backoff_base_s is None else pol.backoff_base_s
+    wait = min(pol.backoff_max_s, base * (2 ** n))
+    if pol.jitter and wait > 0:
+        wait *= 1 + random.uniform(-pol.jitter, pol.jitter)
+    return max(wait, retry_after or 0.0)
+
+
 class Gateway:
     async def _with_retry(self, call, *, retries: int, spec, task: str, attempt: int,
                           request_id: str, user_id=None, admin_id=None, job_id=None,
@@ -183,9 +204,10 @@ class Gateway:
                 await usage.record(
                     task=task, provider=spec.provider, model=spec.key, success=False,
                     latency_ms=0, fallback=(attempt > 0), attempt=attempt, error_code=e.code,
+                    http_status=getattr(e, "http_status", None), retries=n,
                     user_id=user_id, admin_id=admin_id, job_id=job_id, request_id=request_id,
                 )
-                wait = max(RETRY_BACKOFF_S * (2 ** n), ra or 0.0)
+                wait = backoff_seconds(task, n, ra)
                 if retry_log is not None:
                     retry_log.append({"model": spec.key, "provider": spec.provider, "reason": e.code,
                                       "retry_after": ra, "wait_s": round(wait, 2),
@@ -234,6 +256,7 @@ class Gateway:
 
         if not chain:
             raise NoModelAvailable(f"no enabled/capable model for task '{task}'")
+        await budget.check(task, cfg)           # BudgetExceeded: no provider is called
 
         # Providers whose credentials failed in this request (auth/config). Their
         # other models are skipped, but models of OTHER providers are still tried:
@@ -244,24 +267,37 @@ class Gateway:
         calls: List[Dict[str, Any]] = []
         retries: List[Dict[str, Any]] = []
         skipped: List[str] = []
+        skipped_info: List[Dict[str, Any]] = []
+        task_policy = policy.policy_for(task)
+        chat_retries = task_policy.retries if task_policy.retries is not None else CHAT_RETRIES
+        # The breaker never removes the last way to serve a request: if every model in the chain is
+        # open, ignore it for this request and try them in order.
+        all_open = bool(chain) and not any(health.breaker.would_allow(s.key) for s in chain)
         for i, spec in enumerate(chain):
             if spec.provider in blocked:
                 continue
             if spec.provider in rate_limited:
                 skipped.append(spec.key)     # same key, same limit: another call would only be refused
+                skipped_info.append({"model": spec.key, "reason": "provider_rate_limited"})
+                continue
+            if not all_open and not health.breaker.allow(spec.key):
+                skipped.append(spec.key)
+                skipped_info.append({"model": spec.key, "reason": "circuit_open"})
+                log.warning("ai fallback: task=%s model=%s skipped (circuit open)", task, spec.key)
                 continue
             # vision guard: only route images to vision-capable models
             use_images = images if (images and "vision" in spec.capabilities) else None
             provider = get_provider(spec.provider)
             start = time.monotonic()
             out: Optional[Dict[str, Any]] = None
+            retries_before = len(retries)
             try:
                 out = await self._with_retry(
                     lambda: provider.chat(
                         spec, messages, temperature=temperature, max_tokens=max_tokens,
                         expect_json=expect_json, images=use_images,
                     ),
-                    retries=CHAT_RETRIES, spec=spec, task=task, attempt=i, request_id=request_id,
+                    retries=chat_retries, spec=spec, task=task, attempt=i, request_id=request_id,
                     user_id=user_id, admin_id=admin_id, job_id=job_id, retry_log=retries,
                 )
                 data = None
@@ -271,31 +307,42 @@ class Gateway:
                     validate_text(out["text"])        # may raise MalformedOutput → fallback
                 latency = int((time.monotonic() - start) * 1000)
                 await self._update_status(spec, success=True, latency_ms=latency)
+                health.breaker.record_success(spec.key)
+                u = call_usage(out.get("usage"), messages=messages, output=out.get("text"))
                 await usage.record(
                     task=task, provider=spec.provider, model=spec.key, success=True,
-                    latency_ms=latency, fallback=(i > 0), attempt=i, usage=out.get("usage"),
+                    latency_ms=latency, fallback=(i > 0), attempt=i, usage=out.get("usage"), tokens=u,
+                    http_status=200, retries=len(retries) - retries_before, served_model=out.get("served_model"),
                     user_id=user_id, admin_id=admin_id, job_id=job_id, request_id=request_id,
                 )
+                budget.add(task, u["total"])
                 calls.append({"model": spec.key, "provider": spec.provider, "ok": True, "reason": None,
-                              "attempt": i, "latency_ms": latency,
-                              "usage": call_usage(out.get("usage"), messages=messages, output=out.get("text"))})
+                              "attempt": i, "latency_ms": latency, "usage": u})
+                if i > 0:
+                    log.info("ai fallback: task=%s served by %s after %s", task, spec.key,
+                             ", ".join(f"{a['model']}:{a['reason']}" for a in attempts) or "skipped models")
                 return GatewayResult(
                     ok=True, task=task, text=out["text"], data=data, model_key=spec.key,
                     provider=spec.provider, model_id=spec.model_id, fallback_used=(i > 0),
                     attempts=attempts, usage=out.get("usage") or {}, request_id=request_id,
-                    calls=calls, retries=retries,
+                    calls=calls, retries=retries, served_model=out.get("served_model"),
+                    skipped=skipped_info,
                 )
             except AIError as e:
                 latency = int((time.monotonic() - start) * 1000)
                 await self._update_status(spec, success=False, latency_ms=latency, error=e.message)
-                await usage.record(
-                    task=task, provider=spec.provider, model=spec.key, success=False,
-                    latency_ms=latency, fallback=(i > 0), attempt=i, error_code=e.code,
-                    user_id=user_id, admin_id=admin_id, job_id=job_id, request_id=request_id,
-                )
+                health.breaker.record_failure(spec.key, e)
                 reported = e.usage or (out or {}).get("usage")
                 u = call_usage(reported, messages=messages, output=(out or {}).get("text"),
                                prompt_processed=e.code in _PROCESSED_FAILURES)
+                await usage.record(
+                    task=task, provider=spec.provider, model=spec.key, success=False,
+                    latency_ms=latency, fallback=(i > 0), attempt=i, error_code=e.code,
+                    usage=reported, tokens=u, http_status=getattr(e, "http_status", None),
+                    retries=len(retries) - retries_before,
+                    user_id=user_id, admin_id=admin_id, job_id=job_id, request_id=request_id,
+                )
+                budget.add(task, u["total"])
                 attempts.append({
                     "model": spec.key, "provider": spec.provider, "reason": e.code,
                     "detail": e.detail, "attempt": i, "usage": u,
@@ -323,6 +370,7 @@ class Gateway:
         err.calls = calls
         err.retries = retries
         err.skipped = skipped
+        err.skipped_info = skipped_info
         waits = [a["retry_after"] for a in attempts if a.get("retry_after") is not None]
         err.retry_after = max(waits) if waits else None
         raise err
@@ -346,7 +394,10 @@ class Gateway:
         attempts: List[Dict[str, Any]] = []
         if not chain:
             raise NoModelAvailable("no enabled speech model")
+        await budget.check(task, cfg)
         blocked: set = set()
+        task_policy = policy.policy_for(task)
+        speech_retries = task_policy.retries if task_policy.retries is not None else CHAT_RETRIES
         for i, spec in enumerate(chain):
             if spec.provider in blocked:
                 continue
@@ -356,14 +407,15 @@ class Gateway:
                 out = await self._with_retry(
                     lambda: provider.speech(spec, text, voice=voice, response_format=response_format,
                                             language_code=language_code),
-                    retries=CHAT_RETRIES, spec=spec, task=task, attempt=i, request_id=request_id,
+                    retries=speech_retries, spec=spec, task=task, attempt=i, request_id=request_id,
                     user_id=user_id, admin_id=admin_id,
                 )
                 latency = int((time.monotonic() - start) * 1000)
                 await self._update_status(spec, success=True, latency_ms=latency)
+                health.breaker.record_success(spec.key)
                 await usage.record(
                     task=task, provider=spec.provider, model=spec.key, success=True,
-                    latency_ms=latency, fallback=(i > 0), attempt=i,
+                    latency_ms=latency, fallback=(i > 0), attempt=i, http_status=200,
                     user_id=user_id, admin_id=admin_id, request_id=request_id,
                 )
                 return GatewayResult(
@@ -374,9 +426,11 @@ class Gateway:
             except AIError as e:
                 latency = int((time.monotonic() - start) * 1000)
                 await self._update_status(spec, success=False, latency_ms=latency, error=e.message)
+                health.breaker.record_failure(spec.key, e)
                 await usage.record(
                     task=task, provider=spec.provider, model=spec.key, success=False,
                     latency_ms=latency, fallback=(i > 0), attempt=i, error_code=e.code,
+                    http_status=getattr(e, "http_status", None),
                     user_id=user_id, admin_id=admin_id, request_id=request_id,
                 )
                 attempts.append({"model": spec.key, "reason": e.code, "attempt": i})
@@ -412,33 +466,54 @@ class Gateway:
         attempts: List[Dict[str, Any]] = []
         if not chain:
             raise NoModelAvailable("no enabled embedding model")
+        await budget.check(task, cfg)
+        embed_policy = policy.policy_for(task)
+        embed_retries = embed_policy.retries if embed_policy.retries is not None else EMBED_RETRIES
         for i, spec in enumerate(chain):
             provider = get_provider(spec.provider)
             start = time.monotonic()
             try:
                 out = await self._with_retry(
                     lambda: provider.embed(spec, inputs, input_type=input_type),
-                    retries=EMBED_RETRIES, spec=spec, task=task, attempt=i, request_id=request_id,
+                    retries=embed_retries, spec=spec, task=task, attempt=i, request_id=request_id,
                     user_id=user_id, admin_id=admin_id,
                 )
+                # Never return vectors that do not match the registered dimensions: they would be
+                # stored in a column of another width, or compared across embedding spaces. No
+                # truncation, no padding, no fallback.
+                dims = spec.embedding_dims
+                if dims:
+                    bad = [len(v) if isinstance(v, list) else None for v in out["vectors"]
+                           if not isinstance(v, list) or len(v) != dims]
+                    if bad:
+                        raise MalformedOutput(
+                            f"embedding has {bad[0]} dimensions, expected {dims}; vectors are never "
+                            f"truncated or padded", detail=f"model={spec.key}")
                 latency = int((time.monotonic() - start) * 1000)
                 await self._update_status(spec, success=True, latency_ms=latency)
+                health.breaker.record_success(spec.key)
+                u = call_usage(out.get("usage"), messages=[{"content": t} for t in inputs])
                 await usage.record(
                     task=task, provider=spec.provider, model=spec.key, success=True,
-                    latency_ms=latency, fallback=(i > 0), attempt=i, usage=out.get("usage"),
+                    latency_ms=latency, fallback=(i > 0), attempt=i, usage=out.get("usage"), tokens=u,
+                    http_status=200, served_model=out.get("served_model"),
                     user_id=user_id, admin_id=admin_id, request_id=request_id,
                 )
+                budget.add(task, u["total"])
                 return GatewayResult(
                     ok=True, task=task, data=out["vectors"], model_key=spec.key,
                     provider=spec.provider, model_id=spec.model_id, fallback_used=(i > 0),
                     attempts=attempts, usage=out.get("usage") or {}, request_id=request_id,
+                    served_model=out.get("served_model"),
                 )
             except AIError as e:
                 latency = int((time.monotonic() - start) * 1000)
                 await self._update_status(spec, success=False, latency_ms=latency, error=e.message)
+                health.breaker.record_failure(spec.key, e)
                 await usage.record(
                     task=task, provider=spec.provider, model=spec.key, success=False,
                     latency_ms=latency, fallback=(i > 0), attempt=i, error_code=e.code,
+                    http_status=getattr(e, "http_status", None),
                     user_id=user_id, admin_id=admin_id, request_id=request_id,
                 )
                 attempts.append({"model": spec.key, "reason": e.code, "attempt": i})
@@ -446,6 +521,49 @@ class Gateway:
                     break
                 continue
         raise NoModelAvailable("all embedding models failed")
+
+    # ------------------------------------------------------------------ #
+    # RERANK (provider capability; no task routes to it)
+    # ------------------------------------------------------------------ #
+    async def run_rerank(
+        self, query: str, passages: List[str], *, model_key: str,
+        user_id: Optional[str] = None, admin_id: Optional[str] = None,
+    ) -> GatewayResult:
+        """Rerank passages with one NAMED model. There is no default chain: no Vocabist workflow
+        needs reranking (Phase 1: Rerank 8B improved recall@1 from 0.667 to 0.900 but costs about 4 s
+        per query), so the capability exists and is tested, and nothing calls it. The model must be
+        registered, rerank-capable, not retired and enabled by an admin; one attempt, no fallback."""
+        spec = registry.get_model(model_key)
+        if not spec or not spec.has(Capability.RERANK):
+            raise BadRequestError(f"'{model_key}' is not a rerank model")
+        cfg = await state_store.load_config()
+        if not registry.is_enabled(spec, cfg.get("models", {})):
+            raise NoModelAvailable(f"rerank model '{model_key}' is not enabled")
+        task = "rerank"
+        request_id = uuid.uuid4().hex
+        provider = get_provider(spec.provider)
+        start = time.monotonic()
+        try:
+            out = await self._with_retry(
+                lambda: provider.rerank(spec, query, passages),
+                retries=CHAT_RETRIES, spec=spec, task=task, attempt=0, request_id=request_id,
+                user_id=user_id, admin_id=admin_id,
+            )
+        except AIError as e:
+            latency = int((time.monotonic() - start) * 1000)
+            health.breaker.record_failure(spec.key, e)
+            await usage.record(task=task, provider=spec.provider, model=spec.key, success=False,
+                               latency_ms=latency, error_code=e.code, http_status=getattr(e, "http_status", None),
+                               user_id=user_id, admin_id=admin_id, request_id=request_id)
+            raise
+        latency = int((time.monotonic() - start) * 1000)
+        health.breaker.record_success(spec.key)
+        await usage.record(task=task, provider=spec.provider, model=spec.key, success=True, latency_ms=latency,
+                           usage=out.get("usage"), http_status=200, user_id=user_id, admin_id=admin_id,
+                           request_id=request_id)
+        return GatewayResult(ok=True, task=task, data=out["rankings"], model_key=spec.key,
+                             provider=spec.provider, model_id=spec.model_id, usage=out.get("usage") or {},
+                             request_id=request_id)
 
     # ------------------------------------------------------------------ #
     # TRANSLATION

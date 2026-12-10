@@ -146,7 +146,9 @@ class GenerationConfig:
 # --------------------------------------------------------------------------- #
 _TRANSIENT_CODES = {"timeout", "provider_server_error", "connection_error",
                     "malformed_output", "model_unavailable"}
-_FATAL_CODES = {"configuration_error", "auth_error", "bad_request"}
+# token_budget_exhausted: the task's daily token budget (ai/budget.py) is spent. Retrying cannot help
+# before the budget resets, so the job stops with its progress saved instead of retrying.
+_FATAL_CODES = {"configuration_error", "auth_error", "bad_request", "token_budget_exhausted"}
 
 
 def classify_error(e: BaseException) -> Tuple[str, str]:
