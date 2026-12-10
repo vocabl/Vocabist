@@ -4,8 +4,17 @@ name: AI targeted probes (Phase 1 closure, live)
 # request controls, repeated third-party probes and the PII request shape. About 100 calls,
 # hard-capped by max_calls. Read-only towards Vocabist: no database, no stored embeddings, no
 # review queue. Uses only the repository secret NVIDIA_API_KEY, which is read from the environment
-# and sent only in an Authorization header. Manual only; the mocked tests must pass first.
+# and sent only in an Authorization header. The mocked tests must pass first.
+#
+# Runs when this workflow or backend/benchmarks/phase1/RUN_TARGETED changes on the Phase 1 audit
+# branch (that push trigger is also what registers a workflow that lives off the default branch),
+# or manually.
 on:
+  push:
+    branches: [audit/ai-model-benchmark-phase1]
+    paths:
+      - .github/workflows/ai-targeted-probes.yml
+      - backend/benchmarks/phase1/RUN_TARGETED
   workflow_dispatch:
     inputs:
       max_rpm:
