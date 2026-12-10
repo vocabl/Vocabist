@@ -184,11 +184,21 @@ def write_sql(rows: dict, stored: dict, actor: str) -> str:
     return "\n".join(parts) + "\n"
 
 
+def primary_error(stderr: str) -> str:
+    """The first ERROR / FATAL / psql error line only. CONTEXT, QUERY and DETAIL lines quote the
+    statement and its data (lesson text), which must not steer the category."""
+    for line in (stderr or "").splitlines():
+        if re.search(r"\b(ERROR|FATAL|PANIC):|psql: error:|^psql:", line):
+            return line
+    return ""
+
+
 def write_category(stderr: str) -> str:
+    line = primary_error(stderr)
     for marker, cat in MARKERS.items():
-        if marker in (stderr or ""):
+        if marker in line:
             return cat
-    cat = ro.error_category(stderr)
+    cat = ro.error_category(line)
     if cat in ("connection_failed", "tls_verification_failed"):
         return f"{cat}_outcome_checked_by_verification"
     return f"{cat}_rolled_back"

@@ -212,6 +212,13 @@ def test_write_categories():
     assert lw.write_category("ERROR:  new row violates check constraint") == "query_failed_rolled_back"
     assert lw.write_category("psql: error: server closed the connection unexpectedly") == \
         "connection_failed_outcome_checked_by_verification"
+    # context lines quote the statement and lesson text: only the primary line counts
+    ctx = ('psql:<stdin>:40: ERROR:  new row for relation "word_comparisons" violates check constraint "x"\n'
+           'CONTEXT:  SQL statement "INSERT ... \\"fastly\\" does not exist ... VOCABIST_IMPORT_STATE_CHANGED"\n'
+           "PL/pgSQL function inline_code_block line 12 at SQL statement")
+    assert lw.write_category(ctx) == "query_failed_rolled_back"
+    assert lw.write_category("psql:<stdin>:9: ERROR:  VOCABIST_IMPORT_STATE_CHANGED\nCONTEXT: PL/pgSQL") == \
+        "state_changed_rolled_back"
 
 
 def test_dry_run_tool_stays_write_free():
