@@ -100,29 +100,40 @@ def test_hash_ignores_key_order_and_status():
 def test_repo_only_dryrun_has_no_duplicates(tmp_path):
     import library_import as tool
     assert tool.main(["dryrun", "--repo-only", "--out", str(tmp_path)]) == 0
-    r = json.loads((tmp_path / "library-dryrun.json").read_text())
-    assert r["plans"]["scenarios"]["counts"]["insert"] == 100
-    assert r["plans"]["comparisons"]["counts"]["insert"] == 149
-    assert "| scenarios | 100 |" in (tmp_path / "library-dryrun.md").read_text()
+    r = json.loads((tmp_path / "summary.json").read_text())
+    assert r["kinds"]["scenarios"]["classification"]["insert"] == 100
+    assert r["kinds"]["comparisons"]["classification"]["insert"] == 149
+    assert "| scenarios | 100 |" in (tmp_path / "summary.md").read_text()
+
+
+TOOL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "library_import.py")
+WORKFLOW = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".github",
+                        "workflows", "prod-content-import.yml")
 
 
 def test_dryrun_has_no_write_statements():
-    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools",
-                            "library_import.py")).read()
+    src = open(TOOL).read()
     sql = src[src.index("def _json_query"):src.index("def repo_stand_in")].upper()   # every query the tool runs
-    for word in ("INSERT ", "UPDATE ", "DELETE ", "ALTER ", "DROP ", "TRUNCATE ", "COPY ", "GRANT ", "CALL "):
+    for word in ("INSERT ", "UPDATE ", "DELETE ", "ALTER ", "DROP ", "TRUNCATE ", "COPY ", "GRANT ", "CALL ", "MERGE "):
         assert word not in sql, word
     assert sql.count("CREATE ") == 1 and "CREATE TEMP TABLE LIBRARY_DRYRUN_WRITE_PROBE" in sql   # the probe only
     assert "write=True" not in src and "SET SESSION" not in src.upper()
+    assert "first_error" not in src and "db.one(" not in src            # no database text reaches output
+    # only content tables and catalog views: no user, progress, event or account table
+    for t in ("users", "user_word_progress", "events", "sessions", "learning_paths", "entitlements", "user_avatars"):
+        assert f"public.{t}" not in src and f"'{t}'" not in src, t
 
 
 # ---------------------------------------------------------------- the tool with a fake database
+SENTINEL = "SENTINEL-PRODUCTION-VALUE"
+
+
 class FakeDb:
     """Stands in for prod_migrate.Db: records every psql call; answers like PostgreSQL would."""
 
-    def __init__(self, read_only=True, probe_refused=True, fail_on=None, boom=False, rows=None, sees_all=True):
+    def __init__(self, read_only=True, probe="refused", fail_on=None, boom=False, rows=None, sees_all=True):
         self.calls, self.closed = [], False
-        self.read_only, self.probe_refused, self.fail_on, self.boom = read_only, probe_refused, fail_on, boom
+        self.read_only, self.probe, self.fail_on, self.boom = read_only, probe, fail_on, boom
         self.rows = rows or {"scenarios": [], "word_comparisons": []}
         self.sees_all = sees_all
 
@@ -131,14 +142,19 @@ class FakeDb:
         sql = " ".join(args)
         self.calls.append(sql)
         if "CREATE TEMP TABLE" in sql:
-            return (3, "", "ERROR:  cannot execute CREATE TABLE in a read-only transaction") if self.probe_refused \
-                else (0, "", "")
+            if self.probe == "refused":
+                return 3, "", "ERROR:  cannot execute CREATE TABLE in a read-only transaction"
+            if self.probe == "tls":
+                return 2, "", f"psql: error: connection to server failed: SSL error: certificate verify failed {SENTINEL}"
+            return 0, "", ""
         if self.boom:
-            raise RuntimeError("postgresql://postgres.ref:pw@host/db")      # must never be printed
+            raise RuntimeError(f"postgresql://postgres.ref:pw@host/db {SENTINEL}")
         if self.fail_on and self.fail_on in sql:
-            return 1, "", "ERROR:  relation does not exist"
+            return 1, "", f'ERROR:  invalid input syntax for type json: "{SENTINEL}"'
         ro = "on" if self.read_only else "off"
-        if "pg_class" in sql:
+        if "default_transaction_read_only" in sql:
+            v = "on"
+        elif "pg_class" in sql:
             v = {t: {"rls": True, "force": False, "sees_all": self.sees_all} for t in ("scenarios", "word_comparisons")}
         elif "information_schema.columns" in sql:
             v = {t: dict(c) for t, c in lp.REQUIRED_COLUMNS.items()}
@@ -158,74 +174,110 @@ class FakeDb:
             v = None
         return 0, json.dumps({"ro": ro, "v": v}), ""
 
-    def one(self, sql):
-        self.calls.append(sql)
-        return "on" if self.read_only else "off"
-
     def close(self):
         self.closed = True
 
 
-def _run(monkeypatch, tmp_path, db):
+def _run(monkeypatch, tmp_path, db, capsys=None):
     import library_import as tool
     import prod_migrate
     monkeypatch.setattr(prod_migrate, "Db", lambda allow_local: db)
     rc = tool.main(["dryrun", "--out", str(tmp_path)])
-    return rc, tool
+    printed = capsys.readouterr().out if capsys else ""
+    files = "".join(f.read_text() for f in sorted(tmp_path.iterdir()))
+    return rc, printed + files
 
 
 def test_probe_runs_first_rolled_back_and_the_whole_run_passes(monkeypatch, tmp_path):
     db = FakeDb()
-    rc, tool = _run(monkeypatch, tmp_path, db)
+    rc, _ = _run(monkeypatch, tmp_path, db)
     assert rc == 0 and db.closed
-    assert "CREATE TEMP TABLE" in db.calls[0] and db.calls[0].startswith("-c BEGIN") and db.calls[0].endswith("ROLLBACK")
-    r = json.loads((tmp_path / "library-dryrun.json").read_text())
-    assert r["schema"]["problems"] == [] and r["schema"]["write_refused"] is True
-    assert r["plans"]["scenarios"]["counts"]["insert"] == 100 and r["plans"]["comparisons"]["counts"]["insert"] == 149
+    assert db.calls[0] == "-c BEGIN -c CREATE TEMP TABLE library_dryrun_write_probe (x int) -c ROLLBACK"
+    assert all("transaction_read_only" in c for c in db.calls[1:])        # every later query proves read-only
+    r = json.loads((tmp_path / "summary.json").read_text())
+    assert r["problems"] == [] and r["safety"]["write_probe_refused"] is True
+    assert r["schema"]["categories_accepted"] == "25/25" and all(r["schema"]["checks_found"].values())
+    assert r["kinds"]["scenarios"]["classification"]["insert"] == 100
+    assert r["kinds"]["comparisons"]["classification"]["insert"] == 149
+    assert all(k["classified_exactly_once"] and k["classification"]["update"] == 0 for k in r["kinds"].values())
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["summary.json", "summary.md"]   # no per-record file
 
 
 def test_an_accepted_write_stops_before_any_read(monkeypatch, tmp_path):
-    db = FakeDb(probe_refused=False)
-    rc, _ = _run(monkeypatch, tmp_path, db)
+    db = FakeDb(probe="accepted")
+    rc, out = _run(monkeypatch, tmp_path, db)
     assert rc == 1 and db.closed and len(db.calls) == 1             # nothing else ran
-    assert "accepted a write" in (tmp_path / "STOP.txt").read_text()
-    assert not (tmp_path / "library-dryrun.json").exists()
+    assert "STOP: write_accepted_rolled_back" in out
+
+
+def test_a_tls_failure_is_reported_as_such_and_not_as_read_only(monkeypatch, tmp_path, capsys):
+    db = FakeDb(probe="tls")
+    rc, out = _run(monkeypatch, tmp_path, db, capsys)
+    assert rc == 1 and len(db.calls) == 1 and "STOP: tls_verification_failed" in out
+    assert SENTINEL not in out and "certificate verify failed" not in out
 
 
 def test_a_query_outside_a_read_only_transaction_stops(monkeypatch, tmp_path):
-    db = FakeDb(read_only=False)
-    rc, _ = _run(monkeypatch, tmp_path, db)
-    assert rc == 1 and db.closed
-    assert "outside a read-only transaction" in (tmp_path / "STOP.txt").read_text()
+    rc, out = _run(monkeypatch, tmp_path, FakeDb(read_only=False))
+    assert rc == 1 and "STOP: query_not_read_only" in out
 
 
-def test_query_failure_and_unexpected_errors_stop_cleanly(monkeypatch, tmp_path, capsys):
+def test_database_errors_and_exceptions_print_only_a_category(monkeypatch, tmp_path, capsys):
     db = FakeDb(fail_on="pg_proc")
-    rc, _ = _run(monkeypatch, tmp_path, db)
-    assert rc == 1 and db.closed and "query failed" in (tmp_path / "STOP.txt").read_text()
+    rc, out = _run(monkeypatch, tmp_path, db, capsys)
+    assert rc == 1 and db.closed and "STOP: query_failed" in out
+    assert SENTINEL not in out and "invalid input syntax" not in out
     db = FakeDb(boom=True)
-    rc, _ = _run(monkeypatch, tmp_path, db)
-    out = capsys.readouterr().out + (tmp_path / "STOP.txt").read_text()
-    assert rc == 1 and db.closed and "unexpected RuntimeError" in out
-    assert "postgresql://" not in out and "pw@" not in out          # the exception text is never shown
+    rc, out = _run(monkeypatch, tmp_path, db, capsys)
+    assert rc == 1 and db.closed and "STOP: unexpected RuntimeError" in out
+    assert SENTINEL not in out and "postgresql://" not in out
 
 
 def test_rows_hidden_by_rls_are_a_schema_problem(monkeypatch, tmp_path):
     rc, _ = _run(monkeypatch, tmp_path, FakeDb(sees_all=False))
-    r = json.loads((tmp_path / "library-dryrun.json").read_text())
-    assert rc == 1 and any("row-level security" in p for p in r["schema"]["problems"])
+    r = json.loads((tmp_path / "summary.json").read_text())
+    assert rc == 1 and any("row-level security" in p for p in r["problems"])
 
 
-def test_report_holds_no_stored_content_beyond_ids_and_statuses(monkeypatch, tmp_path):
-    _, s = SCEN[0]
-    stored = [{**copy.deepcopy(s), "id": "stored-one", "status": "PUBLISHED", "reviewed": True,
-               "context": "SENTINEL-CONTEXT", "objective": "SENTINEL-OBJECTIVE"}]
-    rc, _ = _run(monkeypatch, tmp_path, FakeDb(rows={"scenarios": stored, "word_comparisons": []}))
-    text = (tmp_path / "library-dryrun.json").read_text() + (tmp_path / "library-dryrun.md").read_text()
-    assert "SENTINEL" not in text
-    assert '"stored-one"' in text                                     # the matching id and status only
-    r = json.loads((tmp_path / "library-dryrun.json").read_text())
-    assert r["plans"]["scenarios"]["counts"]["duplicate"] == 1
+def test_public_output_holds_no_production_ids_titles_or_text(monkeypatch, tmp_path, capsys):
+    """Stored rows carry sentinel ids, titles and text; one duplicates a library record, one shares an
+    id with a library record. The printed log and the written files hold aggregates only."""
+    _, s0 = SCEN[0]
+    _, s1 = SCEN[1]
+    _, c0 = COMP[0]
+    stored_s = [{**copy.deepcopy(s0), "id": f"{SENTINEL.lower()}-dup", "status": "PUBLISHED", "reviewed": True,
+                 "context": f"{SENTINEL} context"},
+                {**copy.deepcopy(s1), "title": f"{SENTINEL} edited title", "status": "REVIEW"}]
+    stored_c = [{**copy.deepcopy(c0), "id": f"{SENTINEL.lower()}-cmp", "title": f"{SENTINEL} title",
+                 "summary": f"{SENTINEL} summary", "status": "ARCHIVED"}]
+    rc, out = _run(monkeypatch, tmp_path, FakeDb(rows={"scenarios": stored_s, "word_comparisons": stored_c}), capsys)
+    assert rc == 0
+    assert SENTINEL not in out and SENTINEL.lower() not in out
+    for _, r in SCEN + COMP:                       # not even the library's own ids or titles
+        assert r["id"] not in out, r["id"]
+    r = json.loads((tmp_path / "summary.json").read_text())
+    k = r["kinds"]["scenarios"]
+    assert k["classification"]["duplicate"] == 1 and k["duplicates_by_reason"] == {"same title": 1}   # context differs
+    assert k["classification"]["skip_existing"] == 1 and k["skipped_by_stored_status"] == {"REVIEW": 1}
+    assert k["stored_by_status"] == {"PUBLISHED": 1, "REVIEW": 1}
+    assert r["kinds"]["comparisons"]["duplicates_by_reason"] == {"same headwords": 1}
+
+
+def test_error_categories():
+    import library_import as tool
+    cases = {
+        "psql: error: connection to server at \"h\" failed: SSL error: certificate verify failed": "tls_verification_failed",
+        "server certificate for \"x\" does not match host name \"y\"": "tls_verification_failed",
+        "FATAL:  password authentication failed for user \"u\"": "authentication_failed",
+        "ERROR:  cannot execute CREATE TABLE in a read-only transaction": "write_refused",
+        "psql: error: connection to server at \"h\", port 5432 failed: timeout expired": "connection_failed",
+        "ERROR:  canceling statement due to statement timeout": "statement_timeout",
+        "ERROR:  permission denied for table scenarios": "permission_denied",
+        "ERROR:  relation \"public.scenarios\" does not exist": "schema_object_missing",
+        "ERROR:  something else": "query_failed",
+    }
+    for text, cat in cases.items():
+        assert tool.error_category(text) == cat, text
 
 
 def test_same_content_under_another_id_is_a_duplicate():
@@ -253,7 +305,7 @@ def test_every_record_is_classified_exactly_once_and_deterministically():
         assert sum(v for k, v in a["counts"].items() if k != "update") == len(recs)
 
 
-def test_connection_secret_is_masked_kept_in_a_private_file_and_removed(monkeypatch):
+def test_connection_uses_verify_full_with_the_pinned_supabase_roots(monkeypatch):
     import stat
     import prod_migrate
     # fake value, assembled at run time so no URL with a password is stored in the source
@@ -270,11 +322,40 @@ def test_connection_secret_is_masked_kept_in_a_private_file_and_removed(monkeypa
         passfile = db.tmp / "pgpass"
         assert stat.S_IMODE(os.stat(passfile).st_mode) == 0o600 and stat.S_IMODE(os.stat(db.tmp).st_mode) == 0o700
         assert all("Sup3r-Secret_pw" not in v for v in db.env.values())        # the child sees a file path only
-        assert "VOCABIST_PROD_DB_URL" not in db.env and db.env["PGSSLMODE"] == "require"
+        assert "VOCABIST_PROD_DB_URL" not in db.env
+        assert db.env["PGSSLMODE"] == "verify-full"                             # chain and host name verified
+        assert db.env["PGSSLROOTCERT"] == str(prod_migrate.SUPABASE_CA_BUNDLE)  # only the pinned roots
+        assert db.env["PGSSLMINPROTOCOLVERSION"] == "TLSv1.2"
         assert db.env["PGREQUIREAUTH"] == "scram-sha-256,md5"                  # never a clear-text password
+        # nothing from the runner's environment can override or loosen TLS (PG* are dropped)
+        assert {k for k in db.env if k.startswith("PGSSL")} == {"PGSSLMODE", "PGSSLROOTCERT", "PGSSLMINPROTOCOLVERSION"}
     finally:
         db.close()
     assert not db.tmp.exists()
+
+
+def test_ca_bundle_is_the_pinned_public_supabase_roots():
+    import prod_migrate
+    assert prod_migrate.ca_bundle_fingerprints() == prod_migrate.SUPABASE_CA_SHA256
+    text = prod_migrate.SUPABASE_CA_BUNDLE.read_text()
+    assert text.count("-----BEGIN CERTIFICATE-----") == 2 and "PRIVATE KEY" not in text
+
+
+def test_a_changed_or_missing_ca_bundle_stops_before_connecting(monkeypatch, tmp_path):
+    import prod_migrate
+    url = "postgresql://postgres.abcdefghijkl:" + "pw-pw-pw-pw" + "@aws-0-eu-west-2.pooler.supabase.com:5432/postgres"
+    other = tmp_path / "ca.pem"
+    other.write_text(prod_migrate.SUPABASE_CA_BUNDLE.read_text().split("-----BEGIN CERTIFICATE-----")[0]
+                     + "-----BEGIN CERTIFICATE-----" + prod_migrate.SUPABASE_CA_BUNDLE.read_text()
+                     .split("-----BEGIN CERTIFICATE-----")[1])                       # only one of the two roots
+    for path in (other, tmp_path / "missing.pem"):
+        monkeypatch.setattr(prod_migrate, "SUPABASE_CA_BUNDLE", path)
+        monkeypatch.setenv("VOCABIST_PROD_DB_URL", url)
+        try:
+            prod_migrate.Db(allow_local=False)
+            raise AssertionError(path)
+        except prod_migrate.Stop as e:
+            assert "CA bundle" in str(e)
 
 
 def test_only_the_session_pooler_is_accepted(monkeypatch):
@@ -288,3 +369,20 @@ def test_only_the_session_pooler_is_accepted(monkeypatch):
             raise AssertionError(bad)
         except prod_migrate.Stop:
             pass
+
+
+def test_workflow_is_dry_run_only_pinned_and_uploads_nothing():
+    w = open(WORKFLOW).read()
+    on = w[w.index("\non:"):w.index("\npermissions:")]
+    assert "workflow_dispatch:" in on and "options: [dryrun]" in on
+    for trig in ("push:", "pull_request", "schedule:", "workflow_call:", "workflow_run:"):
+        assert trig not in on, trig
+    assert "permissions:\n  contents: read\n" in w
+    assert "environment: vocabist-production-db" in w and "if: github.ref == 'refs/heads/main'" in w
+    assert "upload-artifact" not in w and "pip install" not in w
+    import re
+    uses = re.findall(r"uses:\s*(\S+)", w)
+    assert uses and all(re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", u) for u in uses), uses
+    assert w.count("secrets.") == 1 and w.count("VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}") == 1
+    assert 'python tools/library_import.py "$STAGE" --out "$RUNNER_TEMP/library-import"' in w
+    assert "--allow-local" not in w and "--repo-only" not in w

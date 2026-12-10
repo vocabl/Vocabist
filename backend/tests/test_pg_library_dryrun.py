@@ -30,21 +30,22 @@ def test_dryrun_against_postgres(tmp_path, monkeypatch):
     before = counts()
     monkeypatch.setenv("VOCABIST_PROD_DB_URL", _safe_dsn())
     rc = tool.main(["dryrun", "--out", str(tmp_path), "--allow-local"])
-    r = json.loads((tmp_path / "library-dryrun.json").read_text())
-    assert rc == 0, r["schema"]["problems"]
-    assert r["schema"]["read_only"] == "on" and r["schema"]["write_refused"] is True
-    assert len(r["schema"]["categories_accepted"]) == 25
+    r = json.loads((tmp_path / "summary.json").read_text())
+    assert rc == 0, r.get("problems") or r.get("stopped")
+    sf, sch = r["safety"], r["schema"]
+    assert sf["write_probe_refused"] is True and sf["default_transaction_read_only"] == "on"
+    assert all(sf["rls_all_rows_visible"].values())
+    assert sch["categories_accepted"] == "25/25" and sch["status_functions_found"] == "2/2"
+    # the constraint names the schema check requires exist under these names on a migrated database
+    assert sch["checks_found"] == {n: True for n in tool.REQUIRED_CHECKS}
     for kind, n in (("scenarios", 100), ("comparisons", 149)):
-        p = r["plans"][kind]
-        assert p["records"] == n and p["counts"]["update"] == 0 and p["counts"]["blocked"] == 0
-        assert sum(v for k, v in p["counts"].items() if k != "update") == n
+        k = r["kinds"][kind]
+        c = k["classification"]
+        assert k["library_records"] == n and k["classified_exactly_once"]
+        assert c["update"] == 0 and c["blocked"] == 0 and sum(v for x, v in c.items() if x != "update") == n
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["summary.json", "summary.md"]
     assert counts() == before
     assert "VOCABIST_PROD_DB_URL" not in os.environ          # the tool removes it after reading
-    # the constraint names the schema check requires exist under these names on a migrated database
-    for name in ("scenarios_category_check", "scenarios_status_check", "scenarios_provenance_check",
-                 "word_comparisons_status_check", "word_comparisons_provenance_check"):
-        assert name in r["schema"]["checks"], name
-    assert all(v["sees_all"] for v in r["schema"]["visibility"].values())
     conn.close()
 
 
@@ -59,8 +60,7 @@ def test_fails_closed_if_the_read_only_setting_is_dropped(tmp_path, monkeypatch)
     monkeypatch.setattr(prod_migrate, "RO_SETUP", ["-c", "SET SESSION statement_timeout = '120s'"])
     monkeypatch.setenv("VOCABIST_PROD_DB_URL", _safe_dsn())
     rc = tool.main(["dryrun", "--out", str(tmp_path), "--allow-local"])
-    assert rc == 1 and "accepted a write" in (tmp_path / "STOP.txt").read_text()
-    assert not (tmp_path / "library-dryrun.json").exists()
+    assert rc == 1 and json.loads((tmp_path / "summary.json").read_text()) == {"stopped": "write_accepted_rolled_back"}
     assert one(conn, "SELECT count(*) FROM pg_class WHERE relname = 'library_dryrun_write_probe'") == before == 0
     conn.close()
 

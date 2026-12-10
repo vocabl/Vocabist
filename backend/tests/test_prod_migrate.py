@@ -40,7 +40,9 @@ def test_session_pooler_url_becomes_libpq_settings_without_the_password(monkeypa
     try:
         assert "VOCABIST_PROD_DB_URL" not in os.environ and "VOCABIST_PROD_DB_URL" not in db.env
         assert db.env["PGHOST"] == "aws-0-ap-southeast-1.pooler.supabase.com" and db.env["PGPORT"] == "5432"
-        assert db.env["PGUSER"] == "postgres.abcdefghijklmnopqrst" and db.env["PGSSLMODE"] == "require"
+        assert db.env["PGUSER"] == "postgres.abcdefghijklmnopqrst"
+        # the server certificate is verified (chain to the pinned Supabase roots, host name)
+        assert db.env["PGSSLMODE"] == "verify-full" and db.env["PGSSLROOTCERT"] == str(pm.SUPABASE_CA_BUNDLE)
         assert "PGPASSWORD" not in db.env and all("S3cr" not in v for v in db.env.values())
         pf = Path(db.env["PGPASSFILE"])
         assert stat.S_IMODE(pf.stat().st_mode) == 0o600

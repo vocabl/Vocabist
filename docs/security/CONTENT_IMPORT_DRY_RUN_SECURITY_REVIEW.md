@@ -240,9 +240,9 @@ production schema.
 | S5 | Low | `library_import_plan.py` `schema_problems` | A missing status or provenance check passed silently. | **Fixed:** `not found` is a problem. |
 | S6 | Low | `library_import_plan.py` `plan` | Identical content under another id and title would plan an insert. | **Fixed:** content-hash duplicate. |
 | S7 | Low | `library_import.py` `main` | An unexpected exception printed a traceback (message included) and wrote no STOP. | **Fixed:** type only, plus STOP; cleanup unchanged. |
-| S8 | Medium | workflow lines 41, 45, 66 | Actions pinned by tag. A moved or compromised tag runs on the same runner before or after the secret step. | **Open.** Pin to commit SHAs (also in `prod-db-migrations.yml`). |
-| S9 | Low | `prod_migrate.py:129–131` | `sslmode=require` does not verify the server certificate. SCRAM without channel binding allows an active man-in-the-middle on the runner's network path to relay the login. | **Open.** Use `sslmode=verify-full` with the Supabase CA, or `channel_binding=require` after testing with Supavisor. |
-| S10 | Low | public repository | Logs and artifacts are public. Contents are reviewed as safe (section 4); the pooler IP can appear in a connection error. | **Open; accepted risk.** Optionally shorten artifact retention. |
+| S8 | Medium | workflow lines 41, 45, 66 | Actions pinned by tag. A moved or compromised tag runs on the same runner before or after the secret step. | **Fixed in the addendum** for this workflow (commit SHAs; upload-artifact removed). Still open in `prod-db-migrations.yml`. |
+| S9 | Low | `prod_migrate.py:129–131` | `sslmode=require` does not verify the server certificate. SCRAM without channel binding allows an active man-in-the-middle on the runner's network path to relay the login. | **Fixed in the addendum:** `verify-full` against the pinned Supabase roots. |
+| S10 | Low | public repository | Logs and artifacts are public. Contents are reviewed as safe (section 4); the pooler IP can appear in a connection error. | **Fixed in the addendum:** aggregates and error categories only; no artifact. |
 | S11 | Info | `prod_migrate.py:82` | Values shorter than 6 characters are not masked or scrubbed. | **Open.** No secret is printed by design. A short database password would be weak anyway. |
 | S12 | Info | Supavisor session mode | Whether session settings are reset between clients is unverified. If not reset, a later client could inherit read-only mode, which fails safe for data. | **Open.** A later writer should `SET SESSION default_transaction_read_only = off` explicitly, or use a fresh pooler. |
 | S13 | Info | test fixture | A fake URL in `test_library_import_plan.py`, committed in `397ef73`, failed the gitleaks tree scan. | **Fixed:** now assembled at run time. The historical fingerprint is listed in `.gitleaksignore` as a reviewed false positive. |
@@ -282,3 +282,44 @@ Instead, the owner should:
 4. approve that run personally.
 
 S8 and S9 can be fixed before or after; neither is a reason to block a read-only run.
+
+
+## Addendum: hardening before the first production run
+
+The owner asked for this round. It fixes S8 (for this workflow), S9 and S10. The reviewer is
+still this agent, so it is not independent review.
+
+- **TLS** (`prod_migrate.Db`, which the migration workflow also uses):
+  - `PGSSLMODE=verify-full`: the chain must end at a trusted root and the certificate must name
+    the pooler host.
+  - `PGSSLROOTCERT=backend/tools/certs/supabase-prod-ca.crt`: only Supabase's two production roots
+    are trusted, with no system CAs and no fallback.
+  - `PGSSLMINPROTOCOLVERSION=TLSv1.2`.
+  - The bundle's SHA-256 fingerprints are pinned in `SUPABASE_CA_SHA256` and checked before every
+    connection. A changed, extra, missing or private-key-bearing bundle stops the run before it
+    connects (tested).
+  - Sources of the roots: the 2021 root is byte-identical in `supabase/cli` and
+    `supabase/instantdb-to-supabase`, and the 2025 root comes from `supabase/cli`. Supabase's
+    SSL docs recommend `verify-full` with a pooler host. Supabase's own importer connects to the
+    pooler with certificate checking against this root.
+  - If production's certificate does not verify, the run stops with `tls_verification_failed`
+    before any query. It never retries insecurely.
+- **Public output** (`tools/library_import.py`):
+  - The log, the step summary and the local `summary.json`/`summary.md` hold only aggregate
+    counts, schema check results and safe stop categories (`error_category`).
+  - They never include production ids, titles or text, library ids, database error messages, SQL
+    results or connection details. A test uses sentinel values in stored rows and errors to check
+    this.
+  - The workflow uploads no artifact and deletes its local output.
+  - `first_error` and `Db.one` are no longer used, and the per-record plan is written only in
+    `--repo-only` mode, which connects to no database.
+- **Probe classification:** a probe that fails for any reason other than "read-only transaction"
+  (TLS, connection, authentication) now stops with that category. Before, it would have been
+  misreported as an accepted write.
+- **Actions:** `actions/checkout` and `actions/setup-python` are pinned to the commit SHAs of the
+  current `v4` and `v5` tags (`v4.4.0`, `v5.6.0`). A test requires every `uses:` to be a 40-hex
+  SHA, a single use of the secret, and no artifact upload.
+
+Still open: S1 (governance), S8 in `prod-db-migrations.yml`, S11 and S12. The approval for the
+production dry run is made through the API, under the owner's account and with the owner's
+explicit written authorisation for that one run.

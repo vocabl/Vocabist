@@ -4,20 +4,22 @@
     python tools/library_import.py dryrun --out DIR --repo-only  # no database: the repository's
                                                                  # curated content stands in for it
 
-Connection: only VOCABIST_PROD_DB_URL, handled by tools/prod_migrate.Db (masked in the log,
-password in a 0600 file, every session SET default_transaction_read_only = on). This tool
-issues SELECT statements only; it has no write path. It never prints secrets or learner data:
-the report holds content ids, titles, statuses and counts.
+Connection: only VOCABIST_PROD_DB_URL, handled by tools/prod_migrate.Db: masked, password in a
+0600 file, TLS sslmode=verify-full against the pinned Supabase root CAs, every session SET
+default_transaction_read_only = on. This tool has no write path.
 
-Checks:
-  1. schema: the columns the importer writes, their types, the category / status / provenance
-     CHECKs (all 25 scenario categories after migration 026) and the status functions;
-  2. stored rows of public.scenarios and public.word_comparisons (content fields only);
-  3. the plan per record (library_import_plan.plan): insert / skip_identical / skip_existing /
-     duplicate / blocked, and update = 0 always;
-  4. that the read-only session really refuses writes.
+Public output only (the repository and its Actions logs are public): aggregate counts, schema
+check results and safe error categories. Never printed or written: production record ids,
+titles, text, headwords, database error messages, SQL results, connection details. Live mode
+writes DIR/summary.json and DIR/summary.md with the same aggregates (the workflow uploads no
+artifact). Only --repo-only, which reads no database, writes the per-record plan.
 
-Writes DIR/library-dryrun.json and DIR/library-dryrun.md. Exit 1 on a schema problem or a stop.
+Order: (1) a write probe inside BEGIN ... ROLLBACK, which PostgreSQL must refuse, before any read;
+(2) every query reports current_setting('transaction_read_only') from its own transaction;
+(3) schema, RLS visibility, stored rows of public.scenarios and public.word_comparisons (content
+columns only); (4) the plan (library_import_plan.plan), reduced to counts.
+
+Exit 0: all checks passed. Exit 1: a stop or a schema problem (category printed).
 """
 from __future__ import annotations
 
@@ -36,27 +38,55 @@ import scenarios as sc  # noqa: E402
 from content_batches import LIBRARY_VERSION, library_records  # noqa: E402
 
 CONTENT_COLS = {"scenarios": lp.SCENARIO_FIELDS, "comparisons": lp.COMPARISON_FIELDS}
+REQUIRED_CHECKS = ("scenarios_category_check", "scenarios_status_check", "scenarios_provenance_check",
+                   "word_comparisons_status_check", "word_comparisons_provenance_check")
 
 
-def _stop(msg: str):
-    from prod_migrate import Stop
-    return Stop(msg)
+class DryRunStop(Exception):
+    """Stop with a safe category (no database text)."""
+
+    def __init__(self, category: str):
+        super().__init__(category)
+        self.category = category
+
+
+def error_category(stderr: str) -> str:
+    """A fixed category for a psql failure. The text itself is never printed: it can quote values."""
+    t = (stderr or "").lower()
+    if any(k in t for k in ("certificate", "ssl", "tls", "does not match host name", "sslrootcert")):
+        return "tls_verification_failed"
+    if "authentication" in t or "password" in t:
+        return "authentication_failed"
+    if "read-only transaction" in t:
+        return "write_refused"
+    if any(k in t for k in ("could not connect", "connection refused", "could not translate host", "timeout expired",
+                            "server closed the connection", "connection to server")):
+        return "connection_failed"
+    if "statement timeout" in t or "canceling statement" in t:
+        return "statement_timeout"
+    if "permission denied" in t:
+        return "permission_denied"
+    if "does not exist" in t:
+        return "schema_object_missing"
+    return "query_failed"
 
 
 def _json_query(db, sql: str):
-    """One SELECT returning one JSON value. PostgreSQL reports, in the same transaction, whether
-    that transaction is read-only; anything else stops the run."""
+    """One SELECT returning one JSON value, with PostgreSQL's own report of whether that very
+    transaction is read-only. Anything but 'on' stops the run."""
     wrapped = f"SELECT json_build_object('ro', current_setting('transaction_read_only'), 'v', ({sql}))"
     rc, out, err = db.psql(["-tA", "-c", wrapped])
     if rc != 0:
-        from prod_migrate import first_error
-        raise _stop(f"query failed: {first_error(err)}")
+        raise DryRunStop(error_category(err))
     text = out.strip()
     if not text:
-        raise _stop("query returned nothing")
-    res = json.loads(text)
+        raise DryRunStop("empty_result")
+    try:
+        res = json.loads(text)
+    except ValueError:
+        raise DryRunStop("unreadable_result")
     if res.get("ro") != "on":
-        raise _stop("a query ran outside a read-only transaction")
+        raise DryRunStop("query_not_read_only")
     return res.get("v")
 
 
@@ -68,15 +98,17 @@ PROBE = ["-c", "BEGIN", "-c", "CREATE TEMP TABLE library_dryrun_write_probe (x i
 
 def write_probe(db) -> bool:
     rc, _, err = db.psql(PROBE)
-    refused = rc != 0 and "read-only transaction" in err
-    if not refused:
-        raise _stop("the session accepted a write (rolled back); nothing else was read")
-    return refused
+    if rc == 0:
+        raise DryRunStop("write_accepted_rolled_back")
+    cat = error_category(err)
+    if cat != "write_refused":
+        raise DryRunStop(cat)            # e.g. TLS or connection failure: not proof of read-only
+    return True
 
 
 def read_live(db) -> dict:
     refused = write_probe(db)
-    ro = db.one("SHOW default_transaction_read_only")
+    ro = _json_query(db, "SELECT current_setting('default_transaction_read_only')")
     cols = _json_query(db, """
         SELECT coalesce(json_object_agg(t, c), '{}') FROM (
           SELECT table_name AS t, json_object_agg(column_name, data_type) AS c
@@ -104,8 +136,8 @@ def read_live(db) -> dict:
         rows[kind] = _json_query(db, f"""
             SELECT coalesce(json_agg(json_build_object('id', id, 'status', status, 'provenance', provenance,
                    'reviewed', reviewed_by IS NOT NULL, {fields}) ORDER BY id), '[]') FROM public.{table}""")
-    return {"read_only": ro, "write_refused": refused, "columns": cols, "checks": checks,
-            "functions": fns, "visibility": visibility, "rows": rows}
+    return {"read_only": ro, "write_refused": refused, "columns": cols or {}, "checks": checks or {},
+            "functions": fns or [], "visibility": visibility or {}, "rows": rows}
 
 
 def repo_stand_in() -> dict:
@@ -117,53 +149,99 @@ def repo_stand_in() -> dict:
                      "comparisons": [{**c, "status": "repository"} for c in COMPARISONS]}}
 
 
-def build_report(live: dict, source: str) -> dict:
-    allowed = None
-    schema = []
+def _blocked_class(problem: str) -> str:
+    if "not accepted by the live table" in problem:
+        return "category_not_accepted"
+    if problem.startswith("gate "):
+        return "publish_gate"
+    return "table_check"
+
+
+def build_plans(live: dict) -> dict:
+    allowed = lp.constraint_values(live["checks"].get("scenarios_category_check", "")) if "checks" in live else None
+    return {k: lp.plan(k, library_records(k), live["rows"][k], allowed if k == "scenarios" else None)
+            for k in lp.TABLE}
+
+
+def public_summary(live: dict, plans: dict, source: str) -> dict:
+    """Aggregates only: counts, schema results, categories. No ids, titles, text or error messages."""
+    out: dict = {"source": source, "library_version": LIBRARY_VERSION, "kinds": {}}
+    problems: list = []
     if "checks" in live:
-        allowed = lp.constraint_values(live["checks"].get("scenarios_category_check", ""))
-        schema = lp.schema_problems(live["columns"], live["checks"], live["functions"], sc.CATEGORIES)
+        checks = live["checks"]
+        accepted = set(lp.constraint_values(checks.get("scenarios_category_check", "")))
+        problems = lp.schema_problems(live["columns"], checks, live["functions"], sc.CATEGORIES)
+        vis = {t: bool((live["visibility"].get(t) or {}).get("sees_all")) for t in lp.TABLE.values()}
+        for t, ok in vis.items():
+            if not ok:
+                problems.append(f"row-level security may hide rows of public.{t} from this role")
         if live.get("read_only") != "on" or not live.get("write_refused"):
-            schema.append("the session was not confirmed read-only")
-        for table in lp.TABLE.values():
-            v = (live.get("visibility") or {}).get(table)
-            if not v or not v.get("sees_all"):
-                schema.append(f"row-level security may hide rows of public.{table} from this role")
-    plans = {k: lp.plan(k, library_records(k), live["rows"][k], allowed if k == "scenarios" else None)
-             for k in lp.TABLE}
-    return {
-        "source": source, "library_version": LIBRARY_VERSION,
-        "schema": {"problems": schema, "categories_accepted": sorted(allowed) if allowed is not None else None,
-                   "categories_needed": sorted(sc.CATEGORIES),
-                   "checks": live.get("checks"), "functions": live.get("functions"),
-                   "read_only": live.get("read_only"), "write_refused": live.get("write_refused"),
-                   "visibility": live.get("visibility")},
-        "plans": plans,
-    }
+            problems.append("the session was not confirmed read-only")
+        out["safety"] = {"write_probe_refused": bool(live.get("write_refused")),
+                         "default_transaction_read_only": live.get("read_only"),
+                         "every_query_read_only": True,          # otherwise the run would have stopped
+                         "rls_all_rows_visible": vis}
+        out["schema"] = {
+            "columns_present": {t: f"{sum(1 for c in want if c in (live['columns'].get(t) or {}))}/{len(want)}"
+                                for t, want in lp.REQUIRED_COLUMNS.items()},
+            "categories_accepted": f"{len(accepted & set(sc.CATEGORIES))}/{len(sc.CATEGORIES)}",
+            "categories_missing": sorted(set(sc.CATEGORIES) - accepted),
+            "checks_found": {n: n in checks for n in REQUIRED_CHECKS},
+            "status_functions_found": f"{len(set(live['functions']))}/2",
+            "problems": problems,
+        }
+    for k, p in plans.items():
+        items = p["items"]
+        out["kinds"][k] = {
+            "library_records": p["records"],
+            "stored_rows": p["existing_rows"],
+            "stored_by_status": p["existing_by_status"],
+            "classification": p["counts"],          # insert, skip_identical, skip_existing, duplicate, blocked, update=0
+            "duplicates_by_reason": lp._count(i.get("reason") for i in items if i["action"] == "duplicate"),
+            "blocked_by_class": lp._count(_blocked_class(x) for i in items if i["action"] == "blocked"
+                                          for x in i.get("problems", [])[:1]),
+            "skipped_by_stored_status": lp._count(i.get("stored_status") for i in items
+                                                  if i["action"] in ("skip_identical", "skip_existing")),
+            "classified_exactly_once": len(items) == p["records"] == len({i["id"] for i in items}),
+        }
+    out["problems"] = problems
+    return out
 
 
-def markdown(r: dict) -> str:
-    s = r["schema"]
-    lines = [f"### Library import dry run ({r['source']}, {r['library_version']})", ""]
-    if s["categories_accepted"] is not None:
-        lines.append(f"- Read-only session: `{s['read_only']}`, write refused: `{s['write_refused']}`")
-        lines.append(f"- Scenario categories accepted: {len(s['categories_accepted'])} "
-                     f"(needed {len(s['categories_needed'])}, missing "
-                     f"{sorted(set(s['categories_needed']) - set(s['categories_accepted'])) or 'none'})")
-        lines.append(f"- Schema problems: {s['problems'] or 'none'}")
-    lines += ["", "| Kind | Library | Stored rows | Insert | Update | Skip (identical) | Skip (stored, differs) | Duplicate | Blocked |",
-              "|---|---|---|---|---|---|---|---|---|"]
-    for k, p in r["plans"].items():
-        c = p["counts"]
-        lines.append(f"| {k} | {p['records']} | {p['existing_rows']} | {c['insert']} | {c['update']} | "
+def markdown(s: dict) -> str:
+    lines = [f"### Library import dry run ({s['source']}, {s['library_version']})", ""]
+    if "safety" in s:
+        sf, sch = s["safety"], s["schema"]
+        lines += [
+            "- TLS: `verify-full` against the pinned Supabase root CAs (connection succeeded)",
+            f"- Write probe refused: `{sf['write_probe_refused']}`; default read-only: `{sf['default_transaction_read_only']}`; "
+            f"every query read-only: `{sf['every_query_read_only']}`",
+            f"- RLS, all rows visible: `{sf['rls_all_rows_visible']}`",
+            f"- Columns present: `{sch['columns_present']}`; categories accepted: `{sch['categories_accepted']}` "
+            f"(missing: {sch['categories_missing'] or 'none'}); status functions: `{sch['status_functions_found']}`",
+            f"- Checks found: `{sch['checks_found']}`",
+            f"- Schema problems: {sch['problems'] or 'none'}",
+        ]
+    lines += ["", "| Kind | Library | Stored rows | Insert | Update | Skip (same id, same content) | "
+                  "Skip (same id, different content) | Duplicate | Blocked |", "|---|---|---|---|---|---|---|---|---|"]
+    for k, v in s["kinds"].items():
+        c = v["classification"]
+        lines.append(f"| {k} | {v['library_records']} | {v['stored_rows']} | {c['insert']} | {c['update']} | "
                      f"{c['skip_identical']} | {c['skip_existing']} | {c['duplicate']} | {c['blocked']} |")
-    for k, p in r["plans"].items():
-        lines.append(f"\nStored {k} by status: {p['existing_by_status'] or 'none'}")
-        for i in p["items"]:
-            if i["action"] != "insert":
-                extra = i.get("matches") or i.get("problems") or i.get("stored_status")
-                lines.append(f"- `{i['id']}`: {i['action']} {i.get('reason', '')} {extra}")
+    for k, v in s["kinds"].items():
+        lines.append(f"\n{k}: stored by status {v['stored_by_status'] or 'none'}; duplicates by reason "
+                     f"{v['duplicates_by_reason'] or 'none'}; blocked by class {v['blocked_by_class'] or 'none'}; "
+                     f"skipped by stored status {v['skipped_by_stored_status'] or 'none'}; "
+                     f"classified exactly once: {v['classified_exactly_once']}")
     return "\n".join(lines) + "\n"
+
+
+def _stop(out: Path, category: str) -> int:
+    msg = f"STOP: {category}"
+    print(msg)
+    (out / "summary.md").write_text(f"### Library import dry run\n\n**{msg}**\n")
+    (out / "summary.json").write_text(json.dumps({"stopped": category}))
+    return 1
 
 
 def main(argv=None) -> int:
@@ -175,32 +253,33 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
     if a.repo_only:
-        report = build_report(repo_stand_in(), "repository only")
+        live = repo_stand_in()
+        plans = build_plans(live)
+        (a.out / "plan-repo-only.json").write_text(json.dumps(plans, indent=2, ensure_ascii=False))
+        summary = public_summary(live, plans, "repository only")
     else:
-        from prod_migrate import Db, Stop, say
+        import prod_migrate
         try:
-            db = Db(a.allow_local)
-        except Stop as e:
-            print(f"STOP: {e}")
-            (a.out / "STOP.txt").write_text(str(e))
-            return 1
+            db = prod_migrate.Db(a.allow_local)
+        except prod_migrate.Stop as e:          # fixed texts from Db (no secrets, no database output)
+            return _stop(a.out, f"configuration: {e}")
+        except Exception as e:  # noqa: BLE001  only the type, never a message
+            return _stop(a.out, f"configuration: unexpected {type(e).__name__}")
         try:
-            report = build_report(read_live(db), "live database")
-        except Stop as e:
-            say(f"STOP: {e}")
-            (a.out / "STOP.txt").write_text(str(e))
-            return 1
-        except Exception as e:  # no traceback: only the type, never a message that could echo values
-            say(f"STOP: unexpected {type(e).__name__}")
-            (a.out / "STOP.txt").write_text(f"unexpected {type(e).__name__}")
-            return 1
+            live = read_live(db)
+            plans = build_plans(live)
+            summary = public_summary(live, plans, "live database")
+        except DryRunStop as e:
+            return _stop(a.out, e.category)
+        except Exception as e:  # noqa: BLE001  no traceback, no message: they could echo values
+            return _stop(a.out, f"unexpected {type(e).__name__}")
         finally:
             db.close()
-    (a.out / "library-dryrun.json").write_text(json.dumps(report, indent=2, ensure_ascii=False))
-    md = markdown(report)
-    (a.out / "library-dryrun.md").write_text(md)
+    (a.out / "summary.json").write_text(json.dumps(summary, indent=2))
+    md = markdown(summary)
+    (a.out / "summary.md").write_text(md)
     print(md)
-    return 1 if report["schema"]["problems"] else 0
+    return 1 if summary["problems"] else 0
 
 
 if __name__ == "__main__":

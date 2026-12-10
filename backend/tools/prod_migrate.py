@@ -49,6 +49,35 @@ RW_SETUP = ["-c", "SET LOCAL lock_timeout = '5s'", "-c", "SET LOCAL statement_ti
 
 _SECRETS: list[str] = []
 
+# Server certificate verification (sslmode=verify-full): the chain must end at one of these
+# Supabase roots and the certificate must name the pooler host. Only these roots are trusted (no
+# system CAs, no fallback). The bundle's certificates are checked against the pinned SHA-256
+# (DER) before every connection, so a changed file stops the run.
+SUPABASE_CA_BUNDLE = HERE / "certs" / "supabase-prod-ca.crt"
+SUPABASE_CA_SHA256 = frozenset({
+    "807025ad50d4ed219d2c9c7d299c004f824eb00cf7f65afef607d07b72e6cafa",   # Supabase Root 2021 CA (2021-2031)
+    "5f9b77951a7aa1303f9b58eea9bfa89e358cfdc15f9786ff10d4930a722c9ae2",   # Supabase Root 2021 CA, 2025 key (2025-2035)
+})
+
+
+def ca_bundle_fingerprints(path: "Path | None" = None) -> set:
+    import base64
+    text = (path or SUPABASE_CA_BUNDLE).read_text()
+    if "PRIVATE KEY" in text:
+        raise Stop("the CA bundle contains a private key")
+    pems = re.findall(r"-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----", text, re.S)
+    return {hashlib.sha256(base64.b64decode("".join(p.split()))).hexdigest() for p in pems}
+
+
+def verified_ca_bundle() -> Path:
+    try:
+        got = ca_bundle_fingerprints()
+    except OSError:
+        raise Stop("the Supabase CA bundle is missing")
+    if got != SUPABASE_CA_SHA256:
+        raise Stop("the Supabase CA bundle differs from the pinned certificates")
+    return SUPABASE_CA_BUNDLE
+
 
 # ------------------------------------------------------------------ output and secrets
 
@@ -116,6 +145,7 @@ class Db:
                            "the transaction pooler (6543) and the IPv6-only direct host are not supported here")
             if not password or not user.startswith("postgres."):
                 raise Stop("VOCABIST_PROD_DB_URL needs user postgres.<project-ref> and a password")
+        ca = None if local else verified_ca_bundle()
         self.tmp = Path(tempfile.mkdtemp(prefix="vocabist-pg-"))
         os.chmod(self.tmp, 0o700)
         passfile = self.tmp / "pgpass"
@@ -126,9 +156,11 @@ class Db:
         os.chmod(passfile, 0o600)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("PG") and k != "VOCABIST_PROD_DB_URL"}
         self.env.update({"PGHOST": host, "PGPORT": str(port), "PGDATABASE": dbname, "PGUSER": user,
-                         "PGPASSFILE": str(passfile), "PGSSLMODE": "disable" if local else "require",
-                         # never send the password in clear text, even to a server that asks for it
-                         **({} if local else {"PGREQUIREAUTH": "scram-sha-256,md5"}),
+                         "PGPASSFILE": str(passfile), "PGSSLMODE": "disable" if local else "verify-full",
+                         # remote: verify the chain against the pinned Supabase roots and the host name;
+                         # TLS 1.2 or later; never send the password in clear text
+                         **({} if local else {"PGSSLROOTCERT": str(ca), "PGSSLMINPROTOCOLVERSION": "TLSv1.2",
+                                              "PGREQUIREAUTH": "scram-sha-256,md5"}),
                          "PGAPPNAME": "vocabist-prod-migrate", "PGCONNECT_TIMEOUT": "20", "PGTZ": "UTC",
                          "PGCLIENTENCODING": "UTF8"})
         del raw, password
