@@ -146,6 +146,7 @@ async def main_async(a) -> Dict[str, Any]:
     except Exception as e:  # noqa: BLE001
         checks.add("embeddings: active identity, 2048 dimensions, never adjusted", False, error=getattr(e, "code", type(e).__name__))
     try:
+        await B.LIMITER.acquire()                     # the gRPC call is not an HTTP post: count it here
         sp = await gateway.run_speech("Vocabulary grows one word at a time.")
         info = B.wav_info(sp.data)
         checks.add("speech: Magpie returns a valid WAV", sp.model_key == "magpie-tts" and bool(info.get("valid")), **info)
