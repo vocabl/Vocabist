@@ -614,3 +614,12 @@ def test_history_validation(client):
 def test_health_and_budgets_state_their_per_instance_scope(client):
     for p in ("/api/admin/ai/health", "/api/admin/ai/budgets"):
         assert "Per instance" in client.get(p, headers=A).json()["scope"]
+
+
+def test_the_monitor_cannot_touch_vocabulary_or_generation_jobs():
+    """Static guarantee: the module imports no repository, job store, ingest or generation code and calls no word writer."""
+    src = open(os.path.join(BACKEND, "ai", "monitor.py"), encoding="utf-8").read()
+    for forbidden in ("insert_word", "upsert_word", "update_word", "ingest_word", "ai_job_", "create_generation_job",
+                      "from . import jobs", "import jobs", "vocab_generation", "content_ingest", "set_routing", "update_model_state"):
+        assert forbidden not in src, forbidden
+    assert "state_store.set_monitor_settings" in src            # its only configuration write
