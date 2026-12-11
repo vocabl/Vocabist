@@ -97,7 +97,10 @@ def install_chain_hook() -> None:
             return [s for s in (registry.get_model(k) for k in keys) if s]
         return prev(task, cfg, prefer_model)
 
-    router.resolve_chain = resolve
+    resolve._chain_hook = True
+    resolve._bench_hook = True                           # it sits on top of the Phase 1 pinning hook
+    if not getattr(prev, "_chain_hook", False):          # idempotent: one layer however many runs share the process
+        router.resolve_chain = resolve
 
 
 def http_rows(model_id: str, tag_prefix: str = "") -> List[Dict[str, Any]]:

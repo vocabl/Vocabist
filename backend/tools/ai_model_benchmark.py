@@ -193,7 +193,9 @@ def install_gateway_hooks():
             return [spec] if spec else []
         return orig_resolve(task, cfg, prefer_model)
 
-    router.resolve_chain = resolve
+    resolve._bench_hook = True
+    if not getattr(orig_resolve, "_bench_hook", False):     # idempotent: a second run in one process adds no layer
+        router.resolve_chain = resolve
 
     orig_raise = nv._raise_for_status
 
@@ -201,7 +203,9 @@ def install_gateway_hooks():
         LAST_STATUS.set(status)
         return orig_raise(status, body, headers)
 
-    nv._raise_for_status = raise_for_status
+    raise_for_status._bench_hook = True
+    if not getattr(orig_raise, "_bench_hook", False):
+        nv._raise_for_status = raise_for_status
     orig_post = nv.NvidiaProvider._post
 
     async def post(self, path, payload, timeout):
@@ -219,7 +223,9 @@ def install_gateway_hooks():
                      retry_after=getattr(e, "retry_after", None), detail=str(getattr(e, "detail", ""))[:200])
             raise
 
-    nv.NvidiaProvider._post = post
+    post._bench_hook = True
+    if not getattr(orig_post, "_bench_hook", False):
+        nv.NvidiaProvider._post = post
     orig_synth = nv._riva_synthesize
 
     def synth(*a, **k):
@@ -233,7 +239,9 @@ def install_gateway_hooks():
                      ms=int((time.monotonic() - t0) * 1000))
             raise
 
-    nv._riva_synthesize = synth
+    synth._bench_hook = True
+    if not getattr(orig_synth, "_bench_hook", False):
+        nv._riva_synthesize = synth
 
 
 def register_candidate(c: Dict[str, Any], model_id: str) -> str:
