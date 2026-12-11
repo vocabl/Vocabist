@@ -32,6 +32,35 @@ What the owner can do to unblock (no credential needs to be shared):
 
 Status: Phase 1 complete. Phase 2 (production migration, merge) was **not** performed. Nothing in production was changed.
 
+## 0a. Owner decisions and the approved production audit (run 48703085511)
+
+Owner decisions (2026-12-11): use the existing production project; no staging project; stay on the Supabase Free plan, which
+has **no scheduled backups and no PITR**; accept the additional recovery risk; apply 027 when the audit confirms it is safe; merge
+PR #4; do not deploy.
+
+Audit run 48703085511 (stage `audit`, `main` `936b6dd`, approved by the owner, completed successfully 2026-12-11T03:15Z). Verified
+from its artifact (counts and names only; it prints no host, ref, URL or row content):
+
+| Fact | Value |
+|---|---|
+| Session | `read_only_transaction = on`, not a replica, database `postgres`, role `postgres`, PostgreSQL 17.6 |
+| Migration state (schema classifier, 001-024 and 020) | all 25 classified **A** (applied as reviewed); plan: nothing to apply, no stop |
+| Data pre-checks | 0 duplicates, 0 invalid dates; 11 sessions, all hashed |
+| Public tables | 28, every one with RLS on; no RLS policies; no client-role table privileges |
+| Words | 1,001 rows |
+| Migration 027 objects | **absent**: no `ai_generation_jobs` table, no `ai_job_*` function |
+| Migration 028 objects | absent (`word_key_repairs`) |
+| Outside the reviewed 001-024 set | `user_avatars` (proposed 025) is present: applied earlier by the owner, unrelated to 027 |
+| Project fingerprint | not printed by this stage; the new `ai-audit` stage prints a SHA-256 fingerprint of the project ref |
+
+Backups: **unavailable** under the current plan; no recoverable Supabase backup or PITR exists and none is claimed. An independent
+logical dump was considered and **not taken**: a data dump contains account data (emails, password hashes, sessions) and would need
+an owner-held encryption key and a private store, neither of which exists in this environment; an unencrypted dump in a workflow
+artifact would expose that data. What reduces the risk instead: 027 is additive (one new table and six new functions, no existing
+row or object touched), it runs in one transaction (all or nothing), the guarded stage compares the full schema fingerprint and the
+exact row count of every existing table before and after, and the reviewed rollback removes only 027's own objects and keeps any job
+rows. The owner accepts the remaining risk.
+
 ## 1. Three decisions
 
 | Decision | Verdict | Why |
