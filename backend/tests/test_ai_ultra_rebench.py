@@ -144,3 +144,68 @@ def test_committed_rebench_artifacts_are_consistent_and_clean():
         assert "nvapi-" not in text and "bearer " not in text
     from ai import registry
     assert registry.get_model("nemotron-ultra").experimental and not registry.get_model("nemotron-ultra").enabled
+
+
+def test_simulated_429_is_recovered_by_the_real_engine_and_gateway(monkeypatch):
+    """MOCKED: the first provider calls answer HTTP 429 with Retry-After; the gateway retries and the engine finishes
+    the job, with every word REVIEW / AI_GENERATED and no curated word touched."""
+    import asyncio
+    pytest.importorskip("pydantic")
+    httpx = pytest.importorskip("httpx")
+    import test_ai_model_benchmark as tb
+    from ai import gateway as gw, health
+    monkeypatch.setenv("NVIDIA_API_KEY", "test-key-not-real")
+    monkeypatch.setattr(httpx, "AsyncClient", tb.FakeClient)
+    monkeypatch.setattr(tb, "LISTED", tb.LISTED + [ULTRA_ID])
+    state = {"chat": 0}
+    real_chat = tb._chat
+
+    def flaky(body):
+        if "vocabulary entries" in json.dumps(body.get("messages") or []):
+            state["chat"] += 1
+            if state["chat"] <= 3:
+                return tb.FakeResp(429, {"detail": "slow down"}, headers={"retry-after": "0.01"})
+        return real_chat(body)
+    monkeypatch.setattr(tb, "_chat", flaky)
+    monkeypatch.setattr(gw, "RETRY_BACKOFF_S", 0.01)
+    health.breaker.reset()
+    ur.B.LIMITER = ur.B.Limiter(100000, 5000)
+    ur.B.install_gateway_hooks()
+    ur.B.LOG.clear()
+    bank = ur.B.load_bank()
+    res = asyncio.run(ur.engine_check("sim429", bank, 20, ur.ENGINE_PARAMS, pinned_key="nemotron-ultra",
+                                      config_overrides={"rate_limit_backoff_s": 0.01, "rate_limit_backoff_max_s": 0.05,
+                                                        "retry_backoff_s": 0.01, "retry_backoff_max_s": 0.05}))
+    assert res["http_by_status"].get("429", 0) >= 1 and res["http_by_status"].get("200", 0) >= 1
+    assert res["status"] in ("COMPLETED", "PARTIAL") and (res["valid_count"] or 0) > 0
+    assert res["curated_words_changed"] == 0 and res["new_words_not_in_review"] == 0 and res["new_words_not_ai_generated"] == 0
+
+
+def test_fixtures_are_independent_of_phase_1_and_of_each_other():
+    f = ur.FIXTURES
+    assert f[1]["plan"] == list(ur.B.SAMPLE_PLAN) and f[1]["engine"] == ur.ENGINE_PARAMS
+    for n in (2, 3):
+        assert len(f[n]["plan"]) == 30 and len(set(f[n]["plan"])) == 30
+        assert not set(f[n]["plan"]) & set(ur.B.SAMPLE_PLAN)
+        assert f[n]["engine"] != ur.ENGINE_PARAMS
+    assert not set(f[2]["plan"]) & set(f[3]["plan"])
+    assert f[2]["engine"] != f[3]["engine"]
+    assert ur._plan(11) == f[2]["plan"]                      # deterministic
+
+
+def test_fixture_two_also_runs_the_live_fallback_chain_with_a_retired_first_model(monkeypatch, tmp_path):
+    pytest.importorskip("pydantic")
+    httpx = pytest.importorskip("httpx")
+    import test_ai_model_benchmark as tb
+    monkeypatch.setenv("NVIDIA_API_KEY", "test-key-not-real-77")
+    monkeypatch.setattr(httpx, "AsyncClient", tb.FakeClient)
+    monkeypatch.setattr(tb, "LISTED", tb.LISTED + [ULTRA_ID])        # kimi-k3 is not listed: the fake answers 404 for it
+    ur.B.LOG.clear()
+    rc = ur.main(["--out", str(tmp_path), "--fixture", "2", "--models", "nemotron-ultra,nemotron-super-vl",
+                  "--max-rpm", "100000", "--max-calls", "5000", "--engine-words", "20", "--only", "a,c"])
+    assert rc == 0
+    R = json.loads((tmp_path / "results.json").read_text())
+    assert R["fixture"] == 2 and R["config"]["engine_params"] == ur.FIXTURES[2]["engine"]
+    run = R["engine_runs"]["chain:retired>ultra>super-vl"]
+    assert run["status"] in ("COMPLETED", "PARTIAL") and run["curated_words_changed"] == 0
+    assert run["model_calls"].get("kimi-k3", {}).get("failures", 0) >= 1          # fell through from the dead first model

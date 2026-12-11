@@ -48,7 +48,24 @@ MODELS = ["nemotron-ultra", "nemotron-super-vl", "nemotron-bolt", "inkling-2-min
 JUDGE_FOR = {"nemotron-ultra": "nemotron-super-vl"}      # Phase 1: Ultra judged the others, Super VL judged Ultra
 DEFAULT_JUDGE = "nemotron-ultra"
 ENGINE_PARAMS = {"cefr": "A1", "exam": "ielts", "part_of_speech": "noun", "enrichment_level": "standard"}  # as Phase 1
-REPEAT_PLAN = B.SAMPLE_PLAN[:4]
+
+
+def _plan(seed: int) -> List[Any]:
+    """30 (CEFR, exam, part of speech) configurations that are not in the Phase 1 plan, fixed by `seed`."""
+    import itertools
+    import random
+    pool = [c for c in itertools.product(B.LEVELS, B.EXAMS, B.POS) if c not in set(B.SAMPLE_PLAN)]
+    return random.Random(seed).sample(pool, 30)
+
+
+# Independent fixtures: fixture 1 is the Phase 1 plan and engine fixture (comparable with every earlier number);
+# 2 and 3 use other configurations for the samples AND another level / exam / part of speech for the 100-word run.
+FIXTURES: Dict[int, Dict[str, Any]] = {
+    1: {"plan": list(B.SAMPLE_PLAN), "engine": ENGINE_PARAMS},
+    2: {"plan": _plan(11), "engine": {"cefr": "B2", "exam": "toefl", "part_of_speech": "verb", "enrichment_level": "standard"}},
+    3: {"plan": _plan(23), "engine": {"cefr": "C1", "exam": "gre", "part_of_speech": "adjective", "enrichment_level": "standard"}},
+}
+REPEAT_N = 4
 CHAIN: contextvars.ContextVar = contextvars.ContextVar("rebench_chain", default=None)
 PARTS = ("a", "b", "c", "d")
 
@@ -220,7 +237,7 @@ def _fingerprint(doc: Dict[str, Any]) -> str:
 
 
 async def engine_check(label: str, bank, requested: int, params: Dict[str, Any], *, pinned_key: Optional[str] = None,
-                       chain: Optional[List[str]] = None) -> Dict[str, Any]:
+                       chain: Optional[List[str]] = None, config_overrides: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The real GenerationEngine on an in-memory copy of the curated library, with checks the Phase 1 run
     did not make: curated words untouched, new words REVIEW and AI_GENERATED, duplicates never counted."""
     import generation_job_store as gjs
@@ -244,7 +261,7 @@ async def engine_check(label: str, bank, requested: int, params: Dict[str, Any],
 
     calls_before = len(B.LOG)
     t0 = time.monotonic()
-    out = await vg.GenerationEngine(store=store, repo=repo, generate_fn=gen, config=vg.GenerationConfig()).run(job["id"])
+    out = await vg.GenerationEngine(store=store, repo=repo, generate_fn=gen, config=vg.GenerationConfig(**(config_overrides or {}))).run(job["id"])
     out = out or await store.get(job["id"])
     seconds = round(time.monotonic() - t0, 1)
     new_ids = [i for i in repo.words if i not in before]
@@ -280,11 +297,14 @@ async def main_async(a) -> Dict[str, Any]:
     B.install_gateway_hooks()
     install_chain_hook()
     from ai import registry
+    fx = FIXTURES[a.fixture]
+    plan, eparams = fx["plan"], fx["engine"]
     parts = [p for p in (a.only.split(",") if a.only else PARTS) if p in PARTS]
     keys = [k for k in (a.models.split(",") if a.models else MODELS) if registry.get_model(k)]
     R: Dict[str, Any] = {"started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "parts": parts, "models": keys,
+                         "fixture": a.fixture, "plan": [list(c) for c in plan],
                          "config": {"max_rpm": a.max_rpm, "max_calls": a.max_calls, "engine_words": a.engine_words,
-                                    "words_per_sample": B.WORDS_PER_SAMPLE, "engine_params": ENGINE_PARAMS},
+                                    "words_per_sample": B.WORDS_PER_SAMPLE, "engine_params": eparams},
                          "methodology": "Phase 1 harness (tools/ai_model_benchmark.py): same SAMPLE_PLAN, scorer, judge "
                                         "scheme and gateway code; each model pinned with its registry request parameters.",
                          "notes": []}
@@ -327,7 +347,7 @@ async def main_async(a) -> Dict[str, Any]:
                 out.append(s)
             return out
 
-        want = B.SAMPLE_PLAN[:12] if "d" not in parts else B.SAMPLE_PLAN[:30]
+        want = plan[:12] if "d" not in parts else plan[:30]
         got = await asyncio.gather(*[run_plan(k, want) for k in usable])
         for k, samples in zip(usable, got):
             vocab[k] = {"samples": samples}
@@ -351,9 +371,9 @@ async def main_async(a) -> Dict[str, Any]:
                 v["stage_d"] = B.score_vocab(v["samples"][:30], bank_keys)
                 v["samples_stats"] = sample_stats(v["samples"])
         if "d" in parts:
-            rep = await asyncio.gather(*[run_plan(k, REPEAT_PLAN) for k in vocab])
+            rep = await asyncio.gather(*[run_plan(k, plan[:REPEAT_N]) for k in vocab])
             for k, again in zip(list(vocab), rep):
-                vocab[k]["repeat"] = repeatability(vocab[k]["samples"][:len(REPEAT_PLAN)], again)
+                vocab[k]["repeat"] = repeatability(vocab[k]["samples"][:REPEAT_N], again)
                 vocab[k]["repeat_samples_stats"] = sample_stats(again)
                 vocab[k]["samples_for_repeat"] = again
             for k in vocab:                      # reliability over every sample call, repeats included
@@ -373,7 +393,7 @@ async def main_async(a) -> Dict[str, Any]:
         R["engine_runs"] = {}
         for k in usable:                          # one at a time: its wall time is then not shared with other runs
             try:
-                R["engine_runs"][k] = await engine_check(f"pinned-{k}", bank, a.engine_words, ENGINE_PARAMS, pinned_key=k)
+                R["engine_runs"][k] = await engine_check(f"pinned-{k}", bank, a.engine_words, eparams, pinned_key=k)
             except B.Budget as e:
                 R["engine_runs"][k] = {"status": "NOT_TESTED", "detail": str(e)}
         if "nemotron-ultra" in usable and "nemotron-super-vl" in usable and not a.no_chain:
@@ -381,9 +401,20 @@ async def main_async(a) -> Dict[str, Any]:
             os.environ["AI_CIRCUIT_BREAKER"] = "1"
             try:
                 R["engine_runs"]["chain:ultra>super-vl>bolt"] = await engine_check(
-                    "chain-ultra-first", bank, a.engine_words, ENGINE_PARAMS, chain=chain)
+                    "chain-ultra-first", bank, a.engine_words, eparams, chain=chain)
             except B.Budget as e:
                 R["engine_runs"]["chain:ultra>super-vl>bolt"] = {"status": "NOT_TESTED", "detail": str(e)}
+            if a.fixture >= 2:
+                # live fallback and circuit breaker: the first model of this chain is retired by the provider (HTTP 410,
+                # re-confirmed in Phase 2), so every call must fall through to Ultra and the breaker must open for it
+                try:
+                    R["engine_runs"]["chain:retired>ultra>super-vl"] = await engine_check(
+                        "chain-retired-first", bank, a.engine_words, eparams,
+                        chain=["kimi-k3", "nemotron-ultra", "nemotron-super-vl"])
+                    R["engine_runs"]["chain:retired>ultra>super-vl"]["circuit"] = [
+                        c for c in __import__("ai.health", fromlist=["breaker"]).breaker.snapshot() if c["model"] == "kimi-k3"]
+                except B.Budget as e:
+                    R["engine_runs"]["chain:retired>ultra>super-vl"] = {"status": "NOT_TESTED", "detail": str(e)}
 
     R["calls"] = {"total": len(B.LOG), "by_status": {str(k): sum(1 for c in B.LOG if c.get("status") == k)
                                                     for k in sorted({c.get("status") for c in B.LOG}, key=str)},
@@ -435,6 +466,7 @@ def main(argv=None) -> int:
     ap.add_argument("--engine-words", type=int, default=100)
     ap.add_argument("--only", default="", help="comma list of parts a,b,c,d (default: all)")
     ap.add_argument("--models", default="", help="comma list of registry keys (default: the five finalists)")
+    ap.add_argument("--fixture", type=int, default=1, choices=sorted(FIXTURES), help="1 = Phase 1 plan; 2, 3 = independent fixtures")
     ap.add_argument("--no-chain", action="store_true", help="skip the ultra-first fallback-chain engine run")
     a = ap.parse_args(argv)
     if not os.environ.get("NVIDIA_API_KEY"):

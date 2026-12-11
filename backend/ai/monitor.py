@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Deque, Dict, List, Optional, Set, Tuple
 
-from . import budget, errors, registry, state_store, usage
+from . import budget, deployment, errors, registry, state_store, usage
 from .providers import get_provider
 from .providers.nvidia import _redact
 from .schemas import Capability
@@ -403,6 +403,7 @@ class Monitor:
         self._last_prune = 0.0
         self.running = False
         self.lock_held = False
+        self.refused_reason: Optional[str] = None
         self.started_at: Optional[str] = None
 
     # ----- one check (scheduled or manual) ----------------------------------
@@ -573,6 +574,12 @@ class Monitor:
         already holds the lock. Returns whether it started."""
         if not scheduler_requested():
             return False
+        topo = deployment.assess()
+        if not topo["scheduler_allowed"]:
+            self.refused_reason = topo["scheduler_refusal"]
+            log.error("AI model monitor scheduler NOT started: %s (docs/ai/MONITORING.md)", self.refused_reason)
+            return False
+        self.refused_reason = None
         if self._task is not None and not self._task.done():
             return True
         if not self._acquire_file_lock():
@@ -595,7 +602,8 @@ class Monitor:
 
     def scheduler_view(self) -> Dict[str, Any]:
         return {"requested_by_environment": scheduler_requested(), "running": self.running, "lock_held": self.lock_held,
-                "started_at": self.started_at, "in_flight": sorted(self._inflight),
+                "started_at": self.started_at, "refused_reason": self.refused_reason, "in_flight": sorted(self._inflight),
+                "deployment": deployment.assess(),
                 "scope": "this instance only: exactly one instance may run the scheduler (docs/ai/MONITORING.md)"}
 
 

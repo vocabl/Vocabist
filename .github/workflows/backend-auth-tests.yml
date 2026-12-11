@@ -63,7 +63,7 @@ jobs:
         run: pip install -r requirements.txt -r requirements-legacy-mongo.txt -c constraints.txt pytest==9.1.1 fsrs==6.3.4
 
       - name: Compile check
-        run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py content_listing.py library_quality.py library_import_plan.py tools/library_import.py tools/library_write.py content_batches/*.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py answer_leak.py tools/answer_leak_audit.py content_ingest.py vocab_schema.py vocab_generation.py generation_job_store.py ai/jobs.py ai/health.py ai/budget.py ai/monitor.py ai/policy.py ai/pricing.py ai/benchmark_summary.py tools/ai_benchmark_summary.py tools/word_key_repair.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py knowledge_graph.py learning_paths.py scenarios.py scenario_content.py practice_recommendations.py reading_intelligence.py expressions.py expression_content.py ai/speech_assessment.py tools/content_audit.py reading_tools.py content_audit_rules.py content_corrections.py tools/phase5_audit.py tools/apply_content_corrections.py tools/classify_migrations.py tools/prod_migrate.py tests/e2e/prod_smoke.py db/*.py
+        run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py content_listing.py library_quality.py library_import_plan.py tools/library_import.py tools/library_write.py content_batches/*.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py answer_leak.py tools/answer_leak_audit.py content_ingest.py vocab_schema.py vocab_generation.py generation_job_store.py ai/jobs.py ai/health.py ai/budget.py ai/monitor.py ai/deployment.py ai/policy.py ai/pricing.py ai/benchmark_summary.py tools/ai_benchmark_summary.py tools/word_key_repair.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py knowledge_graph.py learning_paths.py scenarios.py scenario_content.py practice_recommendations.py reading_intelligence.py expressions.py expression_content.py ai/speech_assessment.py tools/content_audit.py reading_tools.py content_audit_rules.py content_corrections.py tools/phase5_audit.py tools/apply_content_corrections.py tools/classify_migrations.py tools/prod_migrate.py tests/e2e/prod_smoke.py db/*.py
 
       - name: Tests
         env:
@@ -149,6 +149,7 @@ jobs:
           tests/test_ai_admin_phase2.py
           tests/test_ai_monitor.py
           tests/test_ai_ultra_rebench.py
+          tests/test_ai_deployment.py
           tests/test_db_backend_selection.py
           tests/test_gateway_nvidia.py
           tests/test_vocab_generation.py

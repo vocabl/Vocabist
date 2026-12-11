@@ -27,6 +27,9 @@ on:
       only:
         description: "Parts to run (comma list of a,b,c,d); empty = the RUN_REBENCH only= line, else all"
         default: ""
+      fixtures:
+        description: "Fixtures to run one after another (comma list of 1,2,3); empty = the RUN_REBENCH fixtures= line, else 1"
+        default: ""
 
 permissions:
   contents: read
@@ -56,7 +59,7 @@ jobs:
   live:
     needs: mocked
     runs-on: ubuntu-24.04
-    timeout-minutes: 170
+    timeout-minutes: 340
     defaults:
       run:
         working-directory: backend
@@ -78,11 +81,19 @@ jobs:
           if [ -z "$only" ] && [ -f benchmarks/phase2/RUN_REBENCH ]; then
             only="$(sed -n 's/^only=//p' benchmarks/phase2/RUN_REBENCH | head -1)"
           fi
-          echo "parts: ${only:-<all>}"
-          python tools/ai_ultra_rebench.py --out "$RUNNER_TEMP/rebench" \
-            --max-rpm "${{ github.event.inputs.max_rpm || '20' }}" \
-            --max-calls "${{ github.event.inputs.max_calls || '700' }}" \
-            ${only:+--only "$only"}
+          fixtures="${{ github.event.inputs.fixtures }}"
+          if [ -z "$fixtures" ] && [ -f benchmarks/phase2/RUN_REBENCH ]; then
+            fixtures="$(sed -n 's/^fixtures=//p' benchmarks/phase2/RUN_REBENCH | head -1)"
+          fi
+          fixtures="${fixtures:-1}"
+          echo "parts: ${only:-<all>}  fixtures: $fixtures"
+          for fx in $(echo "$fixtures" | tr ',' ' '); do
+            echo "== fixture $fx"
+            python tools/ai_ultra_rebench.py --out "$RUNNER_TEMP/rebench/fixture$fx" --fixture "$fx" \
+              --max-rpm "${{ github.event.inputs.max_rpm || '20' }}" \
+              --max-calls "${{ github.event.inputs.max_calls || '700' }}" \
+              ${only:+--only "$only"}
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -73,7 +73,8 @@ async def _lifespan(_app):
     from ai import jobs as _generation_jobs
     _generation_jobs.start_background(repo)
     # AI model health monitor: starts only on the one instance that sets AI_MONITOR_SCHEDULER=1
-    from ai import monitor as _ai_monitor
+    from ai import deployment as _ai_deployment, monitor as _ai_monitor
+    _ai_deployment.enforce()
     _ai_monitor.start_background()
     try:
         yield

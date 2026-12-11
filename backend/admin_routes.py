@@ -18,7 +18,7 @@ from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Requ
 
 from ai import registry, router as ai_router, usage as ai_usage, state_store, jobs
 from ai import budget as ai_budget, health as ai_health, benchmark_summary as ai_benchmark
-from ai import monitor as ai_monitor
+from ai import monitor as ai_monitor, deployment as ai_deployment
 from ai.gateway import gateway
 from ai.schemas import (
     RoutingUpdateBody, ModelToggleBody, BudgetUpdateBody, GenerateBody, RegenerateFieldBody,
@@ -308,7 +308,7 @@ def build_admin_router(repo, get_current_user):
                          "lifecycle": m["lifecycle"], "last_success": m["last_success"],
                          "last_latency_ms": m["last_latency_ms"], "failure_count": m["failure_count"],
                          "circuit": circuits.get(spec.key, {"state": "closed", "consecutive_failures": 0})})
-        return {"scope": INSTANCE_SCOPE_NOTE,
+        return {"scope": INSTANCE_SCOPE_NOTE, "deployment": ai_deployment.assess(),
                 "breaker": {"enabled": ai_health.breaker.enabled, "threshold": ai_health.breaker.threshold,
                             "cooldown_s": ai_health.breaker.cooldown_s}, "models": rows}
 
@@ -316,6 +316,7 @@ def build_admin_router(repo, get_current_user):
     async def get_budgets(admin: dict = Depends(get_current_admin)):
         cfg = await state_store.load_config()
         return {"budgets": await ai_budget.status(cfg, ALL_TASKS), "scope": INSTANCE_SCOPE_NOTE,
+                "deployment": ai_deployment.assess(),
                 "note": "Soft daily limit per task, UTC day. Checked before each request; one request in "
                         "flight can overshoot. 0 removes the limit."}
 
