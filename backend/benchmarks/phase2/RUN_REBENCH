@@ -1,2 +1,2 @@
 live re-benchmark of Ultra and the finalists (docs/ai/MODEL_SELECTION.md)
-run 3: embedding width declared in the Phase 1 harness test
+fixtures=2,3
