@@ -148,6 +148,7 @@ jobs:
           tests/test_ai_gateway_phase2.py
           tests/test_ai_admin_phase2.py
           tests/test_ai_monitor.py
+          tests/test_ai_ultra_rebench.py
           tests/test_db_backend_selection.py
           tests/test_gateway_nvidia.py
           tests/test_vocab_generation.py

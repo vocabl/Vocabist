@@ -164,6 +164,7 @@ export function intervalText(seconds: number): string {
 /** The next interval in the 30 / 60 / 300 cycle. */
 export function nextInterval(current: number): number {
   const i = MONITOR_INTERVALS.indexOf(current as (typeof MONITOR_INTERVALS)[number]);
+  if (i < 0) return 60;
   return MONITOR_INTERVALS[(i + 1) % MONITOR_INTERVALS.length] as number;
 }
 
