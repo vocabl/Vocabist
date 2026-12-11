@@ -153,7 +153,9 @@ def test_simulated_429_is_recovered_by_the_real_engine_and_gateway(monkeypatch):
     pytest.importorskip("pydantic")
     httpx = pytest.importorskip("httpx")
     import test_ai_model_benchmark as tb
-    from ai import gateway as gw, health
+    import importlib
+    from ai import health
+    gw = importlib.import_module("ai.gateway")
     monkeypatch.setenv("NVIDIA_API_KEY", "test-key-not-real")
     monkeypatch.setattr(httpx, "AsyncClient", tb.FakeClient)
     monkeypatch.setattr(tb, "LISTED", tb.LISTED + [ULTRA_ID])
@@ -190,7 +192,7 @@ def test_fixtures_are_independent_of_phase_1_and_of_each_other():
         assert f[n]["engine"] != ur.ENGINE_PARAMS
     assert not set(f[2]["plan"]) & set(f[3]["plan"])
     assert f[2]["engine"] != f[3]["engine"]
-    assert ur._plan(11) == f[2]["plan"]                      # deterministic
+    assert ur._plan(0) == f[2]["plan"] and ur._plan(1) == f[3]["plan"]                      # deterministic
 
 
 def test_fixture_two_also_runs_the_live_fallback_chain_with_a_retired_first_model(monkeypatch, tmp_path):

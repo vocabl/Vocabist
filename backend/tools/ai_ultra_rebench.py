@@ -50,20 +50,21 @@ DEFAULT_JUDGE = "nemotron-ultra"
 ENGINE_PARAMS = {"cefr": "A1", "exam": "ielts", "part_of_speech": "noun", "enrichment_level": "standard"}  # as Phase 1
 
 
-def _plan(seed: int) -> List[Any]:
-    """30 (CEFR, exam, part of speech) configurations that are not in the Phase 1 plan, fixed by `seed`."""
+def _plan(part: int) -> List[Any]:
+    """30 (CEFR, exam, part of speech) configurations that are not in the Phase 1 plan; part 0 and part 1 never overlap."""
     import itertools
     import random
-    pool = [c for c in itertools.product(B.LEVELS, B.EXAMS, B.POS) if c not in set(B.SAMPLE_PLAN)]
-    return random.Random(seed).sample(pool, 30)
+    pool = sorted(c for c in itertools.product(B.LEVELS, B.EXAMS, B.POS) if c not in set(B.SAMPLE_PLAN))
+    random.Random(11).shuffle(pool)
+    return pool[30 * part:30 * part + 30]
 
 
 # Independent fixtures: fixture 1 is the Phase 1 plan and engine fixture (comparable with every earlier number);
 # 2 and 3 use other configurations for the samples AND another level / exam / part of speech for the 100-word run.
 FIXTURES: Dict[int, Dict[str, Any]] = {
     1: {"plan": list(B.SAMPLE_PLAN), "engine": ENGINE_PARAMS},
-    2: {"plan": _plan(11), "engine": {"cefr": "B2", "exam": "toefl", "part_of_speech": "verb", "enrichment_level": "standard"}},
-    3: {"plan": _plan(23), "engine": {"cefr": "C1", "exam": "gre", "part_of_speech": "adjective", "enrichment_level": "standard"}},
+    2: {"plan": _plan(0), "engine": {"cefr": "B2", "exam": "toefl", "part_of_speech": "verb", "enrichment_level": "standard"}},
+    3: {"plan": _plan(1), "engine": {"cefr": "C1", "exam": "gre", "part_of_speech": "adjective", "enrichment_level": "standard"}},
 }
 REPEAT_N = 4
 CHAIN: contextvars.ContextVar = contextvars.ContextVar("rebench_chain", default=None)
