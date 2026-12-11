@@ -22,9 +22,9 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "audit (read-only) | main (010-019, 021-024) | m020 (session hashing)"
+        description: "audit (read-only) | ai-audit (read-only: identity, 027 prerequisites, 028 word keys) | main (010-019, 021-024) | m020 (session hashing)"
         type: choice
-        options: [audit, main, m020]
+        options: [audit, ai-audit, main, m020]
         default: audit
       confirm:
         description: 'For writes: "apply-main" (stage main) or "hash-sessions" (stage m020). Empty for audit.'
@@ -67,7 +67,7 @@ jobs:
           CONFIRM: ${{ inputs.confirm }}
         run: |
           case "$STAGE" in
-            audit) ;;
+            audit|ai-audit) ;;
             main)  [ "$CONFIRM" = "apply-main" ]    || { echo "::error::stage main needs confirm=apply-main"; exit 1; } ;;
             m020)  [ "$CONFIRM" = "hash-sessions" ] || { echo "::error::stage m020 needs confirm=hash-sessions"; exit 1; } ;;
             *)     echo "::error::unknown stage"; exit 1 ;;
@@ -94,7 +94,7 @@ jobs:
           state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq '.[0].state')
           echo "Render deployment: ${sha:0:7} ($state)"
           git merge-base --is-ancestor 41c64cd "$sha" || { echo "::error::the deployed API predates session hashing (41c64cd)"; exit 1; }
-          if [ "$STAGE" != audit ] && [ "$state" != success ]; then echo "::error::latest Render deployment is $state, not success"; exit 1; fi
+          if [ "$STAGE" != audit ] && [ "$STAGE" != ai-audit ] && [ "$state" != success ]; then echo "::error::latest Render deployment is $state, not success"; exit 1; fi
           if ! git diff --quiet "$sha" HEAD -- server.py db session_tokens.py; then
             echo "::warning::the deployed API code differs from this checkout (${sha:0:7} vs $(git rev-parse --short HEAD))"
           fi
@@ -108,7 +108,7 @@ jobs:
         run: python tools/prod_migrate.py "$STAGE" --out "$RUNNER_TEMP/prod-db-run" --api "$API_BASE" --confirm "$CONFIRM"
 
       - name: Learner smoke test against the deployed API
-        if: success() && inputs.stage != 'audit' && inputs.smoke
+        if: success() && inputs.stage != 'audit' && inputs.stage != 'ai-audit' && inputs.smoke
         run: python tests/e2e/prod_smoke.py --api "$API_BASE" --out "$RUNNER_TEMP/prod-db-run"
 
       - name: Summary

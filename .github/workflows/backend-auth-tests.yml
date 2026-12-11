@@ -366,6 +366,12 @@ jobs:
           grep -q "problems: none" rh-main.log
           python tools/prod_migrate.py main --out rh/again --allow-local --confirm apply-main > rh-again.log   # idempotent re-run
           grep -q "nothing to apply" rh-again.log
+          # read-only AI release audit: identity, migration 027 prerequisites, 028 word-key audit (counts only)
+          python tools/prod_migrate.py ai-audit --out rh/ai --allow-local | tee rh-ai.log
+          grep -q '"absent_and_prerequisites_met": true' rh-ai.log
+          grep -q '"read_only": "on"' rh-ai.log
+          grep -q '"scanned":' rh-ai.log
+          grep -q "stage ai-audit: OK" rh-ai.log
           # without the confirm word nothing runs
           if python tools/prod_migrate.py main --out rh/noconfirm --allow-local > rh-noconfirm.log; then exit 1; fi
           grep -q "needs --confirm apply-main" rh-noconfirm.log

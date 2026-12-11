@@ -3,6 +3,7 @@
     python tools/prod_migrate.py audit  --out DIR [--api URL]   # read-only: audit, classifier, pre-checks
     python tools/prod_migrate.py main   --out DIR [--api URL]   # apply 010-019, 021-024 (what is still C)
     python tools/prod_migrate.py m020   --out DIR  --api URL    # migration 020 only, after the session checks
+    python tools/prod_migrate.py ai-audit --out DIR             # read-only: identity, 027 prerequisites, 028 word-key audit
 
 Connection: only from the environment variable VOCABIST_PROD_DB_URL (a GitHub environment
 secret). The URL is parsed here, every part of it is masked in the GitHub log, the password
@@ -473,6 +474,61 @@ def stage_audit(db, out, api):
     return classes, plan, pre
 
 
+# ------------------------------------------------------------------ AI release audit (read-only)
+
+AI_AUDIT_SQL = {
+    "identity": """SELECT json_build_object('database', current_database(), 'role', current_user,
+        'server_version', current_setting('server_version'), 'read_only', current_setting('transaction_read_only'),
+        'in_recovery', pg_is_in_recovery(), 'public_tables',
+        (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')),
+        'words', (SELECT count(*) FROM public.words))""",
+    "m027": """SELECT json_build_object(
+        'table', to_regclass('public.ai_generation_jobs') IS NOT NULL,
+        'rolled_back_table', to_regclass('public.ai_generation_jobs_rolled_back_027') IS NOT NULL,
+        'functions', (SELECT coalesce(json_agg(p.proname ORDER BY p.proname), '[]'::json) FROM pg_proc p
+                      JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname LIKE 'ai\\_job\\_%'),
+        'roles', (SELECT json_agg(rolname ORDER BY rolname) FROM pg_roles
+                  WHERE rolname IN ('service_role', 'anon', 'authenticated')),
+        'plpgsql', EXISTS (SELECT 1 FROM pg_language WHERE lanname = 'plpgsql'),
+        'm028_table', to_regclass('public.word_key_repairs') IS NOT NULL)""",
+    "words": """SELECT coalesce(json_agg(json_build_object('id', id, 'headword', headword, 'canonical_key', canonical_key,
+        'provenance', provenance, 'status', status, 'simple_definition', simple_definition, 'example', example,
+        'easy_meaning', easy_meaning, 'easy_example', easy_example, 'detailed_definition', detailed_definition,
+        'usage_notes', usage_notes)
+        ORDER BY id), '[]'::json) FROM public.words""",
+}
+
+
+def stage_ai_audit(db, out, api):
+    """Read-only facts the AI release needs. Prints counts and booleans only: never a row, a word or a key."""
+    res = {}
+    for name in ("identity", "m027"):
+        res[name] = json.loads(db.one(AI_AUDIT_SQL[name]))
+    ref = (db.env.get("PGUSER") or "").split(".", 1)[-1]
+    res["identity"]["project_ref_sha256_12"] = hashlib.sha256(ref.encode()).hexdigest()[:12]
+    if res["identity"]["read_only"] != "on":
+        raise Stop("the AI audit session is not read-only")
+    import word_key_repair as wkr
+    rows = json.loads(db.one(AI_AUDIT_SQL["words"]))
+    plan = wkr.plan_repairs(rows)
+    by = {r["id"]: r for r in rows}
+    affected = [by[p["id"]] for p in plan["repairs"] + plan["conflicts"]]
+    res["m028"] = {**plan["summary"],
+                   "affected_by_provenance": {k: sum(1 for r in affected if r.get("provenance") == k)
+                                              for k in sorted({r.get("provenance") or "?" for r in affected})},
+                   "affected_by_status": {k: sum(1 for r in affected if r.get("status") == k)
+                                          for k in sorted({r.get("status") or "?" for r in affected})},
+                   "non_ascii_headwords": sum(1 for r in rows if not (r.get("headword") or "").isascii())}
+    res["m027"]["absent_and_prerequisites_met"] = (not res["m027"]["table"] and not res["m027"]["functions"]
+                                                   and not res["m027"]["rolled_back_table"] and res["m027"]["plpgsql"]
+                                                   and "service_role" in (res["m027"]["roles"] or []))
+    res["backup_pitr"] = "not visible to a database role: verify in the Supabase dashboard (Database > Backups)"
+    (out / "ai-audit.json").write_text(scrub(json.dumps(res, indent=2)))
+    say("ai-audit: " + scrub(json.dumps(res)))
+    return res
+
+
 def check_main_state(classes, plan, pre) -> list[str]:
     stop = list(plan["stop"])
     stop += [f"baseline {n} is {classes.get(n)}" for n in BASELINE if classes.get(n) != "A"]
@@ -619,7 +675,7 @@ def stage_m020(db, out, api):
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=("audit", "main", "m020"))
+    ap.add_argument("stage", choices=("audit", "main", "m020", "ai-audit"))
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--api", help="deployed API base URL, e.g. https://vocabist-api-staging.onrender.com")
     ap.add_argument("--allow-local", action="store_true", help="CI rehearsal only: accept a localhost database")
@@ -638,7 +694,7 @@ def main(argv=None) -> int:
         verify_reviewed_files()
         db = Db(args.allow_local)
         say(f"server {db.one('SHOW server_version')}, database reachable (read-only check)")
-        {"audit": stage_audit, "main": stage_main, "m020": stage_m020}[args.stage](db, args.out, args.api)
+        {"audit": stage_audit, "main": stage_main, "m020": stage_m020, "ai-audit": stage_ai_audit}[args.stage](db, args.out, args.api)
         say(f"stage {args.stage}: OK")
         return 0
     except Stop as e:
