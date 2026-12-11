@@ -1,0 +1,2106 @@
+{
+ "started": "2026-12-11T01:56:28Z",
+ "parts": [
+  "a",
+  "b",
+  "c",
+  "d"
+ ],
+ "models": [
+  "nemotron-ultra",
+  "nemotron-super-vl",
+  "nemotron-bolt",
+  "inkling-2-mini",
+  "nemotron-lightning"
+ ],
+ "fixture": 3,
+ "plan": [
+  [
+   "C1",
+   "toefl",
+   "mixed"
+  ],
+  [
+   "B1",
+   "gre",
+   "verb"
+  ],
+  [
+   "B1",
+   "sat",
+   "adverb"
+  ],
+  [
+   "B1",
+   "gmat",
+   "mixed"
+  ],
+  [
+   "B2",
+   "toefl",
+   "noun"
+  ],
+  [
+   "B1",
+   "sat",
+   "adjective"
+  ],
+  [
+   "A1",
+   "sat",
+   "noun"
+  ],
+  [
+   "B2",
+   "ielts",
+   "adjective"
+  ],
+  [
+   "B1",
+   "ielts",
+   "mixed"
+  ],
+  [
+   "B2",
+   "gmat",
+   "adjective"
+  ],
+  [
+   "B2",
+   "ielts",
+   "adverb"
+  ],
+  [
+   "B2",
+   "cefr",
+   "verb"
+  ],
+  [
+   "B1",
+   "toefl",
+   "mixed"
+  ],
+  [
+   "A1",
+   "gmat",
+   "noun"
+  ],
+  [
+   "C2",
+   "cefr",
+   "adverb"
+  ],
+  [
+   "C2",
+   "toefl",
+   "adverb"
+  ],
+  [
+   "C2",
+   "cefr",
+   "adjective"
+  ],
+  [
+   "B2",
+   "gre",
+   "noun"
+  ],
+  [
+   "A2",
+   "toefl",
+   "adjective"
+  ],
+  [
+   "C2",
+   "ielts",
+   "mixed"
+  ],
+  [
+   "C2",
+   "sat",
+   "adjective"
+  ],
+  [
+   "A2",
+   "cefr",
+   "noun"
+  ],
+  [
+   "A1",
+   "gre",
+   "noun"
+  ],
+  [
+   "C1",
+   "gmat",
+   "adjective"
+  ],
+  [
+   "B1",
+   "toefl",
+   "adjective"
+  ],
+  [
+   "C1",
+   "cefr",
+   "noun"
+  ],
+  [
+   "C1",
+   "gre",
+   "mixed"
+  ],
+  [
+   "B2",
+   "ielts",
+   "mixed"
+  ],
+  [
+   "B2",
+   "toefl",
+   "adverb"
+  ],
+  [
+   "B2",
+   "sat",
+   "noun"
+  ]
+ ],
+ "config": {
+  "max_rpm": 20.0,
+  "max_calls": 700,
+  "engine_words": 100,
+  "words_per_sample": 10,
+  "engine_params": {
+   "cefr": "C1",
+   "exam": "gre",
+   "part_of_speech": "adjective",
+   "enrichment_level": "standard"
+  }
+ },
+ "methodology": "Phase 1 harness (tools/ai_model_benchmark.py): same SAMPLE_PLAN, scorer, judge scheme and gateway code; each model pinned with its registry request parameters.",
+ "notes": [
+  "circuit breaker disabled for parts a, b, d and pinned engine runs; enabled for the fallback-chain run"
+ ],
+ "bank_size": 271,
+ "stage_a": {
+  "nemotron-ultra": {
+   "key": "nemotron-ultra",
+   "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+   "lifecycle": "experimental",
+   "request_params": {
+    "chat_template_kwargs": {
+     "enable_thinking": false
+    }
+   },
+   "min_output_tokens": null,
+   "timeout_s": 150.0,
+   "json_mode": false,
+   "minimal": {
+    "label": "minimal-24",
+    "ok": true,
+    "ms": 902,
+    "http": 200,
+    "served_model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "usage": {
+     "prompt_tokens": 21,
+     "completion_tokens": 2,
+     "total_tokens": 23,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0
+     }
+    },
+    "reasoning_tokens": 0,
+    "content_chars": 2,
+    "max_tokens": 24
+   },
+   "json_request": {
+    "label": "json-registry-params",
+    "ok": true,
+    "ms": 949,
+    "http": 200,
+    "served_model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "usage": {
+     "prompt_tokens": 38,
+     "completion_tokens": 11,
+     "total_tokens": 49,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0
+     }
+    },
+    "reasoning_tokens": 0,
+    "content_chars": 28,
+    "max_tokens": 600,
+    "json_valid": true
+   },
+   "without_registry_params": {
+    "label": "ultra-no-request-params",
+    "ok": true,
+    "ms": 2062,
+    "http": 200,
+    "served_model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "usage": {
+     "prompt_tokens": 21,
+     "completion_tokens": 27,
+     "total_tokens": 48,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 24
+     }
+    },
+    "reasoning_tokens": 24,
+    "content_chars": 2,
+    "max_tokens": 600
+   },
+   "status": "AVAILABLE"
+  },
+  "nemotron-super-vl": {
+   "key": "nemotron-super-vl",
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "lifecycle": "active",
+   "request_params": {
+    "chat_template_kwargs": {
+     "enable_thinking": false
+    }
+   },
+   "min_output_tokens": null,
+   "timeout_s": 120.0,
+   "json_mode": false,
+   "minimal": {
+    "label": "minimal-24",
+    "ok": true,
+    "ms": 332,
+    "http": 200,
+    "served_model": "private/nvidia/nemotron-3.5-super-120b-a12b",
+    "usage": {
+     "prompt_tokens": 21,
+     "completion_tokens": 2,
+     "total_tokens": 23,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0
+     }
+    },
+    "reasoning_tokens": 0,
+    "content_chars": 2,
+    "max_tokens": 24
+   },
+   "json_request": {
+    "label": "json-registry-params",
+    "ok": true,
+    "ms": 475,
+    "http": 200,
+    "served_model": "private/nvidia/nemotron-3.5-super-120b-a12b",
+    "usage": {
+     "prompt_tokens": 38,
+     "completion_tokens": 11,
+     "total_tokens": 49,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0
+     }
+    },
+    "reasoning_tokens": 0,
+    "content_chars": 28,
+    "max_tokens": 600,
+    "json_valid": true
+   },
+   "status": "AVAILABLE"
+  },
+  "nemotron-bolt": {
+   "key": "nemotron-bolt",
+   "model_id": "nvidia/nemotron-3.5-bolt-e4b",
+   "lifecycle": "active",
+   "request_params": {
+    "chat_template_kwargs": {
+     "enable_thinking": false
+    }
+   },
+   "min_output_tokens": null,
+   "timeout_s": 60.0,
+   "json_mode": false,
+   "minimal": {
+    "label": "minimal-24",
+    "ok": true,
+    "ms": 218,
+    "http": 200,
+    "served_model": "nvidia/nemotron-3.5-bolt-e4b",
+    "usage": {
+     "prompt_tokens": 14,
+     "completion_tokens": 2,
+     "total_tokens": 16,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0
+     }
+    },
+    "reasoning_tokens": 0,
+    "content_chars": 2,
+    "max_tokens": 24
+   },
+   "json_request": {
+    "label": "json-registry-params",
+    "ok": true,
+    "ms": 265,
+    "http": 200,
+    "served_model": "nvidia/nemotron-3.5-bolt-e4b",
+    "usage": {
+     "prompt_tokens": 29,
+     "completion_tokens": 8,
+     "total_tokens": 37,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0
+     }
+    },
+    "reasoning_tokens": 0,
+    "content_chars": 27,
+    "max_tokens": 600,
+    "json_valid": true
+   },
+   "status": "AVAILABLE"
+  },
+  "inkling-2-mini": {
+   "key": "inkling-2-mini",
+   "model_id": "thinkingmachines/inkling-2-mini",
+   "lifecycle": "active",
+   "request_params": {
+    "reasoning_effort": "low"
+   },
+   "min_output_tokens": 6000,
+   "timeout_s": 60.0,
+   "json_mode": true,
+   "minimal": {
+    "label": "minimal-24",
+    "ok": true,
+    "ms": 292,
+    "http": 200,
+    "served_model": "thinkingmachines/inkling-2-mini",
+    "usage": {
+     "prompt_tokens": 20,
+     "completion_tokens": 24,
+     "total_tokens": 44,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 23
+     }
+    },
+    "reasoning_tokens": 23,
+    "content_chars": 84,
+    "max_tokens": 24
+   },
+   "json_request": {
+    "label": "json-registry-params",
+    "ok": true,
+    "ms": 519,
+    "http": 200,
+    "served_model": "thinkingmachines/inkling-2-mini",
+    "usage": {
+     "prompt_tokens": 44,
+     "completion_tokens": 109,
+     "total_tokens": 153,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 88
+     }
+    },
+    "reasoning_tokens": 88,
+    "content_chars": 27,
+    "max_tokens": 6000,
+    "json_valid": true
+   },
+   "status": "AVAILABLE"
+  },
+  "nemotron-lightning": {
+   "key": "nemotron-lightning",
+   "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "lifecycle": "active",
+   "request_params": {
+    "chat_template_kwargs": {
+     "enable_thinking": false
+    }
+   },
+   "min_output_tokens": null,
+   "timeout_s": 90.0,
+   "json_mode": false,
+   "minimal": {
+    "label": "minimal-24",
+    "ok": true,
+    "ms": 221,
+    "http": 200,
+    "served_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "usage": {
+     "prompt_tokens": 21,
+     "completion_tokens": 2,
+     "total_tokens": 23,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0
+     }
+    },
+    "reasoning_tokens": 0,
+    "content_chars": 2,
+    "max_tokens": 24
+   },
+   "json_request": {
+    "label": "json-registry-params",
+    "ok": true,
+    "ms": 217,
+    "http": 200,
+    "served_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "usage": {
+     "prompt_tokens": 38,
+     "completion_tokens": 11,
+     "total_tokens": 49,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0
+     }
+    },
+    "reasoning_tokens": 0,
+    "content_chars": 28,
+    "max_tokens": 600,
+    "json_valid": true
+   },
+   "status": "AVAILABLE"
+  }
+ },
+ "usable_models": [
+  "nemotron-ultra",
+  "nemotron-super-vl",
+  "nemotron-bolt",
+  "inkling-2-mini",
+  "nemotron-lightning"
+ ],
+ "vocabulary": {
+  "nemotron-ultra": {
+   "judge_model": "nemotron-super-vl",
+   "stage_b": {
+    "score": 94.2,
+    "parts": {
+     "definition": 1.0,
+     "example": 0.996,
+     "difficulty": 0.974,
+     "json": 1.0,
+     "uniqueness": 0.758,
+     "latency": 0.831
+    },
+    "samples": 12,
+    "calls_ok": 12,
+    "entries": 120,
+    "expected": 120,
+    "new_unique": 91,
+    "bank_duplicates": 25,
+    "self_duplicates": 4,
+    "auto": {
+     "definition": 1.0,
+     "example": 0.9916666666666667
+    },
+    "judge": {
+     "definition": 1.0,
+     "example": 1.0
+    },
+    "median_s": 18.456,
+    "p95_s": 23.554,
+    "tokens": 16793,
+    "failed_call_tokens": 0,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 184.5,
+    "validation_errors": [],
+    "multiword_share": 0.0
+   },
+   "stage_d": {
+    "score": 92.0,
+    "parts": {
+     "definition": 0.995,
+     "example": 0.995,
+     "difficulty": 0.963,
+     "json": 1.0,
+     "uniqueness": 0.63,
+     "latency": 0.831
+    },
+    "samples": 30,
+    "calls_ok": 30,
+    "entries": 300,
+    "expected": 300,
+    "new_unique": 189,
+    "bank_duplicates": 44,
+    "self_duplicates": 67,
+    "auto": {
+     "definition": 0.99,
+     "example": 0.99
+    },
+    "judge": {
+     "definition": 1.0,
+     "example": 1.0
+    },
+    "median_s": 18.456,
+    "p95_s": 46.741,
+    "tokens": 41382,
+    "failed_call_tokens": 0,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 219.0,
+    "validation_errors": [
+     "SELF_REFERENCE"
+    ],
+    "multiword_share": 0.0
+   },
+   "samples_stats": {
+    "samples": 30,
+    "valid_json_samples": 30,
+    "valid_json_rate": 1.0,
+    "full_yield_samples": 30,
+    "same_model_retries": 0,
+    "failed_model_calls": 0,
+    "error_classes": []
+   },
+   "repeat": {
+    "pairs": [
+     {
+      "config": [
+       "C1",
+       "toefl",
+       "mixed"
+      ],
+      "first_ok": true,
+      "again_ok": true,
+      "first_n": 10,
+      "again_n": 10,
+      "overlap": 0.053
+     },
+     {
+      "config": [
+       "B1",
+       "gre",
+       "verb"
+      ],
+      "first_ok": true,
+      "again_ok": true,
+      "first_n": 10,
+      "again_n": 10,
+      "overlap": 0.176
+     },
+     {
+      "config": [
+       "B1",
+       "sat",
+       "adverb"
+      ],
+      "first_ok": true,
+      "again_ok": true,
+      "first_n": 10,
+      "again_n": 10,
+      "overlap": 0.333
+     },
+     {
+      "config": [
+       "B1",
+       "gmat",
+       "mixed"
+      ],
+      "first_ok": true,
+      "again_ok": true,
+      "first_n": 10,
+      "again_n": 10,
+      "overlap": 0.667
+     }
+    ],
+    "both_succeeded": 4,
+    "mean_overlap": 0.307
+   },
+   "repeat_samples_stats": {
+    "samples": 4,
+    "valid_json_samples": 4,
+    "valid_json_rate": 1.0,
+    "full_yield_samples": 4,
+    "same_model_retries": 0,
+    "failed_model_calls": 0,
+    "error_classes": []
+   },
+   "reliability": {
+    "calls": 34,
+    "ok": 34,
+    "success_rate": 1.0,
+    "timeouts": 0,
+    "http_429": 0,
+    "http_5xx": 0,
+    "other_failures": 0,
+    "median_s": 19.099,
+    "p95_s": 32.944
+   }
+  },
+  "nemotron-super-vl": {
+   "judge_model": "nemotron-ultra",
+   "stage_b": {
+    "score": 84.8,
+    "parts": {
+     "definition": 0.994,
+     "example": 0.994,
+     "difficulty": 0.988,
+     "json": 0.562,
+     "uniqueness": 0.617,
+     "latency": 0.75
+    },
+    "samples": 12,
+    "calls_ok": 9,
+    "entries": 90,
+    "expected": 120,
+    "new_unique": 74,
+    "bank_duplicates": 10,
+    "self_duplicates": 6,
+    "auto": {
+     "definition": 0.9888888888888889,
+     "example": 0.9888888888888889
+    },
+    "judge": {
+     "definition": 1.0,
+     "example": 1.0
+    },
+    "median_s": 5.371,
+    "p95_s": 8.738,
+    "tokens": 18886,
+    "failed_call_tokens": 6944,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 255.2,
+    "validation_errors": [
+     "SELF_REFERENCE"
+    ],
+    "multiword_share": 0.0
+   },
+   "stage_d": {
+    "score": 86.1,
+    "parts": {
+     "definition": 0.972,
+     "example": 0.984,
+     "difficulty": 0.98,
+     "json": 0.694,
+     "uniqueness": 0.577,
+     "latency": 0.833
+    },
+    "samples": 30,
+    "calls_ok": 25,
+    "entries": 250,
+    "expected": 300,
+    "new_unique": 173,
+    "bank_duplicates": 27,
+    "self_duplicates": 50,
+    "auto": {
+     "definition": 0.944,
+     "example": 0.968
+    },
+    "judge": {
+     "definition": 1.0,
+     "example": 1.0
+    },
+    "median_s": 5.937,
+    "p95_s": 8.738,
+    "tokens": 44351,
+    "failed_call_tokens": 11545,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 256.4,
+    "validation_errors": [
+     "MALFORMED_RELATION",
+     "SELF_REFERENCE"
+    ],
+    "multiword_share": 0.0
+   },
+   "samples_stats": {
+    "samples": 30,
+    "valid_json_samples": 25,
+    "valid_json_rate": 0.833,
+    "full_yield_samples": 25,
+    "same_model_retries": 0,
+    "failed_model_calls": 5,
+    "error_classes": [
+     "no_model_available"
+    ]
+   },
+   "repeat": {
+    "pairs": [
+     {
+      "config": [
+       "C1",
+       "toefl",
+       "mixed"
+      ],
+      "first_ok": true,
+      "again_ok": false,
+      "first_n": 10,
+      "again_n": 0,
+      "overlap": 0.0
+     },
+     {
+      "config": [
+       "B1",
+       "gre",
+       "verb"
+      ],
+      "first_ok": true,
+      "again_ok": true,
+      "first_n": 10,
+      "again_n": 10,
+      "overlap": 0.25
+     },
+     {
+      "config": [
+       "B1",
+       "sat",
+       "adverb"
+      ],
+      "first_ok": true,
+      "again_ok": true,
+      "first_n": 10,
+      "again_n": 10,
+      "overlap": 0.429
+     },
+     {
+      "config": [
+       "B1",
+       "gmat",
+       "mixed"
+      ],
+      "first_ok": false,
+      "again_ok": true,
+      "first_n": 0,
+      "again_n": 10,
+      "overlap": 0.0
+     }
+    ],
+    "both_succeeded": 2,
+    "mean_overlap": 0.34
+   },
+   "repeat_samples_stats": {
+    "samples": 4,
+    "valid_json_samples": 3,
+    "valid_json_rate": 0.75,
+    "full_yield_samples": 3,
+    "same_model_retries": 0,
+    "failed_model_calls": 1,
+    "error_classes": [
+     "no_model_available"
+    ]
+   },
+   "reliability": {
+    "calls": 34,
+    "ok": 34,
+    "success_rate": 1.0,
+    "timeouts": 0,
+    "http_429": 0,
+    "http_5xx": 0,
+    "other_failures": 0,
+    "median_s": 6.41,
+    "p95_s": 11.504
+   }
+  },
+  "nemotron-bolt": {
+   "judge_model": "nemotron-ultra",
+   "stage_b": {
+    "score": 93.2,
+    "parts": {
+     "definition": 0.981,
+     "example": 0.992,
+     "difficulty": 0.836,
+     "json": 1.0,
+     "uniqueness": 0.75,
+     "latency": 1.0
+    },
+    "samples": 12,
+    "calls_ok": 12,
+    "entries": 121,
+    "expected": 120,
+    "new_unique": 90,
+    "bank_duplicates": 20,
+    "self_duplicates": 11,
+    "auto": {
+     "definition": 0.9752066115702479,
+     "example": 0.9834710743801653
+    },
+    "judge": {
+     "definition": 0.9875,
+     "example": 1.0
+    },
+    "median_s": 8.862,
+    "p95_s": 9.747,
+    "tokens": 13757,
+    "failed_call_tokens": 0,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 152.9,
+    "validation_errors": [
+     "SELF_REFERENCE"
+    ],
+    "multiword_share": 0.0
+   },
+   "stage_d": {
+    "score": 86.7,
+    "parts": {
+     "definition": 0.956,
+     "example": 0.958,
+     "difficulty": 0.878,
+     "json": 0.867,
+     "uniqueness": 0.497,
+     "latency": 1.0
+    },
+    "samples": 30,
+    "calls_ok": 30,
+    "entries": 262,
+    "expected": 300,
+    "new_unique": 149,
+    "bank_duplicates": 31,
+    "self_duplicates": 82,
+    "auto": {
+     "definition": 0.9236641221374046,
+     "example": 0.916030534351145
+    },
+    "judge": {
+     "definition": 0.9875,
+     "example": 1.0
+    },
+    "median_s": 8.899,
+    "p95_s": 12.777,
+    "tokens": 31426,
+    "failed_call_tokens": 0,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 210.9,
+    "validation_errors": [
+     "INVALID_CEFR",
+     "SELF_REFERENCE"
+    ],
+    "multiword_share": 0.0
+   },
+   "samples_stats": {
+    "samples": 30,
+    "valid_json_samples": 30,
+    "valid_json_rate": 1.0,
+    "full_yield_samples": 25,
+    "same_model_retries": 0,
+    "failed_model_calls": 0,
+    "error_classes": []
+   },
+   "repeat": {
+    "pairs": [
+     {
+      "config": [
+       "C1",
+       "toefl",
+       "mixed"
+      ],
+      "first_ok": true,
+      "again_ok": true,
+      "first_n": 10,
+      "again_n": 10,
+      "overlap": 0.667
+     },
+     {
+      "config": [
+       "B1",
+       "gre",
+       "verb"
+      ],
+      "first_ok": true,
+      "again_ok": true,
+      "first_n": 10,
+      "again_n": 10,
+      "overlap": 0.538
+     },
+     {
+      "config": [
+       "B1",
+       "sat",
+       "adverb"
+      ],
+      "first_ok": true,
+      "again_ok": true,
+      "first_n": 10,
+      "again_n": 1,
+      "overlap": 0.1
+     },
+     {
+      "config": [
+       "B1",
+       "gmat",
+       "mixed"
+      ],
+      "first_ok": true,
+      "again_ok": true,
+      "first_n": 10,
+      "again_n": 10,
+      "overlap": 0.429
+     }
+    ],
+    "both_succeeded": 4,
+    "mean_overlap": 0.433
+   },
+   "repeat_samples_stats": {
+    "samples": 4,
+    "valid_json_samples": 4,
+    "valid_json_rate": 1.0,
+    "full_yield_samples": 3,
+    "same_model_retries": 0,
+    "failed_model_calls": 0,
+    "error_classes": []
+   },
+   "reliability": {
+    "calls": 34,
+    "ok": 34,
+    "success_rate": 1.0,
+    "timeouts": 0,
+    "http_429": 0,
+    "http_5xx": 0,
+    "other_failures": 0,
+    "median_s": 8.861,
+    "p95_s": 10.661
+   }
+  },
+  "inkling-2-mini": {
+   "judge_model": "nemotron-ultra",
+   "stage_b": {
+    "score": 94.3,
+    "parts": {
+     "definition": 1.0,
+     "example": 0.971,
+     "difficulty": 0.904,
+     "json": 1.0,
+     "uniqueness": 0.758,
+     "latency": 1.0
+    },
+    "samples": 12,
+    "calls_ok": 12,
+    "entries": 120,
+    "expected": 120,
+    "new_unique": 91,
+    "bank_duplicates": 19,
+    "self_duplicates": 10,
+    "auto": {
+     "definition": 1.0,
+     "example": 0.9416666666666667
+    },
+    "judge": {
+     "definition": 1.0,
+     "example": 1.0
+    },
+    "median_s": 9.839,
+    "p95_s": 14.462,
+    "tokens": 34741,
+    "failed_call_tokens": 0,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 381.8,
+    "validation_errors": [],
+    "multiword_share": 0.0
+   },
+   "stage_d": {
+    "score": 93.0,
+    "parts": {
+     "definition": 0.997,
+     "example": 0.968,
+     "difficulty": 0.908,
+     "json": 1.0,
+     "uniqueness": 0.673,
+     "latency": 1.0
+    },
+    "samples": 30,
+    "calls_ok": 30,
+    "entries": 300,
+    "expected": 300,
+    "new_unique": 202,
+    "bank_duplicates": 39,
+    "self_duplicates": 59,
+    "auto": {
+     "definition": 0.9933333333333333,
+     "example": 0.9366666666666666
+    },
+    "judge": {
+     "definition": 1.0,
+     "example": 1.0
+    },
+    "median_s": 9.117,
+    "p95_s": 16.619,
+    "tokens": 88069,
+    "failed_call_tokens": 0,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 436.0,
+    "validation_errors": [
+     "SELF_REFERENCE"
+    ],
+    "multiword_share": 0.0
+   },
+   "samples_stats": {
+    "samples": 30,
+    "valid_json_samples": 30,
+    "valid_json_rate": 1.0,
+    "full_yield_samples": 30,
+    "same_model_retries": 0,
+    "failed_model_calls": 0,
+    "error_classes": []
+   },
+   "repeat": {
+    "pairs": [
+     {
+      "config": [
+       "C1",
+       "toefl",
+       "mixed"
+      ],
+      "first_ok": true,
+      "again_ok": true,
+      "first_n": 10,
+      "again_n": 10,
+      "overlap": 0.111
+     },
+     {
+      "config": [
+       "B1",
+       "gre",
+       "verb"
+      ],
+      "first_ok": true,
+      "again_ok": true,
+      "first_n": 10,
+      "again_n": 10,
+      "overlap": 0.429
+     },
+     {
+      "config": [
+       "B1",
+       "sat",
+       "adverb"
+      ],
+      "first_ok": true,
+      "again_ok": true,
+      "first_n": 10,
+      "again_n": 10,
+      "overlap": 0.111
+     },
+     {
+      "config": [
+       "B1",
+       "gmat",
+       "mixed"
+      ],
+      "first_ok": true,
+      "again_ok": true,
+      "first_n": 10,
+      "again_n": 10,
+      "overlap": 0.333
+     }
+    ],
+    "both_succeeded": 4,
+    "mean_overlap": 0.246
+   },
+   "repeat_samples_stats": {
+    "samples": 4,
+    "valid_json_samples": 4,
+    "valid_json_rate": 1.0,
+    "full_yield_samples": 4,
+    "same_model_retries": 0,
+    "failed_model_calls": 0,
+    "error_classes": []
+   },
+   "reliability": {
+    "calls": 34,
+    "ok": 34,
+    "success_rate": 1.0,
+    "timeouts": 0,
+    "http_429": 0,
+    "http_5xx": 0,
+    "other_failures": 0,
+    "median_s": 9.116,
+    "p95_s": 16.618
+   }
+  },
+  "nemotron-lightning": {
+   "judge_model": "nemotron-ultra",
+   "stage_b": {
+    "score": 71.5,
+    "parts": {
+     "definition": 0.938,
+     "example": 0.848,
+     "difficulty": 0.856,
+     "json": 0.335,
+     "uniqueness": 0.492,
+     "latency": 0.583
+    },
+    "samples": 12,
+    "calls_ok": 7,
+    "entries": 69,
+    "expected": 120,
+    "new_unique": 59,
+    "bank_duplicates": 8,
+    "self_duplicates": 2,
+    "auto": {
+     "definition": 0.927536231884058,
+     "example": 0.6956521739130435
+    },
+    "judge": {
+     "definition": 0.9482758620689655,
+     "example": 1.0
+    },
+    "median_s": 7.596,
+    "p95_s": 10.055,
+    "tokens": 15377,
+    "failed_call_tokens": 6307,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 260.6,
+    "validation_errors": [
+     "SELF_REFERENCE"
+    ],
+    "multiword_share": 0.0
+   },
+   "stage_d": {
+    "score": 70.3,
+    "parts": {
+     "definition": 0.926,
+     "example": 0.873,
+     "difficulty": 0.86,
+     "json": 0.312,
+     "uniqueness": 0.433,
+     "latency": 0.567
+    },
+    "samples": 30,
+    "calls_ok": 17,
+    "entries": 165,
+    "expected": 300,
+    "new_unique": 130,
+    "bank_duplicates": 16,
+    "self_duplicates": 19,
+    "auto": {
+     "definition": 0.9030303030303031,
+     "example": 0.7454545454545455
+    },
+    "judge": {
+     "definition": 0.9482758620689655,
+     "example": 1.0
+    },
+    "median_s": 7.313,
+    "p95_s": 10.055,
+    "tokens": 37373,
+    "failed_call_tokens": 16051,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 287.5,
+    "validation_errors": [
+     "MALFORMED_RELATION",
+     "MISSING_DEFINITION",
+     "SELF_REFERENCE"
+    ],
+    "multiword_share": 0.0
+   },
+   "samples_stats": {
+    "samples": 30,
+    "valid_json_samples": 17,
+    "valid_json_rate": 0.567,
+    "full_yield_samples": 12,
+    "same_model_retries": 0,
+    "failed_model_calls": 13,
+    "error_classes": [
+     "no_model_available"
+    ]
+   },
+   "repeat": {
+    "pairs": [
+     {
+      "config": [
+       "C1",
+       "toefl",
+       "mixed"
+      ],
+      "first_ok": true,
+      "again_ok": true,
+      "first_n": 10,
+      "again_n": 9,
+      "overlap": 0.267
+     },
+     {
+      "config": [
+       "B1",
+       "gre",
+       "verb"
+      ],
+      "first_ok": true,
+      "again_ok": false,
+      "first_n": 10,
+      "again_n": 0,
+      "overlap": 0.0
+     },
+     {
+      "config": [
+       "B1",
+       "sat",
+       "adverb"
+      ],
+      "first_ok": true,
+      "again_ok": true,
+      "first_n": 9,
+      "again_n": 10,
+      "overlap": 0.118
+     },
+     {
+      "config": [
+       "B1",
+       "gmat",
+       "mixed"
+      ],
+      "first_ok": false,
+      "again_ok": true,
+      "first_n": 0,
+      "again_n": 10,
+      "overlap": 0.0
+     }
+    ],
+    "both_succeeded": 2,
+    "mean_overlap": 0.193
+   },
+   "repeat_samples_stats": {
+    "samples": 4,
+    "valid_json_samples": 3,
+    "valid_json_rate": 0.75,
+    "full_yield_samples": 3,
+    "same_model_retries": 0,
+    "failed_model_calls": 1,
+    "error_classes": [
+     "no_model_available"
+    ]
+   },
+   "reliability": {
+    "calls": 34,
+    "ok": 34,
+    "success_rate": 1.0,
+    "timeouts": 0,
+    "http_429": 0,
+    "http_5xx": 0,
+    "other_failures": 0,
+    "median_s": 6.898,
+    "p95_s": 10.054
+   }
+  }
+ },
+ "engine_runs": {
+  "nemotron-ultra": {
+   "label": "pinned-nemotron-ultra",
+   "model": "nemotron-ultra",
+   "chain": null,
+   "requested": 100,
+   "status": "COMPLETED",
+   "stop_reason": "target_reached",
+   "stop_detail": "All requested words were saved.",
+   "seconds": 236.9,
+   "valid_count": 100,
+   "generated_count": 115,
+   "duplicate_count": 12,
+   "duplicate_breakdown": {
+    "existing": 1,
+    "in_job": 11,
+    "inflection": 0,
+    "variant": 0
+   },
+   "invalid_count": 0,
+   "batches": 6,
+   "failed_batches": 0,
+   "retry_count": 0,
+   "model_calls": {
+    "nemotron-ultra": {
+     "calls": 6,
+     "failures": 0,
+     "tokens": 15083
+    }
+   },
+   "tokens": {
+    "prompt": 3139,
+    "completion": 11944,
+    "total": 15083,
+    "failed_calls_total": 0,
+    "estimated_total": 0
+   },
+   "http_calls": 6,
+   "http_by_status": {
+    "200": 6
+   },
+   "new_words_in_repository": 100,
+   "count_matches_repository": true,
+   "curated_words_changed": 0,
+   "new_words_not_in_review": 0,
+   "new_words_not_ai_generated": 0,
+   "unique_new_words": 100,
+   "sample_new_words": [
+    "adamant",
+    "astute",
+    "cogent",
+    "conscientious",
+    "deleterious",
+    "disparate",
+    "dogmatic",
+    "ephemeral",
+    "fastidious",
+    "impetuous",
+    "inimical",
+    "insidious",
+    "judicious",
+    "laconic",
+    "munificent",
+    "obdurate",
+    "pellucid",
+    "sagacious",
+    "vociferous",
+    "abstruse",
+    "auspicious",
+    "cogitable",
+    "contumacious",
+    "effulgent",
+    "egregious",
+    "fecund",
+    "germane",
+    "inchoate",
+    "inimitable",
+    "inscrutable"
+   ],
+   "log_tail": [
+    "batch 1: asked 20, got 20 -> +19 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra]",
+    "batch 2: asked 20, got 20 -> +20 new, 0 dup (0 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra]",
+    "batch 3: asked 20, got 20 -> +17 new, 3 dup (0 existing, 3 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra]",
+    "batch 4: asked 20, got 20 -> +15 new, 5 dup (0 existing, 5 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra]",
+    "batch 5: asked 20, got 19 -> +16 new, 3 dup (0 existing, 3 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra]",
+    "batch 6: asked 16, got 16 -> +13 new, 0 dup (0 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, 3 unused, letters n/w [nemotron-ultra]",
+    "finished: COMPLETED (target_reached)"
+   ],
+   "reached_requested": true
+  },
+  "nemotron-super-vl": {
+   "label": "pinned-nemotron-super-vl",
+   "model": "nemotron-super-vl",
+   "chain": null,
+   "requested": 100,
+   "status": "PARTIAL",
+   "stop_reason": "saturated",
+   "stop_detail": "4 consecutive batches produced no new words: the model keeps proposing words that already exist for these settings. Try a broader topic, level or part of speech.",
+   "seconds": 501.3,
+   "valid_count": 47,
+   "generated_count": 436,
+   "duplicate_count": 372,
+   "duplicate_breakdown": {
+    "existing": 21,
+    "in_job": 351,
+    "inflection": 0,
+    "variant": 0
+   },
+   "invalid_count": 17,
+   "batches": 21,
+   "failed_batches": 7,
+   "retry_count": 7,
+   "model_calls": {
+    "nemotron-super-vl": {
+     "calls": 28,
+     "failures": 7,
+     "tokens": 84538
+    }
+   },
+   "tokens": {
+    "prompt": 15779,
+    "completion": 68759,
+    "total": 84538,
+    "failed_calls_total": 28602,
+    "estimated_total": 0
+   },
+   "http_calls": 28,
+   "http_by_status": {
+    "200": 28
+   },
+   "new_words_in_repository": 47,
+   "count_matches_repository": true,
+   "curated_words_changed": 0,
+   "new_words_not_in_review": 0,
+   "new_words_not_ai_generated": 0,
+   "unique_new_words": 47,
+   "sample_new_words": [
+    "adamant",
+    "anomalous",
+    "apocryphal",
+    "arduous",
+    "austere",
+    "capricious",
+    "circumspect",
+    "cursory",
+    "disparate",
+    "dogmatic",
+    "adamantine",
+    "august",
+    "bellicose",
+    "circuitous",
+    "cogent",
+    "consummate",
+    "deciduous",
+    "effusive",
+    "ephemeral",
+    "garrulous",
+    "ineffable",
+    "inimical",
+    "magnanimous",
+    "noisome",
+    "opprobrious",
+    "parsimonious",
+    "quixotic",
+    "aberrant",
+    "acrimonious",
+    "aesthetic"
+   ],
+   "log_tail": [
+    "batch 18: asked 20, got 21 -> +1 new, 20 dup (0 existing, 20 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-super-vl]",
+    "batch 19: asked 20, got 21 -> +0 new, 21 dup (0 existing, 21 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-super-vl]",
+    "batch 20: asked 20, got 20 -> +4 new, 16 dup (0 existing, 16 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-super-vl]",
+    "batch 21: generation failed (all_models_failed); waiting 2 s",
+    "batch 22: generation failed (all_models_failed); waiting 4 s",
+    "batch 23: asked 20, got 21 -> +0 new, 21 dup (0 existing, 21 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-super-vl]",
+    "batch 24: asked 20, got 20 -> +0 new, 20 dup (0 existing, 20 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-super-vl]",
+    "batch 25: asked 20, got 22 -> +0 new, 22 dup (0 existing, 22 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-super-vl]",
+    "batch 26: generation failed (all_models_failed); waiting 2 s",
+    "batch 27: generation failed (all_models_failed); waiting 4 s",
+    "batch 28: asked 20, got 20 -> +0 new, 20 dup (0 existing, 20 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-super-vl]",
+    "finished: PARTIAL (saturated)"
+   ],
+   "reached_requested": false
+  },
+  "nemotron-bolt": {
+   "label": "pinned-nemotron-bolt",
+   "model": "nemotron-bolt",
+   "chain": null,
+   "requested": 100,
+   "status": "PARTIAL",
+   "stop_reason": "saturated",
+   "stop_detail": "4 consecutive batches produced no new words: the model keeps proposing words that already exist for these settings. Try a broader topic, level or part of speech.",
+   "seconds": 307.2,
+   "valid_count": 20,
+   "generated_count": 293,
+   "duplicate_count": 272,
+   "duplicate_breakdown": {
+    "existing": 20,
+    "in_job": 252,
+    "inflection": 0,
+    "variant": 0
+   },
+   "invalid_count": 1,
+   "batches": 15,
+   "failed_batches": 2,
+   "retry_count": 2,
+   "model_calls": {
+    "nemotron-bolt": {
+     "calls": 17,
+     "failures": 2,
+     "tokens": 32848
+    }
+   },
+   "tokens": {
+    "prompt": 6780,
+    "completion": 26068,
+    "total": 32848,
+    "failed_calls_total": 3983,
+    "estimated_total": 0
+   },
+   "http_calls": 17,
+   "http_by_status": {
+    "200": 17
+   },
+   "new_words_in_repository": 20,
+   "count_matches_repository": true,
+   "curated_words_changed": 0,
+   "new_words_not_in_review": 0,
+   "new_words_not_ai_generated": 0,
+   "unique_new_words": 20,
+   "sample_new_words": [
+    "ephemeral",
+    "fastidious",
+    "lugubrious",
+    "insipid",
+    "ostentatious",
+    "superfluous",
+    "capricious",
+    "egregious",
+    "jejune",
+    "pusillanimous",
+    "sycophantic",
+    "perspicacious",
+    "deleterious",
+    "prosaic",
+    "laconic",
+    "specious",
+    "nuanced",
+    "sagacious",
+    "insidious",
+    "perfidious"
+   ],
+   "log_tail": [
+    "batch 7: asked 20, got 19 -> +0 new, 19 dup (0 existing, 19 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "batch 8: asked 20, got 21 -> +2 new, 19 dup (1 existing, 18 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "batch 9: asked 20, got 20 -> +0 new, 19 dup (0 existing, 19 in job, 0 inflection, 0 accent variant), 1 rejected [nemotron-bolt]",
+    "batch 10: asked 20, got 20 -> +0 new, 20 dup (0 existing, 20 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "batch 11: generation failed (all_models_failed); waiting 2 s",
+    "batch 12: asked 20, got 20 -> +0 new, 20 dup (0 existing, 20 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "batch 13: asked 20, got 19 -> +1 new, 18 dup (0 existing, 18 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "batch 14: asked 20, got 18 -> +0 new, 18 dup (0 existing, 18 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "batch 15: asked 20, got 19 -> +0 new, 19 dup (0 existing, 19 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "batch 16: asked 20, got 20 -> +0 new, 20 dup (0 existing, 20 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "batch 17: asked 20, got 20 -> +0 new, 20 dup (0 existing, 20 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "finished: PARTIAL (saturated)"
+   ],
+   "reached_requested": false
+  },
+  "inkling-2-mini": {
+   "label": "pinned-inkling-2-mini",
+   "model": "inkling-2-mini",
+   "chain": null,
+   "requested": 100,
+   "status": "COMPLETED",
+   "stop_reason": "target_reached",
+   "stop_detail": "All requested words were saved.",
+   "seconds": 109.2,
+   "valid_count": 100,
+   "generated_count": 106,
+   "duplicate_count": 5,
+   "duplicate_breakdown": {
+    "existing": 5,
+    "in_job": 0,
+    "inflection": 0,
+    "variant": 0
+   },
+   "invalid_count": 0,
+   "batches": 6,
+   "failed_batches": 0,
+   "retry_count": 0,
+   "model_calls": {
+    "inkling-2-mini": {
+     "calls": 6,
+     "failures": 0,
+     "tokens": 28422
+    }
+   },
+   "tokens": {
+    "prompt": 3630,
+    "completion": 24792,
+    "total": 28422,
+    "failed_calls_total": 0,
+    "estimated_total": 0
+   },
+   "http_calls": 6,
+   "http_by_status": {
+    "200": 6
+   },
+   "new_words_in_repository": 100,
+   "count_matches_repository": true,
+   "curated_words_changed": 0,
+   "new_words_not_in_review": 0,
+   "new_words_not_ai_generated": 0,
+   "unique_new_words": 100,
+   "sample_new_words": [
+    "obdurate",
+    "ephemeral",
+    "fastidious",
+    "prescient",
+    "recondite",
+    "inscrutable",
+    "inexorable",
+    "recherché",
+    "taciturn",
+    "ominous",
+    "superfluous",
+    "nebulous",
+    "languid",
+    "furtive",
+    "vehement",
+    "vexatious",
+    "conspicuous",
+    "obsequious",
+    "laconic",
+    "adamant",
+    "astute",
+    "prodigious",
+    "pellucid",
+    "reticent",
+    "sardonic",
+    "sententious",
+    "turgid",
+    "vitriolic",
+    "mordant",
+    "somnolent"
+   ],
+   "log_tail": [
+    "batch 1: asked 20, got 20 -> +17 new, 3 dup (3 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected [inkling-2-mini]",
+    "batch 2: asked 20, got 20 -> +19 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected [inkling-2-mini]",
+    "batch 3: asked 20, got 20 -> +19 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected [inkling-2-mini]",
+    "batch 4: asked 20, got 20 -> +20 new, 0 dup (0 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected [inkling-2-mini]",
+    "batch 5: asked 20, got 20 -> +20 new, 0 dup (0 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected [inkling-2-mini]",
+    "batch 6: asked 6, got 6 -> +5 new, 0 dup (0 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, 1 unused, letters i/o/u [inkling-2-mini]",
+    "finished: COMPLETED (target_reached)"
+   ],
+   "reached_requested": true
+  },
+  "nemotron-lightning": {
+   "label": "pinned-nemotron-lightning",
+   "model": "nemotron-lightning",
+   "chain": null,
+   "requested": 100,
+   "status": "PARTIAL",
+   "stop_reason": "provider_unavailable",
+   "stop_detail": "4 consecutive generation attempts failed, each after trying every model in the route (last error: all_models_failed).",
+   "seconds": 230.4,
+   "valid_count": 59,
+   "generated_count": 141,
+   "duplicate_count": 81,
+   "duplicate_breakdown": {
+    "existing": 8,
+    "in_job": 73,
+    "inflection": 0,
+    "variant": 0
+   },
+   "invalid_count": 1,
+   "batches": 8,
+   "failed_batches": 7,
+   "retry_count": 6,
+   "model_calls": {
+    "nemotron-lightning": {
+     "calls": 15,
+     "failures": 7,
+     "tokens": 33052
+    }
+   },
+   "tokens": {
+    "prompt": 7063,
+    "completion": 25989,
+    "total": 33052,
+    "failed_calls_total": 15881,
+    "estimated_total": 0
+   },
+   "http_calls": 15,
+   "http_by_status": {
+    "200": 15
+   },
+   "new_words_in_repository": 59,
+   "count_matches_repository": true,
+   "curated_words_changed": 0,
+   "new_words_not_in_review": 0,
+   "new_words_not_ai_generated": 0,
+   "unique_new_words": 59,
+   "sample_new_words": [
+    "arduous",
+    "categorical",
+    "cautious",
+    "credible",
+    "demanding",
+    "eclectic",
+    "eligible",
+    "eminent",
+    "essential",
+    "extensive",
+    "notable",
+    "obliging",
+    "pertinent",
+    "prevailing",
+    "proficient",
+    "sincere",
+    "fastidious",
+    "callow",
+    "inscrutable",
+    "adamant",
+    "belated",
+    "benevolent",
+    "capricious",
+    "dubious",
+    "elated",
+    "erratic",
+    "fervent",
+    "gregarious",
+    "hierarchical",
+    "impartial"
+   ],
+   "log_tail": [
+    "batch 5: asked 20, got 5 -> +3 new, 2 dup (0 existing, 2 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-lightning]",
+    "batch 6: asked 20, got 19 -> +15 new, 4 dup (1 existing, 3 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-lightning]",
+    "batch 7: asked 20, got 20 -> +10 new, 10 dup (1 existing, 9 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-lightning]",
+    "batch 8: asked 20, got 20 -> +1 new, 19 dup (2 existing, 17 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-lightning]",
+    "batch 9: asked 20, got 19 -> +12 new, 6 dup (0 existing, 6 in job, 0 inflection, 0 accent variant), 1 rejected [nemotron-lightning]",
+    "batch 10: asked 20, got 21 -> +0 new, 21 dup (0 existing, 21 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-lightning]",
+    "batch 11: asked 20, got 18 -> +2 new, 16 dup (1 existing, 15 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-lightning]",
+    "batch 12: generation failed (all_models_failed); waiting 2 s",
+    "batch 13: generation failed (all_models_failed); waiting 4 s",
+    "batch 14: generation failed (all_models_failed); waiting 8 s",
+    "batch 15: generation failed (all_models_failed)",
+    "finished: PARTIAL (provider_unavailable)"
+   ],
+   "reached_requested": false
+  },
+  "chain:ultra>super-vl>bolt": {
+   "label": "chain-ultra-first",
+   "model": null,
+   "chain": [
+    "nemotron-ultra",
+    "nemotron-super-vl",
+    "nemotron-bolt"
+   ],
+   "requested": 100,
+   "status": "COMPLETED",
+   "stop_reason": "target_reached",
+   "stop_detail": "All requested words were saved.",
+   "seconds": 626.6,
+   "valid_count": 100,
+   "generated_count": 298,
+   "duplicate_count": 190,
+   "duplicate_breakdown": {
+    "existing": 7,
+    "in_job": 183,
+    "inflection": 0,
+    "variant": 0
+   },
+   "invalid_count": 0,
+   "batches": 15,
+   "failed_batches": 0,
+   "retry_count": 0,
+   "model_calls": {
+    "nemotron-ultra": {
+     "calls": 15,
+     "failures": 0,
+     "tokens": 39318
+    }
+   },
+   "tokens": {
+    "prompt": 8454,
+    "completion": 30864,
+    "total": 39318,
+    "failed_calls_total": 0,
+    "estimated_total": 0
+   },
+   "http_calls": 15,
+   "http_by_status": {
+    "200": 15
+   },
+   "new_words_in_repository": 100,
+   "count_matches_repository": true,
+   "curated_words_changed": 0,
+   "new_words_not_in_review": 0,
+   "new_words_not_ai_generated": 0,
+   "unique_new_words": 100,
+   "sample_new_words": [
+    "acrimonious",
+    "auspicious",
+    "capricious",
+    "cogent",
+    "concomitant",
+    "deleterious",
+    "disparate",
+    "effulgent",
+    "egregious",
+    "ephemeral",
+    "equanimity",
+    "fastidious",
+    "impecunious",
+    "inimical",
+    "insidious",
+    "judicious",
+    "laconic",
+    "obdurate",
+    "pellucid",
+    "quixotic",
+    "abstruse",
+    "adamant",
+    "arcane",
+    "assiduous",
+    "cacophonous",
+    "convoluted",
+    "diaphanous",
+    "ebullient",
+    "efficacious",
+    "erudite"
+   ],
+   "log_tail": [
+    "batch 5: asked 20, got 20 -> +0 new, 20 dup (4 existing, 16 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra]",
+    "batch 6: asked 20, got 20 -> +12 new, 8 dup (1 existing, 7 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra]",
+    "batch 7: asked 20, got 20 -> +0 new, 20 dup (0 existing, 20 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra]",
+    "batch 8: asked 20, got 19 -> +0 new, 19 dup (0 existing, 19 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra]",
+    "batch 9: asked 20, got 20 -> +0 new, 20 dup (0 existing, 20 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra]",
+    "batch 10: asked 20, got 20 -> +1 new, 19 dup (0 existing, 19 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra]",
+    "batch 11: asked 20, got 20 -> +0 new, 20 dup (0 existing, 20 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra]",
+    "batch 12: asked 20, got 20 -> +0 new, 20 dup (0 existing, 20 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra]",
+    "batch 13: asked 20, got 20 -> +1 new, 19 dup (0 existing, 19 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra]",
+    "batch 14: asked 20, got 20 -> +18 new, 2 dup (0 existing, 2 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra]",
+    "batch 15: asked 20, got 20 -> +11 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, 8 unused, letters i/o/u [nemotron-ultra]",
+    "finished: COMPLETED (target_reached)"
+   ],
+   "reached_requested": true
+  },
+  "chain:retired>ultra>super-vl": {
+   "label": "chain-retired-first",
+   "model": null,
+   "chain": [
+    "kimi-k3",
+    "nemotron-ultra",
+    "nemotron-super-vl"
+   ],
+   "requested": 100,
+   "status": "COMPLETED",
+   "stop_reason": "target_reached",
+   "stop_detail": "All requested words were saved.",
+   "seconds": 302.8,
+   "valid_count": 100,
+   "generated_count": 148,
+   "duplicate_count": 45,
+   "duplicate_breakdown": {
+    "existing": 5,
+    "in_job": 40,
+    "inflection": 0,
+    "variant": 0
+   },
+   "invalid_count": 1,
+   "batches": 8,
+   "failed_batches": 0,
+   "retry_count": 0,
+   "model_calls": {
+    "kimi-k3": {
+     "calls": 6,
+     "failures": 6,
+     "tokens": 0
+    },
+    "nemotron-ultra": {
+     "calls": 8,
+     "failures": 0,
+     "tokens": 19986
+    }
+   },
+   "tokens": {
+    "prompt": 4259,
+    "completion": 15727,
+    "total": 19986,
+    "failed_calls_total": 0,
+    "estimated_total": 0
+   },
+   "http_calls": 14,
+   "http_by_status": {
+    "200": 8,
+    "410": 6
+   },
+   "new_words_in_repository": 100,
+   "count_matches_repository": true,
+   "curated_words_changed": 0,
+   "new_words_not_in_review": 0,
+   "new_words_not_ai_generated": 0,
+   "unique_new_words": 100,
+   "sample_new_words": [
+    "auspicious",
+    "capricious",
+    "cogent",
+    "concomitant",
+    "deleterious",
+    "disparate",
+    "effulgent",
+    "ephemeral",
+    "fastidious",
+    "impetuous",
+    "inimical",
+    "insidious",
+    "judicious",
+    "laconic",
+    "malevolent",
+    "obdurate",
+    "pellucid",
+    "quiescent",
+    "recondite",
+    "abstruse",
+    "acrimonious",
+    "adamant",
+    "anomalous",
+    "arcane",
+    "audacious",
+    "cacophonous",
+    "captious",
+    "clandestine",
+    "convoluted",
+    "craven"
+   ],
+   "log_tail": [
+    "batch 1: asked 20, got 20 -> +19 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra fallback]",
+    "batch 2: asked 20, got 19 -> +15 new, 4 dup (0 existing, 4 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra fallback]",
+    "batch 3: asked 20, got 20 -> +9 new, 11 dup (0 existing, 11 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra fallback]",
+    "batch 4: asked 20, got 20 -> +0 new, 20 dup (3 existing, 17 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra fallback]",
+    "batch 5: asked 20, got 20 -> +17 new, 3 dup (1 existing, 2 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra fallback]",
+    "batch 6: asked 20, got 20 -> +18 new, 1 dup (0 existing, 1 in job, 0 inflection, 0 accent variant), 1 rejected [nemotron-ultra fallback]",
+    "batch 7: asked 20, got 20 -> +16 new, 4 dup (0 existing, 4 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-ultra fallback]",
+    "batch 8: asked 9, got 9 -> +6 new, 1 dup (0 existing, 1 in job, 0 inflection, 0 accent variant), 0 rejected, 2 unused, letters i/o/u [nemotron-ultra fallback]",
+    "finished: COMPLETED (target_reached)"
+   ],
+   "reached_requested": true,
+   "circuit": [
+    {
+     "model": "kimi-k3",
+     "state": "open",
+     "consecutive_failures": 6,
+     "last_error": "model_unavailable",
+     "retry_in_s": 8.5,
+     "times_opened": 2
+    }
+   ]
+  }
+ },
+ "calls": {
+  "total": 300,
+  "by_status": {
+   "200": 294,
+   "410": 6
+  },
+  "limiter_calls": 300
+ },
+ "summary": {
+  "nemotron-ultra": {
+   "endpoint": "AVAILABLE",
+   "stage_b_score": 94.2,
+   "stage_d_score": 92.0,
+   "new_unique_of_expected": "189/300",
+   "median_sample_s": 18.456,
+   "p95_sample_s": 46.741,
+   "tokens_per_new_word": 219.0,
+   "valid_json_rate": 1.0,
+   "http_success_rate": 1.0,
+   "timeouts": 0,
+   "http_429": 0,
+   "http_5xx": 0,
+   "repeat_overlap": 0.307,
+   "engine_status": "COMPLETED",
+   "engine_valid": 100,
+   "engine_seconds": 236.9,
+   "engine_model_calls": {
+    "nemotron-ultra": {
+     "calls": 6,
+     "failures": 0,
+     "tokens": 15083
+    }
+   },
+   "engine_failed_batches": 0,
+   "engine_integrity_ok": true
+  },
+  "nemotron-super-vl": {
+   "endpoint": "AVAILABLE",
+   "stage_b_score": 84.8,
+   "stage_d_score": 86.1,
+   "new_unique_of_expected": "173/300",
+   "median_sample_s": 5.937,
+   "p95_sample_s": 8.738,
+   "tokens_per_new_word": 256.4,
+   "valid_json_rate": 0.833,
+   "http_success_rate": 1.0,
+   "timeouts": 0,
+   "http_429": 0,
+   "http_5xx": 0,
+   "repeat_overlap": 0.34,
+   "engine_status": "PARTIAL",
+   "engine_valid": 47,
+   "engine_seconds": 501.3,
+   "engine_model_calls": {
+    "nemotron-super-vl": {
+     "calls": 28,
+     "failures": 7,
+     "tokens": 84538
+    }
+   },
+   "engine_failed_batches": 7,
+   "engine_integrity_ok": true
+  },
+  "nemotron-bolt": {
+   "endpoint": "AVAILABLE",
+   "stage_b_score": 93.2,
+   "stage_d_score": 86.7,
+   "new_unique_of_expected": "149/300",
+   "median_sample_s": 8.899,
+   "p95_sample_s": 12.777,
+   "tokens_per_new_word": 210.9,
+   "valid_json_rate": 1.0,
+   "http_success_rate": 1.0,
+   "timeouts": 0,
+   "http_429": 0,
+   "http_5xx": 0,
+   "repeat_overlap": 0.433,
+   "engine_status": "PARTIAL",
+   "engine_valid": 20,
+   "engine_seconds": 307.2,
+   "engine_model_calls": {
+    "nemotron-bolt": {
+     "calls": 17,
+     "failures": 2,
+     "tokens": 32848
+    }
+   },
+   "engine_failed_batches": 2,
+   "engine_integrity_ok": true
+  },
+  "inkling-2-mini": {
+   "endpoint": "AVAILABLE",
+   "stage_b_score": 94.3,
+   "stage_d_score": 93.0,
+   "new_unique_of_expected": "202/300",
+   "median_sample_s": 9.117,
+   "p95_sample_s": 16.619,
+   "tokens_per_new_word": 436.0,
+   "valid_json_rate": 1.0,
+   "http_success_rate": 1.0,
+   "timeouts": 0,
+   "http_429": 0,
+   "http_5xx": 0,
+   "repeat_overlap": 0.246,
+   "engine_status": "COMPLETED",
+   "engine_valid": 100,
+   "engine_seconds": 109.2,
+   "engine_model_calls": {
+    "inkling-2-mini": {
+     "calls": 6,
+     "failures": 0,
+     "tokens": 28422
+    }
+   },
+   "engine_failed_batches": 0,
+   "engine_integrity_ok": true
+  },
+  "nemotron-lightning": {
+   "endpoint": "AVAILABLE",
+   "stage_b_score": 71.5,
+   "stage_d_score": 70.3,
+   "new_unique_of_expected": "130/300",
+   "median_sample_s": 7.313,
+   "p95_sample_s": 10.055,
+   "tokens_per_new_word": 287.5,
+   "valid_json_rate": 0.567,
+   "http_success_rate": 1.0,
+   "timeouts": 0,
+   "http_429": 0,
+   "http_5xx": 0,
+   "repeat_overlap": 0.193,
+   "engine_status": "PARTIAL",
+   "engine_valid": 59,
+   "engine_seconds": 230.4,
+   "engine_model_calls": {
+    "nemotron-lightning": {
+     "calls": 15,
+     "failures": 7,
+     "tokens": 33052
+    }
+   },
+   "engine_failed_batches": 7,
+   "engine_integrity_ok": true
+  }
+ },
+ "finished": "2026-12-11T02:50:08Z"
+}

@@ -211,3 +211,16 @@ def test_fixture_two_also_runs_the_live_fallback_chain_with_a_retired_first_mode
     run = R["engine_runs"]["chain:retired>ultra>super-vl"]
     assert run["status"] in ("COMPLETED", "PARTIAL") and run["curated_words_changed"] == 0
     assert run["model_calls"].get("kimi-k3", {}).get("failures", 0) >= 1          # fell through from the dead first model
+
+
+def test_aggregate_over_the_three_committed_fixtures_is_reproducible():
+    import ai_rebench_aggregate as ag
+    agg = ag.aggregate(ag.load())
+    assert agg["fixtures"] == [1, 2, 3]
+    saved = json.load(open(os.path.join(os.path.dirname(HERE), "benchmarks", "phase2", "rebench_aggregate.json")))
+    assert saved == json.loads(json.dumps(agg))
+    for k, m in agg["models"].items():
+        assert m["samples"] == 90 and m["engine_integrity_ok"], k
+        assert m["http_429"] == 0
+    assert agg["models"]["nemotron-ultra"]["engine_runs"] == 3
+    assert any(c["chain"] == "chain:retired>ultra>super-vl" and c["model_calls"]["kimi-k3"]["failures"] >= 1 for c in agg["chain_runs"])

@@ -126,3 +126,60 @@ def test_deployment_descriptors_declare_and_limit_their_scaling():
     assert "[int]$MaxInstances = 1" in ps and "-AcceptPerInstanceState" in ps
     assert "VOCABIST_MAX_INSTANCES=$MaxInstances" in ps and "VOCABIST_MIN_INSTANCES=$MinInstances" in ps
     assert '"--max-instances", "5"' not in ps
+
+
+def _render_env():
+    text = _read("render.yaml")
+    return {m.group(1): m.group(2) for m in re.finditer(r'key: (VOCABIST_M\w+_INSTANCES)\s*\n\s*value: "?(\d+)"?', text)}
+
+
+def test_the_actual_render_configuration_runs_the_scheduler_on_one_always_on_instance(monkeypatch):
+    env = _render_env()
+    assert env == {"VOCABIST_MAX_INSTANCES": "1", "VOCABIST_MIN_INSTANCES": "1"}
+    monkeypatch.setenv("RENDER", "true")
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setenv("AI_MONITOR_SCHEDULER", "1")
+
+    async def go():
+        assert deployment.assess()["scheduler_allowed"]
+        assert monitor.monitor.start() is True
+        await monitor.monitor.stop()
+    asyncio.run(go())
+
+
+def _ps_default(name):
+    m = re.search(r"\[int\]\$%s = (\d+)" % name, _read("deploy", "cloud-run", "deploy.ps1"))
+    return m.group(1)
+
+
+@pytest.mark.parametrize("mn,mx,allowed", [(None, None, False), ("default", "default", False), ("1", "1", True), ("1", "5", False),
+                                           ("0", "5", False)])
+def test_the_actual_cloud_run_defaults_and_overrides(monkeypatch, mn, mx, allowed):
+    """Cloud Run gets VOCABIST_*_INSTANCES from deploy.ps1 (its parameters). The script's own defaults, read from the
+    file, are one instance that can scale to zero: supported for the API, not for the background scheduler."""
+    monkeypatch.setenv("K_SERVICE", "vocabist-api")
+    mn = _ps_default("MinInstances") if mn == "default" else mn
+    mx = _ps_default("MaxInstances") if mx == "default" else mx
+    if mn is not None:
+        monkeypatch.setenv("VOCABIST_MIN_INSTANCES", mn)
+        monkeypatch.setenv("VOCABIST_MAX_INSTANCES", mx)
+    monkeypatch.setenv("AI_MONITOR_SCHEDULER", "1")
+
+    async def go():
+        assert deployment.assess()["scheduler_allowed"] is allowed
+        started = monitor.monitor.start()
+        assert started is allowed
+        if started:
+            await monitor.monitor.stop()
+        else:
+            assert monitor.monitor.scheduler_view()["refused_reason"]
+    asyncio.run(go())
+    if mx == "1":
+        assert deployment.assess()["single_instance"]
+
+
+def test_the_cloud_run_script_refuses_more_than_one_instance_without_acceptance():
+    ps = _read("deploy", "cloud-run", "deploy.ps1")
+    assert re.search(r"if \(\$MaxInstances -gt 1 -and -not \$AcceptPerInstanceState\)\s*\{\s*throw", ps)
+    assert _ps_default("MaxInstances") == "1" and _ps_default("MinInstances") == "0"

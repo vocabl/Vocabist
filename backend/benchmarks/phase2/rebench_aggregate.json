@@ -1,0 +1,596 @@
+{
+ "fixtures": [
+  1,
+  2,
+  3
+ ],
+ "models": {
+  "nemotron-ultra": {
+   "per_fixture": [
+    {
+     "fixture": 1,
+     "score": 94.9,
+     "new_unique": 238,
+     "expected": 300,
+     "valid_samples": 30,
+     "samples": 30,
+     "median_s": 16.775,
+     "p95_s": 31.982,
+     "tokens_per_new_word": 170.7,
+     "http_calls": 34,
+     "http_ok": 34,
+     "timeouts": 0,
+     "http_429": 0,
+     "http_5xx": 0,
+     "same_model_retries": 0,
+     "engine_status": "COMPLETED",
+     "engine_valid": 100,
+     "engine_failed_batches": 0,
+     "engine_seconds": 226.2,
+     "engine_integrity_ok": true
+    },
+    {
+     "fixture": 2,
+     "score": 94.1,
+     "new_unique": 209,
+     "expected": 300,
+     "valid_samples": 30,
+     "samples": 30,
+     "median_s": 13.046,
+     "p95_s": 19.423,
+     "tokens_per_new_word": 195.2,
+     "http_calls": 35,
+     "http_ok": 34,
+     "timeouts": 0,
+     "http_429": 0,
+     "http_5xx": 1,
+     "same_model_retries": 1,
+     "engine_status": "COMPLETED",
+     "engine_valid": 100,
+     "engine_failed_batches": 0,
+     "engine_seconds": 338.8,
+     "engine_integrity_ok": true
+    },
+    {
+     "fixture": 3,
+     "score": 92.0,
+     "new_unique": 189,
+     "expected": 300,
+     "valid_samples": 30,
+     "samples": 30,
+     "median_s": 18.456,
+     "p95_s": 46.741,
+     "tokens_per_new_word": 219.0,
+     "http_calls": 34,
+     "http_ok": 34,
+     "timeouts": 0,
+     "http_429": 0,
+     "http_5xx": 0,
+     "same_model_retries": 0,
+     "engine_status": "COMPLETED",
+     "engine_valid": 100,
+     "engine_failed_batches": 0,
+     "engine_seconds": 236.9,
+     "engine_integrity_ok": true
+    }
+   ],
+   "mean_score": 93.7,
+   "new_unique": 636,
+   "expected": 900,
+   "unique_rate": 0.707,
+   "valid_samples": 90,
+   "samples": 90,
+   "valid_json_rate": 1.0,
+   "http_success_rate": 0.99,
+   "timeouts": 0,
+   "http_429": 0,
+   "http_5xx": 1,
+   "median_s": [
+    16.775,
+    13.046,
+    18.456
+   ],
+   "worst_p95_s": 46.741,
+   "tokens_per_new_word": 195.0,
+   "engine_completed": 3,
+   "engine_runs": 3,
+   "engine_failed_batches": 0,
+   "engine_integrity_ok": true
+  },
+  "nemotron-super-vl": {
+   "per_fixture": [
+    {
+     "fixture": 1,
+     "score": 85.7,
+     "new_unique": 186,
+     "expected": 300,
+     "valid_samples": 25,
+     "samples": 30,
+     "median_s": 6.579,
+     "p95_s": 9.644,
+     "tokens_per_new_word": 232.9,
+     "http_calls": 34,
+     "http_ok": 34,
+     "timeouts": 0,
+     "http_429": 0,
+     "http_5xx": 0,
+     "same_model_retries": 0,
+     "engine_status": "COMPLETED",
+     "engine_valid": 100,
+     "engine_failed_batches": 4,
+     "engine_seconds": 194.4,
+     "engine_integrity_ok": true
+    },
+    {
+     "fixture": 2,
+     "score": 85.5,
+     "new_unique": 180,
+     "expected": 300,
+     "valid_samples": 25,
+     "samples": 30,
+     "median_s": 5.716,
+     "p95_s": 7.658,
+     "tokens_per_new_word": 243.5,
+     "http_calls": 34,
+     "http_ok": 34,
+     "timeouts": 0,
+     "http_429": 0,
+     "http_5xx": 0,
+     "same_model_retries": 0,
+     "engine_status": "COMPLETED",
+     "engine_valid": 100,
+     "engine_failed_batches": 3,
+     "engine_seconds": 199.6,
+     "engine_integrity_ok": true
+    },
+    {
+     "fixture": 3,
+     "score": 86.1,
+     "new_unique": 173,
+     "expected": 300,
+     "valid_samples": 25,
+     "samples": 30,
+     "median_s": 5.937,
+     "p95_s": 8.738,
+     "tokens_per_new_word": 256.4,
+     "http_calls": 34,
+     "http_ok": 34,
+     "timeouts": 0,
+     "http_429": 0,
+     "http_5xx": 0,
+     "same_model_retries": 0,
+     "engine_status": "PARTIAL",
+     "engine_valid": 47,
+     "engine_failed_batches": 7,
+     "engine_seconds": 501.3,
+     "engine_integrity_ok": true
+    }
+   ],
+   "mean_score": 85.8,
+   "new_unique": 539,
+   "expected": 900,
+   "unique_rate": 0.599,
+   "valid_samples": 75,
+   "samples": 90,
+   "valid_json_rate": 0.833,
+   "http_success_rate": 1.0,
+   "timeouts": 0,
+   "http_429": 0,
+   "http_5xx": 0,
+   "median_s": [
+    6.579,
+    5.716,
+    5.937
+   ],
+   "worst_p95_s": 9.644,
+   "tokens_per_new_word": 244.3,
+   "engine_completed": 2,
+   "engine_runs": 3,
+   "engine_failed_batches": 14,
+   "engine_integrity_ok": true
+  },
+  "nemotron-bolt": {
+   "per_fixture": [
+    {
+     "fixture": 1,
+     "score": 87.9,
+     "new_unique": 163,
+     "expected": 300,
+     "valid_samples": 30,
+     "samples": 30,
+     "median_s": 7.762,
+     "p95_s": 9.361,
+     "tokens_per_new_word": 182.9,
+     "http_calls": 34,
+     "http_ok": 34,
+     "timeouts": 0,
+     "http_429": 0,
+     "http_5xx": 0,
+     "same_model_retries": 0,
+     "engine_status": "PARTIAL",
+     "engine_valid": 49,
+     "engine_failed_batches": 0,
+     "engine_seconds": 105.4,
+     "engine_integrity_ok": true
+    },
+    {
+     "fixture": 2,
+     "score": 86.8,
+     "new_unique": 147,
+     "expected": 300,
+     "valid_samples": 30,
+     "samples": 30,
+     "median_s": 8.155,
+     "p95_s": 10.274,
+     "tokens_per_new_word": 199.9,
+     "http_calls": 34,
+     "http_ok": 34,
+     "timeouts": 0,
+     "http_429": 0,
+     "http_5xx": 0,
+     "same_model_retries": 0,
+     "engine_status": "PARTIAL",
+     "engine_valid": 24,
+     "engine_failed_batches": 0,
+     "engine_seconds": 130.3,
+     "engine_integrity_ok": true
+    },
+    {
+     "fixture": 3,
+     "score": 86.7,
+     "new_unique": 149,
+     "expected": 300,
+     "valid_samples": 30,
+     "samples": 30,
+     "median_s": 8.899,
+     "p95_s": 12.777,
+     "tokens_per_new_word": 210.9,
+     "http_calls": 34,
+     "http_ok": 34,
+     "timeouts": 0,
+     "http_429": 0,
+     "http_5xx": 0,
+     "same_model_retries": 0,
+     "engine_status": "PARTIAL",
+     "engine_valid": 20,
+     "engine_failed_batches": 2,
+     "engine_seconds": 307.2,
+     "engine_integrity_ok": true
+    }
+   ],
+   "mean_score": 87.1,
+   "new_unique": 459,
+   "expected": 900,
+   "unique_rate": 0.51,
+   "valid_samples": 90,
+   "samples": 90,
+   "valid_json_rate": 1.0,
+   "http_success_rate": 1.0,
+   "timeouts": 0,
+   "http_429": 0,
+   "http_5xx": 0,
+   "median_s": [
+    7.762,
+    8.155,
+    8.899
+   ],
+   "worst_p95_s": 12.777,
+   "tokens_per_new_word": 197.9,
+   "engine_completed": 0,
+   "engine_runs": 3,
+   "engine_failed_batches": 2,
+   "engine_integrity_ok": true
+  },
+  "inkling-2-mini": {
+   "per_fixture": [
+    {
+     "fixture": 1,
+     "score": 94.2,
+     "new_unique": 243,
+     "expected": 300,
+     "valid_samples": 30,
+     "samples": 30,
+     "median_s": 10.48,
+     "p95_s": 15.255,
+     "tokens_per_new_word": 373.5,
+     "http_calls": 34,
+     "http_ok": 34,
+     "timeouts": 0,
+     "http_429": 0,
+     "http_5xx": 0,
+     "same_model_retries": 0,
+     "engine_status": "COMPLETED",
+     "engine_valid": 100,
+     "engine_failed_batches": 0,
+     "engine_seconds": 105.6,
+     "engine_integrity_ok": true
+    },
+    {
+     "fixture": 2,
+     "score": 93.1,
+     "new_unique": 224,
+     "expected": 300,
+     "valid_samples": 30,
+     "samples": 30,
+     "median_s": 8.175,
+     "p95_s": 20.441,
+     "tokens_per_new_word": 385.1,
+     "http_calls": 34,
+     "http_ok": 34,
+     "timeouts": 0,
+     "http_429": 0,
+     "http_5xx": 0,
+     "same_model_retries": 0,
+     "engine_status": "COMPLETED",
+     "engine_valid": 100,
+     "engine_failed_batches": 2,
+     "engine_seconds": 122.0,
+     "engine_integrity_ok": true
+    },
+    {
+     "fixture": 3,
+     "score": 93.0,
+     "new_unique": 202,
+     "expected": 300,
+     "valid_samples": 30,
+     "samples": 30,
+     "median_s": 9.117,
+     "p95_s": 16.619,
+     "tokens_per_new_word": 436.0,
+     "http_calls": 34,
+     "http_ok": 34,
+     "timeouts": 0,
+     "http_429": 0,
+     "http_5xx": 0,
+     "same_model_retries": 0,
+     "engine_status": "COMPLETED",
+     "engine_valid": 100,
+     "engine_failed_batches": 0,
+     "engine_seconds": 109.2,
+     "engine_integrity_ok": true
+    }
+   ],
+   "mean_score": 93.4,
+   "new_unique": 669,
+   "expected": 900,
+   "unique_rate": 0.743,
+   "valid_samples": 90,
+   "samples": 90,
+   "valid_json_rate": 1.0,
+   "http_success_rate": 1.0,
+   "timeouts": 0,
+   "http_429": 0,
+   "http_5xx": 0,
+   "median_s": [
+    10.48,
+    8.175,
+    9.117
+   ],
+   "worst_p95_s": 20.441,
+   "tokens_per_new_word": 398.2,
+   "engine_completed": 3,
+   "engine_runs": 3,
+   "engine_failed_batches": 2,
+   "engine_integrity_ok": true
+  },
+  "nemotron-lightning": {
+   "per_fixture": [
+    {
+     "fixture": 1,
+     "score": 71.3,
+     "new_unique": 140,
+     "expected": 300,
+     "valid_samples": 17,
+     "samples": 30,
+     "median_s": 7.215,
+     "p95_s": 10.789,
+     "tokens_per_new_word": 263.2,
+     "http_calls": 34,
+     "http_ok": 34,
+     "timeouts": 0,
+     "http_429": 0,
+     "http_5xx": 0,
+     "same_model_retries": 0,
+     "engine_status": "PARTIAL",
+     "engine_valid": 31,
+     "engine_failed_batches": 16,
+     "engine_seconds": 459.0,
+     "engine_integrity_ok": true
+    },
+    {
+     "fixture": 2,
+     "score": 70.6,
+     "new_unique": 141,
+     "expected": 300,
+     "valid_samples": 20,
+     "samples": 30,
+     "median_s": 6.714,
+     "p95_s": 11.047,
+     "tokens_per_new_word": 262.6,
+     "http_calls": 34,
+     "http_ok": 34,
+     "timeouts": 0,
+     "http_429": 0,
+     "http_5xx": 0,
+     "same_model_retries": 0,
+     "engine_status": "PARTIAL",
+     "engine_valid": 61,
+     "engine_failed_batches": 9,
+     "engine_seconds": 242.2,
+     "engine_integrity_ok": true
+    },
+    {
+     "fixture": 3,
+     "score": 70.3,
+     "new_unique": 130,
+     "expected": 300,
+     "valid_samples": 17,
+     "samples": 30,
+     "median_s": 7.313,
+     "p95_s": 10.055,
+     "tokens_per_new_word": 287.5,
+     "http_calls": 34,
+     "http_ok": 34,
+     "timeouts": 0,
+     "http_429": 0,
+     "http_5xx": 0,
+     "same_model_retries": 0,
+     "engine_status": "PARTIAL",
+     "engine_valid": 59,
+     "engine_failed_batches": 7,
+     "engine_seconds": 230.4,
+     "engine_integrity_ok": true
+    }
+   ],
+   "mean_score": 70.7,
+   "new_unique": 411,
+   "expected": 900,
+   "unique_rate": 0.457,
+   "valid_samples": 54,
+   "samples": 90,
+   "valid_json_rate": 0.6,
+   "http_success_rate": 1.0,
+   "timeouts": 0,
+   "http_429": 0,
+   "http_5xx": 0,
+   "median_s": [
+    7.215,
+    6.714,
+    7.313
+   ],
+   "worst_p95_s": 11.047,
+   "tokens_per_new_word": 271.1,
+   "engine_completed": 0,
+   "engine_runs": 3,
+   "engine_failed_batches": 32,
+   "engine_integrity_ok": true
+  }
+ },
+ "chain_runs": [
+  {
+   "fixture": 1,
+   "chain": "chain:ultra>super-vl>bolt",
+   "status": "PARTIAL",
+   "stop_reason": "saturated",
+   "valid": 60,
+   "failed_batches": 0,
+   "model_calls": {
+    "nemotron-ultra": {
+     "calls": 8,
+     "failures": 0,
+     "tokens": 16521
+    }
+   },
+   "http_by_status": {
+    "200": 8
+   },
+   "circuit": null
+  },
+  {
+   "fixture": 2,
+   "chain": "chain:ultra>super-vl>bolt",
+   "status": "PARTIAL",
+   "stop_reason": "saturated",
+   "valid": 67,
+   "failed_batches": 0,
+   "model_calls": {
+    "nemotron-ultra": {
+     "calls": 13,
+     "failures": 0,
+     "tokens": 32187
+    }
+   },
+   "http_by_status": {
+    "200": 13
+   },
+   "circuit": null
+  },
+  {
+   "fixture": 2,
+   "chain": "chain:retired>ultra>super-vl",
+   "status": "PARTIAL",
+   "stop_reason": "saturated",
+   "valid": 70,
+   "failed_batches": 0,
+   "model_calls": {
+    "kimi-k3": {
+     "calls": 7,
+     "failures": 7,
+     "tokens": 0
+    },
+    "nemotron-ultra": {
+     "calls": 9,
+     "failures": 0,
+     "tokens": 22158
+    }
+   },
+   "http_by_status": {
+    "200": 9,
+    "410": 7
+   },
+   "circuit": [
+    {
+     "model": "kimi-k3",
+     "state": "open",
+     "consecutive_failures": 7,
+     "last_error": "model_unavailable",
+     "retry_in_s": 31.4,
+     "times_opened": 3
+    }
+   ]
+  },
+  {
+   "fixture": 3,
+   "chain": "chain:ultra>super-vl>bolt",
+   "status": "COMPLETED",
+   "stop_reason": "target_reached",
+   "valid": 100,
+   "failed_batches": 0,
+   "model_calls": {
+    "nemotron-ultra": {
+     "calls": 15,
+     "failures": 0,
+     "tokens": 39318
+    }
+   },
+   "http_by_status": {
+    "200": 15
+   },
+   "circuit": null
+  },
+  {
+   "fixture": 3,
+   "chain": "chain:retired>ultra>super-vl",
+   "status": "COMPLETED",
+   "stop_reason": "target_reached",
+   "valid": 100,
+   "failed_batches": 0,
+   "model_calls": {
+    "kimi-k3": {
+     "calls": 6,
+     "failures": 6,
+     "tokens": 0
+    },
+    "nemotron-ultra": {
+     "calls": 8,
+     "failures": 0,
+     "tokens": 19986
+    }
+   },
+   "http_by_status": {
+    "200": 8,
+    "410": 6
+   },
+   "circuit": [
+    {
+     "model": "kimi-k3",
+     "state": "open",
+     "consecutive_failures": 6,
+     "last_error": "model_unavailable",
+     "retry_in_s": 8.5,
+     "times_opened": 2
+    }
+   ]
+  }
+ ]
+}

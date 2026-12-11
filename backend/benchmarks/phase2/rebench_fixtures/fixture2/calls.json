@@ -1,0 +1,5578 @@
+[
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 1167,
+"usage": {
+"prompt_tokens": 21,
+"completion_tokens": 2,
+"total_tokens": 23,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "A:nemotron-ultra:minimal-24",
+"t": 1796951661.314
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 480,
+"usage": {
+"prompt_tokens": 38,
+"completion_tokens": 11,
+"total_tokens": 49,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "A:nemotron-ultra:json-registry-params",
+"t": 1796951663.629
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 4061,
+"usage": {
+"prompt_tokens": 21,
+"completion_tokens": 31,
+"total_tokens": 52,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 28
+}
+},
+"tag": "A:nemotron-ultra:ultra-no-request-params",
+"t": 1796951670.211
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 288,
+"usage": {
+"prompt_tokens": 21,
+"completion_tokens": 2,
+"total_tokens": 23,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "A:nemotron-super-vl:minimal-24",
+"t": 1796951670.499
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 355,
+"usage": {
+"prompt_tokens": 38,
+"completion_tokens": 11,
+"total_tokens": 49,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "A:nemotron-super-vl:json-registry-params",
+"t": 1796951673.57
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 169,
+"usage": {
+"prompt_tokens": 14,
+"completion_tokens": 2,
+"total_tokens": 16,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "A:nemotron-bolt:minimal-24",
+"t": 1796951676.384
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 232,
+"usage": {
+"prompt_tokens": 29,
+"completion_tokens": 8,
+"total_tokens": 37,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "A:nemotron-bolt:json-registry-params",
+"t": 1796951679.446
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 301,
+"usage": {
+"prompt_tokens": 20,
+"completion_tokens": 24,
+"total_tokens": 44,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 23
+}
+},
+"tag": "A:inkling-2-mini:minimal-24",
+"t": 1796951682.517
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 547,
+"usage": {
+"prompt_tokens": 44,
+"completion_tokens": 109,
+"total_tokens": 153,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 88
+}
+},
+"tag": "A:inkling-2-mini:json-registry-params",
+"t": 1796951685.762
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 187,
+"usage": {
+"prompt_tokens": 21,
+"completion_tokens": 2,
+"total_tokens": 23,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "A:nemotron-lightning:minimal-24",
+"t": 1796951688.401
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 192,
+"usage": {
+"prompt_tokens": 38,
+"completion_tokens": 11,
+"total_tokens": 49,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "A:nemotron-lightning:json-registry-params",
+"t": 1796951691.407
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 4852,
+"usage": {
+"prompt_tokens": 412,
+"completion_tokens": 787,
+"total_tokens": 1199,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951702.066
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 11546,
+"usage": {
+"prompt_tokens": 412,
+"completion_tokens": 936,
+"total_tokens": 1348,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796951705.761
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 7741,
+"usage": {
+"prompt_tokens": 469,
+"completion_tokens": 1877,
+"total_tokens": 2346,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 531
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951710.955
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 11770,
+"usage": {
+"prompt_tokens": 395,
+"completion_tokens": 736,
+"total_tokens": 1131,
+"prompt_tokens_details": {
+"cached_tokens": 64
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951711.985
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 6613,
+"usage": {
+"prompt_tokens": 412,
+"completion_tokens": 770,
+"total_tokens": 1182,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951712.825
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 6014,
+"usage": {
+"prompt_tokens": 466,
+"completion_tokens": 896,
+"total_tokens": 1362,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951715.229
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 8934,
+"usage": {
+"prompt_tokens": 523,
+"completion_tokens": 2392,
+"total_tokens": 2915,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1027
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951724.148
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 8431,
+"usage": {
+"prompt_tokens": 449,
+"completion_tokens": 691,
+"total_tokens": 1140,
+"prompt_tokens_details": {
+"cached_tokens": 64
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951726.646
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 16402,
+"usage": {
+"prompt_tokens": 466,
+"completion_tokens": 985,
+"total_tokens": 1451,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796951728.614
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 9493,
+"usage": {
+"prompt_tokens": 466,
+"completion_tokens": 887,
+"total_tokens": 1353,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951730.708
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 7023,
+"usage": {
+"prompt_tokens": 435,
+"completion_tokens": 961,
+"total_tokens": 1396,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951731.235
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 6444,
+"usage": {
+"prompt_tokens": 497,
+"completion_tokens": 2258,
+"total_tokens": 2755,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 892
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951733.657
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 9658,
+"usage": {
+"prompt_tokens": 415,
+"completion_tokens": 816,
+"total_tokens": 1231,
+"prompt_tokens_details": {
+"cached_tokens": 32
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951739.872
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 6713,
+"usage": {
+"prompt_tokens": 435,
+"completion_tokens": 897,
+"total_tokens": 1332,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951742.928
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 6790,
+"usage": {
+"prompt_tokens": 365,
+"completion_tokens": 1088,
+"total_tokens": 1453,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951746.005
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 6914,
+"usage": {
+"prompt_tokens": 427,
+"completion_tokens": 2292,
+"total_tokens": 2719,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 809
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951749.129
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 17391,
+"usage": {
+"prompt_tokens": 435,
+"completion_tokens": 1024,
+"total_tokens": 1459,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796951750.605
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 9952,
+"usage": {
+"prompt_tokens": 341,
+"completion_tokens": 787,
+"total_tokens": 1128,
+"prompt_tokens_details": {
+"cached_tokens": 160
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951755.166
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 7409,
+"usage": {
+"prompt_tokens": 365,
+"completion_tokens": 908,
+"total_tokens": 1273,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951755.624
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 7657,
+"usage": {
+"prompt_tokens": 367,
+"completion_tokens": 1063,
+"total_tokens": 1430,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951758.87
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 7247,
+"usage": {
+"prompt_tokens": 428,
+"completion_tokens": 2202,
+"total_tokens": 2630,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 716
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951761.462
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 12925,
+"usage": {
+"prompt_tokens": 365,
+"completion_tokens": 1018,
+"total_tokens": 1383,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796951770.139
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 10273,
+"usage": {
+"prompt_tokens": 343,
+"completion_tokens": 901,
+"total_tokens": 1244,
+"prompt_tokens_details": {
+"cached_tokens": 64
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951770.486
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 7893,
+"usage": {
+"prompt_tokens": 367,
+"completion_tokens": 903,
+"total_tokens": 1270,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951771.106
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 7446,
+"usage": {
+"prompt_tokens": 366,
+"completion_tokens": 1099,
+"total_tokens": 1465,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951773.661
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 6330,
+"usage": {
+"prompt_tokens": 427,
+"completion_tokens": 1880,
+"total_tokens": 2307,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 529
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951775.544
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 5943,
+"usage": {
+"prompt_tokens": 366,
+"completion_tokens": 870,
+"total_tokens": 1236,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951784.157
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 9318,
+"usage": {
+"prompt_tokens": 342,
+"completion_tokens": 802,
+"total_tokens": 1144,
+"prompt_tokens_details": {
+"cached_tokens": 160
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951784.531
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 13045,
+"usage": {
+"prompt_tokens": 367,
+"completion_tokens": 1014,
+"total_tokens": 1381,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796951785.259
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 12520,
+"usage": {
+"prompt_tokens": 348,
+"completion_tokens": 1884,
+"total_tokens": 2232,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951793.734
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 8242,
+"usage": {
+"prompt_tokens": 348,
+"completion_tokens": 1010,
+"total_tokens": 1358,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951795.456
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 9140,
+"usage": {
+"prompt_tokens": 321,
+"completion_tokens": 812,
+"total_tokens": 1133,
+"prompt_tokens_details": {
+"cached_tokens": 64
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951799.354
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 4379,
+"usage": {
+"prompt_tokens": 409,
+"completion_tokens": 711,
+"total_tokens": 1120,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951800.592
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 16446,
+"usage": {
+"prompt_tokens": 397,
+"completion_tokens": 2544,
+"total_tokens": 2941,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1005
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951800.657
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 6014,
+"usage": {
+"prompt_tokens": 409,
+"completion_tokens": 779,
+"total_tokens": 1188,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951805.229
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 13800,
+"usage": {
+"prompt_tokens": 366,
+"completion_tokens": 1009,
+"total_tokens": 1375,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796951807.015
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 7168,
+"usage": {
+"prompt_tokens": 392,
+"completion_tokens": 625,
+"total_tokens": 1017,
+"prompt_tokens_details": {
+"cached_tokens": 64
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951809.382
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 4381,
+"usage": {
+"prompt_tokens": 412,
+"completion_tokens": 797,
+"total_tokens": 1209,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951809.596
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 6757,
+"usage": {
+"prompt_tokens": 462,
+"completion_tokens": 2089,
+"total_tokens": 2551,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 886
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951814.97
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 6323,
+"usage": {
+"prompt_tokens": 412,
+"completion_tokens": 876,
+"total_tokens": 1288,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951817.536
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 8154,
+"usage": {
+"prompt_tokens": 395,
+"completion_tokens": 679,
+"total_tokens": 1074,
+"prompt_tokens_details": {
+"cached_tokens": 32
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951825.368
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 12093,
+"usage": {
+"prompt_tokens": 348,
+"completion_tokens": 977,
+"total_tokens": 1325,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796951826.307
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 6708,
+"usage": {
+"prompt_tokens": 436,
+"completion_tokens": 995,
+"total_tokens": 1431,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951826.924
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 7394,
+"usage": {
+"prompt_tokens": 471,
+"completion_tokens": 2450,
+"total_tokens": 2921,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1082
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951830.609
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 502,
+"error": "provider_server_error",
+"ms": 25,
+"retry_after": null,
+"detail": "{\"type\":\"about:blank\",\"title\":\"Bad Gateway\",\"status\":502,\"detail\":\"Upstream request failed.\"}\n",
+"tag": "vocab:nemotron-ultra",
+"t": 1796951832.239
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 6737,
+"usage": {
+"prompt_tokens": 436,
+"completion_tokens": 914,
+"total_tokens": 1350,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951832.949
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 9061,
+"usage": {
+"prompt_tokens": 416,
+"completion_tokens": 798,
+"total_tokens": 1214,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951838.275
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 9079,
+"usage": {
+"prompt_tokens": 467,
+"completion_tokens": 1854,
+"total_tokens": 2321,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951844.293
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 7927,
+"usage": {
+"prompt_tokens": 499,
+"completion_tokens": 2278,
+"total_tokens": 2777,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 818
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951846.142
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 5829,
+"usage": {
+"prompt_tokens": 467,
+"completion_tokens": 835,
+"total_tokens": 1302,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951847.043
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 4985,
+"usage": {
+"prompt_tokens": 413,
+"completion_tokens": 760,
+"total_tokens": 1173,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951855.2
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 8149,
+"usage": {
+"prompt_tokens": 450,
+"completion_tokens": 701,
+"total_tokens": 1151,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951855.361
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 12118,
+"usage": {
+"prompt_tokens": 409,
+"completion_tokens": 738,
+"total_tokens": 1147,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796951856.333
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 7047,
+"usage": {
+"prompt_tokens": 522,
+"completion_tokens": 2231,
+"total_tokens": 2753,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 870
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951860.262
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 4384,
+"usage": {
+"prompt_tokens": 415,
+"completion_tokens": 671,
+"total_tokens": 1086,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951863.598
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 12445,
+"usage": {
+"prompt_tokens": 413,
+"completion_tokens": 711,
+"total_tokens": 1124,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951868.658
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 8052,
+"usage": {
+"prompt_tokens": 396,
+"completion_tokens": 666,
+"total_tokens": 1062,
+"prompt_tokens_details": {
+"cached_tokens": 64
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951870.265
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 4238,
+"usage": {
+"prompt_tokens": 415,
+"completion_tokens": 730,
+"total_tokens": 1145,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951875.452
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 12515,
+"usage": {
+"prompt_tokens": 412,
+"completion_tokens": 1008,
+"total_tokens": 1420,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796951877.728
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 881,
+"usage": {
+"prompt_tokens": 397,
+"completion_tokens": 64,
+"total_tokens": 461,
+"prompt_tokens_details": {
+"cached_tokens": 64
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951878.095
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 5163,
+"usage": {
+"prompt_tokens": 415,
+"completion_tokens": 632,
+"total_tokens": 1047,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951879.377
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 5715,
+"usage": {
+"prompt_tokens": 348,
+"completion_tokens": 956,
+"total_tokens": 1304,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951885.928
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 919,
+"usage": {
+"prompt_tokens": 398,
+"completion_tokens": 64,
+"total_tokens": 462,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951887.131
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 20441,
+"usage": {
+"prompt_tokens": 467,
+"completion_tokens": 2993,
+"total_tokens": 3460,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1754
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951888.656
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 5002,
+"usage": {
+"prompt_tokens": 466,
+"completion_tokens": 860,
+"total_tokens": 1326,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951897.217
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 10003,
+"usage": {
+"prompt_tokens": 415,
+"completion_tokens": 740,
+"total_tokens": 1155,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951899.215
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 5382,
+"usage": {
+"prompt_tokens": 321,
+"completion_tokens": 407,
+"total_tokens": 728,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951900.597
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 17925,
+"usage": {
+"prompt_tokens": 436,
+"completion_tokens": 992,
+"total_tokens": 1428,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796951901.14
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 5698,
+"usage": {
+"prompt_tokens": 466,
+"completion_tokens": 932,
+"total_tokens": 1398,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951906.909
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 11769,
+"usage": {
+"prompt_tokens": 468,
+"completion_tokens": 2347,
+"total_tokens": 2815,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1045
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951909.982
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 9489,
+"usage": {
+"prompt_tokens": 348,
+"completion_tokens": 1028,
+"total_tokens": 1376,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951913.704
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 9763,
+"usage": {
+"prompt_tokens": 449,
+"completion_tokens": 732,
+"total_tokens": 1181,
+"prompt_tokens_details": {
+"cached_tokens": 256
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951916.975
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 3885,
+"usage": {
+"prompt_tokens": 407,
+"completion_tokens": 673,
+"total_tokens": 1080,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951917.1
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 8462,
+"usage": {
+"prompt_tokens": 469,
+"completion_tokens": 2597,
+"total_tokens": 3066,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1405
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951924.677
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 14856,
+"usage": {
+"prompt_tokens": 467,
+"completion_tokens": 978,
+"total_tokens": 1445,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796951925.068
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 8168,
+"usage": {
+"prompt_tokens": 466,
+"completion_tokens": 786,
+"total_tokens": 1252,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951927.382
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 7566,
+"usage": {
+"prompt_tokens": 449,
+"completion_tokens": 679,
+"total_tokens": 1128,
+"prompt_tokens_details": {
+"cached_tokens": 64
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951929.781
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 6968,
+"usage": {
+"prompt_tokens": 347,
+"completion_tokens": 1081,
+"total_tokens": 1428,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951932.181
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 8174,
+"usage": {
+"prompt_tokens": 398,
+"completion_tokens": 2431,
+"total_tokens": 2829,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 904
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951936.388
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 9522,
+"usage": {
+"prompt_tokens": 413,
+"completion_tokens": 916,
+"total_tokens": 1329,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796951940.735
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 7714,
+"usage": {
+"prompt_tokens": 390,
+"completion_tokens": 618,
+"total_tokens": 1008,
+"prompt_tokens_details": {
+"cached_tokens": 224
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951944.928
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 11046,
+"usage": {
+"prompt_tokens": 466,
+"completion_tokens": 726,
+"total_tokens": 1192,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951945.259
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 6325,
+"usage": {
+"prompt_tokens": 365,
+"completion_tokens": 1039,
+"total_tokens": 1404,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951946.54
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 7499,
+"usage": {
+"prompt_tokens": 522,
+"completion_tokens": 2443,
+"total_tokens": 2965,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1068
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951950.714
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 8066,
+"usage": {
+"prompt_tokens": 415,
+"completion_tokens": 786,
+"total_tokens": 1201,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796951954.28
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 9228,
+"usage": {
+"prompt_tokens": 320,
+"completion_tokens": 830,
+"total_tokens": 1150,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951958.442
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 7903,
+"usage": {
+"prompt_tokens": 407,
+"completion_tokens": 750,
+"total_tokens": 1157,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951960.117
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 1102,
+"usage": {
+"prompt_tokens": 341,
+"completion_tokens": 77,
+"total_tokens": 418,
+"prompt_tokens_details": {
+"cached_tokens": 160
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951965.317
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 11522,
+"usage": {
+"prompt_tokens": 434,
+"completion_tokens": 1900,
+"total_tokens": 2334,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951966.736
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 11233,
+"usage": {
+"prompt_tokens": 521,
+"completion_tokens": 2705,
+"total_tokens": 3226,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1256
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951969.447
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 9411,
+"usage": {
+"prompt_tokens": 415,
+"completion_tokens": 778,
+"total_tokens": 1193,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796951970.625
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 6084,
+"usage": {
+"prompt_tokens": 347,
+"completion_tokens": 957,
+"total_tokens": 1304,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951973.298
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 8154,
+"usage": {
+"prompt_tokens": 414,
+"completion_tokens": 726,
+"total_tokens": 1140,
+"prompt_tokens_details": {
+"cached_tokens": 64
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951978.367
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 5817,
+"usage": {
+"prompt_tokens": 365,
+"completion_tokens": 1057,
+"total_tokens": 1422,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796951979.031
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 5994,
+"usage": {
+"prompt_tokens": 461,
+"completion_tokens": 1997,
+"total_tokens": 2458,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 804
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796951982.21
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 1075,
+"usage": {
+"prompt_tokens": 341,
+"completion_tokens": 77,
+"total_tokens": 418,
+"prompt_tokens_details": {
+"cached_tokens": 160
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796951986.29
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 7061,
+"usage": {
+"prompt_tokens": 365,
+"completion_tokens": 962,
+"total_tokens": 1327,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796951989.273
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 11731,
+"usage": {
+"prompt_tokens": 348,
+"completion_tokens": 1164,
+"total_tokens": 1512,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796951990.943
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 6471,
+"usage": {
+"prompt_tokens": 434,
+"completion_tokens": 821,
+"total_tokens": 1255,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796952003.686
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 9638,
+"usage": {
+"prompt_tokens": 320,
+"completion_tokens": 786,
+"total_tokens": 1106,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796952003.852
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 17738,
+"usage": {
+"prompt_tokens": 348,
+"completion_tokens": 1071,
+"total_tokens": 1419,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796952005.951
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 11357,
+"usage": {
+"prompt_tokens": 466,
+"completion_tokens": 931,
+"total_tokens": 1397,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952011.572
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 20893,
+"usage": {
+"prompt_tokens": 396,
+"completion_tokens": 2702,
+"total_tokens": 3098,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1352
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796952012.106
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 9013,
+"usage": {
+"prompt_tokens": 414,
+"completion_tokens": 754,
+"total_tokens": 1168,
+"prompt_tokens_details": {
+"cached_tokens": 224
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796952015.701
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 932,
+"usage": {
+"prompt_tokens": 394,
+"completion_tokens": 68,
+"total_tokens": 462,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796952019.624
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 12363,
+"usage": {
+"prompt_tokens": 434,
+"completion_tokens": 1816,
+"total_tokens": 2250,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796952022.054
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 7279,
+"usage": {
+"prompt_tokens": 428,
+"completion_tokens": 2308,
+"total_tokens": 2736,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 913
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796952022.966
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 4642,
+"usage": {
+"prompt_tokens": 411,
+"completion_tokens": 780,
+"total_tokens": 1191,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796952029.332
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 8470,
+"usage": {
+"prompt_tokens": 442,
+"completion_tokens": 737,
+"total_tokens": 1179,
+"prompt_tokens_details": {
+"cached_tokens": 64
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796952030.161
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 19422,
+"usage": {
+"prompt_tokens": 466,
+"completion_tokens": 971,
+"total_tokens": 1437,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952032.11
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 30317,
+"usage": {
+"prompt_tokens": 365,
+"completion_tokens": 882,
+"total_tokens": 1247,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796952034.005
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 6654,
+"usage": {
+"prompt_tokens": 497,
+"completion_tokens": 2195,
+"total_tokens": 2692,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 733
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796952034.345
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 7355,
+"usage": {
+"prompt_tokens": 459,
+"completion_tokens": 898,
+"total_tokens": 1357,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796952038.044
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 8998,
+"usage": {
+"prompt_tokens": 321,
+"completion_tokens": 808,
+"total_tokens": 1129,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796952042.687
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 9015,
+"usage": {
+"prompt_tokens": 407,
+"completion_tokens": 775,
+"total_tokens": 1182,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952045.705
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 7355,
+"usage": {
+"prompt_tokens": 348,
+"completion_tokens": 914,
+"total_tokens": 1262,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796952047.045
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 6936,
+"usage": {
+"prompt_tokens": 428,
+"completion_tokens": 2185,
+"total_tokens": 2613,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 746
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796952049.624
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 7138,
+"usage": {
+"prompt_tokens": 397,
+"completion_tokens": 598,
+"total_tokens": 995,
+"prompt_tokens_details": {
+"cached_tokens": 224
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796952055.829
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 13830,
+"usage": {
+"prompt_tokens": 348,
+"completion_tokens": 1900,
+"total_tokens": 2248,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796952059.521
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 8367,
+"usage": {
+"prompt_tokens": 434,
+"completion_tokens": 840,
+"total_tokens": 1274,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796952063.058
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 13560,
+"usage": {
+"prompt_tokens": 347,
+"completion_tokens": 1078,
+"total_tokens": 1425,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952065.25
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 3531,
+"usage": {
+"prompt_tokens": 415,
+"completion_tokens": 676,
+"total_tokens": 1091,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796952067.219
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 9786,
+"usage": {
+"prompt_tokens": 397,
+"completion_tokens": 2900,
+"total_tokens": 3297,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1620
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796952067.476
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 9674,
+"usage": {
+"prompt_tokens": 335,
+"completion_tokens": 787,
+"total_tokens": 1122,
+"prompt_tokens_details": {
+"cached_tokens": 64
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796952070.363
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 5952,
+"usage": {
+"prompt_tokens": 411,
+"completion_tokens": 799,
+"total_tokens": 1210,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796952072.641
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 6145,
+"usage": {
+"prompt_tokens": 359,
+"completion_tokens": 1040,
+"total_tokens": 1399,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796952078.832
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 982,
+"usage": {
+"prompt_tokens": 397,
+"completion_tokens": 71,
+"total_tokens": 468,
+"prompt_tokens_details": {
+"cached_tokens": 224
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796952079.672
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 14341,
+"usage": {
+"prompt_tokens": 365,
+"completion_tokens": 1061,
+"total_tokens": 1426,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952084.032
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 5874,
+"usage": {
+"prompt_tokens": 459,
+"completion_tokens": 728,
+"total_tokens": 1187,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796952087.565
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 3865,
+"usage": {
+"prompt_tokens": 414,
+"completion_tokens": 743,
+"total_tokens": 1157,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796952088.554
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 14009,
+"usage": {
+"prompt_tokens": 497,
+"completion_tokens": 2201,
+"total_tokens": 2698,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 759
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796952089.699
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 4500,
+"usage": {
+"prompt_tokens": 348,
+"completion_tokens": 483,
+"total_tokens": 831,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796952095.189
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 6530,
+"usage": {
+"prompt_tokens": 415,
+"completion_tokens": 780,
+"total_tokens": 1195,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796952103.219
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 15720,
+"usage": {
+"prompt_tokens": 434,
+"completion_tokens": 1019,
+"total_tokens": 1453,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952103.407
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 6267,
+"usage": {
+"prompt_tokens": 359,
+"completion_tokens": 855,
+"total_tokens": 1214,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796952109.488
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 18029,
+"usage": {
+"prompt_tokens": 469,
+"completion_tokens": 3561,
+"total_tokens": 4030,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 2286
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796952111.72
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 7484,
+"usage": {
+"prompt_tokens": 414,
+"completion_tokens": 875,
+"total_tokens": 1289,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796952116.973
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 12215,
+"usage": {
+"prompt_tokens": 365,
+"completion_tokens": 1063,
+"total_tokens": 1428,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952118.44
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 12248,
+"usage": {
+"prompt_tokens": 515,
+"completion_tokens": 2690,
+"total_tokens": 3205,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1355
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796952124.739
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 10465,
+"usage": {
+"prompt_tokens": 397,
+"completion_tokens": 2239,
+"total_tokens": 2636,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 745
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796952135.205
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 18004,
+"usage": {
+"prompt_tokens": 348,
+"completion_tokens": 1077,
+"total_tokens": 1425,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952136.445
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 8619,
+"usage": {
+"prompt_tokens": 469,
+"completion_tokens": 2026,
+"total_tokens": 2495,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 805
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796952143.825
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 14332,
+"usage": {
+"prompt_tokens": 434,
+"completion_tokens": 1069,
+"total_tokens": 1503,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952152.542
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 11666,
+"usage": {
+"prompt_tokens": 421,
+"completion_tokens": 3358,
+"total_tokens": 3779,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1961
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796952155.492
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 10452,
+"usage": {
+"prompt_tokens": 468,
+"completion_tokens": 2080,
+"total_tokens": 2548,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 800
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796952165.997
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 17064,
+"usage": {
+"prompt_tokens": 411,
+"completion_tokens": 797,
+"total_tokens": 1208,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952169.608
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 17444,
+"usage": {
+"prompt_tokens": 459,
+"completion_tokens": 904,
+"total_tokens": 1363,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952187.053
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 19663,
+"usage": {
+"prompt_tokens": 348,
+"completion_tokens": 1100,
+"total_tokens": 1448,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952206.716
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 8053,
+"usage": {
+"prompt_tokens": 415,
+"completion_tokens": 728,
+"total_tokens": 1143,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952214.77
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 11347,
+"usage": {
+"prompt_tokens": 359,
+"completion_tokens": 985,
+"total_tokens": 1344,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952226.119
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 9983,
+"usage": {
+"prompt_tokens": 414,
+"completion_tokens": 794,
+"total_tokens": 1208,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952236.103
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 1361,
+"usage": {
+"prompt_tokens": 590,
+"completion_tokens": 185,
+"total_tokens": 775,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-super-vl",
+"t": 1796952237.466
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 3023,
+"usage": {
+"prompt_tokens": 564,
+"completion_tokens": 185,
+"total_tokens": 749,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-ultra",
+"t": 1796952242.13
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 1995,
+"usage": {
+"prompt_tokens": 602,
+"completion_tokens": 185,
+"total_tokens": 787,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-ultra",
+"t": 1796952244.103
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 4393,
+"usage": {
+"prompt_tokens": 577,
+"completion_tokens": 185,
+"total_tokens": 762,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-ultra",
+"t": 1796952249.498
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 4608,
+"usage": {
+"prompt_tokens": 600,
+"completion_tokens": 185,
+"total_tokens": 785,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-ultra",
+"t": 1796952252.716
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 2738,
+"usage": {
+"prompt_tokens": 592,
+"completion_tokens": 185,
+"total_tokens": 777,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-ultra",
+"t": 1796952256.844
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 2603,
+"usage": {
+"prompt_tokens": 579,
+"completion_tokens": 185,
+"total_tokens": 764,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-ultra",
+"t": 1796952259.708
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 9038,
+"usage": {
+"prompt_tokens": 644,
+"completion_tokens": 185,
+"total_tokens": 829,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-super-vl",
+"t": 1796952260.145
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 2385,
+"usage": {
+"prompt_tokens": 639,
+"completion_tokens": 185,
+"total_tokens": 824,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-ultra",
+"t": 1796952265.493
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 2116,
+"usage": {
+"prompt_tokens": 677,
+"completion_tokens": 185,
+"total_tokens": 862,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-ultra",
+"t": 1796952268.222
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 1369,
+"usage": {
+"prompt_tokens": 657,
+"completion_tokens": 185,
+"total_tokens": 842,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-super-vl",
+"t": 1796952270.475
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 11047,
+"usage": {
+"prompt_tokens": 579,
+"completion_tokens": 185,
+"total_tokens": 764,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-ultra",
+"t": 1796952271.152
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 2436,
+"usage": {
+"prompt_tokens": 667,
+"completion_tokens": 185,
+"total_tokens": 852,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-ultra",
+"t": 1796952274.543
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 3429,
+"usage": {
+"prompt_tokens": 619,
+"completion_tokens": 185,
+"total_tokens": 804,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-ultra",
+"t": 1796952278.534
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 1313,
+"usage": {
+"prompt_tokens": 652,
+"completion_tokens": 185,
+"total_tokens": 837,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-super-vl",
+"t": 1796952279.421
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 2091,
+"usage": {
+"prompt_tokens": 602,
+"completion_tokens": 185,
+"total_tokens": 787,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-ultra",
+"t": 1796952283.198
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 3277,
+"usage": {
+"prompt_tokens": 646,
+"completion_tokens": 185,
+"total_tokens": 831,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "judge:nemotron-ultra",
+"t": 1796952287.383
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 12255,
+"usage": {
+"prompt_tokens": 412,
+"completion_tokens": 846,
+"total_tokens": 1258,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952300.243
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 9890,
+"usage": {
+"prompt_tokens": 412,
+"completion_tokens": 799,
+"total_tokens": 1211,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796952300.881
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 7975,
+"usage": {
+"prompt_tokens": 395,
+"completion_tokens": 683,
+"total_tokens": 1078,
+"prompt_tokens_details": {
+"cached_tokens": 384
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796952301.967
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 3550,
+"usage": {
+"prompt_tokens": 412,
+"completion_tokens": 506,
+"total_tokens": 918,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796952303.541
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 4817,
+"usage": {
+"prompt_tokens": 466,
+"completion_tokens": 841,
+"total_tokens": 1307,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796952310.806
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 17286,
+"usage": {
+"prompt_tokens": 469,
+"completion_tokens": 2353,
+"total_tokens": 2822,
+"prompt_tokens_details": {
+"cached_tokens": 384
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1049
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796952314.277
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 7888,
+"usage": {
+"prompt_tokens": 449,
+"completion_tokens": 713,
+"total_tokens": 1162,
+"prompt_tokens_details": {
+"cached_tokens": 448
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796952316.879
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 13897,
+"usage": {
+"prompt_tokens": 466,
+"completion_tokens": 951,
+"total_tokens": 1417,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952316.888
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 5763,
+"usage": {
+"prompt_tokens": 466,
+"completion_tokens": 846,
+"total_tokens": 1312,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796952317.753
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 5947,
+"usage": {
+"prompt_tokens": 435,
+"completion_tokens": 963,
+"total_tokens": 1398,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796952320.936
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 11937,
+"usage": {
+"prompt_tokens": 415,
+"completion_tokens": 848,
+"total_tokens": 1263,
+"prompt_tokens_details": {
+"cached_tokens": 384
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796952332.925
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 6888,
+"usage": {
+"prompt_tokens": 435,
+"completion_tokens": 853,
+"total_tokens": 1288,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796952333.88
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 16410,
+"usage": {
+"prompt_tokens": 523,
+"completion_tokens": 2364,
+"total_tokens": 2887,
+"prompt_tokens_details": {
+"cached_tokens": 512
+},
+"completion_tokens_details": {
+"reasoning_tokens": 997
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796952334.399
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 11150,
+"usage": {
+"prompt_tokens": 435,
+"completion_tokens": 1038,
+"total_tokens": 1473,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952335.142
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 6350,
+"usage": {
+"prompt_tokens": 365,
+"completion_tokens": 991,
+"total_tokens": 1356,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-super-vl",
+"t": 1796952336.341
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 8803,
+"usage": {
+"prompt_tokens": 341,
+"completion_tokens": 773,
+"total_tokens": 1114,
+"prompt_tokens_details": {
+"cached_tokens": 320
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-bolt",
+"t": 1796952341.791
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 7556,
+"usage": {
+"prompt_tokens": 365,
+"completion_tokens": 793,
+"total_tokens": 1158,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-lightning",
+"t": 1796952343.546
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 10500,
+"usage": {
+"prompt_tokens": 365,
+"completion_tokens": 1041,
+"total_tokens": 1406,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "vocab:nemotron-ultra",
+"t": 1796952352.489
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 21863,
+"usage": {
+"prompt_tokens": 497,
+"completion_tokens": 2982,
+"total_tokens": 3479,
+"prompt_tokens_details": {
+"cached_tokens": 384
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1516
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796952360.854
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 6039,
+"usage": {
+"prompt_tokens": 427,
+"completion_tokens": 2033,
+"total_tokens": 2460,
+"prompt_tokens_details": {
+"cached_tokens": 128
+},
+"completion_tokens_details": {
+"reasoning_tokens": 584
+}
+},
+"tag": "vocab:inkling-2-mini",
+"t": 1796952366.895
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 40175,
+"usage": {
+"prompt_tokens": 436,
+"completion_tokens": 1935,
+"total_tokens": 2371,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-ultra",
+"t": 1796952407.147
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 38857,
+"usage": {
+"prompt_tokens": 476,
+"completion_tokens": 2018,
+"total_tokens": 2494,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-ultra",
+"t": 1796952446.009
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 49549,
+"usage": {
+"prompt_tokens": 510,
+"completion_tokens": 2011,
+"total_tokens": 2521,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-ultra",
+"t": 1796952495.56
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 36979,
+"usage": {
+"prompt_tokens": 546,
+"completion_tokens": 1953,
+"total_tokens": 2499,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-ultra",
+"t": 1796952532.542
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 35564,
+"usage": {
+"prompt_tokens": 549,
+"completion_tokens": 2038,
+"total_tokens": 2587,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-ultra",
+"t": 1796952568.109
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 34058,
+"usage": {
+"prompt_tokens": 552,
+"completion_tokens": 1922,
+"total_tokens": 2474,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-ultra",
+"t": 1796952602.168
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 27714,
+"usage": {
+"prompt_tokens": 585,
+"completion_tokens": 1891,
+"total_tokens": 2476,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-ultra",
+"t": 1796952629.889
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 33557,
+"usage": {
+"prompt_tokens": 613,
+"completion_tokens": 2011,
+"total_tokens": 2624,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-ultra",
+"t": 1796952663.45
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 31510,
+"usage": {
+"prompt_tokens": 538,
+"completion_tokens": 1961,
+"total_tokens": 2499,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-ultra",
+"t": 1796952694.962
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 10736,
+"usage": {
+"prompt_tokens": 575,
+"completion_tokens": 476,
+"total_tokens": 1051,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-ultra",
+"t": 1796952705.701
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 19417,
+"usage": {
+"prompt_tokens": 436,
+"completion_tokens": 3500,
+"total_tokens": 3936,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-super-vl",
+"t": 1796952725.126
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 11304,
+"usage": {
+"prompt_tokens": 436,
+"completion_tokens": 2029,
+"total_tokens": 2465,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-super-vl",
+"t": 1796952738.434
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 11391,
+"usage": {
+"prompt_tokens": 473,
+"completion_tokens": 1601,
+"total_tokens": 2074,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-super-vl",
+"t": 1796952749.844
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 11321,
+"usage": {
+"prompt_tokens": 512,
+"completion_tokens": 1691,
+"total_tokens": 2203,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-super-vl",
+"t": 1796952761.168
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 12965,
+"usage": {
+"prompt_tokens": 512,
+"completion_tokens": 2105,
+"total_tokens": 2617,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-super-vl",
+"t": 1796952774.135
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 12499,
+"usage": {
+"prompt_tokens": 520,
+"completion_tokens": 1916,
+"total_tokens": 2436,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-super-vl",
+"t": 1796952786.636
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 12244,
+"usage": {
+"prompt_tokens": 520,
+"completion_tokens": 1945,
+"total_tokens": 2465,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-super-vl",
+"t": 1796952798.883
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 17374,
+"usage": {
+"prompt_tokens": 560,
+"completion_tokens": 2086,
+"total_tokens": 2646,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-super-vl",
+"t": 1796952816.26
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 20210,
+"usage": {
+"prompt_tokens": 582,
+"completion_tokens": 3500,
+"total_tokens": 4082,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-super-vl",
+"t": 1796952836.473
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 21096,
+"usage": {
+"prompt_tokens": 582,
+"completion_tokens": 3500,
+"total_tokens": 4082,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-super-vl",
+"t": 1796952859.573
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 16119,
+"usage": {
+"prompt_tokens": 582,
+"completion_tokens": 1822,
+"total_tokens": 2404,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-super-vl",
+"t": 1796952879.698
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 11198,
+"usage": {
+"prompt_tokens": 622,
+"completion_tokens": 1843,
+"total_tokens": 2465,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-super-vl",
+"t": 1796952890.899
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 11085,
+"usage": {
+"prompt_tokens": 547,
+"completion_tokens": 1794,
+"total_tokens": 2341,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-super-vl",
+"t": 1796952901.986
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+"status": 200,
+"ms": 3283,
+"usage": {
+"prompt_tokens": 555,
+"completion_tokens": 450,
+"total_tokens": 1005,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-super-vl",
+"t": 1796952905.271
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 16693,
+"usage": {
+"prompt_tokens": 416,
+"completion_tokens": 1443,
+"total_tokens": 1859,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-bolt",
+"t": 1796952921.977
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 18326,
+"usage": {
+"prompt_tokens": 455,
+"completion_tokens": 1567,
+"total_tokens": 2022,
+"prompt_tokens_details": {
+"cached_tokens": 64
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-bolt",
+"t": 1796952940.306
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 17740,
+"usage": {
+"prompt_tokens": 455,
+"completion_tokens": 1554,
+"total_tokens": 2009,
+"prompt_tokens_details": {
+"cached_tokens": 32
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-bolt",
+"t": 1796952958.047
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 17431,
+"usage": {
+"prompt_tokens": 469,
+"completion_tokens": 1527,
+"total_tokens": 1996,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-bolt",
+"t": 1796952975.48
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 21801,
+"usage": {
+"prompt_tokens": 469,
+"completion_tokens": 1525,
+"total_tokens": 1994,
+"prompt_tokens_details": {
+"cached_tokens": 32
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-bolt",
+"t": 1796952997.283
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 16904,
+"usage": {
+"prompt_tokens": 469,
+"completion_tokens": 1551,
+"total_tokens": 2020,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-bolt",
+"t": 1796953014.189
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-bolt-e4b",
+"status": 200,
+"ms": 21380,
+"usage": {
+"prompt_tokens": 469,
+"completion_tokens": 1853,
+"total_tokens": 2322,
+"prompt_tokens_details": {
+"cached_tokens": 448
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-bolt",
+"t": 1796953035.571
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 13586,
+"usage": {
+"prompt_tokens": 498,
+"completion_tokens": 3975,
+"total_tokens": 4473,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1048
+}
+},
+"tag": "C:pinned-inkling-2-mini",
+"t": 1796953049.165
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 11458,
+"usage": {
+"prompt_tokens": 556,
+"completion_tokens": 3925,
+"total_tokens": 4481,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1062
+}
+},
+"tag": "C:pinned-inkling-2-mini",
+"t": 1796953060.626
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 14752,
+"usage": {
+"prompt_tokens": 623,
+"completion_tokens": 4861,
+"total_tokens": 5484,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1879
+}
+},
+"tag": "C:pinned-inkling-2-mini",
+"t": 1796953075.38
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 18324,
+"usage": {
+"prompt_tokens": 687,
+"completion_tokens": 6000,
+"total_tokens": 6687,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 3219
+}
+},
+"tag": "C:pinned-inkling-2-mini",
+"t": 1796953093.707
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 24258,
+"usage": {
+"prompt_tokens": 687,
+"completion_tokens": 4123,
+"total_tokens": 4810,
+"prompt_tokens_details": {
+"cached_tokens": 640
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1244
+}
+},
+"tag": "C:pinned-inkling-2-mini",
+"t": 1796953119.969
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 12152,
+"usage": {
+"prompt_tokens": 749,
+"completion_tokens": 4245,
+"total_tokens": 4994,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1457
+}
+},
+"tag": "C:pinned-inkling-2-mini",
+"t": 1796953132.127
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 17846,
+"usage": {
+"prompt_tokens": 701,
+"completion_tokens": 2361,
+"total_tokens": 3062,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1607
+}
+},
+"tag": "C:pinned-inkling-2-mini",
+"t": 1796953149.977
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 5632,
+"usage": {
+"prompt_tokens": 689,
+"completion_tokens": 1507,
+"total_tokens": 2196,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 759
+}
+},
+"tag": "C:pinned-inkling-2-mini",
+"t": 1796953157.613
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 10728,
+"usage": {
+"prompt_tokens": 436,
+"completion_tokens": 1689,
+"total_tokens": 2125,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-lightning",
+"t": 1796953168.351
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 15799,
+"usage": {
+"prompt_tokens": 477,
+"completion_tokens": 1642,
+"total_tokens": 2119,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-lightning",
+"t": 1796953184.153
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 11476,
+"usage": {
+"prompt_tokens": 515,
+"completion_tokens": 1690,
+"total_tokens": 2205,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-lightning",
+"t": 1796953195.631
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 10723,
+"usage": {
+"prompt_tokens": 517,
+"completion_tokens": 1727,
+"total_tokens": 2244,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-lightning",
+"t": 1796953206.357
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 18228,
+"usage": {
+"prompt_tokens": 517,
+"completion_tokens": 1824,
+"total_tokens": 2341,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-lightning",
+"t": 1796953226.589
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 11140,
+"usage": {
+"prompt_tokens": 579,
+"completion_tokens": 1754,
+"total_tokens": 2333,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-lightning",
+"t": 1796953237.736
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 15980,
+"usage": {
+"prompt_tokens": 579,
+"completion_tokens": 1716,
+"total_tokens": 2295,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-lightning",
+"t": 1796953255.72
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 12025,
+"usage": {
+"prompt_tokens": 579,
+"completion_tokens": 2041,
+"total_tokens": 2620,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-lightning",
+"t": 1796953271.751
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 16667,
+"usage": {
+"prompt_tokens": 579,
+"completion_tokens": 1727,
+"total_tokens": 2306,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-lightning",
+"t": 1796953296.428
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 13876,
+"usage": {
+"prompt_tokens": 583,
+"completion_tokens": 1801,
+"total_tokens": 2384,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-lightning",
+"t": 1796953310.306
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 12975,
+"usage": {
+"prompt_tokens": 583,
+"completion_tokens": 1680,
+"total_tokens": 2263,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-lightning",
+"t": 1796953325.285
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 15038,
+"usage": {
+"prompt_tokens": 587,
+"completion_tokens": 1740,
+"total_tokens": 2327,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-lightning",
+"t": 1796953340.325
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 12278,
+"usage": {
+"prompt_tokens": 587,
+"completion_tokens": 1901,
+"total_tokens": 2488,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-lightning",
+"t": 1796953354.608
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 16745,
+"usage": {
+"prompt_tokens": 587,
+"completion_tokens": 1815,
+"total_tokens": 2402,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-lightning",
+"t": 1796953375.359
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+"status": 200,
+"ms": 16434,
+"usage": {
+"prompt_tokens": 587,
+"completion_tokens": 1768,
+"total_tokens": 2355,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:pinned-nemotron-lightning",
+"t": 1796953399.804
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 35180,
+"usage": {
+"prompt_tokens": 436,
+"completion_tokens": 2015,
+"total_tokens": 2451,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-ultra-first",
+"t": 1796953434.991
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 54633,
+"usage": {
+"prompt_tokens": 479,
+"completion_tokens": 1906,
+"total_tokens": 2385,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-ultra-first",
+"t": 1796953489.631
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 36938,
+"usage": {
+"prompt_tokens": 520,
+"completion_tokens": 1842,
+"total_tokens": 2362,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-ultra-first",
+"t": 1796953526.572
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 35443,
+"usage": {
+"prompt_tokens": 524,
+"completion_tokens": 2035,
+"total_tokens": 2559,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-ultra-first",
+"t": 1796953562.017
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 32592,
+"usage": {
+"prompt_tokens": 549,
+"completion_tokens": 1919,
+"total_tokens": 2468,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-ultra-first",
+"t": 1796953594.612
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 26345,
+"usage": {
+"prompt_tokens": 573,
+"completion_tokens": 1892,
+"total_tokens": 2465,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-ultra-first",
+"t": 1796953620.961
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 41217,
+"usage": {
+"prompt_tokens": 573,
+"completion_tokens": 1933,
+"total_tokens": 2506,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-ultra-first",
+"t": 1796953662.179
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 22816,
+"usage": {
+"prompt_tokens": 581,
+"completion_tokens": 1942,
+"total_tokens": 2523,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-ultra-first",
+"t": 1796953684.997
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 33977,
+"usage": {
+"prompt_tokens": 584,
+"completion_tokens": 1890,
+"total_tokens": 2474,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-ultra-first",
+"t": 1796953718.977
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 34303,
+"usage": {
+"prompt_tokens": 587,
+"completion_tokens": 1889,
+"total_tokens": 2476,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-ultra-first",
+"t": 1796953753.282
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 29646,
+"usage": {
+"prompt_tokens": 587,
+"completion_tokens": 1948,
+"total_tokens": 2535,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-ultra-first",
+"t": 1796953782.93
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 23218,
+"usage": {
+"prompt_tokens": 587,
+"completion_tokens": 1889,
+"total_tokens": 2476,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-ultra-first",
+"t": 1796953806.15
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 50538,
+"usage": {
+"prompt_tokens": 587,
+"completion_tokens": 1920,
+"total_tokens": 2507,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-ultra-first",
+"t": 1796953856.689
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "moonshotai/kimi-k3",
+"status": 410,
+"error": "model_unavailable",
+"ms": 23,
+"retry_after": null,
+"detail": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'moonshotai/kimi-k3' has reached its end of life on 2026-10-15T08:00:00Z and is no longer available.\"}\n",
+"tag": "C:chain-retired-first",
+"t": 1796953856.721
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 47846,
+"usage": {
+"prompt_tokens": 436,
+"completion_tokens": 1917,
+"total_tokens": 2353,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-retired-first",
+"t": 1796953907.546
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "moonshotai/kimi-k3",
+"status": 410,
+"error": "model_unavailable",
+"ms": 26,
+"retry_after": null,
+"detail": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'moonshotai/kimi-k3' has reached its end of life on 2026-10-15T08:00:00Z and is no longer available.\"}\n",
+"tag": "C:chain-retired-first",
+"t": 1796953907.582
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 26089,
+"usage": {
+"prompt_tokens": 478,
+"completion_tokens": 1821,
+"total_tokens": 2299,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-retired-first",
+"t": 1796953936.648
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "moonshotai/kimi-k3",
+"status": 410,
+"error": "model_unavailable",
+"ms": 24,
+"retry_after": null,
+"detail": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'moonshotai/kimi-k3' has reached its end of life on 2026-10-15T08:00:00Z and is no longer available.\"}\n",
+"tag": "C:chain-retired-first",
+"t": 1796953936.675
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 34950,
+"usage": {
+"prompt_tokens": 531,
+"completion_tokens": 1985,
+"total_tokens": 2516,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-retired-first",
+"t": 1796953974.606
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "moonshotai/kimi-k3",
+"status": 410,
+"error": "model_unavailable",
+"ms": 24,
+"retry_after": null,
+"detail": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'moonshotai/kimi-k3' has reached its end of life on 2026-10-15T08:00:00Z and is no longer available.\"}\n",
+"tag": "C:chain-retired-first",
+"t": 1796953974.633
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 25532,
+"usage": {
+"prompt_tokens": 572,
+"completion_tokens": 1893,
+"total_tokens": 2465,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-retired-first",
+"t": 1796954003.144
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "moonshotai/kimi-k3",
+"status": 410,
+"error": "model_unavailable",
+"ms": 26,
+"retry_after": null,
+"detail": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'moonshotai/kimi-k3' has reached its end of life on 2026-10-15T08:00:00Z and is no longer available.\"}\n",
+"tag": "C:chain-retired-first",
+"t": 1796954003.177
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 39250,
+"usage": {
+"prompt_tokens": 599,
+"completion_tokens": 2072,
+"total_tokens": 2671,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-retired-first",
+"t": 1796954045.405
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 38059,
+"usage": {
+"prompt_tokens": 606,
+"completion_tokens": 1778,
+"total_tokens": 2384,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-retired-first",
+"t": 1796954083.466
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "moonshotai/kimi-k3",
+"status": 410,
+"error": "model_unavailable",
+"ms": 26,
+"retry_after": null,
+"detail": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'moonshotai/kimi-k3' has reached its end of life on 2026-10-15T08:00:00Z and is no longer available.\"}\n",
+"tag": "C:chain-retired-first",
+"t": 1796954083.495
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 35084,
+"usage": {
+"prompt_tokens": 606,
+"completion_tokens": 1935,
+"total_tokens": 2541,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-retired-first",
+"t": 1796954121.555
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 37596,
+"usage": {
+"prompt_tokens": 606,
+"completion_tokens": 1900,
+"total_tokens": 2506,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-retired-first",
+"t": 1796954159.154
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "moonshotai/kimi-k3",
+"status": 410,
+"error": "model_unavailable",
+"ms": 24,
+"retry_after": null,
+"detail": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'moonshotai/kimi-k3' has reached its end of life on 2026-10-15T08:00:00Z and is no longer available.\"}\n",
+"tag": "C:chain-retired-first",
+"t": 1796954159.18
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "nvidia/nemotron-3-ultra-550b-a55b",
+"status": 200,
+"ms": 25651,
+"usage": {
+"prompt_tokens": 606,
+"completion_tokens": 1817,
+"total_tokens": 2423,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"tag": "C:chain-retired-first",
+"t": 1796954187.81
+}
+]
