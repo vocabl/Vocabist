@@ -552,8 +552,6 @@ M027_VERIFY_SQL = """SELECT json_build_object(
   'table', to_regclass('public.ai_generation_jobs') IS NOT NULL,
   'rls', (SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.ai_generation_jobs')),
   'policies', (SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = 'ai_generation_jobs'),
-  'rows', CASE WHEN to_regclass('public.ai_generation_jobs') IS NULL THEN NULL
-               ELSE (xpath('/row/n/text()', query_to_xml('SELECT count(*) AS n FROM public.ai_generation_jobs', false, false, '')))[1]::text::int END,
   'indexes', (SELECT coalesce(json_agg(indexname ORDER BY indexname), '[]'::json) FROM pg_indexes
               WHERE schemaname = 'public' AND tablename = 'ai_generation_jobs'),
   'constraints', (SELECT coalesce(json_agg(conname ORDER BY conname), '[]'::json) FROM pg_constraint
@@ -579,6 +577,7 @@ def _sha(path: Path) -> str:
 
 def verify_m027_objects(db) -> dict:
     v = json.loads(db.one(M027_VERIFY_SQL))
+    v["rows"] = int(db.one("SELECT count(*) FROM public.ai_generation_jobs")) if v["table"] else None
     fns = {f["name"]: f for f in v["functions"] or []}
     problems = []
     if not v["table"]:
@@ -682,7 +681,7 @@ def stage_m027(db, out, api, expect_fingerprint=""):
     (out / "m027-drift.json").write_text(scrub(json.dumps(drift, indent=2)))
     if removed or foreign or changed or any(classes2.get(n) != classes.get(n) for n in (*BASELINE, *ORDER, "020")):
         raise Stop(f"unexpected schema or data change around 027: {drift}")
-    say(f"no other schema object changed; {len(rc_b)} existing tables keep their exact row counts; 001-024 still A")
+    say(f"no other schema object changed; {len(rc_b)} existing tables keep their exact row counts; 001-024 classification unchanged")
     say("M027_RESULT " + ("ALREADY_APPLIED" if already else "APPLIED"))
 
 
