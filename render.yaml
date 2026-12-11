@@ -29,11 +29,10 @@ services:
       - key: DB_BACKEND
         value: supabase        # REQUIRED: if unset, startup fails with an explicit message
       # The AI platform's budgets, breaker, usage, overrides and monitor are per instance (docs/ai/ARCHITECTURE.md):
-      # this service must stay at ONE instance. Declared so the backend can verify it (ai/deployment.py).
-      - key: VOCABIST_MAX_INSTANCES
-        value: "1"
-      - key: VOCABIST_MIN_INSTANCES
-        value: "1"
+      # this service must stay at ONE instance (Render's default; no numInstances or scaling here). The backend
+      # recognises Render from its RENDER variable and treats it as one always-on instance (ai/deployment.py).
+      # Deliberately no new `value:` entries in this file: if the service were Blueprint-managed, a value change
+      # would sync and redeploy it on merge.
       # --- secrets (values live only in the Render Dashboard) ---
       - key: SUPABASE_URL
         sync: false

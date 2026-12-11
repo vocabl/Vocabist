@@ -156,3 +156,17 @@ def test_writes_must_be_single_transactions(monkeypatch):
             db.psql(["-f", "x.sql"], write=True)
     finally:
         db.close()
+
+
+def test_migration_027_files_match_the_reviewed_hashes():
+    import hashlib
+    assert hashlib.sha256(pm.M027_FILE.read_bytes()).hexdigest() == pm.M027_SHA256
+    assert hashlib.sha256(pm.M027_ROLLBACK.read_bytes()).hexdigest() == pm.M027_ROLLBACK_SHA256
+    check = pm.M027_CHECK.read_text()
+    assert check.lstrip().splitlines()[0].startswith("--") and "BEGIN;" in check and check.rstrip().endswith("ROLLBACK;")
+    assert "COMMIT" not in check.upper()
+
+
+def test_m027_needs_its_confirm_word(tmp_path, capsys):
+    assert pm.main(["m027", "--out", str(tmp_path)]) == 1
+    assert "needs --confirm apply-027" in capsys.readouterr().out

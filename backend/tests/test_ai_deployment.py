@@ -121,28 +121,23 @@ def _read(*p):
 
 def test_deployment_descriptors_declare_and_limit_their_scaling():
     render = _read("render.yaml")
-    assert re.search(r'key: VOCABIST_MAX_INSTANCES\s*\n\s*value: "1"', render)
+    assert "numInstances" not in render and "scaling:" not in render          # Render default: one instance
+    assert "VOCABIST_MAX_INSTANCES" not in re.sub(r"#.*", "", render)          # no new synced values
     ps = _read("deploy", "cloud-run", "deploy.ps1")
     assert "[int]$MaxInstances = 1" in ps and "-AcceptPerInstanceState" in ps
     assert "VOCABIST_MAX_INSTANCES=$MaxInstances" in ps and "VOCABIST_MIN_INSTANCES=$MinInstances" in ps
     assert '"--max-instances", "5"' not in ps
 
 
-def _render_env():
-    text = _read("render.yaml")
-    return {m.group(1): m.group(2) for m in re.finditer(r'key: (VOCABIST_M\w+_INSTANCES)\s*\n\s*value: "?(\d+)"?', text)}
-
-
 def test_the_actual_render_configuration_runs_the_scheduler_on_one_always_on_instance(monkeypatch):
-    env = _render_env()
-    assert env == {"VOCABIST_MAX_INSTANCES": "1", "VOCABIST_MIN_INSTANCES": "1"}
-    monkeypatch.setenv("RENDER", "true")
-    for k, v in env.items():
-        monkeypatch.setenv(k, v)
+    render = _read("render.yaml")
+    assert "numInstances" not in render and "scaling:" not in render
+    monkeypatch.setenv("RENDER", "true")                    # Render sets it on every service
     monkeypatch.setenv("AI_MONITOR_SCHEDULER", "1")
 
     async def go():
-        assert deployment.assess()["scheduler_allowed"]
+        a = deployment.assess()
+        assert a["scheduler_allowed"] and a["declared_max_instances"] == 1
         assert monitor.monitor.start() is True
         await monitor.monitor.stop()
     asyncio.run(go())

@@ -372,6 +372,24 @@ jobs:
           grep -q '"read_only": "on"' rh-ai.log
           grep -q '"scanned":' rh-ai.log
           grep -q "stage ai-audit: OK" rh-ai.log
+          FP=$(grep -o '"project_ref_sha256_12": "[0-9a-f]*"' rh-ai.log | grep -o '[0-9a-f]\{12\}')
+          # migration 027 through the guarded stage: refused without the confirm word and with a wrong fingerprint
+          if python tools/prod_migrate.py m027 --out rh/m027x --allow-local --expect-fingerprint "$FP" > rh-m027x.log; then exit 1; fi
+          grep -q "needs --confirm apply-027" rh-m027x.log
+          if python tools/prod_migrate.py m027 --out rh/m027w --allow-local --confirm apply-027 --expect-fingerprint 000000000000 > rh-m027w.log; then exit 1; fi
+          grep -q "differs from the expected" rh-m027w.log
+          ! test -f rh/m027w/m027-apply.txt
+          # applied once, verified, functional check rolled back, no drift
+          python tools/prod_migrate.py m027 --out rh/m027 --allow-local --confirm apply-027 --expect-fingerprint "$FP" | tee rh-m027.log
+          grep -q "migration 027 applied in one transaction" rh-m027.log
+          grep -q "functional check passed inside a rolled-back transaction" rh-m027.log
+          grep -q "job rows unchanged at 0" rh-m027.log
+          grep -q "no other schema object changed" rh-m027.log
+          grep -q "M027_RESULT APPLIED" rh-m027.log
+          # a second run never applies it again
+          python tools/prod_migrate.py m027 --out rh/m027b --allow-local --confirm apply-027 --expect-fingerprint "$FP" | tee rh-m027b.log
+          grep -q "ALREADY APPLIED: not applied again" rh-m027b.log
+          grep -q "M027_RESULT ALREADY_APPLIED" rh-m027b.log
           # without the confirm word nothing runs
           if python tools/prod_migrate.py main --out rh/noconfirm --allow-local > rh-noconfirm.log; then exit 1; fi
           grep -q "needs --confirm apply-main" rh-noconfirm.log

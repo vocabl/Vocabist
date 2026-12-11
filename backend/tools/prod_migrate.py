@@ -4,6 +4,7 @@
     python tools/prod_migrate.py main   --out DIR [--api URL]   # apply 010-019, 021-024 (what is still C)
     python tools/prod_migrate.py m020   --out DIR  --api URL    # migration 020 only, after the session checks
     python tools/prod_migrate.py ai-audit --out DIR             # read-only: identity, 027 prerequisites, 028 word-key audit
+    python tools/prod_migrate.py m027 --out DIR --confirm apply-027 --expect-fingerprint HEX12   # migration 027 once
 
 Connection: only from the environment variable VOCABIST_PROD_DB_URL (a GitHub environment
 secret). The URL is parsed here, every part of it is masked in the GitHub log, the password
@@ -169,10 +170,17 @@ class Db:
     def close(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def psql(self, args, *, write=False, stdin=None, timeout=900):
+    def psql(self, args, *, write=False, stdin=None, timeout=900, rw_rollback=False):
         """write=False: the session is read-only before the first statement. write=True: the caller
         passes -1, and lock / statement timeouts are set for that one transaction."""
         setup = RW_SETUP if write else RO_SETUP
+        if rw_rollback:
+            # a script that opens its own transaction and ends in ROLLBACK (migrations/verify/*.sql only)
+            if write or len(args) != 2 or args[0] != "-f" or Path(args[1]).parent != MIGRATIONS / "verify":
+                raise Stop("internal: rw_rollback runs only a verification script")
+            if not Path(args[1]).read_text().rstrip().endswith("ROLLBACK;"):
+                raise Stop("internal: a verification script must end in ROLLBACK")
+            setup = ["-c", "SET SESSION statement_timeout = '60s'"]
         if write and "-1" not in args:
             raise Stop("internal: a write must run in one transaction (-1)")
         if write and stdin is not None:
@@ -529,6 +537,155 @@ def stage_ai_audit(db, out, api):
     return res
 
 
+# ------------------------------------------------------------------ migration 027 (owner-approved, outside 010-024)
+
+M027_FILE = MIGRATIONS / "proposed" / "027_ai_generation_jobs.sql"
+M027_ROLLBACK = MIGRATIONS / "proposed" / "027_ai_generation_jobs_rollback.sql"
+M027_CHECK = MIGRATIONS / "verify" / "027_functional_check.sql"
+# Reviewed in docs/product/AI_FINALIZATION_AND_MIGRATION_READINESS.md (section 6). A changed file stops the run.
+M027_SHA256 = "cc5b17a0eb7a3d0e0a00df7bf4c85d7051310d3cb8bffa85da1dc44dd750c350"
+M027_ROLLBACK_SHA256 = "ca4ee06443137e35b026937822970397d07056cf2a59acb34b8082efcd3893a2"
+M027_FUNCTIONS = ("ai_job_cas", "ai_job_create", "ai_job_get", "ai_job_import", "ai_job_list", "ai_job_status")
+M027_INDEXES = ("ai_generation_jobs_active_lease", "ai_generation_jobs_created_at", "ai_generation_jobs_idempotency",
+                "ai_generation_jobs_one_active_per_settings", "ai_generation_jobs_pkey")
+M027_VERIFY_SQL = """SELECT json_build_object(
+  'table', to_regclass('public.ai_generation_jobs') IS NOT NULL,
+  'rls', (SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.ai_generation_jobs')),
+  'policies', (SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = 'ai_generation_jobs'),
+  'rows', CASE WHEN to_regclass('public.ai_generation_jobs') IS NULL THEN NULL
+               ELSE (xpath('/row/n/text()', query_to_xml('SELECT count(*) AS n FROM public.ai_generation_jobs', false, false, '')))[1]::text::int END,
+  'indexes', (SELECT coalesce(json_agg(indexname ORDER BY indexname), '[]'::json) FROM pg_indexes
+              WHERE schemaname = 'public' AND tablename = 'ai_generation_jobs'),
+  'constraints', (SELECT coalesce(json_agg(conname ORDER BY conname), '[]'::json) FROM pg_constraint
+                  WHERE conrelid = to_regclass('public.ai_generation_jobs')),
+  'functions', (SELECT coalesce(json_agg(json_build_object('name', p.proname, 'definer', p.prosecdef,
+                   'service_role', has_function_privilege('service_role', p.oid, 'EXECUTE'),
+                   'anon', has_function_privilege('anon', p.oid, 'EXECUTE'),
+                   'authenticated', has_function_privilege('authenticated', p.oid, 'EXECUTE')) ORDER BY p.proname), '[]'::json)
+                FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname LIKE 'ai\\_job\\_%'),
+  'table_privileges', CASE WHEN to_regclass('public.ai_generation_jobs') IS NULL THEN NULL ELSE json_build_object(
+     'service_role', json_build_object('select', has_table_privilege('service_role', 'public.ai_generation_jobs', 'SELECT'),
+                                       'insert', has_table_privilege('service_role', 'public.ai_generation_jobs', 'INSERT'),
+                                       'update', has_table_privilege('service_role', 'public.ai_generation_jobs', 'UPDATE'),
+                                       'delete', has_table_privilege('service_role', 'public.ai_generation_jobs', 'DELETE')),
+     'anon', has_table_privilege('anon', 'public.ai_generation_jobs', 'SELECT,INSERT,UPDATE,DELETE'),
+     'authenticated', has_table_privilege('authenticated', 'public.ai_generation_jobs', 'SELECT,INSERT,UPDATE,DELETE')) END)"""
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def verify_m027_objects(db) -> dict:
+    v = json.loads(db.one(M027_VERIFY_SQL))
+    fns = {f["name"]: f for f in v["functions"] or []}
+    problems = []
+    if not v["table"]:
+        problems.append("table ai_generation_jobs missing")
+    else:
+        if v["rls"] is not True:
+            problems.append("RLS is not enabled")
+        if v["policies"]:
+            problems.append(f"{v['policies']} RLS policies exist (expected none)")
+        missing = sorted(set(M027_INDEXES) - set(v["indexes"]))
+        if missing:
+            problems.append(f"missing indexes {missing}")
+        for c in ("ai_generation_jobs_no_overshoot", "ai_generation_jobs_running_has_worker"):
+            if c not in v["constraints"]:
+                problems.append(f"missing constraint {c}")
+        tp = v["table_privileges"]
+        if tp["service_role"] != {"select": True, "insert": True, "update": True, "delete": False}:
+            problems.append(f"service_role table privileges {tp['service_role']}")
+        if tp["anon"] or tp["authenticated"]:
+            problems.append("a client role has table privileges")
+    if sorted(fns) != sorted(M027_FUNCTIONS):
+        problems.append(f"functions {sorted(fns)}")
+    for name, f in fns.items():
+        if f["definer"] or not f["service_role"] or f["anon"] or f["authenticated"]:
+            problems.append(f"function {name} security {f}")
+    v["problems"] = problems
+    return v
+
+
+def _fp_lines(text: str) -> set:
+    return {l for l in text.splitlines() if l.startswith("fp|") and not l.startswith("fp|meta|")}
+
+
+def _row_counts(text: str) -> dict:
+    out, on = {}, False
+    for l in text.splitlines():
+        if l.startswith("== 3."):
+            on = True
+            continue
+        if on and l.startswith("=="):
+            break
+        parts = l.split("|")
+        if on and len(parts) == 5 and parts[3].isdigit():
+            out[parts[0]] = int(parts[3])
+    return out
+
+
+def stage_m027(db, out, api, expect_fingerprint=""):
+    if _sha(M027_FILE) != M027_SHA256 or _sha(M027_ROLLBACK) != M027_ROLLBACK_SHA256:
+        raise Stop("migration 027 or its rollback differs from the reviewed file (SHA-256)")
+    say(f"migration 027 file unchanged: sha256 {M027_SHA256[:16]}; rollback {M027_ROLLBACK_SHA256[:16]}")
+    pre = stage_ai_audit(db, out, api)
+    fp = pre["identity"]["project_ref_sha256_12"]
+    if not re.fullmatch(r"[0-9a-f]{12}", expect_fingerprint or ""):
+        raise Stop("m027 needs --expect-fingerprint (12 hex digits from a previous ai-audit run)")
+    if fp != expect_fingerprint:
+        raise Stop(f"project fingerprint {fp} differs from the expected {expect_fingerprint}: wrong database")
+    classes, plan, _ = audit(db, out, "before-027")
+    if any(classes.get(n) != "A" for n in (*BASELINE, *ORDER)) or classes.get("020") not in ("A", "B") or plan["stop"]:
+        raise Stop(f"migrations 001-024 are not all applied as reviewed: {classes} {plan['stop']}")
+    before_text = (out / "audit-before-027.txt").read_text()
+    state = verify_m027_objects(db)
+    already = state["table"] or state["functions"]
+    if already:
+        if state["problems"]:
+            raise Stop(f"migration 027 is partly present: {state['problems']}; nothing applied, an operator decides")
+        say("migration 027 is ALREADY APPLIED: not applied again; verifying only")
+    else:
+        if not pre["m027"]["absent_and_prerequisites_met"]:
+            raise Stop(f"027 prerequisites not met: {pre['m027']}")
+        rc, text, err = db.psql(["-1", "-f", str(M027_FILE)], write=True)
+        (out / "m027-apply.txt").write_text(text + ("\n-- stderr --\n" + err if err.strip() else ""))
+        if rc != 0:
+            raise Stop(f"migration 027 failed and was rolled back by its transaction: {first_error(err)}")
+        say("migration 027 applied in one transaction")
+    state = verify_m027_objects(db)
+    (out / "m027-objects.json").write_text(scrub(json.dumps(state, indent=2)))
+    if state["problems"]:
+        raise Stop(f"migration 027 objects do not verify: {state['problems']}")
+    say(f"objects verified: table, RLS (no policies), {len(state['indexes'])} indexes, {len(state['functions'])} functions, "
+        "service_role SELECT/INSERT/UPDATE without DELETE, no client-role access")
+    rows_before = state["rows"]
+    rc, text, err = db.psql(["-f", str(M027_CHECK)], write=False, rw_rollback=True)
+    (out / "m027-functional.txt").write_text(scrub(text + "\n" + err))
+    if rc != 0 or "M027_FUNCTIONAL_OK" not in err + text:
+        raise Stop(f"functional check failed (inside a rolled-back transaction): {first_error(err)}")
+    if verify_m027_objects(db)["rows"] != rows_before:
+        raise Stop("the functional check left rows behind")
+    say(f"functional check passed inside a rolled-back transaction (create, idempotency, one active per settings, "
+        f"compare-and-swap lease, stale worker refused, count and worker constraints, completed jobs final, "
+        f"insert-only import); job rows unchanged at {rows_before}")
+    classes2, plan2, _ = audit(db, out, "after-027")
+    after_text = (out / "audit-after-027.txt").read_text()
+    removed = sorted(_fp_lines(before_text) - _fp_lines(after_text))
+    added = sorted(_fp_lines(after_text) - _fp_lines(before_text))
+    foreign = [l for l in added if "ai_generation_jobs" not in l and "ai_job_" not in l]
+    rc_b, rc_a = _row_counts(before_text), _row_counts(after_text)
+    changed = sorted(t for t in rc_b if rc_a.get(t) != rc_b[t])
+    drift = {"removed": removed, "added_outside_027": foreign, "added_027": len(added) - len(foreign),
+             "row_counts_changed": changed, "classes_after": classes2}
+    (out / "m027-drift.json").write_text(scrub(json.dumps(drift, indent=2)))
+    if removed or foreign or changed or any(classes2.get(n) != classes.get(n) for n in (*BASELINE, *ORDER, "020")):
+        raise Stop(f"unexpected schema or data change around 027: {drift}")
+    say(f"no other schema object changed; {len(rc_b)} existing tables keep their exact row counts; 001-024 still A")
+    say("M027_RESULT " + ("ALREADY_APPLIED" if already else "APPLIED"))
+
+
 def check_main_state(classes, plan, pre) -> list[str]:
     stop = list(plan["stop"])
     stop += [f"baseline {n} is {classes.get(n)}" for n in BASELINE if classes.get(n) != "A"]
@@ -675,14 +832,15 @@ def stage_m020(db, out, api):
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=("audit", "main", "m020", "ai-audit"))
+    ap.add_argument("stage", choices=("audit", "main", "m020", "ai-audit", "m027"))
+    ap.add_argument("--expect-fingerprint", default="", help="m027: the project fingerprint printed by ai-audit")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--api", help="deployed API base URL, e.g. https://vocabist-api-staging.onrender.com")
     ap.add_argument("--allow-local", action="store_true", help="CI rehearsal only: accept a localhost database")
     ap.add_argument("--confirm", default="", help='writes need "apply-main" (main) or "hash-sessions" (m020)')
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
-    need = {"main": "apply-main", "m020": "hash-sessions"}.get(args.stage)
+    need = {"main": "apply-main", "m020": "hash-sessions", "m027": "apply-027"}.get(args.stage)
     if need and args.confirm != need:
         say(f"STOP: stage {args.stage} writes to the database and needs --confirm {need}")
         return 1
@@ -694,7 +852,10 @@ def main(argv=None) -> int:
         verify_reviewed_files()
         db = Db(args.allow_local)
         say(f"server {db.one('SHOW server_version')}, database reachable (read-only check)")
-        {"audit": stage_audit, "main": stage_main, "m020": stage_m020, "ai-audit": stage_ai_audit}[args.stage](db, args.out, args.api)
+        if args.stage == "m027":
+            stage_m027(db, args.out, args.api, args.expect_fingerprint)
+        else:
+            {"audit": stage_audit, "main": stage_main, "m020": stage_m020, "ai-audit": stage_ai_audit}[args.stage](db, args.out, args.api)
         say(f"stage {args.stage}: OK")
         return 0
     except Stop as e:
