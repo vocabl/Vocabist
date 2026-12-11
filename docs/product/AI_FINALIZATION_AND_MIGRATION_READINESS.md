@@ -32,6 +32,44 @@ What the owner can do to unblock (no credential needs to be shared):
 
 Status: Phase 1 complete. Phase 2 (production migration, merge) was **not** performed. Nothing in production was changed.
 
+## 0b. Release runbook (final state 2026-12-11)
+
+Done on the PR branch: guarded production stages in `tools/prod_migrate.py` and `prod-db-migrations.yml`:
+
+* `ai-audit` (read-only): forced and verified read-only session; prints the project fingerprint (first 12 hex digits of SHA-256 of
+  the project ref), table and word counts, whether 027's objects exist and its prerequisites hold, and the 028 repair-plan summary
+  by provenance and status. Never a row, word, host, ref or URL.
+* `m027` (needs `confirm=apply-027` and `expect_fingerprint`): checks the migration and rollback files against pinned SHA-256
+  (`cc5b17a0eb7a3d0e...`, `ca4ee06443137e35...`), runs `ai-audit`, refuses a different fingerprint, requires 001-024 classified A,
+  refuses a partly present 027, applies 027 **once** in one transaction (a second run only verifies), verifies table, RLS without
+  policies, 5 indexes, both named constraints, 6 `SECURITY INVOKER` functions, `service_role` SELECT/INSERT/UPDATE without DELETE and
+  no client-role access, runs `migrations/verify/027_functional_check.sql` inside a transaction that ends in ROLLBACK (create,
+  idempotency, one active job per settings, compare-and-swap lease claim, stale worker refused, RUNNING-needs-worker and count
+  constraints, COMPLETED final, insert-only import) and checks no row is left, then compares the full schema fingerprint and the
+  exact row count of every existing table before and after.
+* Rehearsed in CI against PostgreSQL: refused without the confirm word, refused with a wrong fingerprint (nothing applied), applied
+  once, verified, functional check rolled back with 0 rows left, no drift, second run "ALREADY APPLIED".
+
+Not done, and why:
+* **PR #4 is still a draft.** GitHub refuses to merge a draft (REST merge: HTTP 405), and the only API that converts a draft to
+  ready is GraphQL, which this environment does not support. Pushing the branch to `main` directly would bypass the pull request and
+  was not done. Owner action: click **Ready for review** on PR #4.
+* **Migration 027 was not applied.** The protected environment admits `main` only, so the guarded stage exists in production only
+  after the merge; every production run also needs the owner's approval at the environment gate (the automation token gets
+  HTTP 403 when approving).
+
+Remaining sequence (each step verified before the next):
+1. Owner: mark PR #4 ready for review.
+2. Merge PR #4 with a merge commit whose title contains `[skip render]`. Evidence that Render honours the marker on this service:
+   six backend-changing commits on `main` carrying it (`1f04fa6`, `397ef73`, `677e34e`, `c69badb`, `6dddbdd`, `7f1eb32`) have no Render
+   deployment record; every Render deployment record on GitHub corresponds to a manual deploy. `render.yaml` adds no synced values,
+   so even a Blueprint-managed service would see no configuration change. The Supabase GitHub app has no `supabase/` directory to
+   apply. Check `GET /repos/vocabl/Vocabist/deployments?environment=main - vocabist-api-staging` afterwards: no new record.
+3. Run `prod-db-migrations.yml` on `main`, stage `ai-audit`; owner approves; read the fingerprint and the 027 and 028 results.
+4. Run stage `m027`, `confirm=apply-027`, `expect_fingerprint=<from step 3>`; owner approves; read `M027_RESULT`.
+5. Do not delete legacy job files. The deployed API keeps using files until a separately authorised deployment of `main`, after
+   which `GET /api/admin/ai/jobs` reports `job_store: database`.
+
 ## 0a. Owner decisions and the approved production audit (run 48703085511)
 
 Owner decisions (2026-12-11): use the existing production project; no staging project; stay on the Supabase Free plan, which
