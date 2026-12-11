@@ -1,5 +1,35 @@
 # AI platform finalization and migration readiness (PR #4)
 
+## 0. Production-only release attempt (2026-12-11): gate result STOP
+
+The owner chose not to use a staging project and authorized read-only production audits, migration 027 after every gate passes,
+and the PR #4 merge after that. Result: **the production safety gate did not pass; migration 027 was not applied and PR #4 was not
+merged.**
+
+| Gate | Status | Evidence |
+|---|---|---|
+| Production connection available | VERIFIED exists | `VOCABIST_PROD_DB_URL` is an environment secret of the protected GitHub environment `vocabist-production-db` (branch policy: `main` only; required reviewer: `vocabl`) |
+| Read-only audit run | **PENDING owner approval** | run 48703085511 (`prod-db-migrations.yml`, stage `audit`, on `main` `936b6dd`) is waiting at the environment gate; the automation token gets HTTP 403 when approving, and the gate was not bypassed |
+| Project identity | **UNVERIFIED** | needs that audit (or the new `ai-audit` stage, which prints a SHA-256 fingerprint of the project ref, never the ref or URL) |
+| Migration history and schema drift | **UNVERIFIED** | the repository has no migration history table; the audit classifies 001-024 from the schema |
+| Migration 027 absent, prerequisites | **UNVERIFIED** in production; verified in CI rehearsal | `ai-audit` CI rehearsal: table and functions absent, roles present, plpgsql present |
+| Backup / PITR recoverability | **UNVERIFIABLE with the available access** | a database role cannot see Supabase backups or PITR; it needs the Supabase dashboard (Database > Backups) or a management-API token, neither of which is available. Per the owner's rule this alone stops migration 027 |
+| Saved routing overrides | **UNVERIFIED** | stored in the instance's `config.json`, readable only through `GET /api/admin/ai/routing` with a production admin session (not available); the production API host is also not reachable from this sandbox |
+| Render / Cloud Run instance limits | **UNVERIFIED** | no Render or Google Cloud access. Verified only: the latest Render deployment recorded on GitHub (environment `main - vocabist-api-staging`) is `936b6dd`, the current `main` |
+| Migration 028 need | **NOT ESTABLISHED** | read-only audit tool ready (`ai-audit`), not run in production |
+
+Added for the next attempt: `tools/prod_migrate.py ai-audit`, a read-only stage (session forced read-only and checked; prints counts
+and booleans only: identity fingerprint, table count, word count, 027 objects present or absent, roles, plpgsql, the word-key repair
+plan summary split by provenance and status, and the number of non-ASCII headwords). It is rehearsed in CI against PostgreSQL
+(`postgres` job). Because the protected environment only admits `main`, it can run in production only after it reaches `main`.
+
+What the owner can do to unblock (no credential needs to be shared):
+1. Approve run 48703085511 in the Actions tab (read-only) and share the summary.
+2. Confirm in the Supabase dashboard that daily backups and, ideally, PITR are enabled for the production project, with the
+   latest restore point time.
+3. Decide whether PR #4 may merge before migration 027 (it runs without 027: jobs use instance files). If yes, merge with
+   `[skip render]`, then run `ai-audit`, then migration 027 through a reviewed addition to the production workflow.
+
 Status: Phase 1 complete. Phase 2 (production migration, merge) was **not** performed. Nothing in production was changed.
 
 ## 1. Three decisions
@@ -9,7 +39,7 @@ Status: Phase 1 complete. Phase 2 (production migration, merge) was **not** perf
 | PR #4 **code** readiness | **READY, with conditions** | No open critical or high defect. All CI checks green on the final head (section 9). Conditions: single-instance deployment (section 4), check saved overrides (section 7), and merge with `[skip render]` so the merge does not auto-deploy. |
 | PR #4 **merge authorization** | **NOT GRANTED / not performed** | A separate decision. The owner's merge precondition is a successful production migration 027, which is blocked (below). |
 | Migration **027** production readiness | **NO-GO** | Passed local and CI PostgreSQL validation. It has **no real Supabase staging validation**. Production project identity, migration history and backup recovery are **unverified**. It stays NO-GO until all of those pass. |
-| Migration **028** production applicability | **NOT APPLICABLE** | Unless a read-only production audit (`tools/word_key_repair.py audit`) identifies affected records. See section 6. |
+| Migration **028** production applicability | **NOT REQUIRED (not applied)** | No affected records are established. Unless a read-only production audit (`tools/word_key_repair.py audit`) identifies affected records. See section 6. |
 
 Missing production access is not treated as a reason to guess: no production credential was requested, read or used.
 
