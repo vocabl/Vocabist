@@ -187,6 +187,10 @@ def test_full_benchmark_against_a_fake_nvidia(monkeypatch, tmp_path):
     httpx = pytest.importorskip("httpx")
     monkeypatch.setenv("NVIDIA_API_KEY", "test-key-not-real")
     monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+    from ai import registry
+    # the fake returns 8-dimensional vectors; the gateway rejects vectors that do not match the registered
+    # width (2048), so declare the width this fake serves instead of relying on state left by another test
+    monkeypatch.setattr(registry.get_model("nemotron-embed-v2"), "embedding_dims", 8)
     from ai.providers import nvidia as nv
     pcm = struct.pack("<" + "h" * 4000, *([0, 3000, -3000, 6000] * 1000))
     monkeypatch.setattr(nv, "_riva_synthesize", lambda *a, **k: pcm)
