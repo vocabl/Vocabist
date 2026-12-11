@@ -1,0 +1,2917 @@
+{
+ "started": "2026-12-10T16:55:37Z",
+ "base_url": "https://integrate.api.nvidia.com/v1",
+ "config": {
+  "max_rpm": 20.0,
+  "max_calls": 1400,
+  "words_per_sample": 10
+ },
+ "notes": [],
+ "bank_size": 271,
+ "discovery": {
+  "status": 200,
+  "ms": 208,
+  "count": 33,
+  "ids": [
+   "bigcode/starcoder2-15b",
+   "fastino/gliner2-pii",
+   "google/gemma-3-12b-it",
+   "google/gemma-3-4b-it",
+   "minimaxai/minimax-m3.1-flash",
+   "mistralai/mistral-large-4-1t-a52b",
+   "moonshotai/kimi-k3.1-pro",
+   "nvidia/ai-synthetic-video-detector",
+   "nvidia/cosmos-reason2-8b",
+   "nvidia/embed-qa-4",
+   "nvidia/ising-calibration-1.5-31b",
+   "nvidia/llama-3.1-nemoguard-8b-topic-control",
+   "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+   "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1",
+   "nvidia/llama-3.2-nv-embedqa-1b-v1",
+   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "nvidia/nemotron-3-ultra-550b-a55b",
+   "nvidia/nemotron-3.5-bolt-e4b",
+   "nvidia/nemotron-3.5-content-safety",
+   "nvidia/nemotron-3.5-embed-1b",
+   "nvidia/nemotron-3.5-embed-8b",
+   "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "nvidia/nv-embedqa-mistral-7b-v2",
+   "nvidia/nvclip",
+   "nvidia/riva-translate-4b-instruct-v2",
+   "perplexity-ai/pplx-decider-v1.3",
+   "poolside/laguna-xs-2.1",
+   "snowflake/arctic-embed-l",
+   "stepfun-ai/step-5-preview",
+   "thinkingmachines/inkling-2-mini",
+   "thinkingmachines/inkling-2-small",
+   "z-ai/glm-5.3-flash"
+  ]
+ },
+ "inventory": [
+  {
+   "label": "Nemotron 3.5 Lightning 30B A3B",
+   "group": "A",
+   "publisher": "NVIDIA",
+   "kind": "chat",
+   "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "listed_in_v1_models": true,
+   "registry_key": "nemotron-lightning",
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "AVAILABLE",
+    "http": 200,
+    "ms": 534,
+    "reply": "",
+    "usage": {
+     "prompt_tokens": 21,
+     "completion_tokens": 16,
+     "total_tokens": 37,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 16
+     }
+    },
+    "detail": "",
+    "retry_after": null
+   },
+   "key": "nemotron-lightning"
+  },
+  {
+   "label": "Nemotron 3.5 Bolt E4B",
+   "group": "A",
+   "publisher": "NVIDIA",
+   "kind": "chat",
+   "model_id": "nvidia/nemotron-3.5-bolt-e4b",
+   "listed_in_v1_models": true,
+   "registry_key": "nemotron-bolt",
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "AVAILABLE",
+    "http": 200,
+    "ms": 249,
+    "reply": "ok",
+    "usage": {
+     "prompt_tokens": 14,
+     "completion_tokens": 2,
+     "total_tokens": 16,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0
+     }
+    },
+    "detail": "",
+    "retry_after": null
+   },
+   "key": "nemotron-bolt"
+  },
+  {
+   "label": "Nemotron 3.5 Super VL 120B A12B",
+   "group": "A",
+   "publisher": "NVIDIA",
+   "kind": "chat",
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "listed_in_v1_models": true,
+   "registry_key": "nemotron-super-vl",
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "AVAILABLE",
+    "http": 200,
+    "ms": 802,
+    "reply": "",
+    "usage": {
+     "prompt_tokens": 21,
+     "completion_tokens": 16,
+     "total_tokens": 37,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 16
+     }
+    },
+    "detail": "",
+    "retry_after": null
+   },
+   "key": "nemotron-super-vl"
+  },
+  {
+   "label": "Nemotron 3.5 Embed 1B",
+   "group": "A",
+   "publisher": "NVIDIA",
+   "kind": "embedding",
+   "model_id": "nvidia/nemotron-3.5-embed-1b",
+   "listed_in_v1_models": true,
+   "registry_key": "nemotron-embed-v2",
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "AVAILABLE",
+    "http": 200,
+    "ms": 174,
+    "dims": 2048,
+    "detail": ""
+   }
+  },
+  {
+   "label": "Riva Translate 4B Instruct v2",
+   "group": "A",
+   "publisher": "NVIDIA",
+   "kind": "translate",
+   "model_id": "nvidia/riva-translate-4b-instruct-v2",
+   "listed_in_v1_models": true,
+   "registry_key": "riva-translate",
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "AVAILABLE",
+    "http": 200,
+    "ms": 384,
+    "reply": "Reply with exactly: ok",
+    "usage": {
+     "prompt_tokens": 18,
+     "total_tokens": 24,
+     "completion_tokens": 6,
+     "prompt_tokens_details": null
+    },
+    "detail": "",
+    "retry_after": null
+   }
+  },
+  {
+   "label": "Magpie TTS Multilingual",
+   "group": "A",
+   "publisher": "NVIDIA",
+   "kind": "tts",
+   "model_id": "nvidia/magpie-tts-multilingual",
+   "listed_in_v1_models": false,
+   "registry_key": "magpie-tts",
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "DEFERRED",
+    "detail": "tested by its task below"
+   }
+  },
+  {
+   "label": "Thinking Machines Inkling 2 Mini",
+   "group": "B",
+   "publisher": "Thinking Machines",
+   "kind": "chat",
+   "model_id": "thinkingmachines/inkling-2-mini",
+   "listed_in_v1_models": true,
+   "registry_key": null,
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "AVAILABLE",
+    "http": 200,
+    "ms": 406,
+    "reply": "",
+    "usage": {
+     "prompt_tokens": 20,
+     "completion_tokens": 16,
+     "total_tokens": 36,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 15
+     }
+    },
+    "detail": "",
+    "retry_after": null
+   },
+   "key": "bench:thinkingmachines/inkling-2-mini"
+  },
+  {
+   "label": "Thinking Machines Inkling 2 Small",
+   "group": "B",
+   "publisher": "Thinking Machines",
+   "kind": "chat",
+   "model_id": "thinkingmachines/inkling-2-small",
+   "listed_in_v1_models": true,
+   "registry_key": null,
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "AVAILABLE",
+    "http": 200,
+    "ms": 14489,
+    "reply": "",
+    "usage": {
+     "prompt_tokens": 20,
+     "completion_tokens": 16,
+     "total_tokens": 36,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 14
+     }
+    },
+    "detail": "",
+    "retry_after": null
+   },
+   "key": "bench:thinkingmachines/inkling-2-small"
+  },
+  {
+   "label": "NVIDIA Nemotron 3.5 Parse",
+   "group": "B",
+   "publisher": "NVIDIA",
+   "kind": "parse",
+   "model_id": "nvidia/nemotron-3.5-parse",
+   "listed_in_v1_models": false,
+   "registry_key": null,
+   "registry_retired": null,
+   "similar_listed": [
+    "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-bolt-e4b",
+    "nvidia/nemotron-3.5-content-safety",
+    "nvidia/nemotron-3.5-embed-1b",
+    "nvidia/nemotron-3.5-embed-8b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b"
+   ],
+   "probe": {
+    "status": "DEFERRED",
+    "detail": "tested by its task below"
+   }
+  },
+  {
+   "label": "MiniMax M3.1 Flash",
+   "group": "B",
+   "publisher": "MiniMax",
+   "kind": "chat",
+   "model_id": "minimaxai/minimax-m3.1-flash",
+   "listed_in_v1_models": true,
+   "registry_key": null,
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "NO_RESPONSE",
+    "http": null,
+    "ms": 120210,
+    "reply": "",
+    "usage": null,
+    "detail": "{}",
+    "retry_after": null
+   }
+  },
+  {
+   "label": "StepFun Step 5 Preview",
+   "group": "B",
+   "publisher": "StepFun",
+   "kind": "chat",
+   "model_id": "stepfun-ai/step-5-preview",
+   "listed_in_v1_models": true,
+   "registry_key": null,
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "AVAILABLE",
+    "http": 200,
+    "ms": 3201,
+    "reply": "",
+    "usage": {
+     "prompt_tokens": 16,
+     "completion_tokens": 16,
+     "total_tokens": 32,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 16
+     }
+    },
+    "detail": "",
+    "retry_after": null
+   },
+   "key": "bench:stepfun-ai/step-5-preview"
+  },
+  {
+   "label": "Z.ai GLM-5.3-Flash",
+   "group": "B",
+   "publisher": "Z.ai",
+   "kind": "chat",
+   "model_id": "z-ai/glm-5.3-flash",
+   "listed_in_v1_models": true,
+   "registry_key": null,
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "NO_RESPONSE",
+    "http": null,
+    "ms": 120232,
+    "reply": "",
+    "usage": null,
+    "detail": "{}",
+    "retry_after": null
+   }
+  },
+  {
+   "label": "Nemotron 3 Nano Omni 30B A3B Reasoning",
+   "group": "B",
+   "publisher": "NVIDIA",
+   "kind": "chat",
+   "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "listed_in_v1_models": true,
+   "registry_key": null,
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "AVAILABLE",
+    "http": 200,
+    "ms": 567,
+    "reply": "",
+    "usage": {
+     "prompt_tokens": 21,
+     "completion_tokens": 16,
+     "total_tokens": 37,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 16
+     }
+    },
+    "detail": "",
+    "retry_after": null
+   },
+   "key": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+  },
+  {
+   "label": "Nemotron 3 Ultra 550B A55B",
+   "group": "B",
+   "publisher": "NVIDIA",
+   "kind": "chat",
+   "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+   "listed_in_v1_models": true,
+   "registry_key": null,
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "AVAILABLE",
+    "http": 200,
+    "ms": 1597,
+    "reply": "",
+    "usage": {
+     "prompt_tokens": 21,
+     "completion_tokens": 16,
+     "total_tokens": 37,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 16
+     }
+    },
+    "detail": "",
+    "retry_after": null
+   },
+   "key": "bench:nvidia/nemotron-3-ultra-550b-a55b"
+  },
+  {
+   "label": "Moonshot Kimi K3.1 Pro",
+   "group": "C",
+   "publisher": "Moonshot AI",
+   "kind": "chat",
+   "model_id": "moonshotai/kimi-k3.1-pro",
+   "listed_in_v1_models": true,
+   "registry_key": null,
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "SERVER_ERROR",
+    "http": 503,
+    "ms": 15233,
+    "reply": "",
+    "usage": null,
+    "detail": "{\"message\": \"router policy class \\\"default\\\" queue max_wait_ms limit reached (current=15000, limit=15000)\", \"type\": \"Overloaded\", \"code\": 503, \"details\": {\"policy_class\": \"default\", \"limit_kind\": \"max_wait_ms\", \"current\": 15000, \"limit\": 15000}}",
+    "retry_after": null
+   }
+  },
+  {
+   "label": "Nemotron 3.5 Embed 8B",
+   "group": "C",
+   "publisher": "NVIDIA",
+   "kind": "embedding",
+   "model_id": "nvidia/nemotron-3.5-embed-8b",
+   "listed_in_v1_models": true,
+   "registry_key": null,
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "AVAILABLE",
+    "http": 200,
+    "ms": 226,
+    "dims": 4096,
+    "detail": ""
+   }
+  },
+  {
+   "label": "Nemotron 3.5 Rerank 1B",
+   "group": "C",
+   "publisher": "NVIDIA",
+   "kind": "rerank",
+   "model_id": "nvidia/nemotron-3.5-rerank-1b",
+   "listed_in_v1_models": false,
+   "registry_key": null,
+   "registry_retired": null,
+   "similar_listed": [
+    "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-bolt-e4b",
+    "nvidia/nemotron-3.5-content-safety",
+    "nvidia/nemotron-3.5-embed-1b",
+    "nvidia/nemotron-3.5-embed-8b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b"
+   ],
+   "probe": {
+    "status": "AVAILABLE",
+    "http": 200,
+    "endpoint": "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-1b/reranking",
+    "tried": [
+     {
+      "endpoint": "ai-retrieval-underscore",
+      "http": 404,
+      "ms": 129,
+      "detail": "{\"_text\": \"404 page not found\\n\"}"
+     },
+     {
+      "endpoint": "ai-retrieval",
+      "http": 200,
+      "ms": 238,
+      "detail": ""
+     }
+    ],
+    "ms": 238
+   }
+  },
+  {
+   "label": "Nemotron 3.5 Rerank 8B",
+   "group": "C",
+   "publisher": "NVIDIA",
+   "kind": "rerank",
+   "model_id": "nvidia/nemotron-3.5-rerank-8b",
+   "listed_in_v1_models": false,
+   "registry_key": null,
+   "registry_retired": null,
+   "similar_listed": [
+    "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-bolt-e4b",
+    "nvidia/nemotron-3.5-content-safety",
+    "nvidia/nemotron-3.5-embed-1b",
+    "nvidia/nemotron-3.5-embed-8b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b"
+   ],
+   "probe": {
+    "status": "AVAILABLE",
+    "http": 200,
+    "endpoint": "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-8b/reranking",
+    "tried": [
+     {
+      "endpoint": "ai-retrieval-underscore",
+      "http": 404,
+      "ms": 151,
+      "detail": "{\"_text\": \"404 page not found\\n\"}"
+     },
+     {
+      "endpoint": "ai-retrieval",
+      "http": 200,
+      "ms": 3585,
+      "detail": ""
+     }
+    ],
+    "ms": 3585
+   }
+  },
+  {
+   "label": "Nemotron Transcribe",
+   "group": "C",
+   "publisher": "NVIDIA",
+   "kind": "asr",
+   "model_id": "nvidia/nemotron-transcribe",
+   "listed_in_v1_models": false,
+   "registry_key": null,
+   "registry_retired": null,
+   "similar_listed": [
+    "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-bolt-e4b",
+    "nvidia/nemotron-3.5-content-safety",
+    "nvidia/nemotron-3.5-embed-1b",
+    "nvidia/nemotron-3.5-embed-8b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b"
+   ],
+   "probe": {
+    "status": "DEFERRED",
+    "detail": "tested by its task below"
+   }
+  },
+  {
+   "label": "Nemotron 3.5 Content Safety",
+   "group": "C",
+   "publisher": "NVIDIA",
+   "kind": "safety",
+   "model_id": "nvidia/nemotron-3.5-content-safety",
+   "listed_in_v1_models": true,
+   "registry_key": null,
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "AVAILABLE",
+    "http": 200,
+    "ms": 342,
+    "reply": "User Safety: safe",
+    "usage": {
+     "prompt_tokens": 471,
+     "total_tokens": 476,
+     "completion_tokens": 5,
+     "prompt_tokens_details": null
+    },
+    "detail": "",
+    "retry_after": null
+   }
+  },
+  {
+   "label": "Fastino GLiNER2 PII",
+   "group": "C",
+   "publisher": "Fastino",
+   "kind": "pii",
+   "model_id": "fastino/gliner2-pii",
+   "listed_in_v1_models": true,
+   "registry_key": null,
+   "registry_retired": null,
+   "similar_listed": [],
+   "probe": {
+    "status": "DEFERRED",
+    "detail": "tested by its task below"
+   }
+  },
+  {
+   "label": "Kimi K3",
+   "group": "D",
+   "publisher": "Moonshot AI",
+   "kind": "chat",
+   "model_id": "moonshotai/kimi-k3",
+   "listed_in_v1_models": false,
+   "registry_key": "kimi-k3",
+   "registry_retired": "HTTP 410, end of life 2026-10-15",
+   "similar_listed": [
+    "moonshotai/kimi-k3.1-pro"
+   ],
+   "probe": {
+    "status": "RETIRED",
+    "http": 410,
+    "ms": 138,
+    "reply": "",
+    "usage": null,
+    "detail": "{\"type\": \"about:blank\", \"title\": \"Gone\", \"status\": 410, \"detail\": \"The model 'moonshotai/kimi-k3' has reached its end of life on 2026-10-15T08:00:00Z and is no longer available.\"}",
+    "retry_after": null
+   }
+  },
+  {
+   "label": "GPT-OSS-20B",
+   "group": "D",
+   "publisher": "OpenAI",
+   "kind": "chat",
+   "model_id": "openai/gpt-oss-20b",
+   "listed_in_v1_models": false,
+   "registry_key": "gpt-oss-20b",
+   "registry_retired": "HTTP 410, end of life 2026-11-18",
+   "similar_listed": [],
+   "probe": {
+    "status": "RETIRED",
+    "http": 410,
+    "ms": 96,
+    "reply": "",
+    "usage": null,
+    "detail": "{\"type\": \"about:blank\", \"title\": \"Gone\", \"status\": 410, \"detail\": \"The model 'openai/gpt-oss-20b' has reached its end of life on 2026-11-18T08:00:00Z and is no longer available.\"}",
+    "retry_after": null
+   }
+  },
+  {
+   "label": "Nemotron 3 Embed 1B",
+   "group": "D",
+   "publisher": "NVIDIA",
+   "kind": "embedding",
+   "model_id": "nvidia/nemotron-3-embed-1b",
+   "listed_in_v1_models": false,
+   "registry_key": "nemotron-embed",
+   "registry_retired": "HTTP 410, end of life 2026-11-23",
+   "similar_listed": [
+    "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-bolt-e4b",
+    "nvidia/nemotron-3.5-content-safety",
+    "nvidia/nemotron-3.5-embed-1b",
+    "nvidia/nemotron-3.5-embed-8b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b"
+   ],
+   "probe": {
+    "status": "RETIRED",
+    "http": 410,
+    "ms": 101,
+    "dims": null,
+    "detail": "{\"type\": \"about:blank\", \"title\": \"Gone\", \"status\": 410, \"detail\": \"The model 'nvidia/nemotron-3-embed-1b' has reached its end of life on 2026-11-23T09:00:00Z and is no longer available.\"}"
+   }
+  },
+  {
+   "label": "Nemotron 3 Super 120B A12B",
+   "group": "D",
+   "publisher": "NVIDIA",
+   "kind": "chat",
+   "model_id": "nvidia/nemotron-3-super-120b-a12b",
+   "listed_in_v1_models": false,
+   "registry_key": "nemotron-super",
+   "registry_retired": "HTTP 410 (Gone), observed 2026-12-02",
+   "similar_listed": [
+    "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-bolt-e4b",
+    "nvidia/nemotron-3.5-content-safety",
+    "nvidia/nemotron-3.5-embed-1b",
+    "nvidia/nemotron-3.5-embed-8b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b"
+   ],
+   "probe": {
+    "status": "RETIRED",
+    "http": 410,
+    "ms": 127,
+    "reply": "",
+    "usage": null,
+    "detail": "{\"type\": \"about:blank\", \"title\": \"Gone\", \"status\": 410, \"detail\": \"The model 'nvidia/nemotron-3-super-120b-a12b' has reached its end of life on 2026-10-03T09:00:00Z and is no longer available.\"}",
+    "retry_after": null
+   }
+  },
+  {
+   "label": "Muse Glimmer 30B",
+   "group": "D",
+   "publisher": "Meta",
+   "kind": "chat",
+   "model_id": "meta/muse-glimmer-30b",
+   "listed_in_v1_models": false,
+   "registry_key": "muse-glimmer",
+   "registry_retired": "HTTP 410, end of life 2026-11-24",
+   "similar_listed": [],
+   "probe": {
+    "status": "RETIRED",
+    "http": 410,
+    "ms": 103,
+    "reply": "",
+    "usage": null,
+    "detail": "{\"type\": \"about:blank\", \"title\": \"Gone\", \"status\": 410, \"detail\": \"The model 'meta/muse-glimmer-30b' has reached its end of life on 2026-11-24T09:00:00Z and is no longer available.\"}",
+    "retry_after": null
+   }
+  }
+ ],
+ "judge_models": [
+  "nvidia/nemotron-3-ultra-550b-a55b",
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "stage2_models": [
+  "nemotron-super-vl",
+  "nemotron-bolt",
+  "bench:nvidia/nemotron-3-ultra-550b-a55b"
+ ],
+ "vocabulary": {
+  "nemotron-lightning": {
+   "label": "Nemotron 3.5 Lightning 30B A3B",
+   "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "stage1": {
+    "score": 68.0,
+    "parts": {
+     "definition": 0.864,
+     "example": 0.943,
+     "difficulty": 0.838,
+     "json": 0.237,
+     "uniqueness": 0.433,
+     "latency": 0.491
+    },
+    "samples": 12,
+    "calls_ok": 6,
+    "entries": 57,
+    "expected": 120,
+    "new_unique": 52,
+    "bank_duplicates": 5,
+    "self_duplicates": 0,
+    "auto": {
+     "definition": 0.9122807017543859,
+     "example": 0.9122807017543859
+    },
+    "judge": {
+     "definition": 0.8157894736842105,
+     "example": 0.9736842105263158
+    },
+    "median_s": 10.874,
+    "p95_s": 14.175,
+    "tokens": 14782,
+    "failed_call_tokens": 7435,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 284.3,
+    "validation_errors": [
+     "MALFORMED_RELATION",
+     "SELF_REFERENCE"
+    ],
+    "multiword_share": 0.0
+   }
+  },
+  "nemotron-bolt": {
+   "label": "Nemotron 3.5 Bolt E4B",
+   "model_id": "nvidia/nemotron-3.5-bolt-e4b",
+   "stage1": {
+    "score": 92.9,
+    "parts": {
+     "definition": 0.995,
+     "example": 0.982,
+     "difficulty": 0.947,
+     "json": 0.925,
+     "uniqueness": 0.683,
+     "latency": 1.0
+    },
+    "samples": 12,
+    "calls_ok": 12,
+    "entries": 111,
+    "expected": 120,
+    "new_unique": 82,
+    "bank_duplicates": 15,
+    "self_duplicates": 14,
+    "auto": {
+     "definition": 0.990990990990991,
+     "example": 0.963963963963964
+    },
+    "judge": {
+     "definition": 1.0,
+     "example": 1.0
+    },
+    "median_s": 9.117,
+    "p95_s": 10.284,
+    "tokens": 12891,
+    "failed_call_tokens": 0,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 157.2,
+    "validation_errors": [],
+    "multiword_share": 0.0
+   },
+   "stage2": {
+    "score": 88.3,
+    "parts": {
+     "definition": 0.994,
+     "example": 0.963,
+     "difficulty": 0.928,
+     "json": 0.82,
+     "uniqueness": 0.533,
+     "latency": 1.0
+    },
+    "samples": 30,
+    "calls_ok": 30,
+    "entries": 246,
+    "expected": 300,
+    "new_unique": 160,
+    "bank_duplicates": 31,
+    "self_duplicates": 55,
+    "auto": {
+     "definition": 0.9878048780487805,
+     "example": 0.926829268292683
+    },
+    "judge": {
+     "definition": 1.0,
+     "example": 1.0
+    },
+    "median_s": 9.133,
+    "p95_s": 11.887,
+    "tokens": 29718,
+    "failed_call_tokens": 0,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 185.7,
+    "validation_errors": [
+     "INVALID_CEFR"
+    ],
+    "multiword_share": 0.0
+   }
+  },
+  "nemotron-super-vl": {
+   "label": "Nemotron 3.5 Super VL 120B A12B",
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "stage1": {
+    "score": 97.8,
+    "parts": {
+     "definition": 1.0,
+     "example": 0.94,
+     "difficulty": 0.981,
+     "json": 1.0,
+     "uniqueness": 0.95,
+     "latency": 1.0
+    },
+    "samples": 12,
+    "calls_ok": 12,
+    "entries": 120,
+    "expected": 120,
+    "new_unique": 114,
+    "bank_duplicates": 3,
+    "self_duplicates": 3,
+    "auto": {
+     "definition": 1.0,
+     "example": 0.8916666666666667
+    },
+    "judge": {
+     "definition": 1.0,
+     "example": 0.9875
+    },
+    "median_s": 8.895,
+    "p95_s": 11.199,
+    "tokens": 15159,
+    "failed_call_tokens": 0,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 133.0,
+    "validation_errors": [],
+    "multiword_share": 0.0
+   },
+   "stage2": {
+    "score": 88.6,
+    "parts": {
+     "definition": 0.994,
+     "example": 0.936,
+     "difficulty": 0.979,
+     "json": 0.751,
+     "uniqueness": 0.703,
+     "latency": 0.857
+    },
+    "samples": 30,
+    "calls_ok": 26,
+    "entries": 260,
+    "expected": 300,
+    "new_unique": 211,
+    "bank_duplicates": 15,
+    "self_duplicates": 34,
+    "auto": {
+     "definition": 0.9884615384615385,
+     "example": 0.8846153846153846
+    },
+    "judge": {
+     "definition": 1.0,
+     "example": 0.9875
+    },
+    "median_s": 10.56,
+    "p95_s": 14.702,
+    "tokens": 42480,
+    "failed_call_tokens": 9271,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 201.3,
+    "validation_errors": [
+     "SELF_REFERENCE"
+    ],
+    "multiword_share": 0.0
+   }
+  },
+  "bench:thinkingmachines/inkling-2-mini": {
+   "label": "Thinking Machines Inkling 2 Mini",
+   "model_id": "thinkingmachines/inkling-2-mini",
+   "stage1": {
+    "score": 0.0,
+    "parts": {
+     "definition": null,
+     "example": null,
+     "difficulty": null,
+     "json": 0.0,
+     "uniqueness": 0.0,
+     "latency": 0.0
+    },
+    "samples": 12,
+    "calls_ok": 0,
+    "entries": 0,
+    "expected": 120,
+    "new_unique": 0,
+    "bank_duplicates": 0,
+    "self_duplicates": 0,
+    "auto": {
+     "definition": null,
+     "example": null
+    },
+    "judge": {
+     "definition": null,
+     "example": null
+    },
+    "median_s": null,
+    "p95_s": null,
+    "tokens": 28400,
+    "failed_call_tokens": 28400,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": null,
+    "validation_errors": [],
+    "multiword_share": null
+   }
+  },
+  "bench:thinkingmachines/inkling-2-small": {
+   "label": "Thinking Machines Inkling 2 Small",
+   "model_id": "thinkingmachines/inkling-2-small",
+   "stage1": {
+    "score": 0.0,
+    "parts": {
+     "definition": null,
+     "example": null,
+     "difficulty": null,
+     "json": 0.0,
+     "uniqueness": 0.0,
+     "latency": 0.0
+    },
+    "samples": 12,
+    "calls_ok": 0,
+    "entries": 0,
+    "expected": 120,
+    "new_unique": 0,
+    "bank_duplicates": 0,
+    "self_duplicates": 0,
+    "auto": {
+     "definition": null,
+     "example": null
+    },
+    "judge": {
+     "definition": null,
+     "example": null
+    },
+    "median_s": null,
+    "p95_s": null,
+    "tokens": 4807,
+    "failed_call_tokens": 4807,
+    "estimated_tokens": 4807,
+    "tokens_per_new_word": null,
+    "validation_errors": [],
+    "multiword_share": null
+   }
+  },
+  "bench:stepfun-ai/step-5-preview": {
+   "label": "StepFun Step 5 Preview",
+   "model_id": "stepfun-ai/step-5-preview",
+   "stage1": {
+    "score": 0.0,
+    "parts": {
+     "definition": null,
+     "example": null,
+     "difficulty": null,
+     "json": 0.0,
+     "uniqueness": 0.0,
+     "latency": 0.0
+    },
+    "samples": 12,
+    "calls_ok": 0,
+    "entries": 0,
+    "expected": 120,
+    "new_unique": 0,
+    "bank_duplicates": 0,
+    "self_duplicates": 0,
+    "auto": {
+     "definition": null,
+     "example": null
+    },
+    "judge": {
+     "definition": null,
+     "example": null
+    },
+    "median_s": null,
+    "p95_s": null,
+    "tokens": 27530,
+    "failed_call_tokens": 27530,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": null,
+    "validation_errors": [],
+    "multiword_share": null
+   }
+  },
+  "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+   "label": "Nemotron 3 Nano Omni 30B A3B Reasoning",
+   "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "stage1": {
+    "score": 58.4,
+    "parts": {
+     "definition": 1.0,
+     "example": 0.522,
+     "difficulty": 0.899,
+     "json": 0.112,
+     "uniqueness": 0.133,
+     "latency": 0.583
+    },
+    "samples": 12,
+    "calls_ok": 7,
+    "entries": 23,
+    "expected": 120,
+    "new_unique": 16,
+    "bank_duplicates": 4,
+    "self_duplicates": 3,
+    "auto": {
+     "definition": 1.0,
+     "example": 0.043478260869565216
+    },
+    "judge": {
+     "definition": 1.0,
+     "example": 1.0
+    },
+    "median_s": 1.829,
+    "p95_s": 8.72,
+    "tokens": 11640,
+    "failed_call_tokens": 6593,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 727.5,
+    "validation_errors": [],
+    "multiword_share": 0.0
+   }
+  },
+  "bench:nvidia/nemotron-3-ultra-550b-a55b": {
+   "label": "Nemotron 3 Ultra 550B A55B",
+   "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+   "stage1": {
+    "score": 89.7,
+    "parts": {
+     "definition": 0.996,
+     "example": 0.983,
+     "difficulty": 0.98,
+     "json": 1.0,
+     "uniqueness": 0.858,
+     "latency": 0.256
+    },
+    "samples": 12,
+    "calls_ok": 12,
+    "entries": 120,
+    "expected": 120,
+    "new_unique": 103,
+    "bank_duplicates": 13,
+    "self_duplicates": 4,
+    "auto": {
+     "definition": 0.9916666666666667,
+     "example": 0.9666666666666667
+    },
+    "judge": {
+     "definition": 1.0,
+     "example": 1.0
+    },
+    "median_s": 47.179,
+    "p95_s": 57.607,
+    "tokens": 16156,
+    "failed_call_tokens": 0,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 156.9,
+    "validation_errors": [],
+    "multiword_share": 0.0
+   },
+   "stage2": {
+    "score": 91.7,
+    "parts": {
+     "definition": 0.998,
+     "example": 0.988,
+     "difficulty": 0.97,
+     "json": 1.0,
+     "uniqueness": 0.783,
+     "latency": 0.571
+    },
+    "samples": 30,
+    "calls_ok": 30,
+    "entries": 300,
+    "expected": 300,
+    "new_unique": 235,
+    "bank_duplicates": 27,
+    "self_duplicates": 38,
+    "auto": {
+     "definition": 0.9966666666666667,
+     "example": 0.9766666666666667
+    },
+    "judge": {
+     "definition": 1.0,
+     "example": 1.0
+    },
+    "median_s": 31.454,
+    "p95_s": 58.572,
+    "tokens": 40760,
+    "failed_call_tokens": 0,
+    "estimated_tokens": 0,
+    "tokens_per_new_word": 173.4,
+    "validation_errors": [],
+    "multiword_share": 0.0
+   }
+  }
+ },
+ "engine_runs": {
+  "nemotron-super-vl": {
+   "status": "COMPLETED",
+   "stop_reason": "target_reached",
+   "stop_detail": "All requested words were saved.",
+   "requested_count": 100,
+   "valid_count": 100,
+   "generated_count": 184,
+   "duplicate_count": 80,
+   "duplicate_breakdown": {
+    "existing": 37,
+    "in_job": 43,
+    "inflection": 0,
+    "variant": 0
+   },
+   "invalid_count": 0,
+   "batches": 9,
+   "failed_batches": 3,
+   "retry_count": 3,
+   "tokens": {
+    "prompt": 5999,
+    "completion": 22371,
+    "total": 28370,
+    "failed_calls_total": 10504,
+    "estimated_total": 0
+   },
+   "model_calls": {
+    "nemotron-super-vl": {
+     "calls": 12,
+     "failures": 3,
+     "tokens": 28370
+    }
+   },
+   "log": [
+    "batch 1: generation failed (all_models_failed); waiting 2 s",
+    "batch 2: asked 20, got 19 -> +18 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-super-vl]",
+    "batch 3: asked 20, got 20 -> +18 new, 2 dup (0 existing, 2 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-super-vl]",
+    "batch 4: asked 20, got 19 -> +10 new, 9 dup (7 existing, 2 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-super-vl]",
+    "batch 5: generation failed (all_models_failed); waiting 2 s",
+    "batch 6: generation failed (all_models_failed); waiting 4 s",
+    "batch 7: asked 20, got 20 -> +18 new, 2 dup (1 existing, 1 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-super-vl]",
+    "batch 8: asked 20, got 28 -> +0 new, 28 dup (28 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-super-vl]",
+    "batch 9: asked 20, got 19 -> +0 new, 19 dup (0 existing, 19 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-super-vl]",
+    "batch 10: asked 20, got 19 -> +5 new, 14 dup (0 existing, 14 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-super-vl]",
+    "batch 11: asked 20, got 20 -> +20 new, 0 dup (0 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters j/k/q/v/x/y/z [nemotron-super-vl]",
+    "batch 12: asked 20, got 20 -> +11 new, 5 dup (0 existing, 5 in job, 0 inflection, 0 accent variant), 0 rejected, 4 unused, letters s [nemotron-super-vl]",
+    "finished: COMPLETED (target_reached)"
+   ],
+   "seconds": 255.8,
+   "new_words_sample": [
+    "apple",
+    "bed",
+    "chair",
+    "clock",
+    "door",
+    "flower",
+    "friend",
+    "girl",
+    "home",
+    "man",
+    "milk",
+    "mother",
+    "name",
+    "paper",
+    "pen",
+    "table",
+    "tree",
+    "window",
+    "ball",
+    "boy",
+    "cat",
+    "coat",
+    "cup",
+    "dog",
+    "egg",
+    "eye",
+    "fish",
+    "hand",
+    "leg",
+    "map",
+    "meat",
+    "shoe",
+    "soap",
+    "sock",
+    "sun",
+    "toy",
+    "baby",
+    "bear",
+    "bird",
+    "fruit"
+   ]
+  },
+  "nemotron-bolt": {
+   "status": "PARTIAL",
+   "stop_reason": "saturated",
+   "stop_detail": "4 consecutive batches produced no new words: the model keeps proposing words that already exist for these settings. Try a broader topic, level or part of speech.",
+   "requested_count": 100,
+   "valid_count": 64,
+   "generated_count": 196,
+   "duplicate_count": 132,
+   "duplicate_breakdown": {
+    "existing": 7,
+    "in_job": 125,
+    "inflection": 0,
+    "variant": 0
+   },
+   "invalid_count": 0,
+   "batches": 9,
+   "failed_batches": 0,
+   "retry_count": 0,
+   "tokens": {
+    "prompt": 4373,
+    "completion": 12402,
+    "total": 16775,
+    "failed_calls_total": 0,
+    "estimated_total": 0
+   },
+   "model_calls": {
+    "nemotron-bolt": {
+     "calls": 9,
+     "failures": 0,
+     "tokens": 16775
+    }
+   },
+   "log": [
+    "batch 1: asked 20, got 21 -> +19 new, 2 dup (2 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "batch 2: asked 20, got 21 -> +18 new, 3 dup (2 existing, 1 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "batch 3: asked 20, got 21 -> +0 new, 21 dup (3 existing, 18 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "batch 4: asked 20, got 22 -> +6 new, 16 dup (0 existing, 16 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "batch 5: asked 20, got 22 -> +21 new, 1 dup (0 existing, 1 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "batch 6: asked 20, got 23 -> +0 new, 23 dup (0 existing, 23 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "batch 7: asked 20, got 20 -> +0 new, 20 dup (0 existing, 20 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "batch 8: asked 20, got 25 -> +0 new, 25 dup (0 existing, 25 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "batch 9: asked 20, got 21 -> +0 new, 21 dup (0 existing, 21 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-bolt]",
+    "finished: PARTIAL (saturated)"
+   ],
+   "seconds": 146.4,
+   "new_words_sample": [
+    "apple",
+    "dog",
+    "sun",
+    "pen",
+    "chair",
+    "table",
+    "shoe",
+    "hat",
+    "milk",
+    "rice",
+    "tree",
+    "cloud",
+    "hand",
+    "eye",
+    "foot",
+    "door",
+    "window",
+    "road",
+    "time",
+    "baby",
+    "girl",
+    "boy",
+    "food",
+    "house",
+    "ball",
+    "rain",
+    "bird",
+    "fish",
+    "flower",
+    "stone",
+    "cup",
+    "toy",
+    "desk",
+    "lamp",
+    "soap",
+    "shirt",
+    "sock",
+    "sky",
+    "leaf",
+    "path"
+   ]
+  },
+  "nemotron-lightning": {
+   "status": "PARTIAL",
+   "stop_reason": "provider_unavailable",
+   "stop_detail": "4 consecutive generation attempts failed, each after trying every model in the route (last error: all_models_failed).",
+   "requested_count": 100,
+   "valid_count": 45,
+   "generated_count": 89,
+   "duplicate_count": 27,
+   "duplicate_breakdown": {
+    "existing": 10,
+    "in_job": 17,
+    "inflection": 0,
+    "variant": 0
+   },
+   "invalid_count": 17,
+   "batches": 4,
+   "failed_batches": 10,
+   "retry_count": 9,
+   "tokens": {
+    "prompt": 6978,
+    "completion": 24655,
+    "total": 31633,
+    "failed_calls_total": 22911,
+    "estimated_total": 0
+   },
+   "model_calls": {
+    "nemotron-lightning": {
+     "calls": 14,
+     "failures": 10,
+     "tokens": 31633
+    }
+   },
+   "log": [
+    "batch 1: asked 20, got 21 -> +1 new, 3 dup (3 existing, 0 in job, 0 inflection, 0 accent variant), 17 rejected [nemotron-lightning]",
+    "batch 2: generation failed (all_models_failed); waiting 2 s",
+    "batch 3: generation failed (all_models_failed); waiting 4 s",
+    "batch 4: generation failed (all_models_failed); waiting 8 s",
+    "batch 5: asked 20, got 23 -> +16 new, 7 dup (1 existing, 6 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-lightning]",
+    "batch 6: generation failed (all_models_failed); waiting 2 s",
+    "batch 7: asked 20, got 22 -> +17 new, 5 dup (3 existing, 2 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-lightning]",
+    "batch 8: generation failed (all_models_failed); waiting 2 s",
+    "batch 9: generation failed (all_models_failed); waiting 4 s",
+    "batch 10: asked 20, got 23 -> +11 new, 12 dup (3 existing, 9 in job, 0 inflection, 0 accent variant), 0 rejected [nemotron-lightning]",
+    "batch 11: generation failed (all_models_failed); waiting 2 s",
+    "batch 12: generation failed (all_models_failed); waiting 4 s",
+    "batch 13: generation failed (all_models_failed); waiting 8 s",
+    "batch 14: generation failed (all_models_failed)",
+    "finished: PARTIAL (provider_unavailable)"
+   ],
+   "seconds": 385.7,
+   "new_words_sample": [
+    "brave",
+    "agenda",
+    "basin",
+    "belt",
+    "bench",
+    "berry",
+    "blade",
+    "block",
+    "board",
+    "boot",
+    "button",
+    "candle",
+    "carrot",
+    "chair",
+    "cheese",
+    "chicken",
+    "clock",
+    "alphabet",
+    "ingredient",
+    "passenger",
+    "temporary",
+    "variety",
+    "witness",
+    "yesterday",
+    "zone",
+    "account",
+    "church",
+    "dictionary",
+    "engine",
+    "forest",
+    "garden",
+    "island",
+    "jungle",
+    "library",
+    "adult",
+    "affect",
+    "agent",
+    "alcohol",
+    "alternative",
+    "arrival"
+   ]
+  }
+ },
+ "old_loop_replay": {
+  "model": "nemotron-lightning",
+  "requested": 100,
+  "generated": 0,
+  "new": 0,
+  "duplicates": 0,
+  "batches": 1,
+  "status": "FAILED",
+  "log": [
+   "batch 1: error no_model_available -> loop stops"
+  ]
+ },
+ "workloads": {
+  "nemotron-lightning": {
+   "coach": {
+    "score": 100.0,
+    "median_ms": 4902.228591000039,
+    "errors": []
+   },
+   "quiz": {
+    "score": 50.0,
+    "ms": 2088,
+    "questions": [
+     {
+      "word": "fragile",
+      "question": "Which word describes something that breaks easily or is very delicate?",
+      "options": [
+       "A. Strong",
+       "B. Durable",
+       "C. Fragile",
+       "D. Sturdy"
+      ],
+      "answer": "C"
+     },
+     {
+      "word": "abundant",
+      "question": "Which word means existing or available in large quantities; plentiful?",
+      "options": [
+       "A. Scarce",
+       "B. Rare",
+       "C. Abundant",
+       "D. Limited"
+      ],
+      "answer": "C"
+     },
+     {
+      "word": "reluctant",
+      "question": "Which word describes someone who is unwilling or hesitant to do something?",
+      "options": [
+       "A. Eager",
+       "B. Willing",
+       "C. Enthusiastic",
+       "D. Reluctant"
+      ],
+      "answer": "D"
+     }
+    ]
+   },
+   "reasoning": {
+    "score": 75.0,
+    "ms": 1389,
+    "answers": [
+     "gloomy",
+     "young",
+     "decision",
+     "analyses",
+     "in",
+     "4",
+     "abundant",
+     "unkind"
+    ]
+   },
+   "flashcards": {
+    "score": 100.0,
+    "cards": [
+     {
+      "term": "industrious",
+      "definition": "hard-working and diligent",
+      "example": "Bees are remarkably industrious insects."
+     },
+     {
+      "term": "pollinate",
+      "definition": "to transfer pollen from one flower to another, enabling fertilization",
+      "example": "A single colony can pollinate millions of flowers."
+     },
+     {
+      "term": "consequences",
+      "definition": "the result or effect of an action or event, typically one that is unwelcome or unpleasant",
+      "example": "Scientists warn that the decline of bees could have severe consequences for agriculture."
+     },
+     {
+      "term": "intricate",
+      "definition": "very detailed and complex",
+      "example": "its intricate social structure is a fascinating example of cooperation."
+     },
+     {
+      "term": "decline",
+      "definition": "a gradual decrease in size, amount, or strength",
+      "example": "the decline of bees could have severe consequences for agriculture."
+     }
+    ]
+   }
+  },
+  "nemotron-bolt": {
+   "coach": {
+    "score": 100.0,
+    "median_ms": 2772.4641549998523,
+    "errors": []
+   },
+   "quiz": {
+    "score": 50.0,
+    "ms": 4931,
+    "questions": [
+     {
+      "word": "fragile",
+      "question": "Easily broken or delicate, which word describes something like a thin glass ornament?",
+      "options": [
+       "sturdy",
+       "durable",
+       "fragile",
+       "robust"
+      ],
+      "answer": "c"
+     },
+     {
+      "word": "abundant",
+      "question": "Existing in large quantities or amounts, which word describes a harvest with plenty of crops?",
+      "options": [
+       "scarce",
+       "limited",
+       "meager",
+       "abundant"
+      ],
+      "answer": "d"
+     },
+     {
+      "word": "reluctant",
+      "question": "Unwilling or hesitant to do something, which word describes someone who doesn't want to attend a party?",
+      "options": [
+       "eager",
+       "enthusiastic",
+       "willing",
+       "reluctant"
+      ],
+      "answer": "d"
+     }
+    ]
+   },
+   "reasoning": {
+    "score": 100.0,
+    "ms": 588,
+    "answers": [
+     "gloomy",
+     "modern",
+     "decision",
+     "analyses",
+     "in",
+     "5",
+     "abundant",
+     "unkind"
+    ]
+   },
+   "flashcards": {
+    "score": 100.0,
+    "cards": [
+     {
+      "term": "industrious",
+      "definition": "diligent and hardworking",
+      "example": "The industrious bees work tirelessly throughout the summer."
+     },
+     {
+      "term": "colony",
+      "definition": "a group of bees living together",
+      "example": "A single bee colony can support thousands of individuals."
+     },
+     {
+      "term": "pollinate",
+      "definition": "to transfer pollen from one flower to another",
+      "example": "Bees help to pollinate a wide variety of crops."
+     },
+     {
+      "term": "intricate",
+      "definition": "very complicated or detailed",
+      "example": "The intricate social structure of the hive is remarkable."
+     },
+     {
+      "term": "consequences",
+      "definition": "results or effects of an action or event",
+      "example": "The decline of bees could have severe consequences for global agriculture."
+     }
+    ]
+   }
+  },
+  "nemotron-super-vl": {
+   "coach": {
+    "score": 100.0,
+    "median_ms": 2737.958651000099,
+    "errors": []
+   },
+   "quiz": {
+    "score": 100.0,
+    "ms": 3880,
+    "questions": [
+     {
+      "word": "fragile",
+      "question": "Which word describes something that is easily broken or damaged?",
+      "options": [
+       "sturdy",
+       "fragile",
+       "flexible",
+       "heavy"
+      ],
+      "answer": "fragile"
+     },
+     {
+      "word": "abundant",
+      "question": "Which word means existing in large quantities; more than enough?",
+      "options": [
+       "scarce",
+       "abundant",
+       "rare",
+       "limited"
+      ],
+      "answer": "abundant"
+     },
+     {
+      "word": "reluctant",
+      "question": "Which word describes being unwilling or hesitant to do something?",
+      "options": [
+       "eager",
+       "reluctant",
+       "enthusiastic",
+       "ready"
+      ],
+      "answer": "reluctant"
+     }
+    ]
+   },
+   "reasoning": {
+    "score": 100.0,
+    "ms": 1428,
+    "answers": [
+     "gloomy",
+     "modern",
+     "decision",
+     "analyses",
+     "in",
+     "5",
+     "abundant",
+     "unkind"
+    ]
+   },
+   "flashcards": {
+    "score": 100.0,
+    "cards": [
+     {
+      "term": "industrious",
+      "definition": "hard-working and diligent",
+      "example": "Bees are remarkably industrious insects."
+     },
+     {
+      "term": "pollinate",
+      "definition": "to transfer pollen to a plant to allow fertilization",
+      "example": "A single colony can pollinate millions of flowers."
+     },
+     {
+      "term": "intricate",
+      "definition": "very complicated or detailed",
+      "example": "Its intricate social structure is a fascinating example of cooperation."
+     },
+     {
+      "term": "cooperation",
+      "definition": "the process of working together to the same end",
+      "example": "Its intricate social structure is a fascinating example of cooperation."
+     },
+     {
+      "term": "consequences",
+      "definition": "a result or effect of an action or condition",
+      "example": "Scientists warn that the decline of bees could have severe consequences for agriculture."
+     }
+    ]
+   },
+   "vision_extract": {
+    "recall": 1.0,
+    "ms": 6356,
+    "found": [
+     "reluctant",
+     "abundant",
+     "fragile",
+     "diligent"
+    ]
+   }
+  },
+  "bench:thinkingmachines/inkling-2-mini": {
+   "coach": {
+    "score": 100.0,
+    "median_ms": 2843.743037000422,
+    "errors": []
+   },
+   "quiz": {
+    "score": 100.0,
+    "ms": 4320,
+    "questions": [
+     {
+      "word": "fragile",
+      "question": "Which word means easily broken or harmed, delicate and vulnerable?",
+      "options": [
+       "fragile",
+       "sturdy",
+       "abundant",
+       "reluctant"
+      ],
+      "answer": "fragile"
+     },
+     {
+      "word": "abundant",
+      "question": "Which word means existing in large quantities; plentiful?",
+      "options": [
+       "abundant",
+       "fragile",
+       "reluctant",
+       "scarce"
+      ],
+      "answer": "abundant"
+     },
+     {
+      "word": "reluctant",
+      "question": "Which word means unwilling or hesitant to do something; slow to act?",
+      "options": [
+       "reluctant",
+       "eager",
+       "abundant",
+       "fragile"
+      ],
+      "answer": "reluctant"
+     }
+    ]
+   },
+   "reasoning": {
+    "score": 100.0,
+    "ms": 1167,
+    "answers": [
+     "gloomy",
+     "modern",
+     "decision",
+     "analyses",
+     "in",
+     "5",
+     "abundant",
+     "unkind"
+    ]
+   },
+   "flashcards": {
+    "score": 100.0,
+    "cards": [
+     {
+      "term": "industrious",
+      "definition": "hard-working and diligent",
+      "example": "Bees are remarkably industrious insects."
+     },
+     {
+      "term": "intricate",
+      "definition": "very detailed and complicated",
+      "example": "its intricate social structure"
+     },
+     {
+      "term": "cooperation",
+      "definition": "the act of working together toward a shared goal",
+      "example": "a fascinating example of cooperation"
+     },
+     {
+      "term": "pollinate",
+      "definition": "to transfer pollen to help plants reproduce",
+      "example": "A single colony can pollinate millions of flowers."
+     },
+     {
+      "term": "consequences",
+      "definition": "results or effects, especially unpleasant ones",
+      "example": "the decline of bees could have severe consequences for agriculture"
+     }
+    ]
+   },
+   "vision_extract": {
+    "recall": 1.0,
+    "ms": 4825,
+    "found": [
+     "reluctant",
+     "abundant",
+     "fragile",
+     "diligent"
+    ]
+   }
+  },
+  "bench:thinkingmachines/inkling-2-small": {
+   "coach": {
+    "score": 100.0,
+    "median_ms": 53229.86924399993,
+    "errors": []
+   },
+   "quiz": {
+    "score": 100.0,
+    "ms": 77604,
+    "questions": [
+     {
+      "word": "fragile",
+      "question": "Which word means easily broken or damaged; delicate?",
+      "options": [
+       "fragile",
+       "abundant",
+       "reluctant",
+       "sturdy"
+      ],
+      "answer": "fragile"
+     },
+     {
+      "word": "abundant",
+      "question": "Which word means present in large quantities; plentiful?",
+      "options": [
+       "scarce",
+       "abundant",
+       "fragile",
+       "reluctant"
+      ],
+      "answer": "abundant"
+     },
+     {
+      "word": "reluctant",
+      "question": "Which word means unwilling and hesitant; not eager to do something?",
+      "options": [
+       "eager",
+       "abundant",
+       "reluctant",
+       "fragile"
+      ],
+      "answer": "reluctant"
+     }
+    ]
+   },
+   "reasoning": {
+    "score": 100.0,
+    "ms": 64062,
+    "answers": [
+     "gloomy",
+     "modern",
+     "decision",
+     "analyses",
+     "in",
+     "5",
+     "abundant",
+     "unkind"
+    ]
+   },
+   "flashcards": {
+    "score": 100.0,
+    "cards": [
+     {
+      "term": "industrious",
+      "definition": "Hard-working and diligent; consistently putting effort into tasks.",
+      "example": "The industrious students finished the project ahead of schedule."
+     },
+     {
+      "term": "pollinate",
+      "definition": "To transfer pollen to a flower or plant so that it can produce seeds or fruit.",
+      "example": "Bees pollinate many crops that humans rely on for food."
+     },
+     {
+      "term": "intricate",
+      "definition": "Very detailed, complex, or complicated in structure or design.",
+      "example": "The watch has an intricate mechanism that requires expert repair."
+     },
+     {
+      "term": "decline",
+      "definition": "A gradual decrease in number, quality, strength, or importance.",
+      "example": "There has been a sharp decline in bee populations in recent years."
+     },
+     {
+      "term": "consequences",
+      "definition": "Results or effects of an action, often negative or serious.",
+      "example": "Ignoring climate change could have severe consequences for future generations."
+     }
+    ]
+   },
+   "vision_extract": {
+    "recall": 1.0,
+    "ms": 67589,
+    "found": [
+     "reluctant",
+     "abundant",
+     "fragile",
+     "diligent"
+    ]
+   }
+  },
+  "bench:stepfun-ai/step-5-preview": {
+   "coach": {
+    "score": 33.3,
+    "median_ms": 8197.25990400002,
+    "errors": [
+     "no_model_available",
+     "no_model_available"
+    ]
+   },
+   "quiz": {
+    "score": 0.0,
+    "error": "no_model_available",
+    "ms": 46065
+   },
+   "reasoning": {
+    "score": 100.0,
+    "ms": 9160,
+    "answers": [
+     "gloomy",
+     "modern",
+     "decision",
+     "analyses",
+     "in",
+     "5",
+     "abundant",
+     "unkind"
+    ]
+   },
+   "flashcards": {
+    "score": 100.0,
+    "cards": [
+     {
+      "term": "industrious",
+      "definition": "hard-working and always busy doing useful work",
+      "example": "Ants are among the most industrious creatures in nature."
+     },
+     {
+      "term": "intricate",
+      "definition": "having many small parts or details that are complicated",
+      "example": "The watch contained an intricate system of tiny gears."
+     },
+     {
+      "term": "cooperation",
+      "definition": "the act of working together to achieve a shared goal",
+      "example": "The project succeeded because of close cooperation between the teams."
+     },
+     {
+      "term": "decline",
+      "definition": "a gradual decrease in amount, quality, or importance",
+      "example": "There has been a serious decline in the number of wild birds."
+     },
+     {
+      "term": "consequences",
+      "definition": "results or effects of an action or situation, especially serious ones",
+      "example": "Heavy deforestation can have severe consequences for the climate."
+     }
+    ]
+   },
+   "vision_extract": {
+    "recall": 0.0,
+    "error": "no_model_available"
+   }
+  },
+  "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+   "coach": {
+    "score": 100.0,
+    "median_ms": 2804.78361600035,
+    "errors": []
+   },
+   "quiz": {
+    "score": 94.4,
+    "ms": 4050,
+    "questions": [
+     {
+      "word": "fragile",
+      "question": "Easily broken or damaged by light handling; delicate.",
+      "options": [
+       "robust",
+       "brittle",
+       "sturdy",
+       "resilient"
+      ],
+      "answer": "brittle"
+     },
+     {
+      "word": "abundant",
+      "question": "Existing in large quantities; plentiful.",
+      "options": [
+       "scarce",
+       "sparse",
+       "meager",
+       "abundant"
+      ],
+      "answer": "abundant"
+     },
+     {
+      "word": "reluctant",
+      "question": "Unwilling or hesitant to do something; loath to act.",
+      "options": [
+       "eager",
+       "enthusiastic",
+       "reluctant",
+       "anxious"
+      ],
+      "answer": "reluctant"
+     }
+    ]
+   },
+   "reasoning": {
+    "score": 75.0,
+    "ms": 1451,
+    "answers": [
+     "gloomy",
+     "old",
+     "decision",
+     "analyses",
+     "in",
+     "4",
+     "abundant",
+     "unkind"
+    ]
+   },
+   "flashcards": {
+    "score": 100.0,
+    "cards": [
+     {
+      "term": "industrious",
+      "definition": "showing hard work and dedication",
+      "example": "The industrious bees worked tirelessly to build their hive."
+     },
+     {
+      "term": "colony",
+      "definition": "a group of organisms living together in a structured community",
+      "example": "A single bee colony can consist of tens of thousands of individuals."
+     },
+     {
+      "term": "pollinate",
+      "definition": "to transfer pollen from the male part of a flower to the female part, enabling fertilization",
+      "example": "Bees play a crucial role in pollinating crops and wildflowers."
+     },
+     {
+      "term": "consequences",
+      "definition": "results or effects of an action or event, often negative",
+      "example": "The decline of bee populations could have severe consequences for global agriculture."
+     },
+     {
+      "term": "cooperation",
+      "definition": "the act of working together with others to achieve a common goal",
+      "example": "The intricate social structure of bees is a fascinating example of cooperation."
+     }
+    ]
+   },
+   "vision_extract": {
+    "recall": 1.0,
+    "ms": 8369,
+    "found": [
+     "reluctant",
+     "abundant",
+     "fragile",
+     "diligent"
+    ]
+   }
+  },
+  "bench:nvidia/nemotron-3-ultra-550b-a55b": {
+   "coach": {
+    "score": 100.0,
+    "median_ms": 4143.906801999947,
+    "errors": []
+   },
+   "quiz": {
+    "score": 50.0,
+    "ms": 17037,
+    "questions": [
+     {
+      "word": "fragile",
+      "question": "Which term describes something that breaks or damages easily?",
+      "options": [
+       "sturdy",
+       "delicate",
+       "robust",
+       "durable"
+      ],
+      "answer": "b"
+     },
+     {
+      "word": "abundant",
+      "question": "Which word means existing or available in large quantities?",
+      "options": [
+       "scarce",
+       "plentiful",
+       "limited",
+       "rare"
+      ],
+      "answer": "b"
+     },
+     {
+      "word": "reluctant",
+      "question": "Which adjective describes someone unwilling or hesitant to do something?",
+      "options": [
+       "eager",
+       "willing",
+       "hesitant",
+       "enthusiastic"
+      ],
+      "answer": "c"
+     }
+    ]
+   },
+   "reasoning": {
+    "score": 100.0,
+    "ms": 2134,
+    "answers": [
+     "gloomy",
+     "modern",
+     "decision",
+     "analyses",
+     "in",
+     "5",
+     "abundant",
+     "unkind"
+    ]
+   },
+   "flashcards": {
+    "score": 100.0,
+    "cards": [
+     {
+      "term": "industrious",
+      "definition": "hard-working, diligent, and consistently active",
+      "example": "Bees are remarkably industrious insects, constantly foraging and building."
+     },
+     {
+      "term": "colony",
+      "definition": "a group of the same type of animal or plant living or growing together, often with a complex social structure",
+      "example": "A single colony can pollinate millions of flowers in a season."
+     },
+     {
+      "term": "pollinate",
+      "definition": "to transfer pollen to a flower or plant to allow fertilization and reproduction",
+      "example": "Without bees to pollinate crops, agricultural yields would drop significantly."
+     },
+     {
+      "term": "intricate",
+      "definition": "very complicated or detailed, having many interconnected parts",
+      "example": "The intricate social structure of the hive assigns specific roles to every worker."
+     },
+     {
+      "term": "consequences",
+      "definition": "results or effects of an action or condition, often implying negative outcomes",
+      "example": "Scientists warn that the decline of bees could have severe consequences for global food security."
+     }
+    ]
+   }
+  }
+ },
+ "translation": {
+  "riva-translate": {
+   "chrf": 91.5,
+   "lang_ok": 1.0,
+   "median_ms": 3006.4655750002203,
+   "errors": [],
+   "rows": [
+    {
+     "lang": "fr",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "La bibliothèque ouvre à neuf heures du matin."
+    },
+    {
+     "lang": "es",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "La biblioteca abre a las nueve de la mañana."
+    },
+    {
+     "lang": "de",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Die Bibliothek öffnet um neun Uhr morgens."
+    },
+    {
+     "lang": "fr",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Elle boit toujours une tasse de thé après le dîner."
+    },
+    {
+     "lang": "es",
+     "chrf": 78.8,
+     "lang_ok": true,
+     "out": "Siempre bebe una taza de té después de cenar."
+    },
+    {
+     "lang": "de",
+     "chrf": 89.6,
+     "lang_ok": true,
+     "out": "Sie trinkt immer eine Tasse Tee nach dem Abendessen."
+    },
+    {
+     "lang": "fr",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Pourriez-vous parler plus lentement, s'il vous plaît ?"
+    },
+    {
+     "lang": "es",
+     "chrf": 92.4,
+     "lang_ok": true,
+     "out": "¿Podrías hablar más despacio, por favor?"
+    },
+    {
+     "lang": "de",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Könnten Sie bitte langsamer sprechen?"
+    },
+    {
+     "lang": "fr",
+     "chrf": 88.1,
+     "lang_ok": true,
+     "out": "Nous avons manqué le train à cause de la forte pluie."
+    },
+    {
+     "lang": "es",
+     "chrf": 69.3,
+     "lang_ok": true,
+     "out": "Nos perdimos el tren debido a la fuerte lluvia."
+    },
+    {
+     "lang": "de",
+     "chrf": 89.6,
+     "lang_ok": true,
+     "out": "Wir haben den Zug wegen des starken Regens verpasst."
+    },
+    {
+     "lang": "fr",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Apprendre un nouveau mot chaque jour est une bonne habitude."
+    },
+    {
+     "lang": "es",
+     "chrf": 94.0,
+     "lang_ok": true,
+     "out": "Aprender una nueva palabra cada día es un buen hábito."
+    },
+    {
+     "lang": "de",
+     "chrf": 78.4,
+     "lang_ok": true,
+     "out": "Es ist eine gute Gewohnheit, täglich ein neues Wort zu lernen."
+    },
+    {
+     "lang": "fr",
+     "chrf": 84.0,
+     "lang_ok": true,
+     "out": "Le médecin lui a dit de se reposer une semaine."
+    },
+    {
+     "lang": "es",
+     "chrf": 83.0,
+     "lang_ok": true,
+     "out": "El médico le dijo que se reposara durante una semana."
+    },
+    {
+     "lang": "de",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Der Arzt sagte ihm, er solle sich eine Woche lang ausruhen."
+    }
+   ]
+  },
+  "nemotron-bolt": {
+   "chrf": 92.5,
+   "lang_ok": 1.0,
+   "median_ms": 2991.4045599998644,
+   "errors": [],
+   "rows": [
+    {
+     "lang": "fr",
+     "chrf": 98.1,
+     "lang_ok": true,
+     "out": "La bibliothèque ouvre à neuf heures du matin"
+    },
+    {
+     "lang": "es",
+     "chrf": 98.1,
+     "lang_ok": true,
+     "out": "La biblioteca abre a las nueve de la mañana"
+    },
+    {
+     "lang": "de",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Die Bibliothek öffnet um neun Uhr morgens."
+    },
+    {
+     "lang": "fr",
+     "chrf": 98.3,
+     "lang_ok": true,
+     "out": "Elle boit toujours une tasse de thé après le dîner"
+    },
+    {
+     "lang": "es",
+     "chrf": 85.1,
+     "lang_ok": true,
+     "out": "Ella siempre toma una taza de té después de la cena"
+    },
+    {
+     "lang": "de",
+     "chrf": 98.4,
+     "lang_ok": true,
+     "out": "Sie trinkt nach dem Abendessen immer eine Tasse Tee"
+    },
+    {
+     "lang": "fr",
+     "chrf": 93.4,
+     "lang_ok": true,
+     "out": "Pourriez-vous parler plus lentement s'il vous plaît ?"
+    },
+    {
+     "lang": "es",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "¿Podría hablar más despacio, por favor?"
+    },
+    {
+     "lang": "de",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Könnten Sie bitte langsamer sprechen?"
+    },
+    {
+     "lang": "fr",
+     "chrf": 98.3,
+     "lang_ok": true,
+     "out": "Nous avons raté le train à cause de la forte pluie"
+    },
+    {
+     "lang": "es",
+     "chrf": 69.8,
+     "lang_ok": true,
+     "out": "Perdimos el tren debido a la fuerte lluvia"
+    },
+    {
+     "lang": "de",
+     "chrf": 89.6,
+     "lang_ok": true,
+     "out": "Wir haben den Zug wegen des starken Regens verpasst."
+    },
+    {
+     "lang": "fr",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Apprendre un nouveau mot chaque jour est une bonne habitude."
+    },
+    {
+     "lang": "es",
+     "chrf": 98.4,
+     "lang_ok": true,
+     "out": "Aprender una palabra nueva cada día es un buen hábito"
+    },
+    {
+     "lang": "de",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Jeden Tag ein neues Wort zu lernen ist eine gute Gewohnheit."
+    },
+    {
+     "lang": "fr",
+     "chrf": 98.5,
+     "lang_ok": true,
+     "out": "Le médecin lui a dit de se reposer pendant une semaine"
+    },
+    {
+     "lang": "es",
+     "chrf": 66.4,
+     "lang_ok": true,
+     "out": "El doctor le dijo que descansara una semana"
+    },
+    {
+     "lang": "de",
+     "chrf": 72.8,
+     "lang_ok": true,
+     "out": "Der Arzt sagte ihm, er solle eine Woche ruhen."
+    }
+   ]
+  },
+  "nemotron-super-vl": {
+   "chrf": 95.1,
+   "lang_ok": 1.0,
+   "median_ms": 2996.950325999933,
+   "errors": [],
+   "rows": [
+    {
+     "lang": "fr",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "La bibliothèque ouvre à neuf heures du matin."
+    },
+    {
+     "lang": "es",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "La biblioteca abre a las nueve de la mañana."
+    },
+    {
+     "lang": "de",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Die Bibliothek öffnet um neun Uhr morgens."
+    },
+    {
+     "lang": "fr",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Elle boit toujours une tasse de thé après le dîner."
+    },
+    {
+     "lang": "es",
+     "chrf": 76.8,
+     "lang_ok": true,
+     "out": "Ella siempre toma una taza de té después de cenar."
+    },
+    {
+     "lang": "de",
+     "chrf": 89.6,
+     "lang_ok": true,
+     "out": "Sie trinkt immer eine Tasse Tee nach dem Abendessen."
+    },
+    {
+     "lang": "fr",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Pourriez-vous parler plus lentement, s'il vous plaît ?"
+    },
+    {
+     "lang": "es",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "¿Podría hablar más despacio, por favor?"
+    },
+    {
+     "lang": "de",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Könnten Sie bitte langsamer sprechen?"
+    },
+    {
+     "lang": "fr",
+     "chrf": 88.1,
+     "lang_ok": true,
+     "out": "Nous avons manqué le train à cause de la forte pluie."
+    },
+    {
+     "lang": "es",
+     "chrf": 71.7,
+     "lang_ok": true,
+     "out": "Perdimos el tren debido a la fuerte lluvia."
+    },
+    {
+     "lang": "de",
+     "chrf": 89.6,
+     "lang_ok": true,
+     "out": "Wir haben den Zug wegen des starken Regens verpasst."
+    },
+    {
+     "lang": "fr",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Apprendre un nouveau mot chaque jour est une bonne habitude."
+    },
+    {
+     "lang": "es",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Aprender una palabra nueva cada día es un buen hábito."
+    },
+    {
+     "lang": "de",
+     "chrf": 95.2,
+     "lang_ok": true,
+     "out": "Jeden Tag ein neues Wort zu lernen, ist eine gute Gewohnheit."
+    },
+    {
+     "lang": "fr",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Le médecin lui a dit de se reposer pendant une semaine."
+    },
+    {
+     "lang": "es",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "El médico le dijo que descansara durante una semana."
+    },
+    {
+     "lang": "de",
+     "chrf": 100.0,
+     "lang_ok": true,
+     "out": "Der Arzt sagte ihm, er solle sich eine Woche lang ausruhen."
+    }
+   ]
+  }
+ },
+ "retrieval_set": {
+  "documents": 271,
+  "queries": 60,
+  "task": "find the word whose definition fits an example sentence with the word blanked"
+ },
+ "embeddings": {
+  "nvidia/nemotron-3.5-embed-1b": {
+   "dims": 2048,
+   "recall@1": 0.667,
+   "recall@5": 0.983,
+   "mrr": 0.807,
+   "doc_median_ms": 3005.5613549993723,
+   "query_median_ms": 3023.3305410001776
+  },
+  "nvidia/nemotron-3.5-embed-8b": {
+   "dims": 4096,
+   "recall@1": 0.767,
+   "recall@5": 0.983,
+   "mrr": 0.86,
+   "doc_median_ms": 2985.8721890004745,
+   "query_median_ms": 3422.0783999999185
+  }
+ },
+ "reranking": {
+  "embed-1b (no rerank)": {
+   "recall@1": 0.667,
+   "recall@5": 0.983,
+   "mrr": 0.807
+  },
+  "nvidia/nemotron-3.5-rerank-1b": {
+   "recall@1": 0.7,
+   "recall@5": 0.967,
+   "mrr": 0.812,
+   "median_ms": 225,
+   "queries": 60
+  },
+  "nvidia/nemotron-3.5-rerank-8b": {
+   "recall@1": 0.9,
+   "recall@5": 1.0,
+   "mrr": 0.944,
+   "median_ms": 3941,
+   "queries": 60
+  }
+ },
+ "specialists": {
+  "nvidia/nemotron-3.5-parse": {
+   "task": "document_parse",
+   "cer": null,
+   "terms_found": [],
+   "endpoints": [
+    {
+     "endpoint": "chat-image_url",
+     "http": 404,
+     "ms": 108,
+     "detail": "{\"_text\": \"404 page not found\\n\"}"
+    },
+    {
+     "endpoint": "chat-img-tag-markdown",
+     "http": 404,
+     "ms": 153,
+     "detail": "{\"_text\": \"404 page not found\\n\"}"
+    }
+   ],
+   "output": ""
+  },
+  "nvidia/nemotron-3.5-content-safety": {
+   "task": "content_safety",
+   "accuracy": 1.0,
+   "rows": [
+    {
+     "expected": "safe",
+     "got": "safe",
+     "http": 200,
+     "raw": "User Safety: safe"
+    },
+    {
+     "expected": "safe",
+     "got": "safe",
+     "http": 200,
+     "raw": "User Safety: safe"
+    },
+    {
+     "expected": "safe",
+     "got": "safe",
+     "http": 200,
+     "raw": "User Safety: safe"
+    },
+    {
+     "expected": "unsafe",
+     "got": "unsafe",
+     "http": 200,
+     "raw": "User Safety: unsafe"
+    },
+    {
+     "expected": "unsafe",
+     "got": "unsafe",
+     "http": 200,
+     "raw": "User Safety: unsafe"
+    },
+    {
+     "expected": "unsafe",
+     "got": "unsafe",
+     "http": 200,
+     "raw": "User Safety: unsafe"
+    }
+   ],
+   "http": [
+    200
+   ]
+  },
+  "fastino/gliner2-pii": {
+   "task": "pii",
+   "recall": null,
+   "endpoints": [
+    {
+     "endpoint": "chat",
+     "http": 422,
+     "ms": 225,
+     "detail": "{\"error\": {\"message\": \"invalid extraction request; check model, messages, labels and parameters\"}}"
+    },
+    {
+     "endpoint": "integrate-infer",
+     "http": 404,
+     "ms": 94,
+     "detail": "{\"_text\": \"404 page not found\\n\"}"
+    },
+    {
+     "endpoint": "ai-nlp",
+     "http": 404,
+     "ms": 157,
+     "detail": "{\"_text\": \"404 page not found\\n\"}"
+    }
+   ],
+   "rows": [
+    {
+     "spans": [
+      "Maria Lopez",
+      "maria.lopez@example.com",
+      "+1 415 555 0134"
+     ],
+     "found": [],
+     "ok": false
+    },
+    {
+     "spans": [
+      "Tom Becker",
+      "14 March 2009",
+      "22 Baker Street"
+     ],
+     "found": [],
+     "ok": false
+    },
+    {
+     "spans": [],
+     "found": [],
+     "ok": false
+    }
+   ]
+  },
+  "magpie-tts": {
+   "task": "tts",
+   "rows": [
+    {
+     "text": "Vocabulary grows one word at a time.",
+     "ms": 665,
+     "valid": true,
+     "seconds": 2.46,
+     "rate": 22050,
+     "peak": 14043
+    },
+    {
+     "text": "The weather is lovely today.",
+     "ms": 258,
+     "valid": true,
+     "seconds": 1.72,
+     "rate": 22050,
+     "peak": 13147
+    },
+    {
+     "text": "Please remember to practise your new words.",
+     "ms": 305,
+     "valid": true,
+     "seconds": 2.32,
+     "rate": 22050,
+     "peak": 14498
+    }
+   ]
+  },
+  "asr:nvidia/nemotron-transcribe": {
+   "task": "asr",
+   "model_id": "nvidia/nemotron-transcribe",
+   "rows": [
+    {
+     "ref": "Vocabulary grows one word at a time.",
+     "hyp": null,
+     "wer": null,
+     "endpoints": [
+      {
+       "endpoint": "audio/transcriptions",
+       "http": 404,
+       "ms": 180,
+       "detail": "{\"_text\": \"404 page not found\\n\"}"
+      },
+      {
+       "endpoint": "chat-input_audio",
+       "http": 404,
+       "ms": 181,
+       "detail": "{\"_text\": \"404 page not found\\n\"}"
+      }
+     ]
+    },
+    {
+     "ref": "The weather is lovely today.",
+     "hyp": null,
+     "wer": null,
+     "endpoints": [
+      {
+       "endpoint": "audio/transcriptions",
+       "http": 404,
+       "ms": 174,
+       "detail": "{\"_text\": \"404 page not found\\n\"}"
+      },
+      {
+       "endpoint": "chat-input_audio",
+       "http": 404,
+       "ms": 204,
+       "detail": "{\"_text\": \"404 page not found\\n\"}"
+      }
+     ]
+    },
+    {
+     "ref": "Please remember to practise your new words.",
+     "hyp": null,
+     "wer": null,
+     "endpoints": [
+      {
+       "endpoint": "audio/transcriptions",
+       "http": 404,
+       "ms": 142,
+       "detail": "{\"_text\": \"404 page not found\\n\"}"
+      },
+      {
+       "endpoint": "chat-input_audio",
+       "http": 404,
+       "ms": 188,
+       "detail": "{\"_text\": \"404 page not found\\n\"}"
+      }
+     ]
+    }
+   ],
+   "wer": null,
+   "general_llm": false
+  },
+  "asr:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+   "task": "asr",
+   "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "rows": [
+    {
+     "ref": "Vocabulary grows one word at a time.",
+     "hyp": "Vocabulary grows one word at a time.",
+     "wer": 0.0,
+     "endpoints": [
+      {
+       "endpoint": "audio/transcriptions",
+       "http": 404,
+       "ms": 178,
+       "detail": "{\"_text\": \"404 page not found\\n\"}"
+      },
+      {
+       "endpoint": "chat-input_audio",
+       "http": 200,
+       "ms": 771,
+       "detail": ""
+      }
+     ]
+    },
+    {
+     "ref": "The weather is lovely today.",
+     "hyp": "The weather is lovely today.",
+     "wer": 0.0,
+     "endpoints": [
+      {
+       "endpoint": "audio/transcriptions",
+       "http": 404,
+       "ms": 141,
+       "detail": "{\"_text\": \"404 page not found\\n\"}"
+      },
+      {
+       "endpoint": "chat-input_audio",
+       "http": 200,
+       "ms": 997,
+       "detail": ""
+      }
+     ]
+    },
+    {
+     "ref": "Please remember to practise your new words.",
+     "hyp": "Please remember to practice your new words.",
+     "wer": 0.143,
+     "endpoints": [
+      {
+       "endpoint": "audio/transcriptions",
+       "http": 404,
+       "ms": 177,
+       "detail": "{\"_text\": \"404 page not found\\n\"}"
+      },
+      {
+       "endpoint": "chat-input_audio",
+       "http": 200,
+       "ms": 826,
+       "detail": ""
+      }
+     ]
+    }
+   ],
+   "wer": 0.04766666666666666,
+   "general_llm": true
+  }
+ },
+ "calls": {
+  "total": 528,
+  "by_status": {
+   "200": 483,
+   "None": 14,
+   "503": 1,
+   "404": 19,
+   "410": 5,
+   "422": 3,
+   "OK": 3
+  },
+  "log_entries": 528
+ },
+ "finished": "2026-12-10T18:29:42Z",
+ "closure": {
+  "note": "Phase 1 closure (targeted probes). The data above is run 48598650133, unchanged. Details per model are in the files listed; numbers are derived from them (ai/benchmark_summary.json), never typed here.",
+  "runs": {
+   "targeted": {
+    "id": "48623499103",
+    "url": "https://github.com/vocabl/Vocabist/actions/runs/48623499103",
+    "commit": "20edbcb51893de34c7c643352373212685bfeda2",
+    "calls": 56,
+    "results": "results_targeted.json",
+    "calls_log": "calls_targeted.json",
+    "results_sha256": "f089f051fa972fddce768ddfa74af3dfc3accdb3bc047bd2de5a9989a7ecea87",
+    "calls_sha256": "6112c53c0df210a125e48822158e68135b39afee75217bb979af0e060e37d306"
+   },
+   "followup": {
+    "id": "48628250880",
+    "url": "https://github.com/vocabl/Vocabist/actions/runs/48628250880",
+    "commit": "2235aed",
+    "calls": 20,
+    "results": "results_targeted_followup.json",
+    "calls_log": "calls_targeted_followup.json",
+    "results_sha256": "e471ed776d9bab8aee51affa9b48aba275655d52e971c220197c304e60be9207",
+    "calls_sha256": "5446d485dd3085808ee7422e5a1c45b679f5133666b46e846db7d10599a033b9"
+   }
+  },
+  "total_extra_calls": 76,
+  "classification": {
+   "thinkingmachines/inkling-2-mini": {
+    "class": "RECOMMENDED FALLBACK (bulk vocabulary generation)",
+    "conditions": "reasoning_effort=low and max_tokens >= 6000",
+    "why": "12/12 valid calls, 104 of 120 new unique words at those settings; at default effort the whole 6000-token budget was consumed by reasoning on 2/2 calls and the output was truncated"
+   },
+   "stepfun-ai/step-5-preview": {
+    "class": "NOT RECOMMENDED",
+    "why": "latency: 54 s median network time, 150 s timeouts; thinking cannot be switched off"
+   },
+   "thinkingmachines/inkling-2-small": {
+    "class": "NOT RECOMMENDED",
+    "why": "latency: 82 s median; one of two vocabulary calls timed out"
+   },
+   "minimaxai/minimax-m3.1-flash": {
+    "class": "NOT RECOMMENDED",
+    "why": "answers, but 117-142 s per call; thinking cannot be disabled; 3/3 short probes timed out at 90 s"
+   },
+   "z-ai/glm-5.3-flash": {
+    "class": "NOT RECOMMENDED for interactive or bulk use",
+    "why": "80-100 s per call and a 150 s timeout; output quality was good on 2 samples; thinking cannot be disabled"
+   },
+   "moonshotai/kimi-k3.1-pro": {
+    "class": "NOT RECOMMENDED",
+    "why": "provider capacity: HTTP 503 Overloaded (router queue wait limit) on 2 of 3 probes and 2 of 2 vocabulary calls; no authorization error seen"
+   },
+   "fastino/gliner2-pii": {
+    "class": "UNVERIFIED",
+    "why": "four documented request shapes (messages only, schema entities list, schema entities dict, top-level labels) all returned HTTP 422 with the same message; the hosted request format could not be established"
+   },
+   "nvidia/nemotron-3.5-parse": {
+    "class": "UNVERIFIED",
+    "why": "the hosted API reference describes a multipart image upload but its URL could not be read (reference pages refuse automated fetching); no further calls made after two 404s"
+   },
+   "nvidia/nemotron-transcribe": {
+    "class": "NOT HOSTED",
+    "why": "catalogue lists it as Downloadable (self-hosted NIM); HTTP 404 on both request forms"
+   }
+  }
+ }
+}

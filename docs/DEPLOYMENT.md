@@ -25,8 +25,9 @@ database stays on the existing Supabase project; nothing is migrated.
 - CORS: native iOS/Android apps do not use CORS. `CORS_ORIGINS` (default `*`)
   only matters for the Expo web build; credentials are never allowed with `*`
   because auth uses Bearer tokens, not cookies.
-- Scaling: 0–5 instances, concurrency 40, 1 vCPU / 1 GiB, startup CPU boost.
-  One uvicorn worker per instance; Cloud Run scales horizontally.
+- Scaling: `deploy.ps1` defaults to min 0, **max 1** instance (the AI platform's budgets, breaker, usage, overrides and monitor are
+  per instance; more than one needs `-AcceptPerInstanceState`; the model-health scheduler also needs `-MinInstances 1`).
+  Concurrency 40, 1 vCPU / 1 GiB, startup CPU boost. One uvicorn worker per instance.
 - Database: `supabase-py` over HTTPS (PostgREST), so there is no connection pool to
   exhaust as instances scale.
 - AI runtime state (model status, usage, jobs) is per instance under

@@ -8,6 +8,7 @@ export const NAV: NavItem[] = [
   { href: '/vocabulary', label: 'Vocabulary', icon: 'book', section: 'Content' },
   { href: '/comparisons', label: 'Confused words', icon: 'split', section: 'Content' },
   { href: '/situations', label: 'Real-world English', icon: 'chat', section: 'Content' },
+  { href: '/ai', label: 'AI platform', icon: 'cpu', section: 'Platform' },
   { href: '/health', label: 'Platform health', icon: 'activity', section: 'Platform' },
   { href: '/settings', label: 'Settings', icon: 'settings', section: 'Platform' },
 ];

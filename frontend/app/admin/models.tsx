@@ -9,6 +9,7 @@ import { Icon } from '@/src/components/Icon';
 import { adminApi, ModelInfo } from '@/src/api/admin';
 import { AdminHeader, Loading, StatusBadge, Tag, adminStyles } from '@/src/components/admin/AdminUI';
 import { ScrollView } from '@/src/components/Scrollable';
+import { benchmarkLine, lifecycleLabel, lifecycleTone, msText, reliabilityText } from '@/src/utils/aiAdmin';
 
 export default function AdminModels() {
   const styles = adminStyles();
@@ -36,6 +37,10 @@ export default function AdminModels() {
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40 }]}>
       <AdminHeader title="Providers & Models" subtitle="NVIDIA hosted inference" />
+      <AppText size={12} color={c.muted}>
+        Benchmark figures are Phase 1 measurements on Vocabist's own prompts, not guarantees. Experimental models answer on the
+        hosted endpoint but are off by default and in no default route.
+      </AppText>
       {q.isLoading ? <Loading /> : models.map((m) => (
         <Card key={m.key} padded style={{ gap: 8 }} testID={`model-${m.key}`}>
           <View style={rowStyles.head}>
@@ -47,12 +52,20 @@ export default function AdminModels() {
           </View>
 
           <View style={rowStyles.tags}>
+            <Tag label={lifecycleLabel(m.lifecycle)} tone={lifecycleTone(m.lifecycle)} />
             <Tag label={m.provider} tone="brand" />
+            {m.family ? <Tag label={m.family} /> : null}
             <Tag label={m.modality} />
             {m.capabilities.map((cap) => <Tag key={cap} label={cap} />)}
           </View>
 
           {m.notes ? <AppText size={12} color={c.onSurfaceTertiary}>{m.notes}</AppText> : null}
+          <AppText size={12} color={c.muted} testID={`bench-${m.key}`}>{`Benchmark: ${benchmarkLine(m.benchmark_score, m.benchmark_date)}`}</AppText>
+          {m.latency_ms ? <AppText size={12} color={c.muted}>{`Latency (median / p95): ${msText(m.latency_ms.median)} / ${msText(m.latency_ms.p95)}`}</AppText> : null}
+          {m.reliability ? <AppText size={12} color={c.muted}>{`Reliability: ${reliabilityText(m.reliability)}`}</AppText> : null}
+          {typeof m.timeout_s === 'number' ? <AppText size={12} color={c.muted}>{`Timeout: ${m.timeout_s} s`}</AppText> : null}
+          {m.routing_blockers && m.routing_blockers.length > 0
+            ? <AppText size={12} color={c.warning}>{`Cannot be enabled: ${m.routing_blockers.join('; ')}`}</AppText> : null}
 
           <View style={rowStyles.footer}>
             <View style={rowStyles.toggle}>
@@ -61,7 +74,7 @@ export default function AdminModels() {
                 testID={`toggle-${m.key}`}
                 value={m.enabled}
                 onValueChange={() => toggle(m)}
-                disabled={busy === m.key}
+                disabled={busy === m.key || !!m.retired || (m.routing_blockers?.length ?? 0) > 0}
                 trackColor={{ true: c.brand, false: c.borderStrong }}
                 thumbColor={c.surfaceSecondary}
               />

@@ -1,5 +1,13 @@
 # Vocabist AI model inventory and routing
 
+> **Updated for Phase 2 (2026-12-10).** The registry in `ai/registry.py` is the authoritative list (18 records:
+> 7 active, 6 experimental, 5 retired); this file keeps the original 2026-12-02 verification notes for history.
+> Current references: `docs/ai/MODEL_REGISTRY.md`, `docs/ai/TASK_ROUTING.md`, `docs/ai/MODEL_SELECTION.md`.
+> Differences from the tables below: **Inkling 2 Mini** is a registered active model (third in the vocabulary
+> generation chain, with `reasoning_effort=low` and a 6,000-token output floor); the vocabulary generation,
+> enrichment and practice chains now start with Super VL / Bolt instead of Lightning; the six experimental
+> records (Ultra, Nano Omni, Embed 8B, Rerank 1B/8B, Content Safety) are off and in no route.
+
 Last verified: 2026-12-02, with live calls through `ai/providers/nvidia.py` using
 Vocabist's own prompts. The registry lives in `ai/registry.py`, routing in
 `ai/router.py`, and the single entry point is `ai/gateway.py`. No feature calls a
@@ -17,6 +25,7 @@ in Vocabist 2.0: its free-tier key returned HTTP 403
 | `nemotron-lightning` | `nvidia/nemotron-3.5-lightning-30b-a3b` | Live (thinking off) | Generation and enrichment primary |
 | `nemotron-super-vl` | `nvidia/nemotron-3.5-super-vl-120b-a12b` | Live (thinking off) | Visual Capture, AI Coach, reasoning, fallbacks |
 | `nemotron-bolt` | `nvidia/nemotron-3.5-bolt-e4b` | Live (thinking off) | Classification, light tasks, fallbacks |
+| `inkling-2-mini` | `thinkingmachines/inkling-2-mini` | Live (`reasoning_effort=low`, 6,000-token floor) | Vocabulary generation fallback (added in Phase 2) |
 | `nemotron-embed-v2` | `nvidia/nemotron-3.5-embed-1b` | Live | Embeddings (identity v2, 2048-d), no fallback |
 | `riva-translate` | `nvidia/riva-translate-4b-instruct-v2` | Live | Translation primary |
 | `magpie-tts` | Magpie TTS Multilingual (NVCF function `877104f7-…-f6e4c6303969`) | Live | Generated pronunciation and example audio |
@@ -35,9 +44,9 @@ a chain (400) or re-enable them (409).
 
 | Task | Chain |
 |---|---|
-| vocabulary_generation | lightning, super-vl, bolt |
-| vocabulary_enrichment (also `ai_define`) | lightning, bolt, super-vl |
-| practice_generation | lightning, super-vl, bolt |
+| vocabulary_generation | super-vl, bolt, inkling-2-mini, lightning (was: lightning, super-vl, bolt) |
+| vocabulary_enrichment (also `ai_define`) | bolt, super-vl, lightning (was: lightning, bolt, super-vl) |
+| practice_generation | super-vl, bolt, lightning (was: lightning, super-vl, bolt) |
 | classification | bolt, lightning |
 | advanced_vocabulary_analysis | super-vl, bolt |
 | long_document_analysis / ai_coach_advanced | super-vl, lightning |

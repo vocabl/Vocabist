@@ -27,7 +27,12 @@ services:
     envVars:
       # --- plain configuration (value managed here) ---
       - key: DB_BACKEND
-        value: supabase        # REQUIRED: unset falls back to the legacy Mongo backend
+        value: supabase        # REQUIRED: if unset, startup fails with an explicit message
+      # The AI platform's budgets, breaker, usage, overrides and monitor are per instance (docs/ai/ARCHITECTURE.md):
+      # this service must stay at ONE instance (Render's default; no numInstances or scaling here). The backend
+      # recognises Render from its RENDER variable and treats it as one always-on instance (ai/deployment.py).
+      # Deliberately no new `value:` entries in this file: if the service were Blueprint-managed, a value change
+      # would sync and redeploy it on merge.
       # --- secrets (values live only in the Render Dashboard) ---
       - key: SUPABASE_URL
         sync: false

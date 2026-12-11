@@ -1,0 +1,329 @@
+{
+ "model_id": "thinkingmachines/inkling-2-mini",
+ "samples": [
+  {
+   "ok": false,
+   "ms": 20479,
+   "error": "no_model_available",
+   "detail": "bench:thinkingmachines/inkling-2-mini:malformed_output",
+   "calls": [
+    {
+     "model": "bench:thinkingmachines/inkling-2-mini",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 20464,
+     "usage": {
+      "prompt": 472,
+      "completion": 1900,
+      "total": 2372,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "A1",
+   "exam": "ielts",
+   "pos": "noun"
+  },
+  {
+   "ok": false,
+   "ms": 12795,
+   "error": "no_model_available",
+   "detail": "bench:thinkingmachines/inkling-2-mini:malformed_output",
+   "calls": [
+    {
+     "model": "bench:thinkingmachines/inkling-2-mini",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 12794,
+     "usage": {
+      "prompt": 474,
+      "completion": 1900,
+      "total": 2374,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "A2",
+   "exam": "toefl",
+   "pos": "verb"
+  },
+  {
+   "ok": false,
+   "ms": 10305,
+   "error": "no_model_available",
+   "detail": "bench:thinkingmachines/inkling-2-mini:malformed_output",
+   "calls": [
+    {
+     "model": "bench:thinkingmachines/inkling-2-mini",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 10304,
+     "usage": {
+      "prompt": 526,
+      "completion": 1900,
+      "total": 2426,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "B1",
+   "exam": "gre",
+   "pos": "adjective"
+  },
+  {
+   "ok": false,
+   "ms": 7780,
+   "error": "no_model_available",
+   "detail": "bench:thinkingmachines/inkling-2-mini:malformed_output",
+   "calls": [
+    {
+     "model": "bench:thinkingmachines/inkling-2-mini",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 7779,
+     "usage": {
+      "prompt": 502,
+      "completion": 1900,
+      "total": 2402,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "B2",
+   "exam": "sat",
+   "pos": "adverb"
+  },
+  {
+   "ok": false,
+   "ms": 22843,
+   "error": "no_model_available",
+   "detail": "bench:thinkingmachines/inkling-2-mini:malformed_output",
+   "calls": [
+    {
+     "model": "bench:thinkingmachines/inkling-2-mini",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 22842,
+     "usage": {
+      "prompt": 425,
+      "completion": 1900,
+      "total": 2325,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "C1",
+   "exam": "gmat",
+   "pos": "mixed"
+  },
+  {
+   "ok": false,
+   "ms": 15221,
+   "error": "no_model_available",
+   "detail": "bench:thinkingmachines/inkling-2-mini:malformed_output",
+   "calls": [
+    {
+     "model": "bench:thinkingmachines/inkling-2-mini",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 15221,
+     "usage": {
+      "prompt": 401,
+      "completion": 1900,
+      "total": 2301,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "C2",
+   "exam": "cefr",
+   "pos": "noun"
+  },
+  {
+   "ok": false,
+   "ms": 21206,
+   "error": "no_model_available",
+   "detail": "bench:thinkingmachines/inkling-2-mini:malformed_output",
+   "calls": [
+    {
+     "model": "bench:thinkingmachines/inkling-2-mini",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 21205,
+     "usage": {
+      "prompt": 471,
+      "completion": 1900,
+      "total": 2371,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "A1",
+   "exam": "gre",
+   "pos": "verb"
+  },
+  {
+   "ok": false,
+   "ms": 10845,
+   "error": "no_model_available",
+   "detail": "bench:thinkingmachines/inkling-2-mini:malformed_output",
+   "calls": [
+    {
+     "model": "bench:thinkingmachines/inkling-2-mini",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 10844,
+     "usage": {
+      "prompt": 474,
+      "completion": 1900,
+      "total": 2374,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "A2",
+   "exam": "sat",
+   "pos": "adjective"
+  },
+  {
+   "ok": false,
+   "ms": 7614,
+   "error": "no_model_available",
+   "detail": "bench:thinkingmachines/inkling-2-mini:malformed_output",
+   "calls": [
+    {
+     "model": "bench:thinkingmachines/inkling-2-mini",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 7613,
+     "usage": {
+      "prompt": 526,
+      "completion": 1900,
+      "total": 2426,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "B1",
+   "exam": "gmat",
+   "pos": "adverb"
+  },
+  {
+   "ok": false,
+   "ms": 8037,
+   "error": "no_model_available",
+   "detail": "bench:thinkingmachines/inkling-2-mini:malformed_output",
+   "calls": [
+    {
+     "model": "bench:thinkingmachines/inkling-2-mini",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 8036,
+     "usage": {
+      "prompt": 496,
+      "completion": 1900,
+      "total": 2396,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "B2",
+   "exam": "cefr",
+   "pos": "mixed"
+  },
+  {
+   "ok": false,
+   "ms": 9215,
+   "error": "no_model_available",
+   "detail": "bench:thinkingmachines/inkling-2-mini:malformed_output",
+   "calls": [
+    {
+     "model": "bench:thinkingmachines/inkling-2-mini",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 9215,
+     "usage": {
+      "prompt": 432,
+      "completion": 1900,
+      "total": 2332,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "C1",
+   "exam": "ielts",
+   "pos": "noun"
+  },
+  {
+   "ok": false,
+   "ms": 9056,
+   "error": "no_model_available",
+   "detail": "bench:thinkingmachines/inkling-2-mini:malformed_output",
+   "calls": [
+    {
+     "model": "bench:thinkingmachines/inkling-2-mini",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 9056,
+     "usage": {
+      "prompt": 401,
+      "completion": 1900,
+      "total": 2301,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "C2",
+   "exam": "toefl",
+   "pos": "verb"
+  }
+ ]
+}

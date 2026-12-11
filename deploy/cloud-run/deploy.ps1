@@ -9,16 +9,29 @@ Prerequisites (one time, see docs/DEPLOYMENT.md):
 Usage:
   powershell -ExecutionPolicy Bypass -File deploy\cloud-run\deploy.ps1 -Project <project-id>
   ... -SkipSecrets      # reuse secrets already in Secret Manager
+
+Scaling: the AI platform keeps budgets, the circuit breaker, usage, saved routing overrides and the model-health monitor
+per instance (docs/ai/ARCHITECTURE.md, "Deployment scope"), so the supported maximum is ONE instance and the default here is
+-MinInstances 0 -MaxInstances 1. -MinInstances 1 is required for the background model-health scheduler. More than one
+instance needs -AcceptPerInstanceState, which states that you accept inexact budgets, diverging overrides and per-instance
+usage numbers; the scheduler then refuses to start.
 #>
 param(
   [Parameter(Mandatory = $true)][string]$Project,
   [string]$Region = "asia-south1",
   [string]$Service = "vocabist-api",
-  [switch]$SkipSecrets
+  [switch]$SkipSecrets,
+  [ValidateRange(0, 1)][int]$MinInstances = 0,
+  [ValidateRange(1, 20)][int]$MaxInstances = 1,
+  [switch]$AcceptPerInstanceState
 )
 $ErrorActionPreference = "Stop"
 $Repo = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $Backend = Join-Path $Repo "backend"
+if ($MaxInstances -gt 1 -and -not $AcceptPerInstanceState) {
+  throw "MaxInstances $MaxInstances: AI budgets, circuit breaker, usage and routing overrides are per instance. Use 1, or pass -AcceptPerInstanceState."
+}
+if ($MinInstances -gt $MaxInstances) { throw "MinInstances cannot exceed MaxInstances" }
 $G = "gcloud.cmd"
 $SA = "$Service-runtime@$Project.iam.gserviceaccount.com"
 
@@ -71,10 +84,10 @@ Run @("run", "deploy", $Service, "--project", $Project, "--region", $Region,
       "--port", "8080",
       "--cpu", "1", "--memory", "1Gi",
       "--concurrency", "40",
-      "--min-instances", "0", "--max-instances", "5",
+      "--min-instances", "$MinInstances", "--max-instances", "$MaxInstances",
       "--timeout", "300",
       "--cpu-boost",
-      "--set-env-vars", "DB_BACKEND=supabase,CORS_ORIGINS=*,LOG_LEVEL=INFO,REQUEST_TIMEOUT_S=60,LONG_REQUEST_TIMEOUT_S=150",
+      "--set-env-vars", "DB_BACKEND=supabase,CORS_ORIGINS=*,LOG_LEVEL=INFO,REQUEST_TIMEOUT_S=60,LONG_REQUEST_TIMEOUT_S=150,VOCABIST_MIN_INSTANCES=$MinInstances,VOCABIST_MAX_INSTANCES=$MaxInstances",
       "--set-secrets", $secretArg)
 
 $url = (& $G run services describe $Service --project $Project --region $Region --format "value(status.url)" --quiet).Trim()

@@ -1,0 +1,4937 @@
+{
+ "model": "nemotron-lightning",
+ "samples": [
+  {
+   "ok": true,
+   "ms": 6343,
+   "entries": [
+    {
+     "headword": "arduous",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "requiring great effort and involving toil or difficulty",
+     "easy_meaning": "difficult and needing hard work",
+     "example": "The arduous climb to the summit took them six hours",
+     "synonyms": [
+      "difficult",
+      "strenuous",
+      "taxing"
+     ],
+     "antonyms": [
+      "easy",
+      "effortless"
+     ],
+     "topic": "challenge",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "cacophony",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "a harsh, discordant mixture of sounds",
+     "easy_meaning": "loud and unpleasant noise",
+     "example": "The construction site was a cacophony of drilling and shouting",
+     "synonyms": [
+      "din",
+      "clatter",
+      "racket"
+     ],
+     "antonyms": [
+      "harmony",
+      "melody"
+     ],
+     "topic": "sound",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "candid",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "frank, honest, and straightforward in speech or manner",
+     "easy_meaning": "honest and direct",
+     "example": "She gave a candid assessment of the project's flaws",
+     "synonyms": [
+      "frank",
+      "open",
+      "forthright"
+     ],
+     "antonyms": [
+      "deceptive",
+      "evasive"
+     ],
+     "topic": "honesty",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "catalyst",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "a person or thing that precipitates an event or change",
+     "easy_meaning": "something that causes change",
+     "example": "The new law served as a catalyst for economic growth",
+     "synonyms": [
+      "trigger",
+      "agent",
+      "instigator"
+     ],
+     "antonyms": [
+      "hindrance",
+      "obstacle"
+     ],
+     "topic": "change",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "censure",
+     "part_of_speech": "verb",
+     "cefr": "C1",
+     "simple_definition": "to express strong disapproval of (someone)",
+     "easy_meaning": "to criticize severely",
+     "example": "The committee voted to censure the senator for misconduct",
+     "synonyms": [
+      "rebuke",
+      "condemn",
+      "upbraid"
+     ],
+     "antonyms": [
+      "praise",
+      "commend"
+     ],
+     "topic": "discipline",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "construe",
+     "part_of_speech": "verb",
+     "cefr": "C1",
+     "simple_definition": "to interpret or explain the meaning or significance of",
+     "easy_meaning": "to understand",
+     "example": "We must construe the contract carefully before signing",
+     "synonyms": [
+      "interpret",
+      "parse",
+      "read"
+     ],
+     "antonyms": [
+      "misinterpret",
+      "misconstrue"
+     ],
+     "topic": "language",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "copious",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "large in quantity or number",
+     "easy_meaning": "very abundant",
+     "example": "The report contained copious data and statistics",
+     "synonyms": [
+      "abundant",
+      "plentiful",
+      "extensive"
+     ],
+     "antonyms": [
+      "scanty",
+      "meager"
+     ],
+     "topic": "quantity",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "delineate",
+     "part_of_speech": "verb",
+     "cefr": "C1",
+     "simple_definition": "to represent or describe something with precise details",
+     "easy_meaning": "to describe clearly",
+     "example": "The artist delineated the coastline with fine lines",
+     "synonyms": [
+      "outline",
+      "depict",
+      "describe"
+     ],
+     "antonyms": [
+      "vague",
+      "obscure"
+     ],
+     "topic": "art",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "exacerbate",
+     "part_of_speech": "verb",
+     "cefr": "C1",
+     "simple_definition": "to make a bad situation worse",
+     "easy_meaning": "to worsen",
+     "example": "The wind exacerbated the already difficult conditions",
+     "synonyms": [
+      "worsen",
+      "aggravate",
+      "intensify"
+     ],
+     "antonyms": [
+      "improve",
+      "alleviate"
+     ],
+     "topic": "problem",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "fastidious",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "very attentive to accuracy and detail",
+     "easy_meaning": "very careful and precise",
+     "example": "She was fastidious about the correct use of grammar",
+     "synonyms": [
+      "meticulous",
+      "exacting",
+      "punctilious"
+     ],
+     "antonyms": [
+      "careless",
+      "sloppy"
+     ],
+     "topic": "attention",
+     "exam_relevance": [
+      "toefl"
+     ]
+    }
+   ],
+   "raw_count": 10,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 21122,
+     "usage": {
+      "prompt": 361,
+      "completion": 910,
+      "total": 1271,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "C1",
+   "exam": "toefl",
+   "pos": "mixed",
+   "judge": [
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 0.5
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    }
+   ]
+  },
+  {
+   "ok": true,
+   "ms": 10055,
+   "entries": [
+    {
+     "headword": "acquire",
+     "part_of_speech": "verb",
+     "cefr": "B1",
+     "simple_definition": "to get or obtain something for oneself",
+     "easy_meaning": "to come into possession of",
+     "example": "She decided to acquire a new skill during the summer break.",
+     "synonyms": [
+      "obtain",
+      "gain",
+      "secure"
+     ],
+     "antonyms": [
+      "lose",
+      "forfeit"
+     ],
+     "topic": "learning",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "allocate",
+     "part_of_speech": "verb",
+     "cefr": "B1",
+     "simple_definition": "to give a particular purpose or task to someone or something",
+     "easy_meaning": "to assign or distribute",
+     "example": "The manager allocated the tasks among the team members.",
+     "synonyms": [
+      "assign",
+      "distribute",
+      "allot"
+     ],
+     "antonyms": [
+      "hoard",
+      "withhold"
+     ],
+     "topic": "management",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "bypass",
+     "part_of_speech": "verb",
+     "cefr": "B1",
+     "simple_definition": "to find a way around an obstacle or restriction",
+     "easy_meaning": "to circumvent",
+     "example": "The driver had to bypass the closed road due to construction.",
+     "synonyms": [
+      "circumvent",
+      "detour"
+     ],
+     "antonyms": [
+      "confront",
+      "face"
+     ],
+     "topic": "travel",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "capture",
+     "part_of_speech": "verb",
+     "cefr": "B1",
+     "simple_definition": "to catch and confine a person or animal in order to control them",
+     "easy_meaning": "to seize",
+     "example": "The police captured the suspect after a short chase.",
+     "synonyms": [
+      "seize",
+      "arrest",
+      "catch"
+     ],
+     "antonyms": [
+      "release",
+      "free"
+     ],
+     "topic": "crime",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "challenge",
+     "part_of_speech": "verb",
+     "cefr": "B1",
+     "simple_definition": "to invite someone to take part in a contest or competition",
+     "easy_meaning": "to dispute or question",
+     "example": "He challenged his friend to a game of chess.",
+     "synonyms": [
+      "question",
+      "dispute"
+     ],
+     "antonyms": [
+      "accept",
+      "agree"
+     ],
+     "topic": "competition",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "depart",
+     "part_of_speech": "verb",
+     "cefr": "B1",
+     "simple_definition": "to leave a place, especially to start a journey",
+     "easy_meaning": "to go away",
+     "example": "The train is scheduled to depart at 8 o'clock.",
+     "synonyms": [
+      "leave",
+      "exit"
+     ],
+     "antonyms": [
+      "arrive",
+      "reach"
+     ],
+     "topic": "travel",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "demonstrate",
+     "part_of_speech": "verb",
+     "cefr": "B1",
+     "simple_definition": "to show or explain how something works or how it is done",
+     "easy_meaning": "to show",
+     "example": "The teacher demonstrated the experiment to the class.",
+     "synonyms": [
+      "show",
+      "exhibit"
+     ],
+     "antonyms": [
+      "conceal",
+      "hide"
+     ],
+     "topic": "education",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "depict",
+     "part_of_speech": "verb",
+     "cefr": "B1",
+     "simple_definition": "to represent someone or something in a painting, description, or film",
+     "easy_meaning": "to portray",
+     "example": "The novel depicts life in a small coastal town.",
+     "synonyms": [
+      "portray",
+      "illustrate"
+     ],
+     "antonyms": [
+      "misrepresent",
+      "distort"
+     ],
+     "topic": "art",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "detect",
+     "part_of_speech": "verb",
+     "cefr": "B1",
+     "simple_definition": "to discover or identify the presence of something",
+     "easy_meaning": "to find",
+     "example": "The police were able to detect the smell of smoke.",
+     "synonyms": [
+      "discover",
+      "spot"
+     ],
+     "antonyms": [
+      "miss",
+      "overlook"
+     ],
+     "topic": "science",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "evaluate",
+     "part_of_speech": "verb",
+     "cefr": "B1",
+     "simple_definition": "to judge or assess the value, quality, or importance of something",
+     "easy_meaning": "to assess",
+     "example": "The committee will evaluate the candidates' applications.",
+     "synonyms": [
+      "assess",
+      "rate"
+     ],
+     "antonyms": [
+      "ignore",
+      "neglect"
+     ],
+     "topic": "business",
+     "exam_relevance": [
+      "gre"
+     ]
+    }
+   ],
+   "raw_count": 10,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 15710,
+     "usage": {
+      "prompt": 465,
+      "completion": 876,
+      "total": 1341,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "B1",
+   "exam": "gre",
+   "pos": "verb",
+   "judge": [
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 0.5,
+     "ex": 1.0,
+     "lvl": 0.5
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 0.5
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 0.5,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 0.5
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 0.5
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 0.5
+    }
+   ]
+  },
+  {
+   "ok": true,
+   "ms": 6043,
+   "entries": [
+    {
+     "headword": "admirably",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "in a way that deserves praise or approval",
+     "easy_meaning": "very well or impressively",
+     "example": "She handled the difficult situation admirably.",
+     "synonyms": [
+      "excellent",
+      "splendid"
+     ],
+     "antonyms": [
+      "poorly",
+      "badly"
+     ],
+     "topic": "performance",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "boldly",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "without fear of danger or trouble; confidently",
+     "easy_meaning": "courageously",
+     "example": "He boldly announced his decision.",
+     "synonyms": [
+      "courageously",
+      "bravely"
+     ],
+     "antonyms": [
+      "timidly",
+      "shyly"
+     ],
+     "topic": "courage",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "carefully",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "paying close attention to avoid mistakes or damage",
+     "easy_meaning": "with attention to detail",
+     "example": "Please read the instructions carefully.",
+     "synonyms": [
+      "attentively",
+      "thoroughly"
+     ],
+     "antonyms": [
+      "carelessly",
+      "haphazardly"
+     ],
+     "topic": "attention",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "deeply",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "to a great extent; thoroughly",
+     "easy_meaning": "very much",
+     "example": "He was deeply affected by the news.",
+     "synonyms": [
+      "profoundly",
+      "intensely"
+     ],
+     "antonyms": [
+      "superficially",
+      "slightly"
+     ],
+     "topic": "intensity",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "easily",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "without much effort or difficulty",
+     "easy_meaning": "without trouble",
+     "example": "The problem was easily solved.",
+     "synonyms": [
+      "simply",
+      "effortlessly"
+     ],
+     "antonyms": [
+      "difficultly",
+      "hardly"
+     ],
+     "topic": "ease",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "enthusiastically",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "with great excitement and interest",
+     "easy_meaning": "eagerly",
+     "example": "The crowd welcomed the team enthusiastically.",
+     "synonyms": [
+      "eagerly",
+      "excitedly"
+     ],
+     "antonyms": [
+      "indifferently",
+      "half-heartedly"
+     ],
+     "topic": "interest",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "exactly",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "in exactly that way or to exactly that degree; precisely",
+     "easy_meaning": "precisely",
+     "example": "The chemical mixture reacted exactly as expected.",
+     "synonyms": [
+      "precisely",
+      "accurately"
+     ],
+     "antonyms": [
+      "vaguely",
+      "incorrectly"
+     ],
+     "topic": "precision",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "generously",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "in a way that gives or shares something freely and in large amounts",
+     "easy_meaning": "liberally",
+     "example": "She generously donated to the charity.",
+     "synonyms": [
+      "liberally",
+      "bountifully"
+     ],
+     "antonyms": [
+      "stingily",
+      "meagerly"
+     ],
+     "topic": "generosity",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "naturally",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "as you would expect; by natural order; without effort",
+     "easy_meaning": "obviously",
+     "example": "He naturally assumed I knew the answer.",
+     "synonyms": [
+      "obviously",
+      "automatically"
+     ],
+     "antonyms": [
+      "artificially",
+      "unnaturally"
+     ],
+     "topic": "expectation",
+     "exam_relevance": [
+      "sat"
+     ]
+    }
+   ],
+   "raw_count": 9,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 13987,
+     "usage": {
+      "prompt": 466,
+      "completion": 796,
+      "total": 1262,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "B1",
+   "exam": "sat",
+   "pos": "adverb",
+   "judge": [
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 0.5
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 0.5
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 0.5,
+     "ex": 1.0,
+     "lvl": 0.5
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    },
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    }
+   ]
+  },
+  {
+   "ok": false,
+   "ms": 5351,
+   "error": "no_model_available",
+   "detail": "nemotron-lightning:malformed_output",
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 5351,
+     "usage": {
+      "prompt": 460,
+      "completion": 749,
+      "total": 1209,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "B1",
+   "exam": "gmat",
+   "pos": "mixed"
+  },
+  {
+   "ok": true,
+   "ms": 9335,
+   "entries": [
+    {
+     "headword": "adversity",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "a difficult or unpleasant situation that causes problems",
+     "easy_meaning": "a tough challenge or hardship",
+     "example": "She showed great courage in the face of adversity.",
+     "synonyms": [
+      "hardship",
+      "misfortune"
+     ],
+     "antonyms": [
+      "advantage",
+      "fortune"
+     ],
+     "topic": "personal growth",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "benevolence",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "the quality of being kind and helpful",
+     "easy_meaning": "a desire to do good",
+     "example": "The billionaire's benevolence funded the new hospital wing.",
+     "synonyms": [
+      "charity",
+      "goodwill"
+     ],
+     "antonyms": [
+      "malevolence",
+      "cruelty"
+     ],
+     "topic": "social values",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "catalyst",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "a person or thing that causes an event or change to happen",
+     "easy_meaning": "something that speeds up a process",
+     "example": "The new law acted as a catalyst for economic growth.",
+     "synonyms": [
+      "trigger",
+      "stimulus"
+     ],
+     "antonyms": [
+      "hindrance",
+      "obstacle"
+     ],
+     "topic": "science/change",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "credibility",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "the quality of being trusted and believed in",
+     "easy_meaning": "the quality of being reliable",
+     "example": "The witness's credibility was questioned by the lawyer.",
+     "synonyms": [
+      "trustworthiness",
+      "reliability"
+     ],
+     "antonyms": [
+      "distrust",
+      "unreliability"
+     ],
+     "topic": "communication",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "dedication",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "great commitment to a task or purpose",
+     "easy_meaning": "hard work and devotion",
+     "example": "His dedication to the project was evident to everyone.",
+     "synonyms": [
+      "commitment",
+      "devotion"
+     ],
+     "antonyms": [
+      "negligence",
+      "indifference"
+     ],
+     "topic": "work ethic",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "dependency",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "the state of relying on someone or something",
+     "easy_meaning": "needing support to survive",
+     "example": "The software has a dependency on a specific database.",
+     "synonyms": [
+      "reliance",
+      "need"
+     ],
+     "antonyms": [
+      "independence"
+     ],
+     "topic": "relationships",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "elaboration",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "the act of adding detail or information to something",
+     "easy_meaning": "making something more complete",
+     "example": "The teacher asked for elaboration on the student's answer.",
+     "synonyms": [
+      "detail",
+      "expansion"
+     ],
+     "antonyms": [
+      "abbreviation",
+      "summary"
+     ],
+     "topic": "writing",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "empathy",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "the ability to understand and share another's feelings",
+     "easy_meaning": "putting yourself in someone else's shoes",
+     "example": "She felt deep empathy for the victims of the disaster.",
+     "synonyms": [
+      "understanding",
+      "compassion"
+     ],
+     "antonyms": [
+      "apathy",
+      "indifference"
+     ],
+     "topic": "emotions",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "foundation",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "the lowest load-bearing part of a building or the basis of something",
+     "easy_meaning": "the base or groundwork",
+     "example": "The foundation of the house was built on solid rock.",
+     "synonyms": [
+      "base",
+      "basis"
+     ],
+     "antonyms": [
+      "superstructure"
+     ],
+     "topic": "structure",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "phenomenon",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "a fact or situation that is observed to exist or happen",
+     "easy_meaning": "an observable event",
+     "example": "The northern lights are a natural phenomenon.",
+     "synonyms": [
+      "event",
+      "occurrence"
+     ],
+     "antonyms": [
+      "non-event"
+     ],
+     "topic": "science",
+     "exam_relevance": [
+      "toefl"
+     ]
+    }
+   ],
+   "raw_count": 10,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 18986,
+     "usage": {
+      "prompt": 436,
+      "completion": 905,
+      "total": 1341,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "B2",
+   "exam": "toefl",
+   "pos": "noun"
+  },
+  {
+   "ok": false,
+   "ms": 7982,
+   "error": "no_model_available",
+   "detail": "nemotron-lightning:malformed_output",
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 10644,
+     "usage": {
+      "prompt": 465,
+      "completion": 826,
+      "total": 1291,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "B1",
+   "exam": "sat",
+   "pos": "adjective"
+  },
+  {
+   "ok": true,
+   "ms": 5268,
+   "entries": [
+    {
+     "headword": "adventure",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "an unusual and exciting experience or activity",
+     "easy_meaning": "a fun trip or journey",
+     "example": "The family went on a mountain adventure during the weekend.",
+     "synonyms": [
+      "experience",
+      "journey"
+     ],
+     "antonyms": [
+      "routine"
+     ],
+     "topic": "activities",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "balance",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "the ability to keep the body steady or to compare amounts",
+     "easy_meaning": "steady position or equal weight",
+     "example": "She lost her balance on the icy sidewalk.",
+     "synonyms": [
+      "stability"
+     ],
+     "antonyms": [
+      "imbalance"
+     ],
+     "topic": "body",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "comfort",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "a state of physical ease and freedom from pain or constraint",
+     "easy_meaning": "feeling of being relaxed and happy",
+     "example": "The soft bed provided great comfort after the long hike.",
+     "synonyms": [
+      "ease",
+      "relief"
+     ],
+     "antonyms": [
+      "discomfort"
+     ],
+     "topic": "feelings",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "danger",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "the possibility of harm, loss, or injury",
+     "easy_meaning": "risk or threat",
+     "example": "Crossing the street without looking is dangerous.",
+     "synonyms": [
+      "risk",
+      "threat"
+     ],
+     "antonyms": [
+      "safety"
+     ],
+     "topic": "safety",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "energy",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "the strength and vitality required for sustained physical or mental activity",
+     "easy_meaning": "power to do things",
+     "example": "Bananas give you quick energy.",
+     "synonyms": [
+      "power",
+      "strength"
+     ],
+     "antonyms": [
+      "weakness"
+     ],
+     "topic": "health",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "forest",
+     "part_of_speech": "noun",
+     "cefr": "A1",
+     "simple_definition": "a large area covered with trees and plants",
+     "easy_meaning": "a big wood",
+     "example": "We walked through the forest to see the birds.",
+     "synonyms": [
+      "woods"
+     ],
+     "antonyms": [
+      "city"
+     ],
+     "topic": "nature",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "journey",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "travel from one place to another",
+     "easy_meaning": "a trip or voyage",
+     "example": "The train journey took two hours.",
+     "synonyms": [
+      "trip",
+      "travel"
+     ],
+     "antonyms": [
+      "stay"
+     ],
+     "topic": "travel",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "knowledge",
+     "part_of_speech": "noun",
+     "cefr": "B1",
+     "simple_definition": "facts, information, and skills acquired through experience or education",
+     "easy_meaning": "what you know",
+     "example": "She has a lot of knowledge about history.",
+     "synonyms": [
+      "information",
+      "learning"
+     ],
+     "antonyms": [
+      "ignorance"
+     ],
+     "topic": "learning",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "memory",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "the power or process of remembering things",
+     "easy_meaning": "ability to remember",
+     "example": "He has a good memory for names.",
+     "synonyms": [
+      "recollection"
+     ],
+     "antonyms": [
+      "forgetfulness"
+     ],
+     "topic": "brain",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "nature",
+     "part_of_speech": "noun",
+     "cefr": "A1",
+     "simple_definition": "all the animals, plants, and other things existing in the world independently of humans",
+     "easy_meaning": "the outdoors and wildlife",
+     "example": "We love spending time in nature.",
+     "synonyms": [
+      "environment"
+     ],
+     "antonyms": [
+      "society"
+     ],
+     "topic": "world",
+     "exam_relevance": [
+      "sat"
+     ]
+    }
+   ],
+   "raw_count": 10,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 15287,
+     "usage": {
+      "prompt": 413,
+      "completion": 825,
+      "total": 1238,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "A1",
+   "exam": "sat",
+   "pos": "noun"
+  },
+  {
+   "ok": false,
+   "ms": 6485,
+   "error": "no_model_available",
+   "detail": "nemotron-lightning:malformed_output",
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 13215,
+     "usage": {
+      "prompt": 435,
+      "completion": 906,
+      "total": 1341,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "B2",
+   "exam": "ielts",
+   "pos": "adjective"
+  },
+  {
+   "ok": false,
+   "ms": 5412,
+   "error": "no_model_available",
+   "detail": "nemotron-lightning:malformed_output",
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 13926,
+     "usage": {
+      "prompt": 460,
+      "completion": 826,
+      "total": 1286,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "B1",
+   "exam": "ielts",
+   "pos": "mixed"
+  },
+  {
+   "ok": true,
+   "ms": 7596,
+   "entries": [
+    {
+     "headword": "arduous",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "requiring much effort and time to accomplish or endure",
+     "easy_meaning": "difficult and tiring",
+     "example": "The arduous climb to the summit took six hours.",
+     "synonyms": [
+      "challenging",
+      "strenuous"
+     ],
+     "antonyms": [
+      "easy",
+      "simple"
+     ],
+     "topic": "difficulty",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "conscientious",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "wishing to do one's work well and thoroughly",
+     "easy_meaning": "careful and diligent",
+     "example": "She was a conscientious student who always completed her homework.",
+     "synonyms": [
+      "diligent",
+      "thorough"
+     ],
+     "antonyms": [
+      "negligent",
+      "careless"
+     ],
+     "topic": "work ethic",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "discerning",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "having or showing good judgment and understanding",
+     "easy_meaning": "wise and careful in choice",
+     "example": "A discerning reader can tell the difference between good and bad writing.",
+     "synonyms": [
+      "judicious",
+      "perceptive"
+     ],
+     "antonyms": [
+      "careless",
+      "unthinking"
+     ],
+     "topic": "judgment",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "elusive",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "difficult to catch, find, or achieve",
+     "easy_meaning": "hard to find or keep",
+     "example": "The elusive answer was finally discovered after hours of searching.",
+     "synonyms": [
+      "elusive",
+      "hard to get"
+     ],
+     "antonyms": [
+      "obvious",
+      "attainable"
+     ],
+     "topic": "difficulty",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "enigmatic",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "difficult to interpret or understand; mysterious",
+     "easy_meaning": "puzzling and strange",
+     "example": "The scientist's enigmatic notes confused the students.",
+     "synonyms": [
+      "mysterious",
+      "puzzling"
+     ],
+     "antonyms": [
+      "clear",
+      "understandable"
+     ],
+     "topic": "mystery",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "imperative",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "absolutely necessary or urgent",
+     "easy_meaning": "essential and required",
+     "example": "It is imperative that we leave now to catch the train.",
+     "synonyms": [
+      "necessary",
+      "urgent"
+     ],
+     "antonyms": [
+      "optional",
+      "unnecessary"
+     ],
+     "topic": "necessity",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "meticulous",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "showing great attention to detail; very careful and precise",
+     "easy_meaning": "very careful with details",
+     "example": "He was meticulous in his preparation for the exam.",
+     "synonyms": [
+      "careful",
+      "exact"
+     ],
+     "antonyms": [
+      "careless",
+      "sloppy"
+     ],
+     "topic": "attention to detail",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "noteworthy",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "worth noticing or deserving attention",
+     "easy_meaning": "significant and deserving notice",
+     "example": "Her noteworthy achievement was recognized by the whole school.",
+     "synonyms": [
+      "remarkable",
+      "significant"
+     ],
+     "antonyms": [
+      "insignificant",
+      "unremarkable"
+     ],
+     "topic": "importance",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "sophisticated",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "complex and elegant in design or style; worldly-wise",
+     "easy_meaning": "complex and refined",
+     "example": "The software has a sophisticated user interface.",
+     "synonyms": [
+      "complex",
+      "refined"
+     ],
+     "antonyms": [
+      "simple",
+      "primitive"
+     ],
+     "topic": "complexity",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "versatile",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "able to adapt or be adapted to many different functions or activities",
+     "easy_meaning": "multi-talented and adaptable",
+     "example": "She is a versatile musician who plays many instruments.",
+     "synonyms": [
+      "adaptable",
+      "multi-talented"
+     ],
+     "antonyms": [
+      "specialized",
+      "limited"
+     ],
+     "topic": "ability",
+     "exam_relevance": [
+      "gmat"
+     ]
+    }
+   ],
+   "raw_count": 10,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 14184,
+     "usage": {
+      "prompt": 435,
+      "completion": 920,
+      "total": 1355,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "B2",
+   "exam": "gmat",
+   "pos": "adjective"
+  },
+  {
+   "ok": true,
+   "ms": 9183,
+   "entries": [
+    {
+     "headword": "ablaze",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "on fire or burning brightly",
+     "easy_meaning": "burning brightly",
+     "example": "The building was blazing away abnormally loud during the storm",
+     "synonyms": [
+      "on fire",
+      "ablaze"
+     ],
+     "antonyms": [
+      "extinguished",
+      "dark"
+     ],
+     "topic": "fire",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "abreast",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "side by side and facing the same direction",
+     "easy_meaning": "next to each other",
+     "example": "The cyclists rode abreast along the coastal path",
+     "synonyms": [
+      "side by side"
+     ],
+     "antonyms": [
+      "single file"
+     ],
+     "topic": "formation",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "abundantly",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "in large quantities; plentifully",
+     "easy_meaning": "in large amounts",
+     "example": "The region is blessed with water abundantly",
+     "synonyms": [
+      "plentifully",
+      "amply"
+     ],
+     "antonyms": [
+      "scarcely"
+     ],
+     "topic": "quantity",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "acutely",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "in a way that is very sharp, severe, or intense",
+     "easy_meaning": "very intensely",
+     "example": "She felt the pain acutely after the accident",
+     "synonyms": [
+      "sharply",
+      "severely"
+     ],
+     "antonyms": [
+      "mildly"
+     ],
+     "topic": "intensity",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "adroitly",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "in a skillful and clever way",
+     "easy_meaning": "skillfully",
+     "example": "He adroitly avoided the question without being rude",
+     "synonyms": [
+      "skillfully",
+      "cleverly"
+     ],
+     "antonyms": [
+      "clumsily"
+     ],
+     "topic": "skill",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "affably",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "in a friendly and pleasant manner",
+     "easy_meaning": "politely and nicely",
+     "example": "The host greeted us affably at the door",
+     "synonyms": [
+      "politely",
+      "kindly"
+     ],
+     "antonyms": [
+      "rudely"
+     ],
+     "topic": "manner",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "agilely",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "in a quick and graceful manner",
+     "easy_meaning": "quickly and gracefully",
+     "example": "The dancer moved agilely across the stage",
+     "synonyms": [
+      "gracefully",
+      "nimbly"
+     ],
+     "antonyms": [
+      "clumsily"
+     ],
+     "topic": "movement",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "alertly",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "in a watchful and ready state",
+     "easy_meaning": "watchfully",
+     "example": "The lifeguard watched alertly for swimmers in trouble",
+     "synonyms": [
+      "watchfully",
+      "vigilantly"
+     ],
+     "antonyms": [
+      "carelessly"
+     ],
+     "topic": "attention",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "aloud",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "with the voice; not silently",
+     "easy_meaning": "out loud",
+     "example": "Please read the text aloud so I can hear it",
+     "synonyms": [
+      "out loud"
+     ],
+     "antonyms": [
+      "silently"
+     ],
+     "topic": "speech",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "always",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "at all times; on every occasion",
+     "easy_meaning": "every time",
+     "example": "She always arrives early for her classes",
+     "synonyms": [
+      "ever",
+      "always"
+     ],
+     "antonyms": [
+      "never"
+     ],
+     "topic": "time",
+     "exam_relevance": [
+      "ielts"
+     ]
+    }
+   ],
+   "raw_count": 10,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 13582,
+     "usage": {
+      "prompt": 436,
+      "completion": 826,
+      "total": 1262,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "B2",
+   "exam": "ielts",
+   "pos": "adverb"
+  },
+  {
+   "ok": false,
+   "ms": 4706,
+   "error": "no_model_available",
+   "detail": "nemotron-lightning:malformed_output",
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 10523,
+     "usage": {
+      "prompt": 435,
+      "completion": 745,
+      "total": 1180,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "B2",
+   "exam": "cefr",
+   "pos": "verb"
+  },
+  {
+   "ok": false,
+   "ms": 6898,
+   "error": "no_model_available",
+   "detail": "nemotron-lightning:malformed_output",
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 17192,
+     "usage": {
+      "prompt": 461,
+      "completion": 831,
+      "total": 1292,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "B1",
+   "exam": "toefl",
+   "pos": "mixed"
+  },
+  {
+   "ok": false,
+   "ms": 8362,
+   "error": "no_model_available",
+   "detail": "nemotron-lightning:malformed_output",
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 16464,
+     "usage": {
+      "prompt": 414,
+      "completion": 831,
+      "total": 1245,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "A1",
+   "exam": "gmat",
+   "pos": "noun"
+  },
+  {
+   "ok": false,
+   "ms": 10553,
+   "error": "no_model_available",
+   "detail": "nemotron-lightning:malformed_output",
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 14187,
+     "usage": {
+      "prompt": 349,
+      "completion": 760,
+      "total": 1109,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "C2",
+   "exam": "cefr",
+   "pos": "adverb"
+  },
+  {
+   "ok": true,
+   "ms": 13261,
+   "entries": [
+    {
+     "headword": "consequently",
+     "part_of_speech": "adverb",
+     "cefr": "C2",
+     "simple_definition": "as a result; therefore",
+     "easy_meaning": "as a result",
+     "example": "The project failed; consequently, the team was disbanded.",
+     "synonyms": [
+      "therefore",
+      "as a result",
+      "hence"
+     ],
+     "antonyms": [
+      "consequently",
+      "otherwise"
+     ],
+     "topic": "cause and effect",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "simultaneously",
+     "part_of_speech": "adverb",
+     "cefr": "C2",
+     "simple_definition": "at the same time",
+     "easy_meaning": "at the same time",
+     "example": "She smiled and waved simultaneously.",
+     "synonyms": [
+      "at the same time",
+      "concurrently",
+      "simultaneously"
+     ],
+     "antonyms": [
+      "sequentially",
+      "successively"
+     ],
+     "topic": "time",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "subsequently",
+     "part_of_speech": "adverb",
+     "cefr": "C2",
+     "simple_definition": "at a later time; afterward",
+     "easy_meaning": "later",
+     "example": "He graduated; subsequently, he found a job.",
+     "synonyms": [
+      "later",
+      "afterward",
+      "eventually"
+     ],
+     "antonyms": [
+      "previously",
+      "formerly"
+     ],
+     "topic": "time",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "extensively",
+     "part_of_speech": "adverb",
+     "cefr": "C1",
+     "simple_definition": "to a great or thorough extent",
+     "easy_meaning": "very much",
+     "example": "The document was extensively revised.",
+     "synonyms": [
+      "widely",
+      "comprehensively",
+      "thoroughly"
+     ],
+     "antonyms": [
+      "sparsely",
+      "minimally"
+     ],
+     "topic": "degree",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "meticulously",
+     "part_of_speech": "adverb",
+     "cefr": "C2",
+     "simple_definition": "with great attention to detail; very carefully",
+     "easy_meaning": "very carefully",
+     "example": "She meticulously checked every detail.",
+     "synonyms": [
+      "carefully",
+      "painstakingly",
+      "exactly"
+     ],
+     "antonyms": [
+      "carelessly",
+      "haphazardly"
+     ],
+     "topic": "method",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "conspicuously",
+     "part_of_speech": "adverb",
+     "cefr": "C1",
+     "simple_definition": "in a way that is easily seen or noticed",
+     "easy_meaning": "obviously",
+     "example": "He conspicuously avoided the topic.",
+     "synonyms": [
+      "obviously",
+      "noticeably",
+      "prominently"
+     ],
+     "antonyms": [
+      "inconspicuously",
+      "subtly"
+     ],
+     "topic": "visibility",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "perceptibly",
+     "part_of_speech": "adverb",
+     "cefr": "C1",
+     "simple_definition": "in a way that can be noticed or perceived",
+     "easy_meaning": "noticeably",
+     "example": "The difference was perceptibly smaller.",
+     "synonyms": [
+      "noticeably",
+      "detectably",
+      "clearly"
+     ],
+     "antonyms": [
+      "imperceptibly",
+      "invisibly"
+     ],
+     "topic": "perception",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "inevitably",
+     "part_of_speech": "adverb",
+     "cefr": "C2",
+     "simple_definition": "cannot be avoided; certain to happen",
+     "easy_meaning": "certainly",
+     "example": "Inevitably, prices will rise.",
+     "synonyms": [
+      "certainly",
+      "unavoidably",
+      "necessarily"
+     ],
+     "antonyms": [
+      "avoidably",
+      "optionally"
+     ],
+     "topic": "certainty",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "conversely",
+     "part_of_speech": "adverb",
+     "cefr": "C1",
+     "simple_definition": "from the opposite point of view; on the other hand",
+     "easy_meaning": "on the other hand",
+     "example": "He loves fish; conversely, she is a vegetarian.",
+     "synonyms": [
+      "on the contrary",
+      "otherwise",
+      "in contrast"
+     ],
+     "antonyms": [
+      "similarly",
+      "likewise"
+     ],
+     "topic": "contrast",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "substantially",
+     "part_of_speech": "adverb",
+     "cefr": "C1",
+     "simple_definition": "in a significant amount; in essence",
+     "easy_meaning": "significantly",
+     "example": "The new policy has substantially improved conditions.",
+     "synonyms": [
+      "significantly",
+      "considerably",
+      "materially"
+     ],
+     "antonyms": [
+      "slightly",
+      "minimally"
+     ],
+     "topic": "degree",
+     "exam_relevance": [
+      "toefl"
+     ]
+    }
+   ],
+   "raw_count": 10,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 17710,
+     "usage": {
+      "prompt": 350,
+      "completion": 893,
+      "total": 1243,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "C2",
+   "exam": "toefl",
+   "pos": "adverb"
+  },
+  {
+   "ok": true,
+   "ms": 9383,
+   "entries": [
+    {
+     "headword": "fastidious",
+     "part_of_speech": "adjective",
+     "cefr": "C2",
+     "simple_definition": "extremely attentive to accuracy and detail; very difficult to please",
+     "easy_meaning": "very picky",
+     "example": "She was so fastidious about her coffee that she refused to drink anything but the finest beans",
+     "synonyms": [
+      "exacting",
+      "meticulous",
+      "particular"
+     ],
+     "antonyms": [
+      "careless",
+      "lax"
+     ],
+     "topic": "personality traits",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "inscrutable",
+     "part_of_speech": "adjective",
+     "cefr": "C2",
+     "simple_definition": "impossible to read or understand; expression or manner that shows no emotion",
+     "easy_meaning": "impossible to figure out",
+     "example": "His inscrutable silence during the meeting made everyone uncomfortable",
+     "synonyms": [
+      "mysterious",
+      "unintelligible",
+      "enigmatic"
+     ],
+     "antonyms": [
+      "expressive",
+      "transparent"
+     ],
+     "topic": "communication",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "philippic",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "bitterly abusive or critical in language",
+     "easy_meaning": "bitterly critical",
+     "example": "The politician delivered a philippic attack on his opponent's record",
+     "synonyms": [
+      "vitriolic",
+      "caustic",
+      "scathing"
+     ],
+     "antonyms": [
+      "complimentary",
+      "praising"
+     ],
+     "topic": "language style",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "insouciant",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "casually unconcerned; freely uninhibited",
+     "easy_meaning": "carefree",
+     "example": "She gave an insouciant shrug and walked away from the argument",
+     "synonyms": [
+      "nonchalant",
+      "carefree",
+      "blasé"
+     ],
+     "antonyms": [
+      "anxious",
+      "worried"
+     ],
+     "topic": "demeanor",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "querulous",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "complaining whiningly; peevish and ill-tempered",
+     "easy_meaning": "complaining",
+     "example": "The querulous customer demanded to speak to the manager immediately",
+     "synonyms": [
+      "peevish",
+      "cantankerous",
+      "grumpy"
+     ],
+     "antonyms": [
+      "cheerful",
+      "content"
+     ],
+     "topic": "personality traits",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "superfluous",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "unnecessary; more than is needed or required",
+     "easy_meaning": "unnecessary",
+     "example": "The extra decorations on the cake were superfluous and made it too sweet",
+     "synonyms": [
+      "extraneous",
+      "redundant",
+      "unnecessary"
+     ],
+     "antonyms": [
+      "essential",
+      "necessary"
+     ],
+     "topic": "general",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "voluble",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "speaking at length and fluently; talking a great deal",
+     "easy_meaning": "talkative",
+     "example": "The voluble professor held the audience captive for an hour",
+     "synonyms": [
+      "loquacious",
+      "garrulous",
+      "talkative"
+     ],
+     "antonyms": [
+      "reserved",
+      "quiet"
+     ],
+     "topic": "communication",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "wistful",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "sadness mixed with pleasant thoughts of the past",
+     "easy_meaning": "sadly nostalgic",
+     "example": "He looked out the window with a wistful expression, remembering his childhood home",
+     "synonyms": [
+      "nostalgic",
+      "melancholy",
+      "longing"
+     ],
+     "antonyms": [
+      "optimistic",
+      "hopeful"
+     ],
+     "topic": "emotions",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "zealous",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "showing great energy or enthusiasm in pursuit of a cause or objective",
+     "easy_meaning": "enthusiastic",
+     "example": "The zealous volunteers worked tirelessly to clean up the beach",
+     "synonyms": [
+      "fervent",
+      "ardent",
+      "passionate"
+     ],
+     "antonyms": [
+      "indifferent",
+      "apathetic"
+     ],
+     "topic": "personality traits",
+     "exam_relevance": [
+      "cefr"
+     ]
+    }
+   ],
+   "raw_count": 9,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 10951,
+     "usage": {
+      "prompt": 348,
+      "completion": 917,
+      "total": 1265,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "C2",
+   "exam": "cefr",
+   "pos": "adjective"
+  },
+  {
+   "ok": true,
+   "ms": 7455,
+   "entries": [
+    {
+     "headword": "adulation",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "excessive and fawning praise given to someone",
+     "easy_meaning": "over-the-top flattery",
+     "example": "The politician fed off the crowd's adulation.",
+     "synonyms": [
+      "worship",
+      "praise"
+     ],
+     "antonyms": [
+      "criticism"
+     ],
+     "topic": "behavior",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "benevolence",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "the quality of being well-meaning and kindly",
+     "easy_meaning": "generosity of spirit",
+     "example": "She is known for her benevolence toward strangers.",
+     "synonyms": [
+      "kindness",
+      "charity"
+     ],
+     "antonyms": [
+      "cruelty"
+     ],
+     "topic": "character",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "catalyst",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "a person or thing that causes an event or change to happen",
+     "easy_meaning": "trigger",
+     "example": "The new law served as a catalyst for reform.",
+     "synonyms": [
+      "trigger",
+      "stimulus"
+     ],
+     "antonyms": [
+      "hindrance"
+     ],
+     "topic": "science",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "credence",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "belief or acceptance that something is true",
+     "easy_meaning": "trust",
+     "example": "He gave credence to the rumors.",
+     "synonyms": [
+      "belief",
+      "acceptance"
+     ],
+     "antonyms": [
+      "doubt"
+     ],
+     "topic": "thought",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "discernment",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "the ability to judge well what is true or right",
+     "easy_meaning": "good judgment",
+     "example": "It takes discernment to tell the difference.",
+     "synonyms": [
+      "judgment",
+      "insight"
+     ],
+     "antonyms": [
+      "confusion"
+     ],
+     "topic": "mind",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "equilibrium",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "a state of balance between opposing forces",
+     "easy_meaning": "balance",
+     "example": "The chemical reaction reached equilibrium.",
+     "synonyms": [
+      "balance",
+      "stability"
+     ],
+     "antonyms": [
+      "imbalance"
+     ],
+     "topic": "science",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "expedient",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "a means of achieving an end especially by clever or dishonest tactics",
+     "easy_meaning": "convenient solution",
+     "example": "It was an expedient but unfair way to win.",
+     "synonyms": [
+      "convenience",
+      "trick"
+     ],
+     "antonyms": [
+      "principle"
+     ],
+     "topic": "ethics",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "inherent",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "a permanent or characteristic attribute",
+     "easy_meaning": "inbuilt quality",
+     "example": "Honesty is an inherent trait.",
+     "synonyms": [
+      "nature",
+      "characteristic"
+     ],
+     "antonyms": [
+      "acquired"
+     ],
+     "topic": "philosophy",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "juxtaposition",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "the act of placing things side by side for comparison",
+     "easy_meaning": "contrast",
+     "example": "The painting uses juxtaposition of light and dark.",
+     "synonyms": [
+      "contrast",
+      "comparison"
+     ],
+     "antonyms": [
+      "similarity"
+     ],
+     "topic": "art",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "meticulousness",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "the quality of being very careful and precise",
+     "easy_meaning": "carefulness",
+     "example": "The artist showed great meticulousness.",
+     "synonyms": [
+      "precision",
+      "thoroughness"
+     ],
+     "antonyms": [
+      "carelessness"
+     ],
+     "topic": "work ethic",
+     "exam_relevance": [
+      "gre"
+     ]
+    }
+   ],
+   "raw_count": 10,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 13073,
+     "usage": {
+      "prompt": 434,
+      "completion": 839,
+      "total": 1273,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "B2",
+   "exam": "gre",
+   "pos": "noun"
+  },
+  {
+   "ok": true,
+   "ms": 7313,
+   "entries": [
+    {
+     "headword": "adventurous",
+     "part_of_speech": "adjective",
+     "cefr": "A2",
+     "simple_definition": "willing to try new things or take risks",
+     "easy_meaning": "ready for new experiences",
+     "example": "She went on an adventurous trip to the mountains.",
+     "synonyms": [
+      "bold",
+      "daring"
+     ],
+     "antonyms": [
+      "careful",
+      "cautious"
+     ],
+     "topic": "travel",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "bright",
+     "part_of_speech": "adjective",
+     "cefr": "A2",
+     "simple_definition": "full of light or intelligent",
+     "easy_meaning": "shining or smart",
+     "example": "The bright sun shone in the sky.",
+     "synonyms": [
+      "clever",
+      "luminous"
+     ],
+     "antonyms": [
+      "dark",
+      "dim"
+     ],
+     "topic": "light",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "calm",
+     "part_of_speech": "adjective",
+     "cefr": "A2",
+     "simple_definition": "peaceful and quiet",
+     "easy_meaning": "relaxed and still",
+     "example": "The lake was calm and smooth.",
+     "synonyms": [
+      "peaceful",
+      "serene"
+     ],
+     "antonyms": [
+      "loud",
+      "noisy"
+     ],
+     "topic": "weather",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "careful",
+     "part_of_speech": "adjective",
+     "cefr": "A2",
+     "simple_definition": "paying attention to avoid mistakes",
+     "easy_meaning": "watching what you do",
+     "example": "He was careful when he crossed the street.",
+     "synonyms": [
+      "cautious",
+      "attentive"
+     ],
+     "antonyms": [
+      "reckless",
+      "careless"
+     ],
+     "topic": "behaviour",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "cheerful",
+     "part_of_speech": "adjective",
+     "cefr": "A2",
+     "simple_definition": "noticeably happy and optimistic",
+     "easy_meaning": "in a good mood",
+     "example": "She gave a cheerful smile to everyone.",
+     "synonyms": [
+      "happy",
+      "joyful"
+     ],
+     "antonyms": [
+      "sad",
+      "gloomy"
+     ],
+     "topic": "feelings",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "clever",
+     "part_of_speech": "adjective",
+     "cefr": "A2",
+     "simple_definition": "quick to understand or learn",
+     "easy_meaning": "smart and bright",
+     "example": "He is very clever at solving puzzles.",
+     "synonyms": [
+      "smart",
+      "intelligent"
+     ],
+     "antonyms": [
+      "stupid",
+      "foolish"
+     ],
+     "topic": "intelligence",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "dry",
+     "part_of_speech": "adjective",
+     "cefr": "A2",
+     "simple_definition": "having no moisture; not wet",
+     "easy_meaning": "not wet",
+     "example": "The bread was dry and hard.",
+     "synonyms": [
+      "arid",
+      "parched"
+     ],
+     "antonyms": [
+      "wet",
+      "moist"
+     ],
+     "topic": "weather",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "eager",
+     "part_of_speech": "adjective",
+     "cefr": "A2",
+     "simple_definition": "enthusiastically wanting or desiring something",
+     "easy_meaning": "excited and ready",
+     "example": "The students were eager to start the lesson.",
+     "synonyms": [
+      "keen",
+      "enthusiastic"
+     ],
+     "antonyms": [
+      "reluctant",
+      "unwilling"
+     ],
+     "topic": "desire",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "fond",
+     "part_of_speech": "adjective",
+     "cefr": "A2",
+     "simple_definition": "having affection or liking for someone or something",
+     "easy_meaning": "liking someone a lot",
+     "example": "I have fond memories of my childhood.",
+     "synonyms": [
+      "liking",
+      "fondness"
+     ],
+     "antonyms": [
+      "hatred",
+      "dislike"
+     ],
+     "topic": "feelings",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "gentle",
+     "part_of_speech": "adjective",
+     "cefr": "A2",
+     "simple_definition": "kind and mild; not harsh or strong",
+     "easy_meaning": "soft and kind",
+     "example": "She patted the dog gently.",
+     "synonyms": [
+      "kind",
+      "mild"
+     ],
+     "antonyms": [
+      "rough",
+      "harsh"
+     ],
+     "topic": "behaviour",
+     "exam_relevance": [
+      "toefl"
+     ]
+    }
+   ],
+   "raw_count": 10,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 11856,
+     "usage": {
+      "prompt": 413,
+      "completion": 849,
+      "total": 1262,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "A2",
+   "exam": "toefl",
+   "pos": "adjective"
+  },
+  {
+   "ok": false,
+   "ms": 7430,
+   "error": "no_model_available",
+   "detail": "nemotron-lightning:malformed_output",
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 15116,
+     "usage": {
+      "prompt": 342,
+      "completion": 951,
+      "total": 1293,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "C2",
+   "exam": "ielts",
+   "pos": "mixed"
+  },
+  {
+   "ok": false,
+   "ms": 7820,
+   "error": "no_model_available",
+   "detail": "nemotron-lightning:malformed_output",
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 9387,
+     "usage": {
+      "prompt": 347,
+      "completion": 932,
+      "total": 1279,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "C2",
+   "exam": "sat",
+   "pos": "adjective"
+  },
+  {
+   "ok": true,
+   "ms": 6559,
+   "entries": [
+    {
+     "headword": "accommodation",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "a place to live or stay",
+     "easy_meaning": "a place to stay",
+     "example": "We need to find accommodation for the night.",
+     "synonyms": [
+      "housing",
+      "lodging"
+     ],
+     "antonyms": [
+      "",
+      ""
+     ],
+     "topic": "travel",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "balance",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "the ability to keep steady or equal amounts",
+     "easy_meaning": "steady position",
+     "example": "She lost her balance on the ice.",
+     "synonyms": [
+      "equilibrium"
+     ],
+     "antonyms": [
+      "imbalance"
+     ],
+     "topic": "health",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "bank",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "a financial institution or the land beside a river",
+     "easy_meaning": "money place or river edge",
+     "example": "He went to the bank to deposit money.",
+     "synonyms": [
+      "",
+      ""
+     ],
+     "antonyms": [
+      "",
+      ""
+     ],
+     "topic": "finance",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "career",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "the type of work that someone does for a long period of their life",
+     "easy_meaning": "working life",
+     "example": "She wants to start a teaching career.",
+     "synonyms": [
+      "profession"
+     ],
+     "antonyms": [
+      "",
+      ""
+     ],
+     "topic": "work",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "climate",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "the normal weather conditions of a place",
+     "easy_meaning": "usual weather",
+     "example": "The climate here is very dry.",
+     "synonyms": [
+      "weather"
+     ],
+     "antonyms": [
+      "",
+      ""
+     ],
+     "topic": "environment",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "comfort",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "a state of physical ease and freedom from pain",
+     "easy_meaning": "feeling good",
+     "example": "The hotel room had great comfort.",
+     "synonyms": [
+      "ease"
+     ],
+     "antonyms": [
+      "discomfort"
+     ],
+     "topic": "wellbeing",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "decision",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "a choice that you make about something after thinking about it",
+     "easy_meaning": "choice",
+     "example": "Making a decision is sometimes hard.",
+     "synonyms": [
+      "choice"
+     ],
+     "antonyms": [
+      "",
+      ""
+     ],
+     "topic": "decision",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "exercise",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "physical activity that is done to become stronger and healthier",
+     "easy_meaning": "workout",
+     "example": "Running is good exercise.",
+     "synonyms": [
+      "workout"
+     ],
+     "antonyms": [
+      "",
+      ""
+     ],
+     "topic": "health",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "experience",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "something that happens to you or that you do or see",
+     "easy_meaning": "event",
+     "example": "She had a bad experience at the restaurant.",
+     "synonyms": [
+      "event"
+     ],
+     "antonyms": [
+      "",
+      ""
+     ],
+     "topic": "life",
+     "exam_relevance": [
+      "cefr"
+     ]
+    }
+   ],
+   "raw_count": 9,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 16740,
+     "usage": {
+      "prompt": 412,
+      "completion": 699,
+      "total": 1111,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "A2",
+   "exam": "cefr",
+   "pos": "noun"
+  },
+  {
+   "ok": true,
+   "ms": 6176,
+   "entries": [
+    {
+     "headword": "apple",
+     "part_of_speech": "noun",
+     "cefr": "A1",
+     "simple_definition": "a round fruit that is red or green when ripe",
+     "easy_meaning": "a sweet fruit you can eat",
+     "example": "She ate a red apple for a snack.",
+     "synonyms": [
+      "fruit"
+     ],
+     "antonyms": [
+      "vegetable"
+     ],
+     "topic": "food",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "blanket",
+     "part_of_speech": "noun",
+     "cefr": "A1",
+     "simple_definition": "a large soft cloth used to keep warm in bed",
+     "easy_meaning": "a warm cover for sleeping",
+     "example": "He pulled the blanket over his shoulders.",
+     "synonyms": [
+      "cover"
+     ],
+     "antonyms": [
+      "sheet"
+     ],
+     "topic": "bedroom",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "camera",
+     "part_of_speech": "noun",
+     "cefr": "A1",
+     "simple_definition": "a device used to take photographs",
+     "easy_meaning": "a machine for pictures",
+     "example": "She took a photo with her camera.",
+     "synonyms": [
+      "device"
+     ],
+     "antonyms": [
+      "none"
+     ],
+     "topic": "technology",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "danger",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "the possibility of harm or injury",
+     "easy_meaning": "something that might hurt you",
+     "example": "Watch out for the danger sign.",
+     "synonyms": [
+      "risk"
+     ],
+     "antonyms": [
+      "safety"
+     ],
+     "topic": "safety",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "engine",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "the part of a machine that produces power",
+     "easy_meaning": "the heart of a car",
+     "example": "The car engine started loudly.",
+     "synonyms": [
+      "motor"
+     ],
+     "antonyms": [
+      "none"
+     ],
+     "topic": "vehicle",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "forest",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "a large area covered with trees and plants",
+     "easy_meaning": "a big wood",
+     "example": "We walked through the green forest.",
+     "synonyms": [
+      "wood"
+     ],
+     "antonyms": [
+      "city"
+     ],
+     "topic": "nature",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "guitar",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "a musical instrument with six strings",
+     "easy_meaning": "a string instrument",
+     "example": "He learned to play the guitar.",
+     "synonyms": [
+      "instrument"
+     ],
+     "antonyms": [
+      "none"
+     ],
+     "topic": "music",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "hat",
+     "part_of_speech": "noun",
+     "cefr": "A1",
+     "simple_definition": "a piece of clothing worn on the head",
+     "easy_meaning": "something for your head",
+     "example": "She wore a blue hat.",
+     "synonyms": [
+      "cap"
+     ],
+     "antonyms": [
+      "none"
+     ],
+     "topic": "clothing",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "island",
+     "part_of_speech": "noun",
+     "cefr": "A2",
+     "simple_definition": "a piece of land surrounded by water",
+     "easy_meaning": "land in the sea",
+     "example": "They visited a small island.",
+     "synonyms": [
+      "land"
+     ],
+     "antonyms": [
+      "mainland"
+     ],
+     "topic": "geography",
+     "exam_relevance": [
+      "gre"
+     ]
+    },
+    {
+     "headword": "jacket",
+     "part_of_speech": "noun",
+     "cefr": "A1",
+     "simple_definition": "a piece of clothing for the upper body",
+     "easy_meaning": "a top for warmth",
+     "example": "He put on his winter jacket.",
+     "synonyms": [
+      "coat"
+     ],
+     "antonyms": [
+      "none"
+     ],
+     "topic": "clothing",
+     "exam_relevance": [
+      "gre"
+     ]
+    }
+   ],
+   "raw_count": 10,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 14613,
+     "usage": {
+      "prompt": 413,
+      "completion": 762,
+      "total": 1175,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "A1",
+   "exam": "gre",
+   "pos": "noun"
+  },
+  {
+   "ok": true,
+   "ms": 7148,
+   "entries": [
+    {
+     "headword": "arduous",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "requiring great effort and involving difficulty",
+     "easy_meaning": "difficult and needing hard work",
+     "example": "The arduous climb to the summit tested their endurance.",
+     "synonyms": [
+      "challenging",
+      "strenuous"
+     ],
+     "antonyms": [
+      "easy",
+      "simple"
+     ],
+     "topic": "difficulty",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "benevolent",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "well-meaning and kind",
+     "easy_meaning": "kind and helpful",
+     "example": "The benevolent donor gave generously to the charity.",
+     "synonyms": [
+      "kind",
+      "charitable"
+     ],
+     "antonyms": [
+      "malevolent",
+      "cruel"
+     ],
+     "topic": "character",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "capricious",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "given to sudden and unaccountable changes of mood or behavior",
+     "easy_meaning": "unpredictable and fickle",
+     "example": "His capricious nature made him difficult to please.",
+     "synonyms": [
+      "unpredictable",
+      "erratic"
+     ],
+     "antonyms": [
+      "steady",
+      "consistent"
+     ],
+     "topic": "behavior",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "dubious",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "doubtful; hesitant about doing or believing something",
+     "easy_meaning": "questionable or uncertain",
+     "example": "She gave a dubious answer to the difficult question.",
+     "synonyms": [
+      "questionable",
+      "skeptical"
+     ],
+     "antonyms": [
+      "certain",
+      "sure"
+     ],
+     "topic": "uncertainty",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "elusive",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "difficult to catch, achieve, or remember",
+     "easy_meaning": "hard to find or catch",
+     "example": "The elusive answer remained just out of reach.",
+     "synonyms": [
+      "elusive",
+      "hard-to-find"
+     ],
+     "antonyms": [
+      "obvious",
+      "attainable"
+     ],
+     "topic": "difficulty",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "fastidious",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "easy_meaning": "very careful and precise",
+     "example": "She was fastidious about the cleanliness of her kitchen.",
+     "synonyms": [
+      "meticulous",
+      "exacting"
+     ],
+     "antonyms": [
+      "careless",
+      "sloppy"
+     ],
+     "topic": "attention",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "imperious",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "arrogantly domineering; expecting obedience",
+     "easy_meaning": "bossy and overbearing",
+     "example": "His imperious manner alienated the new staff.",
+     "synonyms": [
+      "dictatorial",
+      "authoritative"
+     ],
+     "antonyms": [
+      "humble",
+      "meek"
+     ],
+     "topic": "personality",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "laudable",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "deserving praise and commendation",
+     "easy_meaning": "worthy of praise",
+     "example": "His efforts to help were laudable.",
+     "synonyms": [
+      "praiseworthy",
+      "commendable"
+     ],
+     "antonyms": [
+      "deplorable",
+      "reprehensible"
+     ],
+     "topic": "praise",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "melancholy",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "sad, reflective, and often with no obvious cause",
+     "easy_meaning": "sad and thoughtful",
+     "example": "A melancholy mood settled over the room.",
+     "synonyms": [
+      "sad",
+      "somber"
+     ],
+     "antonyms": [
+      "joyful",
+      "cheerful"
+     ],
+     "topic": "emotion",
+     "exam_relevance": [
+      "gmat"
+     ]
+    }
+   ],
+   "raw_count": 9,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 15974,
+     "usage": {
+      "prompt": 366,
+      "completion": 822,
+      "total": 1188,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "C1",
+   "exam": "gmat",
+   "pos": "adjective"
+  },
+  {
+   "ok": false,
+   "ms": 7148,
+   "error": "no_model_available",
+   "detail": "nemotron-lightning:malformed_output",
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 11999,
+     "usage": {
+      "prompt": 467,
+      "completion": 849,
+      "total": 1316,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "B1",
+   "exam": "toefl",
+   "pos": "adjective"
+  },
+  {
+   "ok": true,
+   "ms": 8748,
+   "entries": [
+    {
+     "headword": "altruism",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "the belief in or practice of selfless concern for the well-being of others",
+     "easy_meaning": "unselfishness",
+     "example": "Her altruism inspired many to volunteer for the charity",
+     "synonyms": [
+      "generosity",
+      "selflessness"
+     ],
+     "antonyms": [
+      "selfishness"
+     ],
+     "topic": "character",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "catalyst",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "a person or thing that precipitates an event or change",
+     "easy_meaning": "trigger",
+     "example": "The new law served as a catalyst for economic growth",
+     "synonyms": [
+      "spur",
+      "causative"
+     ],
+     "antonyms": [
+      "hindrance"
+     ],
+     "topic": "science",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "conundrum",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "an intricate and difficult problem",
+     "easy_meaning": "puzzle",
+     "example": "The conundrum of how to fix the engine delayed the repair",
+     "synonyms": [
+      "dilemma",
+      "enigma"
+     ],
+     "antonyms": [
+      "solution"
+     ],
+     "topic": "problem",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "ephemeral",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "a thing that lasts for a very short time",
+     "easy_meaning": "transient thing",
+     "example": "The beauty of a sunrise is fleeting; it is an ephemeral experience",
+     "synonyms": [
+      "transient",
+      "momentary"
+     ],
+     "antonyms": [
+      "permanent"
+     ],
+     "topic": "time",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "exacerbate",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "a thing that makes a problem, bad situation, or negative feeling worse",
+     "easy_meaning": "worsener",
+     "example": "Salt water exacerbates the skin condition",
+     "synonyms": [
+      "worsener",
+      "aggravator"
+     ],
+     "antonyms": [
+      "reliever"
+     ],
+     "topic": "medicine",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "fortitude",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "mental and emotional strength in facing difficulty",
+     "easy_meaning": "courage",
+     "example": "She showed great fortitude during the long recovery",
+     "synonyms": [
+      "resilience",
+      "stamina"
+     ],
+     "antonyms": [
+      "weakness"
+     ],
+     "topic": "character",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "indispensable",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "a necessary element or essential part",
+     "easy_meaning": "essentials",
+     "example": "Water is indispensable for survival",
+     "synonyms": [
+      "necessity",
+      "must-have"
+     ],
+     "antonyms": [
+      "luxury"
+     ],
+     "topic": "essentials",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "juxtaposition",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "the act of placing things side by side for comparison or contrast",
+     "easy_meaning": "contrast",
+     "example": "The juxtaposition of old and new architecture was striking",
+     "synonyms": [
+      "contrast",
+      "comparison"
+     ],
+     "antonyms": [
+      "separation"
+     ],
+     "topic": "art",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "meticulousness",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "the quality of being very careful and precise",
+     "easy_meaning": "carefulness",
+     "example": "The meticulousness of the surgeon saved the patient",
+     "synonyms": [
+      "precision",
+      "thoroughness"
+     ],
+     "antonyms": [
+      "carelessness"
+     ],
+     "topic": "work ethic",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "resilient",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "the ability to recover quickly from difficulties",
+     "easy_meaning": "bounce-back",
+     "example": "The community showed remarkable resilience after the flood",
+     "synonyms": [
+      "elasticity",
+      "durability"
+     ],
+     "antonyms": [
+      "fragility"
+     ],
+     "topic": "psychology",
+     "exam_relevance": [
+      "cefr"
+     ]
+    }
+   ],
+   "raw_count": 10,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 16598,
+     "usage": {
+      "prompt": 366,
+      "completion": 852,
+      "total": 1218,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "C1",
+   "exam": "cefr",
+   "pos": "noun"
+  },
+  {
+   "ok": false,
+   "ms": 4352,
+   "error": "no_model_available",
+   "detail": "nemotron-lightning:malformed_output",
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 10601,
+     "usage": {
+      "prompt": 359,
+      "completion": 468,
+      "total": 827,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "C1",
+   "exam": "gre",
+   "pos": "mixed"
+  },
+  {
+   "ok": true,
+   "ms": 6623,
+   "entries": [
+    {
+     "headword": "adulate",
+     "part_of_speech": "verb",
+     "cefr": "B2",
+     "simple_definition": "to praise someone excessively in order to gain advantage",
+     "easy_meaning": "to flatter someone insincerely",
+     "example": "The politician was accused of adulating the wealthy donors.",
+     "synonyms": [
+      "flatter",
+      "obsequialize"
+     ],
+     "antonyms": [
+      "criticize",
+      "denounce"
+     ],
+     "topic": "social_behavior",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "arduous",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "involving or requiring strenuous effort; difficult and tiring",
+     "easy_meaning": "hard work; demanding",
+     "example": "Climbing the mountain proved to be an arduous task.",
+     "synonyms": [
+      "difficult",
+      "strenuous"
+     ],
+     "antonyms": [
+      "easy",
+      "simple"
+     ],
+     "topic": "difficulty",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "bizarre",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "very strange or unusual; absurd",
+     "easy_meaning": "weird; eccentric",
+     "example": "The museum featured a bizarre collection of antique objects.",
+     "synonyms": [
+      "strange",
+      "weird"
+     ],
+     "antonyms": [
+      "normal",
+      "ordinary"
+     ],
+     "topic": "description",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "candid",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "open and honest in expression; straightforward",
+     "easy_meaning": "frank; sincere",
+     "example": "She gave a candid assessment of the project's failures.",
+     "synonyms": [
+      "frank",
+      "honest"
+     ],
+     "antonyms": [
+      "deceptive",
+      "evasive"
+     ],
+     "topic": "communication",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "catalyst",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "a person or thing that causes an event or change to happen",
+     "easy_meaning": "trigger; spark",
+     "example": "The new law served as a catalyst for economic growth.",
+     "synonyms": [
+      "trigger",
+      "stimulus"
+     ],
+     "antonyms": [
+      "hindrance",
+      "obstacle"
+     ],
+     "topic": "causation",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "dedicate",
+     "part_of_speech": "verb",
+     "cefr": "B2",
+     "simple_definition": "to give all of your time or energy to a particular activity or purpose",
+     "easy_meaning": "commit to; devote",
+     "example": "He dedicated his life to helping the poor.",
+     "synonyms": [
+      "commit",
+      "devote"
+     ],
+     "antonyms": [
+      "neglect",
+      "abandon"
+     ],
+     "topic": "commitment",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "elicit",
+     "part_of_speech": "verb",
+     "cefr": "B2",
+     "simple_definition": "to obtain a response, answer, or fact from someone",
+     "easy_meaning": "draw out; extract",
+     "example": "The teacher tried to elicit opinions from the quiet students.",
+     "synonyms": [
+      "extract",
+      "provoke"
+     ],
+     "antonyms": [
+      "suppress",
+      "withhold"
+     ],
+     "topic": "communication",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "expedite",
+     "part_of_speech": "verb",
+     "cefr": "B2",
+     "simple_definition": "to make something happen sooner or faster",
+     "easy_meaning": "speed up; accelerate",
+     "example": "We need to expedite the shipping process.",
+     "synonyms": [
+      "accelerate",
+      "fast-track"
+     ],
+     "antonyms": [
+      "delay",
+      "slow down"
+     ],
+     "topic": "process",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "fluctuate",
+     "part_of_speech": "verb",
+     "cefr": "B2",
+     "simple_definition": "to change continuously and irregularly in value or amount",
+     "easy_meaning": "vary; shift",
+     "example": "The stock market tends to fluctuate daily.",
+     "synonyms": [
+      "vary",
+      "waver"
+     ],
+     "antonyms": [
+      "stabilize",
+      "remain constant"
+     ],
+     "topic": "change",
+     "exam_relevance": [
+      "ielts"
+     ]
+    },
+    {
+     "headword": "meticulous",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "showing great attention to detail; very careful and precise",
+     "easy_meaning": "careful; thorough",
+     "example": "She gave a meticulous examination of the evidence.",
+     "synonyms": [
+      "careful",
+      "precise"
+     ],
+     "antonyms": [
+      "careless",
+      "sloppy"
+     ],
+     "topic": "work_ethic",
+     "exam_relevance": [
+      "ielts"
+     ]
+    }
+   ],
+   "raw_count": 10,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 14269,
+     "usage": {
+      "prompt": 429,
+      "completion": 904,
+      "total": 1333,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "B2",
+   "exam": "ielts",
+   "pos": "mixed"
+  },
+  {
+   "ok": true,
+   "ms": 5666,
+   "entries": [
+    {
+     "headword": "adroitly",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "in a skillful and clever way",
+     "easy_meaning": "skillfully",
+     "example": "She handled the difficult situation adroitly.",
+     "synonyms": [
+      "skillfully",
+      "cleverly"
+     ],
+     "antonyms": [
+      "clumsily"
+     ],
+     "topic": "ability",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "bravura",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "in a bold and skilled manner",
+     "easy_meaning": "boldly and skillfully",
+     "example": "The pianist played the passage bravura.",
+     "synonyms": [
+      "boldly",
+      "skillfully"
+     ],
+     "antonyms": [
+      "timidly"
+     ],
+     "topic": "performance",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "candidly",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "in a frank and honest manner",
+     "easy_meaning": "honestly",
+     "example": "He candidly admitted his mistake.",
+     "synonyms": [
+      "frankly",
+      "honestly"
+     ],
+     "antonyms": [
+      "deceptively"
+     ],
+     "topic": "communication",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "earnestly",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "in a sincere and serious manner",
+     "easy_meaning": "sincerely",
+     "example": "She argued the point earnestly.",
+     "synonyms": [
+      "sincerely",
+      "seriously"
+     ],
+     "antonyms": [
+      "half-heartedly"
+     ],
+     "topic": "attitude",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "explicitly",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "in a clear and precise manner; without ambiguity",
+     "easy_meaning": "clearly",
+     "example": "The rules were explicitly stated.",
+     "synonyms": [
+      "clearly",
+      "expressly"
+     ],
+     "antonyms": [
+      "implicitly"
+     ],
+     "topic": "communication",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "gregariously",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "in a friendly and outgoing manner; sociably",
+     "easy_meaning": "sociably",
+     "example": "He greeted the guests gregariously.",
+     "synonyms": [
+      "sociably",
+      "friendly"
+     ],
+     "antonyms": [
+      "withdrawnly"
+     ],
+     "topic": "social behavior",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "intently",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "with great focus and attention",
+     "easy_meaning": "focusedly",
+     "example": "He listened intently to the lecture.",
+     "synonyms": [
+      "focusedly",
+      "attentively"
+     ],
+     "antonyms": [
+      "distractedly"
+     ],
+     "topic": "concentration",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "judiciously",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "with good judgment and sense",
+     "easy_meaning": "wisely",
+     "example": "She decided judiciously after considering all options.",
+     "synonyms": [
+      "wisely",
+      "sensibly"
+     ],
+     "antonyms": [
+      "foolishly"
+     ],
+     "topic": "decision making",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "meticulously",
+     "part_of_speech": "adverb",
+     "cefr": "B2",
+     "simple_definition": "with great attention to detail; very carefully",
+     "easy_meaning": "carefully",
+     "example": "He painted the miniature meticulously.",
+     "synonyms": [
+      "carefully",
+      "thoroughly"
+     ],
+     "antonyms": [
+      "carelessly"
+     ],
+     "topic": "attention to detail",
+     "exam_relevance": [
+      "toefl"
+     ]
+    }
+   ],
+   "raw_count": 9,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 5665,
+     "usage": {
+      "prompt": 437,
+      "completion": 747,
+      "total": 1184,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "B2",
+   "exam": "toefl",
+   "pos": "adverb"
+  },
+  {
+   "ok": false,
+   "ms": 8434,
+   "error": "no_model_available",
+   "detail": "nemotron-lightning:malformed_output",
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 11770,
+     "usage": {
+      "prompt": 434,
+      "completion": 949,
+      "total": 1383,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "B2",
+   "exam": "sat",
+   "pos": "noun"
+  }
+ ],
+ "repeat": [
+  {
+   "ok": true,
+   "ms": 6443,
+   "entries": [
+    {
+     "headword": "cacophony",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "a harsh, discordant mixture of sounds",
+     "easy_meaning": "loud and unpleasant noise",
+     "example": "The traffic outside created a cacophony that made it hard to concentrate.",
+     "synonyms": [
+      "din",
+      "racket",
+      "clamor"
+     ],
+     "antonyms": [
+      "melody",
+      "harmony"
+     ],
+     "topic": "sound",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "candid",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "frankly honest and straightforward",
+     "easy_meaning": "open and truthful",
+     "example": "She gave a candid assessment of the project's failures.",
+     "synonyms": [
+      "forthright",
+      "honest",
+      "blunt"
+     ],
+     "antonyms": [
+      "deceptive",
+      "evasive"
+     ],
+     "topic": "character",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "catalyst",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "a person or thing that precipitates an event or change",
+     "easy_meaning": "something that speeds up a process",
+     "example": "The new law served as a catalyst for economic growth.",
+     "synonyms": [
+      "trigger",
+      "stimulus",
+      "instigator"
+     ],
+     "antonyms": [
+      "hindrance",
+      "obstacle"
+     ],
+     "topic": "change",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "censure",
+     "part_of_speech": "verb",
+     "cefr": "C1",
+     "simple_definition": "to express severe disapproval of (someone)",
+     "easy_meaning": "to criticize harshly",
+     "example": "The committee voted to censure the senator for his misconduct.",
+     "synonyms": [
+      "rebuke",
+      "condemn",
+      "upbraid"
+     ],
+     "antonyms": [
+      "praise",
+      "commend"
+     ],
+     "topic": "discipline",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "circumspect",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "careful to consider all circumstances and possible consequences",
+     "easy_meaning": "prudent and cautious",
+     "example": "He was circumspect in his response to the controversial question.",
+     "synonyms": [
+      "cautious",
+      "wary",
+      "prudent"
+     ],
+     "antonyms": [
+      "reckless",
+      "imprudent"
+     ],
+     "topic": "behavior",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "circumspect",
+     "part_of_speech": "adverb",
+     "cefr": "C1",
+     "simple_definition": "with careful consideration of all circumstances",
+     "easy_meaning": "cautiously",
+     "example": "He acted circumspectly before making the investment.",
+     "synonyms": [
+      "cautiously",
+      "warily"
+     ],
+     "antonyms": [
+      "recklessly",
+      "hastily"
+     ],
+     "topic": "behavior",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "clandestine",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "kept secret, especially for illicit purposes",
+     "easy_meaning": "secret and hidden",
+     "example": "They met in a clandestine location to discuss the merger.",
+     "synonyms": [
+      "covert",
+      "secret",
+      "furtive"
+     ],
+     "antonyms": [
+      "open",
+      "public"
+     ],
+     "topic": "secrecy",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "deleterious",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "causing harm or damage",
+     "easy_meaning": "harmful",
+     "example": "The deleterious effects of smoking are well-documented.",
+     "synonyms": [
+      "harmful",
+      "damaging",
+      "destructive"
+     ],
+     "antonyms": [
+      "beneficial",
+      "helpful"
+     ],
+     "topic": "health",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "dogmatic",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "asserting opinions in a tenacious and intolerant way",
+     "easy_meaning": "unquestioning and inflexible",
+     "example": "His dogmatic approach alienated many colleagues.",
+     "synonyms": [
+      "rigid",
+      "doctrinaire",
+      "orthodox"
+     ],
+     "antonyms": [
+      "flexible",
+      "open-minded"
+     ],
+     "topic": "attitude",
+     "exam_relevance": [
+      "toefl"
+     ]
+    },
+    {
+     "headword": "ephemeral",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "lasting for a very short time",
+     "easy_meaning": "short-lived",
+     "example": "The beauty of a sunrise is fleeting and ephemeral.",
+     "synonyms": [
+      "transient",
+      "temporary",
+      "momentary"
+     ],
+     "antonyms": [
+      "permanent",
+      "lasting"
+     ],
+     "topic": "time",
+     "exam_relevance": [
+      "toefl"
+     ]
+    }
+   ],
+   "raw_count": 10,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 18432,
+     "usage": {
+      "prompt": 361,
+      "completion": 932,
+      "total": 1293,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "C1",
+   "exam": "toefl",
+   "pos": "mixed"
+  },
+  {
+   "ok": false,
+   "ms": 5245,
+   "error": "no_model_available",
+   "detail": "nemotron-lightning:malformed_output",
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 10801,
+     "usage": {
+      "prompt": 465,
+      "completion": 797,
+      "total": 1262,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "B1",
+   "exam": "gre",
+   "pos": "verb"
+  },
+  {
+   "ok": true,
+   "ms": 5206,
+   "entries": [
+    {
+     "headword": "adamantly",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "in a way that shows strong determination; firmly and unwaveringly",
+     "easy_meaning": "very firmly",
+     "example": "The manager refused adamantly to change the schedule.",
+     "synonyms": [
+      "firmly",
+      "stubbornly"
+     ],
+     "antonyms": [
+      "willingly",
+      "flexibly"
+     ],
+     "topic": "determination",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "briefly",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "for a short time; concisely",
+     "easy_meaning": "for a short time",
+     "example": "She briefly explained the problem.",
+     "synonyms": [
+      "shortly",
+      "concise"
+     ],
+     "antonyms": [
+      "lengthily",
+      "detailed"
+     ],
+     "topic": "time",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "carefully",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "giving careful attention to avoid mistakes or damage",
+     "easy_meaning": "with attention to detail",
+     "example": "He carefully packed the fragile glass.",
+     "synonyms": [
+      "attentively",
+      "thoroughly"
+     ],
+     "antonyms": [
+      "carelessly",
+      "haphazardly"
+     ],
+     "topic": "attention",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "deeply",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "to a great depth; to a considerable extent",
+     "easy_meaning": "very much",
+     "example": "She was deeply interested in history.",
+     "synonyms": [
+      "profoundly",
+      "extensively"
+     ],
+     "antonyms": [
+      "superficially",
+      "slightly"
+     ],
+     "topic": "intensity",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "eagerly",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "with keen interest or enthusiasm",
+     "easy_meaning": "with enthusiasm",
+     "example": "The students eagerly awaited the result.",
+     "synonyms": [
+      "enthusiastically",
+      "keenly"
+     ],
+     "antonyms": [
+      "reluctantly",
+      "indifferently"
+     ],
+     "topic": "enthusiasm",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "economically",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "in a way relating to the economy or financial matters",
+     "easy_meaning": "financially",
+     "example": "The country earns money economically from tourism.",
+     "synonyms": [
+      "financially"
+     ],
+     "antonyms": [
+      "uneconomically"
+     ],
+     "topic": "finance",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "eventually",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "in the end, especially after a long time or a lot of effort",
+     "easy_meaning": "finally",
+     "example": "Eventually, they found a solution to the problem.",
+     "synonyms": [
+      "finally",
+      "ultimately"
+     ],
+     "antonyms": [
+      "immediately",
+      "at first"
+     ],
+     "topic": "time",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "fortunately",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "by good luck; it is fortunate that",
+     "easy_meaning": "luckily",
+     "example": "Fortunately, no one was hurt in the accident.",
+     "synonyms": [
+      "luckily",
+      "happily"
+     ],
+     "antonyms": [
+      "unfortunately"
+     ],
+     "topic": "luck",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "generally",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "in most cases; usually",
+     "easy_meaning": "usually",
+     "example": "Generally, people prefer to work in the morning.",
+     "synonyms": [
+      "usually",
+      "typically"
+     ],
+     "antonyms": [
+      "specifically",
+      "exceptionally"
+     ],
+     "topic": "frequency",
+     "exam_relevance": [
+      "sat"
+     ]
+    },
+    {
+     "headword": "honestly",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "in a way that shows fairness and truthfulness; frankly",
+     "easy_meaning": "frankly",
+     "example": "Honestly, I don't know the answer.",
+     "synonyms": [
+      "frankly",
+      "sincerely"
+     ],
+     "antonyms": [
+      "dishonestly",
+      "deceptively"
+     ],
+     "topic": "truthfulness",
+     "exam_relevance": [
+      "sat"
+     ]
+    }
+   ],
+   "raw_count": 10,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 8949,
+     "usage": {
+      "prompt": 466,
+      "completion": 877,
+      "total": 1343,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "B1",
+   "exam": "sat",
+   "pos": "adverb"
+  },
+  {
+   "ok": true,
+   "ms": 4992,
+   "entries": [
+    {
+     "headword": "accommodate",
+     "part_of_speech": "verb",
+     "cefr": "B2",
+     "simple_definition": "to provide with a place to live or stay",
+     "easy_meaning": "to have space for someone",
+     "example": "The hotel can accommodate 200 guests.",
+     "synonyms": [
+      "house",
+      "provide"
+     ],
+     "antonyms": [
+      "decline"
+     ],
+     "topic": "accommodation",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "acquire",
+     "part_of_speech": "verb",
+     "cefr": "B1",
+     "simple_definition": "to buy or obtain an object or skill",
+     "easy_meaning": "to get something",
+     "example": "She acquired a new car last year.",
+     "synonyms": [
+      "obtain",
+      "get"
+     ],
+     "antonyms": [
+      "lose"
+     ],
+     "topic": "learning",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "benevolent",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "showing kindness and desire to help others",
+     "easy_meaning": "kind and generous",
+     "example": "The benevolent billion donated to charity.",
+     "synonyms": [
+      "kind",
+      "charitable"
+     ],
+     "antonyms": [
+      "selfish"
+     ],
+     "topic": "character",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "convene",
+     "part_of_speech": "verb",
+     "cefr": "B2",
+     "simple_definition": "to come together or meet for a meeting",
+     "easy_meaning": "to gather",
+     "example": "The committee will convene tomorrow.",
+     "synonyms": [
+      "meet",
+      "gather"
+     ],
+     "antonyms": [
+      "disperse"
+     ],
+     "topic": "meeting",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "dedicate",
+     "part_of_speech": "verb",
+     "cefr": "B1",
+     "simple_definition": "to give all your time or energy to something",
+     "easy_meaning": "to commit yourself",
+     "example": "He dedicated his life to science.",
+     "synonyms": [
+      "commit",
+      "devote"
+     ],
+     "antonyms": [
+      "neglect"
+     ],
+     "topic": "commitment",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "elapse",
+     "part_of_speech": "verb",
+     "cefr": "B1",
+     "simple_definition": "to pass or go by (especially time)",
+     "easy_meaning": "to pass",
+     "example": "Time elapses quickly when you are busy.",
+     "synonyms": [
+      "pass",
+      "go by"
+     ],
+     "antonyms": [
+      "stop"
+     ],
+     "topic": "time",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "eminent",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "famous and respected within a specific sphere",
+     "easy_meaning": "well-known and respected",
+     "example": "An eminent scientist gave the lecture.",
+     "synonyms": [
+      "famous",
+      "distinguished"
+     ],
+     "antonyms": [
+      "unknown"
+     ],
+     "topic": "status",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "exceed",
+     "part_of_speech": "verb",
+     "cefr": "B2",
+     "simple_definition": "to go beyond a limit or expectation",
+     "easy_meaning": "to be more than",
+     "example": "Her scores exceeded our expectations.",
+     "synonyms": [
+      "surpass",
+      "outdo"
+     ],
+     "antonyms": [
+      "fall short"
+     ],
+     "topic": "performance",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "fabricate",
+     "part_of_speech": "verb",
+     "cefr": "B2",
+     "simple_definition": "to make something or construct something",
+     "easy_meaning": "to build",
+     "example": "The engineer fabricated a new machine.",
+     "synonyms": [
+      "construct",
+      "build"
+     ],
+     "antonyms": [
+      "destroy"
+     ],
+     "topic": "creation",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "garrulous",
+     "part_of_speech": "adjective",
+     "cefr": "B2",
+     "simple_definition": "talkative, especially about trivial matters",
+     "easy_meaning": "chatty",
+     "example": "The garrulous tourist talked the whole way.",
+     "synonyms": [
+      "chatty",
+      "talkative"
+     ],
+     "antonyms": [
+      "quiet"
+     ],
+     "topic": "personality",
+     "exam_relevance": [
+      "gmat"
+     ]
+    }
+   ],
+   "raw_count": 10,
+   "calls": [
+    {
+     "model": "nemotron-lightning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 14786,
+     "usage": {
+      "prompt": 460,
+      "completion": 807,
+      "total": 1267,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "nemotron-lightning",
+   "cefr": "B1",
+   "exam": "gmat",
+   "pos": "mixed"
+  }
+ ]
+}

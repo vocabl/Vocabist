@@ -28,9 +28,53 @@ export type ModelInfo = {
   last_success?: string | null;
   failure_count?: number;
   last_latency_ms?: number | null;
+  // Phase 2 registry metadata (optional: an older backend does not send it)
+  retired?: string | null;
+  lifecycle?: 'active' | 'inactive' | 'experimental' | 'retired';
+  family?: string;
+  timeout_s?: number;
+  routable?: boolean;
+  routing_blockers?: string[];
+  embedding_dims?: number | null;
+  benchmark_score?: { metric: string; value: number | null; scale: string; basis: string } | null;
+  benchmark_date?: string | null;
+  latency_ms?: { calls: number; median: number | null; p95: number | null } | null;
+  reliability?: { http_calls?: number; http_ok?: number; valid_output?: number; valid_output_of?: number } | null;
 };
 
-export type ProviderGroup = { provider: string; configured: boolean; models: ModelInfo[] };
+export type ProviderGroup = {
+  provider: string; configured: boolean; models: ModelInfo[];
+  status?: string; capabilities?: string[]; endpoints?: { purpose: string; host: string }[];
+  last_health_check?: string | null; models_active?: number; models_experimental?: number; models_retired?: number;
+};
+
+export type MonitorRow = {
+  model: string; display_name: string; provider: string; lifecycle: string; monitoring_enabled: boolean; interval_s: number;
+  status: string; last_checked: string | null; last_success: string | null; latency_ms: number | null;
+  consecutive_failures: number; error_category: string | null; error: string; paused_reason: string | null; checking: boolean;
+};
+export type MonitorOverview = {
+  settings: { enabled: boolean; default_interval_s: number; intervals: number[]; max_fast_models: number };
+  scheduler: { running: boolean; requested_by_environment: boolean; scope: string };
+  retention: { days: number; keep_per_model: number }; token_budget: { default_daily_tokens: number }; models: MonitorRow[];
+};
+
+export type AiHealth = {
+  breaker: { enabled: boolean; threshold: number; cooldown_s: number };
+  models: { model: string; display_name: string; status: string; lifecycle: string; last_success: string | null;
+    last_latency_ms: number | null; failure_count: number;
+    circuit: { state: 'closed' | 'open' | 'half_open'; consecutive_failures: number; retry_in_s?: number | null } }[];
+};
+
+export type AiBudget = { task: string; daily_limit: number | null; used_today: number; remaining: number | null;
+  exhausted: boolean; source: string | null };
+
+export type AiBenchmark = {
+  run: { main_run: { id: string; url: string; date: string; calls: number | null; commit: string } | null; notes: string[] };
+  models: Record<string, { label?: string; kind?: string; availability?: { status: string | null; http: number | null };
+    headline?: { metric: string; value: number | null; scale: string; basis: string } | null;
+    latency_ms?: { calls: number; median: number | null; p95: number | null } }>;
+};
 
 export type Dashboard = {
   vocabulary: { total: number; published: number; review: number; draft: number; archived: number; ai_generated: number };
@@ -47,20 +91,47 @@ export type UsageAgg = {
   avg_latency_ms: number | null;
   by_model: Record<string, number>; by_task: Record<string, number>; by_provider: Record<string, number>;
   total_tokens: number | null; token_info: string; estimated_cost: string;
+  // Phase 2 additions (optional)
+  rate_limit_events?: number; retries_total?: number;
+  tokens?: { reported: { prompt: number; completion: number; total: number; calls: number };
+    estimated: { total: number; calls: number }; estimated_call_share_pct: number; note: string };
+  by_model_detail?: Record<string, { calls: number; success: number; failed: number; fallback_calls: number; retries: number;
+    rate_limit_events: number; total_tokens_reported: number; tokens_estimated: number; avg_latency_ms: number | null; success_rate: number }>;
+  pricing?: { billing_model: string; priced_models: string[]; actual_billed_cost: string; estimated_cost: string };
 };
 
 export type RouteInfo = {
   task: string; required_capability: string; chain: string[];
   enabled: boolean; is_override: boolean; invalid_models: string[];
+  chain_detail?: { key: string; role: 'primary' | 'fallback'; model_id: string | null; display_name: string | null;
+    timeout_s: number | null; lifecycle: string | null }[];
+  default_chain?: string[];
+  policy?: { retries: number | null; backoff_max_s: number; fallback: boolean; output_validation: string };
 };
 
 export type Job = {
   id: string; task: string; status: string; params: any;
+  /** valid_count = NEW, VALID, UNIQUE words saved (the target counter). */
   requested_count: number; generated_count: number; valid_count: number;
   invalid_count: number; duplicate_count: number; model?: string; provider?: string;
   fallback_used?: boolean; word_ids: string[]; error?: string | null;
   created_at: string; started_at?: string | null; completed_at?: string | null; log?: string[];
+  // Present on jobs created after the generation fix; older records may lack them.
+  remaining?: number; batches?: number; failed_batches?: number; fallback_batches?: number;
+  duplicate_breakdown?: { existing: number; in_job: number; inflection: number; variant?: number };
+  surplus_count?: number; models_used?: Record<string, number>;
+  tokens?: { prompt: number; completion: number; total: number };
+  progress?: { done: number; total: number; percent: number; label: string };
+  stop_reason?: string | null; stop_detail?: string | null; last_error?: string | null;
+  resumable?: boolean; resume_count?: number; updated_at?: string | null;
+  // Durable store, retries and full token accounting (failed fallback calls included).
+  retry_count?: number; retry_waits_s?: number[];
+  model_calls?: Record<string, { calls: number; failures: number; tokens: number }>;
+  estimated_cost?: number | null; budgets?: { tokens?: number | null; cost?: number | null };
+  recoveries?: number; has_worker?: boolean; lease_expired?: boolean;
 };
+
+export type JobStoreInfo = { kind: 'database' | 'file' | null; durable: boolean; note: string };
 
 export type AdminScenario = {
   id: string; title: string; category: string; category_label: string; level: string; objective: string; questions: number;
@@ -94,11 +165,31 @@ export const adminApi = {
   pingModel: (key: string) =>
     api<{ model: string; status: string; latency_ms?: number; error?: string }>(`/admin/ai/models/${key}/ping`, { method: 'POST' }),
   routing: () => api<{ routing: RouteInfo[]; tasks: string[] }>('/admin/ai/routing'),
+  /** chain [] with enabled=false removes the override (the task goes back to its default chain). */
+  setRouting: (task: string, chain: string[], enabled = true) =>
+    api<{ routing: RouteInfo[] }>('/admin/ai/routing', { method: 'PUT', body: { task, chain, enabled } }),
+  benchmark: () => api<AiBenchmark>('/admin/ai/benchmark'),
+  aiHealth: () => api<AiHealth>('/admin/ai/health'),
+  monitor: () => api<MonitorOverview>('/admin/ai/monitor'),
+  monitorCheck: (model: string) => api<{ status: string }>(`/admin/ai/monitor/${encodeURIComponent(model)}/check`, { method: 'POST', body: {} }),
+  monitorSetModel: (model: string, patch: { enabled?: boolean; interval_s?: number }) =>
+    api<MonitorOverview>(`/admin/ai/monitor/${encodeURIComponent(model)}`, { method: 'PUT', body: patch }),
+  monitorSetGlobal: (patch: { enabled?: boolean; default_interval_s?: number }) =>
+    api<MonitorOverview>('/admin/ai/monitor/settings', { method: 'PUT', body: patch }),
+  budgets: () => api<{ budgets: AiBudget[]; note: string }>('/admin/ai/budgets'),
+  setBudget: (task: string, daily_tokens: number) =>
+    api<{ budgets: AiBudget[] }>('/admin/ai/budgets', { method: 'PUT', body: { task, daily_tokens, enabled: true } }),
   usage: () => api<UsageAgg>('/admin/ai/usage'),
-  jobs: () => api<{ jobs: Job[] }>('/admin/ai/jobs'),
+  jobs: () => api<{ jobs: Job[]; job_store?: JobStoreInfo; legacy_pending?: number }>('/admin/ai/jobs'),
+  /** Copy this server's legacy job files into the database store (dry run unless dryRun=false). */
+  importLegacyJobs: (dryRun: boolean) =>
+    api<{ dry_run: boolean; files: number; would_import: number; imported: number; already_present: number;
+      unreadable: number; failed: number }>('/admin/ai/jobs/import-legacy', { method: 'POST', body: { dry_run: dryRun } }),
   job: (id: string) => api<Job>(`/admin/ai/jobs/${id}`),
   createJob: (body: any) => api<Job>('/admin/ai/jobs', { method: 'POST', body }),
   cancelJob: (id: string) => api<Job>(`/admin/ai/jobs/${id}/cancel`, { method: 'POST' }),
+  /** Continue a PARTIAL/FAILED job for its remaining words (same id and settings). */
+  resumeJob: (id: string) => api<Job>(`/admin/ai/jobs/${id}/resume`, { method: 'POST' }),
   reviewQueue: (f: string | ReviewFilters = '') =>
     api<{ total: number; words: ReviewWord[]; scanned?: number; scan_complete?: boolean }>(`/admin/vocabulary/review?${reviewQuery(typeof f === 'string' ? { search: f } : f)}`),
   /** Edit content fields (server allows only EDITABLE_WORD_FIELDS); audited. */

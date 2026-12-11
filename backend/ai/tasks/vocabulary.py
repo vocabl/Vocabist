@@ -7,6 +7,7 @@ vocabulary schema here.
 """
 from __future__ import annotations
 
+import unicodedata
 from typing import Any, Dict, List, Optional
 
 from .. import prompts
@@ -23,7 +24,8 @@ _ALLOWED_FIELDS = {
 def _clean_entry(raw: Dict[str, Any], exam: Optional[str]) -> Optional[Dict[str, Any]]:
     if not isinstance(raw, dict):
         return None
-    hw = str(raw.get("headword", "")).strip()
+    # NFC: a model may emit 'é' as e + U+0301; keep the accent, in one canonical form
+    hw = unicodedata.normalize("NFC", str(raw.get("headword", ""))).strip()
     if not hw:
         return None
     out: Dict[str, Any] = {}
@@ -49,40 +51,84 @@ async def generate(
     vocabulary_type: Optional[str] = None,
     enrichment_level: str = "standard",
     avoid: Optional[List[str]] = None,
+    initial_letters: Optional[str] = None,
     prefer_model: Optional[str] = None,
     admin_id: Optional[str] = None,
     job_id: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Return {entries, model_key, provider, fallback_used, attempts, raw_count}."""
+    """Return {entries, raw_count, model_key, provider, model_id, fallback_used, attempts, usage}.
+
+    A reply that parses as JSON but holds no usable entry (no "words" list, or no row
+    with a headword) raises MalformedOutput inside the gateway, so the next model in
+    the route is tried instead of the empty answer counting as a successful batch.
+    """
     messages = [
         {"role": "system", "content": prompts.vocab_generation_system()},
         {"role": "user", "content": prompts.vocab_generation_prompt(
             count, cefr=cefr, topic=topic, part_of_speech=part_of_speech, exam=exam,
             vocabulary_type=vocabulary_type, avoid=avoid, enrichment_level=enrichment_level,
+            initial_letters=initial_letters,
         )},
     ]
-    # generous budget: reasoning models + many entries
-    max_tokens = min(8000, 400 + count * 120)
     res = await gateway.run_json(
-        Task.VOCABULARY_GENERATION, messages, max_tokens=max_tokens,
+        Task.VOCABULARY_GENERATION, messages, max_tokens=generation_token_budget(count, enrichment_level),
+        temperature=GENERATION_TEMPERATURE,
         prefer_model=prefer_model, admin_id=admin_id, job_id=job_id,
+        validate_text=_require_usable_rows,
     )
-    data = res.data
-    rows = data.get("words") if isinstance(data, dict) else (data if isinstance(data, list) else [])
+    rows = _rows_of(res.data)
     entries = []
-    for r in (rows or []):
+    for r in rows:
         c = _clean_entry(r, exam)
         if c:
             entries.append(c)
     return {
         "entries": entries,
-        "raw_count": len(rows or []),
+        "raw_count": len(rows),
         "model_key": res.model_key,
         "provider": res.provider,
         "model_id": res.model_id,
         "fallback_used": res.fallback_used,
+        "served_model": res.served_model,       # the model id the provider says answered
         "attempts": res.attempts,
+        "usage": res.usage or {},
+        # every model call of this batch (failed fallbacks included) with token usage,
+        # and the same-model retries; the job adds them all to its accounting
+        "calls": res.calls,
+        "retries": res.retries,
+        "max_tokens": generation_token_budget(count, enrichment_level),
     }
+
+
+# Output tokens per entry by enrichment level (standard entries measured ~100-130
+# tokens; budget above that so a full batch is not cut off at max_tokens, which the
+# NVIDIA provider reports as malformed output and which forced fallbacks).
+_TOKENS_PER_ENTRY = {"minimal": 90, "standard": 160, "rich": 280}
+_TOKEN_OVERHEAD = 300
+_MAX_GENERATION_TOKENS = 8000
+# Slightly above the models' defaults (0.2-0.4): low temperatures make the model
+# return the same most-frequent words batch after batch.
+GENERATION_TEMPERATURE = 0.7
+
+
+def generation_token_budget(count: int, enrichment_level: str = "standard") -> int:
+    per = _TOKENS_PER_ENTRY.get(enrichment_level, _TOKENS_PER_ENTRY["standard"])
+    return min(_MAX_GENERATION_TOKENS, _TOKEN_OVERHEAD + per * max(1, int(count)))
+
+
+def _rows_of(data: Any) -> List[Any]:
+    if isinstance(data, dict):
+        rows = data.get("words")
+        return rows if isinstance(rows, list) else []
+    return data if isinstance(data, list) else []
+
+
+def _require_usable_rows(text: str) -> None:
+    from ..gateway import extract_json
+    from ..errors import MalformedOutput
+    rows = _rows_of(extract_json(text))
+    if not any(isinstance(r, dict) and str(r.get("headword", "")).strip() for r in rows):
+        raise MalformedOutput("model returned no usable vocabulary entries")
 
 
 # Rich lexicographic entries (phonetics, roots, mnemonic, ...) cost ~350-420

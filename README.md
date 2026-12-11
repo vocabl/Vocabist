@@ -10,8 +10,9 @@ Core learning loop: **Discover → Understand → Recall → Use → Review → 
 - **Backend:** FastAPI (`backend/server.py`), deployed to Google Cloud Run (asia-south1).
 - **Database:** Supabase PostgreSQL + pgvector (`DB_BACKEND=supabase`).
 - **AI:** NVIDIA-hosted models behind one AI Gateway (`backend/ai/`): Nemotron 3.5 chat
-  and vision, Nemotron Embed v2 (2048-d), Riva Translate, Magpie TTS.
-  See `backend/ai/MODEL_INVENTORY.md`.
+  and vision, Inkling 2 Mini, Nemotron Embed v2 (2048-d), Riva Translate, Magpie TTS, with
+  per-task routing, fallbacks, a circuit breaker, token budgets and usage accounting.
+  See `docs/ai/ARCHITECTURE.md` and `backend/ai/MODEL_INVENTORY.md`.
 - **Auth:** email/password (bcrypt) and optional native Google sign-in (ID token
   verified by the API), with opaque Bearer session tokens.
 
@@ -22,7 +23,8 @@ Core learning loop: **Discover → Understand → Recall → Use → Review → 
   `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`
 
 ### Backend (`backend/.env` locally, Secret Manager in production; never commit)
-- `DB_BACKEND=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
+- `DB_BACKEND=supabase` (**required**; there is no default and the app will not start without it),
+  `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
 - `NVIDIA_API_KEY`
 - optional: `GOOGLE_OAUTH_CLIENT_IDS`, `ADMIN_EMAILS`, `CORS_ORIGINS`, `PUBLIC_API_URL`,
   `TTS_VOICE`, `REQUEST_TIMEOUT_S`, `LONG_REQUEST_TIMEOUT_S`, `VOCABIST_AI_STATE_DIR`
@@ -35,6 +37,9 @@ Core learning loop: **Discover → Understand → Recall → Use → Review → 
 - Progress: `GET /progress`. Health: `GET /healthz`, `GET /readyz` (outside `/api`)
 
 ## Docs
+- `docs/ai/`: AI provider architecture, model registry, task routing, usage and limits, admin guide,
+  environment variables, operations (retiring a model, onboarding, rollback), embedding strategy
+- `docs/product/AI_MODEL_AUDIT_PHASE1.md` and `docs/product/AI_PROVIDER_MODERNIZATION_PHASE2.md`
 - `docs/DEPLOYMENT.md`: Cloud Run deployment and the remaining billing requirement
 - `docs/MOBILE_RELEASE.md`: EAS build profiles, APK/AAB/TestFlight, permissions
 - `docs/STORE_AND_PRIVACY.md`: store listing drafts, privacy disclosures, security review

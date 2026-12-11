@@ -37,6 +37,17 @@ application, designed to faithfully represent the existing MongoDB data model.
 | `023_expressions_and_comparisons.sql` | words.entry_type + phrasal / literal_meaning / regional_notes / dialogue / practice_items; word_comparisons (RLS, service_role only) and `set_comparison_status`; scenarios.response_tasks and the meeting_people category. Additive. See docs/PHASE_6_RELEASE_CHECKLIST.md | — |
 | `024_content_prereviews.sql` | content_prereviews (NVIDIA editorial pre-reviews stored apart from content; RLS, service_role SELECT/INSERT only, one row per subject + content hash + prompt version). Additive; changes no existing row. Run before the API that serves /api/admin/prereview/*. See docs/PHASE_7_1_COMPLETION_REPORT.md | — |
 
+**Proposed, not in the reviewed production sequence (AI generation):**
+`proposed/027_ai_generation_jobs.sql` (durable admin generation jobs: `ai_generation_jobs` + six
+`ai_job_*` functions for atomic claims, leases and versioned updates; RLS, service_role only;
+additive) with `proposed/027_ai_generation_jobs_rollback.sql` (drops the functions, keeps the rows
+in a renamed table). Until 027 is applied the API keeps job files on the instance. After applying
+it, import those files with `POST /api/admin/ai/jobs/import-legacy` (dry run first).
+`proposed/028_word_key_repairs.sql` (backup table for `tools/word_key_repair.py`, which repairs
+headwords / canonical keys damaged by the pre-Unicode normalisation; audit is read-only, apply and
+rollback need confirmation phrases) with its rollback. CI applies all four in
+`tests/test_pg_generation_jobs.py`. See docs/product/VOCAB_GENERATION_FIX.md.
+
 **Proposed, not in the reviewed production sequence:** `proposed/025_user_avatars.sql` (profile
 photos: one row per account, RLS, service_role only, ON DELETE CASCADE). Additive. Needs owner
 approval; then run it once in the Supabase SQL editor (one transaction). Until then the photo

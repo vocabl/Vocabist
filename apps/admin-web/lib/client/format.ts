@@ -22,6 +22,16 @@ export function dateOnly(iso: string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+/** Milliseconds as "1,234 ms"; a dash for a missing or non-finite value. */
+export function ms(n: number | null | undefined): string {
+  return typeof n === 'number' && Number.isFinite(n) ? `${nf.format(Math.round(n))} ms` : '—';
+}
+
+/** A benchmark metric id (vocabulary_generation_score) as words. */
+export function metricLabel(metric: string): string {
+  return titleCase(metric.replace(/_/g, ' '));
+}
+
 export function titleCase(s: string | null | undefined): string {
   if (!s) return '—';
   return s.toLowerCase().replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());

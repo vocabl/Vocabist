@@ -1,0 +1,346 @@
+[
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 8423,
+"retry_after": null,
+"tag": "baseline-diag:thinkingmachines/inkling-2-mini:6000",
+"t": 1796930894.963
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 20095,
+"usage": {
+"prompt_tokens": 468,
+"completion_tokens": 6000,
+"total_tokens": 6468,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 5999
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:default-cap6000",
+"t": 1796930915.062
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 28789,
+"usage": {
+"prompt_tokens": 522,
+"completion_tokens": 6000,
+"total_tokens": 6522,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 5999
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:default-cap6000",
+"t": 1796930943.852
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "stepfun-ai/step-5-preview",
+"status": 200,
+"ms": 43705,
+"retry_after": null,
+"tag": "baseline-diag:stepfun-ai/step-5-preview:6000",
+"t": 1796930987.558
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "stepfun-ai/step-5-preview",
+"status": null,
+"error": "timeout",
+"ms": 150136,
+"retry_after": null,
+"detail": "",
+"tag": "vocab:targeted:stepfun-ai/step-5-preview:default-cap6000",
+"t": 1796931137.695
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "stepfun-ai/step-5-preview",
+"status": null,
+"error": "timeout",
+"ms": 150153,
+"retry_after": null,
+"detail": "",
+"tag": "vocab:targeted:stepfun-ai/step-5-preview:default-cap6000",
+"t": 1796931287.849
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 2655,
+"retry_after": null,
+"tag": "diag:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796931290.506
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 11920,
+"usage": {
+"prompt_tokens": 468,
+"completion_tokens": 2681,
+"total_tokens": 3149,
+"prompt_tokens_details": {
+"cached_tokens": 384
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1431
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796931302.772
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 13286,
+"usage": {
+"prompt_tokens": 470,
+"completion_tokens": 2579,
+"total_tokens": 3049,
+"prompt_tokens_details": {
+"cached_tokens": 384
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1233
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796931316.059
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 26599,
+"usage": {
+"prompt_tokens": 522,
+"completion_tokens": 2465,
+"total_tokens": 2987,
+"prompt_tokens_details": {
+"cached_tokens": 512
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1105
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796931342.659
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 38087,
+"usage": {
+"prompt_tokens": 498,
+"completion_tokens": 2793,
+"total_tokens": 3291,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1321
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796931380.748
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 12732,
+"usage": {
+"prompt_tokens": 421,
+"completion_tokens": 2815,
+"total_tokens": 3236,
+"prompt_tokens_details": {
+"cached_tokens": 384
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1395
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796931393.481
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 11618,
+"usage": {
+"prompt_tokens": 397,
+"completion_tokens": 2206,
+"total_tokens": 2603,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 705
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796931405.101
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 17210,
+"usage": {
+"prompt_tokens": 467,
+"completion_tokens": 2992,
+"total_tokens": 3459,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1729
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796931422.312
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 22279,
+"usage": {
+"prompt_tokens": 470,
+"completion_tokens": 4640,
+"total_tokens": 5110,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 3424
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796931444.593
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 16700,
+"usage": {
+"prompt_tokens": 522,
+"completion_tokens": 4539,
+"total_tokens": 5061,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 3227
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796931461.294
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 11186,
+"usage": {
+"prompt_tokens": 492,
+"completion_tokens": 2564,
+"total_tokens": 3056,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1201
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796931472.481
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 12859,
+"usage": {
+"prompt_tokens": 428,
+"completion_tokens": 2305,
+"total_tokens": 2733,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 864
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796931485.341
+},
+{
+"kind": "http",
+"path": "/chat/completions",
+"model": "thinkingmachines/inkling-2-mini",
+"status": 200,
+"ms": 11028,
+"usage": {
+"prompt_tokens": 397,
+"completion_tokens": 2572,
+"total_tokens": 2969,
+"prompt_tokens_details": {
+"cached_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 1007
+}
+},
+"tag": "vocab:targeted:thinkingmachines/inkling-2-mini:effort-low-cap6000",
+"t": 1796931496.37
+},
+{
+"kind": "http-direct",
+"path": "/chat/completions",
+"model": "fastino/gliner2-pii",
+"status": 422,
+"ms": 228,
+"retry_after": null,
+"tag": "pii-targeted",
+"t": 1796931497.261
+}
+]

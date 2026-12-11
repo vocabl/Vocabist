@@ -1,0 +1,82 @@
+name: AI model benchmark (Phase 1, live)
+
+# Live audit of the NVIDIA API Catalog models for Vocabist (tools/ai_model_benchmark.py).
+# Read-only towards Vocabist: no database secret, no database, no stored embeddings, no
+# review queue. Uses only the repository secret NVIDIA_API_KEY; outputs are uploaded as
+# the "ai-model-benchmark" artifact (results.json, report.md, calls.json, samples/).
+#
+# Runs on pushes to the Phase 1 audit branch that change this workflow or the trigger
+# file, or manually. The mocked end-to-end test must pass before any live call is made.
+on:
+  workflow_dispatch:
+    inputs:
+      max_rpm:
+        description: Requests per minute across all models (free tier allows about 40 per key)
+        default: "20"
+      max_calls:
+        description: Hard cap on outbound calls
+        default: "1400"
+  push:
+    branches: [audit/ai-model-benchmark-phase1]
+    paths:
+      - .github/workflows/ai-model-benchmark.yml
+      - backend/benchmarks/phase1/RUN
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-model-benchmark
+  cancel-in-progress: false
+
+jobs:
+  mocked:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt pytest==9.1.1 pillow==12.0.0 wordfreq==3.1.1
+      - name: Harness against a fake NVIDIA (mocked; not a live result)
+        run: python -m pytest -q tests/test_ai_model_benchmark.py
+
+  live:
+    needs: mocked
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt pillow==12.0.0 wordfreq==3.1.1
+      - name: Live benchmark
+        run: |
+          if [ -z "$NVIDIA_API_KEY" ]; then echo "::error::NVIDIA_API_KEY secret is not set"; exit 1; fi
+          python tools/ai_model_benchmark.py --out "$RUNNER_TEMP/bench" \
+            --max-rpm "${{ github.event.inputs.max_rpm || '20' }}" \
+            --max-calls "${{ github.event.inputs.max_calls || '1400' }}"
+      - name: Summary
+        if: always()
+        run: '[ -f "$RUNNER_TEMP/bench/report.md" ] && head -c 60000 "$RUNNER_TEMP/bench/report.md" >> "$GITHUB_STEP_SUMMARY" || true'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-model-benchmark
+          path: ${{ runner.temp }}/bench
+          retention-days: 30

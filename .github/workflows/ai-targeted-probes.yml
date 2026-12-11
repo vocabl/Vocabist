@@ -1,0 +1,90 @@
+name: AI targeted probes (Phase 1 closure, live)
+
+# Bounded follow-up to the full Phase 1 benchmark (tools/ai_targeted_probe.py): reasoning-model
+# request controls, repeated third-party probes and the PII request shape. About 100 calls,
+# hard-capped by max_calls. Read-only towards Vocabist: no database, no stored embeddings, no
+# review queue. Uses only the repository secret NVIDIA_API_KEY, which is read from the environment
+# and sent only in an Authorization header. The mocked tests must pass first.
+#
+# Runs when this workflow or backend/benchmarks/phase1/RUN_TARGETED changes on the Phase 1 audit
+# branch (that push trigger is also what registers a workflow that lives off the default branch),
+# or manually.
+on:
+  push:
+    branches: [audit/ai-model-benchmark-phase1]
+    paths:
+      - .github/workflows/ai-targeted-probes.yml
+      - backend/benchmarks/phase1/RUN_TARGETED
+  workflow_dispatch:
+    inputs:
+      max_rpm:
+        description: Requests per minute across all models (free tier allows about 40 per key)
+        default: "20"
+      max_calls:
+        description: Hard cap on outbound calls
+        default: "160"
+      only:
+        description: "Follow-up parts only (comma list of baseline,stage1,pii2); empty = the file's only= line, else the full closure run"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-model-benchmark
+  cancel-in-progress: false
+
+jobs:
+  mocked:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt pytest==9.1.1 pillow==12.0.0 wordfreq==3.1.1
+      - name: Latency measurement, targeted probes and harness against a fake NVIDIA (mocked; not a live result)
+        run: python -m pytest -q tests/test_ai_benchmark_latency.py tests/test_ai_targeted_probe.py tests/test_ai_model_benchmark.py
+
+  live:
+    needs: mocked
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt pillow==12.0.0 wordfreq==3.1.1
+      - name: Live targeted probes
+        run: |
+          if [ -z "$NVIDIA_API_KEY" ]; then echo "::error::NVIDIA_API_KEY secret is not set"; exit 1; fi
+          only="${{ github.event.inputs.only }}"
+          if [ -z "$only" ] && [ -f benchmarks/phase1/RUN_TARGETED ]; then
+            only="$(sed -n 's/^only=//p' benchmarks/phase1/RUN_TARGETED | head -1)"
+          fi
+          echo "follow-up parts: ${only:-<full closure run>}"
+          python tools/ai_targeted_probe.py --out "$RUNNER_TEMP/targeted" \
+            --max-rpm "${{ github.event.inputs.max_rpm || '20' }}" \
+            --max-calls "${{ github.event.inputs.max_calls || '160' }}" \
+            ${only:+--only "$only"}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-targeted-probes
+          path: ${{ runner.temp }}/targeted
+          retention-days: 30

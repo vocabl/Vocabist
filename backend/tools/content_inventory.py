@@ -83,7 +83,7 @@ def repository() -> Dict[str, Any]:
 async def database() -> Dict[str, Any]:
     from db import get_db
     repo = get_db()
-    out: Dict[str, Any] = {"source": f"database (DB_BACKEND={os.environ.get('DB_BACKEND', 'mongo')})"}
+    out: Dict[str, Any] = {"source": f"database (DB_BACKEND={os.environ.get('DB_BACKEND', '<not set>')})"}
     words: List[Dict[str, Any]] = []
     for status in ("PUBLISHED", "REVIEW", "DRAFT", "ARCHIVED"):
         offset = 0

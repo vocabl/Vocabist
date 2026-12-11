@@ -5,8 +5,8 @@ onboarding, vocabulary engine, word detail + knowledge graph, saved words,
 daily mission, adaptive spaced-review practice engine, progress / streak / XP,
 entitlements and analytics events.
 
-DB_BACKEND=mongo (default) → MongoRepository (Motor)
-DB_BACKEND=supabase        → SupabaseRepository (supabase-py AsyncClient)
+DB_BACKEND=supabase → SupabaseRepository (supabase-py AsyncClient). This is the only supported value and
+it must be set: an unset or legacy value fails at startup (see db/__init__.py).
 """
 import asyncio
 import base64
@@ -68,7 +68,19 @@ repo = get_db()
 async def _lifespan(_app):
     # Starlette 1.0 removed on_event; FastAPI keeps it only as a deprecated shim.
     await startup()
-    yield
+    # AI generation jobs: resume jobs whose worker lease expired (restart / deploy) and,
+    # on shutdown, release this instance's leases so another instance continues at once.
+    from ai import jobs as _generation_jobs
+    _generation_jobs.start_background(repo)
+    # AI model health monitor: starts only on the one instance that sets AI_MONITOR_SCHEDULER=1
+    from ai import deployment as _ai_deployment, monitor as _ai_monitor
+    _ai_deployment.enforce()
+    _ai_monitor.start_background()
+    try:
+        yield
+    finally:
+        await _ai_monitor.stop_background()
+        await _generation_jobs.stop_background()
 
 
 # max_body_size: FastAPI/Starlette enforce it while the body streams in (chunked uploads

@@ -1,0 +1,437 @@
+{
+ "closure_runs": {
+  "targeted": {
+   "note": "Network time of successful calls (gateway and direct), measured after the rate-limit slot was granted; the closure harness uses the same limiter-excluding timers.",
+   "per_model_ms": {
+    "minimaxai/minimax-m3.1-flash": {
+     "calls": 2,
+     "median": 129799.0,
+     "p95": 142134
+    },
+    "moonshotai/kimi-k3.1-pro": {
+     "calls": 2,
+     "median": 27985.0,
+     "p95": 45578
+    },
+    "stepfun-ai/step-5-preview": {
+     "calls": 8,
+     "median": 53641.5,
+     "p95": 79548
+    },
+    "thinkingmachines/inkling-2-mini": {
+     "calls": 16,
+     "median": 10268.5,
+     "p95": 17707
+    },
+    "thinkingmachines/inkling-2-small": {
+     "calls": 3,
+     "median": 82133,
+     "p95": 89093
+    },
+    "z-ai/glm-5.3-flash": {
+     "calls": 3,
+     "median": 100419,
+     "p95": 110915
+    }
+   },
+   "source": {
+    "calls": 56,
+    "calls_json_sha256": "6112c53c0df210a125e48822158e68135b39afee75217bb979af0e060e37d306"
+   }
+  },
+  "targeted_followup": {
+   "note": "Network time of successful calls (gateway and direct), measured after the rate-limit slot was granted; the closure harness uses the same limiter-excluding timers.",
+   "per_model_ms": {
+    "stepfun-ai/step-5-preview": {
+     "calls": 1,
+     "median": 43705,
+     "p95": 43705
+    },
+    "thinkingmachines/inkling-2-mini": {
+     "calls": 16,
+     "median": 13072.5,
+     "p95": 28789
+    }
+   },
+   "source": {
+    "calls": 20,
+    "calls_json_sha256": "5446d485dd3085808ee7422e5a1c45b679f5133666b46e846db7d10599a033b9"
+   }
+  }
+ },
+ "note": "Recomputed from calls.json of run 48598650133 (commit edb93d9). The harness timers in that run wrapped the rate limiter's sleep, so any latency it reported for short calls (translation, embeddings, coach, quiz, reasoning, vision) included about 3 s of pacing at 20 requests/min. The per-call 'ms' in calls.json is measured inside the provider call after the slot was granted and is not affected. Successful HTTP calls only; gRPC TTS calls are listed in results.json. Vocabulary scores were checked the same way: recomputed latency changes any score by at most 0.1 point. Every number in this file is produced by tools/ai_latency_recompute.py from the committed calls.json and results.json; tests/test_ai_benchmark_latency.py fails if they differ.",
+ "per_model_ms": {
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+   "calls": 19,
+   "median": 2226,
+   "p95": 10946
+  },
+  "nvidia/nemotron-3-ultra-550b-a55b": {
+   "calls": 48,
+   "median": 26325.0,
+   "p95": 56097
+  },
+  "nvidia/nemotron-3.5-bolt-e4b": {
+   "calls": 63,
+   "median": 7227,
+   "p95": 16386
+  },
+  "nvidia/nemotron-3.5-embed-1b": {
+   "calls": 21,
+   "median": 274,
+   "p95": 341
+  },
+  "nvidia/nemotron-3.5-embed-8b": {
+   "calls": 21,
+   "median": 333,
+   "p95": 1118
+  },
+  "nvidia/nemotron-3.5-lightning-30b-a3b": {
+   "calls": 33,
+   "median": 12981,
+   "p95": 51777
+  },
+  "nvidia/nemotron-3.5-super-vl-120b-a12b": {
+   "calls": 71,
+   "median": 8303,
+   "p95": 25285
+  },
+  "nvidia/riva-translate-4b-instruct-v2": {
+   "calls": 18,
+   "median": 374.5,
+   "p95": 420
+  },
+  "stepfun-ai/step-5-preview": {
+   "calls": 19,
+   "median": 55887,
+   "p95": 88370
+  },
+  "thinkingmachines/inkling-2-mini": {
+   "calls": 19,
+   "median": 7779,
+   "p95": 19286
+  },
+  "thinkingmachines/inkling-2-small": {
+   "calls": 7,
+   "median": 64062,
+   "p95": 120790
+  }
+ },
+ "per_workload_model_ms": {
+  "cards:bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+   "calls": 1,
+   "max": 2418,
+   "median": 2418
+  },
+  "cards:bench:nvidia/nemotron-3-ultra-550b-a55b": {
+   "calls": 1,
+   "max": 5955,
+   "median": 5955
+  },
+  "cards:bench:stepfun-ai/step-5-preview": {
+   "calls": 1,
+   "max": 18282,
+   "median": 18282
+  },
+  "cards:bench:thinkingmachines/inkling-2-mini": {
+   "calls": 1,
+   "max": 2957,
+   "median": 2957
+  },
+  "cards:bench:thinkingmachines/inkling-2-small": {
+   "calls": 1,
+   "max": 53212,
+   "median": 53212
+  },
+  "cards:nemotron-bolt": {
+   "calls": 1,
+   "max": 2275,
+   "median": 2275
+  },
+  "cards:nemotron-lightning": {
+   "calls": 1,
+   "max": 3018,
+   "median": 3018
+  },
+  "cards:nemotron-super-vl": {
+   "calls": 1,
+   "max": 3273,
+   "median": 3273
+  },
+  "coach:bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+   "calls": 3,
+   "max": 1370,
+   "median": 1176
+  },
+  "coach:bench:nvidia/nemotron-3-ultra-550b-a55b": {
+   "calls": 3,
+   "max": 5717,
+   "median": 4143
+  },
+  "coach:bench:stepfun-ai/step-5-preview": {
+   "calls": 3,
+   "max": 52999,
+   "median": 24048
+  },
+  "coach:bench:thinkingmachines/inkling-2-mini": {
+   "calls": 3,
+   "max": 2213,
+   "median": 2168
+  },
+  "coach:bench:thinkingmachines/inkling-2-small": {
+   "calls": 3,
+   "max": 120790,
+   "median": 53229
+  },
+  "coach:nemotron-bolt": {
+   "calls": 3,
+   "max": 1469,
+   "median": 1239
+  },
+  "coach:nemotron-lightning": {
+   "calls": 3,
+   "max": 9114,
+   "median": 4901
+  },
+  "coach:nemotron-super-vl": {
+   "calls": 3,
+   "max": 2404,
+   "median": 2015
+  },
+  "embed:bench:nvidia/nemotron-3.5-embed-8b": {
+   "calls": 21,
+   "max": 1305,
+   "median": 333
+  },
+  "embed:nemotron-embed-v2": {
+   "calls": 21,
+   "max": 360,
+   "median": 274
+  },
+  "engine:nemotron-bolt": {
+   "calls": 9,
+   "max": 18643,
+   "median": 16126
+  },
+  "engine:nemotron-lightning": {
+   "calls": 14,
+   "max": 68936,
+   "median": 15576.5
+  },
+  "engine:nemotron-super-vl": {
+   "calls": 12,
+   "max": 38898,
+   "median": 15695.5
+  },
+  "judge:bench:nvidia/nemotron-3-ultra-550b-a55b": {
+   "calls": 12,
+   "max": 5880,
+   "median": 3962.0
+  },
+  "judge:nemotron-super-vl": {
+   "calls": 4,
+   "max": 2389,
+   "median": 2106.5
+  },
+  "oldloop:nemotron-lightning": {
+   "calls": 1,
+   "max": 13429,
+   "median": 13429
+  },
+  "quiz:bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+   "calls": 1,
+   "max": 2226,
+   "median": 2226
+  },
+  "quiz:bench:nvidia/nemotron-3-ultra-550b-a55b": {
+   "calls": 1,
+   "max": 17036,
+   "median": 17036
+  },
+  "quiz:bench:stepfun-ai/step-5-preview": {
+   "calls": 1,
+   "max": 46064,
+   "median": 46064
+  },
+  "quiz:bench:thinkingmachines/inkling-2-mini": {
+   "calls": 1,
+   "max": 3488,
+   "median": 3488
+  },
+  "quiz:bench:thinkingmachines/inkling-2-small": {
+   "calls": 1,
+   "max": 77604,
+   "median": 77604
+  },
+  "quiz:nemotron-bolt": {
+   "calls": 1,
+   "max": 2980,
+   "median": 2980
+  },
+  "quiz:nemotron-lightning": {
+   "calls": 1,
+   "max": 2087,
+   "median": 2087
+  },
+  "quiz:nemotron-super-vl": {
+   "calls": 1,
+   "max": 2188,
+   "median": 2188
+  },
+  "reason:bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+   "calls": 1,
+   "max": 680,
+   "median": 680
+  },
+  "reason:bench:nvidia/nemotron-3-ultra-550b-a55b": {
+   "calls": 1,
+   "max": 2133,
+   "median": 2133
+  },
+  "reason:bench:stepfun-ai/step-5-preview": {
+   "calls": 1,
+   "max": 9159,
+   "median": 9159
+  },
+  "reason:bench:thinkingmachines/inkling-2-mini": {
+   "calls": 1,
+   "max": 1167,
+   "median": 1167
+  },
+  "reason:bench:thinkingmachines/inkling-2-small": {
+   "calls": 1,
+   "max": 64062,
+   "median": 64062
+  },
+  "reason:nemotron-bolt": {
+   "calls": 1,
+   "max": 571,
+   "median": 571
+  },
+  "reason:nemotron-lightning": {
+   "calls": 1,
+   "max": 476,
+   "median": 476
+  },
+  "reason:nemotron-super-vl": {
+   "calls": 1,
+   "max": 617,
+   "median": 617
+  },
+  "translate:nemotron-bolt": {
+   "calls": 18,
+   "max": 498,
+   "median": 399.5
+  },
+  "translate:nemotron-super-vl": {
+   "calls": 18,
+   "max": 1719,
+   "median": 546.0
+  },
+  "translate:riva-translate": {
+   "calls": 18,
+   "max": 678,
+   "median": 374.5
+  },
+  "vision:bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+   "calls": 1,
+   "max": 7790,
+   "median": 7790
+  },
+  "vision:bench:stepfun-ai/step-5-preview": {
+   "calls": 1,
+   "max": 88370,
+   "median": 88370
+  },
+  "vision:bench:thinkingmachines/inkling-2-mini": {
+   "calls": 1,
+   "max": 4785,
+   "median": 4785
+  },
+  "vision:bench:thinkingmachines/inkling-2-small": {
+   "calls": 1,
+   "max": 67588,
+   "median": 67588
+  },
+  "vision:nemotron-super-vl": {
+   "calls": 1,
+   "max": 6356,
+   "median": 6356
+  },
+  "vocab:bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+   "calls": 12,
+   "max": 18304,
+   "median": 5020.0
+  },
+  "vocab:bench:nvidia/nemotron-3-ultra-550b-a55b": {
+   "calls": 30,
+   "max": 57606,
+   "median": 30777.5
+  },
+  "vocab:bench:stepfun-ai/step-5-preview": {
+   "calls": 12,
+   "max": 110008,
+   "median": 59252.0
+  },
+  "vocab:bench:thinkingmachines/inkling-2-mini": {
+   "calls": 12,
+   "max": 21456,
+   "median": 8821.0
+  },
+  "vocab:nemotron-bolt": {
+   "calls": 30,
+   "max": 11886,
+   "median": 8302.5
+  },
+  "vocab:nemotron-lightning": {
+   "calls": 12,
+   "max": 22598,
+   "median": 9296.0
+  },
+  "vocab:nemotron-super-vl": {
+   "calls": 30,
+   "max": 27793,
+   "median": 10311.0
+  }
+ },
+ "source": {
+  "calls": 528,
+  "calls_json_sha256": "0421d8b4b596848fdbcc1e00f756be662ede8604ce8a5970560a1098abd37f72",
+  "results_vocabulary_sha256": "2cb0b8921421a295a618055b781ffaeb375cc78a550895ee6cebf596c681f747"
+ },
+ "vocabulary_score_effect": {
+  "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": [
+   58.4,
+   58.4
+  ],
+  "bench:nvidia/nemotron-3-ultra-550b-a55b": [
+   91.7,
+   91.8
+  ],
+  "bench:stepfun-ai/step-5-preview": [
+   0.0,
+   0.0
+  ],
+  "bench:thinkingmachines/inkling-2-mini": [
+   0.0,
+   0.0
+  ],
+  "bench:thinkingmachines/inkling-2-small": [
+   0.0,
+   0.0
+  ],
+  "format": "[published score, recomputed score]",
+  "nemotron-bolt": [
+   88.3,
+   88.3
+  ],
+  "nemotron-lightning": [
+   68.0,
+   68.1
+  ],
+  "nemotron-super-vl": [
+   88.6,
+   88.6
+  ]
+ }
+}

@@ -1,8 +1,13 @@
 """Enums, constants and Pydantic I/O schemas for the AI Gateway."""
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from typing import Annotated, Any, Dict, List, Optional
+from pydantic import BaseModel, Field, StringConstraints
+
+# Identifiers that reach the router and the state store are validated at the API boundary: lower-case
+# letters, digits and a few separators, bounded length. Registry membership is checked separately.
+TaskName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
+ModelKey = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")]
 
 
 # --------------------------------------------------------------------------- #
@@ -18,6 +23,16 @@ class Capability:
     LONG_CONTEXT = "long_context"
     STRUCTURED_OUTPUT = "structured_output"
     SPEECH = "speech"           # text-to-speech audio generation
+    RERANK = "rerank"           # relevance scoring of passages against a query
+    MODERATION = "moderation"   # content-safety classification
+
+
+class Lifecycle:
+    """Where a registered model stands. Derived in the registry, never stored."""
+    ACTIVE = "active"               # routable and enabled
+    INACTIVE = "inactive"           # routable but switched off (admin)
+    EXPERIMENTAL = "experimental"   # hosted endpoint verified by a benchmark; off by default, not in any default route
+    RETIRED = "retired"             # withdrawn by the provider; kept for historical records only
 
 
 class Modality:
@@ -107,9 +122,30 @@ class JobStatus:
 # Admin API request bodies
 # --------------------------------------------------------------------------- #
 class RoutingUpdateBody(BaseModel):
-    task: str
-    chain: List[str] = Field(default_factory=list)  # ordered model keys
+    task: TaskName
+    chain: List[ModelKey] = Field(default_factory=list, max_length=12)  # ordered model keys
     enabled: bool = True
+
+
+class BudgetUpdateBody(BaseModel):
+    """Daily token budget for one task. daily_tokens=0 removes the limit."""
+    task: TaskName
+    daily_tokens: int = Field(ge=0, le=10_000_000_000)
+    enabled: bool = True
+
+
+class MonitorSettingsBody(BaseModel):
+    """Global monitor settings. Unknown fields are rejected; intervals are checked against 30/60/300."""
+    model_config = {"extra": "forbid"}
+    enabled: Optional[bool] = None
+    default_interval_s: Optional[int] = Field(default=None, ge=1, le=3600)
+
+
+class MonitorModelBody(BaseModel):
+    """Per-model monitor settings."""
+    model_config = {"extra": "forbid"}
+    enabled: Optional[bool] = None
+    interval_s: Optional[int] = Field(default=None, ge=1, le=3600)
 
 
 class ModelToggleBody(BaseModel):
@@ -126,6 +162,10 @@ class GenerateBody(BaseModel):
     model: Optional[str] = None                  # force a specific model key (Auto if None)
     enrichment_level: str = "standard"           # minimal | standard | rich
     quality: str = "standard"                    # standard | high | maximum
+    # Per-job budgets (whole job, failed calls included); None = server defaults
+    # (VOCAB_GEN_MAX_TOKENS / VOCAB_GEN_MAX_COST). cost_budget needs VOCAB_GEN_COST_PER_1K_TOKENS.
+    token_budget: Optional[int] = Field(default=None, ge=1000, le=50_000_000)
+    cost_budget: Optional[float] = Field(default=None, gt=0, le=100_000)
 
 
 class RegenerateFieldBody(BaseModel):

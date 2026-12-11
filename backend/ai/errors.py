@@ -16,10 +16,19 @@ class AIError(Exception):
     code = "ai_error"
     fallbackable = False
 
-    def __init__(self, message: str = "", *, detail: str = ""):
+    def __init__(self, message: str = "", *, detail: str = "",
+                 retry_after: "float | None" = None, usage: "dict | None" = None,
+                 http_status: "int | None" = None):
         super().__init__(message or self.code)
         self.message = message or self.code
         self.detail = detail
+        # HTTP status the provider answered with, when the failure came from an HTTP response
+        self.http_status = http_status
+        # seconds the provider asked us to wait (HTTP Retry-After), when it said so
+        self.retry_after = retry_after
+        # token usage the provider reported for a failed call (e.g. output cut off at
+        # max_tokens is billed in full), when it reported any
+        self.usage = usage
 
 
 class ConfigurationError(AIError):
@@ -77,4 +86,18 @@ class BadRequest(AIError):
 class NoModelAvailable(AIError):
     """Entire configured chain was exhausted or empty."""
     code = "no_model_available"
+    fallbackable = False
+
+
+class BudgetExceeded(NoModelAvailable):
+    """The task's configured token budget is used up. Raised BEFORE any provider call, so a
+    spent budget never costs another request. A NoModelAvailable so existing callers that
+    handle 'nothing could serve this' (generation jobs, API routes) handle it the same way."""
+    code = "token_budget_exhausted"
+    fallbackable = False
+
+
+class UnsupportedOperation(AIError):
+    """The provider has no implementation of the requested operation (e.g. rerank)."""
+    code = "unsupported_operation"
     fallbackable = False

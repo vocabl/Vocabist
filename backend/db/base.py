@@ -164,6 +164,11 @@ class DatabaseRepository:
     async def upsert_word(self, word_id: str, doc: Dict[str, Any]) -> None:
         raise NotImplementedError
 
+    async def insert_word_if_absent(self, word_id: str, doc: Dict[str, Any]) -> bool:
+        """Create the word only if no row with this id (or canonical_key) exists; never
+        modify an existing row. Returns True when inserted. Must be atomic in the store."""
+        raise NotImplementedError
+
     async def update_word(self, word_id: str, updates: Dict[str, Any]) -> None:
         raise NotImplementedError
 
@@ -318,6 +323,11 @@ class DatabaseRepository:
     async def load_all_words_minimal(self) -> List[Dict[str, Any]]:
         """All words with id + headword — for index building."""
         raise NotImplementedError
+
+    async def load_words_lexical_index(self) -> List[Dict[str, Any]]:
+        """All words with id, headword, part_of_speech, cefr. Default: the minimal index
+        (no part of speech / level), so callers degrade to headword-only checks."""
+        return await self.load_all_words_minimal()
 
     async def load_all_word_ids(self) -> Set[str]:
         """Return set of all word IDs — single bulk query for existence checks."""

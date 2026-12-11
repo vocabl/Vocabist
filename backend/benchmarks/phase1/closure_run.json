@@ -1,0 +1,23 @@
+{
+ "targeted": {
+  "id": "48623499103",
+  "workflow": "AI targeted probes (Phase 1 closure, live)",
+  "url": "https://github.com/vocabl/Vocabist/actions/runs/48623499103",
+  "commit": "20edbcb51893de34c7c643352373212685bfeda2",
+  "date": "2026-12-10",
+  "started": "2026-12-10T19:04:08Z",
+  "finished": "2026-12-10T19:25:25Z",
+  "calls": 56
+ },
+ "followup": {
+  "id": "48628250880",
+  "workflow": "AI targeted probes (Phase 1 closure, live)",
+  "url": "https://github.com/vocabl/Vocabist/actions/runs/48628250880",
+  "commit": "2235aed",
+  "date": "2026-12-10",
+  "started": "2026-12-10T19:28:06Z",
+  "finished": "2026-12-10T19:38:17Z",
+  "calls": 20
+ },
+ "max_rpm": 20.0
+}

@@ -222,12 +222,23 @@ class MongoRepository(DatabaseRepository):
             {"id": word_id}, {"$set": doc}, upsert=True
         )
 
+    async def insert_word_if_absent(self, word_id: str, doc: Dict[str, Any]) -> bool:
+        res = await self._db.words.update_one(
+            {"id": word_id}, {"$setOnInsert": {**doc, "id": word_id}}, upsert=True
+        )
+        return res.upserted_id is not None
+
     async def update_word(self, word_id: str, updates: Dict[str, Any]) -> None:
         await self._db.words.update_one({"id": word_id}, {"$set": updates})
 
     async def load_all_words_minimal(self) -> List[Dict[str, Any]]:
         return await self._db.words.find(
             {}, {"_id": 0, "id": 1, "headword": 1}
+        ).to_list(200000)
+
+    async def load_words_lexical_index(self) -> List[Dict[str, Any]]:
+        return await self._db.words.find(
+            {}, {"_id": 0, "id": 1, "headword": 1, "part_of_speech": 1, "cefr": 1}
         ).to_list(200000)
 
     async def load_all_word_ids(self) -> Set[str]:

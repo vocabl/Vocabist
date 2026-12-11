@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  Activity, Bell, BookOpen, ChartColumn, ChevronsLeft, ChevronsRight, LayoutDashboard, LogOut, Menu, MessagesSquare, Moon,
+  Activity, Bell, BookOpen, ChartColumn, ChevronsLeft, ChevronsRight, Cpu, LayoutDashboard, LogOut, Menu, MessagesSquare, Moon,
   Settings, Split, Sun, User, Users, X,
 } from 'lucide-react';
 import { Logo } from './Logo';
@@ -18,7 +18,7 @@ import type { AdminComparison, AdminScenario, WordList } from '@/types/api';
 
 const ICONS: Record<string, typeof Activity> = {
   'layout-dashboard': LayoutDashboard, chart: ChartColumn, users: Users, book: BookOpen, split: Split, chat: MessagesSquare,
-  activity: Activity, settings: Settings,
+  activity: Activity, settings: Settings, cpu: Cpu,
 };
 
 function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {

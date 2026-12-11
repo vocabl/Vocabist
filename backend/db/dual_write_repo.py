@@ -273,6 +273,15 @@ class DualWriteRepository:  # intentionally NOT inheriting DatabaseRepository
         payload["id"] = word_id
         await self._mirror_upsert("words", "id", payload, word_id)
 
+    async def insert_word_if_absent(self, word_id: str, doc: Dict[str, Any]) -> bool:
+        # Mongo is the source of truth here; mirror only a row that was really inserted.
+        if not await self._mongo.insert_word_if_absent(word_id, doc):
+            return False
+        payload = {k: v for k, v in doc.items() if k != "_id"}
+        payload["id"] = word_id
+        await self._mirror_upsert("words", "id", payload, word_id)
+        return True
+
     # Saved words
     async def save_word(self, user_id: str, word_id: str) -> None:
         await self._mongo.save_word(user_id, word_id)

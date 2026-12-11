@@ -1,0 +1,830 @@
+{
+ "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+ "samples": [
+  {
+   "ok": false,
+   "ms": 24278,
+   "error": "no_model_available",
+   "detail": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:malformed_output",
+   "calls": [
+    {
+     "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 24277,
+     "usage": {
+      "prompt": 414,
+      "completion": 1897,
+      "total": 2311,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "A1",
+   "exam": "ielts",
+   "pos": "noun"
+  },
+  {
+   "ok": true,
+   "ms": 1077,
+   "entries": [
+    {
+     "headword": "accept",
+     "part_of_speech": "verb",
+     "cefr": "A2",
+     "simple_definition": "to agree to receive or agree with something",
+     "easy_meaning": "to say yes",
+     "example": "She accepted the job offer",
+     "synonyms": [
+      "agree",
+      "receive"
+     ],
+     "antonyms": [
+      "reject",
+      "refuse"
+     ],
+     "topic": "agreement",
+     "exam_relevance": [
+      "toefl"
+     ]
+    }
+   ],
+   "raw_count": 1,
+   "calls": [
+    {
+     "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 1076,
+     "usage": {
+      "prompt": 413,
+      "completion": 83,
+      "total": 496,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "cefr": "A2",
+   "exam": "toefl",
+   "pos": "verb",
+   "judge": [
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    }
+   ]
+  },
+  {
+   "ok": true,
+   "ms": 1829,
+   "entries": [
+    {
+     "headword": "alert",
+     "part_of_speech": "adjective",
+     "cefr": "B1",
+     "simple_definition": "quick to notice or recognize something",
+     "easy_meaning": "very aware of what is happening",
+     "example": "She was alert and noticed the fire quickly",
+     "synonyms": [
+      "watchful",
+      "attentive"
+     ],
+     "antonyms": [
+      "careless",
+      "unaware"
+     ],
+     "topic": "awareness",
+     "exam_relevance": [
+      "gre"
+     ]
+    }
+   ],
+   "raw_count": 1,
+   "calls": [
+    {
+     "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 1828,
+     "usage": {
+      "prompt": 465,
+      "completion": 91,
+      "total": 556,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "cefr": "B1",
+   "exam": "gre",
+   "pos": "adjective",
+   "judge": [
+    {
+     "def": 1.0,
+     "ex": 1.0,
+     "lvl": 1.0
+    }
+   ]
+  },
+  {
+   "ok": false,
+   "ms": 9791,
+   "error": "no_model_available",
+   "detail": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:malformed_output",
+   "calls": [
+    {
+     "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 9790,
+     "usage": {
+      "prompt": 435,
+      "completion": 825,
+      "total": 1260,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "B2",
+   "exam": "sat",
+   "pos": "adverb"
+  },
+  {
+   "ok": true,
+   "ms": 8720,
+   "entries": [
+    {
+     "headword": "alacrity",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "cheerful and eager willingness to do something",
+     "easy_meaning": "very happy to do something",
+     "example": "She tackled the challenge with great alacrity",
+     "synonyms": [
+      "eagerness",
+      "willingness",
+      "enthusiasm"
+     ],
+     "antonyms": [
+      "reluctance",
+      "hesitation",
+      "unwillingness"
+     ],
+     "topic": "personality traits",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "cogent",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "clear, logical, and convincing in argument or reasoning",
+     "easy_meaning": "very clear and logical",
+     "example": "The lawyer presented a cogent case that convinced the jury",
+     "synonyms": [
+      "convincing",
+      "logical",
+      "persuasive"
+     ],
+     "antonyms": [
+      "confusing",
+      "illogical",
+      "weak"
+     ],
+     "topic": "communication",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "ephemeral",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "lasting for a very short time",
+     "easy_meaning": "very short-lived",
+     "example": "The beauty of a sunrise is often ephemeral",
+     "synonyms": [
+      "brief",
+      "short-lived",
+      "transient"
+     ],
+     "antonyms": [
+      "long-lasting",
+      "permanent",
+      "enduring"
+     ],
+     "topic": "time and duration",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "esoteric",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "intended for or likely to be understood by only a small number of people with specialized knowledge",
+     "easy_meaning": "only experts understand it",
+     "example": "The book's esoteric references confused most readers",
+     "synonyms": [
+      "arcane",
+      "abstruse",
+      "technical"
+     ],
+     "antonyms": [
+      "common",
+      "obvious",
+      "simple"
+     ],
+     "topic": "knowledge and understanding",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "exult",
+     "part_of_speech": "verb",
+     "cefr": "C1",
+     "simple_definition": "show or feel great joy or triumph",
+     "easy_meaning": "feel very happy",
+     "example": "The team exulted in their victory after the final goal",
+     "synonyms": [
+      "rejoice",
+      "triumph",
+      "celebrate"
+     ],
+     "antonyms": [
+      "defeat",
+      "sadness",
+      "disappointment"
+     ],
+     "topic": "emotions and reactions",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "incontrovertible",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "impossible to deny or dispute; indisputable",
+     "easy_meaning": "cannot be argued against",
+     "example": "The DNA evidence was incontrovertible proof of guilt",
+     "synonyms": [
+      "undeniable",
+      "irrefutable",
+      "absolute"
+     ],
+     "antonyms": [
+      "contestable",
+      "debatable",
+      "disputable"
+     ],
+     "topic": "truth and evidence",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "laconic",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "using very few words; concise",
+     "easy_meaning": "very short and to the point",
+     "example": "His laconic reply suggested he didn't want to talk",
+     "synonyms": [
+      "brief",
+      "concise",
+      "to-the-point"
+     ],
+     "antonyms": [
+      "verbose",
+      "wordy",
+      "talkative"
+     ],
+     "topic": "communication style",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "meticulous",
+     "part_of_speech": "adjective",
+     "cefr": "C1",
+     "simple_definition": "showing great attention to detail; very careful and precise",
+     "easy_meaning": "very careful and precise",
+     "example": "The surgeon was meticulous in stitching the wound",
+     "synonyms": [
+      "careful",
+      "precise",
+      "exact"
+     ],
+     "antonyms": [
+      "careless",
+      "sloppy",
+      "inaccurate"
+     ],
+     "topic": "work habits",
+     "exam_relevance": [
+      "gmat"
+     ]
+    },
+    {
+     "headword": "obfuscate",
+     "part_of_speech": "verb",
+     "cefr": "C1",
+     "simple_definition": "to deliberately make something unclear or confusing",
+     "easy_meaning": "to make hard to understand",
+     "example": "The politician tried to obfuscate the facts during the debate",
+     "synonyms": [
+      "confuse",
+      "cloud",
+      "muddy"
+     ],
+     "antonyms": [
+      "clarify",
+      "explain",
+      "make clear"
+     ],
+     "topic": "communication tactics",
+     "exam_relevance": [
+      "gmat"
+     ]
+    }
+   ],
+   "raw_count": 9,
+   "calls": [
+    {
+     "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 8719,
+     "usage": {
+      "prompt": 360,
+      "completion": 894,
+      "total": 1254,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "cefr": "C1",
+   "exam": "gmat",
+   "pos": "mixed"
+  },
+  {
+   "ok": true,
+   "ms": 8523,
+   "entries": [
+    {
+     "headword": "alacrity",
+     "part_of_speech": "noun",
+     "cefr": "B2",
+     "simple_definition": "cheerful and quick willingness to do something",
+     "easy_meaning": "very eager and happy to act",
+     "example": "She tackled the puzzle with alacrity",
+     "synonyms": [
+      "eagerness",
+      "willingness"
+     ],
+     "antonyms": [
+      "reluctance",
+      "hesitation"
+     ],
+     "topic": "personality traits",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "audacity",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "bold, daring behavior that may seem disrespectful",
+     "easy_meaning": "fearless and shocking boldness",
+     "example": "His audacity in interrupting the CEO impressed the board",
+     "synonyms": [
+      "boldness",
+      "impertinence"
+     ],
+     "antonyms": [
+      "timidity",
+      "respect"
+     ],
+     "topic": "behavior",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "cogent",
+     "part_of_speech": "noun",
+     "cefr": "C2",
+     "simple_definition": "clear, logical, and convincing",
+     "easy_meaning": "persuasive and easy to understand",
+     "example": "The lawyer presented a cogent argument for the verdict",
+     "synonyms": [
+      "convincing",
+      "persuasive"
+     ],
+     "antonyms": [
+      "weak",
+      "unconvincing"
+     ],
+     "topic": "communication",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "dichotomy",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "a division into two contrasting parts",
+     "easy_meaning": "a split between two opposite things",
+     "example": "There is a dichotomy between rich and poor communities",
+     "synonyms": [
+      "contrast",
+      "division"
+     ],
+     "antonyms": [
+      "unity",
+      "harmony"
+     ],
+     "topic": "philosophy",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "effrontery",
+     "part_of_speech": "noun",
+     "cefr": "C2",
+     "simple_definition": "shameless boldness or audacity",
+     "easy_meaning": "rude and nerve-wracking boldness",
+     "example": "Her effrontery in demanding a raise without justification shocked everyone",
+     "synonyms": [
+      "audacity",
+      "cheek"
+     ],
+     "antonyms": [
+      "modesty",
+      "deference"
+     ],
+     "topic": "morality",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "indict",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "a formal charge or accusation of wrongdoing",
+     "easy_meaning": "an official claim that someone did something illegal",
+     "example": "The grand jury returned an indict against the executive",
+     "synonyms": [
+      "charge",
+      "accusation"
+     ],
+     "antonyms": [
+      "exoneration",
+      "clearing"
+     ],
+     "topic": "law",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "insouciance",
+     "part_of_speech": "noun",
+     "cefr": "C1",
+     "simple_definition": "carefree lack of worry or responsibility",
+     "easy_meaning": "unconcerned and relaxed attitude",
+     "example": "His insouciance about the deadline worried his colleagues",
+     "synonyms": [
+      "nonchalance",
+      "carefreeness"
+     ],
+     "antonyms": [
+      "anxiety",
+      "seriousness"
+     ],
+     "topic": "attitude",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "obfuscate",
+     "part_of_speech": "noun",
+     "cefr": "C2",
+     "simple_definition": "the act of making something unclear or confusing",
+     "easy_meaning": "making things hard to understand",
+     "example": "The politician's obfuscate of the policy details confused voters",
+     "synonyms": [
+      "confusion",
+      "obscurity"
+     ],
+     "antonyms": [
+      "clarity",
+      "transparency"
+     ],
+     "topic": "communication",
+     "exam_relevance": [
+      "cefr"
+     ]
+    },
+    {
+     "headword": "sagacious",
+     "part_of_speech": "noun",
+     "cefr": "C2",
+     "simple_definition": "having or showing keen mental discernment",
+     "easy_meaning": "very wise and intelligent",
+     "example": "The sagacious leader anticipated the market shift",
+     "synonyms": [
+      "wise",
+      "perceptive"
+     ],
+     "antonyms": [
+      "foolish",
+      "stupid"
+     ],
+     "topic": "intelligence",
+     "exam_relevance": [
+      "cefr"
+     ]
+    }
+   ],
+   "raw_count": 9,
+   "calls": [
+    {
+     "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 8523,
+     "usage": {
+      "prompt": 348,
+      "completion": 833,
+      "total": 1181,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "cefr": "C2",
+   "exam": "cefr",
+   "pos": "noun"
+  },
+  {
+   "ok": true,
+   "ms": 1049,
+   "entries": [
+    {
+     "headword": "begin",
+     "part_of_speech": "verb",
+     "cefr": "A1",
+     "simple_definition": "to do the first part of something",
+     "easy_meaning": "to start",
+     "example": "We begin the lesson at nine o'clock.",
+     "synonyms": [
+      "start",
+      "commence"
+     ],
+     "antonyms": [
+      "end",
+      "finish"
+     ],
+     "topic": "actions",
+     "exam_relevance": [
+      "gre"
+     ]
+    }
+   ],
+   "raw_count": 1,
+   "calls": [
+    {
+     "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 1048,
+     "usage": {
+      "prompt": 413,
+      "completion": 83,
+      "total": 496,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "cefr": "A1",
+   "exam": "gre",
+   "pos": "verb"
+  },
+  {
+   "ok": true,
+   "ms": 1084,
+   "entries": [
+    {
+     "headword": "alert",
+     "part_of_speech": "adjective",
+     "cefr": "A2",
+     "simple_definition": "quick to notice or recognize something",
+     "easy_meaning": "very aware or careful",
+     "example": "She was alert when the fire alarm rang",
+     "synonyms": [
+      "watchful",
+      "cautious",
+      "vigilant"
+     ],
+     "antonyms": [
+      "careless",
+      "unaware",
+      "distracted"
+     ],
+     "topic": "behavior",
+     "exam_relevance": [
+      "sat"
+     ]
+    }
+   ],
+   "raw_count": 1,
+   "calls": [
+    {
+     "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 1083,
+     "usage": {
+      "prompt": 411,
+      "completion": 96,
+      "total": 507,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "cefr": "A2",
+   "exam": "sat",
+   "pos": "adjective"
+  },
+  {
+   "ok": true,
+   "ms": 5092,
+   "entries": [
+    {
+     "headword": "briefly",
+     "part_of_speech": "adverb",
+     "cefr": "B1",
+     "simple_definition": "in a short amount of time",
+     "easy_meaning": "for a short time",
+     "example": "The news was briefly reported by the anchor",
+     "synonyms": [
+      "shortly",
+      "quickly"
+     ],
+     "antonyms": [
+      "in detail",
+      "long-windedly"
+     ],
+     "topic": "time",
+     "exam_relevance": [
+      "gmat"
+     ]
+    }
+   ],
+   "raw_count": 1,
+   "calls": [
+    {
+     "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "provider": "nvidia",
+     "ok": true,
+     "reason": null,
+     "attempt": 0,
+     "latency_ms": 5088,
+     "usage": {
+      "prompt": 467,
+      "completion": 90,
+      "total": 557,
+      "estimated": false
+     }
+    }
+   ],
+   "retries": [],
+   "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "cefr": "B1",
+   "exam": "gmat",
+   "pos": "adverb"
+  },
+  {
+   "ok": false,
+   "ms": 10947,
+   "error": "no_model_available",
+   "detail": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:malformed_output",
+   "calls": [
+    {
+     "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 10946,
+     "usage": {
+      "prompt": 429,
+      "completion": 958,
+      "total": 1387,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "B2",
+   "exam": "cefr",
+   "pos": "mixed"
+  },
+  {
+   "ok": false,
+   "ms": 7578,
+   "error": "no_model_available",
+   "detail": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:malformed_output",
+   "calls": [
+    {
+     "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 7577,
+     "usage": {
+      "prompt": 366,
+      "completion": 821,
+      "total": 1187,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "C1",
+   "exam": "ielts",
+   "pos": "noun"
+  },
+  {
+   "ok": false,
+   "ms": 2773,
+   "error": "no_model_available",
+   "detail": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:malformed_output",
+   "calls": [
+    {
+     "model": "bench:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "provider": "nvidia",
+     "ok": false,
+     "reason": "malformed_output",
+     "attempt": 0,
+     "latency_ms": 2772,
+     "usage": {
+      "prompt": 349,
+      "completion": 99,
+      "total": 448,
+      "estimated": false
+     }
+    }
+   ],
+   "entries": [],
+   "raw_count": 0,
+   "cefr": "C2",
+   "exam": "toefl",
+   "pos": "verb"
+  }
+ ]
+}

@@ -917,7 +917,11 @@ def rebuild_question(word: Dict[str, Any], mode: str, pool: List[Dict[str, Any]]
 # answer evaluation
 # --------------------------------------------------------------------------- #
 def _norm_text(s: str) -> str:
-    s = (s or "").lower().strip()
+    # Accents are folded first ('café' and 'cafe' both -> 'cafe'), so a learner who types
+    # without diacritics is still right and an accented word is not reduced to 'caf'.
+    import unicodedata
+    s = unicodedata.normalize("NFKD", (s or "").lower().strip())
+    s = "".join(c for c in s if not unicodedata.combining(c))
     s = re.sub(r"[^a-z0-9 ]", " ", s)
     return re.sub(r"\s+", " ", s).strip()
 

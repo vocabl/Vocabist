@@ -15,9 +15,13 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt constraints.txt ./
+# The production image has no MongoDB driver. WITH_LEGACY_MONGO=1 adds it, for the CI job that
+# exercises the legacy repository; never set it for a deployed image.
+ARG WITH_LEGACY_MONGO=0
+COPY requirements.txt requirements-legacy-mongo.txt constraints.txt ./
 # constraints.txt pins every transitive package to the versions CI tested.
-RUN pip install --no-compile -r requirements.txt -c constraints.txt
+RUN pip install --no-compile -r requirements.txt -c constraints.txt \
+    && if [ "$WITH_LEGACY_MONGO" = "1" ]; then pip install --no-compile -r requirements-legacy-mongo.txt -c constraints.txt; fi
 
 COPY . .
 
