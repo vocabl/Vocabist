@@ -121,7 +121,8 @@ def _read(*p):
 
 def test_deployment_descriptors_declare_and_limit_their_scaling():
     render = _read("render.yaml")
-    assert "numInstances" not in render and "scaling:" not in render          # Render default: one instance
+    code = re.sub(r"#.*", "", render)
+    assert "numInstances" not in code and "scaling:" not in code              # Render default: one instance
     assert "VOCABIST_MAX_INSTANCES" not in re.sub(r"#.*", "", render)          # no new synced values
     ps = _read("deploy", "cloud-run", "deploy.ps1")
     assert "[int]$MaxInstances = 1" in ps and "-AcceptPerInstanceState" in ps
@@ -130,8 +131,8 @@ def test_deployment_descriptors_declare_and_limit_their_scaling():
 
 
 def test_the_actual_render_configuration_runs_the_scheduler_on_one_always_on_instance(monkeypatch):
-    render = _read("render.yaml")
-    assert "numInstances" not in render and "scaling:" not in render
+    code = re.sub(r"#.*", "", _read("render.yaml"))
+    assert "numInstances" not in code and "scaling:" not in code
     monkeypatch.setenv("RENDER", "true")                    # Render sets it on every service
     monkeypatch.setenv("AI_MONITOR_SCHEDULER", "1")
 
