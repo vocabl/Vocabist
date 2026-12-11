@@ -158,3 +158,15 @@ default chains (overridable per task) and the startup refusal without `DB_BACKEN
 **Ready for review; not ready to deploy without the steps above.** Code, tests, live smoke test, security checks and documentation are complete for the scope.
 What stands between this branch and production is a human decision: review of the default-chain change, the Inkling 2 Mini addition (small evidence base),
 the stricter database startup check, and a staged rollout with the smoke test. Nothing in production was changed to reach this state.
+
+
+## 12. Follow-up on PR #4: monitor and Ultra re-benchmark
+
+* **Model health monitor** (`ai/monitor.py`, `docs/ai/MONITORING.md`): minimal inference probes, seven statuses, 30/60/300 s
+  intervals, own token budget, file history with retention, admin API, web tab and mobile screen. Scheduler only with
+  `AI_MONITOR_SCHEDULER=1` on exactly one instance. No migration.
+* **Ultra re-benchmark** (`docs/ai/MODEL_SELECTION.md`, `backend/benchmarks/phase2/rebench/`): Ultra 94.9 and Inkling 2 Mini 94.2 lead
+  Bolt 87.9 and Super VL 85.7 on 30 samples in one run; Ultra completed one of two 100-word engine runs. Ultra stays experimental
+  and disabled; routing unchanged.
+* Review fixes: circuit-breaker half-open slot could stick; the web Platform health page compared lower-case statuses; a Phase 1
+  harness test passed only through state left by other tests. See `PR4_FINAL_REVIEW.md`.

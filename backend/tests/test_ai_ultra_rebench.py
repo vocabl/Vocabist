@@ -132,3 +132,15 @@ def test_full_rebench_against_a_fake_nvidia(monkeypatch, tmp_path):
         assert secret not in (tmp_path / f).read_text()
     assert (tmp_path / "samples" / "nemotron-ultra.json").exists()
     assert "vocabist-rebench-state-" in os.environ["VOCABIST_AI_STATE_DIR"]
+
+
+def test_committed_rebench_artifacts_are_consistent_and_clean():
+    base = os.path.join(os.path.dirname(HERE), "benchmarks", "phase2", "rebench")
+    R = json.load(open(os.path.join(base, "results.json")))
+    assert ur.summarise(R) == R["summary"]
+    assert R["calls"]["total"] == R["calls"]["limiter_calls"] == 271
+    for name in ("results.json", "calls.json"):
+        text = open(os.path.join(base, name)).read().lower()
+        assert "nvapi-" not in text and "bearer " not in text
+    from ai import registry
+    assert registry.get_model("nemotron-ultra").experimental and not registry.get_model("nemotron-ultra").enabled
