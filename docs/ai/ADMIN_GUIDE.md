@@ -17,8 +17,8 @@ forwards `/api/admin/*` and the AI page sends only GET requests. No screen or re
 
 ## Web admin: AI platform (`/ai`)
 
-Tabs Models, Routing, Usage, Providers & health, Benchmark. Read-only; routing and budget changes are made in the mobile
-admin. Errors show an error state, never stale or invented data.
+Tabs Models, Routing, Usage, Providers & health, **Model health**, Benchmark. Routing and budgets are read-only (changed in the mobile
+admin); the Model health tab can run a check, switch monitoring and change its interval (`MONITORING.md`). Errors show an error state, never stale or invented data.
 
 ## API
 
@@ -31,6 +31,7 @@ admin. Errors show an error state, never stale or invented data.
 | `GET /api/admin/ai/usage` | aggregate (superset of the previous response) |
 | `GET /api/admin/ai/health` | circuit state and last status per model |
 | `GET`/`PUT /api/admin/ai/budgets` | per-task daily token budgets |
+| `GET /api/admin/ai/monitor`, `/monitor/history`; `POST /monitor/{model}/check`; `PUT /monitor/settings`, `/monitor/{model}` | model health monitor (`MONITORING.md`) |
 | `GET /api/admin/ai/benchmark` | committed benchmark evidence, read-only |
 
 Routing and budget changes are logged (`vocabist.admin`) with the admin's id and never the key.

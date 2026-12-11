@@ -1,0 +1,91 @@
+name: AI Ultra re-benchmark (Phase 2, live)
+
+# Nemotron 3 Ultra against Super VL, Bolt, Inkling 2 Mini and Lightning (tools/ai_ultra_rebench.py): endpoint
+# verification, the Phase 1 quality samples, 100-new-word runs through the real generation engine on an in-memory
+# copy of the curated library, and reliability over 30 + 4 samples per model. Roughly 400 provider calls at
+# 20 requests per minute (a hard cap of 700). Read-only towards Vocabist: no database, a temporary AI state
+# directory, nothing promoted, no routing changed. Uses only the repository secret NVIDIA_API_KEY (environment,
+# Authorization header only). The mocked tests must pass first.
+#
+# Runs when this workflow or backend/benchmarks/phase2/RUN_REBENCH changes on the Phase 2 branch (that push trigger
+# also registers a workflow that lives off the default branch), or manually. The RUN_REBENCH file may carry an
+# `only=a,b,c,d` line to run parts of it.
+on:
+  push:
+    branches: [feature/ai-provider-modernization-phase2]
+    paths:
+      - .github/workflows/ai-ultra-rebench.yml
+      - backend/benchmarks/phase2/RUN_REBENCH
+  workflow_dispatch:
+    inputs:
+      max_rpm:
+        description: Requests per minute across all models (free tier allows about 40 per key)
+        default: "20"
+      max_calls:
+        description: Hard cap on outbound calls
+        default: "700"
+      only:
+        description: "Parts to run (comma list of a,b,c,d); empty = the RUN_REBENCH only= line, else all"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-model-benchmark
+  cancel-in-progress: false
+
+jobs:
+  mocked:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt pytest==9.1.1 pillow==12.0.0 wordfreq==3.1.1
+      - name: Harness against a fake NVIDIA (mocked; not a live result)
+        run: python -m pytest -q tests/test_ai_ultra_rebench.py tests/test_ai_model_benchmark.py
+
+  live:
+    needs: mocked
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt pillow==12.0.0 wordfreq==3.1.1
+      - name: Live re-benchmark
+        run: |
+          if [ -z "$NVIDIA_API_KEY" ]; then echo "::error::NVIDIA_API_KEY secret is not set"; exit 1; fi
+          only="${{ github.event.inputs.only }}"
+          if [ -z "$only" ] && [ -f benchmarks/phase2/RUN_REBENCH ]; then
+            only="$(sed -n 's/^only=//p' benchmarks/phase2/RUN_REBENCH | head -1)"
+          fi
+          echo "parts: ${only:-<all>}"
+          python tools/ai_ultra_rebench.py --out "$RUNNER_TEMP/rebench" \
+            --max-rpm "${{ github.event.inputs.max_rpm || '20' }}" \
+            --max-calls "${{ github.event.inputs.max_calls || '700' }}" \
+            ${only:+--only "$only"}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-ultra-rebench
+          path: ${{ runner.temp }}/rebench
+          retention-days: 30

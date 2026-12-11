@@ -45,3 +45,20 @@ unregistered, retired or blocked model; a model lacking the task's required capa
 model, or a model with no stored embedding identity. Task and model identifiers must match `^[a-z][a-z0-9_]{0,63}$` /
 `^[a-z0-9][a-z0-9._-]{0,63}$` (HTTP 422 otherwise). `{"chain": [], "enabled": false}` clears an override. Every change is logged
 with the admin id. Only an admin session (`ADMIN_EMAILS`, optionally `ADMIN_USER_IDS`) can read or write any of this.
+
+## Saved overrides versus the new defaults
+
+The routing in force for a task is, in this order: (1) a saved admin override in `config.json` of the AI state directory
+(`routing.<task>` with `enabled: true`), else (2) `DEFAULT_ROUTING` in code. A saved override is **never** merged with, or
+updated to, a new default. Consequences when this branch is deployed:
+
+* An instance that has never saved an override for a task (the usual case) switches to the new default chain.
+* An instance with a saved override for `vocabulary_generation` keeps its own chain. The Task Routing screen marks it **Custom**
+  (web: Routing tab, State column "Custom"; mobile: Task Routing, "custom override" with a "Use default routing" button), so check for "Custom" before expecting
+  Super VL first.
+* An override that names a model which is now retired or blocked is not silently honoured at read time: the screen marks it
+  "Invalid model" and the gateway skips an unusable model. Writes are validated in full (above).
+* `{"chain": [], "enabled": false}` on `PUT /api/admin/ai/routing` clears an override and returns the task to the default.
+* State is per instance. Several instances can therefore hold different overrides; see `ARCHITECTURE.md` (deployment scope).
+
+Before deploying, read `GET /api/admin/ai/routing` on the target instance and look for `is_override: true`.

@@ -86,6 +86,23 @@ Counts consecutive failures that mean the **endpoint** is unhealthy (timeout, co
 through (half-open); success closes it. In-process only, never persisted; `AI_CIRCUIT_BREAKER=0` disables it. Phase 1
 measured an endpoint that hung for about 3 minutes per call (Inkling 2 Small); without a breaker every request pays that.
 
+## Deployment scope: one instance, or accept per-instance state
+
+Everything below is **per backend instance**: the circuit breaker (memory), the daily token budgets and their counters (seeded from
+this instance's usage log), the usage log and model status (`ai/state_store.py` files), saved routing and budget overrides
+(`config.json`), the model-health monitor state and history, and (until migration 027 is applied) the generation job files.
+
+* `render.yaml` runs one instance: nothing here is inconsistent.
+* `deploy/cloud-run/deploy.ps1` allows `--max-instances 5` and `--min-instances 0`. With more than one instance, each has its own
+  budget (a daily limit can be exceeded by up to the instance count), its own breaker (one instance can be skipping a model another
+  keeps hitting), its own overrides (an admin change reaches only the instance that served the request, and is lost with that
+  instance's disk), and its own usage numbers. With scale to zero the monitor does not run between requests.
+* Distributed consistency is **not implemented** and no document or screen claims it. Where exact budgets, one routing view or the
+  monitor matter, run one instance (`--min-instances 1 --max-instances 1`), or accept and monitor the differences. The admin API
+  says "per instance" in `GET /ai/budgets` and `/ai/health` (`scope`), and the Model health panel repeats it.
+* Moving this state to PostgreSQL (shared overrides, budgets, usage) is the real fix and needs a migration; it is a separate
+  decision and is not part of this branch.
+
 ## What this is not
 
 No second gateway, no new provider SDK, no new database table: usage, configuration and breaker state stay in the

@@ -18,6 +18,13 @@ Server-side only. None of these is exposed to a client bundle; the mobile app on
 | `AI_CIRCUIT_COOLDOWN_S` | `60` | seconds before one probe is let through |
 | `AI_TOKEN_BUDGET_<TASK>` | unset | daily token budget for a task (admin API takes precedence) |
 | `AI_RATE_LIMIT_SCOPE[_<PROVIDER>]` | `auto` | `provider`: skip a provider after the first 429; `model`: never skip; `auto`: after two |
+| `AI_MONITOR_SCHEDULER` | unset | `1` starts the model-health scheduler on this instance; set it on exactly one instance (`MONITORING.md`) |
+| `AI_MONITOR_FAILURE_THRESHOLD` | `3` | consecutive transient failures before `UNAVAILABLE` |
+| `AI_MONITOR_RECOVER_SUCCESSES` | `2` | consecutive successes before a recovering model is `AVAILABLE` |
+| `AI_MONITOR_DEGRADED_MS` | `10000` | a successful probe slower than this is `DEGRADED` |
+| `AI_MONITOR_TIMEOUT_S` | `30` | probe timeout cap |
+| `MONITOR_DEFAULT_DAILY_TOKENS` | `300000` | daily token budget of the `model_health_check` task (an admin budget overrides it) |
+| `AI_MONITOR_RETENTION_DAYS`, `AI_MONITOR_KEEP_PER_MODEL` | `7`, `1000` | history retention |
 | `AI_JOB_STORE` | auto | generation job store selection (unchanged) |
 | `VOCAB_GEN_*` | see `docs/product/VOCAB_GENERATION_FIX.md` | vocabulary-generation engine limits (unchanged) |
 | `ADMIN_EMAILS`, `ADMIN_USER_IDS` | none | admin allowlists |

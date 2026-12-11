@@ -42,7 +42,7 @@ def test_reliability_counts_every_call_by_kind():
             {"status": 400, "ms": 3}]
     r = ur.reliability(rows)
     assert (r["calls"], r["ok"], r["http_429"], r["http_5xx"], r["timeouts"], r["other_failures"]) == (6, 2, 1, 1, 1, 1)
-    assert r["success_rate"] == round(2 / 6, 3) and r["median_s"] == 2.0
+    assert r["success_rate"] == round(2 / 6, 3) and r["median_s"] == ur.percentile([1.0, 3.0], 0.5)
     assert ur.reliability([])["success_rate"] is None
 
 

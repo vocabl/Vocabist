@@ -30,6 +30,19 @@ limit is crossed completes, so a day can overshoot by one request. Counters are 
 restart does not return spent budget. The vocabulary-generation engine treats this code as fatal: the job stops with its
 progress saved instead of retrying until the budget resets.
 
+### Monitoring probes
+
+Model-health probes (`MONITORING.md`) are logged as task `model_health_check`. They are left out of every normal statistic and shown
+under `monitoring` in `GET /api/admin/ai/usage`, and they use their own daily budget (default 300,000 tokens), so monitoring can
+neither hide in nor inflate the numbers for real traffic, and a spent monitor budget never blocks a user request.
+
+### Per-instance scope
+
+Counters, the usage log, the circuit breaker and the model-health state live in the instance's state directory and memory. With
+several backend instances each has its own budget (a daily limit can be exceeded by up to the number of instances), its own breaker
+and its own usage log, and the admin panel shows the instance that served the request. Distributed consistency is not implemented.
+Run one backend instance where exact budgets matter. `GET /api/admin/ai/budgets` and `/ai/health` return a `scope` note saying this.
+
 ## Rate limits
 
 NVIDIA's free endpoints are rate limited per API key; NVIDIA does not publish per-model limits (the commonly quoted figure is about
