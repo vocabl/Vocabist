@@ -111,7 +111,7 @@ It adds a backup table used only by `tools/word_key_repair.py`. The bug it repai
 
 ## 6a. What was not verified
 
-Real Supabase behaviour; production schema and migration state; backups; saved overrides in production; mobile on a device or emulator; live 429 behaviour from NVIDIA (none occurred in 1,144 live calls); behaviour under more than one backend instance.
+Real Supabase behaviour; production schema and migration state; backups; saved overrides in production; mobile on a device or emulator; live 429 behaviour from NVIDIA (none occurred in the 853 re-benchmark calls or the 604 Phase 1 calls); behaviour under more than one backend instance.
 
 ## 7. Routing: current versus recommended
 
@@ -150,7 +150,7 @@ Same harness, scorer and judge scheme throughout; each model pinned with its reg
 
 Reliability: HTTP-level, 0 timeouts and 0 HTTP 429 in every model across all three fixtures. Ultra had 1 HTTP 502 (fixture 2, retried successfully). Failures for Super VL and Lightning were malformed or unusable output, not transport errors. Rankings were stable across fixtures: Ultra and Inkling lead by 6 points, Bolt and Super VL follow, Lightning is last. Word-set overlap between a configuration and its repeat was 0.06 to 0.52 (outputs vary run to run).
 
-Engine integrity in all 21 single-model and chain runs: 0 curated words changed, every new word REVIEW and AI_GENERATED, the engine's valid count equal to the new words in the repository, duplicates not counted. Nothing was written to any database.
+Engine integrity in all 20 single-model and chain runs: 0 curated words changed, every new word REVIEW and AI_GENERATED, the engine's valid count equal to the new words in the repository, duplicates not counted. Nothing was written to any database.
 
 **Ultra, 100-word reliability.** Pinned: 3 of 3 completed with 0 failed batches (and 0 retries). Through the engine with the fallback chain (Ultra first): 2 of 4 completed; the others stopped as "saturated" at 60, 67 and 70 words (many in-job duplicates), not because of failures. The pattern is Ultra repeating its own words once a narrow level and part of speech is exhausted. Criteria for a recommendation to promote Ultra were: valid JSON at least 97% (met: 100%), 100-word completion on every fixture (met pinned, not met through chains: 5 of 7 runs), p95 inside its 150 s timeout (met: 46.7 s), no unexplained failures (met), and evidence under rate limiting and sustained load (**not met**: no 429 ever observed, no soak). **Ultra is therefore not called production-validated; it stays experimental** and is a candidate for an owner-enabled offline bulk tier.
 
@@ -160,7 +160,20 @@ Engine integrity in all 21 single-model and chain runs: 0 curated words changed,
 
 ## 9. Tests and CI (final head)
 
-See the delivery message and the section below, filled from the CI logs of the final commit.
+GitHub Actions on the branch head (counts from the CI logs; the final docs-only commit was re-run, see the delivery message).
+
+| Suite | Result | Kind |
+|---|---|---|
+| Backend `test` job (pytest) | 1,445 passed, 0 failed, 0 skipped | mocked provider tests (fake NVIDIA, fake clock, in-memory repositories); no live call |
+| Backend `postgres` job | 159 passed, 2 deselected, then 2 passed, 8 deselected; 0 failed | **local PostgreSQL** in CI (includes migration 027 and 028 tests) |
+| Backend `e2e-api` job | base 101 passed 0 failed; nvidia 17 passed 0 failed; 24 passed 0 failed | real API against a throwaway PostgreSQL stack |
+| `docker`, `powershell-5-1` jobs | success | container build and startup checks; script parse and refusal checks |
+| Frontend (mobile app) | 374 node tests passed, 0 failed, 0 skipped; `tsc --noEmit` and `eslint .` clean | unit tests; **no emulator or device** |
+| Admin web | 25 node tests passed, 0 failed; 34 vitest tests passed (5 files); lint with `--max-warnings 0`, `tsc` and `next build` succeed | component tests; no browser device matrix |
+| Dependency audit | production: 0 vulnerabilities (admin web); Python: none known; 3 moderate transitive findings in the mobile app's `react-native-svg` chain, unchanged by this branch and below the workflow's failure threshold | |
+| Secret scan (Gitleaks) | success | |
+
+Live provider tests (real NVIDIA, CI secret `NVIDIA_API_KEY`): smoke run 48634152347 (12 checks, 10 calls), re-benchmark run 48679888987 (271 calls), fixtures run 48688343403 (582 calls). Real Supabase staging tests: **none** (no staging project exists).
 
 ## 10. Required configuration (unchanged by this work)
 
