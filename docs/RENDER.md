@@ -54,7 +54,7 @@ How `sync: false` behaves:
 - For an existing service, the keys are ignored and the values already set in the Dashboard are kept.
 - New or rotated secrets are always set on the service's **Environment** page. Never put them in this file.
 
-AI admin state (model toggles, routing overrides, usage log, job records) is stored under `/tmp` in the container, so it resets on every deploy or restart. This is the same as on Cloud Run.
+AI admin state (model toggles, routing overrides, admin budgets, the usage log and the daily budget counters built from it, the circuit breaker, and the model-health monitor's settings, state and history) is stored under `/tmp` in the container, so it resets on every deploy or restart. This is the same as on Cloud Run. Generation jobs are the exception: since migration 027 (applied 2026-12-11) they are stored in PostgreSQL. The plan to make the rest durable is `docs/ai/DURABLE_OPERATIONAL_STATE_DESIGN.md`. `render.yaml` does not set `AI_MONITOR_SCHEDULER`, so background model monitoring is off unless it is set on the service.
 
 ## Adopting this Blueprint for the existing service (one-time, in the Dashboard)
 
