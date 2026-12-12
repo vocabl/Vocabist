@@ -272,8 +272,10 @@ def test_settle_uncertain_release_expiry_and_late_reconciliation(pg):
     assert one(pg, "SELECT status FROM public.ai_budget_reservations WHERE id = %s", d) == "EXPIRED"
     assert day_row(pg, task) == (0, 1120)
     assert finalize(pg, b, "settle", 70, False)["o_applied"] is True              # late exact reconciliation
-    assert finalize(pg, d, "settle", 30, True)["o_applied"] is True
-    assert finalize(pg, d, "settle", 30, True)["o_applied"] is False              # exactly once
+    assert finalize(pg, d, "settle", 30, True)["o_applied"] is False              # an estimate never lowers it
+    assert day_row(pg, task) == (0, 690)                                          # 120 + 70 + 500
+    assert finalize(pg, d, "settle", 30, False)["o_applied"] is True              # reported usage reconciles
+    assert finalize(pg, d, "settle", 30, False)["o_applied"] is False             # exactly once
     assert day_row(pg, task) == (0, 220)                                          # 120 + 70 + 30, never negative
 
 

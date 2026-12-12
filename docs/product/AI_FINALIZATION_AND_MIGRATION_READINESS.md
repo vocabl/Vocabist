@@ -18,8 +18,13 @@ settings, idempotency key per admin). Instance files are used only if the functi
 5 minutes) and never when the database is merely unreachable (the request fails instead). On Render the old job files lived in
 `/tmp` and were discarded by the deploy; there is nothing to import.
 
-H-1 (2026-12-12): implemented on branch `feat/h1-durable-operational-state` with proposed migration 029 (not applied, not
-deployed; runbook `docs/ai/H1_PRODUCTION_MIGRATION_AND_ROLLBACK_RUNBOOK.md`). Until that release, the following is
+H-1 (2026-12-12): implemented in PR #6 (branch `feat/h1-durable-operational-state`) with proposed migration 029 (not
+applied, not deployed; runbook `docs/ai/H1_PRODUCTION_MIGRATION_AND_ROLLBACK_RUNBOOK.md`, which separates repository
+implementation, migration readiness, deployment readiness and production completion). The final review's fixes changed
+029's hashes: migration `ca6268298379e06f90b48181075355ba00d50bacefde472d97b91a04f0320286`, rollback
+`81792ecc76a7add2dc46fb26fd35e590b00b43b00e90a52367a340042cf42bdd` (pinned in `backend/tools/prod_migrate.py`).
+The pre-H-1 settings are carried over by capture (`tools/ai_settings_capture.py`) and an insert-only import after the
+deploy. Until that release, the following is
 not durable (still per instance, in `/tmp` on Render, reset by every deploy or restart): saved routing overrides and model
 toggles, admin token budgets, the usage log and therefore the daily budget counters, the circuit breaker, and the model-health
 monitor's state and history. Migration 027 covers generation jobs only. See `docs/ai/ARCHITECTURE.md`, "Deployment scope".

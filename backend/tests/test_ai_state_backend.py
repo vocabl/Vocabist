@@ -499,7 +499,8 @@ def test_import_route_is_admin_only_and_validates_its_body():
         r = c.post(p, json={"config": CAPTURED}, headers=h)
         assert r.status_code == 200 and r.json()["dry_run"] is True and db.puts == []
         r = c.post(p, json={"dry_run": False, "config": CAPTURED}, headers=h)
-        assert r.status_code == 200 and r.json()["imported"] == 3
+        # routing, model toggle, budget (nothing saved here before) and monitor global; 2 unreadable + 3 refused
+        assert r.status_code == 200 and r.json()["imported"] == 4 and r.json()["invalid"] == 5
         assert {actor for _, actor, _ in db.puts} == {"admin-1"}
 
 

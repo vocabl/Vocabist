@@ -107,6 +107,9 @@ this instance's usage log), the usage log and model status (`ai/state_store.py` 
   PostgreSQL and survive deploys and restarts; the per-instance limits above then apply only to caches (5 s). Until 029 is
   applied and that release is deployed, production still has the per-instance behaviour described here. See
   `DURABLE_OPERATIONAL_STATE_DESIGN.md` and `H1_PRODUCTION_MIGRATION_AND_ROLLBACK_RUNBOOK.md`.
+* Budget scope: every gateway provider attempt (chat, JSON, translation, embeddings, rerank, speech synthesis, admin
+  ping) and every monitor probe reserves first. Outside the token ledger: pronunciation assessment (`ai/speech_assessment.py`,
+  Azure Speech, optional, rate-limited per user, not token-billed) and the offline benchmark tools in `backend/tools/`.
 
 ## What this is not
 

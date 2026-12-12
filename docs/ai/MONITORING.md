@@ -146,5 +146,8 @@ With the database state backend (production after migration 029 and the H-1 rele
 `ai_monitor_history` (7 days, 1,000 per model, pruned hourly by every instance); probe usage is `ai_usage_events` with scope
 `monitor`; each probe reserves 64 tokens against the `model_health_check` budget first (a spent budget pauses probes without a
 provider call). Scheduler leadership is the `monitor-scheduler` lease (60 s TTL): one scheduler across instances, taken over
-by another instance after a crash. The local file mode (tests, development) keeps the files described above. The scheduler
-stays off until the owner sets `AI_MONITOR_SCHEDULER=1`.
+by another instance after a crash. An instance that cannot renew the lease (database unreachable) stops scheduling at its
+next 5 s tick; probes already running finish, and each needs its own database reservation. Each check saves only its own
+model's state row, so a manual check on one instance and the scheduler on another never overwrite each other. The local
+file mode (tests, development) keeps the files described above. The scheduler stays off until the owner sets
+`AI_MONITOR_SCHEDULER=1`.
