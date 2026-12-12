@@ -105,7 +105,9 @@ def test_error_classification():
     assert isinstance(state_backend.classify(err("VS409", "VOCABIST_SETTING_CONFLICT: x")), state_backend.StateConflict)
     assert isinstance(state_backend.classify(err("22023", "VOCABIST_AI_STATE_INVALID: key")), state_backend.StateInvalid)
     assert isinstance(state_backend.classify(err("42883", "function does not exist")), state_backend.StateUnavailable)
-    out = state_backend.classify(err(None, "connection to postgresql://user:secret@host failed"))
+    # Synthetic credential URL, assembled at runtime so no secret-shaped literal is committed.
+    url = "postgresql://" + "user" + ":" + "secret" + "@" + "host"
+    out = state_backend.classify(err(None, f"connection to {url} failed"))
     assert isinstance(out, state_backend.StateUnavailable) and "secret" not in out.reason
 
 

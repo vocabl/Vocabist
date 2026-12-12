@@ -39,3 +39,8 @@ cloudflare-poc/results/G.json:generic-api-key:14
 # Reviewed false positive (not a secret): the idempotency value "verify-5w-20261212" of a planned admin test job, written as a
 # header in docs/product/PRODUCTION_OPERATIONAL_READINESS.md in de97e6b; the current tree no longer uses the header form.
 de97e6b162bd8b4519a3cae6ce8495a914aa2166:docs/product/PRODUCTION_OPERATIONAL_READINESS.md:generic-api-key:178
+
+# Reviewed false positive (not a secret): synthetic placeholder database URL (dummy user, password and host) in an
+# H-1 test that checks error messages are redacted. Introduced on feat/h1-durable-operational-state
+# in c9bb202; the current tree assembles the string at runtime instead.
+c9bb202dbdb2f6fe2bf2a00f750912d31200643a:backend/tests/test_ai_state_backend.py:postgres-url-with-password:108
