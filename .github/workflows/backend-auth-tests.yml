@@ -151,6 +151,7 @@ jobs:
           tests/test_ai_ultra_rebench.py
           tests/test_ai_deployment.py
           tests/test_ai_ops_followups.py
+          tests/test_h1_state_characterization.py
           tests/test_db_backend_selection.py
           tests/test_gateway_nvidia.py
           tests/test_vocab_generation.py
