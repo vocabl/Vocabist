@@ -1,5 +1,30 @@
 # AI platform finalization and migration readiness (PR #4)
 
+## Current status (2026-12-12): released; migration 027 applied
+
+| Item | State | Evidence |
+|---|---|---|
+| PR #4 | **Merged** | merge commit `f78be94` (2026-12-11 03:49 UTC, title contains `[skip render]`), tree identical to the PR head `d81e7e9` |
+| Migration 027 | **Applied and verified** | protected run [48749705200](https://github.com/vocabl/Vocabist/actions/runs/48749705200): `confirm=apply-027`, fingerprint `37c182885dce` matched the read-only audit [48708812882](https://github.com/vocabl/Vocabist/actions/runs/48708812882); one transaction; table, RLS without policies, 5 indexes, 9 constraints, 6 `SECURITY INVOKER` functions, service_role SELECT/INSERT/UPDATE without DELETE, no client-role access; functional check rolled back, 0 rows left; no other schema object or row count changed |
+| Migration 028 | **Not required, not applied** | 0 of 1,001 words needed repair (run 48708812882); re-check over the current 5,687 words in a newer `ai-audit` run |
+| Backend deployment | `f78be94` live on Render (manual deploy by the owner, 2026-12-11 09:32 UTC) | Render deployment record 8467441795; the merge itself caused no deployment |
+| Health | `/healthz` 200, `/readyz` 200 with the database check | runs 48755502170 and [48941382989](https://github.com/vocabl/Vocabist/actions/runs/48941382989) |
+| Job store | table `ai_generation_jobs` holds **51** records (run 48941382989, 2026-12-12); words grew from 1,001 to 5,687 | job invariants: read-only `jobs-audit` stage (prepared on `fix/ai-ops-audit-followups`, runs from `main` only) |
+| Live `job_store` | owner reported `kind=database, durable=true, legacy_pending=0` and a completed 100-word job | API evidence from the owner; not observed by the release tooling |
+
+Production job storage architecture: the API's `ai/jobs.get_store` probes `ai_job_list`; when it answers, every job read and
+write goes through the six `ai_job_*` functions (versioned compare-and-swap, leases in `lease_expires_at`, one active job per
+settings, idempotency key per admin). Instance files are used only if the functions are missing (`kind=file`, re-probed every
+5 minutes) and never when the database is merely unreachable (the request fails instead). On Render the old job files lived in
+`/tmp` and were discarded by the deploy; there is nothing to import.
+
+Not durable (still per instance, in `/tmp` on Render, reset by every deploy or restart): saved routing overrides and model
+toggles, admin token budgets, the usage log and therefore the daily budget counters, the circuit breaker, and the model-health
+monitor's state and history. Migration 027 covers generation jobs only. See `docs/ai/ARCHITECTURE.md`, "Deployment scope".
+
+The sections below are the history of the release and are kept for the record; where they say 027 is pending, this table
+supersedes them.
+
 ## 0. Production-only release attempt (2026-12-11): gate result STOP
 
 The owner chose not to use a staging project and authorized read-only production audits, migration 027 after every gate passes,

@@ -92,7 +92,9 @@ Everything below is **per backend instance**: the circuit breaker (memory), the 
 this instance's usage log), the usage log and model status (`ai/state_store.py` files), saved routing and budget overrides
 (`config.json`), the model-health monitor state and history, and (until migration 027 is applied) the generation job files.
 
-* `render.yaml` runs one instance: nothing here is inconsistent.
+* `render.yaml` runs one instance: nothing here is inconsistent between instances, but the state directory is `/tmp` without a
+  persistent disk, so every deploy or restart resets it: saved overrides, admin budgets, usage and budget counters, breaker and
+  monitor state. Generation jobs are the exception since migration 027 (PostgreSQL).
 * `deploy/cloud-run/deploy.ps1` allows `--max-instances 5` and `--min-instances 0`. With more than one instance, each has its own
   budget (a daily limit can be exceeded by up to the instance count), its own breaker (one instance can be skipping a model another
   keeps hitting), its own overrides (an admin change reaches only the instance that served the request, and is lost with that
