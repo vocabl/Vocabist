@@ -137,3 +137,14 @@ See `ENVIRONMENT.md`: `AI_MONITOR_SCHEDULER`, `AI_MONITOR_FAILURE_THRESHOLD`, `A
 * Probes spend free-tier requests, so a rate-limited key can be pushed further by monitoring; the 5 s/20 per minute manual limit,
   the 4-at-once cap and the daily monitor budget bound that.
 * Not mobile-device tested; the web and mobile screens are covered by component and unit tests only.
+
+
+## Durable state (H-1, migration 029)
+
+With the database state backend (production after migration 029 and the H-1 release): monitor settings are saved settings
+(`monitor:global`, `monitor:model:<key>`, versioned and audited); per-model state is `ai_monitor_state`; history is
+`ai_monitor_history` (7 days, 1,000 per model, pruned hourly by every instance); probe usage is `ai_usage_events` with scope
+`monitor`; each probe reserves 64 tokens against the `model_health_check` budget first (a spent budget pauses probes without a
+provider call). Scheduler leadership is the `monitor-scheduler` lease (60 s TTL): one scheduler across instances, taken over
+by another instance after a crash. The local file mode (tests, development) keeps the files described above. The scheduler
+stays off until the owner sets `AI_MONITOR_SCHEDULER=1`.

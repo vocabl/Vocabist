@@ -18,7 +18,9 @@ settings, idempotency key per admin). Instance files are used only if the functi
 5 minutes) and never when the database is merely unreachable (the request fails instead). On Render the old job files lived in
 `/tmp` and were discarded by the deploy; there is nothing to import.
 
-Not durable (still per instance, in `/tmp` on Render, reset by every deploy or restart): saved routing overrides and model
+H-1 (2026-12-12): implemented on branch `feat/h1-durable-operational-state` with proposed migration 029 (not applied, not
+deployed; runbook `docs/ai/H1_PRODUCTION_MIGRATION_AND_ROLLBACK_RUNBOOK.md`). Until that release, the following is
+not durable (still per instance, in `/tmp` on Render, reset by every deploy or restart): saved routing overrides and model
 toggles, admin token budgets, the usage log and therefore the daily budget counters, the circuit breaker, and the model-health
 monitor's state and history. Migration 027 covers generation jobs only. See `docs/ai/ARCHITECTURE.md`, "Deployment scope".
 

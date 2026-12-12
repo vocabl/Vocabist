@@ -1,7 +1,9 @@
 # Durable AI operational state in PostgreSQL (H-1): design
 
-Status: **design only; ready for a separate implementation task.** Nothing here is implemented, migrated or deployed. The
-proposed migration is numbered **029** (025 and 026 are taken by proposed files, 027 is applied, 028 was found not to be needed).
+Status: **implemented on branch `feat/h1-durable-operational-state` (draft PR), not applied or deployed.** Migration 029 is
+proposed; the production procedure is `docs/ai/H1_PRODUCTION_MIGRATION_AND_ROLLBACK_RUNBOOK.md`. Section 14 records where the
+implementation refines or departs from this design. (025 and 026 are taken by proposed files, 027 is applied, 028 was found
+not to be needed.)
 
 Evidence labels: **CODE** read at `main` `f78be94` plus PR #5 (`fix/ai-ops-audit-followups`); **TEST** pinned by
 `backend/tests/test_h1_state_characterization.py` (local, mocked); **WORKFLOW/DB** protected production audit; **RECORD**
@@ -510,3 +512,36 @@ the Free plan (section 5.2; monitor events are the main consumer).
 Unresolved questions and limitations: the Render-to-Supabase round-trip time; whether a Cloud Run service exists; the release-day
 opening balance needs owner-captured numbers; the Free plan's 500 MB limit and one-week inactivity pause apply to the new tables
 too; auth rate limiters remain per process (separate follow-up).
+
+
+---
+
+## 14. Implementation decisions (final)
+
+| Topic | Decision | Where |
+|---|---|---|
+| Budget limit consistency | The effective limit is resolved **inside** `ai_budget_reserve`, in the transaction that holds the `(day, task)` row lock: a saved admin budget row (`ai_settings 'budget:<task>'`) always wins; the caller only passes the environment or built-in fallback, which cannot change without a restart. A stale application cache therefore cannot apply an old admin limit. Every reservation stores `limit_tokens`, `limit_source` and `limit_version` for audit. | `029_ai_operational_state.sql`, `ai/budget.reserve`, test `test_lowering_the_admin_budget_applies_to_every_later_reservation` |
+| Reservation idempotency | An identical retry of a reservation id returns the stored reservation; a reuse with a different task, token amount, request id or (when given) day raises `VS409`. | `ai_budget_reserve`, `test_reservation_idempotency_and_conflicting_reuse` |
+| Uncertain outcomes | Timeouts, connection errors and 5xx are `uncertain`: the full reservation is charged and never released; abandoned reservations expire (charged in full) in `ai_budget_reserve` and in the recovery loop (`ai_budget_expire`); a later `settle` reconciles an UNCERTAIN or EXPIRED reservation exactly once, on the reservation's own UTC day. Released only when refused before inference (429, auth, configuration, 4xx, 404/410). | `ai/budget.decide`, `ai_budget_finalize` |
+| Usage + settlement atomicity | The usage event is inserted by `ai_budget_finalize` in the same transaction; event ids are UUIDs generated per attempt (`ON CONFLICT DO NOTHING`). A failed finalize RPC is retried three times with the same ids; if it still fails the reservation expires and is charged in full. | `ai/usage.record`, `ai/budget.finalize` |
+| Scope | Derived in SQL from the task (`model_health_check` → `monitor`), never taken from the caller. The admin "ping" is accounted as a monitor probe. | `ai__usage_insert`, `gateway.ping` |
+| Audit actor | The admin routes pass `admin_actor(admin)`: the authenticated session's user id, sanitised. No request body field is read; client roles cannot execute the functions at all. | `admin_routes.admin_actor`, `test_admin_api_audits_the_session_admin_not_the_body` |
+| Function security | 26 API functions `SECURITY DEFINER` with `SET search_path = public, pg_temp`, `REVOKE ALL FROM PUBLIC/anon/authenticated`, `GRANT EXECUTE TO service_role`; 6 internal helpers owner-only; no dynamic SQL in any function (only the migration's own grant block uses `format(%I)` over fixed names); every input validated (invalid input raises SQLSTATE `22023`, conflicts `VS409`). Tables: RLS on, no policies, `service_role` SELECT only; identity sequences revoked. | migration 029, `test_schema_rls_and_least_privilege`, `prod_migrate.verify_m029_objects` |
+| Credentials | Settings values, reasons, usage events, monitor rows and model errors that look like keys, bearer tokens, JWTs or connection URLs are refused by the database. | `ai__looks_secret` |
+| Settings shape | Unexpected value shapes are skipped at read time (code default applies) and logged; nothing is written back. Local mode now refuses to build on an unreadable `config.json` (it used to erase it). | `state_store._cfg_from_rows`, `_read_json_strict` |
+| Caches | Settings 5 s (invalidated on a local write), last good copy for at most 10 minutes during an outage (`_stale: true`); breaker view 5 s; budget decisions never cached. | `state_store.load_config`, `health._rows` |
+| Breaker | Decision logic unchanged; in database mode the state is `ai_model_runtime`, updated atomically with the runtime status in one `ai_model_record` call per attempt; the half-open slot is claimed with `ai_circuit_try_probe` (one winner across instances; a stale claim expires after one cool-down); rows without updates for an hour count as closed. | `ai/health.*_async` |
+| Scheduler | Database mode: a `monitor-scheduler` lease (60 s TTL, renewed every 5 s tick) replaces the file lock; `ai/deployment.py` topology rules still apply. The scheduler is not enabled by this change. | `monitor._hold_lease` |
+| Reporting | `GET /ai/usage` is aggregated in SQL (`ai_usage_summary`, 90-day window, no event cap); Model Insights reads application events from PostgreSQL (`ai_usage_recent`, scope `app`). | `ai/usage.aggregate`, `ai/insights.py` |
+| Retention | Application usage 90 days, probe usage 7 days, monitor history 7 days and 1,000 per model; finished reservations and day rows older than 90 days. Run hourly by the recovery loop on every instance (idempotent). | `ai_usage_prune`, `ai_monitor_prune`, `ai/jobs._background_loop` |
+| Files | Production never touches `config.json`, `usage*.jsonl`, `monitor_state.json`, `health.jsonl` or `monitor.lock`; `AI_STATE_BACKEND=file` is refused on Render/Cloud Run; the embedding-job file fallback runs only in local mode. | `ai/state_backend.configure`, `ai/embedding_jobs.py` |
+| Readiness | `/readyz` reports `checks.ai_state` and `checks.ai_state_mode` without gating readiness (non-AI features keep serving while AI is paused). | `server.readyz` |
+| Legacy import | `POST /api/admin/ai/state/import-legacy` (dry run by default, insert-only with expected version 0). On Render it finds nothing; the runbook uses capture and re-apply instead. | `state_store.import_legacy_settings` |
+| Opening balance | Not offered as a direct write (counters change only through reservations); the runbook lowers the release-day budget instead when it matters. | runbook step 7 |
+| Behaviour change | Budgets are now hard limits per attempt: an attempt whose maximum (prompt estimate + `max_tokens`, at least the model's output floor) does not fit is refused even if its actual use would have fitted. Admin budgets below one request's maximum refuse every call. | `ai/budget.py` |
+
+Measured (CI, local PostgreSQL 16, psycopg, not production): `reserve + finalize` = **2.7 ms** per provider attempt; 50
+concurrent reservations in **191 ms**. Production adds two HTTPS round trips from Render to Supabase per attempt; that latency
+is **UNVERIFIED** (no production access from the build environment). Storage: application usage events about 0.5-1 KB each;
+monitor probes (if the scheduler is enabled at the defaults) about 10,000 rows a day, 15-20 MB for the 7-day window, the main
+consumer of the Free plan's 500 MB.
