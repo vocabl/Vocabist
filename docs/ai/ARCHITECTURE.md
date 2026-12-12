@@ -102,8 +102,8 @@ this instance's usage log), the usage log and model status (`ai/state_store.py` 
 * Distributed consistency is **not implemented** and no document or screen claims it. Where exact budgets, one routing view or the
   monitor matter, run one instance (`--min-instances 1 --max-instances 1`), or accept and monitor the differences. The admin API
   says "per instance" in `GET /ai/budgets` and `/ai/health` (`scope`), and the Model health panel repeats it.
-* Moving this state to PostgreSQL (shared overrides, budgets, usage) is the real fix and needs a migration; it is a separate
-  decision and is not part of this branch.
+* Moving this state to PostgreSQL (shared overrides, budgets, usage) is the real fix and needs a migration (proposed 029, not
+  implemented): see `DURABLE_OPERATIONAL_STATE_DESIGN.md` (H-1).
 
 ## What this is not
 
