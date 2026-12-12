@@ -888,5 +888,15 @@ def test_zz_rollback_keeps_rows_refuses_twice_and_reapply_restores(pg):
     pg.rollback() if not pg.autocommit else None
     q(pg, "INSERT INTO public.ai_settings SELECT * FROM public.ai_settings_rolled_back_029 ON CONFLICT DO NOTHING")
     assert one(pg, "SELECT count(*) FROM public.ai_settings") == n_settings
+    # the runbook's restore of an identity table: rows back, then the sequence past the restored ids
+    n_audit = one(pg, "SELECT count(*) FROM public.ai_settings_audit_rolled_back_029")
+    assert n_audit > 0
+    q(pg, "INSERT INTO public.ai_settings_audit SELECT * FROM public.ai_settings_audit_rolled_back_029 ON CONFLICT DO NOTHING")
+    q(pg, "SELECT setval(pg_get_serial_sequence('public.ai_settings_audit', 'id'), coalesce(max(id), 1)) "
+          "FROM public.ai_settings_audit")
+    k = "routing:pg_after_restore"
+    assert one(pg, "SELECT o_version FROM public.ai_setting_put(%s, '{\"chain\": [\"a\"], \"enabled\": true}', 0, 'admin-1')", k) == 1
+    assert one(pg, "SELECT count(*) FROM public.ai_settings_audit") == n_audit + 1          # no id collision
+    one(pg, "SELECT public.ai_setting_delete(%s, 1, 'admin-1')", k)
     for t in TABLES:
         q(pg, f"DROP TABLE IF EXISTS public.{t}_rolled_back_029 CASCADE")

@@ -693,7 +693,7 @@ M029_FILE = MIGRATIONS / "proposed" / "029_ai_operational_state.sql"
 M029_ROLLBACK = MIGRATIONS / "proposed" / "029_ai_operational_state_rollback.sql"
 M029_CHECK = MIGRATIONS / "verify" / "029_functional_check.sql"
 M029_SHA256 = "ca6268298379e06f90b48181075355ba00d50bacefde472d97b91a04f0320286"
-M029_ROLLBACK_SHA256 = "52828bbb8ae818b281ec3a9917aa9772ead1a638c64edd5ed6a25f98222b47a0"
+M029_ROLLBACK_SHA256 = "81792ecc76a7add2dc46fb26fd35e590b00b43b00e90a52367a340042cf42bdd"
 M029_TABLES = ("ai_budget_days", "ai_budget_reservations", "ai_leases", "ai_model_runtime", "ai_monitor_history",
                "ai_monitor_state", "ai_settings", "ai_settings_audit", "ai_usage_events")
 M029_FUNCTIONS = ("ai_budget_expire", "ai_budget_finalize", "ai_budget_reserve", "ai_budget_status", "ai_circuit_reset",

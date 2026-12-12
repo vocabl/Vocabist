@@ -4,9 +4,13 @@
 -- production), and KEEPS every row: each table is renamed to <name>_rolled_back_029 (RLS stays on, no client role
 -- can read it). Refuses to run if a renamed table already exists, so a second rollback can never overwrite the
 -- first one's rows.
--- To restore after re-applying 029, per table:
+-- Indexes and identity sequences are renamed with their tables (suffix _rb029), so a later re-apply of 029 creates
+-- all of its own again.
+-- To restore (docs/ai/H1_PRODUCTION_MIGRATION_AND_ROLLBACK_RUNBOOK.md, section 12): re-apply 029, then per table,
+-- parents first (ai_budget_days before ai_budget_reservations):
 --   INSERT INTO public.<t> SELECT * FROM public.<t>_rolled_back_029 ON CONFLICT DO NOTHING;
--- (ai_usage_events: list the columns without "day", which is generated.)
+-- (ai_usage_events: list the columns without "day", which is generated), then move the identity sequences of
+-- ai_settings_audit and ai_monitor_history past the restored ids with setval(pg_get_serial_sequence(...), max(id)).
 -- Run via the Supabase SQL editor in one transaction. Idempotent: nothing to do -> no-op.
 -- ============================================================
 
