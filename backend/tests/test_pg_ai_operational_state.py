@@ -243,8 +243,12 @@ def test_lowering_the_admin_budget_applies_to_every_later_reservation(pg):
     stop.set()
     [t.join() for t in ts]
     after = granted[mark:]
-    assert after and all(not g[0] for g in after)                  # nothing fits under the lowered limit
-    assert all(g[1] == 2000 and g[2] == 2 for g in after[-20:])     # read inside the transaction, version 2
+    # a reservation whose transaction read the old setting before the change committed may still report afterwards
+    # (at most one per worker); every reservation that read version 2 was refused, since nothing fits under 2,000
+    in_flight = [g for g in after if g[0]]
+    assert len(in_flight) <= len(ts) and all(g[2] == 1 for g in in_flight)
+    assert all(not g[0] for g in granted if g[2] == 2)
+    assert after and all(not g[0] and g[1] == 2000 and g[2] == 2 for g in after[-20:])
     assert all(g[1] in (100000, 2000) for g in granted)             # the 50,000,000 fallback was never used
     assert day_row(pg, task)[0] >= reserved_now
 
