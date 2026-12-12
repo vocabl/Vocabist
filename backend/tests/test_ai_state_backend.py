@@ -188,16 +188,14 @@ def test_local_reservations_cannot_overshoot_and_uncertain_is_never_released(mon
 def test_readyz_reports_ai_state(monkeypatch):
     pytest.importorskip("fastapi")
     import server
-    from fastapi.testclient import TestClient
 
     class R:
         async def count_collection(self, name):
             return 1
     monkeypatch.setattr(server, "repo", R())
     state_backend.configure(Repo("missing"))
-    with TestClient(server.app) as c:
-        state_backend.configure(Repo("missing"))
-        body = c.get("/readyz").json()
+    body = json.loads(run(server.readyz()).body)
+    assert body["status"] == "ok"                               # non-AI readiness is not gated on the AI state
     assert body["checks"]["database"] is True and body["checks"]["ai_state"] is False
     assert body["checks"]["ai_state_mode"] == "database"
 

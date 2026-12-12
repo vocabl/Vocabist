@@ -447,6 +447,7 @@ def test_settings_survive_a_restart_and_defaults_never_overwrite_them(db_mode, t
     assert cfg["monitor"]["default_interval_s"] == 300
     assert run(state_backend_rows()) == before                         # reading wrote nothing back
     assert not os.path.exists(os.path.join(str(tmp_path / "state"), "config.json"))   # no file state at all
+    run(state_store.set_model_enabled("nemotron-lightning", True, actor="admin-1"))   # leave the shared rows clean
 
 
 async def state_backend_rows():
@@ -498,16 +499,15 @@ def test_every_provider_attempt_has_its_own_reservation_and_outcome(db_mode, pg,
     from ai.schemas import Task
     gw = importlib.import_module("ai.gateway")
     monkeypatch.setattr(gw, "RETRY_BACKOFF_S", 0.0)
-    run(state_store.set_routing(Task.CLASSIFICATION, ["nemotron-bolt", "nemotron-lightning", "nemotron-super-vl"], True,
-                                actor="admin-1"))
+    run(state_store.set_routing(Task.CLASSIFICATION, ["nemotron-bolt", "nemotron-super-vl"], True, actor="admin-1"))
     fake = FakeProvider({"nemotron-bolt": [errors.TimeoutError_("t")],
-                         "nemotron-lightning": [errors.RateLimited("slow", http_status=429)]})
+                         "nemotron-super-vl": [errors.RateLimited("slow", http_status=429)]})
     monkeypatch.setattr(gw, "get_provider", lambda name: fake)
     res = run(gw.gateway.run_chat(Task.CLASSIFICATION, [{"role": "user", "content": "x"}], max_tokens=50))
-    assert res.ok and res.model_key == "nemotron-lightning" and fake.calls == ["nemotron-bolt", "nemotron-lightning",
-                                                                                "nemotron-lightning"]
+    assert res.ok and res.model_key == "nemotron-super-vl" and fake.calls == ["nemotron-bolt", "nemotron-super-vl",
+                                                                               "nemotron-super-vl"]
     rows = _reservations_for(pg, res.request_id)
-    # bolt: timeout (uncertain, charged in full); lightning: 429 (released), retried, settled with the reported 15
+    # bolt: timeout (uncertain, charged in full); super-vl: 429 (released), retried, settled with the reported 15
     assert [s for s, _ in rows] == ["UNCERTAIN", "RELEASED", "SETTLED"]
     assert rows[0][1] > 50 and rows[1][1] == 0 and rows[2][1] == 15
     agg = run(importlib.import_module("ai.usage").aggregate())
