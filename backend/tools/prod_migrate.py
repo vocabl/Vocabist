@@ -4,6 +4,7 @@
     python tools/prod_migrate.py main   --out DIR [--api URL]   # apply 010-019, 021-024 (what is still C)
     python tools/prod_migrate.py m020   --out DIR  --api URL    # migration 020 only, after the session checks
     python tools/prod_migrate.py ai-audit --out DIR             # read-only: identity, 027 prerequisites, 028 word-key audit
+    python tools/prod_migrate.py jobs-audit --out DIR           # read-only: generation-job and AI-word invariants (counts)
     python tools/prod_migrate.py m027 --out DIR --confirm apply-027 --expect-fingerprint HEX12   # migration 027 once
 
 Connection: only from the environment variable VOCABIST_PROD_DB_URL (a GitHub environment
@@ -685,6 +686,66 @@ def stage_m027(db, out, api, expect_fingerprint=""):
     say("M027_RESULT " + ("ALREADY_APPLIED" if already else "APPLIED"))
 
 
+# ------------------------------------------------------------------ generation-job audit (read-only, counts only)
+
+JOBS_AUDIT_SQL = """SELECT json_build_object(
+  'jobs', (SELECT count(*) FROM public.ai_generation_jobs),
+  'by_status', (SELECT coalesce(json_object_agg(status, n), '{}'::json)
+                FROM (SELECT status, count(*) AS n FROM public.ai_generation_jobs GROUP BY status) s),
+  'status_column_differs_from_record', (SELECT count(*) FROM public.ai_generation_jobs WHERE job->>'status' IS DISTINCT FROM status),
+  'id_differs_from_record', (SELECT count(*) FROM public.ai_generation_jobs WHERE job->>'id' IS DISTINCT FROM id),
+  'running_without_worker', (SELECT count(*) FROM public.ai_generation_jobs WHERE status = 'RUNNING' AND worker_id IS NULL),
+  'running_without_lease', (SELECT count(*) FROM public.ai_generation_jobs WHERE status = 'RUNNING' AND lease_expires_at IS NULL),
+  'running_lease_expired', (SELECT count(*) FROM public.ai_generation_jobs WHERE status = 'RUNNING' AND lease_expires_at < now()),
+  'queued_older_than_1h', (SELECT count(*) FROM public.ai_generation_jobs WHERE status = 'QUEUED' AND created_at < now() - interval '1 hour'),
+  'terminal_holding_worker_or_lease', (SELECT count(*) FROM public.ai_generation_jobs
+        WHERE status IN ('COMPLETED', 'PARTIAL', 'FAILED', 'CANCELLED') AND (worker_id IS NOT NULL OR lease_expires_at > now())),
+  'overshoot', (SELECT count(*) FROM public.ai_generation_jobs WHERE valid_count > requested_count),
+  'completed_below_requested', (SELECT count(*) FROM public.ai_generation_jobs WHERE status = 'COMPLETED' AND valid_count < requested_count),
+  'duplicate_active_settings', (SELECT count(*) FROM (SELECT settings_signature FROM public.ai_generation_jobs
+        WHERE status IN ('QUEUED', 'RUNNING') AND settings_signature IS NOT NULL GROUP BY 1 HAVING count(*) > 1) d),
+  'duplicate_idempotency_keys', (SELECT count(*) FROM (SELECT admin_id, idempotency_key FROM public.ai_generation_jobs
+        WHERE idempotency_key IS NOT NULL GROUP BY 1, 2 HAVING count(*) > 1) d),
+  'updated_before_created', (SELECT count(*) FROM public.ai_generation_jobs WHERE updated_at < created_at),
+  'created_in_future', (SELECT count(*) FROM public.ai_generation_jobs WHERE created_at > now() + interval '5 minutes'),
+  'version_min', (SELECT min(version) FROM public.ai_generation_jobs),
+  'version_max', (SELECT max(version) FROM public.ai_generation_jobs),
+  'requested_total', (SELECT coalesce(sum(requested_count), 0) FROM public.ai_generation_jobs),
+  'valid_total', (SELECT coalesce(sum(valid_count), 0) FROM public.ai_generation_jobs),
+  'oldest_created_day', (SELECT to_char(min(created_at), 'YYYY-MM-DD') FROM public.ai_generation_jobs),
+  'newest_updated_day', (SELECT to_char(max(updated_at), 'YYYY-MM-DD') FROM public.ai_generation_jobs),
+  'words', (SELECT count(*) FROM public.words),
+  'words_by_provenance_status', (SELECT coalesce(json_object_agg(k, n), '{}'::json) FROM (
+        SELECT coalesce(provenance, '?') || '/' || coalesce(status, '?') AS k, count(*) AS n FROM public.words GROUP BY 1) w),
+  'words_duplicate_canonical_key', (SELECT count(*) FROM (SELECT canonical_key FROM public.words GROUP BY 1 HAVING count(*) > 1) d),
+  'words_non_ascii_headword', (SELECT count(*) FROM public.words WHERE headword ~ '[^[:ascii:]]'))"""
+
+JOBS_EXPECT_ZERO = ("status_column_differs_from_record", "id_differs_from_record", "running_without_worker",
+                    "running_without_lease", "terminal_holding_worker_or_lease", "overshoot", "duplicate_active_settings",
+                    "duplicate_idempotency_keys", "updated_before_created", "created_in_future")
+
+
+def stage_jobs_audit(db, out, api):
+    """Read-only invariants of the generation-job store and the words it wrote. Counts, statuses and dates only:
+    never a job record, a setting, an admin id or a word."""
+    if to_bool(db.one("SELECT current_setting('transaction_read_only')")) is not True:
+        raise Stop("the jobs audit session is not read-only")
+    if db.one("SELECT to_regclass('public.ai_generation_jobs') IS NOT NULL") != "t":
+        raise Stop("ai_generation_jobs does not exist (migration 027 not applied)")
+    res = json.loads(db.one(JOBS_AUDIT_SQL))
+    res["violations"] = {k: res[k] for k in JOBS_EXPECT_ZERO if res[k]}
+    res["attention"] = {k: res[k] for k in ("running_lease_expired", "queued_older_than_1h") if res[k]}
+    (out / "jobs-audit.json").write_text(scrub(json.dumps(res, indent=2)))
+    say("jobs-audit: " + scrub(json.dumps(res)))
+    if res["violations"]:
+        raise Stop(f"job store invariants violated: {res['violations']}")
+    return res
+
+
+def to_bool(v):
+    return {"on": True, "off": False, "t": True, "f": False}.get(str(v).strip().lower())
+
+
 def check_main_state(classes, plan, pre) -> list[str]:
     stop = list(plan["stop"])
     stop += [f"baseline {n} is {classes.get(n)}" for n in BASELINE if classes.get(n) != "A"]
@@ -831,7 +892,7 @@ def stage_m020(db, out, api):
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=("audit", "main", "m020", "ai-audit", "m027"))
+    ap.add_argument("stage", choices=("audit", "main", "m020", "ai-audit", "m027", "jobs-audit"))
     ap.add_argument("--expect-fingerprint", default="", help="m027: the project fingerprint printed by ai-audit")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--api", help="deployed API base URL, e.g. https://vocabist-api-staging.onrender.com")
@@ -854,7 +915,8 @@ def main(argv=None) -> int:
         if args.stage == "m027":
             stage_m027(db, args.out, args.api, args.expect_fingerprint)
         else:
-            {"audit": stage_audit, "main": stage_main, "m020": stage_m020, "ai-audit": stage_ai_audit}[args.stage](db, args.out, args.api)
+            {"audit": stage_audit, "main": stage_main, "m020": stage_m020, "ai-audit": stage_ai_audit,
+             "jobs-audit": stage_jobs_audit}[args.stage](db, args.out, args.api)
         say(f"stage {args.stage}: OK")
         return 0
     except Stop as e:

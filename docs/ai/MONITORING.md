@@ -59,7 +59,9 @@ day. That is why the monitor has its own daily budget.
 
 ## Token accounting
 
-Every probe is a real provider call and is recorded as a usage event with task `model_health_check`:
+Every probe is a real provider call and is recorded as a usage event with task `model_health_check`, in its own file
+(`usage_monitor.jsonl` beside `usage.jsonl`; pruned with the health history). At the default interval probes would otherwise
+be most of the usage log and push application traffic out of the bounded reads behind the usage screen and Model Insights.
 
 * it is **excluded** from the normal statistics (`GET /api/admin/ai/usage` totals, per-model and per-task detail) and reported under
   `monitoring` (probe count, failures, reported and estimated tokens);
@@ -90,8 +92,11 @@ that is a proposal only and nothing in this repository creates it.
 * State is per instance (files). **Exactly one instance may run the scheduler.** A file lock stops two workers that share a disk;
   it cannot coordinate instances with separate disks, so two scheduler instances would each probe every model (double the tokens,
   two diverging histories) and an admin request reaching the other instance would show its state, not the scheduler's.
-* **Render** (`render.yaml`): one instance. Set `AI_MONITOR_SCHEDULER=1` on it. State is lost when the disk is replaced
-  (a redeploy on a free plan), so statuses read `UNKNOWN` until the next check.
+* **Render** (`render.yaml`): one instance; the backend recognises Render by its `RENDER` variable. `AI_MONITOR_SCHEDULER` is
+  **not** set in `render.yaml`, so the scheduler does not run unless the owner sets it on the service; until then only manual
+  checks happen. The state directory is `/tmp` with no persistent disk: every deploy or restart resets statuses to `UNKNOWN`,
+  clears the history and the monitor's settings, and resets the daily budget counters (they are seeded from the usage log in
+  the same directory).
 * **Cloud Run** (`deploy/cloud-run/deploy.ps1` sets `--max-instances 5`, `--min-instances 0`): not supported for the scheduler. A
   scale-to-zero instance does not run a background loop between requests, and several instances would each have their own state.
   Use `--min-instances 1 --max-instances 1` if the monitor must run there. The same per-instance limit applies to the circuit

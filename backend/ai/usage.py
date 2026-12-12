@@ -155,11 +155,11 @@ MONITOR_TASK = "model_health_check"        # the availability monitor's probes (
 
 
 async def aggregate() -> Dict[str, Any]:
-    all_events = await state_store.read_usage(limit=8000)
     # Health-check probes are real provider calls with real tokens, but they are not application traffic:
-    # they stay out of the user-facing statistics and are reported on their own under "monitoring".
-    events = [e for e in all_events if e.get("task") != MONITOR_TASK]
-    probes = [e for e in all_events if e.get("task") == MONITOR_TASK]
+    # they are stored apart (state_store) and reported on their own under "monitoring". The filter below also
+    # drops probe lines written to usage.jsonl by a release before the split.
+    events = [e for e in await state_store.read_usage(limit=8000) if e.get("task") != MONITOR_TASK]
+    probes = [e for e in await state_store.read_usage(limit=20000, monitor=True) if e.get("task") == MONITOR_TASK]
     now = _now()
     today = now.date()
     week_ago = now - timedelta(days=7)

@@ -35,7 +35,8 @@ async def model_insights(
     days: int = 30,
 ) -> Dict[str, Any]:
     """Comprehensive model performance insights from actual usage data."""
-    events = await state_store.read_usage(limit=10000)
+    # application traffic only: model-health probes are stored apart and must not count as model performance
+    events = [e for e in await state_store.read_usage(limit=10000) if e.get("task") != state_store.MONITOR_TASK]
     now = _now()
     cutoff = now - timedelta(days=days)
 

@@ -20,7 +20,10 @@ import asyncio
 from typing import Any, Dict, List, Optional
 
 _DEFAULT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "state")
-_DIR = _JOBS_DIR = _CONFIG_PATH = _USAGE_PATH = ""
+_DIR = _JOBS_DIR = _CONFIG_PATH = _USAGE_PATH = _MONITOR_USAGE_PATH = ""
+# usage events of the model-health monitor (ai/monitor.py) live in their own file: at 60 s per model they would
+# otherwise be most of usage.jsonl and push application traffic out of every bounded read
+MONITOR_TASK = "model_health_check"
 
 
 def configure(base_dir: Optional[str] = None) -> str:
@@ -29,11 +32,12 @@ def configure(base_dir: Optional[str] = None) -> str:
     The files are mutable runtime data and are not tracked in Git; see
     state/config.example.json for the shape of config.json.
     """
-    global _DIR, _JOBS_DIR, _CONFIG_PATH, _USAGE_PATH
+    global _DIR, _JOBS_DIR, _CONFIG_PATH, _USAGE_PATH, _MONITOR_USAGE_PATH
     _DIR = base_dir or os.environ.get("VOCABIST_AI_STATE_DIR") or _DEFAULT_DIR
     _JOBS_DIR = os.path.join(_DIR, "jobs")
     _CONFIG_PATH = os.path.join(_DIR, "config.json")
     _USAGE_PATH = os.path.join(_DIR, "usage.jsonl")
+    _MONITOR_USAGE_PATH = os.path.join(_DIR, "usage_monitor.jsonl")
     os.makedirs(_JOBS_DIR, exist_ok=True)
     return _DIR
 
@@ -202,12 +206,35 @@ async def prune_health(keep_per_model: int, cutoff_iso: str) -> int:
 
 # ----------------------------- usage -------------------------------------- #
 async def append_usage(record: Dict[str, Any]) -> None:
+    path = _MONITOR_USAGE_PATH if record.get("task") == MONITOR_TASK else _USAGE_PATH
     async with _lock:
         try:
-            with open(_USAGE_PATH, "a") as f:
+            with open(path, "a") as f:
                 f.write(json.dumps(record, default=str) + "\n")
         except Exception:
             pass
+
+
+async def prune_monitor_usage(cutoff_iso: str) -> int:
+    """Retention for the probe usage log (same window as the health history). Returns lines removed."""
+    async with _lock:
+        if not os.path.exists(_MONITOR_USAGE_PATH):
+            return 0
+        with open(_MONITOR_USAGE_PATH, "r") as f:
+            lines = f.readlines()
+        keep = []
+        for ln in lines:
+            try:
+                if str(json.loads(ln).get("ts", "")) >= cutoff_iso:
+                    keep.append(ln)
+            except Exception:
+                continue
+        if len(keep) != len(lines):
+            tmp = _MONITOR_USAGE_PATH + ".tmp"
+            with open(tmp, "w") as f:
+                f.writelines(keep)
+            os.replace(tmp, _MONITOR_USAGE_PATH)
+        return len(lines) - len(keep)
 
 
 async def forget_user_usage(user_id: str) -> int:
@@ -241,12 +268,14 @@ async def forget_user_usage(user_id: str) -> int:
         return changed
 
 
-async def read_usage(limit: int = 5000) -> List[Dict[str, Any]]:
+async def read_usage(limit: int = 5000, *, monitor: bool = False) -> List[Dict[str, Any]]:
+    """The newest `limit` usage events: application traffic, or (monitor=True) the model-health probes."""
+    path = _MONITOR_USAGE_PATH if monitor else _USAGE_PATH
     async with _lock:
-        if not os.path.exists(_USAGE_PATH):
+        if not os.path.exists(path):
             return []
         try:
-            with open(_USAGE_PATH, "r") as f:
+            with open(path, "r") as f:
                 lines = f.readlines()[-limit:]
         except Exception:
             return []

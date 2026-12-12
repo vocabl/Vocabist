@@ -550,6 +550,7 @@ class Monitor:
             self._last_prune = time.monotonic()
             cutoff = (datetime.now(timezone.utc) - timedelta(days=retention_days())).isoformat()
             await state_store.prune_health(keep_per_model(), cutoff)
+            await state_store.prune_monitor_usage(cutoff)
         return started
 
     async def run(self, tick_s: float = 5.0) -> None:

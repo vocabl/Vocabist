@@ -92,7 +92,9 @@ Everything below is **per backend instance**: the circuit breaker (memory), the 
 this instance's usage log), the usage log and model status (`ai/state_store.py` files), saved routing and budget overrides
 (`config.json`), the model-health monitor state and history, and (until migration 027 is applied) the generation job files.
 
-* `render.yaml` runs one instance: nothing here is inconsistent.
+* `render.yaml` runs one instance: nothing here is inconsistent between instances, but the state directory is `/tmp` without a
+  persistent disk, so every deploy or restart resets it: saved overrides, admin budgets, usage and budget counters, breaker and
+  monitor state. Generation jobs are the exception since migration 027 (PostgreSQL).
 * `deploy/cloud-run/deploy.ps1` allows `--max-instances 5` and `--min-instances 0`. With more than one instance, each has its own
   budget (a daily limit can be exceeded by up to the instance count), its own breaker (one instance can be skipping a model another
   keeps hitting), its own overrides (an admin change reaches only the instance that served the request, and is lost with that
@@ -100,8 +102,8 @@ this instance's usage log), the usage log and model status (`ai/state_store.py` 
 * Distributed consistency is **not implemented** and no document or screen claims it. Where exact budgets, one routing view or the
   monitor matter, run one instance (`--min-instances 1 --max-instances 1`), or accept and monitor the differences. The admin API
   says "per instance" in `GET /ai/budgets` and `/ai/health` (`scope`), and the Model health panel repeats it.
-* Moving this state to PostgreSQL (shared overrides, budgets, usage) is the real fix and needs a migration; it is a separate
-  decision and is not part of this branch.
+* Moving this state to PostgreSQL (shared overrides, budgets, usage) is the real fix and needs a migration (proposed 029, not
+  implemented): see `DURABLE_OPERATIONAL_STATE_DESIGN.md` (H-1).
 
 ## What this is not
 
