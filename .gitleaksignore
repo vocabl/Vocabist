@@ -36,3 +36,6 @@ cloudflare-poc/results/G.json:generic-api-key:14
 # strings (backend/tests/test_db_backend_selection.py). Committed in 3f0a89b; the current tree assembles
 # the value at run time. The history entry stays.
 3f0a89b21a53977ac9865595b69f1a6bea930eb2:backend/tests/test_db_backend_selection.py:mongodb-url-with-password:103
+# Reviewed false positive (not a secret): the idempotency value "verify-5w-20261212" of a planned admin test job, written as a
+# header in docs/product/PRODUCTION_OPERATIONAL_READINESS.md in de97e6b; the current tree no longer uses the header form.
+de97e6b162bd8b4519a3cae6ce8495a914aa2166:docs/product/PRODUCTION_OPERATIONAL_READINESS.md:generic-api-key:178

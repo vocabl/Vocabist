@@ -175,7 +175,7 @@ Cloud Run) unverified; `jobs-audit` not yet run in production.
 
 | Setting | Proposed value | Why |
 |---|---|---|
-| Endpoint | `POST /api/admin/ai/jobs` with the owner's admin session and header `Idempotency-Key: verify-5w-20261212` | the normal admin workflow; a retried request returns the same job |
+| Endpoint | `POST /api/admin/ai/jobs` with the owner's admin session and an idempotency header (the `Idempotency-Key` value `verify-5w-20261212`, 8-128 characters) | the normal admin workflow; a retried request returns the same job |
 | Body | `{"count": 5, "cefr": "B1", "topic": "kitchen", "part_of_speech": "noun", "enrichment_level": "standard", "token_budget": 15000}` | at most 5 new words; a narrow but unsaturated setting; settings unlikely to collide with an active job |
 | Model | none forced: the `vocabulary_generation` route on the instance (code default Super VL, Bolt, Inkling 2 Mini, Lightning; saved overrides **UNVERIFIED**) | tests the real route |
 | Expected tokens | about 1,000-2,500 for 5 new words (Phase 2: 195-400 tokens per new word); worst case a few failed batches, capped by `token_budget` 15,000 | the job stops at the cap |
