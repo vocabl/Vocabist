@@ -537,3 +537,11 @@ def test_capture_converter_keeps_only_admin_choices_and_reports_opening_balances
     assert not bad and "budget:classification" in wanted
     with pytest.raises(ValueError):
         cap.convert({}, models, budgets, monitor)
+
+
+def test_the_repository_never_forwards_an_internal_helper_call():
+    pytest.importorskip("supabase")
+    from db.supabase_repo import SupabaseRepo
+    for fn in ("ai__usage_insert", "ai__today", "words", "ai_x; drop"):
+        with pytest.raises(ValueError):
+            run(SupabaseRepo.ai_state_rpc(object(), fn, {}))

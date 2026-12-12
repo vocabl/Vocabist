@@ -2547,8 +2547,11 @@ async def delete_account(body: AccountDeleteBody, user: dict = Depends(get_curre
     try:
         from ai import state_store
         removed["ai_usage_log_anonymised"] = await state_store.forget_user_usage(uid)
-    except Exception:
+    except Exception as e:
         removed["ai_usage_log_anonymised"] = -1
+        # the account is gone; the AI usage rows keep the user id until anonymised (ai_usage_forget_user) or pruned
+        # after 90 days: logged so an operator can repeat the anonymisation
+        audit.error('{"event": "ai_usage_anonymise_failed", "user_ref": "%s", "error": "%s"}', ref, type(e).__name__)
     for cache in (_RECENT_ATTEMPTS, _COMPLETED_SESSIONS, _ATTEMPT_LOCKS, _COMPLETE_LOCKS):
         for k in [k for k in cache if k and k[0] == uid]:
             cache.pop(k, None)
