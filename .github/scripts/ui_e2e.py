@@ -635,12 +635,27 @@ def admin():
     open_link("admin")
     n, _ = wait_for("Admin Control Center", 45, "admin")
     record("admin dashboard opens for an administrator", n is not None)
-    n, _ = scroll_to("Provider readiness", name="admin-nav")
+    n, _ = scroll_to("Provider readiness", tries=16, name="admin-nav")   # the admin list grew (AI section); 8 swipes no longer reach it
     if n is not None:
         tap(n)
-        n, root = wait_for("Missing settings", 30, "providers")
-        record("provider readiness shows missing settings by name", n is not None and find(root, "AZURE_SPEECH_KEY") is not None)
-        record("provider readiness shows no secret values", find(root, "e2e-stub-key") is None)
+        n, _ = wait_for("configured", 30, "providers")       # header "N of M configured": the screen has loaded
+        # "Other services" (with the missing settings) is below the AI inference and Model health
+        # sections, so scroll to it; every screen passed on the way is checked for secret values.
+        roots, missing = [], None
+        for _ in range(12):
+            root = snap("providers")
+            roots.append(root)
+            m = find(root, "AZURE_SPEECH_KEY")
+            if m is not None:
+                missing = m
+                break
+            w, h = screen()
+            adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.65)), str(w // 2), str(int(h * 0.35)), "400")
+            time.sleep(1)
+        record("provider readiness shows missing settings by name",
+               missing is not None and "Missing settings" in (missing.get("text") or ""),
+               "" if missing is not None else "AZURE_SPEECH_KEY not found on the readiness screen")
+        record("provider readiness shows no secret values", roots and all(find(r, "e2e-stub-key") is None for r in roots))
     else:
         record("provider readiness reachable", False)
     open_link("admin/prereview")
