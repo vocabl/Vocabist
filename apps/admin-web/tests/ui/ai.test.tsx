@@ -136,6 +136,16 @@ describe('AI platform page', () => {
     const emb = screen.getByText('Semantic embedding').closest('tr')!;
     expect(within(emb).getByText(/No fallback/)).toBeTruthy();
     expect(screen.getByText(/Read-only here/)).toBeTruthy();
+    expect(within(row).getByText('code default')).toBeTruthy();
+  });
+
+  it('shows the saved version and the admin who saved an override (H-1)', async () => {
+    const saved = { ...ROUTING, routing: [{ ...ROUTING.routing[0], is_override: true, version: 3, updated_by: 'user_admin' }] };
+    mockApi([{ match: /admin\/ai\/routing/, body: saved }, ...ROUTES]);
+    page();
+    await userEvent.click(screen.getByRole('tab', { name: 'Routing' }));
+    const row = (await screen.findByText('Vocabulary generation')).closest('tr')!;
+    expect(within(row).getByText(/v3 by user_admin/)).toBeTruthy();
   });
 
   it('keeps reported and estimated tokens apart and never shows a cost', async () => {

@@ -98,6 +98,9 @@ function RoutingTab() {
       </span>
     ) : '—') },
     { key: 'val', header: 'Output check', hideOnMobile: true, cell: (r) => (r.policy ? titleCase(r.policy.output_validation) : '—') },
+    { key: 'saved', header: 'Saved', hideOnMobile: true, cell: (r) => (r.version
+      ? <span className="text-xs">v{r.version}{r.updated_by ? ` by ${r.updated_by}` : ''}{r.updated_at ? `, ${dateTime(r.updated_at)}` : ''}</span>
+      : <span className="text-xs text-muted">code default</span>) },
     { key: 'state', header: 'State', cell: (r) => (
       <HealthBadge state={r.invalid_models.length ? 'bad' : r.enabled ? 'ok' : 'unknown'}
         okText={r.is_override ? 'Custom' : 'Default'} badText="Invalid model" unknownText="Disabled" />

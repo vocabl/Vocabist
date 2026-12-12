@@ -43,7 +43,10 @@ export default function ModelHealthTab() {
   const [busy, setBusy] = useState<string | null>(null);
   const [history, setHistory] = useState<string | null>(null);
 
-  const fail = (e: unknown) => toast.show(e instanceof ApiError ? e.message : 'The request failed.', 'error');
+  const fail = (e: unknown) => {
+    toast.show(e instanceof ApiError ? e.message : 'The request failed.', 'error');
+    if (e instanceof ApiError && e.status === 409) q.reload();          // changed meanwhile: show the saved values
+  };
   const checkNow = async (key: string) => {
     setBusy(key);
     try {
