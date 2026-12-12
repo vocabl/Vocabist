@@ -5,6 +5,7 @@
     python tools/prod_migrate.py m020   --out DIR  --api URL    # migration 020 only, after the session checks
     python tools/prod_migrate.py ai-audit --out DIR             # read-only: identity, 027 prerequisites, 028 word-key audit
     python tools/prod_migrate.py jobs-audit --out DIR           # read-only: generation-job and AI-word invariants (counts)
+    python tools/prod_migrate.py m029 --out DIR --confirm apply-029 --expect-fingerprint HEX12   # migration 029 once
     python tools/prod_migrate.py m027 --out DIR --confirm apply-027 --expect-fingerprint HEX12   # migration 027 once
 
 Connection: only from the environment variable VOCABIST_PROD_DB_URL (a GitHub environment
@@ -686,6 +687,184 @@ def stage_m027(db, out, api, expect_fingerprint=""):
     say("M027_RESULT " + ("ALREADY_APPLIED" if already else "APPLIED"))
 
 
+# ------------------------------------------------------------------ migration 029 (H-1 durable AI operational state)
+
+M029_FILE = MIGRATIONS / "proposed" / "029_ai_operational_state.sql"
+M029_ROLLBACK = MIGRATIONS / "proposed" / "029_ai_operational_state_rollback.sql"
+M029_CHECK = MIGRATIONS / "verify" / "029_functional_check.sql"
+M029_SHA256 = "ca6268298379e06f90b48181075355ba00d50bacefde472d97b91a04f0320286"
+M029_ROLLBACK_SHA256 = "81792ecc76a7add2dc46fb26fd35e590b00b43b00e90a52367a340042cf42bdd"
+M029_TABLES = ("ai_budget_days", "ai_budget_reservations", "ai_leases", "ai_model_runtime", "ai_monitor_history",
+               "ai_monitor_state", "ai_settings", "ai_settings_audit", "ai_usage_events")
+M029_FUNCTIONS = ("ai_budget_expire", "ai_budget_finalize", "ai_budget_reserve", "ai_budget_status", "ai_circuit_reset",
+                  "ai_circuit_try_probe", "ai_lease_acquire", "ai_lease_get", "ai_lease_release", "ai_model_record",
+                  "ai_model_runtime_list", "ai_monitor_history_add", "ai_monitor_history_list", "ai_monitor_prune",
+                  "ai_monitor_state_list", "ai_monitor_state_save", "ai_setting_delete", "ai_setting_put",
+                  "ai_settings_audit_list", "ai_settings_list", "ai_state_probe", "ai_usage_forget_user", "ai_usage_prune",
+                  "ai_usage_recent", "ai_usage_record", "ai_usage_summary")
+M029_HELPERS = ("ai__looks_secret", "ai__require", "ai__today", "ai__usage_insert", "ai__valid_actor", "ai__valid_name")
+# every index 029 creates (primary keys included): a re-apply after a rollback must recreate them all
+M029_INDEXES = ("ai_budget_days.ai_budget_days_pkey", "ai_budget_reservations.ai_budget_reservations_day",
+                "ai_budget_reservations.ai_budget_reservations_open", "ai_budget_reservations.ai_budget_reservations_pkey",
+                "ai_leases.ai_leases_pkey", "ai_model_runtime.ai_model_runtime_pkey",
+                "ai_monitor_history.ai_monitor_history_model_ts", "ai_monitor_history.ai_monitor_history_pkey",
+                "ai_monitor_history.ai_monitor_history_ts", "ai_monitor_state.ai_monitor_state_pkey",
+                "ai_settings.ai_settings_pkey", "ai_settings_audit.ai_settings_audit_key_at",
+                "ai_settings_audit.ai_settings_audit_pkey", "ai_usage_events.ai_usage_events_day",
+                "ai_usage_events.ai_usage_events_pkey", "ai_usage_events.ai_usage_events_reservation",
+                "ai_usage_events.ai_usage_events_scope_ts", "ai_usage_events.ai_usage_events_user")
+M029_PREFIXES = tuple(M029_TABLES) + ("ai_budget_", "ai_circuit_", "ai_lease_", "ai_model_", "ai_monitor_", "ai_setting",
+                                      "ai_state_", "ai_usage_", "ai__")
+M029_VERIFY_SQL = """SELECT json_build_object(
+  'tables', (SELECT coalesce(json_agg(json_build_object('name', c.relname, 'rls', c.relrowsecurity,
+        'policies', (SELECT count(*) FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = c.relname),
+        'service_role', json_build_object('select', has_table_privilege('service_role', c.oid, 'SELECT'),
+                                          'insert', has_table_privilege('service_role', c.oid, 'INSERT'),
+                                          'update', has_table_privilege('service_role', c.oid, 'UPDATE'),
+                                          'delete', has_table_privilege('service_role', c.oid, 'DELETE')),
+        'clients', has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE')
+                   OR has_table_privilege('authenticated', c.oid, 'SELECT,INSERT,UPDATE,DELETE')) ORDER BY c.relname), '[]'::json)
+     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname = ANY (%(tables)s)),
+  'functions', (SELECT coalesce(json_agg(json_build_object('name', p.proname, 'definer', p.prosecdef,
+        'search_path', array_to_string(p.proconfig, ','),
+        'owner_is_table_owner', p.proowner = (SELECT c.relowner FROM pg_class c WHERE c.oid = to_regclass('public.ai_settings')),
+        'service_role', has_function_privilege('service_role', p.oid, 'EXECUTE'),
+        'public', has_function_privilege('public', p.oid, 'EXECUTE'),
+        'anon', has_function_privilege('anon', p.oid, 'EXECUTE'),
+        'authenticated', has_function_privilege('authenticated', p.oid, 'EXECUTE')) ORDER BY p.proname), '[]'::json)
+     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND (p.proname = ANY (%(functions)s) OR p.proname = ANY (%(helpers)s))),
+  'indexes', (SELECT coalesce(json_agg(i.tablename || '.' || i.indexname ORDER BY 1), '[]'::json)
+     FROM pg_indexes i WHERE i.schemaname = 'public' AND i.tablename = ANY (%(tables)s)),
+  'sequences_open', (SELECT coalesce(json_agg(s.relname), '[]'::json)
+     FROM pg_class s JOIN pg_depend d ON d.objid = s.oid AND d.deptype IN ('a', 'i')
+     JOIN pg_class t ON t.oid = d.refobjid JOIN pg_namespace n ON n.oid = t.relnamespace
+     WHERE s.relkind = 'S' AND n.nspname = 'public' AND t.relname = ANY (%(tables)s)
+       AND (has_sequence_privilege('anon', s.oid, 'USAGE,SELECT,UPDATE')
+            OR has_sequence_privilege('authenticated', s.oid, 'USAGE,SELECT,UPDATE')
+            OR has_sequence_privilege('service_role', s.oid, 'USAGE,SELECT,UPDATE'))),
+  'rows', (SELECT coalesce(json_object_agg(c.relname,
+        (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM public.%%I', c.relname), false, false, '')))[1]::text::bigint), '{}'::json)
+     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname = ANY (%(tables)s)))"""
+
+
+def _sql_array(names) -> str:
+    return "ARRAY[" + ", ".join("'" + n + "'" for n in names) + "]::name[]"
+
+
+def verify_m029_objects(db) -> dict:
+    sql = M029_VERIFY_SQL % {"tables": _sql_array(M029_TABLES), "functions": _sql_array(M029_FUNCTIONS),
+                             "helpers": _sql_array(M029_HELPERS)}
+    v = json.loads(db.one(sql))
+    tables = {t["name"]: t for t in v["tables"] or []}
+    fn_list = v["functions"] or []
+    fns = {f["name"]: f for f in fn_list}
+    problems = []
+    dupes = sorted({f["name"] for f in fn_list if [g["name"] for g in fn_list].count(f["name"]) > 1})
+    if dupes:
+        problems.append(f"functions with more than one definition (overloads): {dupes}")
+    if tables:
+        missing_idx = sorted(set(M029_INDEXES) - set(v.get("indexes") or []))
+        if missing_idx:
+            problems.append(f"indexes missing: {missing_idx}")
+    if v.get("sequences_open"):
+        problems.append(f"identity sequences usable by a client role: {v['sequences_open']}")
+    if sorted(tables) != sorted(M029_TABLES):
+        problems.append(f"tables {sorted(tables)}")
+    for name, t in tables.items():
+        if t["rls"] is not True or t["policies"]:
+            problems.append(f"{name}: RLS {t['rls']} policies {t['policies']}")
+        if t["service_role"] != {"select": True, "insert": False, "update": False, "delete": False}:
+            problems.append(f"{name}: service_role privileges {t['service_role']}")
+        if t["clients"]:
+            problems.append(f"{name}: a client role has privileges")
+    if sorted(fns) != sorted(M029_FUNCTIONS + M029_HELPERS):
+        problems.append(f"functions {sorted(fns)}")
+    for name, f in fns.items():
+        if "search_path=public, pg_temp" not in (f["search_path"] or "").replace('"', ""):
+            problems.append(f"{name}: search_path {f['search_path']}")
+        if f["anon"] or f["authenticated"] or f.get("public"):
+            problems.append(f"{name}: executable by a client role or PUBLIC")
+        if f.get("owner_is_table_owner") is False:
+            problems.append(f"{name}: owned by a different role than the 029 tables")
+        if name in M029_FUNCTIONS and (not f["definer"] or not f["service_role"]):
+            problems.append(f"{name}: definer {f['definer']} service_role {f['service_role']}")
+        if name in M029_HELPERS and f["service_role"]:
+            problems.append(f"{name}: internal helper executable by service_role")
+    v["present"] = bool(tables or fns)
+    v["problems"] = problems
+    return v
+
+
+def stage_m029(db, out, api, expect_fingerprint=""):
+    if _sha(M029_FILE) != M029_SHA256 or _sha(M029_ROLLBACK) != M029_ROLLBACK_SHA256:
+        raise Stop("migration 029 or its rollback differs from the reviewed file (SHA-256)")
+    if not M029_CHECK.read_text().rstrip().endswith("ROLLBACK;"):
+        raise Stop("the 029 verification script must end in ROLLBACK")
+    say(f"migration 029 file unchanged: sha256 {M029_SHA256[:16]}; rollback {M029_ROLLBACK_SHA256[:16]}")
+    pre = stage_ai_audit(db, out, api)
+    fp = pre["identity"]["project_ref_sha256_12"]
+    if not re.fullmatch(r"[0-9a-f]{12}", expect_fingerprint or ""):
+        raise Stop("m029 needs --expect-fingerprint (12 hex digits from a previous ai-audit run)")
+    if fp != expect_fingerprint:
+        raise Stop(f"project fingerprint {fp} differs from the expected {expect_fingerprint}: wrong database")
+    if verify_m027_objects(db)["problems"]:
+        raise Stop("migration 027 is not applied as reviewed; 029 is released after 027")
+    classes, plan, _ = audit(db, out, "before-029")
+    if any(classes.get(n) != "A" for n in (*BASELINE, *ORDER)) or classes.get("020") not in ("A", "B") or plan["stop"]:
+        raise Stop(f"migrations 001-024 are not all applied as reviewed: {classes} {plan['stop']}")
+    if db.one("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+              "WHERE n.nspname = 'public' AND c.relname LIKE '%\\_rolled\\_back\\_029'") not in ("0", 0):
+        raise Stop("tables from an earlier 029 rollback exist: restore or archive them first (runbook)")
+    before_text = (out / "audit-before-029.txt").read_text()
+    state = verify_m029_objects(db)
+    already = state["present"]
+    if already:
+        if state["problems"]:
+            raise Stop(f"migration 029 is partly present: {state['problems']}; nothing applied, an operator decides")
+        say("migration 029 is ALREADY APPLIED: not applied again; verifying only")
+    else:
+        rc, text, err = db.psql(["-1", "-f", str(M029_FILE)], write=True)
+        (out / "m029-apply.txt").write_text(text + ("\n-- stderr --\n" + err if err.strip() else ""))
+        if rc != 0:
+            raise Stop(f"migration 029 failed and was rolled back by its transaction: {first_error(err)}")
+        say("migration 029 applied in one transaction")
+    state = verify_m029_objects(db)
+    (out / "m029-objects.json").write_text(scrub(json.dumps(state, indent=2)))
+    if state["problems"]:
+        raise Stop(f"migration 029 objects do not verify: {state['problems']}")
+    say(f"objects verified: {len(state['tables'])} tables with RLS and no policies, service_role SELECT only, "
+        f"{len(M029_FUNCTIONS)} SECURITY DEFINER functions (fixed search_path, service_role only), "
+        f"{len(M029_HELPERS)} internal helpers (owner only), no client-role access")
+    rows_before = state["rows"]
+    rc, text, err = db.psql(["-f", str(M029_CHECK)], write=False, rw_rollback=True)
+    (out / "m029-functional.txt").write_text(scrub(text + "\n" + err))
+    if rc != 0 or "M029_FUNCTIONAL_OK" not in err + text:
+        raise Stop(f"functional check failed (inside a rolled-back transaction): {first_error(err)}")
+    if verify_m029_objects(db)["rows"] != rows_before:
+        raise Stop("the functional check left rows behind")
+    say(f"functional check passed inside a rolled-back transaction (settings CAS and audit, credential refusal, "
+        f"reservation idempotency and conflict, limit enforcement, settle, double settle, uncertain charge, an "
+        f"estimate never lowers it, no re-grant of a finished reservation, late reconciliation, release, monitor scope, duplicate usage id, circuit breaker and single probe, monitor state, "
+        f"history, lease); rows unchanged {rows_before}")
+    classes2, plan2, _ = audit(db, out, "after-029")
+    after_text = (out / "audit-after-029.txt").read_text()
+    removed = sorted(_fp_lines(before_text) - _fp_lines(after_text))
+    added = sorted(_fp_lines(after_text) - _fp_lines(before_text))
+    foreign = [l for l in added if not any(px in l for px in M029_PREFIXES)]
+    rc_b, rc_a = _row_counts(before_text), _row_counts(after_text)
+    changed = sorted(t for t in rc_b if rc_a.get(t) != rc_b[t])
+    drift = {"removed": removed, "added_outside_029": foreign, "added_029": len(added) - len(foreign),
+             "row_counts_changed": changed, "classes_after": classes2}
+    (out / "m029-drift.json").write_text(scrub(json.dumps(drift, indent=2)))
+    if removed or foreign or changed or any(classes2.get(n) != classes.get(n) for n in (*BASELINE, *ORDER, "020")):
+        raise Stop(f"unexpected schema or data change around 029: {drift}")
+    say(f"no other schema object changed; {len(rc_b)} existing tables keep their exact row counts; 001-024 classification unchanged")
+    say("M029_RESULT " + ("ALREADY_APPLIED" if already else "APPLIED"))
+
+
 # ------------------------------------------------------------------ generation-job audit (read-only, counts only)
 
 JOBS_AUDIT_SQL = """SELECT json_build_object(
@@ -892,7 +1071,7 @@ def stage_m020(db, out, api):
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=("audit", "main", "m020", "ai-audit", "m027", "jobs-audit"))
+    ap.add_argument("stage", choices=("audit", "main", "m020", "ai-audit", "m027", "m029", "jobs-audit"))
     ap.add_argument("--expect-fingerprint", default="", help="m027: the project fingerprint printed by ai-audit")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--api", help="deployed API base URL, e.g. https://vocabist-api-staging.onrender.com")
@@ -900,7 +1079,7 @@ def main(argv=None) -> int:
     ap.add_argument("--confirm", default="", help='writes need "apply-main" (main) or "hash-sessions" (m020)')
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
-    need = {"main": "apply-main", "m020": "hash-sessions", "m027": "apply-027"}.get(args.stage)
+    need = {"main": "apply-main", "m020": "hash-sessions", "m027": "apply-027", "m029": "apply-029"}.get(args.stage)
     if need and args.confirm != need:
         say(f"STOP: stage {args.stage} writes to the database and needs --confirm {need}")
         return 1
@@ -914,6 +1093,8 @@ def main(argv=None) -> int:
         say(f"server {db.one('SHOW server_version')}, database reachable (read-only check)")
         if args.stage == "m027":
             stage_m027(db, args.out, args.api, args.expect_fingerprint)
+        elif args.stage == "m029":
+            stage_m029(db, args.out, args.api, args.expect_fingerprint)
         else:
             {"audit": stage_audit, "main": stage_main, "m020": stage_m020, "ai-audit": stage_ai_audit,
              "jobs-audit": stage_jobs_audit}[args.stage](db, args.out, args.api)

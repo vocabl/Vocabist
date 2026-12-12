@@ -583,6 +583,16 @@ class SupabaseRepository(DatabaseRepository):
             return DuplicateActive()
         return e
 
+    async def ai_state_rpc(self, fn: str, args: Dict[str, Any]):
+        """Durable AI operational state (proposed migration 029): one SECURITY DEFINER function per call.
+        Errors are classified by ai/state_backend.classify (conflict, invalid input, unavailable)."""
+        # API functions only: never an internal ai__ helper (the database refuses those to service_role as well)
+        if not fn.startswith("ai_") or fn.startswith("ai__") or not fn.replace("_", "").isalnum():
+            raise ValueError("not an AI state function")
+        sb = await self._client()
+        r = await sb.rpc(fn, args).execute()
+        return r.data
+
     async def _ai_job_rpc(self, fn: str, args: Dict[str, Any]):
         sb = await self._client()
         try:

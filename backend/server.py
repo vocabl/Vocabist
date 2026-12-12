@@ -71,6 +71,11 @@ async def _lifespan(_app):
     # AI generation jobs: resume jobs whose worker lease expired (restart / deploy) and,
     # on shutdown, release this instance's leases so another instance continues at once.
     from ai import jobs as _generation_jobs
+    from ai import state_backend as _ai_state
+    # H-1: AI settings, budgets, usage, breaker and monitor state live in PostgreSQL (migration 029) when the
+    # repository supports it. Unavailable -> AI features fail closed (503); never a fallback to /tmp files.
+    _ai_state.configure(repo)
+    await _ai_state.startup_probe()
     _generation_jobs.start_background(repo)
     # AI model health monitor: starts only on the one instance that sets AI_MONITOR_SCHEDULER=1
     from ai import deployment as _ai_deployment, monitor as _ai_monitor
@@ -2542,8 +2547,11 @@ async def delete_account(body: AccountDeleteBody, user: dict = Depends(get_curre
     try:
         from ai import state_store
         removed["ai_usage_log_anonymised"] = await state_store.forget_user_usage(uid)
-    except Exception:
+    except Exception as e:
         removed["ai_usage_log_anonymised"] = -1
+        # the account is gone; the AI usage rows keep the user id until anonymised (ai_usage_forget_user) or pruned
+        # after 90 days: logged so an operator can repeat the anonymisation
+        audit.error('{"event": "ai_usage_anonymise_failed", "user_ref": "%s", "error": "%s"}', ref, type(e).__name__)
     for cache in (_RECENT_ATTEMPTS, _COMPLETED_SESSIONS, _ATTEMPT_LOCKS, _COMPLETE_LOCKS):
         for k in [k for k in cache if k and k[0] == uid]:
             cache.pop(k, None)
@@ -4582,7 +4590,14 @@ async def healthz():
 async def readyz():
     """Readiness: database reachable and the AI key configured. No secrets returned."""
     import asyncio as _asyncio
-    checks = {"database": False, "nvidia_configured": bool(os.environ.get("NVIDIA_API_KEY"))}
+    from ai import state_backend as _ai_state
+    checks = {"database": False, "nvidia_configured": bool(os.environ.get("NVIDIA_API_KEY")),
+              "ai_state": False, "ai_state_mode": _ai_state.mode()}
+    try:
+        # reported, not gating: non-AI features keep serving while AI is paused (fail closed)
+        checks["ai_state"] = await _asyncio.wait_for(_ai_state.ready(), timeout=5)
+    except Exception:
+        pass
     try:
         await _asyncio.wait_for(repo.count_collection("topics"), timeout=5)
         checks["database"] = True
@@ -4620,7 +4635,8 @@ from password_reset import build_password_reset_router  # noqa: E402
 app.include_router(build_password_reset_router(lambda: repo))
 
 # Internal Admin API — server-side protected (mounted after repo + auth are defined).
-from admin_routes import build_admin_router  # noqa: E402
+from admin_routes import build_admin_router, install_ai_state_handlers  # noqa: E402
+install_ai_state_handlers(app)   # AI state: 503 unavailable (fail closed), 409 conflict, 400 invalid
 app.include_router(build_admin_router(repo, get_current_user))
 
 # ---------------------------------------------------------------------------

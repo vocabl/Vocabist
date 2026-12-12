@@ -22,16 +22,16 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "audit (read-only) | ai-audit (read-only: identity, 027 prerequisites, 028 word keys) | main (010-019, 021-024) | m020 (session hashing) | m027 (AI generation jobs) | jobs-audit (read-only: job-store and AI-word invariants)"
+        description: "audit (read-only) | ai-audit (read-only: identity, 027 prerequisites, 028 word keys) | main (010-019, 021-024) | m020 (session hashing) | m027 (AI generation jobs) | m029 (durable AI operational state) | jobs-audit (read-only: job-store and AI-word invariants)"
         type: choice
-        options: [audit, ai-audit, jobs-audit, main, m020, m027]
+        options: [audit, ai-audit, jobs-audit, main, m020, m027, m029]
         default: audit
       confirm:
-        description: 'For writes: "apply-main" (stage main), "hash-sessions" (stage m020) or "apply-027" (stage m027). Empty for audits.'
+        description: 'For writes: "apply-main" (stage main), "hash-sessions" (stage m020) or "apply-027" (stage m027) or "apply-029" (stage m029). Empty for audits.'
         type: string
         default: ""
       expect_fingerprint:
-        description: "Stage m027 only: the 12-hex project fingerprint printed by a previous ai-audit run"
+        description: "Stages m027 and m029 only: the 12-hex project fingerprint printed by a previous ai-audit run"
         type: string
         default: ""
       smoke:
@@ -75,6 +75,7 @@ jobs:
             main)  [ "$CONFIRM" = "apply-main" ]    || { echo "::error::stage main needs confirm=apply-main"; exit 1; } ;;
             m020)  [ "$CONFIRM" = "hash-sessions" ] || { echo "::error::stage m020 needs confirm=hash-sessions"; exit 1; } ;;
             m027)  [ "$CONFIRM" = "apply-027" ]     || { echo "::error::stage m027 needs confirm=apply-027"; exit 1; } ;;
+            m029)  [ "$CONFIRM" = "apply-029" ]     || { echo "::error::stage m029 needs confirm=apply-029"; exit 1; } ;;
             *)     echo "::error::unknown stage"; exit 1 ;;
           esac
           echo "stage=$STAGE on $GITHUB_REF at $(git rev-parse --short HEAD)"
@@ -114,7 +115,7 @@ jobs:
         run: python tools/prod_migrate.py "$STAGE" --out "$RUNNER_TEMP/prod-db-run" --api "$API_BASE" --confirm "$CONFIRM" --expect-fingerprint "$EXPECT_FP"
 
       - name: Learner smoke test against the deployed API
-        if: success() && inputs.stage != 'audit' && inputs.stage != 'ai-audit' && inputs.stage != 'jobs-audit' && inputs.stage != 'm027' && inputs.smoke
+        if: success() && inputs.stage != 'audit' && inputs.stage != 'ai-audit' && inputs.stage != 'jobs-audit' && inputs.stage != 'm027' && inputs.stage != 'm029' && inputs.smoke
         run: python tests/e2e/prod_smoke.py --api "$API_BASE" --out "$RUNNER_TEMP/prod-db-run"
 
       - name: Summary

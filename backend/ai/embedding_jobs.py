@@ -54,11 +54,14 @@ async def create_embedding_job(
         "duration_ms": None,
     }
 
-    # Save to Supabase if available, otherwise use file store
+    # Database first. The instance file is a local-development fallback only: in database mode (production) a
+    # failed write is an error, never a job record the database does not know about.
     try:
         await repo.create_embedding_job(job)
     except Exception:
-        from . import state_store
+        from . import state_backend, state_store
+        if state_backend.mode() != "local":
+            raise
         await state_store.save_job(job)
 
     asyncio.create_task(_run_embedding_job(repo, job_id, mode, word_ids, model, version, admin_id))
@@ -82,7 +85,9 @@ async def _run_embedding_job(
         try:
             await repo.update_embedding_job(job_id, patch)
         except Exception:
-            from . import state_store
+            from . import state_backend, state_store
+            if state_backend.mode() != "local":
+                raise
             await state_store.update_job(job_id, patch)
 
     await update_job({"status": "RUNNING", "started_at": _now_iso()})

@@ -54,7 +54,8 @@ export default function AdminUsage() {
     setSaving(true);
     setBudgetError(null);
     try {
-      await adminApi.setBudget(budgetTask, parsed.value);
+      const current = (bq.data?.budgets ?? []).find((b) => b.task === budgetTask);
+      await adminApi.setBudget(budgetTask, parsed.value, current?.version);
       await bq.refetch();
       setBudgetTask(null);
       setLimitText('');

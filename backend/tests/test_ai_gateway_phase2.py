@@ -379,9 +379,11 @@ def test_cost_is_only_estimated_with_a_verified_price_and_reported_tokens(monkey
 # token budgets
 # --------------------------------------------------------------------------- #
 def test_an_exhausted_budget_stops_before_any_provider_call(env):
-    asyncio.run(state_store.set_budget(Task.CLASSIFICATION, 100))
+    # H-1 atomic reservations: an attempt reserves its prompt estimate + max_tokens (here 1,503) and runs only if
+    # that fits; the unused part is released, so 150 are charged and the second request (1,503 more) cannot fit
+    asyncio.run(state_store.set_budget(Task.CLASSIFICATION, 1600))
     provider = install(env, lambda s, n: ok("x", {"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150}))
-    run(chat())                                            # soft limit: this request completes
+    run(chat())
     assert len(provider.calls) == 1
     with pytest.raises(errors.BudgetExceeded) as e:
         run(chat())
@@ -391,7 +393,7 @@ def test_an_exhausted_budget_stops_before_any_provider_call(env):
 
 
 def test_budget_survives_a_restart_because_it_is_seeded_from_the_usage_log(env):
-    asyncio.run(state_store.set_budget(Task.CLASSIFICATION, 100))
+    asyncio.run(state_store.set_budget(Task.CLASSIFICATION, 1600))
     provider = install(env, lambda s, n: ok("x", {"total_tokens": 150}))
     run(chat())
     budget.reset()                                         # simulate a process restart
@@ -401,7 +403,7 @@ def test_budget_survives_a_restart_because_it_is_seeded_from_the_usage_log(env):
 
 
 def test_budgets_can_come_from_the_environment_and_be_removed(env):
-    env["monkeypatch"].setenv("AI_TOKEN_BUDGET_CLASSIFICATION", "10")
+    env["monkeypatch"].setenv("AI_TOKEN_BUDGET_CLASSIFICATION", "1520")     # 1,503 fits once, not after 50 more
     provider = install(env, lambda s, n: ok("x", {"total_tokens": 50}))
     run(chat())
     with pytest.raises(errors.BudgetExceeded):
@@ -420,13 +422,16 @@ def test_a_budget_for_one_task_does_not_limit_another(env):
 
 
 def test_budget_status_reports_usage_and_source(env):
-    asyncio.run(state_store.set_budget(Task.CLASSIFICATION, 1000))
+    asyncio.run(state_store.set_budget(Task.CLASSIFICATION, 2000))
     install(env, lambda s, n: ok("x", {"total_tokens": 40}))
     run(chat())
     cfg = run(state_store.load_config())
     rows = {r["task"]: r for r in run(budget.status(cfg, ALL_TASKS))}
-    assert rows[Task.CLASSIFICATION] == {"task": Task.CLASSIFICATION, "daily_limit": 1000, "used_today": 40,
-                                         "remaining": 960, "exhausted": False, "source": "admin"}
+    row = rows[Task.CLASSIFICATION]
+    assert {k: row[k] for k in ("task", "daily_limit", "used_today", "remaining", "exhausted", "source")} == {
+        "task": Task.CLASSIFICATION, "daily_limit": 2000, "used_today": 40, "remaining": 1960, "exhausted": False,
+        "source": "admin"}
+    assert row["reserved_now"] == 0 and row["version"] == 1
     assert rows[Task.TRANSLATION]["daily_limit"] is None and rows[Task.TRANSLATION]["source"] is None
     asyncio.run(state_store.set_budget(Task.CLASSIFICATION, 0))
     assert "budgets" in run(state_store.load_config()) and Task.CLASSIFICATION not in run(state_store.load_config())["budgets"]

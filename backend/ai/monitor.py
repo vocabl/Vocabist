@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Deque, Dict, List, Optional, Set, Tuple
 
-from . import budget, deployment, errors, registry, state_store, usage
+from . import budget, deployment, errors, registry, state_backend, state_store, usage
 from .providers import get_provider
 from .providers.nvidia import _redact
 from .schemas import Capability
@@ -64,6 +64,9 @@ DEFAULT_INTERVAL_S = 60
 MAX_FAST_MODELS = 3                  # 30 s polling is for a few selected models only
 MAX_BACKOFF_S = 300
 PROBE_MAX_TOKENS = 24
+PROBE_RESERVE_TOKENS = 64            # prompt estimate + 24 output tokens, rounded up
+SCHEDULER_LEASE = "monitor-scheduler"
+LEASE_TTL_S = 60
 JITTER = 0.10
 HISTORY_FIELDS = 12
 
@@ -348,7 +351,8 @@ def resolved_settings(mon: Optional[Dict[str, Any]], cfg_models: Dict[str, Any])
 
 
 async def update_settings(*, global_patch: Optional[Dict[str, Any]] = None, model: Optional[str] = None,
-                          model_patch: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                          model_patch: Optional[Dict[str, Any]] = None, actor: str = "system",
+                          expected_version: Optional[int] = None) -> Dict[str, Any]:
     """Validate and store a settings change. Raises MonitorError."""
     cfg = await state_store.load_config()
     if global_patch is not None:
@@ -359,7 +363,7 @@ async def update_settings(*, global_patch: Optional[Dict[str, Any]] = None, mode
             if global_patch["default_interval_s"] not in INTERVALS:
                 raise MonitorError(f"interval must be one of {list(INTERVALS)} seconds")
             patch["default_interval_s"] = int(global_patch["default_interval_s"])
-        await state_store.set_monitor_settings(patch)
+        await state_store.set_monitor_settings(patch, actor=actor, expected_version=expected_version)
     if model is not None:
         spec = registry.get_model(model)
         if not spec:
@@ -381,7 +385,7 @@ async def update_settings(*, global_patch: Optional[Dict[str, Any]] = None, mode
         if len(fast) > MAX_FAST_MODELS:
             raise MonitorError(f"30-second monitoring is limited to {MAX_FAST_MODELS} models at a time "
                                f"(already: {', '.join(sorted(k for k in fast if k != model))})")
-        await state_store.set_monitor_settings(patch, model=model)
+        await state_store.set_monitor_settings(patch, model=model, actor=actor, expected_version=expected_version)
     cfg = await state_store.load_config()
     return resolved_settings(cfg.get("monitor"), cfg.get("models", {}))
 
@@ -417,7 +421,9 @@ class Monitor:
         try:
             cfg = await state_store.load_config()
             try:
-                await budget.check(MONITOR_TASK, cfg, default=default_daily_tokens())
+                # the probe's own reservation against the monitor budget; a spent budget pauses, never a call
+                reservation = await budget.reserve(MONITOR_TASK, PROBE_RESERVE_TOKENS, timeout_s=probe_timeout_s(),
+                                                   default=default_daily_tokens())
             except errors.BudgetExceeded:
                 return await self._record_skip(spec, source)
             res = await run_probe(spec)
@@ -426,8 +432,7 @@ class Monitor:
             await usage.record(task=MONITOR_TASK, provider=spec.provider, model=spec.key, success=res.ok,
                                latency_ms=res.latency_ms, error_code=res.category, usage=res.raw_usage,
                                tokens=res.tokens, http_status=res.http_status if not res.ok else 200,
-                               served_model=res.served_model)
-            budget.add(MONITOR_TASK, total)
+                               served_model=res.served_model, reservation=reservation)
             async with self._state_lock:
                 state = await state_store.load_monitor_state()
                 models = state.setdefault("models", {})
@@ -437,7 +442,7 @@ class Monitor:
                 rec["next_due_ts"] = time.time() + next_delay(interval, rec)
                 rec["tokens_last"] = {"total": total, "estimated": bool((res.tokens or {}).get("estimated"))}
                 models[spec.key] = rec
-                await state_store.save_monitor_state(state)
+                await state_store.save_monitor_records({spec.key: rec})     # this model only: no lost updates
             await state_store.append_health({
                 "ts": ts, "model": spec.key, "provider": spec.provider, "status": rec["status"], "ok": res.ok,
                 "latency_ms": res.latency_ms, "http_status": rec["last_http_status"], "error_category": res.category,
@@ -457,7 +462,7 @@ class Monitor:
             rec["paused_reason"] = "monitoring token budget used up for today (resets 00:00 UTC)"
             rec["next_due_ts"] = time.time() + 300
             state["models"][spec.key] = rec
-            await state_store.save_monitor_state(state)
+            await state_store.save_monitor_records({spec.key: rec})
         await state_store.append_health({"ts": ts, "model": spec.key, "provider": spec.provider,
                                          "status": rec.get("status"), "ok": None, "skipped": "budget_exhausted",
                                          "source": source, "method": "none", "tokens_total": 0})
@@ -527,7 +532,7 @@ class Monitor:
             return []
         started: List[str] = []
         now = time.time()
-        dirty = False
+        dirty: Dict[str, Dict[str, Any]] = {}
         async with self._state_lock:
             state = await state_store.load_monitor_state()
             models = state.setdefault("models", {})
@@ -539,11 +544,11 @@ class Monitor:
                 if due is None:
                     # first sight (or first start): spread the first checks over one interval instead of a burst
                     rec["next_due_ts"] = now + random.uniform(0, min(s["interval_s"], 30))
-                    dirty = True
+                    dirty[key] = rec
                 elif now >= due:
                     started.append(key)
             if dirty:
-                await state_store.save_monitor_state(state)
+                await state_store.save_monitor_records(dirty)              # only the records this pass changed
         for key in started:
             asyncio.create_task(self._scheduled(key, registry.get_model(key).provider))
         if time.monotonic() - self._last_prune > 3600:
@@ -560,7 +565,8 @@ class Monitor:
         try:
             while not self._stop.is_set():
                 try:
-                    await self.tick()
+                    if await self._hold_lease():
+                        await self.tick()
                 except Exception as e:  # noqa: BLE001
                     log.warning("model health scheduler pass failed: %s", type(e).__name__)
                 try:
@@ -583,7 +589,11 @@ class Monitor:
         self.refused_reason = None
         if self._task is not None and not self._task.done():
             return True
-        if not self._acquire_file_lock():
+        if state_backend.mode() == "unavailable":
+            self.refused_reason = "AI operational state unavailable"
+            log.error("AI model monitor scheduler NOT started: the AI state database is unavailable")
+            return False
+        if state_backend.mode() == "local" and not self._acquire_file_lock():
             log.warning("AI model monitor not started: another process holds the scheduler lock")
             return False
         self._task = asyncio.create_task(self.run())
@@ -599,13 +609,33 @@ class Monitor:
             except (asyncio.TimeoutError, Exception):  # noqa: BLE001
                 self._task.cancel()
         self._task = None
+        if state_backend.mode() == "database" and self.lock_held:
+            try:
+                await (await state_backend.ensure()).lease_release(SCHEDULER_LEASE, state_backend.instance_id())
+            except Exception:  # noqa: BLE001 - the lease then simply expires after its TTL
+                pass
+            self.lock_held = False
         self._release_file_lock()
+
+    async def _hold_lease(self) -> bool:
+        """Database mode: only the holder of the 'monitor-scheduler' lease probes (a real cross-instance lock with a
+        60 s expiry: a crashed holder loses it, another instance takes over). Local mode: the file lock decides."""
+        if state_backend.mode() != "database":
+            return True
+        try:
+            db = await state_backend.ensure()
+            self.lock_held = await db.lease_acquire(SCHEDULER_LEASE, state_backend.instance_id(), LEASE_TTL_S)
+        except state_backend.StateUnavailable:
+            self.lock_held = False
+        return self.lock_held
 
     def scheduler_view(self) -> Dict[str, Any]:
         return {"requested_by_environment": scheduler_requested(), "running": self.running, "lock_held": self.lock_held,
                 "started_at": self.started_at, "refused_reason": self.refused_reason, "in_flight": sorted(self._inflight),
                 "deployment": deployment.assess(),
-                "scope": "this instance only: exactly one instance may run the scheduler (docs/ai/MONITORING.md)"}
+                "state_backend": state_backend.mode(),
+                "scope": ("one scheduler across instances (database lease)" if state_backend.mode() == "database" else
+                          "this instance only: exactly one instance may run the scheduler (docs/ai/MONITORING.md)")}
 
 
 monitor = Monitor()

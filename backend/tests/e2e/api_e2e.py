@@ -117,6 +117,28 @@ def phase_base():
     ac = C(at)
     ac.post("/onboarding", {"reason": "work", "level": "C1", "daily_minutes": 10})
 
+    # --- H-1 durable AI state through the real PostgREST (migration 029 applied by e2e-stack.sh)
+    rz = httpx.get(API[:-4] + "/readyz").json()["checks"]
+    check("ai state: database mode and ready", rz.get("ai_state") is True and rz.get("ai_state_mode") == "database", rz)
+    rt = ac.c.put("/admin/ai/routing", headers=ac.h, json={"task": "content_review",
+                                                          "chain": ["nemotron-bolt", "nemotron-lightning"], "enabled": True})
+    row = next((x for x in (rt.json().get("routing") or []) if x.get("task") == "content_review"), {}) if rt.status_code == 200 else {}
+    check("ai state: routing override saved with a version and the admin as editor",
+          rt.status_code == 200 and row.get("is_override") and row.get("version", 0) >= 1 and row.get("updated_by"), rt.text[:300])
+    stale = ac.c.put("/admin/ai/routing", headers=ac.h, json={"task": "content_review", "chain": ["nemotron-bolt"],
+                                                             "enabled": True, "expected_version": 0})
+    check("ai state: a stale write is a 409", stale.status_code == 409, stale.text[:200])
+    aud = ac.get("/admin/ai/settings/audit", params={"key": "routing:content_review"}).json().get("audit") or []
+    check("ai state: change audited with the session admin", aud and aud[0].get("actor") == row.get("updated_by"), aud[:1])
+    bud = ac.c.put("/admin/ai/budgets", headers=ac.h, json={"task": "content_review", "daily_tokens": 123456})
+    bs = {b["task"]: b for b in (ac.get("/admin/ai/budgets").json().get("budgets") or [])}
+    check("ai state: budget saved and read back from the ledger",
+          bud.status_code == 200 and (bs.get("content_review") or {}).get("daily_limit") == 123456, bud.text[:200])
+    check("ai state: shared scope reported", "Shared" in ac.get("/admin/ai/budgets").json().get("scope", ""))
+    ac.c.put("/admin/ai/budgets", headers=ac.h, json={"task": "content_review", "daily_tokens": 0})
+    ac.c.put("/admin/ai/routing", headers=ac.h, json={"task": "content_review", "chain": [], "enabled": False})
+    check("ai state: usage aggregated in the database", ac.get("/admin/ai/usage").json().get("source") == "database")
+
     # --- preferences (Phase 7.2): each saves on the server and survives sign-out / sign-in
     PREFS = {"country_code": "IN", "interface_locale": "en", "explanation_language": "hi",
              "english_variant": "british", "timezone": "Asia/Kolkata", "timezone_mode": "manual",

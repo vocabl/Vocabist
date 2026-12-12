@@ -148,7 +148,8 @@ export type ChainEntry = { key: string; role: 'primary' | 'fallback'; model_id: 
   provider: string | null; timeout_s: number | null; lifecycle: Lifecycle | null; fallback_eligible: boolean };
 export type TaskPolicy = { retries: number | null; backoff_base_s: number | null; backoff_max_s: number; jitter: number;
   output_validation: string; fallback: boolean; rate_limit_policy: string; usage_policy: string; note: string };
-export type RouteInfo = { task: string; required_capability: string; chain: string[]; enabled: boolean; is_override: boolean;
+export type RouteInfo = {
+  version?: number; updated_by?: string | null; updated_at?: string | null; task: string; required_capability: string; chain: string[]; enabled: boolean; is_override: boolean;
   invalid_models: string[]; chain_detail?: ChainEntry[]; default_chain?: string[]; policy?: TaskPolicy };
 
 export type EntitlementHistory = {

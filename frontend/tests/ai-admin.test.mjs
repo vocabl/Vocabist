@@ -133,3 +133,11 @@ test('the mobile health screen goes through the backend for checks and changes, 
   assert.ok(!/NVIDIA_API_KEY|nvapi-/i.test(screen), 'no credential in the screen');
   assert.ok(src('app/admin/index.tsx').includes('/admin/health'), 'reachable from the control center');
 });
+
+test('settings writes send the version the admin saw and a 409 is shown, not hidden (H-1)', () => {
+  const api = src('src/api/admin.ts');
+  assert.ok(api.includes('expected_version: expectedVersion'));
+  assert.ok(src('app/admin/routing.tsx').includes('adminApi.setRouting(r.task, chain, enabled, r.version)'));
+  assert.ok(src('app/admin/usage.tsx').includes('current?.version'));
+  assert.ok(/catch \(e\)/.test(src('app/admin/routing.tsx')) && src('app/admin/routing.tsx').includes('setError'));
+});

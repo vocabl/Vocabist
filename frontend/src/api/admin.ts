@@ -67,7 +67,9 @@ export type AiHealth = {
 };
 
 export type AiBudget = { task: string; daily_limit: number | null; used_today: number; remaining: number | null;
-  exhausted: boolean; source: string | null };
+  exhausted: boolean; source: string | null;
+  // H-1 (durable state): tokens reserved by calls in flight, and the saved setting's version for compare-and-swap
+  reserved_now?: number; open_reservations?: number; version?: number };
 
 export type AiBenchmark = {
   run: { main_run: { id: string; url: string; date: string; calls: number | null; commit: string } | null; notes: string[] };
@@ -102,6 +104,7 @@ export type UsageAgg = {
 
 export type RouteInfo = {
   task: string; required_capability: string; chain: string[];
+  version?: number; updated_by?: string | null; updated_at?: string | null;
   enabled: boolean; is_override: boolean; invalid_models: string[];
   chain_detail?: { key: string; role: 'primary' | 'fallback'; model_id: string | null; display_name: string | null;
     timeout_s: number | null; lifecycle: string | null }[];
@@ -166,8 +169,10 @@ export const adminApi = {
     api<{ model: string; status: string; latency_ms?: number; error?: string }>(`/admin/ai/models/${key}/ping`, { method: 'POST' }),
   routing: () => api<{ routing: RouteInfo[]; tasks: string[] }>('/admin/ai/routing'),
   /** chain [] with enabled=false removes the override (the task goes back to its default chain). */
-  setRouting: (task: string, chain: string[], enabled = true) =>
-    api<{ routing: RouteInfo[] }>('/admin/ai/routing', { method: 'PUT', body: { task, chain, enabled } }),
+  /** expectedVersion: the version the admin saw; the server answers 409 if someone changed it meanwhile. */
+  setRouting: (task: string, chain: string[], enabled = true, expectedVersion?: number) =>
+    api<{ routing: RouteInfo[] }>('/admin/ai/routing', {
+      method: 'PUT', body: { task, chain, enabled, ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }) } }),
   benchmark: () => api<AiBenchmark>('/admin/ai/benchmark'),
   aiHealth: () => api<AiHealth>('/admin/ai/health'),
   monitor: () => api<MonitorOverview>('/admin/ai/monitor'),
@@ -177,8 +182,10 @@ export const adminApi = {
   monitorSetGlobal: (patch: { enabled?: boolean; default_interval_s?: number }) =>
     api<MonitorOverview>('/admin/ai/monitor/settings', { method: 'PUT', body: patch }),
   budgets: () => api<{ budgets: AiBudget[]; note: string }>('/admin/ai/budgets'),
-  setBudget: (task: string, daily_tokens: number) =>
-    api<{ budgets: AiBudget[] }>('/admin/ai/budgets', { method: 'PUT', body: { task, daily_tokens, enabled: true } }),
+  setBudget: (task: string, daily_tokens: number, expectedVersion?: number) =>
+    api<{ budgets: AiBudget[] }>('/admin/ai/budgets', {
+      method: 'PUT', body: { task, daily_tokens, enabled: true,
+        ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }) } }),
   usage: () => api<UsageAgg>('/admin/ai/usage'),
   jobs: () => api<{ jobs: Job[]; job_store?: JobStoreInfo; legacy_pending?: number }>('/admin/ai/jobs'),
   /** Copy this server's legacy job files into the database store (dry run unless dryRun=false). */

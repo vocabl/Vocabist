@@ -14,7 +14,9 @@ Safety rules:
     open, the gateway ignores the breaker for that request (one probe is better than certain failure);
   * after the cool-down one request is allowed through (half-open); success closes the circuit,
     failure re-opens it for another cool-down;
-  * state is per process and never persisted; a restart starts with every circuit closed;
+  * local mode: state is per process; database mode (H-1, migration 029): the circuit is shared by every
+    instance in ai_model_runtime (read through a 5 s cache), the half-open probe slot is claimed atomically by one
+    caller, and a circuit without updates for an hour is treated as closed;
   * AI_CIRCUIT_BREAKER=0 disables it.
 
 Configuration (environment): AI_CIRCUIT_THRESHOLD (default 5), AI_CIRCUIT_COOLDOWN_S (default 60).
@@ -157,3 +159,126 @@ class CircuitBreaker:
 
 
 breaker = CircuitBreaker()
+
+
+# --------------------------------------------------------------------------- #
+# Shared breaker (database mode). The gateway uses these async functions; the in-process `breaker` above is the
+# local-mode implementation and keeps the enable flag, threshold and cool-down settings for both.
+# --------------------------------------------------------------------------- #
+from datetime import datetime, timezone  # noqa: E402
+
+from . import state_backend  # noqa: E402
+
+SHARED_TTL_S = 5.0
+STALE_AFTER_S = 3600.0
+_shared: Dict[str, Any] = {"rows": {}, "at": 0.0, "offset": 0.0}
+
+
+def _ts(v: Any) -> Optional[float]:
+    if not v:
+        return None
+    try:
+        d = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+        return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp()
+    except ValueError:
+        return None
+
+
+def reset_shared_cache() -> None:
+    _shared.update({"rows": {}, "at": 0.0, "offset": 0.0})
+
+
+async def _rows(force: bool = False) -> Optional[Dict[str, Dict[str, Any]]]:
+    db = await state_backend.ensure()
+    if db is None:
+        return None
+    if force or time.monotonic() - _shared["at"] > SHARED_TTL_S:
+        try:
+            rows = await db.model_runtime_list()
+        except state_backend.StateUnavailable:
+            return _shared["rows"]                 # protective only: the last view, never more permissive than closed
+        _shared["rows"] = {r["model"]: r for r in rows}
+        _shared["at"] = time.monotonic()
+        now_db = _ts(rows[0]["now"]) if rows else None
+        _shared["offset"] = (now_db - time.time()) if now_db else 0.0
+    return _shared["rows"]
+
+
+def _shared_status(row: Optional[Dict[str, Any]]) -> str:
+    if not breaker.enabled or not row:
+        return CLOSED
+    now = time.time() + _shared["offset"]
+    opened = _ts(row.get("cb_opened_at"))
+    updated = _ts(row.get("updated_at")) or 0.0
+    if opened is None or now - updated > STALE_AFTER_S:
+        return CLOSED
+    return HALF_OPEN if now - opened >= breaker.cooldown_s else OPEN
+
+
+async def would_allow_async(key: str) -> bool:
+    rows = await _rows()
+    if rows is None:
+        return breaker.would_allow(key)
+    row = rows.get(key)
+    st = _shared_status(row)
+    if st == CLOSED:
+        return True
+    if st == OPEN:
+        return False
+    started = _ts(row.get("cb_probe_started"))
+    return not row.get("cb_probe_holder") or (started is not None
+                                               and time.time() + _shared["offset"] - started >= breaker.cooldown_s)
+
+
+async def allow_async(key: str) -> bool:
+    rows = await _rows()
+    if rows is None:
+        return breaker.allow(key)
+    st = _shared_status(rows.get(key))
+    if st == CLOSED:
+        return True
+    if st == OPEN:
+        return False
+    db = await state_backend.ensure()
+    got = await db.circuit_try_probe(key, state_backend.instance_id(), int(breaker.cooldown_s))
+    _shared["at"] = 0.0
+    return got
+
+
+async def record_async(key: str, *, success: bool, latency_ms: int, err: Optional[BaseException] = None,
+                       message: str = "") -> None:
+    """One provider attempt finished: runtime status and the circuit in one database update."""
+    db = await state_backend.ensure()
+    if db is None:
+        if success:
+            breaker.record_success(key)
+        elif err is not None:
+            breaker.record_failure(key, err)
+        return
+    counts = bool(err is not None and breaker.enabled and counts_toward_circuit(err))
+    # provider error text is redacted first: a credential-like message must neither be stored nor make the database
+    # refuse the update (which would abort the fallback chain of the request that failed)
+    out = await db.model_record(key, success, latency_ms, state_backend.redact((message or "")[:200]) or None,
+                                state_backend.redact(getattr(err, "code", None)) if err is not None else None,
+                                counts, breaker.threshold)
+    row = dict(_shared["rows"].get(key) or {"model": key})
+    row.update({"status": out.get("status"), "cb_failures": out.get("cb_failures"),
+                "cb_opened_at": out.get("cb_opened_at"), "cb_opened_count": out.get("cb_opened_count"),
+                "updated_at": out.get("now"), "cb_probe_holder": None, "cb_probe_started": None})
+    _shared["rows"][key] = row
+
+
+async def snapshot_async() -> List[Dict[str, Any]]:
+    rows = await _rows(force=True)
+    if rows is None:
+        return breaker.snapshot()
+    out = []
+    now = time.time() + _shared["offset"]
+    for key, r in sorted(rows.items()):
+        st = _shared_status(r)
+        opened = _ts(r.get("cb_opened_at"))
+        retry_in = max(0.0, round(breaker.cooldown_s - (now - opened), 1)) if st == OPEN and opened else None
+        out.append({"model": key, "state": st, "consecutive_failures": int(r.get("cb_failures") or 0),
+                    "last_error": r.get("cb_last_error") or "", "retry_in_s": retry_in,
+                    "times_opened": int(r.get("cb_opened_count") or 0), "shared": True})
+    return out

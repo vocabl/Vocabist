@@ -46,7 +46,7 @@ export default function AdminRouting() {
     setSaving(true);
     setError(null);
     try {
-      await adminApi.setRouting(r.task, chain, enabled);
+      await adminApi.setRouting(r.task, chain, enabled, r.version);
       await q.refetch();
       cancel();
     } catch (e) {

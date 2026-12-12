@@ -25,7 +25,7 @@ import uuid
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional
 
-from . import state_store, pricing
+from . import budget, state_backend, state_store, pricing
 
 
 def _now() -> datetime:
@@ -55,8 +55,10 @@ async def record(
     admin_id: Optional[str] = None,
     job_id: Optional[str] = None,
     request_id: Optional[str] = None,
+    reservation: Optional["budget.Reservation"] = None,
 ) -> Dict[str, Any]:
-    """Append one usage event and return it.
+    """Record one usage event and return it. With a budget reservation the event is written by the ledger in the
+    same transaction that settles, charges (uncertain outcome) or releases the reservation (ai/budget.decide).
 
     `usage` is the provider's raw usage object (prompt_tokens, completion_tokens, total_tokens).
     `tokens` is the gateway's normalized view {prompt, completion, total, estimated}; when it says
@@ -76,6 +78,7 @@ async def record(
             rep_p, rep_c, rep_t = _num(tokens.get("prompt")), _num(tokens.get("completion")), _num(tokens.get("total"))
     used = rep_t if rep_t else (est_t or 0)
     event = {
+        "id": str(uuid.uuid4()),
         "request_id": request_id or uuid.uuid4().hex,
         "ts": _now().isoformat(),
         "task": task,
@@ -102,6 +105,15 @@ async def record(
         "admin_id": admin_id,
         "job_id": job_id,
     }
+    if reservation is not None:
+        d = budget.decide(bool(success), error_code, tokens)
+        out = await budget.finalize(reservation, d["outcome"], d["actual"], d["estimated"],
+                                    dict(event, charged_tokens=None, reservation_id=reservation.id,
+                                         budget_outcome=d["outcome"]))
+        event["charged_tokens"] = out.get("charged")
+        event["budget_outcome"] = d["outcome"]
+        event["reservation_id"] = reservation.id
+        return event
     await state_store.append_usage(event)
     return event
 
@@ -154,74 +166,112 @@ def _finish(b: Dict[str, Any]) -> Dict[str, Any]:
 MONITOR_TASK = "model_health_check"        # the availability monitor's probes (ai/monitor.py)
 
 
-async def aggregate() -> Dict[str, Any]:
-    # Health-check probes are real provider calls with real tokens, but they are not application traffic:
-    # they are stored apart (state_store) and reported on their own under "monitoring". The filter below also
-    # drops probe lines written to usage.jsonl by a release before the split.
-    events = [e for e in await state_store.read_usage(limit=8000) if e.get("task") != MONITOR_TASK]
-    probes = [e for e in await state_store.read_usage(limit=20000, monitor=True) if e.get("task") == MONITOR_TASK]
+def _rows_from_events(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Local mode: group events the way ai_usage_summary does in PostgreSQL."""
     now = _now()
-    today = now.date()
-    week_ago = now - timedelta(days=7)
+    today, week_ago = now.date(), now - timedelta(days=7)
+    rows: Dict[tuple, Dict[str, Any]] = {}
+    for e in events:
+        k = (e.get("task", "?"), e.get("provider", "?"), e.get("model", "?"))
+        r = rows.setdefault(k, {"task": k[0], "provider": k[1], "model": k[2], "n": 0, "success": 0, "fallback": 0,
+                                "rate_limited": 0, "retries": 0, "latency_sum": 0, "latency_n": 0, "prompt_rep": 0,
+                                "completion_rep": 0, "total_rep": 0, "total_rep_n": 0, "est_total": 0, "est_n": 0,
+                                "today": 0, "week": 0, "last_ts": None, "charged": 0})
+        ts = _parse_ts(e.get("ts"))
+        r["n"] += 1
+        r["success"] += 1 if e.get("success") else 0
+        r["fallback"] += 1 if e.get("fallback") else 0
+        r["rate_limited"] += 1 if e.get("rate_limited") else 0
+        r["retries"] += int(e.get("retries") or 0)
+        lm = e.get("latency_ms")
+        if isinstance(lm, (int, float)):
+            r["latency_sum"] += int(lm)
+            r["latency_n"] += 1
+        r["prompt_rep"] += _num(e.get("prompt_tokens")) or 0
+        r["completion_rep"] += _num(e.get("completion_tokens")) or 0
+        if isinstance(e.get("total_tokens"), (int, float)):
+            r["total_rep"] += int(e["total_tokens"])
+            r["total_rep_n"] += 1
+        if e.get("tokens_estimated"):
+            r["est_total"] += _num(e.get("est_total_tokens")) or 0
+            r["est_n"] += 1
+        r["charged"] += _num(e.get("charged_tokens")) or 0
+        if ts:
+            r["today"] += 1 if ts.date() == today else 0
+            r["week"] += 1 if ts >= week_ago else 0
+            if r["last_ts"] is None or ts.isoformat() > r["last_ts"]:
+                r["last_ts"] = ts.isoformat()
+    return list(rows.values())
 
-    total = len(events)
-    today_events = 0
-    week_events = 0
-    success = 0
-    failure = 0
-    fallback = 0
+
+def _bucket_from(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    b = _bucket()
+    for r in rows:
+        b["calls"] += r["n"]
+        b["success"] += r["success"]
+        b["failed"] += r["n"] - r["success"]
+        b["fallback_calls"] += r["fallback"]
+        b["retries"] += r["retries"]
+        b["rate_limit_events"] += r["rate_limited"]
+        b["latency_sum"] += r["latency_sum"]
+        b["latency_n"] += r["latency_n"]
+        b["prompt_tokens_reported"] += r["prompt_rep"]
+        b["completion_tokens_reported"] += r["completion_rep"]
+        b["total_tokens_reported"] += r["total_rep"]
+        b["tokens_estimated"] += r["est_total"]
+        b["calls_estimated"] += r["est_n"]
+        lt = r.get("last_ts")
+        if lt and (b["last_ts"] is None or str(lt) > b["last_ts"]):
+            b["last_ts"] = str(lt)
+    return b
+
+
+async def _summary_rows(scope: str) -> List[Dict[str, Any]]:
+    db = await state_backend.ensure()
+    if db is not None:
+        since = _now() - timedelta(days=state_store.APP_USAGE_DAYS)
+        return [{k: (int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v) for k, v in r.items()}
+                for r in await db.usage_summary(scope, since)]
+    if scope == "monitor":
+        probes = [e for e in await state_store.read_usage(limit=20000, monitor=True) if e.get("task") == MONITOR_TASK]
+        return _rows_from_events(probes)
+    # Probe lines written to usage.jsonl by a release before the split stay out of the application statistics.
+    return _rows_from_events([e for e in await state_store.read_usage(limit=8000) if e.get("task") != MONITOR_TASK])
+
+
+async def aggregate() -> Dict[str, Any]:
+    """Usage statistics. Database mode: aggregated in PostgreSQL over the 90-day retention window (no event limit).
+    Health-check probes are real provider calls with real tokens but not application traffic: they are stored with
+    scope 'monitor' and reported only under "monitoring"."""
+    rows = await _summary_rows("app")
+    probes = await _summary_rows("monitor")
+    total = sum(r["n"] for r in rows)
+    success = sum(r["success"] for r in rows)
+    failure = total - success
+    fallback = sum(r["fallback"] for r in rows)
     by_model: Dict[str, int] = {}
     by_task: Dict[str, int] = {}
     by_provider: Dict[str, int] = {}
-    detail_model: Dict[str, Dict[str, Any]] = {}
-    detail_provider: Dict[str, Dict[str, Any]] = {}
-    detail_task: Dict[str, Dict[str, Any]] = {}
-    latency_sum = 0
-    latency_n = 0
-    tokens_total = 0
-    tokens_known = False
-    rate_limit_events = 0
-    retries_total = 0
-    rep_prompt = rep_completion = est_total = 0
-    calls_reported = calls_estimated = 0
+    for r in rows:
+        by_model[r["model"]] = by_model.get(r["model"], 0) + r["n"]
+        by_task[r["task"]] = by_task.get(r["task"], 0) + r["n"]
+        by_provider[r["provider"]] = by_provider.get(r["provider"], 0) + r["n"]
 
-    for e in events:
-        ts = _parse_ts(e.get("ts"))
-        if ts:
-            if ts.date() == today:
-                today_events += 1
-            if ts >= week_ago:
-                week_events += 1
-        if e.get("success"):
-            success += 1
-        else:
-            failure += 1
-        if e.get("fallback"):
-            fallback += 1
-        if e.get("rate_limited"):
-            rate_limit_events += 1
-        retries_total += int(e.get("retries") or 0)
-        m, t, p = e.get("model", "?"), e.get("task", "?"), e.get("provider", "?")
-        by_model[m] = by_model.get(m, 0) + 1
-        by_task[t] = by_task.get(t, 0) + 1
-        by_provider[p] = by_provider.get(p, 0) + 1
-        _add(detail_model.setdefault(m, _bucket()), e, ts)
-        _add(detail_provider.setdefault(p, _bucket()), e, ts)
-        _add(detail_task.setdefault(t, _bucket()), e, ts)
-        lm = e.get("latency_ms")
-        if isinstance(lm, (int, float)):
-            latency_sum += lm
-            latency_n += 1
-        tt = e.get("total_tokens")
-        if isinstance(tt, (int, float)):
-            tokens_total += tt
-            tokens_known = True
-            calls_reported += 1
-        rep_prompt += _num(e.get("prompt_tokens")) or 0
-        rep_completion += _num(e.get("completion_tokens")) or 0
-        if e.get("tokens_estimated"):
-            est_total += _num(e.get("est_total_tokens")) or 0
-            calls_estimated += 1
+    def detail(field: str) -> Dict[str, Dict[str, Any]]:
+        groups: Dict[str, List[Dict[str, Any]]] = {}
+        for r in rows:
+            groups.setdefault(r[field], []).append(r)
+        return {k: _finish(_bucket_from(v)) for k, v in sorted(groups.items())}
+
+    latency_sum = sum(r["latency_sum"] for r in rows)
+    latency_n = sum(r["latency_n"] for r in rows)
+    calls_reported = sum(r["total_rep_n"] for r in rows)
+    tokens_total = sum(r["total_rep"] for r in rows)
+    tokens_known = calls_reported > 0
+    rep_prompt = sum(r["prompt_rep"] for r in rows)
+    rep_completion = sum(r["completion_rep"] for r in rows)
+    est_total = sum(r["est_total"] for r in rows)
+    calls_estimated = sum(r["est_n"] for r in rows)
 
     def rate(n: int) -> float:
         return round((n / total) * 100, 1) if total else 0.0
@@ -230,8 +280,8 @@ async def aggregate() -> Dict[str, Any]:
     price = pricing.pricing_summary()
     return {
         "requests_total": total,
-        "requests_today": today_events,
-        "requests_week": week_events,
+        "requests_today": sum(r["today"] for r in rows),
+        "requests_week": sum(r["week"] for r in rows),
         "success": success,
         "failure": failure,
         "fallback_events": fallback,
@@ -246,25 +296,28 @@ async def aggregate() -> Dict[str, Any]:
         "token_info": "Available" if tokens_known else "Unavailable",
         "estimated_cost": "Unavailable" if price["estimated_cost"] == "unavailable" else "Partial",
         # --- added in the Phase 2 usage system (all additive; the keys above are unchanged) ---
-        "rate_limit_events": rate_limit_events,
-        "retries_total": retries_total,
+        "rate_limit_events": sum(r["rate_limited"] for r in rows),
+        "retries_total": sum(r["retries"] for r in rows),
         "tokens": {
             "reported": {"prompt": rep_prompt, "completion": rep_completion, "total": tokens_total,
                          "calls": calls_reported},
             "estimated": {"total": est_total, "calls": calls_estimated},
             "estimated_call_share_pct": round(100 * calls_estimated / counted, 1) if counted else 0.0,
+            "charged_to_budgets": sum(r.get("charged") or 0 for r in rows),
             "note": "reported = provider usage object; estimated = ~4 characters per token when the provider "
-                    "reported nothing. The two are never added together.",
+                    "reported nothing. The two are never added together. charged_to_budgets is what the budget "
+                    "ledger charged (uncertain outcomes are charged in full).",
         },
-        "by_model_detail": {k: _finish(v) for k, v in sorted(detail_model.items())},
-        "by_provider_detail": {k: _finish(v) for k, v in sorted(detail_provider.items())},
-        "by_task_detail": {k: _finish(v) for k, v in sorted(detail_task.items())},
+        "by_model_detail": detail("model"),
+        "by_provider_detail": detail("provider"),
+        "by_task_detail": detail("task"),
         "monitoring": {
-            "probes": len(probes), "failed": sum(1 for e in probes if not e.get("success")),
-            "tokens_reported": sum(_num(e.get("total_tokens")) or 0 for e in probes),
-            "tokens_estimated": sum(_num(e.get("est_total_tokens")) or 0 for e in probes if e.get("tokens_estimated")),
+            "probes": sum(r["n"] for r in probes), "failed": sum(r["n"] - r["success"] for r in probes),
+            "tokens_reported": sum(r["total_rep"] for r in probes),
+            "tokens_estimated": sum(r["est_total"] for r in probes),
             "note": "Availability probes (ai/monitor.py): real provider calls, counted here and against the "
                     "model_health_check budget, never in the statistics above.",
         },
+        "source": "database" if state_backend.mode() == "database" else "local",
         "pricing": price,
     }
