@@ -125,6 +125,8 @@ class RoutingUpdateBody(BaseModel):
     task: TaskName
     chain: List[ModelKey] = Field(default_factory=list, max_length=12)  # ordered model keys
     enabled: bool = True
+    # compare-and-swap: the version the client read (GET /ai/routing). Omitted: the server's current version.
+    expected_version: Optional[int] = Field(default=None, ge=0, le=10**12)
 
 
 class BudgetUpdateBody(BaseModel):
@@ -132,6 +134,7 @@ class BudgetUpdateBody(BaseModel):
     task: TaskName
     daily_tokens: int = Field(ge=0, le=10_000_000_000)
     enabled: bool = True
+    expected_version: Optional[int] = Field(default=None, ge=0, le=10**12)
 
 
 class MonitorSettingsBody(BaseModel):
@@ -139,6 +142,7 @@ class MonitorSettingsBody(BaseModel):
     model_config = {"extra": "forbid"}
     enabled: Optional[bool] = None
     default_interval_s: Optional[int] = Field(default=None, ge=1, le=3600)
+    expected_version: Optional[int] = Field(default=None, ge=0, le=10**12)
 
 
 class MonitorModelBody(BaseModel):
@@ -146,10 +150,12 @@ class MonitorModelBody(BaseModel):
     model_config = {"extra": "forbid"}
     enabled: Optional[bool] = None
     interval_s: Optional[int] = Field(default=None, ge=1, le=3600)
+    expected_version: Optional[int] = Field(default=None, ge=0, le=10**12)
 
 
 class ModelToggleBody(BaseModel):
     enabled: bool
+    expected_version: Optional[int] = Field(default=None, ge=0, le=10**12)
 
 
 class GenerateBody(BaseModel):

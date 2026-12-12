@@ -73,6 +73,11 @@ SQL
       log "migration $(basename "$f")"
       psql "$PGURL" -v ON_ERROR_STOP=1 -q -f "$f" >/dev/null
     done
+    # applied in production through the guarded stages m027 / m029; the API needs them (job store, AI state)
+    for f in 027_ai_generation_jobs.sql 029_ai_operational_state.sql; do
+      log "migration proposed/$f"
+      psql "$PGURL" -v ON_ERROR_STOP=1 -q -f "$ROOT/backend/migrations/proposed/$f" >/dev/null
+    done
     SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
     JWT="$(SECRET="$SECRET" python3 - <<'PY'
 import base64, hashlib, hmac, json, os, time

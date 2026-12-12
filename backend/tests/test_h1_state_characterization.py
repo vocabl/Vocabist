@@ -1,6 +1,7 @@
-"""H-1 characterization (MOCKED, local files only): pins down how today's file-backed operational state behaves, as the
-evidence for docs/ai/DURABLE_OPERATIONAL_STATE_DESIGN.md. These tests describe CURRENT behaviour, including the defects; the
-implementation of the design must replace each one with a test of the durable behaviour (the design's acceptance criteria)."""
+"""H-1 characterization of the LOCAL file mode (tests and development only; refused on Render and Cloud Run since the H-1
+implementation). They pin down why the file mode is not acceptable in production. The durable behaviour that replaces
+each of them in production is tested against PostgreSQL in tests/test_pg_ai_operational_state.py. F4 is fixed in the file
+mode itself: an unreadable config.json is now an error and is left untouched."""
 import asyncio
 import json
 import os
@@ -66,6 +67,7 @@ def test_concurrent_calls_overshoot_a_budget(dirs, monkeypatch):
     monkeypatch.setenv("AI_TOKEN_BUDGET_CLASSIFICATION", "100")
 
     async def flow():
+        # the legacy check-then-count helpers (kept for local compatibility; the gateway reserves instead)
         await budget._seed()
         budget._c.used[Task.CLASSIFICATION] = 90                      # 10 tokens left
         # two calls are checked before either is counted (check-then-count)
@@ -77,15 +79,16 @@ def test_concurrent_calls_overshoot_a_budget(dirs, monkeypatch):
     assert run(flow()) == 190                                           # 90 over the limit
 
 
-def test_a_malformed_config_file_reads_as_empty_and_the_next_write_drops_the_rest(dirs):
+def test_a_malformed_config_file_is_an_error_and_is_never_overwritten(dirs):
     run(state_store.set_routing(Task.CLASSIFICATION, ["nemotron-bolt"], True))
-    run(state_store.set_budget(Task.CLASSIFICATION, 5000, True))
-    with open(os.path.join(state_store._DIR, "config.json"), "w") as f:
+    path = os.path.join(state_store._DIR, "config.json")
+    with open(path, "w") as f:
         f.write('{"routing": {"classification": ')                     # a truncated file
-    assert run(state_store.load_config()) == {"models": {}, "routing": {}}   # no error, defaults
-    run(state_store.update_model_state("nemotron-bolt", {"status": "AVAILABLE"}))   # what every provider call does
-    cfg = json.load(open(os.path.join(state_store._DIR, "config.json")))
-    assert "budgets" not in cfg and cfg["routing"] == {}               # the truncated settings are now overwritten
+    with pytest.raises(state_store.StateUnavailable):
+        run(state_store.load_config())
+    with pytest.raises(state_store.StateUnavailable):
+        run(state_store.update_model_state("nemotron-bolt", {"status": "AVAILABLE"}))   # what every provider call does
+    assert open(path).read() == '{"routing": {"classification": '      # left for inspection, not erased
 
 
 def test_runtime_status_and_admin_toggles_share_one_record(dirs):

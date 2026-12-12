@@ -18,7 +18,7 @@ from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Requ
 
 from ai import registry, router as ai_router, usage as ai_usage, state_store, jobs
 from ai import budget as ai_budget, health as ai_health, benchmark_summary as ai_benchmark
-from ai import monitor as ai_monitor, deployment as ai_deployment
+from ai import monitor as ai_monitor, deployment as ai_deployment, state_backend as ai_state
 from ai.gateway import gateway
 from ai.schemas import (
     RoutingUpdateBody, ModelToggleBody, BudgetUpdateBody, GenerateBody, RegenerateFieldBody,
@@ -62,6 +62,54 @@ INSTANCE_SCOPE_NOTE = (
     "Per instance. The circuit breaker, the token-budget counters, the usage log and the model-health state of "
     "this response describe only the instance that served it; they are not shared between instances. "
     "Run a single backend instance for exact budgets and a single monitor scheduler (docs/ai/MONITORING.md).")
+SHARED_SCOPE_NOTE = (
+    "Shared. Settings, budgets (atomic reservations), usage, model runtime state, the circuit breaker and the "
+    "model-health state are stored in PostgreSQL (migration 029) and are the same on every instance; settings "
+    "reads are cached for up to 5 s.")
+
+
+def scope_note() -> str:
+    return SHARED_SCOPE_NOTE if ai_state.mode() == "database" else INSTANCE_SCOPE_NOTE
+
+
+def admin_actor(admin: dict) -> str:
+    """The audit actor of an admin change: the authenticated admin's user id from the session (get_current_admin),
+    never a value supplied in a request body."""
+    raw = str((admin or {}).get("user_id") or "")
+    actor = re.sub(r"[^A-Za-z0-9_.:@+-]", "_", raw)[:128]
+    return actor or "admin-unknown"
+
+
+def install_ai_state_handlers(app) -> None:
+    """HTTP mapping of the AI state errors: unavailable -> 503 (fail closed), conflict -> 409, invalid -> 400."""
+    from fastapi.responses import JSONResponse
+
+    async def unavailable(_request, exc: ai_state.StateUnavailable):
+        return JSONResponse(status_code=503, content={"detail": {
+            "message": "AI settings and budgets are unavailable right now, so AI features are paused. Try again shortly.",
+            "code": "ai_state_unavailable", "reason": exc.reason}})
+
+    async def conflict(_request, exc: ai_state.StateConflict):
+        return JSONResponse(status_code=409, content={"detail": {
+            "message": "This setting was changed meanwhile. Reload and try again.", "code": "ai_state_conflict",
+            "reason": str(exc)[:200]}})
+
+    async def invalid(_request, exc: ai_state.StateInvalid):
+        return JSONResponse(status_code=400, content={"detail": {"message": str(exc)[:200], "code": "ai_state_invalid"}})
+
+    app.add_exception_handler(ai_state.StateUnavailable, unavailable)
+    app.add_exception_handler(ai_state.StateConflict, conflict)
+    app.add_exception_handler(ai_state.StateInvalid, invalid)
+
+
+def _with_versions(rows, cfg, prefix: str, field: str = "task"):
+    meta = (cfg or {}).get("_meta") or {}
+    for r in rows:
+        m = meta.get(f"{prefix}:{r.get(field)}") or {}
+        r["version"] = int(m.get("version") or 0)
+        r["updated_by"] = m.get("updated_by")
+        r["updated_at"] = m.get("updated_at")
+    return rows
 
 
 def _now_iso() -> str:
@@ -221,7 +269,11 @@ def build_admin_router(repo, get_current_user):
     async def ai_models(admin: dict = Depends(get_current_admin)):
         cfg = await state_store.load_config()
         cfg_models = cfg.get("models", {})
-        return {"models": [registry.merge_state(s, cfg_models) for s in registry.all_models()]}
+        meta = cfg.get("_meta") or {}
+        models = [registry.merge_state(s, cfg_models) for s in registry.all_models()]
+        for m in models:
+            m["settings_version"] = int((meta.get(f"model:{m['key']}") or {}).get("version") or 0)
+        return {"models": models, "state_backend": ai_state.info()}
 
     @router.post("/ai/models/{key}/toggle")
     async def toggle_model(key: str, body: ModelToggleBody, admin: dict = Depends(get_current_admin)):
@@ -232,9 +284,14 @@ def build_admin_router(repo, get_current_user):
         if body.enabled and registry.get_model(key).routing_blockers:
             raise HTTPException(status_code=409, detail=f"Model '{key}' cannot be enabled: "
                                 + "; ".join(registry.get_model(key).routing_blockers))
-        await state_store.update_model_state(key, {"enabled": body.enabled})
+        await state_store.set_model_enabled(key, body.enabled, actor=admin_actor(admin),
+                                            expected_version=body.expected_version)
+        logging.getLogger("vocabist.admin").info("ai model toggled: model=%s enabled=%s by admin=%s",
+                                                 key, body.enabled, admin.get("user_id"))
         cfg = await state_store.load_config()
-        return registry.merge_state(registry.get_model(key), cfg.get("models", {}))
+        out = registry.merge_state(registry.get_model(key), cfg.get("models", {}))
+        out["settings_version"] = int(((cfg.get("_meta") or {}).get(f"model:{key}") or {}).get("version") or 0)
+        return out
 
     @router.post("/ai/models/{key}/ping")
     async def ping_model(key: str, admin: dict = Depends(get_current_admin)):
@@ -248,7 +305,8 @@ def build_admin_router(repo, get_current_user):
     @router.get("/ai/routing")
     async def get_routing(admin: dict = Depends(get_current_admin)):
         cfg = await state_store.load_config()
-        return {"routing": ai_router.routing_view(cfg), "tasks": ALL_TASKS}
+        return {"routing": _with_versions(ai_router.routing_view(cfg), cfg, "routing"), "tasks": ALL_TASKS,
+                "stale": bool(cfg.get("_stale")), "state_backend": ai_state.info()}
 
     @router.put("/ai/routing")
     async def put_routing(body: RoutingUpdateBody, admin: dict = Depends(get_current_admin)):
@@ -268,12 +326,13 @@ def build_admin_router(repo, get_current_user):
         problems = ai_router.validate_chain(body.task, body.chain) if (body.chain or body.enabled) else []
         if problems:
             raise HTTPException(status_code=400, detail="; ".join(problems))
-        await state_store.set_routing(body.task, body.chain, body.enabled)
+        await state_store.set_routing(body.task, body.chain, body.enabled, actor=admin_actor(admin),
+                                      expected_version=body.expected_version)
         logging.getLogger("vocabist.admin").info(
             "ai routing changed: task=%s chain=%s enabled=%s by admin=%s",
             body.task, body.chain, body.enabled, admin.get("user_id"))
         cfg = await state_store.load_config()
-        return {"routing": ai_router.routing_view(cfg)}
+        return {"routing": _with_versions(ai_router.routing_view(cfg), cfg, "routing")}
 
     # ------------------------------------------------------------------ #
     # AI — USAGE
@@ -299,7 +358,7 @@ def build_admin_router(repo, get_current_user):
         cfg = await state_store.load_config()
         cfg_models = cfg.get("models", {})
         rows = []
-        circuits = {c["model"]: c for c in ai_health.breaker.snapshot()}
+        circuits = {c["model"]: c for c in await ai_health.snapshot_async()}
         for spec in registry.all_models():
             if spec.retired:
                 continue
@@ -308,23 +367,25 @@ def build_admin_router(repo, get_current_user):
                          "lifecycle": m["lifecycle"], "last_success": m["last_success"],
                          "last_latency_ms": m["last_latency_ms"], "failure_count": m["failure_count"],
                          "circuit": circuits.get(spec.key, {"state": "closed", "consecutive_failures": 0})})
-        return {"scope": INSTANCE_SCOPE_NOTE, "deployment": ai_deployment.assess(),
+        return {"scope": scope_note(), "deployment": ai_deployment.assess(), "state_backend": ai_state.info(),
                 "breaker": {"enabled": ai_health.breaker.enabled, "threshold": ai_health.breaker.threshold,
                             "cooldown_s": ai_health.breaker.cooldown_s}, "models": rows}
 
     @router.get("/ai/budgets")
     async def get_budgets(admin: dict = Depends(get_current_admin)):
         cfg = await state_store.load_config()
-        return {"budgets": await ai_budget.status(cfg, ALL_TASKS), "scope": INSTANCE_SCOPE_NOTE,
-                "deployment": ai_deployment.assess(),
-                "note": "Soft daily limit per task, UTC day. Checked before each request; one request in "
-                        "flight can overshoot. 0 removes the limit."}
+        return {"budgets": await ai_budget.status(cfg, ALL_TASKS), "scope": scope_note(),
+                "deployment": ai_deployment.assess(), "state_backend": ai_state.info(),
+                "note": "Daily limit per task, UTC day. Every provider attempt reserves its maximum tokens first and "
+                        "is refused when the reservation does not fit; unused tokens are released afterwards and "
+                        "uncertain outcomes (timeouts) are charged in full. 0 removes the limit."}
 
     @router.put("/ai/budgets")
     async def put_budget(body: BudgetUpdateBody, admin: dict = Depends(get_current_admin)):
         if body.task not in ALL_TASKS:
             raise HTTPException(status_code=400, detail="Unknown task")
-        await state_store.set_budget(body.task, body.daily_tokens, body.enabled)
+        await state_store.set_budget(body.task, body.daily_tokens, body.enabled, actor=admin_actor(admin),
+                                     expected_version=body.expected_version)
         logging.getLogger("vocabist.admin").info(
             "ai budget changed: task=%s daily_tokens=%s enabled=%s by admin=%s",
             body.task, body.daily_tokens, body.enabled, admin.get("user_id"))
@@ -336,6 +397,26 @@ def build_admin_router(repo, get_current_user):
     # Probes call the provider with a minimal request; they never write vocabulary, never change routing,
     # and never feed the circuit breaker. State and history are per instance.
     # ------------------------------------------------------------------ #
+    @router.get("/ai/settings/audit")
+    async def ai_settings_audit(key: Optional[str] = Query(default=None, max_length=120),
+                                limit: int = Query(default=100, ge=1, le=500),
+                                admin: dict = Depends(get_current_admin)):
+        """Who changed which AI setting, when, from what to what (admin only; no secrets are ever stored)."""
+        if key is not None and not re.fullmatch(r"(routing|model|budget|monitor):[a-z0-9][a-z0-9._:-]{0,95}", key):
+            raise HTTPException(status_code=400, detail="Invalid setting key")
+        return {"audit": await state_store.settings_audit(key, limit), "state_backend": ai_state.info()}
+
+    @router.post("/ai/state/import-legacy")
+    async def ai_state_import_legacy(payload: Optional[Dict[str, Any]] = None,
+                                     admin: dict = Depends(get_current_admin)):
+        """Copy settings from a legacy config.json on this host into the database (dry run unless
+        {"dry_run": false}). Insert-only: a setting that is already saved is never overwritten."""
+        dry_run = not (isinstance(payload, dict) and payload.get("dry_run") is False)
+        out = await state_store.import_legacy_settings(admin_actor(admin), dry_run=dry_run)
+        logging.getLogger("vocabist.admin").info("ai legacy settings import dry_run=%s result=%s by admin=%s",
+                                                 dry_run, out, admin.get("user_id"))
+        return out
+
     _audit = logging.getLogger("vocabist.admin")
 
     @router.get("/ai/monitor")
@@ -377,7 +458,10 @@ def build_admin_router(repo, get_current_user):
         if not patch:
             raise HTTPException(status_code=400, detail="Nothing to change")
         try:
-            await ai_monitor.update_settings(global_patch=patch)
+            ev = patch.pop("expected_version", None)
+            if not patch:
+                raise HTTPException(status_code=400, detail="Nothing to change")
+            await ai_monitor.update_settings(global_patch=patch, actor=admin_actor(admin), expected_version=ev)
         except ai_monitor.MonitorError as e:
             raise HTTPException(status_code=400, detail=str(e))
         _audit.info("ai monitor settings changed: %s by admin=%s", patch, admin.get("user_id"))
@@ -391,7 +475,10 @@ def build_admin_router(repo, get_current_user):
         if not registry.get_model(key):
             raise HTTPException(status_code=404, detail="Unknown model")
         try:
-            await ai_monitor.update_settings(model=key, model_patch=patch)
+            ev = patch.pop("expected_version", None)
+            if not patch:
+                raise HTTPException(status_code=400, detail="Nothing to change")
+            await ai_monitor.update_settings(model=key, model_patch=patch, actor=admin_actor(admin), expected_version=ev)
         except ai_monitor.MonitorError as e:
             raise HTTPException(status_code=400, detail=str(e))
         _audit.info("ai monitor model settings changed: model=%s %s by admin=%s", key, patch, admin.get("user_id"))

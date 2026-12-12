@@ -30,11 +30,13 @@ import os
 import time
 import uuid
 import weakref
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 import generation_job_store as gjs
 import vocab_generation as vg
 
+from . import state_store
 from .tasks import vocabulary
 
 log = logging.getLogger("vocabist.ai.jobs")
@@ -214,6 +216,7 @@ async def recovery_sweep(repo, now: Optional[float] = None) -> Dict[str, int]:
 async def _background_loop(repo) -> None:
     interval = max(15.0, float(os.environ.get("VOCAB_GEN_SWEEP_S", "60") or 60))
     await asyncio.sleep(min(10.0, interval))       # let startup finish first
+    last_prune = 0.0
     while True:
         try:
             await recovery_sweep(repo)
@@ -221,6 +224,19 @@ async def _background_loop(repo) -> None:
             raise
         except Exception as e:  # noqa: BLE001 - keep sweeping; the next run retries
             log.warning("generation job recovery sweep failed: %s", type(e).__name__)
+        try:
+            # AI operational state upkeep (H-1): charge abandoned budget reservations; hourly retention
+            from . import budget as _budget, monitor as _monitor
+            await _budget.expire_abandoned()
+            if time.monotonic() - last_prune > 3600:
+                last_prune = time.monotonic()
+                await state_store.prune_usage()
+                cutoff = (datetime.now(timezone.utc) - timedelta(days=_monitor.retention_days())).isoformat()
+                await state_store.prune_health(_monitor.keep_per_model(), cutoff)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001
+            log.warning("AI state upkeep failed: %s", type(e).__name__)
         await asyncio.sleep(interval)
 
 

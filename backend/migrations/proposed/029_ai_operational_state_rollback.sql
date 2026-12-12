@@ -1,0 +1,69 @@
+-- ============================================================
+-- ROLLBACK of proposed migration 029 (durable AI operational state)
+-- Removes every 029 function, so the API reports ai_state unavailable (it never falls back to files in
+-- production), and KEEPS every row: each table is renamed to <name>_rolled_back_029 (RLS stays on, no client role
+-- can read it). Refuses to run if a renamed table already exists, so a second rollback can never overwrite the
+-- first one's rows.
+-- To restore after re-applying 029, per table:
+--   INSERT INTO public.<t> SELECT * FROM public.<t>_rolled_back_029 ON CONFLICT DO NOTHING;
+-- (ai_usage_events: list the columns without "day", which is generated.)
+-- Run via the Supabase SQL editor in one transaction. Idempotent: nothing to do -> no-op.
+-- ============================================================
+
+DROP FUNCTION IF EXISTS public.ai_state_probe();
+DROP FUNCTION IF EXISTS public.ai_setting_put(text, jsonb, bigint, text, text);
+DROP FUNCTION IF EXISTS public.ai_setting_delete(text, bigint, text, text);
+DROP FUNCTION IF EXISTS public.ai_settings_list(text);
+DROP FUNCTION IF EXISTS public.ai_settings_audit_list(text, integer);
+DROP FUNCTION IF EXISTS public.ai_budget_reserve(uuid, text, bigint, bigint, text, integer, text, date);
+DROP FUNCTION IF EXISTS public.ai_budget_finalize(uuid, text, bigint, boolean, jsonb);
+DROP FUNCTION IF EXISTS public.ai_budget_expire(integer);
+DROP FUNCTION IF EXISTS public.ai_budget_status(date);
+DROP FUNCTION IF EXISTS public.ai_usage_record(jsonb);
+DROP FUNCTION IF EXISTS public.ai_usage_summary(text, timestamptz);
+DROP FUNCTION IF EXISTS public.ai_usage_recent(text, timestamptz, integer);
+DROP FUNCTION IF EXISTS public.ai_usage_forget_user(text);
+DROP FUNCTION IF EXISTS public.ai_usage_prune(integer, integer);
+DROP FUNCTION IF EXISTS public.ai_model_record(text, boolean, integer, text, text, boolean, integer);
+DROP FUNCTION IF EXISTS public.ai_circuit_try_probe(text, text, integer);
+DROP FUNCTION IF EXISTS public.ai_model_runtime_list();
+DROP FUNCTION IF EXISTS public.ai_circuit_reset(text);
+DROP FUNCTION IF EXISTS public.ai_monitor_state_list();
+DROP FUNCTION IF EXISTS public.ai_monitor_state_save(jsonb);
+DROP FUNCTION IF EXISTS public.ai_monitor_history_add(jsonb);
+DROP FUNCTION IF EXISTS public.ai_monitor_history_list(text, integer);
+DROP FUNCTION IF EXISTS public.ai_monitor_prune(integer, integer);
+DROP FUNCTION IF EXISTS public.ai_lease_acquire(text, text, integer);
+DROP FUNCTION IF EXISTS public.ai_lease_release(text, text);
+DROP FUNCTION IF EXISTS public.ai_lease_get(text);
+DROP FUNCTION IF EXISTS public.ai__usage_insert(jsonb, bigint, uuid);
+DROP FUNCTION IF EXISTS public.ai__require(boolean, text);
+DROP FUNCTION IF EXISTS public.ai__looks_secret(text);
+DROP FUNCTION IF EXISTS public.ai__today();
+DROP FUNCTION IF EXISTS public.ai__valid_actor(text);
+DROP FUNCTION IF EXISTS public.ai__valid_name(text);
+
+DO $$
+DECLARE
+    t TEXT;
+BEGIN
+    -- children before parents is not needed for a rename; check every target name first
+    FOREACH t IN ARRAY ARRAY['ai_settings', 'ai_settings_audit', 'ai_usage_events', 'ai_budget_days',
+                             'ai_budget_reservations', 'ai_model_runtime', 'ai_monitor_state', 'ai_monitor_history',
+                             'ai_leases'] LOOP
+        IF to_regclass('public.' || t) IS NOT NULL AND to_regclass('public.' || t || '_rolled_back_029') IS NOT NULL THEN
+            RAISE EXCEPTION 'public.%_rolled_back_029 already exists: an earlier rollback''s rows are there; restore or '
+                            'archive them first', t;
+        END IF;
+    END LOOP;
+    FOREACH t IN ARRAY ARRAY['ai_settings', 'ai_settings_audit', 'ai_usage_events', 'ai_budget_days',
+                             'ai_budget_reservations', 'ai_model_runtime', 'ai_monitor_state', 'ai_monitor_history',
+                             'ai_leases'] LOOP
+        IF to_regclass('public.' || t) IS NOT NULL THEN
+            EXECUTE format('ALTER TABLE public.%I RENAME TO %I', t, t || '_rolled_back_029');
+        END IF;
+    END LOOP;
+END
+$$;
+
+NOTIFY pgrst, 'reload schema';

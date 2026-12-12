@@ -170,3 +170,22 @@ def test_migration_027_files_match_the_reviewed_hashes():
 def test_m027_needs_its_confirm_word(tmp_path, capsys):
     assert pm.main(["m027", "--out", str(tmp_path)]) == 1
     assert "needs --confirm apply-027" in capsys.readouterr().out
+
+
+def test_migration_029_files_match_the_reviewed_hashes_and_the_check_rolls_back():
+    import hashlib
+    assert hashlib.sha256(pm.M029_FILE.read_bytes()).hexdigest() == pm.M029_SHA256
+    assert hashlib.sha256(pm.M029_ROLLBACK.read_bytes()).hexdigest() == pm.M029_ROLLBACK_SHA256
+    check = pm.M029_CHECK.read_text()
+    assert "BEGIN;" in check and check.rstrip().endswith("ROLLBACK;") and "COMMIT" not in check.upper()
+    sql = pm.M029_FILE.read_text()
+    for fn in pm.M029_FUNCTIONS + pm.M029_HELPERS:
+        assert f"FUNCTION public.{fn}(" in sql, fn
+    assert sql.count("SECURITY DEFINER SET search_path = public, pg_temp") == len(pm.M029_FUNCTIONS)
+    assert "EXECUTE format(" in sql and "INSERT INTO public.ai_settings (key, value, version, updated_by)" in sql
+    assert "DROP TABLE" not in sql and "TRUNCATE" not in sql and "DELETE FROM public.words" not in sql
+
+
+def test_m029_needs_its_confirm_word(tmp_path, capsys):
+    assert pm.main(["m029", "--out", str(tmp_path)]) == 1
+    assert "needs --confirm apply-029" in capsys.readouterr().out
