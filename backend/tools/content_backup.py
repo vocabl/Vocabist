@@ -300,6 +300,15 @@ def functions_script(defs: list) -> str:
 
 
 # ------------------------------------------------------------------ production snapshot (read-only)
+NOT_FOR_PRODUCTION_PROCESSES = ("VOCABIST_BACKUP_KEY", "VOCABIST_RESTORE_ADMIN_DSN", "VOCABIST_PROD_DB_URL")
+
+
+def prod_env(db) -> dict:
+    """The libpq environment for psql / pg_dump against production, without the backup key or the
+    restore target (prod_migrate.Db copies the rest of the process environment)."""
+    return {k: v for k, v in db.env.items() if k not in NOT_FOR_PRODUCTION_PROCESSES}
+
+
 class Snapshot:
     """One psql process holds a REPEATABLE READ READ ONLY transaction open and exports its snapshot,
     so pg_dump, the catalog and the row digests describe exactly the same state."""
@@ -308,7 +317,7 @@ class Snapshot:
         self.db = db
         self.err = tempfile.TemporaryFile()
         self.p = subprocess.Popen(["psql", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1"], stdin=subprocess.PIPE,
-                                  stdout=subprocess.PIPE, stderr=self.err, text=True, env=db.env)
+                                  stdout=subprocess.PIPE, stderr=self.err, text=True, env=prod_env(db))
         self.send("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;")
         self.info = json.loads(self.query(SESSION_SQL + ";")[-1])
         if self.info["read_only"] != "on":
@@ -355,7 +364,7 @@ class Snapshot:
 def dump_tables(db, snapshot_id: str, dest: Path) -> None:
     cmd = ["pg_dump", "--format=custom", "--no-owner", "--no-tablespaces", "--strict-names", "--lock-wait-timeout=30000",
            f"--snapshot={snapshot_id}", f"--file={dest}", *[a for t in TABLES for a in ("--table", f"public.{t}")]]
-    p = run(cmd, env=db.env)
+    p = run(cmd, env=prod_env(db))
     if p.returncode != 0 or not dest.is_file() or dest.stat().st_size == 0:
         raise Stop("pg_dump_failed_" + ro.error_category(p.stderr))
 
@@ -618,7 +627,7 @@ def public_manifest(inner: dict, ciphertext: Path, key: str, rehearsal: dict) ->
             "library_version": inner["library_version"], "schema_fingerprint": inner["schema_fingerprint"],
             "source_server_major": inner["source_server_major"],
             "ciphertext": {"file": CIPHERTEXT, "sha256": sha256_file(ciphertext), "bytes": ciphertext.stat().st_size,
-                           "cipher": "gpg symmetric AES256 (MDC), passphrase from environment secret", "key_id": key_id(key)},
+                           "cipher": "gpg symmetric AES256 with integrity protection, passphrase from environment secret", "key_id": key_id(key)},
             "restore_rehearsal": rehearsal}
 
 

@@ -475,6 +475,36 @@ def test_no_sensitive_information_in_logs_or_outputs(env, tmp_path, capsys):
         drop(db)
 
 
+@needs_pg
+def test_production_processes_never_receive_the_key_or_restore_target(env, tmp_path):
+    """psql (snapshot) and pg_dump talk to production: their environment carries libpq settings
+    only. No helper process the tool starts (gpg, pg_restore, restore psql) gets the key either:
+    gpg reads it on stdin."""
+    db = make_source("envcheck")
+    calls = []                                        # (program, env) for every process the tool starts
+    real_popen = subprocess.Popen
+
+    def spy_popen(cmd, *a, **kw):
+        if kw.get("env") is not None:                 # the tool always passes an explicit env; test helpers do not
+            calls.append((cmd[0], dict(kw["env"])))
+        return real_popen(cmd, *a, **kw)
+    env.setattr(cb.subprocess, "Popen", spy_popen)    # subprocess.run uses Popen too
+    try:
+        assert run_backup(env, db, tmp_path / "o") == 0
+    finally:
+        env.setattr(cb.subprocess, "Popen", real_popen)
+        drop(db)
+    prod = [(p, e) for p, e in calls if e.get("PGAPPNAME") == "vocabist-prod-migrate"]
+    assert {p for p, _ in prod} == {"psql", "pg_dump"}, sorted({p for p, _ in prod})
+    for p, e in prod:
+        assert e.get("PGUSER") and e.get("PGHOST"), p
+        for k in cb.NOT_FOR_PRODUCTION_PROCESSES:
+            assert k not in e, (p, k)
+    assert {p for p, _ in calls} >= {"gpg", "pg_restore", "psql", "pg_dump"}
+    for p, e in calls:
+        assert "VOCABIST_BACKUP_KEY" not in e and KEY not in "".join(e.values()), p
+
+
 def test_key_must_be_strong(monkeypatch):
     for bad in ("", "short", "a" * 60, "abababababababababababababababababababababab"):
         monkeypatch.setenv("VOCABIST_BACKUP_KEY", bad)

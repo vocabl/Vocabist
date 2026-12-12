@@ -13,6 +13,7 @@ project.
 | Import gate | job `backup-gate` in `.github/workflows/prod-content-write.yml` |
 | Tests | `backend/tests/test_content_backup.py` (disposable PostgreSQL only) |
 | Nothing in this work | writes to production, runs a migration, deploys, or touches Render |
+| Status | Implemented and tested against disposable PostgreSQL in CI. **No production backup exists yet.** One exists only after an owner-approved run of the backup workflow has succeeded (§7) |
 
 Four things are kept apart on purpose. A backup is only useful after the first three; the fourth
 is an emergency procedure that needs its own authorisation.
@@ -89,12 +90,15 @@ unpublished drafts. That is why the file is encrypted even though no learner dat
 
 - The bundle (a tar of `manifest.json`, `catalog.json`, `functions.sql`, `content.dump`) is
   encrypted with GnuPG symmetric encryption, AES-256, salted and iterated key derivation
-  (SHA-512, high iteration count) and an integrity check (MDC). A changed or truncated file fails
-  to decrypt. GnuPG is a standard tool, so recovery does not depend on this repository.
+  (SHA-512, high iteration count) and integrity protection. Depending on the GnuPG build, that is
+  an MDC or the OCB mode. A changed or truncated file fails to decrypt. GnuPG is a standard tool,
+  so recovery does not depend on this repository. Decrypt with GnuPG 2.4 or later, the version on
+  the GitHub runner: an older 2.2 cannot read OCB files.
 - The passphrase is a random 256-bit value (44 base64 characters), held in the GitHub environment
   secret `VOCABIST_BACKUP_KEY` of `vocabist-production-db`. It is read from the environment only,
   masked, never passed on a command line, never written to disk by the tool, and not in the
-  repository, the log, a summary or an artifact.
+  repository, the log, a summary or an artifact. GnuPG receives it on standard input. The
+  production-facing `psql` and `pg_dump` processes get an environment without it (tested).
 - The manifest records a `key_id` (a one-way 12-character digest) so you can tell which key a file
   needs without revealing the key.
 - Trade-off: the key is available to workflow runs that the environment's reviewer approves, so
@@ -151,7 +155,8 @@ version, schema fingerprint, source server and `pg_dump` major versions, SHA-256
 018, 022, 023 and 026, and a SHA-256 of every member. `manifest.public.json` repeats only what is
 safe to publish.
 
-**PostgreSQL versions.** The workflow installs the PostgreSQL 17 client and rehearses in a
+**PostgreSQL versions.** Find the production major version first: Supabase dashboard → SQL
+editor → `SHOW server_version;`, or Project Settings → Infrastructure. The workflow installs the PostgreSQL 17 client and rehearses in a
 `postgres:17` container. `pg_dump` must be at least the server's major version, and the tool
 stops if not. If your Supabase project runs a newer major than 17, change `17` in both workflows.
 If it runs an older major (for example 15), the dump still restores into 17, and the catalog
@@ -217,22 +222,28 @@ Nothing below has been run for you. Each step is yours.
 1. Review the commit: `.github/workflows/prod-content-backup.yml`, `backend/tools/content_backup.py`, the
    `backup-gate` job in `prod-content-write.yml`, and this runbook.
 2. Generate and store the key (§3), then add the environment secret `VOCABIST_BACKUP_KEY` to
-   `vocabist-production-db`. `VOCABIST_PROD_DB_URL` is already there. Confirm the environment
-   still requires a reviewer. Preferably also enable "prevent self-review".
-3. Confirm branch protection on `main`, because the key is available to approved runs of workflows
+   `vocabist-production-db`. `VOCABIST_PROD_DB_URL` is already there.
+3. Settings → Environments → `vocabist-production-db`: confirm "Required reviewers" is on, and
+   enable "Prevent self-review" if a second reviewer is available. With a single maintainer,
+   self-review cannot be prevented without blocking every run, so the manual approval is then
+   your own deliberate second step.
+4. Confirm branch protection on `main`, because the key is available to approved runs of workflows
    on `main`.
+5. Confirm the production PostgreSQL major version (§4, "PostgreSQL versions"). If it is above 17,
+   change `17` in both workflows before the first run.
 
 **First backup**
 
 1. On your machine: `printf '%s' '<project ref>' | sha256sum`. The ref is in the dashboard URL.
 2. GitHub → Actions → "Production content backup (manual, READ-ONLY, encrypted)" → Run workflow
    on `main` with `confirm = create-content-backup` and the 64-character fingerprint.
-3. Approve the `vocabist-production-db` deployment (only that one; do not use "Start all waiting
-   jobs").
+3. Approve the `vocabist-production-db` deployment for this run only. Do not use "Start all
+   waiting jobs".
 4. Read the job summary. You want `backup_created_and_verified`, seven passed restore checks, row
    counts that match what you expect, and the first 8 characters of your fingerprint. A `STOP:` line
    names the failed category; no artifact is uploaded then.
-5. Note the **run id** (the number in the run's URL) and the backup id.
+5. Record the **run id** (the number in the run's URL), the backup id and the ciphertext SHA-256
+   from the summary.
 6. Download the artifact (`gh run download <run id> -n vocabist-content-backup-<run id>`), run
    `sha256sum -c SHA256SUMS`, and store a copy offline, in a place only you can read. The copy is
    unreadable without the key, so protect the key as carefully as the file.

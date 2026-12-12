@@ -49,6 +49,15 @@ In documentation use placeholders such as
 
 False positive in a reviewed line: end it with `# secret-check: allow`.
 
+### Reviewed historical false positives in `.gitleaksignore`
+
+Each entry matches one commit, one path, one rule and one line, so the same text in any other
+commit, file or line is still reported. History is never rewritten for these entries.
+
+| Fingerprint | Finding | Why it is not a secret |
+|---|---|---|
+| `c9bb202…:backend/tests/test_ai_state_backend.py:postgres-url-with-password:108` | A database URL in an error message passed to `state_backend.classify` in `test_error_classification`, on branch `feat/h1-durable-operational-state` | Checked on 2026-12-12. The user, password and host are the placeholder words `user`, `secret` and `host`. `host` is not a resolvable host name, and the test asserts the word `secret` does not appear in the redacted reason. No Vocabist database has used those values. The branch's later commit 9504817 builds the string at runtime. `main` carries the same entry because the scan reads all branches |
+
 ## If a secret is committed
 
 1. **Rotate it first**, at the provider. Deleting the file or rewriting history does
