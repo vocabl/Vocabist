@@ -237,8 +237,11 @@ def test_workflow_gates():
     assert "upload-artifact" not in w and "pip install" not in w and "--allow-local" not in w
     uses = re.findall(r"uses:\s*(\S+)", w)
     assert uses and all(re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", u) for u in uses), uses
-    assert w.count("secrets.") == 1
+    run_job, gate_job = w[w.index("\n  run:\n"):w.index("\n  backup-gate:\n")], w[w.index("\n  backup-gate:\n"):]
+    assert run_job.count("secrets.") == 1 and "secrets.VOCABIST_PROD_DB_URL" in run_job   # the import job: the database URL only
+    assert gate_job.count("secrets.") == 1 and "secrets.VOCABIST_BACKUP_KEY" in gate_job   # the backup gate: the key, never the database URL
+    assert w.count("secrets.") == 2
     inputs_step = w[w.index("Inputs (validated before anything else)"):w.index("actions/checkout")]
     for check in ('[ "$CONFIRM" = "insert-library-drafts" ]', '[ "$BACKUP" = "true" ]', "[0-9a-fA-F]{64}"):
         assert check in inputs_step
-    assert "${{ inputs." not in w[w.index("run: >-"):]              # inputs reach the shell only as env
+    assert "${{ inputs." not in run_job[run_job.index("run: >-"):]   # inputs reach the shell only as env

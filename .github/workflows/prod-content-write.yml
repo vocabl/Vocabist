@@ -10,7 +10,12 @@ name: Production content import (manual, WRITES 249 draft records)
 # Gates, all required:
 #   1. the protected environment "vocabist-production-db" (required reviewer);
 #   2. confirm = insert-library-drafts;
-#   3. backup_verified = true (the owner checked a recent backup: docs/CONTENT_IMPORT_RUNBOOK.md);
+#   3. backup_verified = true (the owner's confirmation) AND the job "backup-gate" passes: it
+#      verifies the ENCRYPTED independent backup made by prod-content-backup.yml (run id
+#      backup_run_id): successful main run, fresh, same project fingerprint, same repository
+#      schema/content versions, decrypts, and restores into a disposable PostgreSQL with matching
+#      schema, counts and digests (docs/INDEPENDENT_CONTENT_BACKUP_RUNBOOK.md). The gate has no
+#      production database access; the import job runs only after it succeeds;
 #   4. expected_project_sha256 = SHA-256 of the intended Supabase project ref; a connection to
 #      any other project stops before reading;
 #   5. expected counts (from the latest dry run) must equal the plan computed at run time;
@@ -41,9 +46,17 @@ on:
         type: string
         default: "149"
       backup_verified:
-        description: "I confirmed a recent production backup (runbook step 2)"
+        description: "I reviewed the verified independent backup (runbook step 2); the backup gate still checks it"
         type: boolean
         default: false
+      backup_run_id:
+        description: "Run id of the successful 'Production content backup' workflow run (digits)"
+        type: string
+        default: ""
+      backup_max_age_hours:
+        description: "Freshness window of the backup in hours (1 to 72)"
+        type: string
+        default: "24"
 
 permissions:
   contents: read
@@ -58,6 +71,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: vocabist-production-db
+    needs: backup-gate            # no production access happens before the independent backup is verified
     defaults:
       run:
         working-directory: backend
@@ -111,3 +125,97 @@ jobs:
       - name: Remove local output
         if: always()
         run: rm -rf "$RUNNER_TEMP/library-write"
+
+  backup-gate:
+    # Verifies the independent backup. Holds the backup key but NOT the production database URL.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: vocabist-production-db
+    permissions:
+      contents: read
+      actions: read               # list and download the backup run's artifact
+    services:
+      restore-target:             # the DISPOSABLE restore target
+        image: postgres:17
+        env:
+          POSTGRES_USER: restore_admin
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restore_admin"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Gate inputs (validated before anything else)
+        working-directory: .
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          FP: ${{ inputs.expected_project_sha256 }}
+          BACKUP: ${{ inputs.backup_verified }}
+          BACKUP_RUN: ${{ inputs.backup_run_id }}
+          MAXAGE: ${{ inputs.backup_max_age_hours }}
+        run: |
+          [ "$CONFIRM" = "insert-library-drafts" ] || { echo "::error::confirm must be insert-library-drafts"; exit 1; }
+          [ "$BACKUP" = "true" ] || { echo "::error::backup_verified must be true"; exit 1; }
+          printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex"; exit 1; }
+          printf '%s' "$BACKUP_RUN" | grep -Eqx '[0-9]{1,20}' || { echo "::error::backup_run_id must be the numeric run id of the backup workflow"; exit 1; }
+          printf '%s' "$MAXAGE" | grep -Eqx '[0-9]{1,2}' && [ "$MAXAGE" -ge 1 ] && [ "$MAXAGE" -le 72 ] || { echo "::error::backup_max_age_hours must be 1 to 72"; exit 1; }
+          echo "gate inputs ok"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+        with:
+          python-version: "3.12"
+
+      - name: PostgreSQL 17 client tools
+        working-directory: .
+        run: |
+          . /etc/os-release
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Backup run evidence (the right workflow, on main, by hand, successful, artifact present)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BACKUP_RUN: ${{ inputs.backup_run_id }}
+        run: |
+          gh api "repos/$REPO/actions/runs/$BACKUP_RUN" > "$RUNNER_TEMP/run.json"
+          gh api "repos/$REPO/actions/runs/$BACKUP_RUN/artifacts" > "$RUNNER_TEMP/artifacts.json"
+          python tools/content_backup.py run-evidence --run-json "$RUNNER_TEMP/run.json" \
+            --artifacts-json "$RUNNER_TEMP/artifacts.json" --run-id "$BACKUP_RUN" --repo "$REPO"
+          gh run download "$BACKUP_RUN" --repo "$REPO" -n "vocabist-content-backup-$BACKUP_RUN" -D "$RUNNER_TEMP/backup-in"
+
+      - name: Verify the encrypted backup (decrypt, checksums, identity, freshness, versions, disposable restore)
+        env:
+          VOCABIST_BACKUP_KEY: ${{ secrets.VOCABIST_BACKUP_KEY }}
+          VOCABIST_RESTORE_ADMIN_DSN: postgresql://restore_admin@localhost:5432/postgres
+          FP: ${{ inputs.expected_project_sha256 }}
+          BACKUP_RUN: ${{ inputs.backup_run_id }}
+          MAXAGE: ${{ inputs.backup_max_age_hours }}
+        run: >-
+          python tools/content_backup.py verify --bundle "$RUNNER_TEMP/backup-in/backup.tar.gpg"
+          --manifest "$RUNNER_TEMP/backup-in/manifest.public.json" --out "$RUNNER_TEMP/backup-verify"
+          --expect-project-sha256 "$FP" --expect-run-id "$BACKUP_RUN" --max-age-hours "$MAXAGE"
+
+      - name: Summary (fixed categories and counts only)
+        if: always()
+        run: |
+          f="$RUNNER_TEMP/backup-verify/summary.md"
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Remove local files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/backup-in" "$RUNNER_TEMP/backup-verify" "$RUNNER_TEMP/run.json" "$RUNNER_TEMP/artifacts.json"

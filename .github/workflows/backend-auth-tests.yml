@@ -18,7 +18,9 @@ name: Backend tests
 # tests/test_pg_content_audit.py, migration 018; tests/test_pg_upgrade_path.py, upgrade from
 # pre-012 data; tests/test_pg_security_baseline.py, RLS / grants / RPC contract, migration 019;
 # tests/test_pg_content_model.py, migration 021; tests/test_pg_learning_paths.py, migration 022;
-# tests/test_pg_expressions.py, migration 023; tests/test_pg_prereviews.py, migration 024).
+# tests/test_pg_expressions.py, migration 023; tests/test_pg_prereviews.py, migration 024;
+# tests/test_content_backup.py, the independent content backup: pg_dump, GnuPG encryption and a
+# restore into throwaway databases on this container).
 #
 # Job `e2e-api`: the real API (DB_BACKEND=supabase) against a throwaway PostgreSQL with every
 # migration and PostgREST (.github/scripts/e2e-stack.sh): accounts, practice, FSRS, XP,
@@ -462,7 +464,7 @@ jobs:
           test "$(psql "$DEP" -tAc "SELECT count(*) FROM information_schema.columns WHERE table_name = 'user_word_progress' AND column_name LIKE 'srs_%'")" = "0"
 
       - name: PostgreSQL tests (real connections, threads, processes)
-        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py tests/test_pg_answers_and_plans.py tests/test_pg_session_completion.py tests/test_pg_learning_continuity.py tests/test_pg_entitlements.py tests/test_pg_smart_review.py tests/test_pg_content_audit.py tests/test_pg_upgrade_path.py tests/test_pg_avatars.py tests/test_pg_scenario_categories.py tests/test_pg_library_dryrun.py tests/test_pg_library_write.py tests/test_pg_security_baseline.py tests/test_pg_session_tokens.py tests/test_pg_content_model.py tests/test_pg_learning_paths.py tests/test_pg_expressions.py tests/test_pg_prereviews.py tests/test_pg_generation_jobs.py -k "not perf"
+        run: python -m pytest -q -rs tests/test_pg_new_word_allowance.py tests/test_pg_answers_and_plans.py tests/test_pg_session_completion.py tests/test_pg_learning_continuity.py tests/test_pg_entitlements.py tests/test_pg_smart_review.py tests/test_pg_content_audit.py tests/test_pg_upgrade_path.py tests/test_pg_avatars.py tests/test_pg_scenario_categories.py tests/test_pg_library_dryrun.py tests/test_pg_library_write.py tests/test_content_backup.py tests/test_pg_security_baseline.py tests/test_pg_session_tokens.py tests/test_pg_content_model.py tests/test_pg_learning_paths.py tests/test_pg_expressions.py tests/test_pg_prereviews.py tests/test_pg_generation_jobs.py -k "not perf"
 
       - name: Smart Review queue timings (1k / 10k / 50k rows; 1,000 / 10,000 students; printed as SMART_REVIEW_PERF*)
         run: python -m pytest -q -rs -s tests/test_pg_smart_review.py -k perf

@@ -31,18 +31,20 @@ checks again on the write connection.
 The log shows only the first 8 characters of the fingerprint. A project ref is 20 random letters,
 so the fingerprint does not reveal it.
 
-## 2. Verify a recent backup (owner; prerequisite)
+## 2. Create and verify an independent backup (owner; prerequisite)
 
-Do this before starting the workflow. The workflow cannot check backups; you confirm with
-`backup_verified = true`.
+The Supabase Free plan has no managed backups, so the import is gated on a backup this repository
+creates itself. Follow `docs/INDEPENDENT_CONTENT_BACKUP_RUNBOOK.md` §7:
 
-1. Supabase dashboard → the production project → Database → Backups.
-2. Confirm that a scheduled backup completed within the last 24 hours, or that point-in-time
-   recovery is enabled. Note its time.
-3. If no recent backup is listed (for example, if the plan does not include backups), stop and
-   decide first. One option is a manual export of `public.scenarios`, `public.word_comparisons`
-   and `public.content_audit_log`. Neither this runbook nor the agent creates or changes backups
-   without your separate authorisation.
+1. Run "Production content backup (manual, READ-ONLY, encrypted)" with your project fingerprint
+   (step 1 above) and approve it. It reads production only, encrypts the three target tables, and
+   proves the encrypted file restores into a disposable PostgreSQL.
+2. Note the run id and confirm the job summary says `backup_created_and_verified`.
+3. Keep an offline copy of the artifact and of the key.
+
+The import workflow's `backup-gate` job then re-verifies that backup (decrypt, checksums, project
+fingerprint, freshness, repository versions, disposable restore). `backup_verified = true` remains
+your own confirmation that you reviewed it. It does not replace the gate, and nothing sets it for you.
 
 ## 3. Run it
 
@@ -54,11 +56,18 @@ Start "Production content import (manual, WRITES 249 draft records)" on `main` w
 | `expected_project_sha256` | the fingerprint from step 1 |
 | `expected_scenarios` / `expected_comparisons` | `100` / `149` (from the latest dry run) |
 | `backup_verified` | `true` |
+| `backup_run_id` | the run id of the successful backup workflow run (step 2) |
+| `backup_max_age_hours` | `24` (1 to 72) |
 
-Then approve the `vocabist-production-db` deployment. Don't use "Start all waiting jobs".
+Then approve the `vocabist-production-db` deployment twice: first `backup-gate`, then the import
+job, which starts only if the gate passed. Don't use "Start all waiting jobs".
 
 What the job does, stopping at the first unexpected result:
 
+0. `backup-gate` (before any production access): checks that the backup run is this repository's
+   backup workflow on `main`, successful, with an unexpired artifact; then decrypts the backup and
+   checks checksums, project fingerprint, age, repository versions and a disposable restore. It
+   holds the backup key but not the database URL;
 1. validates the inputs;
 2. connects with TLS `verify-full` to the pinned Supabase roots and checks the project
    fingerprint;
@@ -92,6 +101,7 @@ The log and the job summary show only counts and fixed categories. No artifact i
 | Situation | What happened | What to do |
 |---|---|---|
 | Any `STOP: …` before the write, such as `project_mismatch`, `plan_differs_from_expected_counts` or `schema_problems` | Nothing was written | Run the dry run again and compare; fix the cause or adjust the expected counts |
+| `backup-gate` fails (for example `backup_expired`, `project_mismatch`, `checksum_mismatch`) | Nothing was read from or written to production | Take a new backup, or fix the cause named in the category |
 | `…_rolled_back` | The transaction failed and PostgreSQL rolled it back, so nothing was written | Run the dry run; it should show 0 stored library rows |
 | `connection_failed_outcome_checked_by_verification`, then `write_reported_failure_but_rows_exist` | The connection broke at commit, but the import committed | Run the dry run. If it shows 249 stored with identical content, the import is complete |
 | An editor finds the content unsuitable after import | Rows are pending review and invisible to learners | Reject (archive) them in Admin → Content library. Nothing else is needed |
@@ -112,9 +122,10 @@ DELETE FROM public.word_comparisons WHERE id LIKE 'lib-%' AND status = 'REVIEW'
 COMMIT;
 ```
 
-**Restoring a backup** rolls back every production change since the backup, including learners'
-progress. Use it only if something outside these three tables were damaged, which the import
-cannot do.
+**Restoring a whole database** would roll back every production change since the backup,
+including learners' progress, and the independent backup holds only these three tables anyway. Do
+not do that. If rows that existed before the import need recovering, restore those rows only, by id,
+as in `docs/INDEPENDENT_CONTENT_BACKUP_RUNBOOK.md` §9.
 
 ## 5. Governance note
 

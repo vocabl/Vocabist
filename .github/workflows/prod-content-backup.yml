@@ -1,0 +1,134 @@
+name: Production content backup (manual, READ-ONLY, encrypted)
+
+# MANUAL ONLY: no push, pull_request or schedule trigger. Creates an independent, encrypted,
+# restore-verified backup of the three tables the content import writes (public.scenarios,
+# public.word_comparisons, public.content_audit_log) plus their schema and the three status
+# functions (backend/tools/content_backup.py; docs/INDEPENDENT_CONTENT_BACKUP_RUNBOOK.md).
+# It is needed because the Supabase Free plan has no managed backups.
+#
+# READ-ONLY toward production: SELECTs and pg_dump in one REPEATABLE READ READ ONLY transaction.
+# It writes nothing, runs no migration and never deploys or touches Render. No learner table is
+# read or dumped.
+#
+# Gates, all required:
+#   1. the protected environment "vocabist-production-db" (required reviewer);
+#   2. confirm = create-content-backup;
+#   3. expected_project_sha256 = SHA-256 of the intended Supabase project ref; a connection to
+#      any other project stops before the first production read;
+#   4. the encryption key (environment secret VOCABIST_BACKUP_KEY) must be present and strong;
+#   5. the encrypted file must decrypt, pass its checksums, and restore into a disposable
+#      PostgreSQL container on this runner with matching schema, row counts and row digests.
+#      Anything less fails the job and uploads nothing.
+#
+# THE REPOSITORY IS PUBLIC. Artifacts of a public repository can be downloaded by any signed-in
+# GitHub user, so only the ENCRYPTED file and a manifest with aggregate counts are uploaded; the
+# plaintext exists only in this runner's temporary directory and is removed at the end. The key is
+# never in the repository, the log or the artifact. Retention is 14 days: download the artifact
+# and keep an offline copy as well (runbook).
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type exactly: create-content-backup'
+        type: string
+        default: ""
+      expected_project_sha256:
+        description: "SHA-256 (64 hex) of the production Supabase project ref: printf '%s' '<ref>' | sha256sum"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vocabist-production-db      # never at the same time as the import
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: vocabist-production-db
+    services:
+      restore-target:                # the DISPOSABLE restore target; production is never a restore target
+        image: postgres:17
+        env:
+          POSTGRES_USER: restore_admin
+          POSTGRES_HOST_AUTH_METHOD: trust    # throwaway container on this runner; no password at all
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restore_admin"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Inputs (validated before anything else)
+        working-directory: .
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          FP: ${{ inputs.expected_project_sha256 }}
+        run: |
+          [ "$CONFIRM" = "create-content-backup" ] || { echo "::error::confirm must be create-content-backup"; exit 1; }
+          printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex"; exit 1; }
+          echo "inputs ok"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+        with:
+          python-version: "3.12"
+
+      - name: PostgreSQL 17 client tools (pg_dump must not be older than the server)
+        working-directory: .
+        run: |
+          . /etc/os-release
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Tools
+        run: pg_dump --version && pg_restore --version && psql --version && gpg --version | head -1
+
+      - name: Backup (secrets used only here; read-only toward production)
+        env:
+          VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
+          VOCABIST_BACKUP_KEY: ${{ secrets.VOCABIST_BACKUP_KEY }}
+          VOCABIST_RESTORE_ADMIN_DSN: postgresql://restore_admin@localhost:5432/postgres
+          FP: ${{ inputs.expected_project_sha256 }}
+          RUN_ID: ${{ github.run_id }}
+        run: >-
+          python tools/content_backup.py backup --out "$RUNNER_TEMP/content-backup"
+          --expect-project-sha256 "$FP" --run-id "$RUN_ID"
+
+      - name: Summary (fixed categories and counts only)
+        if: always()
+        run: |
+          f="$RUNNER_TEMP/content-backup/summary.md"
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload the ENCRYPTED backup and its manifest
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2, pinned
+        with:
+          name: vocabist-content-backup-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/content-backup/backup.tar.gpg
+            ${{ runner.temp }}/content-backup/manifest.public.json
+            ${{ runner.temp }}/content-backup/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: Remove local output
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/content-backup"
