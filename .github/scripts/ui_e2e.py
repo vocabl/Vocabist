@@ -635,7 +635,7 @@ def admin():
     open_link("admin")
     n, _ = wait_for("Admin Control Center", 45, "admin")
     record("admin dashboard opens for an administrator", n is not None)
-    n, _ = scroll_to("Provider readiness", name="admin-nav")
+    n, _ = scroll_to("Provider readiness", tries=16, name="admin-nav")   # the admin list grew (AI section); 8 swipes no longer reach it
     if n is not None:
         tap(n)
         n, root = wait_for("Missing settings", 30, "providers")
