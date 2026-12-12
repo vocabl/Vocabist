@@ -57,6 +57,8 @@ CREATE TABLE IF NOT EXISTS public.ai_usage_events (
 CREATE INDEX IF NOT EXISTS ai_usage_events_scope_ts ON public.ai_usage_events (scope, ts DESC);
 CREATE INDEX IF NOT EXISTS ai_usage_events_day ON public.ai_usage_events (day, scope, task);
 CREATE INDEX IF NOT EXISTS ai_usage_events_user ON public.ai_usage_events (user_id) WHERE user_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ai_usage_events_reservation ON public.ai_usage_events (reservation_id)
+    WHERE reservation_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS public.ai_budget_days (
     day        DATE        NOT NULL,
@@ -234,7 +236,8 @@ BEGIN
     PERFORM public.ai__require(p_key ~ '^(routing|model|budget|monitor):[a-z0-9][a-z0-9._:-]{0,95}$', 'key');
     PERFORM public.ai__require(p_expected_version IS NOT NULL AND p_expected_version >= 0, 'expected_version');
     PERFORM public.ai__require(public.ai__valid_actor(p_actor), 'actor');
-    PERFORM public.ai__require(p_reason IS NULL OR length(p_reason) <= 200, 'reason');
+    PERFORM public.ai__require(p_reason IS NULL OR (length(p_reason) <= 200 AND NOT public.ai__looks_secret(p_reason)),
+                               'reason');
     SELECT * INTO cur FROM public.ai_settings s WHERE s.key = p_key FOR UPDATE;
     IF NOT FOUND THEN
         IF p_expected_version = 0 THEN
@@ -310,7 +313,10 @@ BEGIN
                 USING ERRCODE = 'VS409';
         END IF;
         SELECT * INTO row_ FROM public.ai_budget_days b WHERE b.day = ex.day AND b.task = ex.task;
-        RETURN QUERY SELECT TRUE, ex.status, ex.day, ex.limit_tokens, ex.limit_source, ex.limit_version,
+        -- a replay is granted only while the reservation is still open: a finished or expired id never authorises
+        -- another provider call
+        RETURN QUERY SELECT (ex.status = 'RESERVED' AND ex.expires_at >= now()), ex.status, ex.day, ex.limit_tokens,
+                            ex.limit_source, ex.limit_version,
                             row_.reserved, row_.consumed,
                             CASE WHEN ex.limit_tokens IS NULL THEN NULL
                                  ELSE GREATEST(0, ex.limit_tokens - row_.reserved - row_.consumed) END;
@@ -370,7 +376,9 @@ $$;
 --   uncertain : the outcome is unknown (timeout, connection loss, 5xx): charge the full reservation
 --   release   : refused before inference (429, auth, configuration, bad request): charge nothing
 -- A reservation is finished once. An UNCERTAIN or EXPIRED reservation can be reconciled exactly once by a later
--- 'settle' that knows the real usage; it is never released. Repeats are no-ops (o_applied = false).
+-- 'settle' with PROVIDER-REPORTED usage (p_estimated not true); an estimate never lowers a conservative full charge,
+-- and nothing releases it. Repeats are no-ops (o_applied = false). The usage event (p_event) is stored once per event
+-- id whether or not the call changed the ledger, so a repeated or late call never loses or duplicates it.
 CREATE OR REPLACE FUNCTION public.ai_budget_finalize(p_id UUID, p_outcome TEXT, p_actual BIGINT, p_estimated BOOLEAN,
                                                      p_event JSONB DEFAULT NULL)
 RETURNS TABLE (o_status TEXT, o_charged BIGINT, o_applied BOOLEAN)
@@ -403,7 +411,7 @@ BEGIN
         UPDATE public.ai_budget_days b SET reserved = b.reserved - r.tokens, consumed = b.consumed + charge,
                updated_at = now() WHERE b.day = r.day AND b.task = r.task;
         applied := TRUE;
-    ELSIF r.status IN ('UNCERTAIN', 'EXPIRED') AND p_outcome = 'settle' THEN
+    ELSIF r.status IN ('UNCERTAIN', 'EXPIRED') AND p_outcome = 'settle' AND p_estimated IS NOT TRUE THEN
         -- late, exact reconciliation of a conservative full charge: consumed already holds r.tokens
         UPDATE public.ai_budget_days b SET consumed = b.consumed - r.tokens + p_actual, updated_at = now()
          WHERE b.day = r.day AND b.task = r.task;
@@ -413,8 +421,11 @@ BEGIN
         applied := TRUE;
     END IF;
 
-    IF p_event IS NOT NULL AND applied THEN
-        PERFORM public.ai__usage_insert(p_event, coalesce(r.charged, 0), p_id);
+    -- the event of a call that changed the ledger, or the first event of a reservation that was already finished
+    -- (expired by recovery, or an estimate after an uncertain charge); a repeat with the same event id is a no-op
+    IF p_event IS NOT NULL AND r.status <> 'RESERVED'
+       AND (applied OR NOT EXISTS (SELECT 1 FROM public.ai_usage_events e WHERE e.reservation_id = p_id)) THEN
+        PERFORM public.ai__usage_insert(p_event, coalesce(r.charged, 0), p_id);     -- ON CONFLICT (id) DO NOTHING
     END IF;
     RETURN QUERY SELECT r.status, coalesce(r.charged, 0), applied;
 END;
@@ -684,6 +695,7 @@ BEGIN
     FOR k, v IN SELECT * FROM jsonb_each(p_records) LOOP
         PERFORM public.ai__require(public.ai__valid_name(k), 'model');
         PERFORM public.ai__require(jsonb_typeof(v) = 'object' AND octet_length(v::text) <= 8192, 'record');
+        PERFORM public.ai__require(NOT public.ai__looks_secret(v::text), 'record looks like it holds a credential');
         INSERT INTO public.ai_monitor_state AS s (model_key, record) VALUES (k, v)
         ON CONFLICT (model_key) DO UPDATE SET record = EXCLUDED.record, version = s.version + 1, updated_at = now();
         n := n + 1;

@@ -46,6 +46,7 @@ DROP FUNCTION IF EXISTS public.ai__valid_name(text);
 DO $$
 DECLARE
     t TEXT;
+    i NAME;
 BEGIN
     -- children before parents is not needed for a rename; check every target name first
     FOREACH t IN ARRAY ARRAY['ai_settings', 'ai_settings_audit', 'ai_usage_events', 'ai_budget_days',
@@ -60,6 +61,16 @@ BEGIN
                              'ai_budget_reservations', 'ai_model_runtime', 'ai_monitor_state', 'ai_monitor_history',
                              'ai_leases'] LOOP
         IF to_regclass('public.' || t) IS NOT NULL THEN
+            -- indexes and identity sequences keep their names across a table rename; rename them too, or a later
+            -- re-apply of 029 ("CREATE INDEX IF NOT EXISTS <name>") would find the old name and create nothing
+            FOR i IN SELECT ic.relname FROM pg_index x JOIN pg_class ic ON ic.oid = x.indexrelid
+                      WHERE x.indrelid = ('public.' || t)::regclass LOOP
+                EXECUTE format('ALTER INDEX public.%I RENAME TO %I', i, left(i, 50) || '_rb029');
+            END LOOP;
+            FOR i IN SELECT s.relname FROM pg_depend d JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S'
+                      WHERE d.refobjid = ('public.' || t)::regclass AND d.deptype IN ('a', 'i') LOOP
+                EXECUTE format('ALTER SEQUENCE public.%I RENAME TO %I', i, left(i, 50) || '_rb029');
+            END LOOP;
             EXECUTE format('ALTER TABLE public.%I RENAME TO %I', t, t || '_rolled_back_029');
         END IF;
     END LOOP;

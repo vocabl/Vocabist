@@ -102,6 +102,58 @@ def install_ai_state_handlers(app) -> None:
     app.add_exception_handler(ai_state.StateInvalid, invalid)
 
 
+def validate_import_setting(key: str, value: Dict[str, Any]) -> Optional[str]:
+    """Why an imported setting is refused (None = acceptable): the rules of the admin write routes (PUT routing,
+    POST model toggle, PUT budgets, PUT monitor settings), applied to captured values before they are saved."""
+    kind, _, name = key.partition(":")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._:-]{0,95}", name or ""):
+        return "invalid name"
+    if kind == "routing":
+        if name not in ALL_TASKS:
+            return "unknown task"
+        chain = value.get("chain")
+        if not isinstance(chain, list) or len(chain) > 12 or not all(isinstance(k, str) for k in chain):
+            return "chain must be a list of at most 12 model keys"
+        if [k for k in chain if not ai_router.capability_valid(name, k)]:
+            return "a model lacks the required capability (or is unknown)"
+        if [k for k in chain if ai_router.is_retired(k)]:
+            return "a model is retired by its provider"
+        problems = ai_router.validate_chain(name, chain) if (chain or value.get("enabled", True)) else []
+        return "; ".join(problems)[:200] if problems else None
+    if kind == "model":
+        spec = registry.get_model(name)
+        if not spec:
+            return "unknown model"
+        if value.get("enabled") is True and (spec.retired or spec.routing_blockers):
+            return "model is retired or blocked and cannot be enabled"
+        return None
+    if kind == "budget":
+        if name not in ALL_TASKS:
+            return "unknown task"
+        n = value.get("daily_tokens")
+        if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= ai_budget.MAX_DAILY_TOKENS:
+            return f"daily_tokens must be an integer from 1 to {ai_budget.MAX_DAILY_TOKENS}"
+        return None
+    if kind == "monitor":
+        allowed = ("enabled", "default_interval_s") if name == "global" else ("enabled", "interval_s")
+        if name != "global":
+            mk = name[6:] if name.startswith("model:") else ""
+            spec = registry.get_model(mk)
+            if not spec:
+                return "unknown model"
+            if not ai_monitor.monitorable(spec):
+                return "this model is retired or blocked and is not monitored"
+        if not value or set(value) - set(allowed):
+            return f"only {', '.join(allowed)} may be set"
+        if "enabled" in value and not isinstance(value["enabled"], bool):
+            return "enabled must be true or false"
+        for f in ("default_interval_s", "interval_s"):
+            if f in value and value[f] not in ai_monitor.INTERVALS:
+                return f"interval must be one of {list(ai_monitor.INTERVALS)} seconds"
+        return None
+    return "unknown setting kind"
+
+
 def _with_versions(rows, cfg, prefix: str, field: str = "task"):
     meta = (cfg or {}).get("_meta") or {}
     for r in rows:
@@ -407,14 +459,31 @@ def build_admin_router(repo, get_current_user):
         return {"audit": await state_store.settings_audit(key, limit), "state_backend": ai_state.info()}
 
     @router.post("/ai/state/import-legacy")
-    async def ai_state_import_legacy(payload: Optional[Dict[str, Any]] = None,
+    async def ai_state_import_legacy(payload: Optional[Dict[str, Any]] = Body(default=None),
                                      admin: dict = Depends(get_current_admin)):
-        """Copy settings from a legacy config.json on this host into the database (dry run unless
-        {"dry_run": false}). Insert-only: a setting that is already saved is never overwritten."""
-        dry_run = not (isinstance(payload, dict) and payload.get("dry_run") is False)
-        out = await state_store.import_legacy_settings(admin_actor(admin), dry_run=dry_run)
-        logging.getLogger("vocabist.admin").info("ai legacy settings import dry_run=%s result=%s by admin=%s",
-                                                 dry_run, out, admin.get("user_id"))
+        """Copy pre-H-1 admin settings into the database. Body: {"dry_run": true|false, "config": {...}} where
+        "config" is the captured settings in the legacy config.json shape (runbook step 2; without it, a
+        config.json in this host's state directory is read). Dry run unless "dry_run" is exactly false.
+        Insert-only: a setting that is already saved is never overwritten; every value is validated with the
+        same rules as the admin write routes; the report lists each key and what happened to it."""
+        if payload is not None and not isinstance(payload, dict):
+            raise HTTPException(status_code=400, detail="Body must be an object")
+        payload = payload or {}
+        unknown = sorted(set(payload) - {"dry_run", "config"})
+        if unknown:
+            raise HTTPException(status_code=400, detail=f"Unknown fields: {unknown}")
+        if "dry_run" in payload and not isinstance(payload["dry_run"], bool):
+            raise HTTPException(status_code=400, detail="dry_run must be true or false")
+        source = payload.get("config")
+        if source is not None and not isinstance(source, dict):
+            raise HTTPException(status_code=400, detail="config must be an object")
+        dry_run = payload.get("dry_run") is not False
+        out = await state_store.import_legacy_settings(admin_actor(admin), dry_run=dry_run, source=source,
+                                                       validate=validate_import_setting)
+        logging.getLogger("vocabist.admin").info(
+            "ai settings import dry_run=%s source=%s found=%s imported=%s would_import=%s already_saved=%s "
+            "differs=%s invalid=%s by admin=%s", dry_run, out["source"], out["found"], out["imported"],
+            out["would_import"], out["already_saved"], out["differs"], out["invalid"], admin.get("user_id"))
         return out
 
     _audit = logging.getLogger("vocabist.admin")

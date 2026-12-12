@@ -667,6 +667,199 @@ def test_rpc_round_trip_latency(db_mode):
     assert ms < 500
 
 
+# =========================================================================== final audit regressions
+def _secret():
+    return "nv" + "api-" + "0123456789abcdef"            # assembled at runtime: no secret-shaped literal in the tree
+
+
+def test_a_replayed_reservation_id_is_granted_only_while_it_is_open(pg):
+    task = "pg_replay_" + uuid.uuid4().hex[:6]
+    i, req = rid(), "req-replay"
+    assert reserve(pg, task, 50, id_=i, req=req)["o_granted"] is True
+    assert reserve(pg, task, 50, id_=i, req=req)["o_granted"] is True            # identical retry while open
+    finalize(pg, i, "settle", 10, False)
+    again = reserve(pg, task, 50, id_=i, req=req)
+    assert again["o_granted"] is False and again["o_status"] == "SETTLED"        # never authorises another call
+    j = rid()
+    reserve(pg, task, 50, id_=j, req=req, ttl=30)
+    q(pg, "UPDATE public.ai_budget_reservations SET expires_at = now() - interval '1 second' WHERE id = %s", j)
+    assert reserve(pg, task, 50, id_=j, req=req)["o_granted"] is False           # expired: not granted
+    assert day_row(pg, task) == (50, 10)                                         # replays reserved nothing
+
+
+def test_an_estimate_never_lowers_an_expired_or_uncertain_charge_and_the_event_is_kept_once(pg):
+    task = "pg_lateest_" + uuid.uuid4().hex[:6]
+    a, b = rid(), rid()
+    reserve(pg, task, 400, id_=a, ttl=30)
+    reserve(pg, task, 400, id_=b)
+    q(pg, "UPDATE public.ai_budget_reservations SET expires_at = now() - interval '1 second' WHERE id = %s", a)
+    one(pg, "SELECT public.ai_budget_expire(100)")
+    finalize(pg, b, "uncertain")
+    assert day_row(pg, task) == (0, 800)
+    ev = {"id": rid(), "ts": datetime.now(timezone.utc).isoformat(), "task": task, "provider": "nvidia",
+          "model": "pg-late", "success": False, "error_code": "malformed_output"}
+    out = finalize(pg, a, "settle", 30, True, ev)                                # estimate after expiry
+    assert out["o_applied"] is False and out["o_charged"] == 400 and day_row(pg, task) == (0, 800)
+    # the attempt's usage event is stored once, with the charge that stands, even though the ledger did not move
+    assert q(pg, "SELECT charged_tokens FROM public.ai_usage_events WHERE id = %s", ev["id"]) == [(400,)]
+    assert finalize(pg, a, "settle", 30, True, ev)["o_applied"] is False         # retried call: still one event
+    assert one(pg, "SELECT count(*) FROM public.ai_usage_events WHERE reservation_id = %s", a) == 1
+    assert finalize(pg, b, "settle", 30, True)["o_applied"] is False             # estimate after uncertain
+    assert finalize(pg, b, "settle", 25, False)["o_applied"] is True             # reported usage reconciles once
+    assert day_row(pg, task) == (0, 425)
+
+
+def test_concurrent_recovery_on_every_instance_charges_an_abandoned_reservation_once(pg):
+    task = "pg_recov_" + uuid.uuid4().hex[:6]
+    ids = [rid() for _ in range(20)]
+    for i in ids:
+        reserve(pg, task, 10, id_=i, ttl=30)
+    q(pg, "UPDATE public.ai_budget_reservations SET expires_at = now() - interval '1 second' WHERE task = %s", task)
+    counts, lock = [], threading.Lock()
+
+    def sweep():
+        c = _connect()
+        try:
+            n = one(c, "SELECT public.ai_budget_expire(500)")
+            with lock:
+                counts.append(n)
+        finally:
+            c.close()
+    ts = [threading.Thread(target=sweep) for _ in range(8)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert day_row(pg, task) == (0, 200)                                         # each charged exactly once
+    assert one(pg, "SELECT count(*) FROM public.ai_budget_reservations WHERE task = %s AND status = 'EXPIRED'",
+               task) == 20
+
+
+def test_concurrent_scheduler_acquisition_has_exactly_one_winner(pg):
+    name = "pg-sched-" + uuid.uuid4().hex[:6]
+    wins, lock = [], threading.Lock()
+
+    def acquire(i):
+        c = _connect()
+        try:
+            got = one(c, "SELECT public.ai_lease_acquire(%s, %s, 60)", name, f"instance-{i}")
+            with lock:
+                wins.append((got, i))
+        finally:
+            c.close()
+    ts = [threading.Thread(target=acquire, args=(i,)) for i in range(12)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    winners = [i for got, i in wins if got]
+    assert len(winners) == 1
+    assert one(pg, "SELECT holder FROM public.ai_leases WHERE name = %s", name) == f"instance-{winners[0]}"
+
+
+def test_credentials_are_refused_in_delete_reasons_and_monitor_records(pg):
+    import psycopg2
+    k = "monitor:pg_secret_" + uuid.uuid4().hex[:6]
+    q(pg, "SELECT public.ai_setting_put(%s, '{\"enabled\": true}', 0, 'admin-1')", k)
+    with pytest.raises(psycopg2.Error) as ei:
+        q(pg, "SELECT public.ai_setting_delete(%s, 1, 'admin-1', %s)", k, "token " + _secret())
+    assert ei.value.pgcode == "22023"
+    with pytest.raises(psycopg2.Error) as ei:
+        q(pg, "SELECT public.ai_monitor_state_save(%s)", json.dumps({"pg-sec": {"last_error": _secret()}}))
+    assert ei.value.pgcode == "22023"
+    assert one(pg, "SELECT public.ai_setting_delete(%s, 1, 'admin-1', 'cleanup')", k) == 1
+
+
+def test_a_lowered_budget_applies_immediately_despite_a_warm_settings_cache(db_mode, pg, monkeypatch):
+    """Refinement A at the application layer: instance 1 holds a cached copy of the old budget; instance 2 (another
+    connection) lowers it; the very next reservation on instance 1 is decided against the new limit."""
+    from ai import budget, errors, state_store
+    task = "classification"
+    run(state_store.set_budget(task, 1_000_000, True, actor="admin-1"))
+    cached = run(state_store.load_config())
+    assert cached["budgets"][task]["daily_tokens"] == 1_000_000                  # warm 5 s cache on "instance 1"
+    other = _connect()
+    try:
+        v = one(other, "SELECT version FROM public.ai_settings WHERE key = %s", f"budget:{task}")
+        q(other, "SELECT public.ai_setting_put(%s, '{\"daily_tokens\": 5, \"enabled\": true}', %s, 'admin-2')",
+          f"budget:{task}", v)
+    finally:
+        other.close()
+    assert run(state_store.load_config())["budgets"][task]["daily_tokens"] == 1_000_000   # still the cached copy
+    with pytest.raises(errors.BudgetExceeded):
+        run(budget.reserve(task, 10))                                            # the database decides: 10 > 5
+    state_store.invalidate_cache()
+    run(state_store.set_budget(task, 0, True, actor="admin-1"))
+
+
+def test_a_credential_like_provider_error_does_not_abort_the_fallback_chain(db_mode, pg, monkeypatch):
+    import importlib
+    from ai import errors, state_store
+    from ai.schemas import Task
+    gw = importlib.import_module("ai.gateway")
+    monkeypatch.setattr(gw, "RETRY_BACKOFF_S", 0.0)
+    run(state_store.set_routing(Task.PRACTICE_GENERATION, ["nemotron-bolt", "nemotron-super-vl"], True, actor="admin-1"))
+    leak = errors.ProviderServerError("upstream said: invalid key " + _secret(), http_status=502)
+    fake = FakeProvider({"nemotron-bolt": [leak, leak, leak, leak]})
+    monkeypatch.setattr(gw, "get_provider", lambda name: fake)
+    res = run(gw.gateway.run_chat(Task.PRACTICE_GENERATION, [{"role": "user", "content": "x"}], max_tokens=20))
+    assert res.ok and res.model_key == "nemotron-super-vl"
+    err = one(pg, "SELECT last_error FROM public.ai_model_runtime WHERE model_key = 'nemotron-bolt'")
+    assert err == "[redacted: credential-like text]"
+    assert not one(pg, "SELECT count(*) FROM public.ai_model_runtime WHERE last_error ILIKE %s", "%" + "nv" + "api-%")
+    run(state_store.set_routing(Task.PRACTICE_GENERATION, [], False, actor="admin-1"))
+
+
+def test_two_instances_checking_different_models_never_lose_each_others_record(db_mode, monkeypatch):
+    from ai import monitor, state_store
+
+    async def probe(spec):
+        return monitor.ProbeResult(True, 10)
+    monkeypatch.setattr(monitor, "run_probe", probe)
+    import copy
+    a, b = monitor.Monitor(), monitor.Monitor()                                  # two API instances
+    run(state_store.save_monitor_records({"nemotron-lightning": {"status": "UNKNOWN"}}))
+    stale = run(state_store.load_monitor_state())                                # instance A's earlier read
+    run(b.check_model("nemotron-lightning", "manual"))                           # instance B: model X is AVAILABLE
+    real_load = state_store.load_monitor_state
+
+    async def stale_once():                                                      # A works from its older snapshot
+        monkeypatch.setattr(state_store, "load_monitor_state", real_load)
+        return copy.deepcopy(stale)
+    monkeypatch.setattr(state_store, "load_monitor_state", stale_once)
+    run(a.check_model("nemotron-bolt", "manual"))                                # A saves model Y
+    models = run(state_store.load_monitor_state())["models"]
+    assert models["nemotron-bolt"]["status"] == monitor.HealthStatus.AVAILABLE
+    # before the fix A saved its whole snapshot and put X back to UNKNOWN
+    assert models["nemotron-lightning"]["status"] == monitor.HealthStatus.AVAILABLE
+
+
+def test_settings_import_end_to_end_on_postgresql(db_mode, pg):
+    import admin_routes
+    from ai import state_store
+    src = {"routing": {"vocabulary_enrichment": {"chain": ["nemotron-super-vl"], "enabled": True}},
+           "budgets": {"vocabulary_enrichment": {"daily_tokens": 777, "enabled": True}},
+           "monitor": {"default_interval_s": 300}}
+    for k in ("routing:vocabulary_enrichment", "budget:vocabulary_enrichment", "monitor:global"):
+        v = one(pg, "SELECT version FROM public.ai_settings WHERE key = %s", k)
+        if v:
+            one(pg, "SELECT public.ai_setting_delete(%s, %s, 'test-setup')", k, v)
+    dry = run(state_store.import_legacy_settings("user_admin_pg", source=src,
+                                                 validate=admin_routes.validate_import_setting))
+    assert dry["would_import"] == 3 and one(pg, "SELECT count(*) FROM public.ai_settings WHERE key = 'budget:vocabulary_enrichment'") == 0
+    out = run(state_store.import_legacy_settings("user_admin_pg", dry_run=False, source=src,
+                                                 validate=admin_routes.validate_import_setting))
+    assert out["imported"] == 3
+    again = run(state_store.import_legacy_settings("user_admin_pg", dry_run=False, source=src,
+                                                   validate=admin_routes.validate_import_setting))
+    assert again["imported"] == 0 and again["already_saved"] == 3
+    assert q(pg, "SELECT o_action, o_actor FROM public.ai_settings_audit_list('budget:vocabulary_enrichment', 10)") == [
+        ("create", "user_admin_pg")]                                             # one audited create, no duplicate
+    # the imported budget is the one the ledger enforces
+    from ai import budget, errors
+    with pytest.raises(errors.BudgetExceeded):
+        run(budget.reserve("vocabulary_enrichment", 778))
+    for k in ("routing:vocabulary_enrichment", "budget:vocabulary_enrichment", "monitor:global"):
+        one(pg, "SELECT public.ai_setting_delete(%s, 1, 'test-cleanup')", k)
+    state_store.invalidate_cache()
+
+
 # =========================================================================== rollback (runs last)
 def test_zz_rollback_keeps_rows_refuses_twice_and_reapply_restores(pg):
     n_settings = one(pg, "SELECT count(*) FROM public.ai_settings")
@@ -678,7 +871,17 @@ def test_zz_rollback_keeps_rows_refuses_twice_and_reapply_restores(pg):
     assert one(pg, "SELECT count(*) FROM pg_proc WHERE proname = 'ai_budget_reserve'") == 0
     assert one(pg, "SELECT count(*) FROM public.ai_settings_rolled_back_029") == n_settings
     q(pg, open(M029_RB).read())                                      # nothing to do: no-op
+    assert one(pg, "SELECT to_regclass('public.ai_usage_events_scope_ts_rb029') IS NOT NULL") is True
     q(pg, open(M029).read())                                         # re-apply: empty tables, functions back
+    # the re-applied schema is complete: every index recreated on the NEW tables (before the fix the old names were
+    # still taken by the renamed tables, so CREATE INDEX IF NOT EXISTS silently created nothing)
+    sys.path.insert(0, os.path.join(BACKEND, "tools"))
+    import prod_migrate as pm
+
+    class _Db:
+        def one(self, sql):
+            return json.dumps(one(pg, sql))
+    assert pm.verify_m029_objects(_Db())["problems"] == []
     import psycopg2
     with pytest.raises(psycopg2.Error):
         q(pg, open(M029_RB).read())                                  # would overwrite the first rollback's rows

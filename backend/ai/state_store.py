@@ -26,10 +26,10 @@ import logging
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import state_backend as _sb
-from .state_backend import StateConflict, StateUnavailable  # noqa: F401  (re-exported for callers)
+from .state_backend import StateConflict, StateInvalid, StateUnavailable  # noqa: F401  (re-exported for callers)
 
 _DEFAULT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "state")
 _DIR = _JOBS_DIR = _CONFIG_PATH = _USAGE_PATH = _MONITOR_USAGE_PATH = ""
@@ -604,39 +604,131 @@ async def settings_audit(key: Optional[str] = None, limit: int = 100) -> List[Di
     return out
 
 
-async def import_legacy_settings(actor: str, dry_run: bool = True) -> Dict[str, Any]:
-    """Database mode: copy admin settings from a config.json that still exists in the state directory (local hosts;
-    on Render /tmp is empty after a deploy). Insert-only: a key that already has a saved row is never touched."""
+IMPORT_MAX_ITEMS = 500
+
+
+def legacy_candidates(legacy: Any) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+    """Settings in the legacy config.json shape -> ({setting key: value}, [items that could not be read]).
+
+    Shape (what the pre-H-1 API kept in config.json, and what the runbook's capture produces):
+      {"routing": {task: {"chain": [...], "enabled": bool}}, "models": {key: {"enabled": bool}},
+       "budgets": {task: {"daily_tokens": int, "enabled": bool}},
+       "monitor": {"enabled": bool, "default_interval_s": int, "models": {key: {"enabled": bool, "interval_s": int}}}}
+    Runtime fields (status, last_success, ...) are ignored: they are not settings. Nothing here is trusted: every
+    value is validated again by the caller with the rules of the admin write routes."""
+    out: Dict[str, Any] = {}
+    bad: List[Dict[str, Any]] = []
+    if not isinstance(legacy, dict):
+        return out, [{"key": "(document)", "action": "invalid", "reason": "not an object"}]
+
+    def section(name):
+        v = legacy.get(name)
+        if v is None:
+            return {}
+        if not isinstance(v, dict):
+            bad.append({"key": name, "action": "invalid", "reason": "section is not an object"})
+            return {}
+        return v
+
+    for task, v in section("routing").items():
+        if isinstance(v, dict) and isinstance(v.get("chain"), list) and isinstance(v.get("enabled", True), bool):
+            if v["chain"] or v.get("enabled", True):          # an empty disabled chain means "no override"
+                out[f"routing:{task}"] = {"chain": list(v["chain"]), "enabled": bool(v.get("enabled", True))}
+        else:
+            bad.append({"key": f"routing:{str(task)[:64]}", "action": "invalid", "reason": "chain/enabled malformed"})
+    for mk, v in section("models").items():
+        if isinstance(v, dict) and "enabled" in v:
+            if isinstance(v["enabled"], bool):
+                out[f"model:{mk}"] = {"enabled": v["enabled"]}
+            else:
+                bad.append({"key": f"model:{str(mk)[:64]}", "action": "invalid", "reason": "enabled is not a boolean"})
+    for task, v in section("budgets").items():
+        if (isinstance(v, dict) and isinstance(v.get("daily_tokens"), int) and not isinstance(v["daily_tokens"], bool)
+                and isinstance(v.get("enabled", True), bool)):
+            if v["daily_tokens"] > 0:                          # 0 means "no saved budget"
+                out[f"budget:{task}"] = {"daily_tokens": int(v["daily_tokens"]), "enabled": bool(v.get("enabled", True))}
+        else:
+            bad.append({"key": f"budget:{str(task)[:64]}", "action": "invalid", "reason": "daily_tokens/enabled malformed"})
+    mon = section("monitor")
+    glob = {k: mon[k] for k in ("enabled", "default_interval_s") if k in mon}
+    if glob:
+        out["monitor:global"] = glob
+    mm = mon.get("models") or {}
+    if isinstance(mm, dict):
+        for mk, v in mm.items():
+            if isinstance(v, dict):
+                sub = {k: v[k] for k in ("enabled", "interval_s") if k in v}
+                if sub:
+                    out[f"monitor:model:{mk}"] = sub
+            else:
+                bad.append({"key": f"monitor:model:{str(mk)[:64]}", "action": "invalid", "reason": "not an object"})
+    else:
+        bad.append({"key": "monitor.models", "action": "invalid", "reason": "not an object"})
+    return out, bad
+
+
+async def import_legacy_settings(actor: str, dry_run: bool = True, *, source: Optional[Dict[str, Any]] = None,
+                                 validate: Optional[Callable[[str, Dict[str, Any]], Optional[str]]] = None
+                                 ) -> Dict[str, Any]:
+    """Database mode: copy admin settings into the database, INSERT-ONLY.
+
+    source   the settings in the legacy config.json shape (the runbook's capture of the running production API), or
+             None to read config.json from the state directory (useful on a host that keeps it; on Render /tmp is
+             empty after a deploy, so the runbook sends the capture).
+    validate (key, value) -> None or the reason it is refused: the same rules as the admin write routes.
+
+    A key that already has a saved row is never touched (reported "already_saved" or "already_saved_differs", with
+    both values, for the operator to resolve by hand). Each insert expects version 0, so a repeated or partially
+    failed import can simply be run again: nothing is duplicated or overwritten. Usage is never imported (the legacy
+    usage log is per instance and was erased by every deploy; see the runbook's release-day budget step)."""
     _check_actor(actor)
     db = await _sb.ensure()
     if db is None:
         raise StateUnavailable("legacy settings import needs the database state backend")
-    legacy = _read_json(_CONFIG_PATH, {})
-    wanted: Dict[str, Dict[str, Any]] = {}
-    for task, v in (legacy.get("routing") or {}).items():
-        if isinstance(v, dict) and isinstance(v.get("chain"), list):
-            wanted[f"routing:{task}"] = {"chain": v["chain"], "enabled": bool(v.get("enabled", True))}
-    for mk, v in (legacy.get("models") or {}).items():
-        if isinstance(v, dict) and isinstance(v.get("enabled"), bool):
-            wanted[f"model:{mk}"] = {"enabled": v["enabled"]}
-    for task, v in (legacy.get("budgets") or {}).items():
-        if isinstance(v, dict) and isinstance(v.get("daily_tokens"), int) and v["daily_tokens"] > 0:
-            wanted[f"budget:{task}"] = {"daily_tokens": v["daily_tokens"], "enabled": bool(v.get("enabled", True))}
-    existing = {r["key"] for r in await db.settings_list("")}
-    report = {"dry_run": dry_run, "found": len(wanted), "already_saved": 0, "imported": 0, "would_import": 0}
+    if source is not None:
+        origin, legacy = "request", source
+    elif os.path.exists(_CONFIG_PATH):
+        origin = "file"
+        try:
+            legacy = _read_json_strict(_CONFIG_PATH)
+        except StateUnavailable as e:                 # an unreadable file is reported, never treated as "empty"
+            raise StateInvalid(f"VOCABIST_AI_STATE_INVALID: {e.reason}")
+    else:
+        origin, legacy = "none", {}
+    wanted, items = legacy_candidates(legacy)
+    if len(wanted) > IMPORT_MAX_ITEMS:
+        raise StateInvalid(f"VOCABIST_AI_STATE_INVALID: more than {IMPORT_MAX_ITEMS} settings in one import")
+    existing = {r["key"]: r for r in await db.settings_list("")}
+    report: Dict[str, Any] = {"dry_run": dry_run, "source": origin, "found": len(wanted), "already_saved": 0,
+                              "differs": 0, "invalid": len(items), "imported": 0, "would_import": 0}
     for key, value in sorted(wanted.items()):
-        if key in existing:
-            report["already_saved"] += 1
+        reason = validate(key, value) if validate is not None else None
+        if reason:
+            items.append({"key": key, "action": "invalid", "reason": reason[:200]})
+            report["invalid"] += 1
+            continue
+        saved = existing.get(key)
+        if saved is not None:
+            same = saved.get("value") == value
+            items.append({"key": key, "action": "already_saved" if same else "already_saved_differs",
+                          "saved": saved.get("value"), "saved_version": int(saved.get("version") or 0),
+                          "proposed": value})
+            report["already_saved" if same else "differs"] += 1
         elif dry_run:
+            items.append({"key": key, "action": "would_import", "proposed": value})
             report["would_import"] += 1
         else:
             try:
-                await db.setting_put(key, value, 0, actor, "import of a legacy config.json")
+                await db.setting_put(key, value, 0, actor, "import of captured pre-H-1 settings")
+                items.append({"key": key, "action": "imported", "proposed": value})
                 report["imported"] += 1
-            except StateConflict:
-                report["already_saved"] += 1
+            except StateConflict:                     # saved meanwhile (another admin, or a concurrent import)
+                items.append({"key": key, "action": "already_saved_differs", "proposed": value,
+                              "reason": "saved concurrently; re-run the dry run to compare"})
+                report["differs"] += 1
     if not dry_run:
         invalidate_cache()
+    report["items"] = items
     return report
 
 
@@ -668,6 +760,21 @@ async def save_monitor_state(state: Dict[str, Any]) -> None:
     if db is None:
         return await _file_save_monitor_state(state)
     await db.monitor_state_save(dict(state.get("models") or {}))
+
+
+async def save_monitor_records(records: Dict[str, Dict[str, Any]]) -> None:
+    """Save only the given models' monitor records. In database mode each record is one upsert, so two instances
+    (the scheduler on one, an admin's manual check on another) never overwrite each other's models with a stale
+    snapshot; locally the file is read, updated for these models only, and written."""
+    if not records:
+        return
+    db = await _sb.ensure()
+    if db is not None:
+        await db.monitor_state_save(dict(records))
+        return
+    state = await _file_load_monitor_state()
+    state.setdefault("models", {}).update(records)
+    await _file_save_monitor_state(state)
 
 
 async def append_health(record: Dict[str, Any]) -> None:

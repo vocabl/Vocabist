@@ -442,7 +442,7 @@ class Monitor:
                 rec["next_due_ts"] = time.time() + next_delay(interval, rec)
                 rec["tokens_last"] = {"total": total, "estimated": bool((res.tokens or {}).get("estimated"))}
                 models[spec.key] = rec
-                await state_store.save_monitor_state(state)
+                await state_store.save_monitor_records({spec.key: rec})     # this model only: no lost updates
             await state_store.append_health({
                 "ts": ts, "model": spec.key, "provider": spec.provider, "status": rec["status"], "ok": res.ok,
                 "latency_ms": res.latency_ms, "http_status": rec["last_http_status"], "error_category": res.category,
@@ -462,7 +462,7 @@ class Monitor:
             rec["paused_reason"] = "monitoring token budget used up for today (resets 00:00 UTC)"
             rec["next_due_ts"] = time.time() + 300
             state["models"][spec.key] = rec
-            await state_store.save_monitor_state(state)
+            await state_store.save_monitor_records({spec.key: rec})
         await state_store.append_health({"ts": ts, "model": spec.key, "provider": spec.provider,
                                          "status": rec.get("status"), "ok": None, "skipped": "budget_exhausted",
                                          "source": source, "method": "none", "tokens_total": 0})
@@ -532,7 +532,7 @@ class Monitor:
             return []
         started: List[str] = []
         now = time.time()
-        dirty = False
+        dirty: Dict[str, Dict[str, Any]] = {}
         async with self._state_lock:
             state = await state_store.load_monitor_state()
             models = state.setdefault("models", {})
@@ -544,11 +544,11 @@ class Monitor:
                 if due is None:
                     # first sight (or first start): spread the first checks over one interval instead of a burst
                     rec["next_due_ts"] = now + random.uniform(0, min(s["interval_s"], 30))
-                    dirty = True
+                    dirty[key] = rec
                 elif now >= due:
                     started.append(key)
             if dirty:
-                await state_store.save_monitor_state(state)
+                await state_store.save_monitor_records(dirty)              # only the records this pass changed
         for key in started:
             asyncio.create_task(self._scheduled(key, registry.get_model(key).provider))
         if time.monotonic() - self._last_prune > 3600:

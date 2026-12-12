@@ -434,19 +434,23 @@ class Gateway:
             provider = get_provider(spec.provider)
             start = time.monotonic()
             res = None
+            speech_tokens = len(text or "") // 4 + 1       # speech reports no token usage: the input estimate
             try:
                 out, res = await self._with_retry(
                     lambda: provider.speech(spec, text, voice=voice, response_format=response_format,
                                             language_code=language_code),
                     retries=speech_retries, spec=spec, task=task, attempt=i, request_id=request_id,
-                    reserve_tokens=len(text or "") // 4 + 1,
+                    reserve_tokens=speech_tokens,
                     user_id=user_id, admin_id=admin_id,
                 )
                 latency = int((time.monotonic() - start) * 1000)
                 await self._record(spec, success=True, latency_ms=latency)
+                # settled at the estimate (flagged estimated): a successful synthesis is never charged 0, so a speech
+                # budget is enforceable
                 await usage.record(
                     task=task, provider=spec.provider, model=spec.key, success=True,
                     latency_ms=latency, fallback=(i > 0), attempt=i, http_status=200,
+                    tokens={"prompt": speech_tokens, "completion": 0, "total": speech_tokens, "estimated": True},
                     user_id=user_id, admin_id=admin_id, request_id=request_id, reservation=res,
                 )
                 return GatewayResult(

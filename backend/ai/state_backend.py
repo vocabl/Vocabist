@@ -71,6 +71,23 @@ def classify(e: BaseException) -> BaseException:
     return StateUnavailable(f"AI state database error ({type(e).__name__})")
 
 
+# The same pattern as ai__looks_secret in migration 029: text the database would refuse as credential-like.
+_SECRET_RE = re.compile(r"(nvapi-|sk-[a-z0-9]{10}|bearer [a-z0-9._-]{8}|eyj[a-z0-9_-]{10,}\.|postgres(ql)?://|service_role)",
+                        re.IGNORECASE)
+
+
+def looks_secret(text: Any) -> bool:
+    return bool(text) and bool(_SECRET_RE.search(str(text)))
+
+
+def redact(text: Optional[str]) -> Optional[str]:
+    """Free text from a provider (an error message) before it is stored: a credential-like value is replaced, so the
+    database never receives it and never refuses the whole write because of it."""
+    if text is None:
+        return None
+    return "[redacted: credential-like text]" if looks_secret(text) else text
+
+
 def _clip(text: str) -> str:
     text = re.sub(r"\s+", " ", text)
     m = re.search(r"VOCABIST_[A-Z_]+:?[^\n]*", text)

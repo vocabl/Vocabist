@@ -189,3 +189,48 @@ def test_migration_029_files_match_the_reviewed_hashes_and_the_check_rolls_back(
 def test_m029_needs_its_confirm_word(tmp_path, capsys):
     assert pm.main(["m029", "--out", str(tmp_path)]) == 1
     assert "needs --confirm apply-029" in capsys.readouterr().out
+
+
+def _m029_state(**over):
+    fn = {"definer": True, "search_path": "search_path=public, pg_temp", "owner_is_table_owner": True,
+          "service_role": True, "public": False, "anon": False, "authenticated": False}
+    helper = dict(fn, definer=False, service_role=False)
+    v = {"tables": [{"name": t, "rls": True, "policies": 0, "clients": False,
+                     "service_role": {"select": True, "insert": False, "update": False, "delete": False}}
+                    for t in pm.M029_TABLES],
+         "functions": [dict(fn, name=f) for f in pm.M029_FUNCTIONS] + [dict(helper, name=h) for h in pm.M029_HELPERS],
+         "indexes": list(pm.M029_INDEXES), "sequences_open": [], "rows": {}}
+    v.update(over)
+    return v
+
+
+class _FakeDb:
+    def __init__(self, state):
+        self.state = state
+
+    def one(self, sql):
+        import json
+        return json.dumps(self.state)
+
+
+def test_m029_object_verification_accepts_the_reviewed_shape_and_names_every_deviation():
+    assert pm.verify_m029_objects(_FakeDb(_m029_state()))["problems"] == []
+    s = _m029_state()
+    s["functions"].append(dict(s["functions"][0]))                           # an extra overload of one function
+    s["functions"][1]["public"] = True                                       # PUBLIC may execute
+    s["functions"][2]["owner_is_table_owner"] = False                        # owned by another role
+    s["indexes"] = [i for i in s["indexes"] if not i.endswith("_scope_ts")]  # re-apply after rollback lost an index
+    s["sequences_open"] = ["ai_settings_audit_id_seq"]
+    problems = " | ".join(pm.verify_m029_objects(_FakeDb(s))["problems"])
+    assert "overloads" in problems and "PUBLIC" in problems and "different role" in problems
+    assert "ai_usage_events.ai_usage_events_scope_ts" in problems and "identity sequences" in problems
+
+
+def test_m029_index_list_matches_the_migration_and_the_rollback_renames_indexes():
+    sql = pm.M029_FILE.read_text()
+    for entry in pm.M029_INDEXES:
+        table, idx = entry.split(".")
+        assert idx == f"{table}_pkey" or f"CREATE INDEX IF NOT EXISTS {idx} ON public.{table}" in sql, entry
+    assert sql.count("CREATE INDEX IF NOT EXISTS") == sum(1 for e in pm.M029_INDEXES if not e.endswith("_pkey"))
+    rb = pm.M029_ROLLBACK.read_text()
+    assert "ALTER INDEX public.%I RENAME TO %I" in rb and "ALTER SEQUENCE public.%I RENAME TO %I" in rb

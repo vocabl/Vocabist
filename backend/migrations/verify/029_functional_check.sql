@@ -62,6 +62,10 @@ BEGIN
     IF r.o_charged <> 60 OR r.o_status <> 'UNCERTAIN' THEN RAISE EXCEPTION 'M029_CHECK uncertain'; END IF;
     SELECT * INTO r FROM public.ai_budget_finalize(id2, 'release', NULL, NULL, NULL);
     IF r.o_applied THEN RAISE EXCEPTION 'M029_CHECK uncertain charge released'; END IF;
+    SELECT * INTO r FROM public.ai_budget_finalize(id2, 'settle', 10, TRUE, NULL);
+    IF r.o_applied OR r.o_charged <> 60 THEN RAISE EXCEPTION 'M029_CHECK an estimate lowered an uncertain charge'; END IF;
+    SELECT * INTO r FROM public.ai_budget_reserve(id1, 'm029_verify', 100, NULL, NULL, 60, 'm029-req-1');
+    IF r.o_granted OR r.o_status <> 'SETTLED' THEN RAISE EXCEPTION 'M029_CHECK finished reservation re-granted'; END IF;
     SELECT * INTO r FROM public.ai_budget_finalize(id2, 'settle', 10, FALSE, NULL);
     IF NOT r.o_applied OR r.o_charged <> 10 THEN RAISE EXCEPTION 'M029_CHECK late reconciliation'; END IF;
     SELECT o_consumed, o_reserved INTO r FROM public.ai_budget_status(NULL) WHERE o_task = 'm029_verify';

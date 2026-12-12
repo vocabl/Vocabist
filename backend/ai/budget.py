@@ -16,7 +16,8 @@ Every provider ATTEMPT (each retry and each fallback model) is bracketed by:
                          uncertain -> the outcome is unknown (timeout, connection loss, 5xx): charge the full
                                       reservation; never released automatically
                          release   -> refused before inference (429, auth, configuration, bad request): charge 0
-  An abandoned reservation (the process died) expires and is charged in full; a late settlement reconciles it once.
+  An abandoned reservation (the process died) expires and is charged in full; a late settlement with
+  provider-reported usage reconciles it once (an estimate never lowers the full charge).
 
 Database mode: the reservation, the limit lookup and the counters are one SQL transaction holding the (day, task)
 row lock (ai_budget_reserve), so concurrent requests and instances cannot overshoot, and the saved admin budget is
@@ -40,6 +41,7 @@ from .errors import BudgetExceeded
 log = logging.getLogger("vocabist.ai.budget")
 
 MAX_DAILY_TOKENS = 10_000_000_000
+MAX_ATTEMPT_TOKENS = 100_000_000          # ai_budget_reserve / ai_budget_finalize accept at most this per attempt
 DEFAULT_TTL_S = 180
 # refused before inference: nothing was processed, the reservation is released
 RELEASE_CODES = {"rate_limited", "auth_error", "configuration_error", "bad_request", "model_unavailable",
@@ -165,7 +167,7 @@ def decide(success: bool, error_code: Optional[str], tokens: Optional[Dict[str, 
 async def reserve(task: str, tokens: int, *, request_id: Optional[str] = None, default: Optional[int] = None,
                   timeout_s: Optional[float] = None, reservation_id: Optional[str] = None) -> Reservation:
     """Reserve tokens for one provider attempt. Raises BudgetExceeded (nothing reserved) or StateUnavailable."""
-    tokens = max(1, int(tokens))
+    tokens = max(1, min(int(tokens), MAX_ATTEMPT_TOKENS))
     rid = reservation_id or str(uuid.uuid4())
     req = (request_id or uuid.uuid4().hex)[:128]
     ttl = ttl_for(timeout_s)
@@ -173,6 +175,9 @@ async def reserve(task: str, tokens: int, *, request_id: Optional[str] = None, d
     if db is not None:
         lim, src = env_limit(task, default)
         out = await db.budget_reserve(rid, task, tokens, lim, src, ttl, req)
+        if not out.get("granted") and out.get("status") not in (None, "REFUSED"):
+            # a replayed id whose reservation is already finished or expired: it never authorises another call
+            raise state_backend.StateConflict(f"VOCABIST_RESERVATION_CONFLICT: {rid} is {out.get('status')}")
         if not out.get("granted"):
             raise BudgetExceeded(
                 f"daily token budget for '{task}' cannot cover this request ({out.get('consumed')} used, "
@@ -204,6 +209,8 @@ async def finalize(res: Optional[Reservation], outcome: str, actual: Optional[in
         if event is not None:
             await state_store.append_usage(event)
         return {"status": None, "charged": 0, "applied": False}
+    if actual is not None:
+        actual = max(0, min(int(actual), MAX_ATTEMPT_TOKENS))   # the ledger's bound for one attempt
     if res.mode == "database":
         db = await state_backend.ensure()
         last: Optional[BaseException] = None
@@ -230,7 +237,7 @@ async def finalize(res: Optional[Reservation], outcome: str, actual: Optional[in
                 _c.used[cur.task] = _c.used.get(cur.task, 0) + charged
             cur.status = {"settle": "SETTLED", "uncertain": "UNCERTAIN", "release": "RELEASED"}[outcome]
             applied = True
-        elif cur is not None and cur.status in ("UNCERTAIN", "EXPIRED") and outcome == "settle":
+        elif cur is not None and cur.status in ("UNCERTAIN", "EXPIRED") and outcome == "settle" and estimated is not True:
             charged = int(actual or 0)
             if cur.day == _c.day:
                 _c.used[cur.task] = max(0, _c.used.get(cur.task, 0) - cur.tokens + charged)

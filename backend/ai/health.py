@@ -256,8 +256,11 @@ async def record_async(key: str, *, success: bool, latency_ms: int, err: Optiona
             breaker.record_failure(key, err)
         return
     counts = bool(err is not None and breaker.enabled and counts_toward_circuit(err))
-    out = await db.model_record(key, success, latency_ms, (message or "")[:200] or None,
-                                getattr(err, "code", None) if err is not None else None, counts, breaker.threshold)
+    # provider error text is redacted first: a credential-like message must neither be stored nor make the database
+    # refuse the update (which would abort the fallback chain of the request that failed)
+    out = await db.model_record(key, success, latency_ms, state_backend.redact((message or "")[:200]) or None,
+                                state_backend.redact(getattr(err, "code", None)) if err is not None else None,
+                                counts, breaker.threshold)
     row = dict(_shared["rows"].get(key) or {"model": key})
     row.update({"status": out.get("status"), "cb_failures": out.get("cb_failures"),
                 "cb_opened_at": out.get("cb_opened_at"), "cb_opened_count": out.get("cb_opened_count"),
