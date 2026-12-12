@@ -72,7 +72,8 @@ async def _seed() -> None:
     _c.seeded = True
     today = _c.day
     try:
-        events = await state_store.read_usage(limit=20000)
+        events = (await state_store.read_usage(limit=20000)
+                  + await state_store.read_usage(limit=20000, monitor=True))
     except Exception:  # noqa: BLE001 - an unreadable log must not block AI calls
         return
     for e in events:

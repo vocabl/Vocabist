@@ -150,6 +150,7 @@ jobs:
           tests/test_ai_monitor.py
           tests/test_ai_ultra_rebench.py
           tests/test_ai_deployment.py
+          tests/test_ai_ops_followups.py
           tests/test_db_backend_selection.py
           tests/test_gateway_nvidia.py
           tests/test_vocab_generation.py
@@ -390,6 +391,10 @@ jobs:
           python tools/prod_migrate.py m027 --out rh/m027b --allow-local --confirm apply-027 --expect-fingerprint "$FP" | tee rh-m027b.log
           grep -q "ALREADY APPLIED: not applied again" rh-m027b.log
           grep -q "M027_RESULT ALREADY_APPLIED" rh-m027b.log
+          # read-only job-store invariants on the migrated rehearsal database (empty store: no violations)
+          python tools/prod_migrate.py jobs-audit --out rh/jobs --allow-local | tee rh-jobs.log
+          grep -q '"violations": {}' rh-jobs.log
+          grep -q "stage jobs-audit: OK" rh-jobs.log
           # without the confirm word nothing runs
           if python tools/prod_migrate.py main --out rh/noconfirm --allow-local > rh-noconfirm.log; then exit 1; fi
           grep -q "needs --confirm apply-main" rh-noconfirm.log
