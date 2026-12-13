@@ -135,7 +135,9 @@ export default function ModelHealthTab() {
                 Degraded or rate limited: {degraded.map((m) => m.display_name).join(', ')}
               </div>
             ) : null}
-            {!d!.scheduler.running ? (
+            {d!.scheduler.explanation ? (
+              <p className="px-5 pt-4 text-sm text-muted">{d!.scheduler.explanation} The Auto-Pinger switch is in the mobile admin (AI Model Health).</p>
+            ) : !d!.scheduler.running ? (
               <p className="px-5 pt-4 text-sm text-muted">
                 The background scheduler is not running on this instance ({d!.scheduler.requested_by_environment ? 'another process holds the lock' : 'AI_MONITOR_SCHEDULER is not set'}).
                 Statuses only change when you use Check now.

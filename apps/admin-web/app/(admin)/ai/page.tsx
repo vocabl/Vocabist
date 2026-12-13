@@ -141,6 +141,8 @@ function UsageTab() {
     { key: 't', header: 'Workload', cell: (b) => titleCase(b.task) },
     { key: 'l', header: 'Daily limit', cell: (b) => (b.daily_limit === null ? 'No limit' : num(b.daily_limit)) },
     { key: 'u', header: 'Used today', cell: (b) => num(b.used_today) },
+    { key: 'r', header: 'Reserved now', hideOnMobile: true, cell: (b) => num(b.reserved_now ?? 0) },
+    { key: 'src', header: 'Source', hideOnMobile: true, cell: (b) => titleCase(b.source ?? 'none') },
     { key: 's', header: 'State', cell: (b) => (b.daily_limit === null ? <span className="text-muted">—</span>
       : <HealthBadge state={b.exhausted ? 'bad' : 'ok'} okText="Within budget" badText="Exhausted" />) },
   ];

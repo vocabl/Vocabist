@@ -277,6 +277,9 @@ def test_scheduler_switch_policy(monkeypatch, env, saved, effective):
 class StateDb:
     """In-memory stand-in for migration 029's settings, monitor, lease and budget functions."""
 
+    calls = 0
+    call_ms_total = 0.0
+
     def __init__(self):
         self.rows, self.leases, self.mon, self.now = {}, {}, {}, 1000.0
 

@@ -55,7 +55,8 @@ export type AiHealth = {
 };
 
 export type AiBudget = { task: string; daily_limit: number | null; used_today: number; remaining: number | null;
-  exhausted: boolean; source: string | null };
+  exhausted: boolean; source: string | null; reserved_now?: number; open_reservations?: number; version?: number;
+  editable?: boolean };
 
 export type AiBenchmarkModel = {
   label?: string; kind?: string; availability?: { status: string | null; http: number | null };
@@ -178,7 +179,9 @@ export type MonitorRow = {
 
 export type MonitorOverview = {
   settings: { enabled: boolean; default_interval_s: number; intervals: number[]; max_fast_models: number };
-  scheduler: { requested_by_environment: boolean; running: boolean; lock_held: boolean; started_at: string | null; in_flight: string[]; scope: string };
+  scheduler: { requested_by_environment: boolean; running: boolean; lock_held: boolean; started_at: string | null; in_flight: string[]; scope: string;
+    policy?: 'on' | 'off' | 'admin'; enabled?: boolean; active?: boolean; explanation?: string;
+    leader?: { holder: string | null; expires_at: string | null; is_this_instance: boolean } | null };
   statuses: string[]; retention: { days: number; keep_per_model: number };
   token_budget: { task: string; default_daily_tokens: number }; models: MonitorRow[];
 };
