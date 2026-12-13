@@ -367,7 +367,7 @@ def _cfg_from_rows(rows: List[Dict[str, Any]], runtime: List[Dict[str, Any]]) ->
             if ok:
                 cfg["budgets"][name] = {"daily_tokens": int(v["daily_tokens"]), "enabled": bool(v.get("enabled", True))}
         elif ok and kind == "monitor" and name == "global":
-            cfg["monitor"].update({k: v[k] for k in ("enabled", "default_interval_s") if k in v})
+            cfg["monitor"].update({k: v[k] for k in ("enabled", "default_interval_s", "scheduler_enabled") if k in v})
         elif ok and kind == "monitor" and name.startswith("model:"):
             cfg["monitor"].setdefault("models", {})[name[6:]] = {k: v[k] for k in ("enabled", "interval_s") if k in v}
         else:

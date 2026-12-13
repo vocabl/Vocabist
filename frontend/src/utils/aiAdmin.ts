@@ -171,3 +171,114 @@ export function nextInterval(current: number): number {
 export function isProblem(status?: string | null): boolean {
   return healthTone(status) === 'bad';
 }
+
+// ---- AI Budgets (GET/PUT /admin/ai/budgets; H-1 ledger) -------------------------------------------------------
+export type BudgetRow = {
+  task: string; daily_limit: number | null; used_today: number; remaining: number | null; exhausted: boolean;
+  source: string | null; reserved_now?: number; open_reservations?: number; version?: number; editable?: boolean;
+};
+
+export function tokensText(n?: number | null): string {
+  return typeof n === 'number' && Number.isFinite(n) ? Math.round(n).toLocaleString('en-GB') : '—';
+}
+
+export function budgetSourceLabel(source?: string | null): string {
+  switch (source) {
+    case 'admin': return 'Set by an admin';
+    case 'environment': return 'Server environment';
+    case 'default': return 'Built-in default';
+    case 'admin_disabled': return 'Admin: no limit';
+    default: return 'No limit';
+  }
+}
+
+/** used + reserved as a share of the limit, 0-100 (null without a limit). */
+export function budgetUsePercent(b: BudgetRow): number | null {
+  if (!b.daily_limit || b.daily_limit <= 0) return null;
+  return Math.min(100, Math.round((100 * ((b.used_today ?? 0) + (b.reserved_now ?? 0))) / b.daily_limit));
+}
+
+/** "Resets in 5 h 12 min (00:00 UTC)" from the server's resets_at. */
+export function resetText(resetsAtIso?: string | null, now: Date = new Date()): string {
+  const t = resetsAtIso ? new Date(resetsAtIso).getTime() : NaN;
+  if (Number.isNaN(t)) return 'Resets at 00:00 UTC';
+  const mins = Math.max(0, Math.round((t - now.getTime()) / 60000));
+  const h = Math.floor(mins / 60);
+  return `Resets in ${h > 0 ? `${h} h ` : ''}${mins % 60} min (00:00 UTC)`;
+}
+
+/** What the admin is about to do, or the reason it is refused before anything is sent. */
+export function budgetChangeCheck(b: BudgetRow, text: string): { ok: true; value: number; summary: string; warning?: string } | { ok: false; error: string } {
+  if (b.editable === false) return { ok: false, error: 'This budget is set by the server, not in the admin.' };
+  const p = parseDailyTokens(text);
+  if (!p.ok) return p;
+  if (p.value === (b.daily_limit ?? 0)) return { ok: false, error: 'That is already the limit.' };
+  const from = b.daily_limit === null ? 'no limit' : `${tokensText(b.daily_limit)} tokens`;
+  const to = p.value === 0 ? 'no limit' : `${tokensText(p.value)} tokens`;
+  const inUse = (b.used_today ?? 0) + (b.reserved_now ?? 0);
+  const warning = p.value > 0 && p.value <= inUse
+    ? `Today ${tokensText(inUse)} tokens are already used or reserved, so new ${b.task.replace(/_/g, ' ')} calls are refused until 00:00 UTC.`
+    : undefined;
+  return { ok: true, value: p.value, summary: `${from} → ${to}. It applies at once on every server instance.`, warning };
+}
+
+/** A save error as the admin should read it (the server's 409 and 503 bodies carry {detail: {code, message}}). */
+export function stateErrorText(status: number, message: string, detail?: unknown): string {
+  const code = (detail && typeof detail === 'object' && 'code' in detail) ? String((detail as { code: unknown }).code) : '';
+  if (status === 409 || code === 'ai_state_conflict') {
+    return 'Someone changed this meanwhile. The screen has been reloaded with the current value: check it and save again.';
+  }
+  if (status === 503 || code === 'ai_state_unavailable') {
+    return 'AI settings and budgets are unavailable right now (the database cannot be reached), so nothing was saved and AI features are paused. Try again shortly.';
+  }
+  if (status === 0) return 'No connection to the server. Nothing was saved.';
+  if (status === 401 || status === 403) return 'Your admin session is not valid any more. Sign in again.';
+  return message || 'The change could not be saved.';
+}
+
+// ---- Model diagnostics (GET /admin/ai/models: model.diagnosis) ----------------------------------------------
+export type Diagnosis = {
+  enabled: boolean; configured: boolean; available: string; healthy: boolean | null; monitor_status?: string | null;
+  retired: boolean; retired_reason?: string | null; last_error_code?: string | null; last_http_status?: number | null;
+  last_error?: string; reason: string; recommendation?: string | null; failure_count?: number;
+};
+
+const AVAILABILITY_LABELS: Record<string, string> = {
+  available: 'Available', unavailable: 'Unavailable', request_rejected: 'Request rejected', rate_limited: 'Rate limited',
+  output_rejected: 'Answers, output rejected', credentials_rejected: 'Credentials rejected', unknown: 'Not checked yet',
+};
+
+export function availabilityLabel(a?: string | null): string {
+  return AVAILABILITY_LABELS[a ?? 'unknown'] ?? 'Unknown';
+}
+
+/** Five separate facts, in the order an admin reads them. */
+export function diagnosisFacts(d?: Diagnosis | null): { label: string; value: string; tone: MonitorTone }[] {
+  if (!d) return [];
+  const avTone: MonitorTone = d.available === 'available' ? 'ok'
+    : ['rate_limited', 'output_rejected', 'request_rejected'].includes(d.available) ? 'warn'
+    : d.available === 'unknown' ? 'neutral' : 'bad';
+  return [
+    { label: 'Admin switch', value: d.enabled ? 'Enabled' : 'Disabled', tone: d.enabled ? 'ok' : 'neutral' },
+    { label: 'Provider key', value: d.configured ? 'Configured' : 'Not configured', tone: d.configured ? 'ok' : 'bad' },
+    { label: 'Provider answer', value: availabilityLabel(d.available) + (d.last_http_status ? ` (HTTP ${d.last_http_status})` : ''), tone: avTone },
+    { label: 'Health monitor', value: d.healthy === null || d.healthy === undefined ? 'Not monitored' : d.healthy ? 'Healthy' : healthLabel(d.monitor_status), tone: d.healthy === null || d.healthy === undefined ? 'neutral' : d.healthy ? 'ok' : 'bad' },
+    { label: 'Lifecycle', value: d.retired ? 'Retired' : 'Current', tone: d.retired ? 'bad' : 'ok' },
+  ];
+}
+
+/** Active list first; retired models go to a separate, collapsed history section. */
+export function splitRetired<T extends { retired?: string | null; lifecycle?: string }>(models: T[]): { active: T[]; retired: T[] } {
+  const isRetired = (m: T) => !!m.retired || m.lifecycle === 'retired';
+  return { active: models.filter((m) => !isRetired(m)), retired: models.filter(isRetired) };
+}
+
+/** The Auto-Pinger switch as the admin sees it (policy: who decides; enabled: the effective state). */
+export function schedulerText(s: { policy?: string; enabled?: boolean; active?: boolean; leader?: { holder?: string | null; is_this_instance?: boolean } | null } | undefined): string {
+  if (!s) return '—';
+  if (s.policy === 'off') return 'Off (forbidden by the server setting)';
+  if (!s.enabled) return 'Off';
+  if (s.active) return 'On, running on this instance';
+  if (s.leader?.holder) return 'On, running on another instance';
+  return 'On, starting';
+}

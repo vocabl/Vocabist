@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { useRouter } from 'expo-router';
 import { View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -6,14 +7,9 @@ import { useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Card } from '@/src/components/Card';
 import { adminApi } from '@/src/api/admin';
-import { ApiError } from '@/src/api/client';
-import { Button } from '@/src/components/Button';
-import { Chip } from '@/src/components/Chip';
-import { Input } from '@/src/components/Input';
-import { InlineNotice } from '@/src/components/InlineNotice';
 import { AdminHeader, Loading, KeyValue, adminStyles } from '@/src/components/admin/AdminUI';
 import { ScrollView } from '@/src/components/Scrollable';
-import { msText, parseDailyTokens } from '@/src/utils/aiAdmin';
+import { msText } from '@/src/utils/aiAdmin';
 
 function DistBars({ data, color }: { data: Record<string, number>; color: string }) {
   const { colors: c } = useTheme();
@@ -39,33 +35,10 @@ export default function AdminUsage() {
   const styles = adminStyles();
   const { colors: c } = useTheme();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const q = useQuery({ queryKey: ['admin-usage'], queryFn: adminApi.usage, refetchInterval: 8000 });
   const bq = useQuery({ queryKey: ['admin-budgets'], queryFn: adminApi.budgets });
   const u = q.data;
-  const [budgetTask, setBudgetTask] = useState<string | null>(null);
-  const [limitText, setLimitText] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [budgetError, setBudgetError] = useState<string | null>(null);
-
-  const saveBudget = async () => {
-    if (!budgetTask) return;
-    const parsed = parseDailyTokens(limitText);
-    if (!parsed.ok) { setBudgetError(parsed.error); return; }
-    setSaving(true);
-    setBudgetError(null);
-    try {
-      const current = (bq.data?.budgets ?? []).find((b) => b.task === budgetTask);
-      await adminApi.setBudget(budgetTask, parsed.value, current?.version);
-      await bq.refetch();
-      setBudgetTask(null);
-      setLimitText('');
-    } catch (e) {
-      setBudgetError(e instanceof ApiError ? e.message : 'The limit could not be saved.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40 }]}>
       <AdminHeader title="AI Usage" subtitle="Observability (real data only)" />
@@ -115,28 +88,13 @@ export default function AdminUsage() {
           ) : null}
 
           <AppText weight="medium" size={15} style={styles.sectionTitle}>Daily token budgets</AppText>
-          <Card padded style={{ gap: 6 }} testID="usage-budgets">
-            {bq.isLoading ? <Loading /> : (bq.data?.budgets ?? []).map((b) => (
+          <Card padded style={{ gap: 6 }} testID="usage-budgets" onPress={() => router.push('/admin/budgets' as any)}>
+            {bq.isLoading ? <Loading /> : (bq.data?.budgets ?? []).filter((b) => b.daily_limit !== null).map((b) => (
               <KeyValue key={b.task} k={b.task.replace(/_/g, ' ')}
-                v={b.daily_limit === null ? `no limit (${b.used_today} used today)` : `${b.used_today} / ${b.daily_limit}${b.exhausted ? ' (exhausted)' : ''}`}
+                v={`${b.used_today} / ${b.daily_limit}${b.exhausted ? ' (exhausted)' : ''}`}
                 color={b.exhausted ? c.error : undefined} />
             ))}
-            {bq.data ? <AppText size={11} color={c.muted}>{bq.data.note}</AppText> : null}
-            <AppText size={12} weight="medium" style={{ marginTop: 8 }}>Set a limit</AppText>
-            <View style={bStyles.chips}>
-              {(bq.data?.budgets ?? []).map((b) => (
-                <Chip key={b.task} label={b.task.replace(/_/g, ' ')} selected={budgetTask === b.task}
-                  onPress={() => { setBudgetTask(b.task); setBudgetError(null); setLimitText(b.daily_limit ? String(b.daily_limit) : ''); }} />
-              ))}
-            </View>
-            {budgetTask ? (
-              <>
-                <Input label={`Daily tokens for ${budgetTask.replace(/_/g, ' ')} (0 = no limit)`} keyboardType="number-pad"
-                  value={limitText} onChangeText={setLimitText} testID="budget-limit" />
-                {budgetError ? <InlineNotice message={budgetError} testID="budget-error" /> : null}
-                <Button label="Save limit" size="md" loading={saving} onPress={saveBudget} testID="budget-save" />
-              </>
-            ) : null}
+            <AppText size={12} weight="medium" color={c.brand} testID="usage-open-budgets">View and change limits in AI Budgets →</AppText>
           </Card>
 
           <AppText weight="medium" size={15} style={styles.sectionTitle}>By model</AppText>

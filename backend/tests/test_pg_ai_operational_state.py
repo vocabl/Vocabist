@@ -803,7 +803,7 @@ def test_a_credential_like_provider_error_does_not_abort_the_fallback_chain(db_m
     res = run(gw.gateway.run_chat(Task.PRACTICE_GENERATION, [{"role": "user", "content": "x"}], max_tokens=20))
     assert res.ok and res.model_key == "nemotron-super-vl"
     err = one(pg, "SELECT last_error FROM public.ai_model_runtime WHERE model_key = 'nemotron-bolt'")
-    assert err == "[redacted: credential-like text]"
+    assert err.endswith("[redacted: credential-like text]") and err.startswith("provider_server_error HTTP 502")
     assert not one(pg, "SELECT count(*) FROM public.ai_model_runtime WHERE last_error ILIKE %s", "%" + "nv" + "api-%")
     run(state_store.set_routing(Task.PRACTICE_GENERATION, [], False, actor="admin-1"))
 

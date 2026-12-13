@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/src/api/client';
+import type { BudgetRow, Diagnosis } from '@/src/utils/aiAdmin';
 import { reviewQuery, type ContentBatch, type ReviewFilters } from '@/src/utils/adminReview';
 import type { PrereviewKind, PrereviewResult, PrereviewSummary } from '@/src/utils/prereview';
 
@@ -40,6 +41,8 @@ export type ModelInfo = {
   benchmark_date?: string | null;
   latency_ms?: { calls: number; median: number | null; p95: number | null } | null;
   reliability?: { http_calls?: number; http_ok?: number; valid_output?: number; valid_output_of?: number } | null;
+  // diagnostics (optional: an older backend does not send them)
+  last_error?: string; runtime_status?: string; settings_version?: number; diagnosis?: Diagnosis;
 };
 
 export type ProviderGroup = {
@@ -52,10 +55,19 @@ export type MonitorRow = {
   model: string; display_name: string; provider: string; lifecycle: string; monitoring_enabled: boolean; interval_s: number;
   status: string; last_checked: string | null; last_success: string | null; latency_ms: number | null;
   consecutive_failures: number; error_category: string | null; error: string; paused_reason: string | null; checking: boolean;
+  status_since?: string | null; last_failure?: string | null; http_status?: number | null; checks_total?: number;
+  next_check_in_s?: number | null;
+};
+export type SchedulerView = {
+  running: boolean; requested_by_environment: boolean; scope: string;
+  policy?: 'on' | 'off' | 'admin'; enabled?: boolean; active?: boolean; loop_running?: boolean; lock_held?: boolean;
+  refused_reason?: string | null; this_instance?: string; explanation?: string;
+  leader?: { holder: string | null; expires_at: string | null; is_this_instance: boolean } | null;
 };
 export type MonitorOverview = {
-  settings: { enabled: boolean; default_interval_s: number; intervals: number[]; max_fast_models: number };
-  scheduler: { running: boolean; requested_by_environment: boolean; scope: string };
+  settings: { enabled: boolean; default_interval_s: number; intervals: number[]; max_fast_models: number;
+    scheduler_enabled?: boolean; scheduler_policy?: 'on' | 'off' | 'admin' };
+  scheduler: SchedulerView;
   retention: { days: number; keep_per_model: number }; token_budget: { default_daily_tokens: number }; models: MonitorRow[];
 };
 
@@ -66,10 +78,8 @@ export type AiHealth = {
     circuit: { state: 'closed' | 'open' | 'half_open'; consecutive_failures: number; retry_in_s?: number | null } }[];
 };
 
-export type AiBudget = { task: string; daily_limit: number | null; used_today: number; remaining: number | null;
-  exhausted: boolean; source: string | null;
-  // H-1 (durable state): tokens reserved by calls in flight, and the saved setting's version for compare-and-swap
-  reserved_now?: number; open_reservations?: number; version?: number };
+export type AiBudget = BudgetRow & { day?: string | null };
+export type AiBudgets = { budgets: AiBudget[]; note: string; scope?: string; shared?: boolean; resets_at?: string; day?: string };
 
 export type AiBenchmark = {
   run: { main_run: { id: string; url: string; date: string; calls: number | null; commit: string } | null; notes: string[] };
@@ -106,6 +116,7 @@ export type RouteInfo = {
   task: string; required_capability: string; chain: string[];
   version?: number; updated_by?: string | null; updated_at?: string | null;
   enabled: boolean; is_override: boolean; invalid_models: string[];
+  retired_models?: string[]; unusable_models?: string[]; warnings?: string[];
   chain_detail?: { key: string; role: 'primary' | 'fallback'; model_id: string | null; display_name: string | null;
     timeout_s: number | null; lifecycle: string | null }[];
   default_chain?: string[];
@@ -166,7 +177,9 @@ export const adminApi = {
   toggleModel: (key: string, enabled: boolean) =>
     api<ModelInfo>(`/admin/ai/models/${key}/toggle`, { method: 'POST', body: { enabled } }),
   pingModel: (key: string) =>
-    api<{ model: string; status: string; latency_ms?: number; error?: string }>(`/admin/ai/models/${key}/ping`, { method: 'POST' }),
+    api<{ model: string; status: string; latency_ms?: number; error?: string; http_status?: number | null; method?: string;
+      detail?: string; reason?: string; recommendation?: string | null; dims?: number | null; compatible_with_store?: boolean;
+      note?: string }>(`/admin/ai/models/${key}/ping`, { method: 'POST' }),
   routing: () => api<{ routing: RouteInfo[]; tasks: string[] }>('/admin/ai/routing'),
   /** chain [] with enabled=false removes the override (the task goes back to its default chain). */
   /** expectedVersion: the version the admin saw; the server answers 409 if someone changed it meanwhile. */
@@ -179,11 +192,12 @@ export const adminApi = {
   monitorCheck: (model: string) => api<{ status: string }>(`/admin/ai/monitor/${encodeURIComponent(model)}/check`, { method: 'POST', body: {} }),
   monitorSetModel: (model: string, patch: { enabled?: boolean; interval_s?: number }) =>
     api<MonitorOverview>(`/admin/ai/monitor/${encodeURIComponent(model)}`, { method: 'PUT', body: patch }),
-  monitorSetGlobal: (patch: { enabled?: boolean; default_interval_s?: number }) =>
+  monitorSetGlobal: (patch: { enabled?: boolean; default_interval_s?: number; scheduler_enabled?: boolean }) =>
     api<MonitorOverview>('/admin/ai/monitor/settings', { method: 'PUT', body: patch }),
-  budgets: () => api<{ budgets: AiBudget[]; note: string }>('/admin/ai/budgets'),
+  budgets: () => api<AiBudgets>('/admin/ai/budgets'),
+  /** expectedVersion: the version the screen showed (0 = no saved budget yet); a newer database version is a 409. */
   setBudget: (task: string, daily_tokens: number, expectedVersion?: number) =>
-    api<{ budgets: AiBudget[] }>('/admin/ai/budgets', {
+    api<AiBudgets>('/admin/ai/budgets', {
       method: 'PUT', body: { task, daily_tokens, enabled: true,
         ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }) } }),
   usage: () => api<UsageAgg>('/admin/ai/usage'),
