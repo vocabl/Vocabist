@@ -16,11 +16,16 @@ on:
       - backend/ai/dedup.py
       - backend/benchmarks/similarity_floor/**
       - backend/benchmarks/retrieval/**
+      - backend/tools/ai_review_validate.py
+      - backend/tests/test_ai_review_validate.py
+      - docs/ai/reviews/**
   pull_request:
     paths:
       - backend/tools/similarity_floor_study.py
       - backend/ai/dedup.py
       - backend/benchmarks/similarity_floor/**
+      - backend/tools/ai_review_validate.py
+      - docs/ai/reviews/**
   workflow_dispatch:
 
 permissions:
@@ -49,5 +54,16 @@ jobs:
             sudo env -i PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" unshare --net -- "$PY" tools/similarity_floor_study.py analyze "$RAW" --pr11 "$PR11" --out "$RUNNER_TEMP/run$i"
           done
           diff -r "$RUNNER_TEMP/run1" "$RUNNER_TEMP/run2"
-          diff -r "$RUNNER_TEMP/run1" benchmarks/similarity_floor/results
+          diff -r -x ai_review "$RUNNER_TEMP/run1" benchmarks/similarity_floor/results
           echo "two offline runs are identical and equal the committed outputs"
+      - name: AI preliminary review validation (offline; outputs must be reproduced when the workbook is committed)
+        run: |
+          set -euo pipefail
+          python -m pip install -q pytest==9.1.1
+          PY=$(command -v python)
+          sudo env -i PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" unshare --net -- "$PY" -m pytest -q -p no:cacheprovider tests/test_ai_review_validate.py
+          if [ -f ../docs/ai/reviews/Vocabist_AI_Preliminary_Review_200_Items.xlsx ]; then
+            sudo env -i PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" unshare --net -- "$PY" tools/ai_review_validate.py --check
+          else
+            echo "::warning::docs/ai/reviews/Vocabist_AI_Preliminary_Review_200_Items.xlsx is not committed: AI review outputs not generated"
+          fi
