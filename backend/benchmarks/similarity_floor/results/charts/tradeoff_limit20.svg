@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" font-family="sans-serif" font-size="10">
+<text x="50" y="16" font-size="13">Recall@20 vs non-relevant results per query (limit 20)</text>
+<line x1="50" y1="250" x2="610" y2="250" stroke="#333"/>
+<line x1="50" y1="30" x2="50" y2="250" stroke="#333"/>
+<circle cx="143.7" cy="171.5" r="4" fill="#c53030"/>
+<text x="148.7" y="167.5">A</text>
+<circle cx="583.3" cy="53.0" r="4" fill="#2b6cb0"/>
+<text x="588.3" y="49.0">B</text>
+<circle cx="583.3" cy="53.0" r="4" fill="#2b6cb0"/>
+<text x="588.3" y="49.0">C-0.185</text>
+<circle cx="560.7" cy="53.0" r="4" fill="#2b6cb0"/>
+<text x="565.7" y="49.0">C-0.141</text>
+<circle cx="549.8" cy="53.0" r="4" fill="#2b6cb0"/>
+<text x="554.8" y="49.0">C-0.133</text>
+<circle cx="488.5" cy="53.0" r="4" fill="#2b6cb0"/>
+<text x="493.5" y="49.0">C-0.100</text>
+<circle cx="486.5" cy="53.0" r="4" fill="#2b6cb0"/>
+<text x="491.5" y="49.0">C-0.099</text>
+<circle cx="422.1" cy="67.8" r="4" fill="#2b6cb0"/>
+<text x="427.1" y="63.8">C-0.075</text>
+<circle cx="407.6" cy="67.8" r="4" fill="#2b6cb0"/>
+<text x="412.6" y="63.8">C-0.070</text>
+<circle cx="331.3" cy="97.4" r="4" fill="#2b6cb0"/>
+<text x="336.3" y="93.4">C-0.050</text>
+<circle cx="222.0" cy="138.2" r="4" fill="#2b6cb0"/>
+<text x="227.0" y="134.2">C-0.025</text>
+<circle cx="106.8" cy="186.3" r="4" fill="#2b6cb0"/>
+<text x="111.8" y="182.3">D+0.025</text>
+<circle cx="85.6" cy="227.0" r="4" fill="#2b6cb0"/>
+<text x="90.6" y="223.0">D+0.050</text>
+<circle cx="146.6" cy="160.3" r="4" fill="#2f855a"/>
+<text x="151.6" y="156.3">E-backfill1</text>
+<circle cx="169.6" cy="130.7" r="4" fill="#2f855a"/>
+<text x="174.6" y="126.7">E-backfill3</text>
+<circle cx="205.4" cy="108.5" r="4" fill="#2f855a"/>
+<text x="210.4" y="104.5">E-backfill5</text>
+<circle cx="175.5" cy="130.7" r="4" fill="#2f855a"/>
+<text x="180.5" y="126.7">E-relative-p50</text>
+<circle cx="306.5" cy="82.6" r="4" fill="#2f855a"/>
+<text x="311.5" y="78.6">E-relative-p75</text>
+<circle cx="427.9" cy="71.5" r="4" fill="#2f855a"/>
+<text x="432.9" y="67.5">E-relative-p90</text>
+<text x="44.0" y="264">0.0</text>
+<text x="4" y="253.0">0.34</text>
+<text x="156.0" y="264">4.0</text>
+<text x="4" y="209.0">0.43</text>
+<text x="268.0" y="264">8.1</text>
+<text x="4" y="165.0">0.53</text>
+<text x="380.0" y="264">12.1</text>
+<text x="4" y="121.0">0.62</text>
+<text x="492.0" y="264">16.2</text>
+<text x="4" y="77.0">0.72</text>
+<text x="604.0" y="264">20.2</text>
+<text x="4" y="33.0">0.82</text>
+<text x="50" y="290">x: non-relevant words returned per query (benchmark judgements); y: recall@20; red = production, green = adaptive</text></svg>

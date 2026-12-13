@@ -1,0 +1,53 @@
+name: Similarity floor study - offline analysis (deterministic)
+
+# Reproduces every number of docs/ai/SIMILARITY_FLOOR_RECALIBRATION.md from the committed raw file, offline:
+# no credentials, no database, no network (the analysis runs inside a network namespace with no interfaces), and
+# no third-party packages (standard library + the repository's own pure modules). Fails if the raw data is
+# missing, incomplete, duplicated or inconsistent with the corpus and the PR #11 fixtures, if the simulated
+# pipeline does not reproduce the recorded production results, if two runs differ, or if the committed outputs
+# differ from a fresh run.
+on:
+  push:
+    branches: [experiment/similarity-floor]
+    paths:
+      - .github/workflows/similarity-floor-analysis.yml
+      - backend/tools/similarity_floor_study.py
+      - backend/tools/retrieval_quality_experiment.py
+      - backend/ai/dedup.py
+      - backend/benchmarks/similarity_floor/**
+      - backend/benchmarks/retrieval/**
+  pull_request:
+    paths:
+      - backend/tools/similarity_floor_study.py
+      - backend/ai/dedup.py
+      - backend/benchmarks/similarity_floor/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-analysis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Analyse the committed raw file twice, without network, and compare with the committed outputs
+        run: |
+          set -euo pipefail
+          RAW=$(ls benchmarks/similarity_floor/raw/collect-*.json | sort | tail -1)
+          PR11=benchmarks/retrieval/results/run3-49140698109.json
+          sha256sum "$RAW" "$PR11" benchmarks/retrieval/description_queries.json
+          PY=$(command -v python)
+          for i in 1 2; do
+            sudo env -i PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" unshare --net -- "$PY" tools/similarity_floor_study.py analyze "$RAW" --pr11 "$PR11" --out "$RUNNER_TEMP/run$i"
+          done
+          diff -r "$RUNNER_TEMP/run1" "$RUNNER_TEMP/run2"
+          diff -r "$RUNNER_TEMP/run1" benchmarks/similarity_floor/results
+          echo "two offline runs are identical and equal the committed outputs"

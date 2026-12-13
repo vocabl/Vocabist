@@ -1,0 +1,23 @@
+{
+ "analysis_version": "1.0.0",
+ "inputs": {
+  "corpus_sha256": "64da8c4f0466e143ffe86fc01de1ae32f9303ae7dbaab86fb8d5d66ca4143c6a",
+  "fixture_sha256": "141cdac107742d636297f890caf5aeb8955adbda4bdeb7546aa514200210a578",
+  "pr11_run3_sha256": "cfd56fd54cc4073ffc5195d95bd11d3b97fe68ad575687f7579e3f751bccbd91",
+  "raw_collected_at": "2026-12-13T18:35:47Z",
+  "raw_git_sha": "7e3279ce0b78d0cdc1a48d8790c713c068655614",
+  "raw_sha256": "2646a1c3c64130241cdd88cd42a3ecd7434f6ffbaad224a90f98b858df3d613f",
+  "raw_workflow_run": "49147684468"
+ },
+ "outputs": {
+  "analysis.json": "13138dd737ab0b69d571cc2522cc171940fb73ab36cb5d0bb0fbfd9a6413ecb9",
+  "charts/precision_recall.svg": "88692238c5683cde990412d7da73698353db73369fca5be32ab802d7a0641c65",
+  "charts/scores_description.svg": "b68007bafb5fcaa69008a339c0678738e5bbe807ad8a91b3ba2f6d758f7cef1c",
+  "charts/scores_sentence.svg": "e3346617f1b5609a922b74ec697925fd733c9df7ba4b3735ff7dc8266ef10cc1",
+  "charts/tradeoff_limit20.svg": "8a7d6406b12539fef1d990825e46d33683f2ae31f90b4f6687b1f3f57cbad232",
+  "human_review/items.json": "15dbd1beb6f94dae808ad86f345e75cb6c46e560d8285873dc657089dc2d7af1",
+  "human_review/key.json": "93b1520107f352bdd2c3df872f619d0f4c750dc7f155f308557cf11c1f95f1b5",
+  "human_review/reviews_template.csv": "3d69ad86fc8a9c1450a1c562cf907f8d404f8c6c2e0850685e2dd72475bfc37e",
+  "tables.md": "213407776271b4d5907bb7f5174453b1cd3651b530ddd0d7778e3a67f28c6c3e"
+ }
+}

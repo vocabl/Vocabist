@@ -192,8 +192,8 @@ def query_metrics(ranked: Sequence[str], relevant: Sequence[str]) -> Dict[str, A
         hit = sum(1 for i in pos if i < k)
         m[f"recall@{k}"] = hit / len(rel) if rel else 0.0
         m[f"precision@{k}"] = hit / k
-        dcg = sum(1.0 / math.log2(i + 2) for i in pos if i < k)
-        idcg = sum(1.0 / math.log2(i + 2) for i in range(min(k, len(rel))))
+        dcg = math.fsum(1.0 / math.log2(i + 2) for i in pos if i < k)
+        idcg = math.fsum(1.0 / math.log2(i + 2) for i in range(min(k, len(rel))))
         m[f"ndcg@{k}"] = dcg / idcg if idcg else 0.0
     m["nonrel@5"] = sum(1 for x in ranked[:5] if x not in rel)
     m["nonrel@10"] = sum(1 for x in ranked[:10] if x not in rel)
@@ -208,8 +208,10 @@ METRICS = ["recall@1", "recall@5", "recall@10", "recall@20", "rr", "ndcg@5", "nd
 
 
 def mean(xs):
+    """math.fsum: correctly rounded, so results do not depend on the Python version (sum() of floats changed
+    in 3.12) or on summation order."""
     xs = list(xs)
-    return sum(xs) / len(xs) if xs else 0.0
+    return math.fsum(xs) / len(xs) if xs else 0.0
 
 
 _RESAMPLE_CACHE: Dict[Tuple[int, int, int], List[Any]] = {}
@@ -237,9 +239,9 @@ def paired(a: Sequence[float], b: Sequence[float], seed: int = SEED, resamples: 
     if all(abs(x) <= 1e-12 for x in d):
         ms = [0.0] * resamples
     else:
-        ms = sorted(sum(d[i] for i in s) / n for s in _resamples(n, seed, resamples))
+        ms = sorted(math.fsum(d[i] for i in s) / n for s in _resamples(n, seed, resamples))
     lo, hi = ms[int(0.025 * resamples)], ms[int(0.975 * resamples) - 1]
-    return {"n": n, "mean": round(sum(d) / n, 4), "ci95": [round(lo, 4), round(hi, 4)],
+    return {"n": n, "mean": round(math.fsum(d) / n, 4), "ci95": [round(lo, 4), round(hi, 4)],
             "excludes_zero": bool(lo > 0 or hi < 0),
             "wins": sum(1 for x in d if x > 1e-12), "ties": sum(1 for x in d if abs(x) <= 1e-12),
             "losses": sum(1 for x in d if x < -1e-12)}
@@ -391,8 +393,9 @@ def quantile(v: Sequence[float], p: float) -> float:
 
 def distribution(rows) -> Dict[str, Any]:
     out: Dict[str, Any] = {}
-    groups = {"all": rows, **{m: [r for r in rows if r["mode"] == m] for m in sorted({r["mode"] for r in rows})},
-              **{s: [r for r in rows if r["set"] == s] for s in ("description", "cloze")}}
+    groups = {"all": rows,
+              **{f"mode:{m}": [r for r in rows if r["mode"] == m] for m in sorted({r["mode"] for r in rows})},
+              **{f"set:{s}": [r for r in rows if r["set"] == s] for s in ("description", "cloze")}}
     for name, rs in groups.items():
         if not rs:
             continue
@@ -670,9 +673,11 @@ def cross_validate(rows, headword_of, folds: int = 5) -> Dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- human review sample (no labels)
-def human_review_sample(rows, lists, headword_of, raw, per_bucket: int = 40, proposal: str = "C-0.050") -> Dict[str, Any]:
+def human_review_sample(rows, lists, headword_of, raw, per_bucket: int = 40, proposal: str = "C-0.050",
+                        adaptive: str = "E-backfill3") -> Dict[str, Any]:
     """A deterministic, blinded sample for human relevance review. Buckets:
-       admitted_by_lower   words returned by the proposal (or no floor) but not by production
+       admitted_by_lower   words returned by a single lower floor (`proposal`) but not by production
+       admitted_by_adaptive words returned by the adaptive policy (`adaptive`) but not by production
        excluded_by_floor   words above rank 20 without a floor that production drops (incl. judged targets)
        random_production   random words production returns
        random_proposal     random words the proposal returns
@@ -680,11 +685,14 @@ def human_review_sample(rows, lists, headword_of, raw, per_bucket: int = 40, pro
     judgement is made here."""
     rng = random.Random(SEED + 101)
     prop = proposal if proposal in lists else next(k for k in lists if k.startswith("C"))
-    buckets: Dict[str, List[Tuple[int, str]]] = {"admitted_by_lower": [], "excluded_by_floor": [],
-                                                 "random_production": [], "random_proposal": []}
+    ad = adaptive if adaptive in lists else prop
+    buckets: Dict[str, List[Tuple[int, str]]] = {"admitted_by_lower": [], "admitted_by_adaptive": [],
+                                                 "excluded_by_floor": [], "random_production": [],
+                                                 "random_proposal": []}
     for i, r in enumerate(rows):
         a, p, b = lists["A"][i], lists[prop][i], lists["B"][i]
         buckets["admitted_by_lower"] += [(i, w) for w in p if w not in a]
+        buckets["admitted_by_adaptive"] += [(i, w) for w in lists[ad][i] if w not in a]
         buckets["excluded_by_floor"] += [(i, w) for w in b if w not in a and w not in p]
         buckets["random_production"] += [(i, w) for w in a]
         buckets["random_proposal"] += [(i, w) for w in p]
@@ -703,11 +711,15 @@ def human_review_sample(rows, lists, headword_of, raw, per_bucket: int = 40, pro
         out_items.append({"item": rid, "query": rows[i]["query"], "word": headword_of[w], "word_id": w})
         key.append({"item": rid, "query_id": rows[i]["id"], "bucket": name,
                     "benchmark_relevant": w == rows[i]["relevant"][0]})
-    return {"proposal": prop, "buckets": {k: len(v) for k, v in buckets.items()}, "per_bucket": per_bucket,
+    return {"proposal": prop, "adaptive": ad, "buckets": {k: len(v) for k, v in buckets.items()}, "per_bucket": per_bucket,
             "items": out_items, "key": key}
 
 
 # --------------------------------------------------------------------------- outputs: tables, charts
+KEY_POLICIES = ["A", "B", "C-0.025", "C-0.050", "C-0.100", "D+0.025", "E-backfill1", "E-backfill3", "E-backfill5",
+                "E-relative-p50"]
+
+
 def fmt(x, d=3):
     return "n/a" if x is None else (f"{x:.{d}f}" if isinstance(x, float) else str(x))
 
@@ -743,6 +755,32 @@ def render_tables(R: Dict[str, Any]) -> str:
                  f"{ci(v['nonrel'])} | {ci(v['results'])} | {v['rr']['wins']}/{v['rr']['ties']}/{v['rr']['losses']} | "
                  f"{c['target_gained']} / {c['target_lost']} | {c['queries_admitting_new_nonrelevant']} | "
                  f"{c['new_nonrelevant_total']} | {c['large_count_increase_no_gain']} |")
+    L.append("\n### Key policies by segment (limit 20)\n")
+    L.append("Cell: MRR; ΔMRR vs production [95% CI]; non-relevant words per query; share of queries with no result.\n")
+    keyp = [k for k in KEY_POLICIES if k in P]
+    L.append("| Segment (n) | " + " | ".join(keyp) + " |")
+    L.append("|" + "---|" * (len(keyp) + 1))
+    for sname, n in R["primary"]["segments"].items():
+        cells = []
+        for k in keyp:
+            e = P[k]["segments"][sname]
+            s = e["summary"]
+            if not n:
+                cells.append("–")
+                continue
+            d = f" ({ci(e['vs_A']['rr'])})" if "vs_A" in e else ""
+            cells.append(f"{s['mrr']:.3f}{d}; {s['nonrel']:.1f}; {s['empty']:.2f}")
+        L.append(f"| {sname} ({n}) | " + " | ".join(cells) + " |")
+    L.append("\n### Efficiency: judged-relevant words gained per non-relevant word added (limit 20, all queries)\n")
+    L.append("| Policy | targets gained | new non-relevant words | targets per 100 new non-relevant | queries with new non-relevant | empty → non-empty |")
+    L.append("|---|---|---|---|---|---|")
+    for k, e in P.items():
+        if k == "A":
+            continue
+        c = e["segments"]["all"]["changes"]
+        eff = 100.0 * c["target_gained"] / c["new_nonrelevant_total"] if c["new_nonrelevant_total"] else None
+        L.append(f"| {k} | {c['target_gained']} | {c['new_nonrelevant_total']} | {fmt(eff, 1)} | "
+                 f"{c['queries_admitting_new_nonrelevant']} | {c['empty_to_nonempty']} |")
     L.append("\n### By segment (limit 20): MRR, R@20, non-relevant/query, empty rate; ΔMRR vs production [95% CI]\n")
     segs = R["primary"]["segments"]
     show = ["A", "B"] + [k for k in P if k.startswith("C") or k.startswith("D") or k.startswith("E")]
@@ -899,7 +937,8 @@ def write_outputs(R: Dict[str, Any], out_dir: str) -> List[str]:
                                                    "the rubric in docs/ai/SIMILARITY_FLOOR_RECALIBRATION.md. Do not "
                                                    "open key.json until all reviews are recorded.",
                                                    "items": hr["items"]}, indent=1, sort_keys=True) + "\n"
-    files["human_review/key.json"] = json.dumps({"proposal": hr["proposal"], "buckets_available": hr["buckets"],
+    files["human_review/key.json"] = json.dumps({"proposal": hr["proposal"], "adaptive": hr["adaptive"],
+                                                 "buckets_available": hr["buckets"],
                                                  "per_bucket": hr["per_bucket"], "key": hr["key"]},
                                                 indent=1, sort_keys=True) + "\n"
     files["human_review/reviews_template.csv"] = "item,reviewer,label,notes\n" + "".join(
