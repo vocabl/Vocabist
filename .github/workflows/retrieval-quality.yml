@@ -5,7 +5,7 @@ name: Retrieval quality experiment (bounded, live)
 # search function public.match_word_embeddings), a temporary local AI state, the curated library committed in the
 # repository. No production database, no production AI state, no customer data, no deploy. The only secret is the
 # repository secret NVIDIA_API_KEY (environment; the provider adapter sends it only in the Authorization header).
-# Hard cap: max_calls (default 500) provider requests, paced at rpm (default 36). The mocked tests must pass first.
+# Hard cap: max_calls (default 760) provider requests, paced at rpm (default 36). The mocked tests must pass first.
 # Runs when this workflow or backend/benchmarks/retrieval/RUN changes on the experiment branch (the push trigger
 # registers a workflow that is not on the default branch), or manually.
 on:
@@ -18,7 +18,7 @@ on:
     inputs:
       max_calls:
         description: Hard cap on provider requests
-        default: "500"
+        default: "760"
       rpm:
         description: Maximum provider requests per minute
         default: "36"
@@ -103,7 +103,7 @@ jobs:
       - name: Bounded live experiment
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-          MAX_CALLS: ${{ github.event.inputs.max_calls || '500' }}
+          MAX_CALLS: ${{ github.event.inputs.max_calls || '760' }}
           RPM: ${{ github.event.inputs.rpm || '36' }}
         run: |
           test -n "$NVIDIA_API_KEY" || { echo "::error::NVIDIA_API_KEY secret is not available"; exit 1; }

@@ -198,7 +198,7 @@ def make_args(tmp_path, corpus, **kw):
     path = tmp_path / "fixture.json"
     path.write_text(json.dumps({"queries": [q for q in fx["queries"] if q["relevant"][0] in keys]}))
     a = dict(corpus=corpus, fixture=str(path), cloze_queries=3, max_queries=0, repeat=2, passage_batch=32,
-             rerank_timeout=5.0, max_calls=200, rpm=0)
+             rerank_timeout=5.0, max_calls=200, rpm=0, floorless=False)
     a.update(kw)
     return argparse.Namespace(**a)
 
@@ -240,6 +240,31 @@ def test_end_to_end_mocked(monkeypatch, tmp_path):
     assert all(v["status"] == "unavailable" for v in R["cost"].values())
     out = json.dumps(R, default=list)
     assert FAKE_KEY not in out and "Bearer" not in out
+    assert T.render_summary(R)
+
+
+def test_floorless_supplementary_arm(monkeypatch, tmp_path):
+    corpus = subset()
+    fake = FakeNvidia()
+    install(monkeypatch, fake)
+    args = make_args(tmp_path, corpus, floorless=True, cloze_queries=0, repeat=0)
+    meter = T.Meter(args.max_calls, 0)
+    try:
+        R = asyncio.run(T.run(args, store=T.MemoryStore(), meter=meter))
+    finally:
+        meter.restore()
+    nq = len(R["rows"])
+    assert R["stopped"] is None and nq == R["query_sets"]["description"]
+    for row in R["rows"]:
+        assert len(row["A20"]["ids"]) == len(corpus)                         # no floor: every word, top 20 max
+        for cfg in ("B20", "C20"):
+            assert sorted(row[cfg]["ids"]) == sorted(row["A20"]["ids"]) and row[cfg]["passages"] == len(corpus)
+    # no extra embedding call: the supplementary arm reuses the query vector
+    assert R["calls"]["by_tag"]["embed:query"]["calls"] == nq
+    assert R["calls"]["total"] == 1 + 5 * nq
+    s = R["summary"]["all"]
+    assert {"A20", "B20", "C20", "C20-A20", "C20-A", "B20-A"} <= set(s)
+    assert set(R["summary"]["candidates"]) == {"A", "A20"}
     assert T.render_summary(R)
 
 
@@ -310,5 +335,5 @@ def test_meter_paces_requests(monkeypatch):
             asyncio.run(p._post_url("https://x/v1/embeddings", {"model": "m", "input": ["a"]}, 1))
     finally:
         m.restore()
-    assert slept == [1.0, 1.0] and m.calls == 3 and [e["inputs"] for e in m.log] == [1, 1, 1]
+    assert slept == [1.0, 1.0] and m.calls == 3 and m.paced_ms == 2000.0 and [e["inputs"] for e in m.log] == [1, 1, 1]
     assert all("payload" not in e for e in m.log)

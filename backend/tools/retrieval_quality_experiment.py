@@ -247,7 +247,7 @@ class Meter:
         self._nv, self.max_calls, self.calls, self.log = nvidia, max_calls, 0, []
         self.interval = 60.0 / rpm if rpm and rpm > 0 else 0.0
         self._sleep, self._clock, self._next = sleep, clock, 0.0
-        self.tag, self.capped = "", False
+        self.tag, self.capped, self.paced_ms = "", False, 0.0
         self._orig = nvidia.NvidiaProvider._post_url
         meter = self
 
@@ -257,7 +257,9 @@ class Meter:
                 raise CapReached(f"hard cap of {meter.max_calls} provider calls reached")
             wait = meter._next - meter._clock()
             if wait > 0:
+                t_wait = meter._clock()
                 await meter._sleep(wait)
+                meter.paced_ms += (meter._clock() - t_wait) * 1000
             meter._next = meter._clock() + meter.interval
             meter.calls += 1
             p = payload or {}
@@ -394,6 +396,7 @@ class ExperimentRepo:
     def __init__(self, store, corpus):
         self.store, self.by_id = store, {w["id"]: w for w in corpus}
         self.timings: Dict[str, float] = {}
+        self.last_vector: Optional[list] = None
 
     def _t(self, k, t0):
         self.timings[k] = self.timings.get(k, 0.0) + (time.monotonic() - t0) * 1000
@@ -411,6 +414,7 @@ class ExperimentRepo:
     async def semantic_search(self, query_vector, *, threshold=0.3, limit=20, cefr=None, model, version):
         if not model or not version:
             raise ValueError("semantic_search requires the embedding model and version")
+        self.last_vector = list(query_vector)
         t0 = time.monotonic()
         rows = self.store.match("[" + ",".join(str(v) for v in query_vector) + "]", threshold, limit, model, version)
         self._t("rpc_ms", t0)
@@ -474,6 +478,9 @@ async def run(args, store=None, meter: Optional[Meter] = None) -> Dict[str, Any]
         "configs": {"A": f"{key} only (production hybrid_search)", "B": f"A + {RERANKERS['B']}",
                     "C": f"A + {RERANKERS['C']}"},
         "embedding_identity": {"registry_key": key, "model": model, "version": version, "dims": dims},
+        "supplementary": ({"A20": "Embed 1B top 20 from the same SQL function without the similarity floor "
+                                  "(semantic stage only)", "B20": f"A20 + {RERANKERS['B']}",
+                           "C20": f"A20 + {RERANKERS['C']}"} if args.floorless else None),
         "candidates": CANDIDATES, "rerank_timeout_s": args.rerank_timeout, "max_calls": args.max_calls,
         "rpm": args.rpm,
         "corpus": {"words": len(corpus), "source": "content_batches (A1_A2, B1, B2, C1_C2) + seed_data"},
@@ -501,12 +508,13 @@ async def run(args, store=None, meter: Optional[Meter] = None) -> Dict[str, Any]
         for qi, q in enumerate(queries):
             row = {"id": q["id"], "set": q["set"], "query": q["query"], "relevant": q["relevant"]}
             row["mode"] = search_mode(q["query"])
-            repo.timings = {}
+            repo.timings, repo.last_vector = {}, None
             meter.tag = "embed:query"
-            n_before = len(meter.log)
+            n_before, paced = len(meter.log), meter.paced_ms
             t0 = time.monotonic()
             res = await hybrid_search(repo, q["query"], limit=CANDIDATES)
-            total = (time.monotonic() - t0) * 1000
+            # wall time minus the meter's own pacing sleep (an artefact of the experiment, not of the search)
+            total = (time.monotonic() - t0) * 1000 - (meter.paced_ms - paced)
             emb_calls = [e for e in meter.log[n_before:] if e["tag"] == "embed:query"]
             if meter.capped:                            # hybrid_search swallows the refusal: stop, keep no row
                 R["stopped"] = f"hard cap of {meter.max_calls} provider calls reached at query {qi}"
@@ -519,16 +527,40 @@ async def run(args, store=None, meter: Optional[Meter] = None) -> Dict[str, Any]
                         "ms_rpc": round(repo.timings.get("rpc_ms", 0.0), 1),
                         "ms_exact": round(repo.timings.get("exact_ms", 0.0), 1),
                         **query_metrics(_ids(cands), q["relevant"])}
-            order = ["B", "C"] if qi % 2 == 0 else ["C", "B"]
-            for cfg in order:
-                meter.tag = f"rerank:{cfg}"
-                out = await rerank_candidates(q["query"], cands, model_key=RERANKERS[cfg], text_of=build_embedding_text,
-                                              enabled=True, timeout_s=args.rerank_timeout)
-                ids = _ids(out.items)
-                row[cfg] = {"ids": ids, "reranked": out.reranked, "error": out.error, "skipped": out.skipped,
-                            "ms_rerank": out.latency_ms,
-                            "ms_end_to_end": round(total + (out.latency_ms or 0), 1),
-                            **query_metrics(ids, q["relevant"])}
+            arms = [("B", "C", cands, total)]
+            if args.floorless:
+                # Supplementary: the same query vector, the same SQL function, no similarity floor (top 20 by
+                # cosine, semantic stage only). Shows what a reranker could do with a deeper candidate list.
+                vec = repo.last_vector
+                deep = []
+                if vec:
+                    t1 = time.monotonic()
+                    hits = store.match("[" + ",".join(str(v) for v in vec) + "]", -1.0, CANDIDATES, model, version)
+                    ms_rpc20 = (time.monotonic() - t1) * 1000
+                    deep = await repo.find_words_by_ids([h["word_id"] for h in hits])
+                    order_ix = {h["word_id"]: i for i, h in enumerate(hits)}
+                    deep.sort(key=lambda w: order_ix[w["id"]])
+                    row["A20"] = {"ids": _ids(deep), "ms_rpc": round(ms_rpc20, 1),
+                                  **query_metrics(_ids(deep), q["relevant"])}
+                else:
+                    row["A20"] = {"ids": [], "ms_rpc": None, **query_metrics([], q["relevant"])}
+                arms.append(("B20", "C20", deep, total - row["A"]["ms_rpc"] + (row["A20"]["ms_rpc"] or 0)))
+            for b_cfg, c_cfg, cand_list, base_ms in arms:
+                order = [b_cfg, c_cfg] if qi % 2 == 0 else [c_cfg, b_cfg]
+                for cfg in order:
+                    meter.tag = f"rerank:{cfg}"
+                    n_before, paced = len(meter.log), meter.paced_ms
+                    out = await rerank_candidates(q["query"], cand_list, model_key=RERANKERS[cfg[0]],
+                                                  text_of=build_embedding_text, enabled=True,
+                                                  timeout_s=args.rerank_timeout)
+                    net = None if out.latency_ms is None else round(out.latency_ms - (meter.paced_ms - paced), 1)
+                    http = [e for e in meter.log[n_before:] if e["tag"] == f"rerank:{cfg}"]
+                    ids = _ids(out.items)
+                    row[cfg] = {"ids": ids, "reranked": out.reranked, "error": out.error, "skipped": out.skipped,
+                                "ms_rerank": net, "ms_rerank_http": round(sum(e["ms"] for e in http), 1) if http else None,
+                                "passages": len(cand_list),
+                                "ms_end_to_end": round(base_ms + (net or 0), 1),
+                                **query_metrics(ids, q["relevant"])}
             if meter.capped:                            # a reranker was refused by the cap: incomplete row
                 R["stopped"] = f"hard cap of {meter.max_calls} provider calls reached at query {qi}"
                 break
@@ -542,8 +574,11 @@ async def run(args, store=None, meter: Optional[Meter] = None) -> Dict[str, Any]
                     continue
                 cands = [repo.by_id[i] for i in row["A"]["ids"]]
                 meter.tag = f"repeat:{cfg}"
+                paced = meter.paced_ms
                 out = await rerank_candidates(row["query"], cands, model_key=RERANKERS[cfg],
                                               text_of=build_embedding_text, enabled=True, timeout_s=args.rerank_timeout)
+                if out.latency_ms is not None:
+                    out.latency_ms = round(out.latency_ms - (meter.paced_ms - paced), 1)
                 if not out.reranked:
                     agree.append({"id": row["id"], "error": out.error})
                     continue
@@ -576,29 +611,41 @@ async def run(args, store=None, meter: Optional[Meter] = None) -> Dict[str, Any]
     return R
 
 
+DELTAS = [("B", "A"), ("C", "A"), ("C", "B"), ("B20", "A20"), ("C20", "A20"), ("C20", "B20"), ("B20", "A"),
+          ("C20", "A")]
+
+
 def summarize(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     out: Dict[str, Any] = {}
+    deep = bool(rows) and all("A20" in r for r in rows)
+    cfgs = ["A", "B", "C"] + (["A20", "B20", "C20"] if deep else [])
+    rerank_cfgs = [c for c in cfgs if c[0] in RERANKERS]
     sets = {"all": list(rows), "description": [r for r in rows if r["set"] == "description"],
             "cloze": [r for r in rows if r["set"] == "cloze"]}
     for name, rs in sets.items():
         s: Dict[str, Any] = {"n": len(rs)}
-        for cfg in ("A", "B", "C"):
+        for cfg in cfgs:
             s[cfg] = aggregate([r[cfg] for r in rs])
-        for cfg in ("B", "C"):
-            s[f"{cfg}-A"] = {m: paired_delta([r["A"][m] for r in rs], [r[cfg][m] for r in rs])
-                             for m in ("rr", "ndcg@10", "recall@1", "recall@5")}
-        s["C-B"] = {m: paired_delta([r["B"][m] for r in rs], [r["C"][m] for r in rs]) for m in ("rr", "ndcg@10")}
+        for x, base in DELTAS:
+            if x in cfgs and base in cfgs:
+                s[f"{x}-{base}"] = {m: paired_delta([r[base][m] for r in rs], [r[x][m] for r in rs])
+                                    for m in ("rr", "ndcg@10", "recall@1", "recall@5")}
         out[name] = s
     a = [r["A"] for r in rows]
-    lat = {"A": {"query_embed": latency_stats([x["ms_query_embed"] for x in a]),
-                 "rpc": latency_stats([x["ms_rpc"] for x in a]), "exact": latency_stats([x["ms_exact"] for x in a]),
-                 "end_to_end": latency_stats([x["ms_total"] for x in a])}}
-    for cfg in ("B", "C"):
+    lat: Dict[str, Any] = {"A": {"query_embed": latency_stats([x["ms_query_embed"] for x in a]),
+                                 "rpc": latency_stats([x["ms_rpc"] for x in a]),
+                                 "exact": latency_stats([x["ms_exact"] for x in a]),
+                                 "end_to_end": latency_stats([x["ms_total"] for x in a])}}
+    if deep:
+        lat["A20"] = {"rpc": latency_stats([r["A20"]["ms_rpc"] for r in rows])}
+    for cfg in rerank_cfgs:
         xs = [r[cfg] for r in rows]
         rer = [x["ms_rerank"] for x in xs if x["reranked"]]
         lat[cfg] = {"rerank": latency_stats(rer),
+                    "rerank_http": latency_stats([x["ms_rerank_http"] for x in xs if x["reranked"]]),
                     "end_to_end": latency_stats([x["ms_end_to_end"] for x in xs]),
-                    "over_budget": {str(b): sum(1 for v in rer if v > b) for b in TIMEOUT_BUDGETS_MS}}
+                    "over_budget": {str(b): sum(1 for v in rer if v > b) for b in TIMEOUT_BUDGETS_MS},
+                    "passages": latency_stats([x["passages"] for x in xs if x["reranked"]])}
     out["latency_ms"] = lat
     out["errors"] = {
         "A": {"semantic_unavailable": sum(1 for x in a if not x["semantic_available"]),
@@ -607,10 +654,11 @@ def summarize(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
                  "fallback_to_A": sum(1 for r in rows if r[cfg]["error"]),
                  "timeouts": sum(1 for r in rows if r[cfg]["error"] == "timeout"),
                  "by_code": _count(r[cfg]["error"] for r in rows if r[cfg]["error"]),
-                 "skipped_empty": sum(1 for r in rows if r[cfg]["skipped"] == "empty")} for cfg in ("B", "C")}}
-    out["candidates"] = {"mean": round(statistics.mean([len(x["ids"]) for x in a]), 2) if a else None,
-                         "empty": sum(1 for x in a if not x["ids"]),
-                         "relevant_in_candidates": sum(1 for x in a if x["rank"] is not None)}
+                 "skipped_empty": sum(1 for r in rows if r[cfg]["skipped"] == "empty")} for cfg in rerank_cfgs}}
+    out["candidates"] = {c: {"mean": round(statistics.mean([len(r[c]["ids"]) for r in rows]), 2),
+                             "empty": sum(1 for r in rows if not r[c]["ids"]),
+                             "relevant_in_candidates": sum(1 for r in rows if r[c]["rank"] is not None)}
+                         for c in (["A", "A20"] if deep else ["A"])} if rows else {}
     return out
 
 
@@ -657,10 +705,14 @@ def render_summary(R: Dict[str, Any]) -> str:
         L.append(f"\n[{name}] n={s['n']}")
         L.append("cfg  " + "  ".join(f"{k:>12}" for k in ("mrr", "recall@1", "recall@5", "recall@10", "ndcg@10",
                                                           "precision@5", "recall@20")))
-        for cfg in ("A", "B", "C"):
+        for cfg in ("A", "B", "C", "A20", "B20", "C20"):
+            if cfg not in s:
+                continue
             L.append(f"{cfg:<4} " + "  ".join(f"{s[cfg][k]['mean']:>12.3f}" for k in (
                 "mrr", "recall@1", "recall@5", "recall@10", "ndcg@10", "precision@5", "recall@20")))
-        for d in ("B-A", "C-A", "C-B"):
+        for d in [f"{x}-{y}" for x, y in DELTAS]:
+            if d not in s:
+                continue
             x = s[d]["rr"]
             L.append(f"{d} MRR delta {x['mean']:+.4f} CI95 {x['ci95']} wins/ties/losses "
                      f"{x['wins']}/{x['ties']}/{x['losses']}")
@@ -678,7 +730,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dsn", default=os.environ.get("VOCABIST_PG_TEST_DSN", ""))
     ap.add_argument("--out", required=True)
-    ap.add_argument("--max-calls", type=int, default=int(os.environ.get("MAX_CALLS", "500")))
+    ap.add_argument("--max-calls", type=int, default=int(os.environ.get("MAX_CALLS", "760")))
     ap.add_argument("--rpm", type=float, default=float(os.environ.get("RPM", "36")))
     ap.add_argument("--cloze-queries", type=int, default=60)
     ap.add_argument("--max-queries", type=int, default=0)
@@ -687,6 +739,8 @@ def main(argv=None) -> int:
     ap.add_argument("--rerank-timeout", type=float, default=15.0,
                     help="generous on purpose: the experiment measures latency; budgets are evaluated afterwards")
     ap.add_argument("--fixture", default=FIXTURE)
+    ap.add_argument("--no-floorless", dest="floorless", action="store_false",
+                    help="skip the supplementary arm (top 20 without the similarity floor, reranked)")
     args = ap.parse_args(argv)
     args.corpus = None
     if not os.environ.get("NVIDIA_API_KEY"):
