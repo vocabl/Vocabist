@@ -187,6 +187,17 @@ def routing_view(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
         chain = configured_chain(task, cfg)
         routing = (cfg or {}).get("routing", {})
         entry = routing.get(task, {})
+        retired = [k for k in chain if is_retired(k)]
+        unusable = [k for k in chain if not registry.get_model(k) or not registry.get_model(k).routable
+                    or not capability_valid(task, k)]
+        warnings: List[str] = []
+        if retired:
+            # a saved override written before the model was retired: it is kept (and audited) as saved, but those
+            # models are skipped at run time (registry.is_enabled), never called
+            warnings.append(f"retired model(s) {', '.join(retired)} in this chain are skipped; edit the chain to remove them")
+        if chain and len(unusable) == len(chain):
+            warnings.append("no model in this chain can serve the task: requests fail until the chain is changed "
+                            "(there is no silent switch to another model)")
         out.append({
             "task": task,
             "required_capability": TASK_REQUIRED_CAPABILITY.get(task),
@@ -194,7 +205,9 @@ def routing_view(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
             "enabled": entry.get("enabled", True),
             "is_override": bool(entry.get("chain")),
             "invalid_models": [k for k in chain if not capability_valid(task, k) or is_retired(k)],
-            "retired_models": [k for k in chain if is_retired(k)],
+            "retired_models": retired,
+            "unusable_models": unusable,
+            "warnings": warnings,
             # --- Phase 2 ---
             "chain_detail": _chain_detail(task, chain),
             "default_chain": list(DEFAULT_ROUTING.get(task, [])),

@@ -159,7 +159,10 @@ def test_budget_round_trip_and_removal(client):
     assert r.status_code == 200
     row = {b["task"]: b for b in r.json()["budgets"]}[Task.VOCABULARY_GENERATION]
     assert row["daily_limit"] == 250000 and row["used_today"] == 0 and row["source"] == "admin"
-    assert {b["task"] for b in client.get("/api/admin/ai/budgets", headers=H()).json()["budgets"]} == set(ALL_TASKS)
+    rows = client.get("/api/admin/ai/budgets", headers=H()).json()["budgets"]
+    # every admin-settable task, plus the monitor's own budget shown read-only
+    assert {b["task"] for b in rows} == set(ALL_TASKS) | {"model_health_check"}
+    assert all(b["editable"] is (b["task"] in ALL_TASKS) for b in rows)
     r = client.put("/api/admin/ai/budgets", json={"task": Task.VOCABULARY_GENERATION, "daily_tokens": 0}, headers=H())
     assert {b["task"]: b for b in r.json()["budgets"]}[Task.VOCABULARY_GENERATION]["daily_limit"] is None
 

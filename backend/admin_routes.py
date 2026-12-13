@@ -168,6 +168,24 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _next_utc_midnight() -> str:
+    from datetime import timedelta
+    now = datetime.now(timezone.utc)
+    return (now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)).isoformat()
+
+
+async def _budget_rows(cfg):
+    """Every admin-settable task, plus the model-health monitor's own budget (read-only here: environment
+    MONITOR_DEFAULT_DAILY_TOKENS / AI_TOKEN_BUDGET_MODEL_HEALTH_CHECK or its built-in default)."""
+    rows = await ai_budget.status(cfg, list(ALL_TASKS) + [ai_monitor.MONITOR_TASK],
+                                  defaults={ai_monitor.MONITOR_TASK: ai_monitor.default_daily_tokens()})
+    for r in rows:
+        r["editable"] = r["task"] in ALL_TASKS
+        if not r.get("source") and r.get("daily_limit") is None:
+            r["source"] = "none"
+    return rows
+
+
 def _public_validation(v: Dict[str, Any]) -> Dict[str, Any]:
     """Validation result for an error response: codes and messages only. normalized_data is
     the whole record (with datetimes, so not JSON-serialisable) and is never needed there."""
@@ -323,9 +341,22 @@ def build_admin_router(repo, get_current_user):
         cfg_models = cfg.get("models", {})
         meta = cfg.get("_meta") or {}
         models = [registry.merge_state(s, cfg_models) for s in registry.all_models()]
+        try:
+            health_state = (await state_store.load_monitor_state()).get("models", {})
+        except ai_state.StateUnavailable:
+            health_state = {}
         for m in models:
             m["settings_version"] = int((meta.get(f"model:{m['key']}") or {}).get("version") or 0)
-        return {"models": models, "state_backend": ai_state.info()}
+            rec = health_state.get(m["key"]) or {}
+            d = m.get("diagnosis") or {}
+            if rec.get("status") and rec.get("status") != "UNKNOWN" and not d.get("retired"):
+                d["monitor_status"] = rec.get("status")
+                d["healthy"] = rec.get("status") == "AVAILABLE"
+                d["monitor_last_checked"] = rec.get("last_checked")
+                d["monitor_error"] = rec.get("last_error") or ""
+        return {"models": models, "state_backend": ai_state.info(),
+                "counts": {"active": sum(1 for m in models if not m.get("retired")),
+                           "retired": sum(1 for m in models if m.get("retired"))}}
 
     @router.post("/ai/models/{key}/toggle")
     async def toggle_model(key: str, body: ModelToggleBody, admin: dict = Depends(get_current_admin)):
@@ -426,7 +457,8 @@ def build_admin_router(repo, get_current_user):
     @router.get("/ai/budgets")
     async def get_budgets(admin: dict = Depends(get_current_admin)):
         cfg = await state_store.load_config()
-        return {"budgets": await ai_budget.status(cfg, ALL_TASKS), "scope": scope_note(),
+        return {"budgets": await _budget_rows(cfg), "scope": scope_note(), "shared": ai_state.mode() == "database",
+                "resets_at": _next_utc_midnight(), "day": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
                 "deployment": ai_deployment.assess(), "state_backend": ai_state.info(),
                 "note": "Daily limit per task, UTC day. Every provider attempt reserves its maximum tokens first and "
                         "is refused when the reservation does not fit; unused tokens are released afterwards and "
@@ -442,7 +474,8 @@ def build_admin_router(repo, get_current_user):
             "ai budget changed: task=%s daily_tokens=%s enabled=%s by admin=%s",
             body.task, body.daily_tokens, body.enabled, admin.get("user_id"))
         cfg = await state_store.load_config()
-        return {"budgets": await ai_budget.status(cfg, ALL_TASKS)}
+        return {"budgets": await _budget_rows(cfg), "scope": scope_note(), "shared": ai_state.mode() == "database",
+                "resets_at": _next_utc_midnight()}
 
     # ------------------------------------------------------------------ #
     # AI — MODEL HEALTH MONITOR (see docs/ai/MONITORING.md)

@@ -63,6 +63,9 @@ INTERVALS = (30, 60, 300)            # seconds: fast, normal (default), slow
 DEFAULT_INTERVAL_S = 60
 MAX_FAST_MODELS = 3                  # 30 s polling is for a few selected models only
 MAX_BACKOFF_S = 300
+DEFINITIVE_BACKOFF_S = 3600
+SLOW_RETRY_CATEGORIES = {"endpoint_missing", "auth_error", "configuration_error"}
+IDLE_TICK_S = 15.0                   # how often a disabled Auto-Pinger re-reads its switch
 PROBE_MAX_TOKENS = 24
 PROBE_RESERVE_TOKENS = 64            # prompt estimate + 24 output tokens, rounded up
 SCHEDULER_LEASE = "monitor-scheduler"
@@ -112,8 +115,30 @@ def keep_per_model() -> int:
     return max(50, _env_int("AI_MONITOR_KEEP_PER_MODEL", 1000))
 
 
+def scheduler_policy() -> str:
+    """Who decides whether the Auto-Pinger runs:
+      "on"    AI_MONITOR_SCHEDULER=1/true/yes: the environment turns it on (the admin switch cannot turn it off);
+      "off"   AI_MONITOR_SCHEDULER=0/false/no/off: the environment forbids it (the admin switch cannot turn it on);
+      "admin" unset: the saved admin setting monitor:global.scheduler_enabled decides, default OFF. Database mode
+              only (the PostgreSQL lease makes one leader across instances); local mode needs the variable."""
+    v = os.environ.get("AI_MONITOR_SCHEDULER", "").strip().lower()
+    if v in ("1", "true", "yes", "on"):
+        return "on"
+    if v in ("0", "false", "no", "off"):
+        return "off"
+    return "admin"
+
+
 def scheduler_requested() -> bool:
-    return os.environ.get("AI_MONITOR_SCHEDULER", "").strip().lower() in ("1", "true", "yes")
+    return scheduler_policy() == "on"
+
+
+def scheduler_enabled(mon_cfg: Optional[Dict[str, Any]]) -> bool:
+    """The effective Auto-Pinger switch (see scheduler_policy). Never on by default."""
+    p = scheduler_policy()
+    if p != "admin":
+        return p == "on"
+    return (mon_cfg or {}).get("scheduler_enabled") is True
 
 
 def utc_now() -> str:
@@ -178,28 +203,39 @@ def _probe_spec(spec: registry.ModelSpec) -> registry.ModelSpec:
     return s
 
 
-async def _send(spec: registry.ModelSpec) -> Tuple[Dict[str, Any], Optional[str], List[Dict[str, Any]], str]:
-    """-> (raw usage, served model, messages used for the estimate, output text)."""
+def probe_request(spec: registry.ModelSpec):
+    """(kind, send, messages for the token estimate): the ONE minimal request per capability, shared by the monitor
+    and the admin "Ping". Each capability goes to its own endpoint: a rerank model is asked to rank two passages on
+    the retrieval endpoint, never sent a chat completion (which NVIDIA answers with 404 for a rerank model)."""
     provider = get_provider(spec.provider)
     ps = _probe_spec(spec)
     if spec.has(Capability.EMBEDDING):
-        out = await provider.embed(ps, ["health check"], input_type="query")
-        dims = spec.embedding_dims
-        vecs = out.get("vectors") or []
-        if not vecs or (dims and any(not isinstance(v, list) or len(v) != dims for v in vecs)):
-            raise errors.MalformedOutput("embedding probe returned an unexpected vector")
-        return out.get("usage") or {}, out.get("served_model"), [{"content": "health check"}], ""
+        return "embedding", (lambda: provider.embed(ps, ["health check"], input_type="query")), [{"content": "health check"}]
     if spec.has(Capability.SPEECH):
-        await provider.speech(ps, "ok")
-        return {}, None, [{"content": "ok"}], ""
+        return "speech", (lambda: provider.speech(ps, "ok")), [{"content": "ok"}]
     if spec.has(Capability.RERANK):
-        out = await provider.rerank(ps, "health", ["a", "b"])
-        return out.get("usage") or {}, None, [{"content": "health a b"}], ""
+        return "rerank", (lambda: provider.rerank(ps, "health", ["a", "b"])), [{"content": "health a b"}]
     if spec.has(Capability.TRANSLATION) and not spec.has(Capability.CHAT):
         msgs = [{"role": "user", "content": "Translate to French: hello"}]
     else:
         msgs = [{"role": "user", "content": "Reply with: ok"}]
-    out = await provider.chat(ps, msgs, temperature=0.0, max_tokens=PROBE_MAX_TOKENS)
+    return "chat", (lambda: provider.chat(ps, msgs, temperature=0.0, max_tokens=PROBE_MAX_TOKENS)), msgs
+
+
+async def _send(spec: registry.ModelSpec) -> Tuple[Dict[str, Any], Optional[str], List[Dict[str, Any]], str]:
+    """-> (raw usage, served model, messages used for the estimate, output text)."""
+    kind, send, msgs = probe_request(spec)
+    out = await send() or {}
+    if kind == "embedding":
+        dims = spec.embedding_dims
+        vecs = out.get("vectors") or []
+        if not vecs or (dims and any(not isinstance(v, list) or len(v) != dims for v in vecs)):
+            raise errors.MalformedOutput("embedding probe returned an unexpected vector")
+        return out.get("usage") or {}, out.get("served_model"), msgs, ""
+    if kind == "speech":
+        return {}, None, msgs, ""
+    if kind == "rerank":
+        return out.get("usage") or {}, None, msgs, ""
     return out.get("usage") or {}, out.get("served_model"), msgs, out.get("text") or ""
 
 
@@ -299,8 +335,11 @@ def next_delay(interval_s: int, rec: Dict[str, Any], rng: random.Random = random
     as a floor."""
     n = int(rec.get("consecutive_failures", 0))
     base = float(interval_s)
+    # a definitive failure (404/410 endpoint missing, rejected credentials, no configuration) will not fix itself in
+    # minutes: back off up to an hour instead of re-asking every 5 minutes
+    cap = DEFINITIVE_BACKOFF_S if rec.get("last_error_category") in SLOW_RETRY_CATEGORIES else MAX_BACKOFF_S
     if n >= 2:
-        base = max(base, min(MAX_BACKOFF_S, interval_s * (2 ** (n - 1))))
+        base = max(base, min(cap, interval_s * (2 ** (n - 1))))
     delay = base * (1 + rng.uniform(-JITTER, JITTER))
     until = rec.get("retry_after_until")
     if until:
@@ -347,7 +386,8 @@ def resolved_settings(mon: Optional[Dict[str, Any]], cfg_models: Dict[str, Any])
         models[spec.key] = {"enabled": bool(own.get("enabled", default_on)),
                             "interval_s": int(own.get("interval_s", default_interval)),
                             "customised": bool(own)}
-    return {"enabled": bool(mon.get("enabled", True)), "default_interval_s": int(default_interval), "models": models}
+    return {"enabled": bool(mon.get("enabled", True)), "default_interval_s": int(default_interval), "models": models,
+            "scheduler_enabled": mon.get("scheduler_enabled") is True}
 
 
 async def update_settings(*, global_patch: Optional[Dict[str, Any]] = None, model: Optional[str] = None,
@@ -359,6 +399,10 @@ async def update_settings(*, global_patch: Optional[Dict[str, Any]] = None, mode
         patch: Dict[str, Any] = {}
         if "enabled" in global_patch:
             patch["enabled"] = bool(global_patch["enabled"])
+        if "scheduler_enabled" in global_patch:
+            if not isinstance(global_patch["scheduler_enabled"], bool):
+                raise MonitorError("scheduler_enabled must be true or false")
+            patch["scheduler_enabled"] = global_patch["scheduler_enabled"]
         if "default_interval_s" in global_patch:
             if global_patch["default_interval_s"] not in INTERVALS:
                 raise MonitorError(f"interval must be one of {list(INTERVALS)} seconds")
@@ -406,6 +450,7 @@ class Monitor:
         self._manual_times: Deque[float] = deque()
         self._last_prune = 0.0
         self.running = False
+        self.active = False                   # this process is the leader and the Auto-Pinger is switched on
         self.lock_held = False
         self.refused_reason: Optional[str] = None
         self.started_at: Optional[str] = None
@@ -564,22 +609,57 @@ class Monitor:
         self.started_at = utc_now()
         try:
             while not self._stop.is_set():
+                wait = tick_s
                 try:
-                    if await self._hold_lease():
+                    if not await self._switched_on():
+                        # the Auto-Pinger is off: probe nothing, hold no lease, re-read the switch now and then
+                        self.active = False
+                        await self._give_up_lease()
+                        wait = max(tick_s, IDLE_TICK_S)
+                    elif await self._hold_lease():
+                        self.active = True
                         await self.tick()
+                    else:
+                        self.active = False             # another instance is the leader
                 except Exception as e:  # noqa: BLE001
+                    self.active = False
                     log.warning("model health scheduler pass failed: %s", type(e).__name__)
                 try:
-                    await asyncio.wait_for(self._stop.wait(), timeout=tick_s)
+                    await asyncio.wait_for(self._stop.wait(), timeout=wait)
                 except asyncio.TimeoutError:
                     pass
         finally:
             self.running = False
+            self.active = False
+
+    async def _switched_on(self) -> bool:
+        if scheduler_policy() == "on":
+            return True
+        cfg = await state_store.load_config()
+        if cfg.get("_stale"):
+            return False                            # never act on a stale copy of the switch during an outage
+        return scheduler_enabled(cfg.get("monitor"))
+
+    async def _give_up_lease(self) -> None:
+        if state_backend.mode() == "database" and self.lock_held:
+            try:
+                await (await state_backend.ensure()).lease_release(SCHEDULER_LEASE, state_backend.instance_id())
+            except Exception:  # noqa: BLE001 - the lease then expires after its TTL
+                pass
+        if state_backend.mode() == "database":
+            self.lock_held = False
 
     def start(self) -> bool:
-        """Start the scheduler in this process if the deployment asked for it and no other worker on this disk
-        already holds the lock. Returns whether it started."""
-        if not scheduler_requested():
+        """Start the scheduler loop in this process. Returns whether it started.
+
+        Environment "on": as before (local mode takes the file lock). Environment unset ("admin"): database mode
+        only; the loop starts but probes nothing until an admin switches the Auto-Pinger on, and only the holder of
+        the PostgreSQL lease probes. Environment "off": never."""
+        policy = scheduler_policy()
+        if policy == "off":
+            self.refused_reason = "AI_MONITOR_SCHEDULER is set to off on this server"
+            return False
+        if policy == "admin" and state_backend.mode() != "database":
             return False
         topo = deployment.assess()
         if not topo["scheduler_allowed"]:
@@ -630,7 +710,10 @@ class Monitor:
         return self.lock_held
 
     def scheduler_view(self) -> Dict[str, Any]:
-        return {"requested_by_environment": scheduler_requested(), "running": self.running, "lock_held": self.lock_held,
+        return {"requested_by_environment": scheduler_requested(), "policy": scheduler_policy(),
+                "loop_running": self.running, "active": self.active,
+                "running": self.running and self.active, "lock_held": self.lock_held,
+                "this_instance": state_backend.instance_id(),
                 "started_at": self.started_at, "refused_reason": self.refused_reason, "in_flight": sorted(self._inflight),
                 "deployment": deployment.assess(),
                 "state_backend": state_backend.mode(),
@@ -664,12 +747,55 @@ async def overview() -> Dict[str, Any]:
             "next_check_in_s": (max(0, round(r["next_due_ts"] - time.time())) if r.get("next_due_ts") and s["enabled"]
                                 and mon["enabled"] else None),
             "checking": spec.key in monitor._inflight})
+    sched = monitor.scheduler_view()
+    sched["enabled"] = scheduler_enabled(cfg.get("monitor"))
+    sched["leader"] = None
+    if state_backend.mode() == "database":
+        try:
+            lease = await (await state_backend.ensure()).lease_get(SCHEDULER_LEASE)
+        except state_backend.StateUnavailable:
+            lease = None
+        try:
+            if lease and lease.get("now") and datetime.fromisoformat(str(lease["expires_at"])) < \
+                    datetime.fromisoformat(str(lease["now"])):
+                lease = None                        # expired: nobody leads right now
+        except (KeyError, ValueError, TypeError):
+            pass
+        if lease:
+            sched["leader"] = {"holder": lease.get("holder"), "expires_at": lease.get("expires_at"),
+                               "is_this_instance": lease.get("holder") == state_backend.instance_id()}
+    sched["explanation"] = scheduler_explanation(sched, mon)
     return {"settings": {"enabled": mon["enabled"], "default_interval_s": mon["default_interval_s"],
+                         "scheduler_enabled": mon["scheduler_enabled"], "scheduler_policy": scheduler_policy(),
                          "intervals": list(INTERVALS), "max_fast_models": MAX_FAST_MODELS},
-            "scheduler": monitor.scheduler_view(), "statuses": list(ALL_STATUSES),
+            "scheduler": sched, "statuses": list(ALL_STATUSES),
             "retention": {"days": retention_days(), "keep_per_model": keep_per_model()},
             "token_budget": {"task": MONITOR_TASK, "default_daily_tokens": default_daily_tokens()},
             "models": rows}
+
+
+def scheduler_explanation(sched: Dict[str, Any], mon: Dict[str, Any]) -> str:
+    """One sentence: why automatic checks are or are not happening (no guessing about other instances)."""
+    policy = sched.get("policy")
+    leader = sched.get("leader") or {}
+    if policy == "off":
+        return "Automatic checks are disabled by the server setting AI_MONITOR_SCHEDULER=0; only manual checks run."
+    if not sched.get("enabled"):
+        return ("Automatic checks are off (the default). Switch the Auto-Pinger on to let one server instance check "
+                "the monitored models on their intervals." if policy == "admin" else
+                "Automatic checks are off.")
+    if sched.get("refused_reason"):
+        return f"Automatic checks cannot run on this deployment: {sched['refused_reason']}."
+    if not mon.get("enabled"):
+        return "The Auto-Pinger is on, but all checks are paused (Pause all checks)."
+    if sched.get("active"):
+        return "Automatic checks are running on this instance (it holds the scheduler lease)."
+    if leader.get("holder") and not leader.get("is_this_instance"):
+        return f"Automatic checks are running on another instance ({leader['holder']}); this one is on standby."
+    if not sched.get("loop_running"):
+        return ("The Auto-Pinger is switched on, but the scheduler loop is not running on this instance (it starts "
+                "with the server in database mode; restart the service if it stays like this).")
+    return "The Auto-Pinger is switched on; the scheduler takes the lease within a few seconds."
 
 
 def start_background() -> bool:
