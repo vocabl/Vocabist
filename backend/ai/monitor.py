@@ -664,7 +664,10 @@ class Monitor:
         topo = deployment.assess()
         if not topo["scheduler_allowed"]:
             self.refused_reason = topo["scheduler_refusal"]
-            log.error("AI model monitor scheduler NOT started: %s (docs/ai/MONITORING.md)", self.refused_reason)
+            # an error only when the environment asked for the scheduler; with the admin switch (default off) the
+            # refusal is reported in GET /admin/ai/monitor and logged once at info level
+            (log.error if policy == "on" else log.info)(
+                "AI model monitor scheduler NOT started: %s (docs/ai/MONITORING.md)", self.refused_reason)
             return False
         self.refused_reason = None
         if self._task is not None and not self._task.done():

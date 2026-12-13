@@ -493,3 +493,18 @@ def test_budget_screen_gets_503_during_a_database_outage(client):
                                                                          "expected_version": 0}})):
         r = getattr(client, method)(path, headers=H(), **kw)
         assert r.status_code == 503 and r.json()["detail"]["code"] == "ai_state_unavailable", path
+
+
+def test_an_unsupported_topology_refuses_the_admin_scheduler_quietly(monkeypatch, caplog):
+    import logging
+    state_backend.configure(backend=StateDb())
+    monkeypatch.setenv("K_SERVICE", "vocabist-api")             # Cloud Run without a declared single instance
+    m = monitor.Monitor()
+    with caplog.at_level(logging.INFO, logger="vocabist.ai.monitor"):
+        assert m.start() is False
+    assert m.refused_reason and "single instance" in m.refused_reason
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+    monkeypatch.setenv("AI_MONITOR_SCHEDULER", "1")             # asked for by the environment: an error, as before
+    with caplog.at_level(logging.INFO, logger="vocabist.ai.monitor"):
+        assert monitor.Monitor().start() is False
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR]
