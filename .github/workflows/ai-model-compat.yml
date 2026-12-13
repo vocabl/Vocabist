@@ -1,0 +1,83 @@
+name: AI model compatibility probe (bounded, live)
+
+# Bounded diagnostic calls for three questions (docs/ai/AI_MODEL_PRODUCTION_COMPATIBILITY_AUDIT.md):
+#   Bolt E4B request acceptance (at most 3 calls), Rerank 1B/8B on the hosted retrieval endpoint (1-2 calls each),
+#   Embed 1B/8B dimensions and an isolated retrieval comparison on the repository's curated library.
+# Hard cap: max_calls (default 48). Read-only towards Vocabist: no database, no Vocabist state, no budget ledger,
+# nothing stored, no customer data. Uses only the repository secret NVIDIA_API_KEY (environment; sent only in the
+# Authorization header). The mocked test must pass first. Runs when this workflow or backend/benchmarks/compat/RUN
+# changes on the audit branch (the push trigger registers a workflow that is not on the default branch), or manually.
+on:
+  push:
+    branches: [audit/ai-model-compat]
+    paths:
+      - .github/workflows/ai-model-compat.yml
+      - backend/benchmarks/compat/RUN
+  workflow_dispatch:
+    inputs:
+      max_calls:
+        description: Hard cap on outbound calls
+        default: "48"
+      parts:
+        description: "Comma list of bolt,rerank,embed"
+        default: "bolt,rerank,embed"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-model-benchmark
+  cancel-in-progress: false
+
+jobs:
+  mocked:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt pytest==9.1.1
+      - name: Probe tool against a fake NVIDIA (mocked; not a live result)
+        run: python -m pytest -q tests/test_ai_model_compat_probe.py
+
+  live:
+    needs: mocked
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt
+      - name: Bounded live probe
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          MAX_CALLS: ${{ github.event.inputs.max_calls || '48' }}
+          PARTS: ${{ github.event.inputs.parts || 'bolt,rerank,embed' }}
+          VOCABIST_AI_STATE_DIR: ${{ runner.temp }}/ai-state
+          DB_BACKEND: mongo
+          VOCABIST_ALLOW_LEGACY_DB: "1"
+        run: |
+          test -n "$NVIDIA_API_KEY" || { echo "::error::NVIDIA_API_KEY secret is not available"; exit 1; }
+          python tools/ai_model_compat_probe.py --parts "$PARTS" --max-calls "$MAX_CALLS" --out "$RUNNER_TEMP/compat/results.json" | tee "$RUNNER_TEMP/compat-summary.txt"
+          { echo '```'; tail -c 60000 "$RUNNER_TEMP/compat-summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-model-compat
+          path: ${{ runner.temp }}/compat/
+          if-no-files-found: warn
+          retention-days: 30
