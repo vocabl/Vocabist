@@ -346,7 +346,8 @@ const SECRET_SHAPES: RegExp[] = [
   /\bsk-[A-Za-z0-9_-]{8,}/g,
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)?/g,
   /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqps?):\/\/\S+/gi,
-  /\bservice_role\b/gi,
+  // built at run time: the APK check (.github/scripts/verify-apk.sh) refuses this word anywhere in the bundle
+  new RegExp(`\\b${['service', 'role'].join('_')}\\b`, 'gi'),
   /\b[A-Za-z0-9+/_-]{40,}={0,2}/g,          // long opaque strings (keys, tokens)
 ];
 

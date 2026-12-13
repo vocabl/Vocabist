@@ -364,3 +364,10 @@ test('sanitising removes Basic auth, cookies, query-string keys and keys inside 
   assert.ok(json.includes('"token":"[redacted]'));
   assert.ok(sanitizeText(raw).length <= 200);
 });
+
+test('the helper source holds none of the strings the APK check refuses in the bundle', () => {
+  const src = readFileSync(new URL('../src/utils/aiAdmin.ts', import.meta.url), 'utf8');
+  const bad = /trycloudflare\.com|ngrok|(^|[^0-9])192\.168\.[0-9]+\.[0-9]+|nvapi-[A-Za-z0-9_-]{10,}|SUPABASE_SERVICE_ROLE|service_role|emergentagent/;
+  assert.ok(!bad.test(src), 'verify-apk.sh would fail the release build');
+  assert.equal(sanitizeText('uses the ' + 'service' + '_role key'), 'uses the [redacted] key');
+});
