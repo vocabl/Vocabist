@@ -935,9 +935,9 @@ def write_outputs(R: Dict[str, Any], out_dir: str) -> List[str]:
     files["tables.md"] = render_tables(R)
     files["human_review/items.json"] = json.dumps({"instructions": "Blinded: judge each word against its query with "
                                                    "the rubric in docs/ai/SIMILARITY_FLOOR_RECALIBRATION.md. Do not "
-                                                   "open key.json until all reviews are recorded.",
+                                                   "open unblinding.json until all reviews are recorded.",
                                                    "items": hr["items"]}, indent=1, sort_keys=True) + "\n"
-    files["human_review/key.json"] = json.dumps({"proposal": hr["proposal"], "adaptive": hr["adaptive"],
+    files["human_review/unblinding.json"] = json.dumps({"proposal": hr["proposal"], "adaptive": hr["adaptive"],
                                                  "buckets_available": hr["buckets"],
                                                  "per_bucket": hr["per_bucket"], "key": hr["key"]},
                                                 indent=1, sort_keys=True) + "\n"

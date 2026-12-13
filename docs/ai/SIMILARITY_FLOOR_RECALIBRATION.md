@@ -321,7 +321,7 @@ covering 100 distinct queries.
 **Blinding.**
 * `items.json` contains only the item id, the query and the word. Items are shuffled across buckets and carry no
   configuration, rank or score.
-* `key.json` holds the bucket and whether the word is the judged target (12 of the 200 are). It must stay closed
+* `unblinding.json` holds the bucket and whether the word is the judged target (12 of the 200 are). It must stay closed
   until every review is recorded.
 * `reviews_template.csv` is the form, one row per item and reviewer.
 

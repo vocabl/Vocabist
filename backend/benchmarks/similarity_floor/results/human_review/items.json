@@ -1,5 +1,5 @@
 {
- "instructions": "Blinded: judge each word against its query with the rubric in docs/ai/SIMILARITY_FLOOR_RECALIBRATION.md. Do not open key.json until all reviews are recorded.",
+ "instructions": "Blinded: judge each word against its query with the rubric in docs/ai/SIMILARITY_FLOOR_RECALIBRATION.md. Do not open unblinding.json until all reviews are recorded.",
  "items": [
   {
    "item": "R001",
