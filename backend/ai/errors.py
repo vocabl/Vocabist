@@ -49,6 +49,13 @@ class ModelUnavailable(AIError):
     fallbackable = True
 
 
+class ModelDegraded(ModelUnavailable):
+    """The provider's hosted deployment of this model cannot serve requests right now (NVIDIA answers HTTP 400
+    "Function id '...': DEGRADED function cannot be invoked"). A provider-side outage, not a problem with the
+    request: try the next model, count toward the circuit breaker, nothing was processed (budget released)."""
+    code = "model_degraded"
+
+
 class RateLimited(AIError):
     """429 — try the next model."""
     code = "rate_limited"
