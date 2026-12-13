@@ -725,9 +725,37 @@ export function splitRetired<T extends ModelStateLike>(models: T[]): { active: T
 }
 
 /** The Auto-Pinger switch as the admin sees it (policy: who decides; enabled: the effective state). */
-export function schedulerText(s: { policy?: string; enabled?: boolean; active?: boolean; leader?: { holder?: string | null; is_this_instance?: boolean } | null } | undefined): string {
+export type SchedulerLike = {
+  policy?: string; enabled?: boolean; active?: boolean; running?: boolean;
+  leader?: { holder?: string | null; is_this_instance?: boolean } | null;
+};
+
+/** Whether automatic checks are switched on. An older backend sends only `running` (environment-controlled). */
+export function schedulerEnabled(s: SchedulerLike | null | undefined): boolean {
+  if (!s) return false;
+  return typeof s.enabled === 'boolean' ? s.enabled : s.running === true;
+}
+
+/** Who decides about the Auto-Pinger, in words (an older backend: only the server setting). */
+export function schedulerPolicyText(s: SchedulerLike | null | undefined): string {
+  switch (s?.policy) {
+    case 'admin': return 'This switch (default off)';
+    case 'on': return 'Server setting (always on)';
+    case 'off': return 'Server setting (forbidden)';
+    default: return 'Server setting AI_MONITOR_SCHEDULER';
+  }
+}
+
+/** Whether the budget ledger is shared by every instance; an older backend only sends the scope sentence. */
+export function budgetsShared(d: { shared?: boolean; scope?: string | null } | null | undefined): boolean {
+  if (typeof d?.shared === 'boolean') return d.shared;
+  return typeof d?.scope === 'string' && /^shared\b/i.test(d.scope.trim());
+}
+
+export function schedulerText(s: SchedulerLike | undefined): string {
   if (!s) return '—';
   if (s.policy === 'off') return 'Off (forbidden by the server setting)';
+  if (s.policy === undefined && s.enabled === undefined) return s.running ? 'On, running on this instance' : 'Off';
   if (!s.enabled) return 'Off';
   if (s.active) return 'On, running on this instance';
   if (s.leader?.holder) return 'On, running on another instance';
