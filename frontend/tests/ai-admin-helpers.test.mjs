@@ -339,3 +339,28 @@ test('helpers are pure: inputs are never mutated and results are deterministic',
   const src = readFileSync(new URL('../src/utils/aiAdmin.ts', import.meta.url), 'utf8');
   assert.ok(!/\bfetch\(|AsyncStorage|localStorage|from 'react'|useState|useEffect|@\/src\/api/.test(src), 'no I/O or React in the helpers');
 });
+
+test('sanitising keeps safe diagnostics: codes, HTTP status, request ids, model ids, endpoint paths', () => {
+  const hex32 = '3f2a9c0d4b5e6f708192a3b4c5d6e7f8';                  // the gateway's request_id (uuid4().hex)
+  const uuid = '0b6e2c1a-9f3d-4e5a-8b7c-1d2e3f4a5b6c';
+  const line = `model_unavailable HTTP 404: model not found on endpoint (request ${hex32}, event ${uuid}, `
+    + 'nvidia/nemotron-3.5-rerank-1b at /v1/retrieval/nvidia/nemotron-3.5-rerank-1b/reranking)';
+  assert.equal(sanitizeText(line, 1000), line);
+  const n = normalizeAdminError(line);
+  assert.equal(n.code, 'model_unavailable');
+  assert.equal(n.status, 404);
+  assert.ok(n.message.includes(hex32) && n.message.includes(uuid));
+});
+
+test('sanitising removes Basic auth, cookies, query-string keys and keys inside JSON bodies', () => {
+  const basic = 'Basic ' + 'dXNlcjpwYXNzd29yZDEyMzQ=';
+  const raw = `{"error":"denied","authorization":"${basic}","api_key":"${SK}"} cookie=session=${'a1'.repeat(10)} `
+    + `GET /v1/models?api_key=${NV}&x=1 password=${'p@ss' + 'w0rd!'}`;
+  const s = sanitizeText(raw, 1000);
+  for (const secret of [basic.split(' ')[1], SK, NV, 'a1a1a1a1a1', 'p@ssw0rd!']) assert.ok(!s.includes(secret), `${secret} leaked: ${s}`);
+  assert.ok(s.includes('"error":"denied"'), 'the safe part of the body is kept');
+  const json = sanitizeText('{"token":"short123","password": "hunter22", "secret":"x9"}');
+  for (const v of ['short123', 'hunter22', 'x9"']) assert.ok(!json.includes(v), `${v} leaked: ${json}`);
+  assert.ok(json.includes('"token":"[redacted]'));
+  assert.ok(sanitizeText(raw).length <= 200);
+});

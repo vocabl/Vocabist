@@ -151,3 +151,9 @@ next 5 s tick; probes already running finish, and each needs its own database re
 model's state row, so a manual check on one instance and the scheduler on another never overwrite each other. The local
 file mode (tests, development) keeps the files described above. The scheduler stays off until the owner sets
 `AI_MONITOR_SCHEDULER=1`.
+
+## Auto-Pinger switch
+
+With `AI_MONITOR_SCHEDULER` unset, the admin switch `monitor:global.scheduler_enabled` (default off) decides whether
+automatic checks run; `1` forces them on and `0` forces them off. Only the PostgreSQL lease holder probes. Details,
+backoff and the admin view: `ADMIN_DIAGNOSTICS_BUDGETS_AND_AUTO_PINGER.md`.

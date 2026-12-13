@@ -186,6 +186,12 @@ export function tokensText(n?: number | null): string {
 }
 
 // ---- Budgets (GET/PUT /admin/ai/budgets) --------------------------------------------------------------------
+/** A budget row as GET /admin/ai/budgets sends it (H-1 ledger). */
+export type BudgetRow = {
+  task: string; daily_limit: number | null; used_today: number; remaining: number | null; exhausted: boolean;
+  source: string | null; reserved_now?: number; open_reservations?: number; version?: number; editable?: boolean;
+};
+
 export type BudgetSource = 'admin' | 'environment' | 'default' | 'none';
 export type BudgetState = 'unlimited' | 'ok' | 'near_limit' | 'exhausted';
 
@@ -332,7 +338,7 @@ export type NormalizedError = {
   message: string;
 };
 
-const KEYED_SECRET = /\b(authorization|proxy-authorization|x-api-key|api[-_ ]?key|apikey|access[-_]?token|refresh[-_]?token|token|secret|password|passwd|cookie|set-cookie)(\s*[:=]\s*)("?)[^\s",;}]+(?:\s+[A-Za-z0-9._~+/=-]{8,})?/gi;
+const KEYED_SECRET = /\b(authorization|proxy-authorization|x-api-key|api[-_ ]?key|apikey|access[-_]?token|refresh[-_]?token|token|secret|password|passwd|cookie|set-cookie)("?\s*[:=]\s*)("?)[^\s",;}]+(?:\s+[A-Za-z0-9._~+/=-]{8,})?/gi;
 const SECRET_SHAPES: RegExp[] = [
   /\bbearer\s+[A-Za-z0-9._~+/=-]+/gi,
   /\bbasic\s+[A-Za-z0-9+/=]{8,}/gi,
@@ -679,4 +685,50 @@ export function diagnosticExplanation(m: ModelStateLike | null | undefined, mon?
   const base = kind && kind !== 'unknown' ? KIND_MESSAGES[kind] : s === 'degraded' ? 'Recent checks were slow or failed.' : 'The last call failed.';
   const n = toTokenCount(m.failure_count) ?? 0;
   return `${base}${n > 0 ? ` ${n} failure${n === 1 ? '' : 's'} in a row.` : ''}${stale}`;
+}
+
+// ---- Server-side diagnosis (GET /admin/ai/models: model.diagnosis, backend ai/diagnostics.py) -----------------
+export type Diagnosis = {
+  enabled: boolean; configured: boolean; available: string; healthy: boolean | null; monitor_status?: string | null;
+  retired: boolean; retired_reason?: string | null; last_error_code?: string | null; last_http_status?: number | null;
+  last_error?: string; reason: string; recommendation?: string | null; failure_count?: number;
+};
+
+const AVAILABILITY_LABELS: Record<string, string> = {
+  available: 'Available', unavailable: 'Unavailable', request_rejected: 'Request rejected', rate_limited: 'Rate limited',
+  output_rejected: 'Answers, output rejected', credentials_rejected: 'Credentials rejected', unknown: 'Not checked yet',
+};
+
+export function availabilityLabel(a?: string | null): string {
+  return AVAILABILITY_LABELS[a ?? 'unknown'] ?? 'Unknown';
+}
+
+/** Five separate facts, in the order an admin reads them. */
+export function diagnosisFacts(d?: Diagnosis | null): { label: string; value: string; tone: MonitorTone }[] {
+  if (!d) return [];
+  const avTone: MonitorTone = d.available === 'available' ? 'ok'
+    : ['rate_limited', 'output_rejected', 'request_rejected'].includes(d.available) ? 'warn'
+    : d.available === 'unknown' ? 'neutral' : 'bad';
+  return [
+    { label: 'Admin switch', value: d.enabled ? 'Enabled' : 'Disabled', tone: d.enabled ? 'ok' : 'neutral' },
+    { label: 'Provider key', value: d.configured ? 'Configured' : 'Not configured', tone: d.configured ? 'ok' : 'bad' },
+    { label: 'Provider answer', value: availabilityLabel(d.available) + (d.last_http_status ? ` (HTTP ${d.last_http_status})` : ''), tone: avTone },
+    { label: 'Health monitor', value: d.healthy === null || d.healthy === undefined ? 'Not monitored' : d.healthy ? 'Healthy' : healthLabel(d.monitor_status), tone: d.healthy === null || d.healthy === undefined ? 'neutral' : d.healthy ? 'ok' : 'bad' },
+    { label: 'Lifecycle', value: d.retired ? 'Retired' : 'Current', tone: d.retired ? 'bad' : 'ok' },
+  ];
+}
+
+/** Active list first; retired models go to a separate, collapsed history section (same rule as isRetiredModel). */
+export function splitRetired<T extends ModelStateLike>(models: T[]): { active: T[]; retired: T[] } {
+  return { active: models.filter((m) => !isRetiredModel(m)), retired: models.filter((m) => isRetiredModel(m)) };
+}
+
+/** The Auto-Pinger switch as the admin sees it (policy: who decides; enabled: the effective state). */
+export function schedulerText(s: { policy?: string; enabled?: boolean; active?: boolean; leader?: { holder?: string | null; is_this_instance?: boolean } | null } | undefined): string {
+  if (!s) return '—';
+  if (s.policy === 'off') return 'Off (forbidden by the server setting)';
+  if (!s.enabled) return 'Off';
+  if (s.active) return 'On, running on this instance';
+  if (s.leader?.holder) return 'On, running on another instance';
+  return 'On, starting';
 }

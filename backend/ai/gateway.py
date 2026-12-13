@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from collections import OrderedDict
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from . import registry, router, usage, state_store, budget, health, policy, state_backend
+from . import registry, router, usage, state_store, budget, health, policy, state_backend, diagnostics
 from .providers import get_provider
 from .errors import (
     AIError, NoModelAvailable, MalformedOutput, ConfigurationError, AuthError,
@@ -228,16 +228,17 @@ class Gateway:
 
     async def _record(self, spec, *, success: bool, latency_ms: int, err: Optional[BaseException] = None) -> None:
         """Model runtime status and the circuit breaker after one attempt (one database update in database mode)."""
+        # one sanitised line "<code> HTTP <status>: <message> (<provider detail>)" (ai/diagnostics.py), so the admin
+        # panel can say exactly why a model failed instead of a generic "unavailable"
+        text = diagnostics.error_text(err) if err is not None else ""
         if state_backend.mode() == "local":
-            await self._update_status(spec, success=success, latency_ms=latency_ms,
-                                      error=getattr(err, "message", "") if err is not None else "")
+            await self._update_status(spec, success=success, latency_ms=latency_ms, error=text)
             if success:
                 health.breaker.record_success(spec.key)
             elif err is not None:
                 health.breaker.record_failure(spec.key, err)
             return
-        await health.record_async(spec.key, success=success, latency_ms=latency_ms, err=err,
-                                  message=getattr(err, "message", "") if err is not None else "")
+        await health.record_async(spec.key, success=success, latency_ms=latency_ms, err=err, message=text)
 
     @staticmethod
     def _chat_tokens(spec, messages, max_tokens: int, images=None) -> int:
@@ -685,40 +686,53 @@ class Gateway:
     async def ping(self, model_key: str) -> Dict[str, Any]:
         """Admin "ping": one minimal provider call, accounted like a model-health probe (task model_health_check,
         its own daily budget, never part of application usage)."""
-        from .monitor import MONITOR_TASK, default_daily_tokens
+        from .monitor import MONITOR_TASK, PROBE_MAX_TOKENS, default_daily_tokens, probe_request
         spec = registry.get_model(model_key)
         if not spec:
             return {"model": model_key, "status": "UNKNOWN", "error": "unknown model"}
-        provider = get_provider(spec.provider)
+        if spec.retired:
+            # never call a retired model: the provider has ended it (HTTP 410) and a failed ping would only add noise
+            return {"model": model_key, "status": ModelStatus.UNAVAILABLE, "error": "retired",
+                    "detail": f"retired by provider: {spec.retired}", "called_provider": False}
         request_id = uuid.uuid4().hex
-        msgs = [{"role": "user", "content": "Reply with: ok"}]
-        res = await budget.reserve(MONITOR_TASK, self._chat_tokens(spec, msgs, 20), request_id=request_id,
+        kind, send, msgs = probe_request(spec)          # the endpoint that matches the capability (rerank: /reranking)
+        res = await budget.reserve(MONITOR_TASK, self._chat_tokens(spec, msgs, PROBE_MAX_TOKENS), request_id=request_id,
                                    timeout_s=spec.timeout_s, default=default_daily_tokens())
         start = time.monotonic()
         try:
-            if "embedding" in spec.capabilities:
-                out = await provider.embed(spec, ["ping"], input_type="query")
-            elif "speech" in spec.capabilities:
-                out = await provider.speech(spec, "ok")
-            elif "translation" in spec.capabilities:
-                msgs = [{"role": "user", "content": "Translate to French: hello"}]
-                out = await provider.chat(spec, msgs, max_tokens=20)
-            else:
-                out = await provider.chat(spec, msgs, max_tokens=20)
+            out = await send()
             latency = int((time.monotonic() - start) * 1000)
             await self._record(spec, success=True, latency_ms=latency)
             u = call_usage((out or {}).get("usage") if isinstance(out, dict) else None, messages=msgs,
                            output=(out or {}).get("text") if isinstance(out, dict) else None)
             await usage.record(task=MONITOR_TASK, provider=spec.provider, model=spec.key, success=True,
                                latency_ms=latency, tokens=u, http_status=200, request_id=request_id, reservation=res)
-            return {"model": model_key, "status": ModelStatus.AVAILABLE, "latency_ms": latency}
+            result: Dict[str, Any] = {"model": model_key, "status": ModelStatus.AVAILABLE, "latency_ms": latency,
+                                      "method": kind}
+            if kind == "embedding":
+                vecs = (out or {}).get("vectors") or []
+                dims = len(vecs[0]) if vecs and isinstance(vecs[0], list) else None
+                store_dims = registry.active_embedding_identity()[3]
+                result["dims"] = dims
+                result["store_dims"] = store_dims
+                result["compatible_with_store"] = bool(dims == store_dims and spec.key in registry.EMBEDDING_IDENTITIES)
+                if not result["compatible_with_store"]:
+                    result["note"] = (f"the endpoint answers ({dims} dimensions), but the stored vectors are {store_dims}-"
+                                      f"dimensional from another model: not usable without a re-embedding migration")
+            return result
         except AIError as e:
             latency = int((time.monotonic() - start) * 1000)
             await self._record(spec, success=False, latency_ms=latency, err=e)
             await usage.record(task=MONITOR_TASK, provider=spec.provider, model=spec.key, success=False,
                                latency_ms=latency, error_code=e.code, http_status=getattr(e, "http_status", None),
                                usage=getattr(e, "usage", None), request_id=request_id, reservation=res)
-            return {"model": model_key, "status": ModelStatus.UNAVAILABLE, "error": e.code, "detail": e.detail}
+            code, http, _ = diagnostics.parse_error(diagnostics.error_text(e))
+            availability, reason, rec = diagnostics.classify(code, http)
+            return {"model": model_key, "status": (ModelStatus.DEGRADED if e.code in diagnostics.NOT_AVAILABILITY
+                                                   else ModelStatus.UNAVAILABLE),
+                    "error": e.code, "http_status": getattr(e, "http_status", None), "method": kind,
+                    "detail": diagnostics.error_text(e), "availability": availability, "reason": reason,
+                    "recommendation": rec}
 
 
 gateway = Gateway()

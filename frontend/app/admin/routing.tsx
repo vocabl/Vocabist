@@ -124,6 +124,9 @@ export default function AdminRouting() {
             {r.invalid_models.length > 0 ? (
               <AppText size={11} color={c.error}>Invalid for this task: {r.invalid_models.join(', ')}</AppText>
             ) : null}
+            {(r.warnings ?? []).map((w) => (
+              <AppText key={w} size={11} color={c.warning} testID={`route-warning-${r.task}`}>{w}</AppText>
+            ))}
             {!isEditing ? (
               <>
                 <AppText size={11} color={c.muted}>{policyText(r.policy)}</AppText>

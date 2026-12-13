@@ -48,6 +48,9 @@ class ModelStatus:
     UNAVAILABLE = "UNAVAILABLE"
     UNKNOWN = "UNKNOWN"
     DISABLED = "DISABLED"
+    # the provider answered, but the last call still failed (rate limit, rejected request, output refused by
+    # validation): reachable, not "unavailable" (ai/diagnostics.py)
+    DEGRADED = "DEGRADED"
 
 
 # --------------------------------------------------------------------------- #
@@ -142,6 +145,8 @@ class MonitorSettingsBody(BaseModel):
     model_config = {"extra": "forbid"}
     enabled: Optional[bool] = None
     default_interval_s: Optional[int] = Field(default=None, ge=1, le=3600)
+    # the Auto-Pinger switch (ai/monitor.scheduler_policy): honoured when AI_MONITOR_SCHEDULER is unset; default off
+    scheduler_enabled: Optional[bool] = None
     expected_version: Optional[int] = Field(default=None, ge=0, le=10**12)
 
 

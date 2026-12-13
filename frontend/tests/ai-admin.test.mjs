@@ -6,6 +6,8 @@ import {
   MAX_CHAIN_LENGTH, addToChain, benchmarkLine, chainProblems, eligibleModels, lifecycleLabel, lifecycleTone, metricName,
   MONITOR_INTERVALS, healthLabel, healthTone, intervalText, isProblem, nextInterval, normaliseHealth,
   moveInChain, msText, parseDailyTokens, policyText, reliabilityText, removeFromChain, sameChain,
+  availabilityLabel, budgetChangeCheck, budgetSourceLabel, budgetUsePercent, diagnosisFacts, resetText, schedulerText,
+  splitRetired, stateErrorText, tokensText,
 } from '../src/utils/aiAdmin.ts';
 
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -90,7 +92,8 @@ test('labels never present an unmeasured model as measured', () => {
 test('the admin AI screens call only the documented endpoints and keep credentials out of the bundle', () => {
   const api = src('src/api/admin.ts');
   for (const p of ['/admin/ai/benchmark', '/admin/ai/health', '/admin/ai/budgets', '/admin/ai/routing']) assert.ok(api.includes(p), p);
-  const screens = ['app/admin/models.tsx', 'app/admin/routing.tsx', 'app/admin/usage.tsx', 'app/admin/providers.tsx', 'app/admin/benchmark.tsx']
+  const screens = ['app/admin/models.tsx', 'app/admin/routing.tsx', 'app/admin/usage.tsx', 'app/admin/providers.tsx', 'app/admin/benchmark.tsx',
+    'app/admin/budgets.tsx', 'app/admin/health.tsx']
     .map(src).join('\n');
   assert.ok(!/NVIDIA_API_KEY|nvapi-|Authorization/i.test(screens + api.replace(/Authorization/g, '')), 'no credential in the AI admin code');
   assert.ok(src('app/admin/_layout.tsx').includes('useIsAdmin'), 'every admin screen sits behind the admin guard');
@@ -138,6 +141,89 @@ test('settings writes send the version the admin saw and a 409 is shown, not hid
   const api = src('src/api/admin.ts');
   assert.ok(api.includes('expected_version: expectedVersion'));
   assert.ok(src('app/admin/routing.tsx').includes('adminApi.setRouting(r.task, chain, enabled, r.version)'));
-  assert.ok(src('app/admin/usage.tsx').includes('current?.version'));
+  assert.ok(src('app/admin/budgets.tsx').includes('adminApi.setBudget(b.task, value, b.version ?? 0)'), 'a budget save sends the version shown');
   assert.ok(/catch \(e\)/.test(src('app/admin/routing.tsx')) && src('app/admin/routing.tsx').includes('setError'));
+});
+
+// ---- AI Budgets, diagnostics, retired models, Auto-Pinger ------------------------------------------------------
+const B = (over = {}) => ({ task: 'classification', daily_limit: 1000, used_today: 300, reserved_now: 200, remaining: 500,
+  exhausted: false, source: 'admin', open_reservations: 2, version: 3, editable: true, ...over });
+
+test('AI Budgets is its own menu entry and screen, behind the admin guard', () => {
+  const nav = src('app/admin/index.tsx');
+  assert.ok(nav.includes("href: '/admin/budgets'") && nav.includes("title: 'AI Budgets'"));
+  const screen = src('app/admin/budgets.tsx');
+  for (const f of ['daily_limit', 'used_today', 'reserved_now', 'remaining', 'open_reservations', 'version', 'resets_at', 'shared', 'budgetSourceLabel'])
+    assert.ok(screen.includes(f), f);
+  assert.ok(screen.includes('Alert.alert'), 'a change is confirmed first');
+  assert.ok(/e\.status === 409/.test(screen) && screen.includes('q.refetch()'), 'a 409 reloads the current value');
+  assert.ok(!/useState<.*budgets|setQueryData/.test(screen), 'no local-only budget state is ever presented as saved');
+  assert.ok(src('app/admin/usage.tsx').includes("'/admin/budgets'"), 'AI Usage links to AI Budgets instead of a second editor');
+  assert.ok(!src('app/admin/usage.tsx').includes('setBudget'), 'one budget editor only');
+});
+
+test('budget helpers: source, usage, reset time and a confirmed, validated change', () => {
+  assert.equal(budgetSourceLabel('admin'), 'Set by an admin');
+  assert.equal(budgetSourceLabel('environment'), 'Server environment');
+  assert.equal(budgetSourceLabel('default'), 'Built-in default');
+  assert.equal(budgetSourceLabel(null), 'No limit');
+  assert.equal(budgetUsePercent(B()), 50);
+  assert.equal(budgetUsePercent(B({ daily_limit: null })), null);
+  assert.equal(budgetUsePercent(B({ used_today: 5000 })), 100);
+  assert.equal(tokensText(1234567), '1,234,567');
+  assert.equal(resetText('2026-12-13T00:00:00+00:00', new Date('2026-12-12T18:48:00Z')), 'Resets in 5 h 12 min (00:00 UTC)');
+  // without the server's resets_at the next UTC midnight is computed; an invalid clock gives the fixed text
+  assert.equal(resetText(undefined, new Date('2026-12-12T18:48:00Z')), 'Resets in 5 h 12 min (00:00 UTC)');
+  assert.equal(resetText(undefined, new Date('invalid')), 'Resets at 00:00 UTC');
+  const ok = budgetChangeCheck(B(), '2000');
+  assert.ok(ok.ok && ok.value === 2000 && /1,000 tokens → 2,000 tokens/.test(ok.summary) && !ok.warning);
+  const low = budgetChangeCheck(B(), '400');
+  assert.ok(low.ok && /already used or reserved/.test(low.warning));
+  assert.ok(budgetChangeCheck(B(), '0').ok);
+  assert.equal(budgetChangeCheck(B(), '1000').ok, false);
+  assert.equal(budgetChangeCheck(B(), 'lots').ok, false);
+  assert.equal(budgetChangeCheck(B({ editable: false }), '5').ok, false);
+});
+
+test('409 and 503 answers are explained, never shown as a generic failure', () => {
+  assert.match(stateErrorText(409, 'x', { code: 'ai_state_conflict' }), /changed this meanwhile/);
+  assert.match(stateErrorText(503, 'x', { code: 'ai_state_unavailable' }), /unavailable right now.*nothing was saved/);
+  assert.match(stateErrorText(0, ''), /No connection/);
+  assert.match(stateErrorText(401, ''), /Sign in again/);
+  assert.match(stateErrorText(403, ''), /not an admin/);
+  assert.equal(stateErrorText(400, 'Unknown task'), 'Unknown task');
+});
+
+test('model diagnosis keeps enabled, configured, available, healthy and retired apart', () => {
+  const d = { enabled: true, configured: true, available: 'unavailable', healthy: null, retired: false,
+    last_http_status: 404, reason: 'x' };
+  const facts = Object.fromEntries(diagnosisFacts(d).map((f) => [f.label, f]));
+  assert.equal(facts['Admin switch'].value, 'Enabled');
+  assert.equal(facts['Provider key'].value, 'Configured');
+  assert.equal(facts['Provider answer'].value, 'Unavailable (HTTP 404)');
+  assert.equal(facts['Provider answer'].tone, 'bad');
+  assert.equal(facts['Health monitor'].value, 'Not monitored');
+  assert.equal(facts['Lifecycle'].value, 'Current');
+  assert.equal(diagnosisFacts({ ...d, available: 'output_rejected' })[2].tone, 'warn');
+  assert.equal(availabilityLabel('rate_limited'), 'Rate limited');
+  assert.deepEqual(diagnosisFacts(undefined), []);
+});
+
+test('retired models leave the active list and appear only in the collapsed history section', () => {
+  const { active, retired } = splitRetired(MODELS.concat([M('gone', ['chat'], { lifecycle: 'retired' })]));
+  assert.deepEqual(retired.map((m) => m.key), ['old', 'gone']);
+  assert.ok(!active.some((m) => m.key === 'old' || m.key === 'gone'));
+  const screen = src('app/admin/models.tsx');
+  assert.ok(screen.includes('splitRetired') && screen.includes('retired-models') && screen.includes('showRetired'));
+  assert.ok(screen.includes('diagnosisFacts') && screen.includes('m.diagnosis.reason'), 'the precise reason is shown');
+});
+
+test('the Auto-Pinger switch shows who decides and where it runs', () => {
+  assert.equal(schedulerText({ policy: 'admin', enabled: false }), 'Off');
+  assert.equal(schedulerText({ policy: 'off', enabled: false }), 'Off (forbidden by the server setting)');
+  assert.equal(schedulerText({ policy: 'admin', enabled: true, active: true }), 'On, running on this instance');
+  assert.equal(schedulerText({ policy: 'admin', enabled: true, active: false, leader: { holder: 'h-1', is_this_instance: false } }), 'On, running on another instance');
+  const screen = src('app/admin/health.tsx');
+  assert.ok(screen.includes('scheduler_enabled: on') && screen.includes('Alert.alert'), 'switching is confirmed');
+  assert.ok(screen.includes('next_check_in_s') && screen.includes('sch.explanation') && screen.includes('leader'));
 });

@@ -8,7 +8,7 @@ import { Icon } from '@/src/components/Icon';
 // Status → color for model/provider health + job + lifecycle badges.
 type Tone = 'success' | 'error' | 'warning' | 'muted' | 'faint';
 const STATUS_TONE: Record<string, Tone> = {
-  AVAILABLE: 'success', UNAVAILABLE: 'error', UNKNOWN: 'muted', DISABLED: 'faint',
+  AVAILABLE: 'success', UNAVAILABLE: 'error', DEGRADED: 'warning', UNKNOWN: 'muted', DISABLED: 'faint',
   RUNNING: 'warning', QUEUED: 'muted', COMPLETED: 'success', PARTIAL: 'warning', FAILED: 'error',
   CANCELLED: 'faint', PUBLISHED: 'success', REVIEW: 'warning', ARCHIVED: 'faint', DRAFT: 'muted',
 };

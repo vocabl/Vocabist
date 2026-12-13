@@ -504,9 +504,19 @@ def merge_state(spec: ModelSpec, cfg_models: Dict[str, Any]) -> Dict[str, Any]:
     else:
         base["status"] = st.get("status", ModelStatus.UNKNOWN)
         base["status_reason"] = st.get("last_error", "")
+    base["runtime_status"] = st.get("status", ModelStatus.UNKNOWN)
     base["last_success"] = st.get("last_success")
     base["failure_count"] = st.get("failure_count", 0)
     base["last_latency_ms"] = st.get("last_latency_ms")
+    base["last_error"] = st.get("last_error", "") or ""
+    from . import diagnostics
+    code, _http, _msg = diagnostics.parse_error(base["last_error"])
+    if (base["status"] == ModelStatus.UNAVAILABLE and not spec.retired and provider_has_key(spec.provider)
+            and code in diagnostics.NOT_AVAILABILITY):
+        # the provider answered (429, a rejected request, an answer refused by validation): reachable, not down
+        base["status"] = ModelStatus.DEGRADED
+    base["diagnosis"] = diagnostics.model_diagnosis(base, configured=provider_has_key(spec.provider),
+                                                    retired=spec.retired, blockers=spec.routing_blockers)
     return base
 
 
