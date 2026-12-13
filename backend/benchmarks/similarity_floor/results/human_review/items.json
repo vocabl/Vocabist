@@ -1,0 +1,1205 @@
+{
+ "instructions": "Blinded: judge each word against its query with the rubric in docs/ai/SIMILARITY_FLOOR_RECALIBRATION.md. Do not open unblinding.json until all reviews are recorded.",
+ "items": [
+  {
+   "item": "R001",
+   "query": "check which option is better by putting them side by side",
+   "word": "opportunity",
+   "word_id": "opportunity"
+  },
+  {
+   "item": "R002",
+   "query": "I eat ___ for breakfast.",
+   "word": "cook",
+   "word_id": "cook"
+  },
+  {
+   "item": "R003",
+   "query": "The ___ is nice today.",
+   "word": "boring",
+   "word_id": "boring"
+  },
+  {
+   "item": "R004",
+   "query": "something that is compulsory or necessary for a course",
+   "word": "crucial",
+   "word_id": "crucial"
+  },
+  {
+   "item": "R005",
+   "query": "There is a lot of ___.",
+   "word": "expensive",
+   "word_id": "expensive"
+  },
+  {
+   "item": "R006",
+   "query": "There is a lot of ___.",
+   "word": "generous",
+   "word_id": "generous"
+  },
+  {
+   "item": "R007",
+   "query": "The speed ___ is 50.",
+   "word": "solution",
+   "word_id": "solution"
+  },
+  {
+   "item": "R008",
+   "query": "I live on this ___.",
+   "word": "imagine",
+   "word_id": "imagine"
+  },
+  {
+   "item": "R009",
+   "query": "I live in a big ___.",
+   "word": "career",
+   "word_id": "career"
+  },
+  {
+   "item": "R010",
+   "query": "It's hard to ___ them.",
+   "word": "exaggerate",
+   "word_id": "exaggerate"
+  },
+  {
+   "item": "R011",
+   "query": "There is a lot of ___.",
+   "word": "crowded",
+   "word_id": "crowded"
+  },
+  {
+   "item": "R012",
+   "query": "a laptop or PC",
+   "word": "bag",
+   "word_id": "bag"
+  },
+  {
+   "item": "R013",
+   "query": "an ambiguous reply that dodges the question",
+   "word": "ambiguous",
+   "word_id": "ambiguous"
+  },
+  {
+   "item": "R014",
+   "query": "a store on the high street",
+   "word": "street",
+   "word_id": "street"
+  },
+  {
+   "item": "R015",
+   "query": "I relax at the ___.",
+   "word": "tired",
+   "word_id": "tired"
+  },
+  {
+   "item": "R016",
+   "query": "He has a good ___.",
+   "word": "regular",
+   "word_id": "regular"
+  },
+  {
+   "item": "R017",
+   "query": "tell a friend a restaurant is worth going to",
+   "word": "evaluate",
+   "word_id": "evaluate"
+  },
+  {
+   "item": "R018",
+   "query": "The ___ is bad today.",
+   "word": "deteriorate",
+   "word_id": "deteriorate"
+  },
+  {
+   "item": "R019",
+   "query": "an ambiguous reply that dodges the question",
+   "word": "clarify",
+   "word_id": "clarify"
+  },
+  {
+   "item": "R020",
+   "query": "a long trip by train or car",
+   "word": "bus",
+   "word_id": "bus"
+  },
+  {
+   "item": "R021",
+   "query": "The ___ is bad today.",
+   "word": "habit",
+   "word_id": "habit"
+  },
+  {
+   "item": "R022",
+   "query": "help someone not forget an appointment",
+   "word": "book",
+   "word_id": "book"
+  },
+  {
+   "item": "R023",
+   "query": "I relax at the ___.",
+   "word": "stress",
+   "word_id": "stress"
+  },
+  {
+   "item": "R024",
+   "query": "go down, like prices falling",
+   "word": "decline",
+   "word_id": "decline"
+  },
+  {
+   "item": "R025",
+   "query": "opinions from your teacher on your essay",
+   "word": "advice",
+   "word_id": "advice"
+  },
+  {
+   "item": "R026",
+   "query": "I ___ the blue one.",
+   "word": "late",
+   "word_id": "late"
+  },
+  {
+   "item": "R027",
+   "query": "something that is compulsory or necessary for a course",
+   "word": "qualification",
+   "word_id": "qualification"
+  },
+  {
+   "item": "R028",
+   "query": "There is a new ___.",
+   "word": "useful",
+   "word_id": "useful"
+  },
+  {
+   "item": "R029",
+   "query": "I don't have a ___.",
+   "word": "breakfast",
+   "word_id": "breakfast"
+  },
+  {
+   "item": "R030",
+   "query": "It is a big ___.",
+   "word": "exaggerate",
+   "word_id": "exaggerate"
+  },
+  {
+   "item": "R031",
+   "query": "This will ___ your skills.",
+   "word": "advice",
+   "word_id": "advice"
+  },
+  {
+   "item": "R032",
+   "query": "It is a ___ topic.",
+   "word": "approach",
+   "word_id": "approach"
+  },
+  {
+   "item": "R033",
+   "query": "It was a ___ rule.",
+   "word": "allow",
+   "word_id": "allow"
+  },
+  {
+   "item": "R034",
+   "query": "The ___ is nice today.",
+   "word": "colleague",
+   "word_id": "colleague"
+  },
+  {
+   "item": "R035",
+   "query": "Can you ___ this bird?",
+   "word": "distinguish",
+   "word_id": "distinguish"
+  },
+  {
+   "item": "R036",
+   "query": "an ambiguous reply that dodges the question",
+   "word": "esoteric",
+   "word_id": "esoteric"
+  },
+  {
+   "item": "R037",
+   "query": "a speaker with a beautiful way with words",
+   "word": "city",
+   "word_id": "city"
+  },
+  {
+   "item": "R038",
+   "query": "This is a ___ list.",
+   "word": "skill",
+   "word_id": "skill"
+  },
+  {
+   "item": "R039",
+   "query": "make something even better or more attractive",
+   "word": "facilitate",
+   "word_id": "facilitate"
+  },
+  {
+   "item": "R040",
+   "query": "so dull it makes you yawn",
+   "word": "obfuscate",
+   "word_id": "obfuscate"
+  },
+  {
+   "item": "R041",
+   "query": "It is a big ___.",
+   "word": "influence",
+   "word_id": "influence"
+  },
+  {
+   "item": "R042",
+   "query": "a speaker with a beautiful way with words",
+   "word": "skill",
+   "word_id": "skill"
+  },
+  {
+   "item": "R043",
+   "query": "I eat ___ at one.",
+   "word": "cook",
+   "word_id": "cook"
+  },
+  {
+   "item": "R044",
+   "query": "I will ___ your idea.",
+   "word": "assume",
+   "word_id": "assume"
+  },
+  {
+   "item": "R045",
+   "query": "the task you should deal with first",
+   "word": "finish",
+   "word_id": "finish"
+  },
+  {
+   "item": "R046",
+   "query": "It is a ___ habit.",
+   "word": "adapt",
+   "word_id": "adapt"
+  },
+  {
+   "item": "R047",
+   "query": "a speaker with a beautiful way with words",
+   "word": "confident",
+   "word_id": "confident"
+  },
+  {
+   "item": "R048",
+   "query": "The ___ is very kind.",
+   "word": "polite",
+   "word_id": "polite"
+  },
+  {
+   "item": "R049",
+   "query": "saying please and thank you, good manners",
+   "word": "skill",
+   "word_id": "skill"
+  },
+  {
+   "item": "R050",
+   "query": "He is the ___ gentleman.",
+   "word": "neighbour",
+   "word_id": "neighbour"
+  },
+  {
+   "item": "R051",
+   "query": "a laptop or PC",
+   "word": "device",
+   "word_id": "device"
+  },
+  {
+   "item": "R052",
+   "query": "This is the ___ to my room.",
+   "word": "responsible",
+   "word_id": "responsible"
+  },
+  {
+   "item": "R053",
+   "query": "get an app onto my phone from the web",
+   "word": "website",
+   "word_id": "website"
+  },
+  {
+   "item": "R054",
+   "query": "an aim or target you are working towards",
+   "word": "tenacious",
+   "word_id": "tenacious"
+  },
+  {
+   "item": "R055",
+   "query": "Reading is a good ___.",
+   "word": "view",
+   "word_id": "view"
+  },
+  {
+   "item": "R056",
+   "query": "so dull it makes you yawn",
+   "word": "sleep",
+   "word_id": "sleep"
+  },
+  {
+   "item": "R057",
+   "query": "We have an ___ with the printer.",
+   "word": "bathroom",
+   "word_id": "bathroom"
+  },
+  {
+   "item": "R058",
+   "query": "I eat ___ at one.",
+   "word": "medicine",
+   "word_id": "medicine"
+  },
+  {
+   "item": "R059",
+   "query": "The ___ opens at nine.",
+   "word": "breakfast",
+   "word_id": "breakfast"
+  },
+  {
+   "item": "R060",
+   "query": "I don't have a ___.",
+   "word": "ticket",
+   "word_id": "ticket"
+  },
+  {
+   "item": "R061",
+   "query": "secretly chip away at someone's authority",
+   "word": "obfuscate",
+   "word_id": "obfuscate"
+  },
+  {
+   "item": "R062",
+   "query": "the scenery from a hotel window",
+   "word": "responsible",
+   "word_id": "responsible"
+  },
+  {
+   "item": "R063",
+   "query": "get stronger at English through practice",
+   "word": "encourage",
+   "word_id": "encourage"
+  },
+  {
+   "item": "R064",
+   "query": "get an app onto my phone from the web",
+   "word": "download",
+   "word_id": "download"
+  },
+  {
+   "item": "R065",
+   "query": "both parties meet halfway to settle a dispute",
+   "word": "balance",
+   "word_id": "balance"
+  },
+  {
+   "item": "R066",
+   "query": "big public transport with a driver and regular stops",
+   "word": "hotel",
+   "word_id": "hotel"
+  },
+  {
+   "item": "R067",
+   "query": "Coffee shops are ___ in the city.",
+   "word": "cook",
+   "word_id": "cook"
+  },
+  {
+   "item": "R068",
+   "query": "what comes out of the tap when you are thirsty",
+   "word": "tacit",
+   "word_id": "tacit"
+  },
+  {
+   "item": "R069",
+   "query": "something that is compulsory or necessary for a course",
+   "word": "reliable",
+   "word_id": "reliable"
+  },
+  {
+   "item": "R070",
+   "query": "I don't have a ___.",
+   "word": "lunch",
+   "word_id": "lunch"
+  },
+  {
+   "item": "R071",
+   "query": "simple to do, no effort needed",
+   "word": "habit",
+   "word_id": "habit"
+  },
+  {
+   "item": "R072",
+   "query": "an ambiguous reply that dodges the question",
+   "word": "ambivalent",
+   "word_id": "ambivalent"
+  },
+  {
+   "item": "R073",
+   "query": "absolutely essential, it really matters",
+   "word": "require",
+   "word_id": "require"
+  },
+  {
+   "item": "R074",
+   "query": "a long trip by train or car",
+   "word": "perspective",
+   "word_id": "perspective"
+  },
+  {
+   "item": "R075",
+   "query": "The ___ is bad today.",
+   "word": "misleading",
+   "word_id": "misleading"
+  },
+  {
+   "item": "R076",
+   "query": "there is no way to stop it, it will come anyway",
+   "word": "perfunctory",
+   "word_id": "perfunctory"
+  },
+  {
+   "item": "R077",
+   "query": "This is the ___ to my room.",
+   "word": "bathroom",
+   "word_id": "bathroom"
+  },
+  {
+   "item": "R078",
+   "query": "the task you should deal with first",
+   "word": "priority",
+   "word_id": "priority"
+  },
+  {
+   "item": "R079",
+   "query": "It is a ___ topic.",
+   "word": "argument",
+   "word_id": "argument"
+  },
+  {
+   "item": "R080",
+   "query": "an ambiguous reply that dodges the question",
+   "word": "tacit",
+   "word_id": "tacit"
+  },
+  {
+   "item": "R081",
+   "query": "I need more ___ in my life.",
+   "word": "tired",
+   "word_id": "tired"
+  },
+  {
+   "item": "R082",
+   "query": "We took a ___ trip.",
+   "word": "save",
+   "word_id": "save"
+  },
+  {
+   "item": "R083",
+   "query": "I eat ___ at one.",
+   "word": "recommend",
+   "word_id": "recommend"
+  },
+  {
+   "item": "R084",
+   "query": "an aim or target you are working towards",
+   "word": "reduce",
+   "word_id": "reduce"
+  },
+  {
+   "item": "R085",
+   "query": "help a meeting run smoothly",
+   "word": "arrange",
+   "word_id": "arrange"
+  },
+  {
+   "item": "R086",
+   "query": "The shop is very ___.",
+   "word": "available",
+   "word_id": "available"
+  },
+  {
+   "item": "R087",
+   "query": "It is a big ___.",
+   "word": "crucial",
+   "word_id": "crucial"
+  },
+  {
+   "item": "R088",
+   "query": "I am ___ for this.",
+   "word": "interview",
+   "word_id": "interview"
+  },
+  {
+   "item": "R089",
+   "query": "so persuasive you cannot ignore it",
+   "word": "consequence",
+   "word_id": "consequence"
+  },
+  {
+   "item": "R090",
+   "query": "roughly work out how much a repair will be",
+   "word": "evaluate",
+   "word_id": "evaluate"
+  },
+  {
+   "item": "R091",
+   "query": "We took a ___ trip.",
+   "word": "visit",
+   "word_id": "visit"
+  },
+  {
+   "item": "R092",
+   "query": "so persuasive you cannot ignore it",
+   "word": "eloquent",
+   "word_id": "eloquent"
+  },
+  {
+   "item": "R093",
+   "query": "get stronger at English through practice",
+   "word": "goal",
+   "word_id": "goal"
+  },
+  {
+   "item": "R094",
+   "query": "a long trip by train or car",
+   "word": "traffic",
+   "word_id": "traffic"
+  },
+  {
+   "item": "R095",
+   "query": "tell a friend a restaurant is worth going to",
+   "word": "estimate",
+   "word_id": "estimate"
+  },
+  {
+   "item": "R096",
+   "query": "check which option is better by putting them side by side",
+   "word": "evaluate",
+   "word_id": "evaluate"
+  },
+  {
+   "item": "R097",
+   "query": "reserve a table at a restaurant for Friday",
+   "word": "restaurant",
+   "word_id": "restaurant"
+  },
+  {
+   "item": "R098",
+   "query": "reserve a table at a restaurant for Friday",
+   "word": "expect",
+   "word_id": "expect"
+  },
+  {
+   "item": "R099",
+   "query": "is it going to be stormy or clear outside today",
+   "word": "anticipate",
+   "word_id": "anticipate"
+  },
+  {
+   "item": "R100",
+   "query": "The speed ___ is 50.",
+   "word": "tired",
+   "word_id": "tired"
+  },
+  {
+   "item": "R101",
+   "query": "I relax at the ___.",
+   "word": "sleep",
+   "word_id": "sleep"
+  },
+  {
+   "item": "R102",
+   "query": "the scenery from a hotel window",
+   "word": "imagine",
+   "word_id": "imagine"
+  },
+  {
+   "item": "R103",
+   "query": "It was a good ___.",
+   "word": "weather",
+   "word_id": "weather"
+  },
+  {
+   "item": "R104",
+   "query": "go down, like prices falling",
+   "word": "depend",
+   "word_id": "depend"
+  },
+  {
+   "item": "R105",
+   "query": "the two numbers do not match",
+   "word": "compare",
+   "word_id": "compare"
+  },
+  {
+   "item": "R106",
+   "query": "I am ___ for this.",
+   "word": "useful",
+   "word_id": "useful"
+  },
+  {
+   "item": "R107",
+   "query": "The rain started to ___.",
+   "word": "weather",
+   "word_id": "weather"
+  },
+  {
+   "item": "R108",
+   "query": "My family is my ___.",
+   "word": "family",
+   "word_id": "family"
+  },
+  {
+   "item": "R109",
+   "query": "set up a new program on a laptop",
+   "word": "novice",
+   "word_id": "novice"
+  },
+  {
+   "item": "R110",
+   "query": "an aim or target you are working towards",
+   "word": "process",
+   "word_id": "process"
+  },
+  {
+   "item": "R111",
+   "query": "We took a ___ trip.",
+   "word": "hotel",
+   "word_id": "hotel"
+  },
+  {
+   "item": "R112",
+   "query": "There is a new ___.",
+   "word": "initiative",
+   "word_id": "initiative"
+  },
+  {
+   "item": "R113",
+   "query": "The ___ is nice today.",
+   "word": "weather",
+   "word_id": "weather"
+  },
+  {
+   "item": "R114",
+   "query": "The ___ is nice today.",
+   "word": "conducive",
+   "word_id": "conducive"
+  },
+  {
+   "item": "R115",
+   "query": "both parties meet halfway to settle a dispute",
+   "word": "discrepancy",
+   "word_id": "discrepancy"
+  },
+  {
+   "item": "R116",
+   "query": "convince a friend to change their mind",
+   "word": "recommend",
+   "word_id": "recommend"
+  },
+  {
+   "item": "R117",
+   "query": "The ___ is near the city.",
+   "word": "close",
+   "word_id": "close"
+  },
+  {
+   "item": "R118",
+   "query": "The ___ is nice today.",
+   "word": "easy",
+   "word_id": "easy"
+  },
+  {
+   "item": "R119",
+   "query": "both parties meet halfway to settle a dispute",
+   "word": "controversial",
+   "word_id": "controversial"
+  },
+  {
+   "item": "R120",
+   "query": "The ___ is nice today.",
+   "word": "neighbour",
+   "word_id": "neighbour"
+  },
+  {
+   "item": "R121",
+   "query": "We need to ___ costs.",
+   "word": "expensive",
+   "word_id": "expensive"
+  },
+  {
+   "item": "R122",
+   "query": "the close inspection that politicians are under",
+   "word": "clarify",
+   "word_id": "clarify"
+  },
+  {
+   "item": "R123",
+   "query": "tell a friend a restaurant is worth going to",
+   "word": "feedback",
+   "word_id": "feedback"
+  },
+  {
+   "item": "R124",
+   "query": "Monday to Sunday",
+   "word": "expect",
+   "word_id": "expect"
+  },
+  {
+   "item": "R125",
+   "query": "I eat ___ for breakfast.",
+   "word": "restaurant",
+   "word_id": "restaurant"
+  },
+  {
+   "item": "R126",
+   "query": "She is ___ about her work.",
+   "word": "experience",
+   "word_id": "experience"
+  },
+  {
+   "item": "R127",
+   "query": "I'm a ___ at chess.",
+   "word": "password",
+   "word_id": "password"
+  },
+  {
+   "item": "R128",
+   "query": "go down, like prices falling",
+   "word": "decrease",
+   "word_id": "decrease"
+  },
+  {
+   "item": "R129",
+   "query": "What is the ___ of this?",
+   "word": "review",
+   "word_id": "review"
+  },
+  {
+   "item": "R130",
+   "query": "a heated quarrel with someone",
+   "word": "controversial",
+   "word_id": "controversial"
+  },
+  {
+   "item": "R131",
+   "query": "I don't have a ___.",
+   "word": "experience",
+   "word_id": "experience"
+  },
+  {
+   "item": "R132",
+   "query": "something that is compulsory or necessary for a course",
+   "word": "involve",
+   "word_id": "involve"
+  },
+  {
+   "item": "R133",
+   "query": "The ___ is bad today.",
+   "word": "night",
+   "word_id": "night"
+  },
+  {
+   "item": "R134",
+   "query": "I recognise that face, I have met them",
+   "word": "familiar",
+   "word_id": "familiar"
+  },
+  {
+   "item": "R135",
+   "query": "He has a good ___.",
+   "word": "review",
+   "word_id": "review"
+  },
+  {
+   "item": "R136",
+   "query": "She ___ about the food.",
+   "word": "feedback",
+   "word_id": "feedback"
+  },
+  {
+   "item": "R137",
+   "query": "a controversial topic that people argue about",
+   "word": "agree",
+   "word_id": "agree"
+  },
+  {
+   "item": "R138",
+   "query": "roughly work out how much a repair will be",
+   "word": "reply",
+   "word_id": "reply"
+  },
+  {
+   "item": "R139",
+   "query": "saying please and thank you, good manners",
+   "word": "positive",
+   "word_id": "positive"
+  },
+  {
+   "item": "R140",
+   "query": "I want to ___ Paris.",
+   "word": "password",
+   "word_id": "password"
+  },
+  {
+   "item": "R141",
+   "query": "the task you should deal with first",
+   "word": "compare",
+   "word_id": "compare"
+  },
+  {
+   "item": "R142",
+   "query": "I need more ___ in my life.",
+   "word": "advice",
+   "word_id": "advice"
+  },
+  {
+   "item": "R143",
+   "query": "There is a lot of ___.",
+   "word": "limit",
+   "word_id": "limit"
+  },
+  {
+   "item": "R144",
+   "query": "get yourself set for an exam by revising",
+   "word": "improve",
+   "word_id": "improve"
+  },
+  {
+   "item": "R145",
+   "query": "a speaker with a beautiful way with words",
+   "word": "view",
+   "word_id": "view"
+  },
+  {
+   "item": "R146",
+   "query": "He has a good ___.",
+   "word": "goal",
+   "word_id": "goal"
+  },
+  {
+   "item": "R147",
+   "query": "I eat ___ at one.",
+   "word": "lunch",
+   "word_id": "lunch"
+  },
+  {
+   "item": "R148",
+   "query": "the two numbers do not match",
+   "word": "discrepancy",
+   "word_id": "discrepancy"
+  },
+  {
+   "item": "R149",
+   "query": "a controversial topic that people argue about",
+   "word": "contentious",
+   "word_id": "contentious"
+  },
+  {
+   "item": "R150",
+   "query": "what you eat in the morning",
+   "word": "morning",
+   "word_id": "morning"
+  },
+  {
+   "item": "R151",
+   "query": "dark brown caffeine beverage served in a mug",
+   "word": "bag",
+   "word_id": "bag"
+  },
+  {
+   "item": "R152",
+   "query": "Reading is a good ___.",
+   "word": "improve",
+   "word_id": "improve"
+  },
+  {
+   "item": "R153",
+   "query": "the scenery from a hotel window",
+   "word": "likelihood",
+   "word_id": "likelihood"
+  },
+  {
+   "item": "R154",
+   "query": "It was a good ___.",
+   "word": "accident",
+   "word_id": "accident"
+  },
+  {
+   "item": "R155",
+   "query": "My family is my ___.",
+   "word": "balance",
+   "word_id": "balance"
+  },
+  {
+   "item": "R156",
+   "query": "The speed ___ is 50.",
+   "word": "skill",
+   "word_id": "skill"
+  },
+  {
+   "item": "R157",
+   "query": "These are the ___ facts.",
+   "word": "acknowledge",
+   "word_id": "acknowledge"
+  },
+  {
+   "item": "R158",
+   "query": "Music has a big ___ on me.",
+   "word": "medicine",
+   "word_id": "medicine"
+  },
+  {
+   "item": "R159",
+   "query": "where I save my cash and get a loan",
+   "word": "argument",
+   "word_id": "argument"
+  },
+  {
+   "item": "R160",
+   "query": "I like to ___ books.",
+   "word": "read",
+   "word_id": "read"
+  },
+  {
+   "item": "R161",
+   "query": "my knee aches after I fell",
+   "word": "degree",
+   "word_id": "degree"
+  },
+  {
+   "item": "R162",
+   "query": "I need more ___ in my life.",
+   "word": "adequate",
+   "word_id": "adequate"
+  },
+  {
+   "item": "R163",
+   "query": "This is a ___ list.",
+   "word": "limit",
+   "word_id": "limit"
+  },
+  {
+   "item": "R164",
+   "query": "Reading is a good ___.",
+   "word": "read",
+   "word_id": "read"
+  },
+  {
+   "item": "R165",
+   "query": "what comes out of the tap when you are thirsty",
+   "word": "water",
+   "word_id": "water"
+  },
+  {
+   "item": "R166",
+   "query": "saying please and thank you, good manners",
+   "word": "feedback",
+   "word_id": "feedback"
+  },
+  {
+   "item": "R167",
+   "query": "both parties meet halfway to settle a dispute",
+   "word": "contribute",
+   "word_id": "contribute"
+  },
+  {
+   "item": "R168",
+   "query": "worn out and exhausted after work",
+   "word": "dinner",
+   "word_id": "dinner"
+  },
+  {
+   "item": "R169",
+   "query": "set up a new program on a laptop",
+   "word": "device",
+   "word_id": "device"
+  },
+  {
+   "item": "R170",
+   "query": "Fill in the ___ form.",
+   "word": "finish",
+   "word_id": "finish"
+  },
+  {
+   "item": "R171",
+   "query": "Coffee shops are ___ in the city.",
+   "word": "shop",
+   "word_id": "shop"
+  },
+  {
+   "item": "R172",
+   "query": "There is a new ___.",
+   "word": "controversial",
+   "word_id": "controversial"
+  },
+  {
+   "item": "R173",
+   "query": "check which option is better by putting them side by side",
+   "word": "arrange",
+   "word_id": "arrange"
+  },
+  {
+   "item": "R174",
+   "query": "simple to do, no effort needed",
+   "word": "drink",
+   "word_id": "drink"
+  },
+  {
+   "item": "R175",
+   "query": "I'm a ___ at chess.",
+   "word": "confident",
+   "word_id": "confident"
+  },
+  {
+   "item": "R176",
+   "query": "help a meeting run smoothly",
+   "word": "conducive",
+   "word_id": "conducive"
+  },
+  {
+   "item": "R177",
+   "query": "I eat ___ at one.",
+   "word": "hungry",
+   "word_id": "hungry"
+  },
+  {
+   "item": "R178",
+   "query": "simple to do, no effort needed",
+   "word": "convenient",
+   "word_id": "convenient"
+  },
+  {
+   "item": "R179",
+   "query": "absolutely essential, it really matters",
+   "word": "priority",
+   "word_id": "priority"
+  },
+  {
+   "item": "R180",
+   "query": "worn out and exhausted after work",
+   "word": "exhausted",
+   "word_id": "exhausted"
+  },
+  {
+   "item": "R181",
+   "query": "I am ___ for this.",
+   "word": "available",
+   "word_id": "available"
+  },
+  {
+   "item": "R182",
+   "query": "help someone not forget an appointment",
+   "word": "crucial",
+   "word_id": "crucial"
+  },
+  {
+   "item": "R183",
+   "query": "We need to ___ costs.",
+   "word": "clarify",
+   "word_id": "clarify"
+  },
+  {
+   "item": "R184",
+   "query": "My parents ___ me to stay up late.",
+   "word": "realize",
+   "word_id": "realize"
+  },
+  {
+   "item": "R185",
+   "query": "I'm a ___ at chess.",
+   "word": "message",
+   "word_id": "message"
+  },
+  {
+   "item": "R186",
+   "query": "It was a ___ rule.",
+   "word": "limit",
+   "word_id": "limit"
+  },
+  {
+   "item": "R187",
+   "query": "so persuasive you cannot ignore it",
+   "word": "realize",
+   "word_id": "realize"
+  },
+  {
+   "item": "R188",
+   "query": "the close inspection that politicians are under",
+   "word": "close",
+   "word_id": "close"
+  },
+  {
+   "item": "R189",
+   "query": "This is the ___ to my room.",
+   "word": "goal",
+   "word_id": "goal"
+  },
+  {
+   "item": "R190",
+   "query": "the method you choose to tackle a task",
+   "word": "solution",
+   "word_id": "solution"
+  },
+  {
+   "item": "R191",
+   "query": "the method you choose to tackle a task",
+   "word": "resolve",
+   "word_id": "resolve"
+  },
+  {
+   "item": "R192",
+   "query": "Can you ___ my bike?",
+   "word": "car",
+   "word_id": "car"
+  },
+  {
+   "item": "R193",
+   "query": "cut down how much sugar you eat",
+   "word": "suggest",
+   "word_id": "suggest"
+  },
+  {
+   "item": "R194",
+   "query": "a half-hearted effort just to get it over with",
+   "word": "sanguine",
+   "word_id": "sanguine"
+  },
+  {
+   "item": "R195",
+   "query": "convince a friend to change their mind",
+   "word": "persuade",
+   "word_id": "persuade"
+  },
+  {
+   "item": "R196",
+   "query": "correct down to the smallest detail",
+   "word": "scrutiny",
+   "word_id": "scrutiny"
+  },
+  {
+   "item": "R197",
+   "query": "I ___ I was wrong.",
+   "word": "misleading",
+   "word_id": "misleading"
+  },
+  {
+   "item": "R198",
+   "query": "how things turned out in the end",
+   "word": "outcome",
+   "word_id": "outcome"
+  },
+  {
+   "item": "R199",
+   "query": "worn out and exhausted after work",
+   "word": "flexible",
+   "word_id": "flexible"
+  },
+  {
+   "item": "R200",
+   "query": "the two numbers do not match",
+   "word": "wrong",
+   "word_id": "wrong"
+  }
+ ]
+}

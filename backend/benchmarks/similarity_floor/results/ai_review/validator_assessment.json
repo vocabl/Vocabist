@@ -1,0 +1,1653 @@
+{
+ "about": "Independent AI-assisted rubric assessment of the 200 blinded similarity-floor review items (docs/ai/SIMILARITY_FLOOR_RECALIBRATION.md, section 9). NOT a human rating. Inputs used: items.json (item, query, word), the rubric, and the corpus entry of each candidate word (part of speech, simple_definition). Not used: unblinding.json, bucket or policy assignments, scores, benchmark judgements, the query fixtures.",
+ "items": [
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R001",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"opportunity\" is unrelated to comparing options."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R002",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Verb \"cook\" cannot be the object of \"eat\"; food-topical only."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R003",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"boring\" cannot fill the noun slot."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R004",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"crucial\" (extremely important) is related to \"necessary\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R005",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"expensive\" cannot follow \"a lot of\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R006",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"generous\" cannot follow \"a lot of\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R007",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"The speed solution is 50\" is meaningless."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R008",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Verb \"imagine\" cannot fill the noun slot in \"I live on this ___\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R009",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"I live in a big career\" is meaningless."
+  },
+  {
+   "confidence": "low",
+   "flags": [],
+   "item": "R010",
+   "label": "1",
+   "needs_adjudication": true,
+   "reason": "\"It's hard to exaggerate them\" is grammatical but unlikely; the idiom normally takes \"it\"."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R011",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"crowded\" cannot follow \"a lot of\"; it only shares the idea of \"many\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R012",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"bag\" is only loosely topical (laptop bag)."
+  },
+  {
+   "confidence": "high",
+   "flags": [
+    "QW"
+   ],
+   "item": "R013",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"ambiguous\" appears in the query and is a near-synonym of the evasive-reply meaning, but does not cover \"dodges\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [
+    "QW"
+   ],
+   "item": "R014",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Repeats \"street\" from the query; the described thing is a shop."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R015",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"tired\" cannot follow \"at the\"; the slot needs a place or time."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R016",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"regular\" cannot fill the noun slot in \"He has a good ___\"."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R017",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"evaluate\" is only loosely related to recommending."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R018",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Verb \"deteriorate\" cannot fill the noun slot."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R019",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"clarify\" is the opposite of a dodging reply."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R020",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "A bus is a vehicle, not a trip; travel-topical only."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R021",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"The habit is bad today\" is odd; \"today\" points to weather or a condition."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R022",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"book\" (reserve) is appointment-topical, not reminding."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R023",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"I relax at the stress\" is not English; stress is only an associated idea."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R024",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"decline\" is a true synonym of going down."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R025",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"advice\" is close to the described \"feedback\" (opinions on your work)."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R026",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"late\" does not fit the verb slot in \"I ___ the blue one\"."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R027",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"qualification\" is course-topical, not \"compulsory\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R028",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"useful\" cannot fill the noun slot after \"a new\"."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R029",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"I don't have a breakfast\" is awkward (normally no article) but understandable."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R030",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Verb \"exaggerate\" cannot fill the noun slot."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R031",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Noun \"advice\" cannot fill the verb slot; \"advise your skills\" is not idiomatic either."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R032",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"an approach topic\" is not English."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R033",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Verb \"allow\" cannot fill the adjective slot before \"rule\"."
+  },
+  {
+   "confidence": "low",
+   "flags": [
+    "OC"
+   ],
+   "item": "R034",
+   "label": "1",
+   "needs_adjudication": true,
+   "reason": "\"The colleague is nice today\" is grammatical, but \"today\" makes weather the obvious reading."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R035",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"distinguish this bird\" is grammatical and close to \"identify\", but not the natural verb here."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R036",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"esoteric\" (specialist knowledge) is unrelated."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R037",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"city\" is unrelated to a way with words."
+  },
+  {
+   "confidence": "low",
+   "flags": [
+    "OC"
+   ],
+   "item": "R038",
+   "label": "1",
+   "needs_adjudication": true,
+   "reason": "\"a skill list\" is acceptable as a noun compound but an uncommon completion."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R039",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"facilitate\" (make easier) is commonly confused with \"enhance\" but means something else."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R040",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"obfuscate\" is unrelated to dullness."
+  },
+  {
+   "confidence": "medium",
+   "flags": [
+    "OC"
+   ],
+   "item": "R041",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"It is a big influence\" is a natural completion."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R042",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"skill\" is only loosely related to speaking well."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R043",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Verb \"cook\" does not fit \"I eat ___ at one\" (needs a meal noun); food-topical only."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R044",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"I will assume your idea\" is not idiomatic and does not express the likely meaning (use/support)."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R045",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"finish\" is loosely related to tasks; it does not mean \"first\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R046",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Verb \"adapt\" cannot fill the adjective slot before \"habit\"."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R047",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "A confident speaker is not necessarily eloquent; loosely related."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R048",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"polite\" cannot fill the noun slot; it only echoes \"kind\"."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R049",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"skill\" is only loosely related to good manners."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R050",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"the neighbour gentleman\" is unnatural; the slot wants an adjective (e.g. old, kind)."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R051",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"device\" is a broader term that covers a laptop or PC."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R052",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"responsible\" cannot fill the noun slot."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R053",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"website\" is web-topical; the described action is downloading."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R054",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"tenacious\" describes a person who pursues a goal, not the goal itself."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R055",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"Reading is a good view\" does not make sense."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R056",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"sleep\" is associated with yawning; topical only."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R057",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"an bathroom with the printer\" fails on article and sense."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R058",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Medicine is taken, not eaten at a set time; not a natural completion."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R059",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"The breakfast opens at nine\" is unnatural; the slot needs a shop or office."
+  },
+  {
+   "confidence": "medium",
+   "flags": [
+    "OC"
+   ],
+   "item": "R060",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"I don't have a ticket\" is a natural completion."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R061",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"obfuscate\" (make unclear) is not weakening authority."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R062",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"responsible\" is unrelated to scenery."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R063",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"encourage\" is only loosely related to improving through practice."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R064",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"download\" is exactly the described action."
+  },
+  {
+   "confidence": "low",
+   "flags": [],
+   "item": "R065",
+   "label": "0",
+   "needs_adjudication": true,
+   "reason": "\"balance\" is only loosely related to meeting halfway; \"compromise\" is the described word."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R066",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"hotel\" is unrelated to public transport."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R067",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "A verb meaning to heat food does not fit \"Coffee shops are ___ in the city\" (needs an adjective)."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R068",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"tacit\" is unrelated."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R069",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"reliable\" is unrelated."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R070",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"I don't have a lunch\" is understandable but unidiomatic with the article."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R071",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Habits are done without thinking, but \"habit\" does not mean \"easy\"."
+  },
+  {
+   "confidence": "low",
+   "flags": [],
+   "item": "R072",
+   "label": "1",
+   "needs_adjudication": true,
+   "reason": "\"ambivalent\" is often confused with \"ambiguous\" and worth checking, but it means mixed feelings."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R073",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"require\" (to need) is related to \"essential\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R074",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"perspective\" is unrelated to a journey."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R075",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"misleading\" cannot fill the noun slot."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R076",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"perfunctory\" is unrelated to something unavoidable."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R077",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"the bathroom to my room\" does not make sense; room-topical only."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R078",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"priority\" is exactly the described meaning."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R079",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"an argument topic\" is unnatural; related only to the idea of a debated topic."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R080",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"tacit\" (unspoken) is not an evasive reply."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R081",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"tired\" cannot fill the noun slot \"more ___ in my life\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R082",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Verb \"save\" cannot fill the modifier slot in \"a ___ trip\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R083",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"recommend\" does not fit and is unrelated to the sentence."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R084",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"reduce\" is unrelated to an aim or target."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R085",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"arrange\" (organize) is related to making a meeting run smoothly."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R086",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"The shop is very available\" is not idiomatic."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R087",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"crucial\" cannot fill the noun slot after \"big\"."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R088",
+   "label": "1",
+   "needs_adjudication": true,
+   "reason": "The noun does not fit, but its verb form gives a natural \"I am interviewing for this\" (word family)."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R089",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"consequence\" is unrelated."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R090",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"evaluate\" is related to working out a cost, though the described word is \"estimate\"."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R091",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"a visit trip\" is unnatural; travel-topical only."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R092",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"eloquent\" (fluent and persuasive) is related to persuasive, but describes speech, not an argument."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R093",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"goal\" is only loosely related."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R094",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"traffic\" is road-topical, not a trip."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R095",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"estimate\" is unrelated to recommending."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R096",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"evaluate\" (judge how good) is close to deciding which option is better."
+  },
+  {
+   "confidence": "high",
+   "flags": [
+    "QW"
+   ],
+   "item": "R097",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Repeats \"restaurant\" from the query; the described action is booking."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R098",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"expect\" is unrelated to reserving."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R099",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"anticipate\" is loosely related to forecasting; the described word is weather."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R100",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"tired\" cannot fill the noun slot."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R101",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Verb \"sleep\" cannot follow \"at the\"; only topically associated with relaxing."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R102",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"imagine\" is unrelated."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R103",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"It was a good weather\" is a common learner error (uncountable) but conveys a sensible meaning."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R104",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"depend\" is unrelated."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R105",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Comparing numbers is how a mismatch is found, but \"compare\" does not mean \"mismatch\"."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R106",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"I am useful for this\" is grammatical but awkward; \"suitable/ready\" would be natural."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R107",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Noun \"weather\" cannot fill the verb slot \"started to ___\"; topical only."
+  },
+  {
+   "confidence": "high",
+   "flags": [
+    "QW"
+   ],
+   "item": "R108",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Repeats \"family\" from the query; \"My family is my family\" adds nothing."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R109",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"novice\" is unrelated to installing software."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R110",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"process\" is only loosely related to working towards something."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R111",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"a hotel trip\" is marginal; travel-topical only."
+  },
+  {
+   "confidence": "medium",
+   "flags": [
+    "OC"
+   ],
+   "item": "R112",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"There is a new initiative\" is a natural completion."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R113",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"The weather is nice today\" is the natural completion."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R114",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"conducive\" cannot fill the noun slot."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R115",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"discrepancy\" (a mismatch) is unrelated to settling a dispute."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R116",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"recommend\" is related to persuading, but weaker."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R117",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "The verb \"close\" cannot fill the noun slot (the adjective sense \"near\" is not this entry)."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R118",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"easy\" cannot fill the noun slot."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R119",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"controversial\" relates to the dispute, not to settling it."
+  },
+  {
+   "confidence": "low",
+   "flags": [
+    "OC"
+   ],
+   "item": "R120",
+   "label": "1",
+   "needs_adjudication": true,
+   "reason": "\"The neighbour is nice today\" is grammatical, but \"today\" makes weather the obvious reading."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R121",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"expensive\" cannot fill the verb slot; cost-topical only."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R122",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"clarify\" is unrelated to scrutiny."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R123",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"feedback\" is only loosely related to telling a friend a place is good."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R124",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"expect\" has nothing to do with the days of the week."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R125",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "One does not eat a restaurant; food-topical only."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R126",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Noun \"experience\" cannot fill the adjective slot \"She is ___ about her work\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R127",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"password\" is unrelated to chess skill."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R128",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"decrease\" is exactly the described meaning."
+  },
+  {
+   "confidence": "low",
+   "flags": [
+    "OC"
+   ],
+   "item": "R129",
+   "label": "1",
+   "needs_adjudication": true,
+   "reason": "\"What is the review of this?\" is grammatical but stilted."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R130",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"controversial\" is related to disagreement, but it describes a topic, not a quarrel."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R131",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"I don't have a experience\" fails on article and sense."
+  },
+  {
+   "confidence": "low",
+   "flags": [],
+   "item": "R132",
+   "label": "1",
+   "needs_adjudication": true,
+   "reason": "\"involve\" (include as a necessary part) touches \"necessary\", but is a different word class and sense."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R133",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"The night is bad today\" is contradictory."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R134",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"familiar\" is exactly the meaning described (recognised because seen before)."
+  },
+  {
+   "confidence": "medium",
+   "flags": [
+    "OC"
+   ],
+   "item": "R135",
+   "label": "1",
+   "needs_adjudication": true,
+   "reason": "\"He has a good review\" is grammatical but odd for a person; plausible only in narrow contexts."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R136",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Noun \"feedback\" cannot fill the verb slot \"She ___ about the food\"."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R137",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"agree\" is the opposite of the described idea; not a word a learner would want here."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R138",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"reply\" is unrelated."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R139",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"positive\" is only loosely related to politeness."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R140",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"password\" is unrelated and cannot fill the verb slot."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R141",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"compare\" is unrelated to what to do first."
+  },
+  {
+   "confidence": "medium",
+   "flags": [
+    "OC"
+   ],
+   "item": "R142",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"I need more advice in my life\" is a natural completion."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R143",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"There is a lot of limit\" is ungrammatical."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R144",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"improve\" is loosely related; the described meaning is to prepare."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R145",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"view\" (what you can see) is unrelated."
+  },
+  {
+   "confidence": "medium",
+   "flags": [
+    "OC"
+   ],
+   "item": "R146",
+   "label": "1",
+   "needs_adjudication": true,
+   "reason": "\"He has a good goal\" is grammatical but an unusual completion."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R147",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"I eat lunch at one\" is the natural completion."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R148",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"discrepancy\" is exactly the described meaning."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R149",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"contentious\" means exactly \"likely to cause disagreement\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [
+    "QW"
+   ],
+   "item": "R150",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Repeats \"morning\" from the query; the described thing is breakfast."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R151",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"bag\" is unrelated to coffee (at most a tea bag association)."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R152",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Verb \"improve\" cannot fill the noun slot."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R153",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"likelihood\" is unrelated."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R154",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"a good accident\" is contradictory."
+  },
+  {
+   "confidence": "low",
+   "flags": [],
+   "item": "R155",
+   "label": "1",
+   "needs_adjudication": true,
+   "reason": "\"My family is my balance\" is possible figuratively but not a typical completion."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R156",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"The speed skill is 50\" is meaningless."
+  },
+  {
+   "confidence": "low",
+   "flags": [],
+   "item": "R157",
+   "label": "1",
+   "needs_adjudication": true,
+   "reason": "The verb does not fit, but its past participle \"acknowledged facts\" is natural (word family)."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R158",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"Music has a big medicine on me\" is not English."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R159",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"argument\" is unrelated to banking."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R160",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"I like to read books\" is the natural completion."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R161",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"degree\" (a university qualification) is unrelated to pain."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R162",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"adequate\" cannot fill the noun slot."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R163",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"a limit list\" is unnatural."
+  },
+  {
+   "confidence": "medium",
+   "flags": [
+    "QW"
+   ],
+   "item": "R164",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Word family of \"Reading\" in the query; \"Reading is a good read\" is redundant."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R165",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"water\" is exactly the described thing."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R166",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"feedback\" is unrelated to manners."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R167",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"contribute\" is only loosely related."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R168",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"dinner\" is after-work-topical only."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R169",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"device\" is laptop-topical; the described action is installing."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R170",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"Fill in the finish form\" is not English; the slot needs a modifier of \"form\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [
+    "QW"
+   ],
+   "item": "R171",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Repeats \"shop\" from the query and cannot fill the adjective slot."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R172",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"controversial\" cannot end \"There is a new ___\"."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R173",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Putting things side by side is not \"arrange\" in this sense."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R174",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"drink\" is unrelated."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R175",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"confident\" cannot follow \"a\"; the slot needs a noun (beginner, expert)."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R176",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"conducive\" (making it easy to happen) is close to the described meaning."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R177",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"hungry\" cannot fill the object slot; food-topical only."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R178",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"convenient\" (easy to use) is related to \"simple to do\"."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R179",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"priority\" (more important than other things) is related to \"it really matters\"."
+  },
+  {
+   "confidence": "medium",
+   "flags": [
+    "QW"
+   ],
+   "item": "R180",
+   "label": "2",
+   "needs_adjudication": true,
+   "reason": "\"exhausted\" is a true synonym of the described state, but it appears verbatim in the query."
+  },
+  {
+   "confidence": "medium",
+   "flags": [
+    "OC"
+   ],
+   "item": "R181",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"I am available for this\" is a natural, complete completion."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R182",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"crucial\" is unrelated to reminding."
+  },
+  {
+   "confidence": "medium",
+   "flags": [
+    "OC"
+   ],
+   "item": "R183",
+   "label": "2",
+   "needs_adjudication": true,
+   "reason": "\"We need to clarify costs\" is natural, but in a different sense from the likely \"reduce\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R184",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"My parents realize me to stay up late\" is ungrammatical."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R185",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"I'm a message at chess\" is meaningless."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R186",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"a limit rule\" is unnatural; only loosely related to rules."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R187",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"realize\" is unrelated."
+  },
+  {
+   "confidence": "high",
+   "flags": [
+    "QW"
+   ],
+   "item": "R188",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "The verb \"close\" only shares the spelling of \"close inspection\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R189",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"the goal to my room\" does not make sense."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R190",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"solution\" is related to tackling a task, but a solution is the answer, not the method."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R191",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"resolve\" is loosely related to tackling a problem."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R192",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Noun \"car\" cannot fill the verb slot in \"Can you ___ my bike?\"; only topically related (vehicles)."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R193",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"suggest\" is unrelated to cutting down sugar."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R194",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"sanguine\" (hopeful) is unrelated to a half-hearted effort."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R195",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"persuade\" is exactly the described meaning."
+  },
+  {
+   "confidence": "low",
+   "flags": [],
+   "item": "R196",
+   "label": "0",
+   "needs_adjudication": true,
+   "reason": "\"scrutiny\" is careful examination; the query describes being precise or exact."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R197",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "Adjective \"misleading\" cannot fill the verb slot in \"I ___ I was wrong\"; shares only the idea of \"wrong\"."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R198",
+   "label": "2",
+   "needs_adjudication": false,
+   "reason": "\"outcome\" is exactly the described meaning."
+  },
+  {
+   "confidence": "high",
+   "flags": [],
+   "item": "R199",
+   "label": "0",
+   "needs_adjudication": false,
+   "reason": "\"flexible\" is unrelated."
+  },
+  {
+   "confidence": "medium",
+   "flags": [],
+   "item": "R200",
+   "label": "1",
+   "needs_adjudication": false,
+   "reason": "\"wrong\" is related; numbers that do not match suggest something is wrong."
+  }
+ ],
+ "rubric_interpretation": {
+  "cloze": "For a query with a blank (___), 'the word the query describes' is a word that completes the sentence. Several completions can be natural ('open cloze'); a word that completes it naturally is rated 2, one that completes it only awkwardly, through another form of the word, or in an unlikely sense is rated 1, and a word that cannot fill the slot is rated 0 even when topically related.",
+  "description": "For a description query, 2 = the described word or a true synonym in that sense; 1 = a near-synonym, broader or related term, same word family, or a commonly confused word a learner would reasonably check; 0 = unrelated or only loosely topical.",
+  "query_word": "A candidate that repeats a word of the query is judged on whether it answers the query; it is flagged repeats_query_word."
+ },
+ "validator": "Kiro (AI assistant), single pass, 2026-12-13"
+}

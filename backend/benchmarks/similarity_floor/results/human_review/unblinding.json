@@ -1,0 +1,1214 @@
+{
+ "adaptive": "E-backfill3",
+ "buckets_available": {
+  "admitted_by_adaptive": 127,
+  "admitted_by_lower": 859,
+  "excluded_by_floor": 1139,
+  "random_production": 482,
+  "random_proposal": 1341
+ },
+ "key": [
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R001",
+   "query_id": "d10"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R002",
+   "query_id": "c-bread"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R003",
+   "query_id": "c-weather"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R004",
+   "query_id": "d51"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R005",
+   "query_id": "c-pressure"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R006",
+   "query_id": "c-pressure"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R007",
+   "query_id": "c-limit"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R008",
+   "query_id": "c-street"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R009",
+   "query_id": "c-city"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R010",
+   "query_id": "c-distinguish"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R011",
+   "query_id": "c-pressure"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R012",
+   "query_id": "d14"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R013",
+   "query_id": "d26"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R014",
+   "query_id": "d55"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R015",
+   "query_id": "c-weekend"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R016",
+   "query_id": "c-attitude"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R017",
+   "query_id": "d47"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R018",
+   "query_id": "c-traffic"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R019",
+   "query_id": "d26"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R020",
+   "query_id": "d36"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R021",
+   "query_id": "c-traffic"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R022",
+   "query_id": "d50"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R023",
+   "query_id": "c-weekend"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R024",
+   "query_id": "d20"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R025",
+   "query_id": "d30"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R026",
+   "query_id": "c-prefer"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R027",
+   "query_id": "d51"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R028",
+   "query_id": "c-update"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R029",
+   "query_id": "c-car"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R030",
+   "query_id": "c-commitment"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R031",
+   "query_id": "c-enhance"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R032",
+   "query_id": "c-controversial"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R033",
+   "query_id": "c-tacit"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R034",
+   "query_id": "c-weather"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R035",
+   "query_id": "c-identify"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R036",
+   "query_id": "d26"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R037",
+   "query_id": "d24"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R038",
+   "query_id": "c-comprehensive"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R039",
+   "query_id": "d25"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R040",
+   "query_id": "d06"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R041",
+   "query_id": "c-commitment"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R042",
+   "query_id": "d24"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R043",
+   "query_id": "c-lunch"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R044",
+   "query_id": "c-consider"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R045",
+   "query_id": "d45"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R046",
+   "query_id": "c-pernicious"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R047",
+   "query_id": "d24"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R048",
+   "query_id": "c-doctor"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R049",
+   "query_id": "d42"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R050",
+   "query_id": "c-quintessential"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R051",
+   "query_id": "d14"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R052",
+   "query_id": "c-key"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R053",
+   "query_id": "d22"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R054",
+   "query_id": "d31"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R055",
+   "query_id": "c-habit"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R056",
+   "query_id": "d06"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R057",
+   "query_id": "c-issue"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R058",
+   "query_id": "c-lunch"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R059",
+   "query_id": "c-bank"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R060",
+   "query_id": "c-car"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R061",
+   "query_id": "d59"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R062",
+   "query_id": "d60"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R063",
+   "query_id": "d33"
+  },
+  {
+   "benchmark_relevant": true,
+   "bucket": "random_production",
+   "item": "R064",
+   "query_id": "d22"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R065",
+   "query_id": "d13"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R066",
+   "query_id": "d08"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R067",
+   "query_id": "c-ubiquitous"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R068",
+   "query_id": "d62"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R069",
+   "query_id": "d51"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R070",
+   "query_id": "c-car"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R071",
+   "query_id": "d23"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R072",
+   "query_id": "d26"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R073",
+   "query_id": "d18"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R074",
+   "query_id": "d36"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R075",
+   "query_id": "c-traffic"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R076",
+   "query_id": "d34"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R077",
+   "query_id": "c-key"
+  },
+  {
+   "benchmark_relevant": true,
+   "bucket": "admitted_by_adaptive",
+   "item": "R078",
+   "query_id": "d45"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R079",
+   "query_id": "c-controversial"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R080",
+   "query_id": "d26"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R081",
+   "query_id": "c-balance"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R082",
+   "query_id": "c-spontaneous"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R083",
+   "query_id": "c-lunch"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R084",
+   "query_id": "d31"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R085",
+   "query_id": "d28"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R086",
+   "query_id": "c-convenient"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R087",
+   "query_id": "c-commitment"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R088",
+   "query_id": "c-responsible"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R089",
+   "query_id": "d11"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R090",
+   "query_id": "d27"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R091",
+   "query_id": "c-spontaneous"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R092",
+   "query_id": "d11"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R093",
+   "query_id": "d33"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R094",
+   "query_id": "d36"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R095",
+   "query_id": "d47"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R096",
+   "query_id": "d10"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R097",
+   "query_id": "d05"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R098",
+   "query_id": "d05"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R099",
+   "query_id": "d63"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R100",
+   "query_id": "c-limit"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R101",
+   "query_id": "c-weekend"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R102",
+   "query_id": "d60"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R103",
+   "query_id": "c-opportunity"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R104",
+   "query_id": "d20"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R105",
+   "query_id": "d21"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R106",
+   "query_id": "c-responsible"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R107",
+   "query_id": "c-abate"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R108",
+   "query_id": "c-priority"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R109",
+   "query_id": "d35"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R110",
+   "query_id": "d31"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R111",
+   "query_id": "c-spontaneous"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R112",
+   "query_id": "c-update"
+  },
+  {
+   "benchmark_relevant": true,
+   "bucket": "random_proposal",
+   "item": "R113",
+   "query_id": "c-weather"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R114",
+   "query_id": "c-weather"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R115",
+   "query_id": "d13"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R116",
+   "query_id": "d41"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R117",
+   "query_id": "c-airport"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R118",
+   "query_id": "c-weather"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R119",
+   "query_id": "d13"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R120",
+   "query_id": "c-weather"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R121",
+   "query_id": "c-reduce"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R122",
+   "query_id": "d54"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R123",
+   "query_id": "d47"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R124",
+   "query_id": "d64"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R125",
+   "query_id": "c-bread"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R126",
+   "query_id": "c-meticulous"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R127",
+   "query_id": "c-novice"
+  },
+  {
+   "benchmark_relevant": true,
+   "bucket": "admitted_by_adaptive",
+   "item": "R128",
+   "query_id": "d20"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R129",
+   "query_id": "c-purpose"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R130",
+   "query_id": "d03"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R131",
+   "query_id": "c-car"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R132",
+   "query_id": "d51"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R133",
+   "query_id": "c-traffic"
+  },
+  {
+   "benchmark_relevant": true,
+   "bucket": "random_production",
+   "item": "R134",
+   "query_id": "d29"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R135",
+   "query_id": "c-attitude"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R136",
+   "query_id": "c-complain"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R137",
+   "query_id": "d16"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R138",
+   "query_id": "d27"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R139",
+   "query_id": "d42"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R140",
+   "query_id": "c-visit"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R141",
+   "query_id": "d45"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R142",
+   "query_id": "c-balance"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R143",
+   "query_id": "c-pressure"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R144",
+   "query_id": "d44"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R145",
+   "query_id": "d24"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R146",
+   "query_id": "c-attitude"
+  },
+  {
+   "benchmark_relevant": true,
+   "bucket": "random_production",
+   "item": "R147",
+   "query_id": "c-lunch"
+  },
+  {
+   "benchmark_relevant": true,
+   "bucket": "random_production",
+   "item": "R148",
+   "query_id": "d21"
+  },
+  {
+   "benchmark_relevant": true,
+   "bucket": "random_proposal",
+   "item": "R149",
+   "query_id": "d16"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R150",
+   "query_id": "d07"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R151",
+   "query_id": "d09"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R152",
+   "query_id": "c-habit"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R153",
+   "query_id": "d60"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R154",
+   "query_id": "c-opportunity"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R155",
+   "query_id": "c-priority"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R156",
+   "query_id": "c-limit"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R157",
+   "query_id": "c-salient"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R158",
+   "query_id": "c-influence"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R159",
+   "query_id": "d04"
+  },
+  {
+   "benchmark_relevant": true,
+   "bucket": "admitted_by_adaptive",
+   "item": "R160",
+   "query_id": "c-read"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R161",
+   "query_id": "d32"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R162",
+   "query_id": "c-balance"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R163",
+   "query_id": "c-comprehensive"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R164",
+   "query_id": "c-habit"
+  },
+  {
+   "benchmark_relevant": true,
+   "bucket": "random_production",
+   "item": "R165",
+   "query_id": "d62"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R166",
+   "query_id": "d42"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R167",
+   "query_id": "d13"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R168",
+   "query_id": "d57"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R169",
+   "query_id": "d35"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R170",
+   "query_id": "c-application"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R171",
+   "query_id": "c-ubiquitous"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R172",
+   "query_id": "c-update"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R173",
+   "query_id": "d10"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R174",
+   "query_id": "d23"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R175",
+   "query_id": "c-novice"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R176",
+   "query_id": "d28"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R177",
+   "query_id": "c-lunch"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R178",
+   "query_id": "d23"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R179",
+   "query_id": "d18"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R180",
+   "query_id": "d57"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R181",
+   "query_id": "c-responsible"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R182",
+   "query_id": "d50"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R183",
+   "query_id": "c-reduce"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R184",
+   "query_id": "c-allow"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R185",
+   "query_id": "c-novice"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R186",
+   "query_id": "c-tacit"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R187",
+   "query_id": "d11"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R188",
+   "query_id": "d54"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_lower",
+   "item": "R189",
+   "query_id": "c-key"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R190",
+   "query_id": "d02"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R191",
+   "query_id": "d02"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R192",
+   "query_id": "c-fix"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R193",
+   "query_id": "d48"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R194",
+   "query_id": "d40"
+  },
+  {
+   "benchmark_relevant": true,
+   "bucket": "random_proposal",
+   "item": "R195",
+   "query_id": "d41"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_proposal",
+   "item": "R196",
+   "query_id": "d43"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "random_production",
+   "item": "R197",
+   "query_id": "c-admit"
+  },
+  {
+   "benchmark_relevant": true,
+   "bucket": "admitted_by_lower",
+   "item": "R198",
+   "query_id": "d39"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "excluded_by_floor",
+   "item": "R199",
+   "query_id": "d57"
+  },
+  {
+   "benchmark_relevant": false,
+   "bucket": "admitted_by_adaptive",
+   "item": "R200",
+   "query_id": "d21"
+  }
+ ],
+ "per_bucket": 40,
+ "proposal": "C-0.050"
+}
