@@ -181,6 +181,8 @@ class FakeNvidia:
             return {"rankings": [{"index": 99, "logit": 1.0}]}
         if how == "500":
             nvidia._raise_for_status(500, "boom", {})
+        if how == "slow":
+            await asyncio.sleep(2.0)
         qt = set(tokens(q))
         scores = [len(qt & set(tokens(p["text"]))) for p in payload["passages"]]
         return {"rankings": [{"index": i, "logit": float(s)} for i, s in enumerate(scores)]}
@@ -286,6 +288,48 @@ def test_reranker_failures_fall_back_to_the_embedding_order(monkeypatch, tmp_pat
     e = R["summary"]["errors"]
     assert e["B"]["fallback_to_A"] == 1 and e["C"]["fallback_to_A"] == 1 and e["C"]["by_code"] == {"provider_server_error": 1}
     assert R["calls"]["by_tag"]["rerank:C"]["errors"] == {"provider_server_error:500": 2}   # one retry
+
+
+def test_a_reranker_timeout_during_the_run_falls_back(monkeypatch, tmp_path):
+    corpus = subset()
+    args = make_args(tmp_path, corpus, cloze_queries=0, repeat=0, rerank_timeout=0.2)
+    q0 = T.description_queries(corpus, args.fixture)[0]["query"]
+    fake = FakeNvidia({("nvidia/nemotron-3.5-rerank-8b", q0): "slow"})
+    install(monkeypatch, fake)
+    meter = T.Meter(args.max_calls, 0)
+    try:
+        R = asyncio.run(T.run(args, store=T.MemoryStore(), meter=meter))
+    finally:
+        meter.restore()
+    assert R["stopped"] is None and len(R["rows"]) == R["query_sets"]["description"]
+    r0 = R["rows"][0]
+    assert r0["C"]["error"] == "timeout" and r0["C"]["ids"] == r0["A"]["ids"] and r0["B"]["reranked"]
+    assert R["summary"]["errors"]["C"]["timeouts"] == 1
+    assert R["calls"]["by_tag"]["rerank:C"]["errors"] == {"cancelled:None": 1}
+
+
+def test_unexpected_failures_keep_partial_results(monkeypatch, tmp_path):
+    corpus = subset()
+    fake = FakeNvidia()
+    install(monkeypatch, fake)
+    args = make_args(tmp_path, corpus, cloze_queries=0, repeat=0)
+    calls = {"n": 0}
+    orig = T.query_metrics
+
+    def flaky(ids, rel):
+        calls["n"] += 1
+        if calls["n"] > 7:                                                      # fails during the third query
+            raise RuntimeError("boom")
+        return orig(ids, rel)
+    monkeypatch.setattr(T, "query_metrics", flaky)
+    meter = T.Meter(args.max_calls, 0)
+    try:
+        R = asyncio.run(T.run(args, store=T.MemoryStore(), meter=meter))
+    finally:
+        meter.restore()
+    assert R["stopped"].startswith("unexpected RuntimeError") and len(R["rows"]) == 2
+    monkeypatch.setattr(T, "query_metrics", orig)
+    assert T.render_summary(R)
 
 
 def test_hard_cap_stops_cleanly(monkeypatch, tmp_path):

@@ -270,6 +270,9 @@ class Meter:
                 data = await meter._orig(provider_self, url, payload, timeout)
                 entry.update(http=200, ms=round((meter._clock() - t0) * 1000, 1), usage=(data or {}).get("usage"))
                 return data
+            except asyncio.CancelledError:              # the caller's timeout (asyncio.wait_for) cancelled the request
+                entry.update(http=None, ms=round((meter._clock() - t0) * 1000, 1), error="cancelled")
+                raise
             except Exception as e:
                 entry.update(http=getattr(e, "http_status", None), ms=round((meter._clock() - t0) * 1000, 1),
                              error=getattr(e, "code", type(e).__name__))
@@ -522,7 +525,7 @@ async def run(args, store=None, meter: Optional[Meter] = None) -> Dict[str, Any]
             cands = res["words"]
             row["A"] = {"ids": _ids(cands), "semantic_available": res["semantic_available"],
                         "search_types": res["search_types"], "ms_total": round(total, 1),
-                        "ms_query_embed": round(sum(e["ms"] for e in emb_calls), 1) if emb_calls else None,
+                        "ms_query_embed": round(sum(e.get("ms") or 0 for e in emb_calls), 1) if emb_calls else None,
                         "embed_errors": [e.get("error") for e in emb_calls if e.get("error")],
                         "ms_rpc": round(repo.timings.get("rpc_ms", 0.0), 1),
                         "ms_exact": round(repo.timings.get("exact_ms", 0.0), 1),
@@ -557,7 +560,7 @@ async def run(args, store=None, meter: Optional[Meter] = None) -> Dict[str, Any]
                     http = [e for e in meter.log[n_before:] if e["tag"] == f"rerank:{cfg}"]
                     ids = _ids(out.items)
                     row[cfg] = {"ids": ids, "reranked": out.reranked, "error": out.error, "skipped": out.skipped,
-                                "ms_rerank": net, "ms_rerank_http": round(sum(e["ms"] for e in http), 1) if http else None,
+                                "ms_rerank": net, "ms_rerank_http": round(sum(e.get("ms") or 0 for e in http), 1) if http else None,
                                 "passages": len(cand_list),
                                 "ms_end_to_end": round(base_ms + (net or 0), 1),
                                 **query_metrics(ids, q["relevant"])}
@@ -598,6 +601,10 @@ async def run(args, store=None, meter: Optional[Meter] = None) -> Dict[str, Any]
         R["repeatability"] = rep
     except CapReached as e:
         R["stopped"] = str(e)
+    except Exception as e:                              # keep and report what was measured before the failure
+        import traceback
+        tb = traceback.extract_tb(e.__traceback__)[-1]
+        R["stopped"] = f"unexpected {type(e).__name__} at {os.path.basename(tb.filename)}:{tb.lineno}: {str(e)[:200]}"
     finally:
         if own_meter:
             meter.restore()
