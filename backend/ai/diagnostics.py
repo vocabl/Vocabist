@@ -67,6 +67,12 @@ def parse_error(text: Optional[str]) -> Tuple[Optional[str], Optional[int], str]
 
 def classify(code: Optional[str], http: Optional[int]) -> Tuple[str, str, Optional[str]]:
     """(provider availability, explanation, recommendation) for the last failure."""
+    if code == "model_degraded":
+        return (UNAVAILABLE, "The provider reports its hosted deployment of this model as degraded and refuses every "
+                             "request (NVIDIA HTTP 400 \"function cannot be invoked\"). This is a provider outage, "
+                             "not a problem with Vocabist's request.",
+                "Requests fall back to the next model in each chain meanwhile. Keep the model out of primary "
+                "routing until the provider restores it; nothing needs to change in Vocabist.")
     if code == "model_unavailable" and http == 410:
         return (UNAVAILABLE, "The provider reports this model ID as retired (HTTP 410 Gone).",
                 "Disable the model and remove it from routing; it will not come back.")

@@ -327,7 +327,7 @@ export function budgetChangeCheck(b: BudgetLike | null | undefined, text: string
 // ---- Errors -------------------------------------------------------------------------------------------------
 export type AdminErrorKind =
   | 'conflict' | 'rate_limited' | 'service_unavailable' | 'unauthenticated' | 'forbidden' | 'not_found'
-  | 'model_unavailable' | 'model_retired' | 'credentials_rejected' | 'not_configured' | 'bad_request'
+  | 'model_unavailable' | 'model_retired' | 'provider_degraded' | 'credentials_rejected' | 'not_configured' | 'bad_request'
   | 'output_rejected' | 'timeout' | 'provider_error' | 'network' | 'budget_exhausted' | 'unknown';
 
 export type NormalizedError = {
@@ -395,6 +395,7 @@ export function httpStatusOf(x: unknown): number | null {
 
 /** The gateway's own messages (stored as model last_error before structured codes) -> a code. */
 const MESSAGE_CODES: [RegExp, string][] = [
+  [/hosted function .*degraded|function cannot be invoked|DEGRADED function/i, 'model_degraded'],
   [/retired \(http 410\)|\b410\b.*gone/i, 'model_retired'],
   [/model not found on endpoint|function not found|NVIDIA error 4\d\d/i, 'model_unavailable'],
   [/rate limited|too many requests/i, 'rate_limited'],
@@ -422,6 +423,7 @@ function kindFor(code: string | null, status: number | null, network: boolean): 
     case 'ai_state_conflict': return 'conflict';
     case 'ai_state_unavailable': return 'service_unavailable';
     case 'model_retired': case 'retired': return 'model_retired';
+    case 'model_degraded': return 'provider_degraded';
     case 'model_unavailable': return status === 410 ? 'model_retired' : status === 400 || status === 422 ? 'bad_request' : 'model_unavailable';
     case 'rate_limited': return 'rate_limited';
     case 'auth_error': return 'credentials_rejected';
@@ -472,6 +474,7 @@ const KIND_MESSAGES: Record<AdminErrorKind, string> = {
   not_found: 'Not found. It may have been removed; reload the screen.',
   model_unavailable: 'The provider has no endpoint for this model (HTTP 404).',
   model_retired: 'The provider has retired this model (HTTP 410). It will not come back.',
+  provider_degraded: "The provider reports its hosted deployment of this model as degraded and refuses every request. This is a provider outage, not a problem with Vocabist's request.",
   credentials_rejected: 'The provider rejected the credentials for this model (HTTP 401/403).',
   not_configured: 'The provider is not configured on the server (no API key).',
   bad_request: 'The request was refused as invalid.',
@@ -490,6 +493,7 @@ const KIND_RECOMMENDATIONS: Partial<Record<AdminErrorKind, string>> = {
   unauthenticated: 'Sign in again with the admin account.',
   model_unavailable: 'Check the model ID against the provider catalogue and disable the model until it answers.',
   model_retired: 'Disable the model and remove it from every routing chain.',
+  provider_degraded: 'Requests fall back to the next model meanwhile; keep it out of primary routing until the provider restores it.',
   credentials_rejected: 'Check the provider key and whether the account has access to this model.',
   not_configured: 'Set the provider key on the server.',
   bad_request: 'Check the request parameters for this model; other requests may still work.',
@@ -611,7 +615,7 @@ function availabilityOf(m: ModelStateLike): { availability: Availability; kind: 
   const kind = normalizeAdminError(text).kind;
   // the model answered (rate limit, refused request, output refused by Vocabist's validation, own budget): not down
   if (['rate_limited', 'bad_request', 'output_rejected', 'budget_exhausted'].includes(kind)) return { availability: 'degraded', kind };
-  if (['model_unavailable', 'model_retired', 'credentials_rejected', 'provider_error', 'timeout', 'not_found'].includes(kind)) {
+  if (['model_unavailable', 'model_retired', 'provider_degraded', 'credentials_rejected', 'provider_error', 'timeout', 'not_found'].includes(kind)) {
     return { availability: 'unavailable', kind };
   }
   return { availability: status === 'AVAILABLE' ? 'available' : status === 'UNAVAILABLE' ? 'unavailable' : 'unknown', kind };

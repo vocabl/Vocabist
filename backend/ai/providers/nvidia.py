@@ -22,7 +22,7 @@ from .base import BaseProvider
 from ..audio import pcm16_peak, pcm16_to_wav
 from ..registry import ModelSpec
 from ..errors import (
-    ConfigurationError, AuthError, ModelUnavailable, RateLimited,
+    ConfigurationError, AuthError, ModelDegraded, ModelUnavailable, RateLimited,
     ProviderServerError, TimeoutError_, ConnectionError_, BadRequest, MalformedOutput,
 )
 
@@ -134,6 +134,11 @@ def _redact(text: str) -> str:
     return _SECRET_SHAPES.sub("[redacted]", text or "")
 
 
+# NVCF function states that make a hosted model refuse every request (provider side)
+_FUNCTION_NOT_INVOKABLE = re.compile(r"function cannot be invoked|function is not (?:active|ready|deployed)|"
+                                     r"\b(?:DEGRADED|INACTIVE|DEPLOYING|ERROR) function\b", re.IGNORECASE)
+
+
 def _raise_for_status(status: int, body: str, headers: Optional[Dict[str, str]] = None) -> None:
     snippet = _redact((body or "")[:300])
     retry_after = parse_retry_after((headers or {}).get("retry-after") or (headers or {}).get("Retry-After"))
@@ -145,6 +150,11 @@ def _raise_for_status(status: int, body: str, headers: Optional[Dict[str, str]] 
         raise ModelUnavailable("NVIDIA model retired (HTTP 410)", detail=snippet, http_status=status)
     if status == 429:
         raise RateLimited("NVIDIA rate limited", detail=snippet, retry_after=retry_after, http_status=status)
+    if status == 400 and _FUNCTION_NOT_INVOKABLE.search(body or ""):
+        # NVCF reports a hosted model whose deployment is unhealthy as a 400 (verified 2026-12-13 for Bolt E4B:
+        # "Function id '...': DEGRADED function cannot be invoked"). It says nothing about our request.
+        raise ModelDegraded("NVIDIA hosted function for this model is degraded and cannot be invoked",
+                            detail=snippet, http_status=status)
     if status == 400:
         raise BadRequest("bad request to NVIDIA", detail=snippet, http_status=status)
     if status >= 500:

@@ -44,7 +44,7 @@ MAX_DAILY_TOKENS = 10_000_000_000
 MAX_ATTEMPT_TOKENS = 100_000_000          # ai_budget_reserve / ai_budget_finalize accept at most this per attempt
 DEFAULT_TTL_S = 180
 # refused before inference: nothing was processed, the reservation is released
-RELEASE_CODES = {"rate_limited", "auth_error", "configuration_error", "bad_request", "model_unavailable",
+RELEASE_CODES = {"rate_limited", "auth_error", "configuration_error", "bad_request", "model_unavailable", "model_degraded",
                  "unsupported_operation", "token_budget_exhausted", "no_model_available",
                  "endpoint_missing", "unsupported_request"}      # the last two: monitor probe categories
 

@@ -64,7 +64,7 @@ DEFAULT_INTERVAL_S = 60
 MAX_FAST_MODELS = 3                  # 30 s polling is for a few selected models only
 MAX_BACKOFF_S = 300
 DEFINITIVE_BACKOFF_S = 3600
-SLOW_RETRY_CATEGORIES = {"endpoint_missing", "auth_error", "configuration_error"}
+SLOW_RETRY_CATEGORIES = {"endpoint_missing", "auth_error", "configuration_error", "provider_degraded"}
 IDLE_TICK_S = 15.0                   # how often a disabled Auto-Pinger re-reads its switch
 PROBE_MAX_TOKENS = 24
 PROBE_RESERVE_TOKENS = 64            # prompt estimate + 24 output tokens, rounded up
@@ -170,6 +170,8 @@ def classify(exc: BaseException) -> Tuple[str, Optional[str]]:
         return "auth_error", HealthStatus.AUTH_ERROR
     if isinstance(exc, errors.ConfigurationError):
         return "configuration_error", HealthStatus.CONFIGURATION_ERROR
+    if isinstance(exc, errors.ModelDegraded):
+        return "provider_degraded", None            # provider-side; recovers on its own, checked less often
     if isinstance(exc, errors.ModelUnavailable):
         if getattr(exc, "http_status", None) in (404, 410):
             return "endpoint_missing", HealthStatus.UNAVAILABLE

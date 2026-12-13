@@ -371,3 +371,20 @@ test('the helper source holds none of the strings the APK check refuses in the b
   assert.ok(!bad.test(src), 'verify-apk.sh would fail the release build');
   assert.equal(sanitizeText('uses the ' + 'service' + '_role key'), 'uses the [redacted] key');
 });
+
+test('a provider-degraded hosted function is an outage, never "refused as invalid"', () => {
+  const line = 'model_degraded HTTP 400: NVIDIA hosted function for this model is degraded and cannot be invoked';
+  const n = normalizeAdminError(line);
+  assert.equal(n.kind, 'provider_degraded');
+  assert.equal(n.status, 400);
+  assert.equal(normalizeAdminError({ error: 'model_degraded', http_status: 400 }).kind, 'provider_degraded');
+  // the old backend stored only the provider's text: the same reading
+  assert.equal(normalizeAdminError("Function id 'x': DEGRADED function cannot be invoked").kind, 'provider_degraded');
+  assert.match(adminErrorText({ error: 'model_degraded', http_status: 400 }), /provider outage/);
+  assert.match(errorRecommendation(n), /fall back/);
+  const m = M({ status: 'UNAVAILABLE', status_reason: line, failure_count: 6 });
+  assert.equal(diagnosticStatus(m), 'unavailable');
+  assert.match(diagnosticExplanation(m), /provider outage.*6 failures in a row/);
+  // a genuine invalid request is still a refused request
+  assert.equal(normalizeAdminError({ error: 'bad_request', http_status: 400 }).kind, 'bad_request');
+});
