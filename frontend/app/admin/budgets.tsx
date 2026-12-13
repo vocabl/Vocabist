@@ -13,7 +13,7 @@ import { ApiError } from '@/src/api/client';
 import { AdminHeader, Loading, KeyValue, Tag, adminStyles } from '@/src/components/admin/AdminUI';
 import { ScrollView } from '@/src/components/Scrollable';
 import {
-  budgetChangeCheck, budgetSourceLabel, budgetState, budgetUsePercent, effectiveBudgetSource, remainingTokens, resetText,
+  budgetChangeCheck, budgetSourceLabel, budgetsShared, budgetState, budgetUsePercent, effectiveBudgetSource, remainingTokens, resetText,
   stateErrorText, tokensText,
 } from '@/src/utils/aiAdmin';
 
@@ -61,7 +61,7 @@ export default function AdminBudgets() {
     const check = budgetChangeCheck(b, text);
     if (!check.ok) { setError(check.error); return; }
     setWarning(check.warning ?? null);
-    const scope = d?.shared ? ' It applies at once on every server instance.' : ' It applies to this server instance.';
+    const scope = budgetsShared(d) ? ' It applies at once on every server instance.' : ' It applies to this server instance.';
     Alert.alert(`Change the ${b.task.replace(/_/g, ' ')} budget?`, `${check.summary}${scope}${check.warning ? `\n\n${check.warning}` : ''}`,
       [{ text: 'Cancel', style: 'cancel' }, { text: 'Save', onPress: () => { void send(b, check.value); } }]);
   };
@@ -73,7 +73,7 @@ export default function AdminBudgets() {
       {q.isLoading ? <Loading /> : d ? (
         <>
           <Card padded style={{ gap: 4 }} testID="budgets-scope">
-            <KeyValue k="Scope" v={d.shared ? 'Shared by every server instance' : 'This server instance only'} color={d.shared ? c.success : c.warning} />
+            <KeyValue k="Scope" v={budgetsShared(d) ? 'Shared by every server instance' : 'This server instance only'} color={budgetsShared(d) ? c.success : c.warning} />
             <KeyValue k="UTC day" v={d.day ?? '—'} />
             <AppText size={12} color={c.muted}>{resetText(d.resets_at)}</AppText>
             {d.scope ? <AppText size={11} color={c.muted}>{d.scope}</AppText> : null}

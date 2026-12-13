@@ -227,3 +227,19 @@ test('the Auto-Pinger switch shows who decides and where it runs', () => {
   assert.ok(screen.includes('scheduler_enabled: on') && screen.includes('Alert.alert'), 'switching is confirmed');
   assert.ok(screen.includes('next_check_in_s') && screen.includes('sch.explanation') && screen.includes('leader'));
 });
+
+test('an older backend without the new fields is shown honestly (shared scope, scheduler policy)', async () => {
+  const { budgetsShared, schedulerEnabled, schedulerPolicyText } = await import('../src/utils/aiAdmin.ts');
+  assert.equal(budgetsShared({ scope: 'Shared. Settings, budgets (atomic reservations) ...' }), true);
+  assert.equal(budgetsShared({ scope: 'Per instance. The circuit breaker ...' }), false);
+  assert.equal(budgetsShared({ shared: false, scope: 'Shared.' }), false);          // the explicit field wins
+  assert.equal(budgetsShared(undefined), false);
+  assert.equal(schedulerEnabled({ running: true }), true);
+  assert.equal(schedulerEnabled({ running: true, enabled: false }), false);
+  assert.equal(schedulerPolicyText({ running: false }), 'Server setting AI_MONITOR_SCHEDULER');
+  assert.equal(schedulerPolicyText({ policy: 'off' }), 'Server setting (forbidden)');
+  assert.equal(schedulerText({ running: true }), 'On, running on this instance');
+  assert.equal(schedulerText({ running: false }), 'Off');
+  const screen = src('app/admin/budgets.tsx');
+  assert.ok(screen.includes('budgetsShared(d)') && !screen.includes('d.shared ?'));
+});
