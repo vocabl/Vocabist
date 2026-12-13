@@ -7,7 +7,7 @@ Vocabist is an Expo / React Native app (`frontend/`). Identifiers:
 | iOS bundle identifier | `com.vocabist.app` |
 | Android application ID | `com.vocabist.app` |
 | URL scheme (deep links) | `vocabist://` |
-| Version | `1.0.0` (build numbers managed remotely by EAS, `autoIncrement` on production) |
+| Version | `1.1.0`, Android versionCode `2` (GitHub preview APK; EAS production builds manage build numbers remotely, `autoIncrement`) |
 
 The identifiers changed from the inherited `com.vocably.app` / `vocably` because the
 app had never been published under them. Confirm `com.vocabist.app` is free in App

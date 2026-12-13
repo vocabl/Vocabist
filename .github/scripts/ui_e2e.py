@@ -661,6 +661,25 @@ def admin():
     open_link("admin/prereview")
     n, _ = wait_for("NVIDIA pre-review", 30, "prereview")
     record("NVIDIA pre-review screen opens", n is not None)
+    # AI administration screens: opened and read only (no Ping, no Check now, no saves)
+    open_link("admin/budgets")
+    n, root = wait_for("Shared by every server instance", 45, "ai-budgets")
+    record("AI Budgets reports the shared PostgreSQL ledger", n is not None)
+    record("AI Budgets shows the UTC reset", root is not None and find(root, "00:00 UTC") is not None)
+    n, _ = scroll_to("Daily limit", tries=6, name="ai-budgets-rows")
+    record("AI Budgets shows per-task daily limits", n is not None)
+    open_link("admin/health")
+    n, root = wait_for("Auto-Pinger", 45, "ai-health")
+    record("AI Model Health shows the Auto-Pinger", n is not None)
+    on, _ = scroll_to("Turn Auto-Pinger on", tries=4, name="ai-health-switch")
+    record("Auto-Pinger is off by default", on is not None)
+    open_link("admin/models")
+    wait_for("Providers & Models", 45, "ai-models")
+    n, _ = scroll_to("Admin switch", tries=6, name="ai-models-facts")       # the per-model diagnosis facts
+    record("Providers & Models shows per-model diagnostics", n is not None)
+    open_link("admin/routing")
+    n, _ = wait_for("Primary → fallback chain per task", 45, "ai-routing")
+    record("Task Routing opens", n is not None)
 
 
 def main():
