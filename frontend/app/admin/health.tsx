@@ -9,10 +9,9 @@ import { Button } from '@/src/components/Button';
 import { Chip } from '@/src/components/Chip';
 import { InlineNotice } from '@/src/components/InlineNotice';
 import { adminApi } from '@/src/api/admin';
-import { ApiError } from '@/src/api/client';
 import { AdminHeader, Loading, KeyValue, adminStyles } from '@/src/components/admin/AdminUI';
 import { ScrollView } from '@/src/components/Scrollable';
-import { MONITOR_INTERVALS, healthLabel, healthTone, intervalText, isProblem, msText } from '@/src/utils/aiAdmin';
+import { MONITOR_INTERVALS, adminErrorText, healthLabel, healthTone, intervalText, isProblem, msText } from '@/src/utils/aiAdmin';
 
 function when(iso?: string | null): string {
   if (!iso) return '—';
@@ -36,7 +35,7 @@ export default function AdminModelHealth() {
       await fn();
       await q.refetch();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'The request failed.');
+      setError(adminErrorText(e, 'The request failed.'));
     } finally {
       setBusy(null);
     }

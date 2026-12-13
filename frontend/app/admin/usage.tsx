@@ -6,14 +6,13 @@ import { useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Card } from '@/src/components/Card';
 import { adminApi } from '@/src/api/admin';
-import { ApiError } from '@/src/api/client';
 import { Button } from '@/src/components/Button';
 import { Chip } from '@/src/components/Chip';
 import { Input } from '@/src/components/Input';
 import { InlineNotice } from '@/src/components/InlineNotice';
 import { AdminHeader, Loading, KeyValue, adminStyles } from '@/src/components/admin/AdminUI';
 import { ScrollView } from '@/src/components/Scrollable';
-import { msText, parseDailyTokens } from '@/src/utils/aiAdmin';
+import { adminErrorText, msText, parseDailyTokens } from '@/src/utils/aiAdmin';
 
 function DistBars({ data, color }: { data: Record<string, number>; color: string }) {
   const { colors: c } = useTheme();
@@ -60,7 +59,7 @@ export default function AdminUsage() {
       setBudgetTask(null);
       setLimitText('');
     } catch (e) {
-      setBudgetError(e instanceof ApiError ? e.message : 'The limit could not be saved.');
+      setBudgetError(adminErrorText(e, 'The limit could not be saved.'));
     } finally {
       setSaving(false);
     }

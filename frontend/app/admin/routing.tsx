@@ -10,11 +10,11 @@ import { Chip } from '@/src/components/Chip';
 import { Icon } from '@/src/components/Icon';
 import { InlineNotice } from '@/src/components/InlineNotice';
 import { adminApi, RouteInfo } from '@/src/api/admin';
-import { ApiError } from '@/src/api/client';
 import { AdminHeader, Loading, Tag, adminStyles } from '@/src/components/admin/AdminUI';
 import { ScrollView } from '@/src/components/Scrollable';
 import {
-  addToChain, chainProblems, eligibleModels, moveInChain, policyText, removeFromChain, sameChain, type ChainModel,
+  addToChain, adminErrorText, chainProblems, eligibleModels, moveInChain, policyText, removeFromChain, sameChain,
+  type ChainModel,
 } from '@/src/utils/aiAdmin';
 
 /**
@@ -50,7 +50,7 @@ export default function AdminRouting() {
       await q.refetch();
       cancel();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'The change could not be saved.');
+      setError(adminErrorText(e, 'The change could not be saved.'));
     } finally {
       setSaving(false);
     }
