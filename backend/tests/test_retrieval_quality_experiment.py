@@ -381,3 +381,26 @@ def test_meter_paces_requests(monkeypatch):
         m.restore()
     assert slept == [1.0, 1.0] and m.calls == 3 and m.paced_ms == 2000.0 and [e["inputs"] for e in m.log] == [1, 1, 1]
     assert all("payload" not in e for e in m.log)
+
+
+# --------------------------------------------------------------------------- offline analysis
+def _row(i, a_rr, c_rr, ms, reranked=True, error=None):
+    return {"id": f"q{i}", "set": "description", "mode": "description",
+            "A": {"rr": a_rr, "ms_total": 100.0, "ids": ["x"], "rank": 0 if a_rr else None},
+            "B": {"rr": a_rr, "reranked": True, "error": None, "ms_rerank": 50.0, "ms_end_to_end": 150.0,
+                  "ids": ["x"], "rank": 0 if a_rr else None},
+            "C": {"rr": c_rr, "reranked": reranked, "error": error, "ms_rerank": ms, "ms_end_to_end": 100.0 + ms,
+                  "ids": ["x"], "rank": 0 if c_rr else None}}
+
+
+def test_timeout_budget_falls_back_to_the_production_order():
+    rows = [_row(0, 0.5, 1.0, 400.0), _row(1, 0.5, 1.0, 2500.0), _row(2, 1.0, 1.0, 15000.0, False, "timeout")]
+    e = T.with_budget(rows, "C", 1000)
+    assert e["rr"] == [1.0, 0.5, 1.0] and e["fallbacks"] == 2
+    assert e["latency"] == [500.0, 1100.0, 1100.0]
+    e = T.with_budget(rows, "C", None)
+    assert e["rr"] == [1.0, 1.0, 1.0] and e["fallbacks"] == 1 and e["latency"][2] == 15100.0
+    res = T.analyze({"rows": rows}, {"rows": rows})
+    assert res["budgets"]["all"]["C@1000"]["fallbacks"] == 2
+    assert res["run_to_run"]["C"]["identical_lists"] == 3
+    assert T.render_analysis(res)

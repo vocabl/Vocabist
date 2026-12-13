@@ -1,0 +1,68 @@
+[all] rerank timeout budget -> MRR served (fallback to A when the call is slower)
+  B@none       MRR 0.423  delta +0.0128 CI95 [-0.0104, 0.0379]  fallbacks   0  e2e p50 574.9 p95 857.4 ms
+  B@1000       MRR 0.423  delta +0.0128 CI95 [-0.0104, 0.0379]  fallbacks   3  e2e p50 574.9 p95 857.4 ms
+  B@1500       MRR 0.423  delta +0.0128 CI95 [-0.0104, 0.0379]  fallbacks   3  e2e p50 574.9 p95 857.4 ms
+  B@2000       MRR 0.423  delta +0.0128 CI95 [-0.0104, 0.0379]  fallbacks   2  e2e p50 574.9 p95 857.4 ms
+  B@3000       MRR 0.423  delta +0.0128 CI95 [-0.0104, 0.0379]  fallbacks   1  e2e p50 574.9 p95 857.4 ms
+  C@none       MRR 0.484  delta +0.0737 CI95 [0.0355, 0.1156]  fallbacks   1  e2e p50 695.3 p95 7324.2 ms
+  C@1000       MRR 0.460  delta +0.0494 CI95 [0.0168, 0.0852]  fallbacks  35  e2e p50 695.3 p95 1279.5 ms
+  C@1500       MRR 0.467  delta +0.0563 CI95 [0.0231, 0.0928]  fallbacks  25  e2e p50 695.3 p95 1779.4 ms
+  C@2000       MRR 0.467  delta +0.0563 CI95 [0.0231, 0.0928]  fallbacks  21  e2e p50 695.3 p95 2276.5 ms
+  C@3000       MRR 0.467  delta +0.0563 CI95 [0.0231, 0.0928]  fallbacks  12  e2e p50 695.3 p95 3263.2 ms
+  B20@none     MRR 0.510  delta +0.0996 CI95 [0.0529, 0.1492]  fallbacks   0  e2e p50 587.9 p95 921.7 ms
+  B20@1000     MRR 0.507  delta +0.0969 CI95 [0.0504, 0.1465]  fallbacks   1  e2e p50 587.9 p95 921.7 ms
+  B20@1500     MRR 0.507  delta +0.0969 CI95 [0.0504, 0.1465]  fallbacks   1  e2e p50 587.9 p95 921.7 ms
+  B20@2000     MRR 0.507  delta +0.0969 CI95 [0.0504, 0.1465]  fallbacks   1  e2e p50 587.9 p95 921.7 ms
+  B20@3000     MRR 0.507  delta +0.0969 CI95 [0.0504, 0.1465]  fallbacks   1  e2e p50 587.9 p95 921.7 ms
+  C20@none     MRR 0.706  delta +0.2955 CI95 [0.2197, 0.3724]  fallbacks   1  e2e p50 748.8 p95 8346.3 ms
+  C20@1000     MRR 0.610  delta +0.1995 CI95 [0.1338, 0.2675]  fallbacks  34  e2e p50 748.8 p95 1279.5 ms
+  C20@1500     MRR 0.622  delta +0.2116 CI95 [0.1433, 0.2812]  fallbacks  27  e2e p50 748.8 p95 1779.4 ms
+  C20@2000     MRR 0.630  delta +0.2196 CI95 [0.1515, 0.2904]  fallbacks  21  e2e p50 748.8 p95 2276.8 ms
+  C20@3000     MRR 0.644  delta +0.2341 CI95 [0.1651, 0.3057]  fallbacks  17  e2e p50 748.8 p95 3274.3 ms
+[description] rerank timeout budget -> MRR served (fallback to A when the call is slower)
+  B@none       MRR 0.733  delta +0.0016 CI95 [-0.0365, 0.0418]  fallbacks   0  e2e p50 576.2 p95 857.4 ms
+  B@1000       MRR 0.733  delta +0.0016 CI95 [-0.0365, 0.0418]  fallbacks   1  e2e p50 576.2 p95 857.4 ms
+  B@1500       MRR 0.733  delta +0.0016 CI95 [-0.0365, 0.0418]  fallbacks   1  e2e p50 576.2 p95 857.4 ms
+  B@2000       MRR 0.733  delta +0.0016 CI95 [-0.0365, 0.0418]  fallbacks   0  e2e p50 576.2 p95 857.4 ms
+  B@3000       MRR 0.733  delta +0.0016 CI95 [-0.0365, 0.0418]  fallbacks   0  e2e p50 576.2 p95 857.4 ms
+  C@none       MRR 0.812  delta +0.0810 CI95 [0.0284, 0.1396]  fallbacks   0  e2e p50 786.5 p95 8885.3 ms
+  C@1000       MRR 0.783  delta +0.0520 CI95 [0.0078, 0.1]  fallbacks  23  e2e p50 786.5 p95 1281.0 ms
+  C@1500       MRR 0.791  delta +0.0598 CI95 [0.0142, 0.1091]  fallbacks  16  e2e p50 786.5 p95 1779.4 ms
+  C@2000       MRR 0.791  delta +0.0598 CI95 [0.0142, 0.1091]  fallbacks  13  e2e p50 786.5 p95 2274.3 ms
+  C@3000       MRR 0.791  delta +0.0598 CI95 [0.0142, 0.1091]  fallbacks   7  e2e p50 786.5 p95 3263.2 ms
+  B20@none     MRR 0.823  delta +0.0912 CI95 [0.0131, 0.1757]  fallbacks   0  e2e p50 587.9 p95 938.9 ms
+  B20@1000     MRR 0.818  delta +0.0860 CI95 [0.0089, 0.1715]  fallbacks   1  e2e p50 587.9 p95 938.9 ms
+  B20@1500     MRR 0.818  delta +0.0860 CI95 [0.0089, 0.1715]  fallbacks   1  e2e p50 587.9 p95 938.9 ms
+  B20@2000     MRR 0.818  delta +0.0860 CI95 [0.0089, 0.1715]  fallbacks   1  e2e p50 587.9 p95 938.9 ms
+  B20@3000     MRR 0.818  delta +0.0860 CI95 [0.0089, 0.1715]  fallbacks   1  e2e p50 587.9 p95 938.9 ms
+  C20@none     MRR 0.961  delta +0.2294 CI95 [0.1358, 0.327]  fallbacks   0  e2e p50 795.7 p95 8501.7 ms
+  C20@1000     MRR 0.859  delta +0.1275 CI95 [0.0533, 0.2095]  fallbacks  20  e2e p50 795.7 p95 1274.3 ms
+  C20@1500     MRR 0.867  delta +0.1353 CI95 [0.0597, 0.2173]  fallbacks  16  e2e p50 795.7 p95 1774.3 ms
+  C20@2000     MRR 0.882  delta +0.1509 CI95 [0.0703, 0.2383]  fallbacks  12  e2e p50 795.7 p95 2274.3 ms
+  C20@3000     MRR 0.882  delta +0.1509 CI95 [0.0703, 0.2383]  fallbacks  11  e2e p50 795.7 p95 3274.3 ms
+[cloze] rerank timeout budget -> MRR served (fallback to A when the call is slower)
+  B@none       MRR 0.092  delta +0.0248 CI95 [0.0022, 0.0554]  fallbacks   0  e2e p50 573.2 p95 734.8 ms
+  B@1000       MRR 0.092  delta +0.0248 CI95 [0.0022, 0.0554]  fallbacks   2  e2e p50 573.2 p95 734.8 ms
+  B@1500       MRR 0.092  delta +0.0248 CI95 [0.0022, 0.0554]  fallbacks   2  e2e p50 573.2 p95 734.8 ms
+  B@2000       MRR 0.092  delta +0.0248 CI95 [0.0022, 0.0554]  fallbacks   2  e2e p50 573.2 p95 734.8 ms
+  B@3000       MRR 0.092  delta +0.0248 CI95 [0.0022, 0.0554]  fallbacks   1  e2e p50 573.2 p95 734.8 ms
+  C@none       MRR 0.133  delta +0.0660 CI95 [0.0137, 0.1256]  fallbacks   1  e2e p50 636.0 p95 5303.5 ms
+  C@1000       MRR 0.114  delta +0.0467 CI95 [0.0, 0.1011]  fallbacks  12  e2e p50 636.0 p95 1276.8 ms
+  C@1500       MRR 0.120  delta +0.0526 CI95 [0.0056, 0.1076]  fallbacks   9  e2e p50 636.0 p95 1776.8 ms
+  C@2000       MRR 0.120  delta +0.0526 CI95 [0.0056, 0.1076]  fallbacks   8  e2e p50 636.0 p95 2276.8 ms
+  C@3000       MRR 0.120  delta +0.0526 CI95 [0.0056, 0.1076]  fallbacks   5  e2e p50 636.0 p95 3261.7 ms
+  B20@none     MRR 0.176  delta +0.1085 CI95 [0.0639, 0.16]  fallbacks   0  e2e p50 588.7 p95 878.0 ms
+  B20@1000     MRR 0.176  delta +0.1085 CI95 [0.0639, 0.16]  fallbacks   0  e2e p50 588.7 p95 878.0 ms
+  B20@1500     MRR 0.176  delta +0.1085 CI95 [0.0639, 0.16]  fallbacks   0  e2e p50 588.7 p95 878.0 ms
+  B20@2000     MRR 0.176  delta +0.1085 CI95 [0.0639, 0.16]  fallbacks   0  e2e p50 588.7 p95 878.0 ms
+  B20@3000     MRR 0.176  delta +0.1085 CI95 [0.0639, 0.16]  fallbacks   0  e2e p50 588.7 p95 878.0 ms
+  C20@none     MRR 0.433  delta +0.3660 CI95 [0.2518, 0.4794]  fallbacks   1  e2e p50 728.3 p95 5090.2 ms
+  C20@1000     MRR 0.344  delta +0.2762 CI95 [0.173, 0.3856]  fallbacks  14  e2e p50 728.3 p95 1282.0 ms
+  C20@1500     MRR 0.360  delta +0.2929 CI95 [0.1869, 0.4026]  fallbacks  11  e2e p50 728.3 p95 1779.5 ms
+  C20@2000     MRR 0.360  delta +0.2929 CI95 [0.1869, 0.4026]  fallbacks   9  e2e p50 728.3 p95 2276.8 ms
+  C20@3000     MRR 0.390  delta +0.3229 CI95 [0.2127, 0.4344]  fallbacks   6  e2e p50 728.3 p95 3270.1 ms
+[all] no-floor A20 vs A: MRR delta +0.0736 CI95 [0.0428, 0.1096]; relevant word removed by the floor in 32 queries
+[description] no-floor A20 vs A: MRR delta +0.0725 CI95 [0.0273, 0.1269]; relevant word removed by the floor in 10 queries
+[cloze] no-floor A20 vs A: MRR delta +0.0748 CI95 [0.0385, 0.1208]; relevant word removed by the floor in 22 queries
+by query mode (MRR): {"description": {"n": 109, "A": 0.3628, "B": 0.3703, "C": 0.4174, "A20": 0.4466, "B20": 0.469, "C20": 0.6697}, "sentence": {"n": 15, "A": 0.7545, "B": 0.8056, "C": 0.9667, "A20": 0.7545, "B20": 0.8056, "C20": 0.9667}}
+run to run: {"queries": 124, "A": {"identical_lists": 124, "same_relevant_rank": 124, "mrr_this": 0.4102, "mrr_other": 0.4102}, "B": {"identical_lists": 124, "same_relevant_rank": 124, "mrr_this": 0.423, "mrr_other": 0.423}, "C": {"identical_lists": 121, "same_relevant_rank": 123, "mrr_this": 0.4839, "mrr_other": 0.4879}}

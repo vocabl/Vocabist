@@ -733,8 +733,97 @@ def render_summary(R: Dict[str, Any]) -> str:
     return "\n".join(L)
 
 
+# --------------------------------------------------------------------------- offline analysis of a results file
+def with_budget(rows: Sequence[Dict[str, Any]], cfg: str, budget_ms: Optional[float]) -> Dict[str, Any]:
+    """What a production integration with a rerank timeout of `budget_ms` would have served: the reranked order when
+    the rerank call finished within the budget, else the production order (A) after waiting `budget_ms`.
+    Returns per-query rr, end-to-end latency and the number of fallbacks."""
+    rr, lat, fallbacks = [], [], 0
+    for r in rows:
+        x = r[cfg]
+        if x["reranked"] and (budget_ms is None or (x["ms_rerank"] or 0) <= budget_ms):
+            rr.append(x["rr"])
+            lat.append(x["ms_end_to_end"])
+        else:
+            if x["reranked"] or x["error"]:
+                fallbacks += 1
+            waited = (budget_ms if budget_ms is not None else (x["ms_rerank"] or 0)) if (x["reranked"] or x["error"]) else 0
+            rr.append(r["A"]["rr"])
+            lat.append(r["A"]["ms_total"] + waited)
+    return {"rr": rr, "latency": lat, "fallbacks": fallbacks}
+
+
+def analyze(R: Dict[str, Any], other: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    rows = R["rows"]
+    deep = bool(rows) and all("A20" in r for r in rows)
+    out: Dict[str, Any] = {"budgets": {}, "floor": {}, "modes": {}}
+    sets = {"all": rows, "description": [r for r in rows if r["set"] == "description"],
+            "cloze": [r for r in rows if r["set"] == "cloze"]}
+    for name, rs in sets.items():
+        if not rs:
+            continue
+        b: Dict[str, Any] = {}
+        for cfg in ["B", "C"] + (["B20", "C20"] if deep else []):
+            for budget in (None,) + TIMEOUT_BUDGETS_MS[1:]:
+                e = with_budget(rs, cfg, budget)
+                d = paired_delta([r["A"]["rr"] for r in rs], e["rr"])
+                b[f"{cfg}@{budget or 'none'}"] = {"mrr": round(sum(e["rr"]) / len(rs), 4), "delta_vs_A": d["mean"],
+                                                  "ci95": d["ci95"], "fallbacks": e["fallbacks"],
+                                                  "latency_ms": latency_stats(e["latency"])}
+        out["budgets"][name] = b
+        if deep:
+            d = paired_delta([r["A"]["rr"] for r in rs], [r["A20"]["rr"] for r in rs])
+            out["floor"][name] = {"A20-A_mrr": d, "relevant_cut_by_floor": sum(
+                1 for r in rs if r["A"]["rank"] is None and r["A20"]["rank"] is not None)}
+    for mode in sorted({r["mode"] for r in rows}):
+        rs = [r for r in rows if r["mode"] == mode]
+        out["modes"][mode] = {"n": len(rs), **{c: round(sum(r[c]["rr"] for r in rs) / len(rs), 4)
+                                               for c in ["A", "B", "C"] + (["A20", "B20", "C20"] if deep else [])}}
+    if other:
+        o = {r["id"]: r for r in other["rows"]}
+        common = [r for r in rows if r["id"] in o]
+        out["run_to_run"] = {"queries": len(common), **{
+            c: {"identical_lists": sum(1 for r in common if o[r["id"]][c]["ids"] == r[c]["ids"]),
+                "same_relevant_rank": sum(1 for r in common if o[r["id"]][c]["rank"] == r[c]["rank"]),
+                "mrr_this": round(sum(r[c]["rr"] for r in common) / max(1, len(common)), 4),
+                "mrr_other": round(sum(o[r["id"]][c]["rr"] for r in common) / max(1, len(common)), 4)}
+            for c in ("A", "B", "C")}}
+    return out
+
+
+def render_analysis(A: Dict[str, Any]) -> str:
+    L = []
+    for name, b in A["budgets"].items():
+        L.append(f"[{name}] rerank timeout budget -> MRR served (fallback to A when the call is slower)")
+        for k, v in b.items():
+            L.append(f"  {k:<12} MRR {v['mrr']:.3f}  delta {v['delta_vs_A']:+.4f} CI95 {v['ci95']}  fallbacks "
+                     f"{v['fallbacks']:>3}  e2e p50 {v['latency_ms'].get('p50')} p95 {v['latency_ms'].get('p95')} ms")
+    for name, f in A["floor"].items():
+        L.append(f"[{name}] no-floor A20 vs A: MRR delta {f['A20-A_mrr']['mean']:+.4f} CI95 {f['A20-A_mrr']['ci95']}; "
+                 f"relevant word removed by the floor in {f['relevant_cut_by_floor']} queries")
+    L.append("by query mode (MRR): " + json.dumps(A["modes"]))
+    if A.get("run_to_run"):
+        L.append("run to run: " + json.dumps(A["run_to_run"]))
+    return "\n".join(L)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv and argv[0] == "analyze":
+        an = argparse.ArgumentParser(prog="retrieval_quality_experiment.py analyze")
+        an.add_argument("results")
+        an.add_argument("--compare", help="an earlier results file (run-to-run repeatability)")
+        an.add_argument("--out")
+        a = an.parse_args(argv[1:])
+        res = analyze(json.load(open(a.results, encoding="utf-8")),
+                      json.load(open(a.compare, encoding="utf-8")) if a.compare else None)
+        if a.out:
+            with open(a.out, "w", encoding="utf-8") as f:
+                json.dump(res, f, indent=1)
+        print(render_analysis(res))
+        return 0
     ap.add_argument("--dsn", default=os.environ.get("VOCABIST_PG_TEST_DSN", ""))
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-calls", type=int, default=int(os.environ.get("MAX_CALLS", "760")))
