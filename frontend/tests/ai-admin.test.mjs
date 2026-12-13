@@ -172,7 +172,9 @@ test('budget helpers: source, usage, reset time and a confirmed, validated chang
   assert.equal(budgetUsePercent(B({ used_today: 5000 })), 100);
   assert.equal(tokensText(1234567), '1,234,567');
   assert.equal(resetText('2026-12-13T00:00:00+00:00', new Date('2026-12-12T18:48:00Z')), 'Resets in 5 h 12 min (00:00 UTC)');
-  assert.equal(resetText(undefined), 'Resets at 00:00 UTC');
+  // without the server's resets_at the next UTC midnight is computed; an invalid clock gives the fixed text
+  assert.equal(resetText(undefined, new Date('2026-12-12T18:48:00Z')), 'Resets in 5 h 12 min (00:00 UTC)');
+  assert.equal(resetText(undefined, new Date('invalid')), 'Resets at 00:00 UTC');
   const ok = budgetChangeCheck(B(), '2000');
   assert.ok(ok.ok && ok.value === 2000 && /1,000 tokens → 2,000 tokens/.test(ok.summary) && !ok.warning);
   const low = budgetChangeCheck(B(), '400');
@@ -187,7 +189,8 @@ test('409 and 503 answers are explained, never shown as a generic failure', () =
   assert.match(stateErrorText(409, 'x', { code: 'ai_state_conflict' }), /changed this meanwhile/);
   assert.match(stateErrorText(503, 'x', { code: 'ai_state_unavailable' }), /unavailable right now.*nothing was saved/);
   assert.match(stateErrorText(0, ''), /No connection/);
-  assert.match(stateErrorText(403, ''), /Sign in again/);
+  assert.match(stateErrorText(401, ''), /Sign in again/);
+  assert.match(stateErrorText(403, ''), /not an admin/);
   assert.equal(stateErrorText(400, 'Unknown task'), 'Unknown task');
 });
 
@@ -223,4 +226,20 @@ test('the Auto-Pinger switch shows who decides and where it runs', () => {
   const screen = src('app/admin/health.tsx');
   assert.ok(screen.includes('scheduler_enabled: on') && screen.includes('Alert.alert'), 'switching is confirmed');
   assert.ok(screen.includes('next_check_in_s') && screen.includes('sch.explanation') && screen.includes('leader'));
+});
+
+test('an older backend without the new fields is shown honestly (shared scope, scheduler policy)', async () => {
+  const { budgetsShared, schedulerEnabled, schedulerPolicyText } = await import('../src/utils/aiAdmin.ts');
+  assert.equal(budgetsShared({ scope: 'Shared. Settings, budgets (atomic reservations) ...' }), true);
+  assert.equal(budgetsShared({ scope: 'Per instance. The circuit breaker ...' }), false);
+  assert.equal(budgetsShared({ shared: false, scope: 'Shared.' }), false);          // the explicit field wins
+  assert.equal(budgetsShared(undefined), false);
+  assert.equal(schedulerEnabled({ running: true }), true);
+  assert.equal(schedulerEnabled({ running: true, enabled: false }), false);
+  assert.equal(schedulerPolicyText({ running: false }), 'Server setting AI_MONITOR_SCHEDULER');
+  assert.equal(schedulerPolicyText({ policy: 'off' }), 'Server setting (forbidden)');
+  assert.equal(schedulerText({ running: true }), 'On, running on this instance');
+  assert.equal(schedulerText({ running: false }), 'Off');
+  const screen = src('app/admin/budgets.tsx');
+  assert.ok(screen.includes('budgetsShared(d)') && !screen.includes('d.shared ?'));
 });

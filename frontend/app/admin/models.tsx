@@ -11,7 +11,10 @@ import { adminApi, ModelInfo } from '@/src/api/admin';
 import { ApiError } from '@/src/api/client';
 import { AdminHeader, Loading, StatusBadge, Tag, adminStyles } from '@/src/components/admin/AdminUI';
 import { ScrollView } from '@/src/components/Scrollable';
-import { benchmarkLine, diagnosisFacts, lifecycleLabel, lifecycleTone, msText, reliabilityText, splitRetired, stateErrorText } from '@/src/utils/aiAdmin';
+import {
+  benchmarkLine, diagnosisFacts, diagnosticExplanation, diagnosticStatus, isBlockedModel, isRetiredModel, lifecycleLabel,
+  lifecycleTone, msText, reliabilityText, splitRetired, stateErrorText,
+} from '@/src/utils/aiAdmin';
 
 export default function AdminModels() {
   const styles = adminStyles();
@@ -76,6 +79,10 @@ export default function AdminModels() {
             {m.capabilities.map((cap) => <Tag key={cap} label={cap} />)}
           </View>
 
+          {!m.diagnosis && !['available', 'healthy', 'unknown'].includes(diagnosticStatus(m)) ? (
+            // an older backend without `diagnosis`: the same facts derived on the device
+            <AppText size={12} color={c.onSurfaceTertiary} testID={`reason-${m.key}`}>{diagnosticExplanation(m)}</AppText>
+          ) : null}
           {m.diagnosis ? (
             <View style={rowStyles.facts} testID={`diagnosis-${m.key}`}>
               {diagnosisFacts(m.diagnosis).map((f) => (
@@ -109,7 +116,7 @@ export default function AdminModels() {
                 testID={`toggle-${m.key}`}
                 value={m.enabled}
                 onValueChange={() => toggle(m)}
-                disabled={busy === m.key || !!m.retired || (m.routing_blockers?.length ?? 0) > 0}
+                disabled={busy === m.key || isRetiredModel(m) || isBlockedModel(m)}
                 trackColor={{ true: c.brand, false: c.borderStrong }}
                 thumbColor={c.surfaceSecondary}
               />

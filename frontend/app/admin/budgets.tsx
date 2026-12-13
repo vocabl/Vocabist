@@ -12,7 +12,10 @@ import { adminApi, type AiBudget } from '@/src/api/admin';
 import { ApiError } from '@/src/api/client';
 import { AdminHeader, Loading, KeyValue, Tag, adminStyles } from '@/src/components/admin/AdminUI';
 import { ScrollView } from '@/src/components/Scrollable';
-import { budgetChangeCheck, budgetSourceLabel, budgetUsePercent, resetText, stateErrorText, tokensText } from '@/src/utils/aiAdmin';
+import {
+  budgetChangeCheck, budgetSourceLabel, budgetsShared, budgetState, budgetUsePercent, effectiveBudgetSource, remainingTokens, resetText,
+  stateErrorText, tokensText,
+} from '@/src/utils/aiAdmin';
 
 /**
  * AI Budgets: the daily token budget of every AI task, read from the shared PostgreSQL ledger (H-1).
@@ -58,7 +61,8 @@ export default function AdminBudgets() {
     const check = budgetChangeCheck(b, text);
     if (!check.ok) { setError(check.error); return; }
     setWarning(check.warning ?? null);
-    Alert.alert(`Change the ${b.task.replace(/_/g, ' ')} budget?`, `${check.summary}${check.warning ? `\n\n${check.warning}` : ''}`,
+    const scope = budgetsShared(d) ? ' It applies at once on every server instance.' : ' It applies to this server instance.';
+    Alert.alert(`Change the ${b.task.replace(/_/g, ' ')} budget?`, `${check.summary}${scope}${check.warning ? `\n\n${check.warning}` : ''}`,
       [{ text: 'Cancel', style: 'cancel' }, { text: 'Save', onPress: () => { void send(b, check.value); } }]);
   };
 
@@ -69,7 +73,7 @@ export default function AdminBudgets() {
       {q.isLoading ? <Loading /> : d ? (
         <>
           <Card padded style={{ gap: 4 }} testID="budgets-scope">
-            <KeyValue k="Scope" v={d.shared ? 'Shared by every server instance' : 'This server instance only'} color={d.shared ? c.success : c.warning} />
+            <KeyValue k="Scope" v={budgetsShared(d) ? 'Shared by every server instance' : 'This server instance only'} color={budgetsShared(d) ? c.success : c.warning} />
             <KeyValue k="UTC day" v={d.day ?? '—'} />
             <AppText size={12} color={c.muted}>{resetText(d.resets_at)}</AppText>
             {d.scope ? <AppText size={11} color={c.muted}>{d.scope}</AppText> : null}
@@ -77,18 +81,22 @@ export default function AdminBudgets() {
           </Card>
           {d.budgets.map((b) => {
             const pct = budgetUsePercent(b);
+            const state = budgetState(b);
+            const source = effectiveBudgetSource(b);
+            // the server's figure when it sends one; computed the same way for an older backend
+            const remaining = typeof b.remaining === 'number' ? b.remaining : remainingTokens(b.daily_limit, b.used_today, b.reserved_now);
             const isEditing = editing === b.task;
             return (
               <Card key={b.task} padded style={{ gap: 4 }} testID={`budget-${b.task}`}>
                 <View style={s.head}>
                   <AppText weight="semibold" size={14} style={{ flex: 1 }}>{b.task.replace(/_/g, ' ')}</AppText>
-                  {b.exhausted ? <Tag label="Exhausted" tone="warn" /> : null}
-                  <Tag label={budgetSourceLabel(b.source)} tone={b.source === 'admin' ? 'brand' : 'neutral'} />
+                  {state === 'exhausted' ? <Tag label="Exhausted" tone="warn" /> : state === 'near_limit' ? <Tag label="Near the limit" tone="warn" /> : null}
+                  <Tag label={budgetSourceLabel(source)} tone={source === 'admin' ? 'brand' : 'neutral'} />
                 </View>
                 <KeyValue k="Daily limit" v={b.daily_limit === null ? 'No limit' : `${tokensText(b.daily_limit)} tokens`} />
                 <KeyValue k="Used today" v={tokensText(b.used_today)} />
                 <KeyValue k="Reserved now (calls in flight)" v={`${tokensText(b.reserved_now ?? 0)} (${b.open_reservations ?? 0} open)`} />
-                <KeyValue k="Remaining" v={b.remaining === null ? '—' : tokensText(b.remaining)} color={b.exhausted ? c.error : undefined} />
+                <KeyValue k="Remaining" v={remaining === null ? '—' : tokensText(remaining)} color={state === 'exhausted' ? c.error : undefined} />
                 <KeyValue k="Saved version" v={b.version ? String(b.version) : 'none (not saved by an admin)'} />
                 {pct !== null ? (
                   <View style={s.track}><View style={[s.fill, { width: `${pct}%`, backgroundColor: pct >= 100 ? c.error : pct >= 80 ? c.warning : c.brand }]} /></View>

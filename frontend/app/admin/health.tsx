@@ -9,10 +9,9 @@ import { Button } from '@/src/components/Button';
 import { Chip } from '@/src/components/Chip';
 import { InlineNotice } from '@/src/components/InlineNotice';
 import { adminApi } from '@/src/api/admin';
-import { ApiError } from '@/src/api/client';
 import { AdminHeader, Loading, KeyValue, adminStyles } from '@/src/components/admin/AdminUI';
 import { ScrollView } from '@/src/components/Scrollable';
-import { MONITOR_INTERVALS, healthLabel, healthTone, intervalText, isProblem, msText, schedulerText, stateErrorText } from '@/src/utils/aiAdmin';
+import { MONITOR_INTERVALS, adminErrorText, healthLabel, healthTone, intervalText, isProblem, msText, schedulerEnabled, schedulerPolicyText, schedulerText } from '@/src/utils/aiAdmin';
 
 function when(iso?: string | null): string {
   if (!iso) return '—';
@@ -36,7 +35,7 @@ export default function AdminModelHealth() {
       await fn();
       await q.refetch();
     } catch (e) {
-      setError(e instanceof ApiError ? stateErrorText(e.status, e.message, e.detail) : 'The request failed.');
+      setError(adminErrorText(e, 'The request failed.'));
     } finally {
       setBusy(null);
     }
@@ -74,8 +73,8 @@ export default function AdminModelHealth() {
           {error ? <InlineNotice message={error} testID="health-error" /> : null}
           <AppText weight="medium" size={15} style={styles.sectionTitle}>Auto-Pinger</AppText>
           <Card padded style={{ gap: 6 }} testID="auto-pinger">
-            <KeyValue k="Automatic checks" v={schedulerText(sch)} color={sch?.enabled ? (sch.active || sch.leader?.holder ? c.success : c.warning) : c.muted} />
-            <KeyValue k="Decided by" v={sch?.policy === 'admin' ? 'This switch (default off)' : sch?.policy === 'on' ? 'Server setting (always on)' : 'Server setting (forbidden)'} />
+            <KeyValue k="Automatic checks" v={schedulerText(sch)} color={schedulerEnabled(sch) ? (sch?.active || sch?.running || sch?.leader?.holder ? c.success : c.warning) : c.muted} />
+            <KeyValue k="Decided by" v={schedulerPolicyText(sch)} />
             <KeyValue k="Scheduler leader" v={sch?.leader?.holder ? `${sch.leader.holder}${sch.leader.is_this_instance ? ' (this instance)' : ''}` : 'None'} />
             {sch?.explanation ? <AppText size={12} color={c.muted} testID="pinger-explanation">{sch.explanation}</AppText> : null}
             {sch?.refused_reason ? <AppText size={12} color={c.error}>{sch.refused_reason}</AppText> : null}
@@ -114,7 +113,7 @@ export default function AdminModelHealth() {
               <KeyValue k="Last checked" v={when(m.last_checked)} />
               <KeyValue k="Last result" v={m.consecutive_failures ? `${m.error_category ?? 'failed'}${m.http_status ? ` (HTTP ${m.http_status})` : ''}` : m.last_checked ? 'OK' : '—'}
                 color={m.consecutive_failures ? c.error : undefined} />
-              <KeyValue k="Next check" v={m.monitoring_enabled && sch?.enabled ? nextIn(m.next_check_in_s) : 'Not scheduled'} />
+              <KeyValue k="Next check" v={m.monitoring_enabled && schedulerEnabled(sch) ? nextIn(m.next_check_in_s) : 'Not scheduled'} />
               <KeyValue k="Latency" v={msText(m.latency_ms)} />
               <KeyValue k="Failures in a row" v={m.consecutive_failures} color={m.consecutive_failures ? c.error : undefined} />
               <KeyValue k="Last success" v={when(m.last_success)} />
