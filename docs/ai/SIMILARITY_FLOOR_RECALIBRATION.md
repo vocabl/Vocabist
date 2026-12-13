@@ -414,3 +414,7 @@ CI:
 
 Analysis version 1.0.0; bootstrap seed 7 with 10,000 resamples; cross-validation and human-review seeds derived from
 7.
+
+Gitleaks flagged one false positive in commit `dd3a733`: the manifest line `"human_review/key.json": "<sha256 of that
+output file>"` matched `generic-api-key` because of the word "key". It is not a credential. The file is now named
+`unblinding.json`, and the historical line is listed as a reviewed false positive in `.gitleaksignore`.
