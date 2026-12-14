@@ -179,44 +179,44 @@
       "target": 1000
     },
     "real_world_english": {
-      "accepted": 177,
+      "accepted": 385,
       "by_level": {
-        "A1": 13,
-        "A2": 45,
-        "B1": 47,
-        "B2": 54,
-        "C1": 17,
-        "C2": 1
+        "A1": 35,
+        "A2": 98,
+        "B1": 99,
+        "B2": 99,
+        "C1": 52,
+        "C2": 2
       },
       "by_sub": {
-        "agreeing-disagreeing": 11,
-        "apologising": 9,
-        "informal": 12,
-        "messaging": 22,
-        "native-speaker": 15,
-        "opinions": 11,
-        "polite-requests": 6,
-        "professional": 5,
-        "responding": 21,
-        "small-talk": 6,
-        "starting-ending": 14,
-        "telephone": 9,
-        "uncertainty": 21,
-        "workplace": 15
+        "agreeing-disagreeing": 29,
+        "apologising": 24,
+        "informal": 31,
+        "messaging": 37,
+        "native-speaker": 26,
+        "opinions": 23,
+        "polite-requests": 24,
+        "professional": 16,
+        "responding": 40,
+        "small-talk": 17,
+        "starting-ending": 33,
+        "telephone": 18,
+        "uncertainty": 37,
+        "workplace": 30
       },
-      "file_sha256": "249acdece3182260d5d524acee7feac1ea4b605cb5da18c8fec37f7e247e17c0",
+      "file_sha256": "b1f53eed800a729545e85d7a36bfa49b664bff300c7c0299e9bfdc65429f7f9f",
       "flags_for_review": {
-        "ai_precheck_unavailable": 35,
-        "ai_precheck_uncertain": 1,
-        "informal_register": 30,
-        "regional_usage_claim": 5
+        "ai_precheck_unavailable": 46,
+        "ai_precheck_uncertain": 7,
+        "informal_register": 72,
+        "regional_usage_claim": 9
       },
       "importable_now": true,
       "kind": "word",
       "label": "Real-world English",
       "models": {
-        "nemotron-lightning": 84,
-        "nemotron-super-vl": 93
+        "nemotron-lightning": 138,
+        "nemotron-super-vl": 247
       },
       "target": 1500
     },
@@ -270,5 +270,5 @@
     }
   },
   "dataset_version": "library-2026-12-v2",
-  "total_accepted": 2315
+  "total_accepted": 2523
 }

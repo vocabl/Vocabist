@@ -144,3 +144,11 @@ def test_content_audit_reports_exact_counts():
     assert expr["publish_ready_if_reviewed"] == len(EXPRESSIONS)
     assert set(bank["audit"]) <= set(__import__("tools.content_audit", fromlist=["AUDIT_CODES"]).AUDIT_CODES) | {
         "DUPLICATE_HEADWORD"}
+
+
+def test_a_context_item_on_an_entry_without_headword_is_reported_not_crashing():
+    import expressions as ex
+    w = {"entry_type": "expression", "headword": "", "practice_items": {"context": {
+        "sentence": "____ it.", "options": ["a b", "c d"], "answer": 0, "explanation": "x"}}}
+    codes = {p["code"] for p in ex.expression_problems(w)}
+    assert "MALFORMED_PRACTICE_ITEM" in codes

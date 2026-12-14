@@ -355,7 +355,10 @@ class Runner:
         cat = CATEGORIES[row["category"]]
         cell = self._cell(row)
         ix = self._index(row["category"])
-        v = R.validate_word(r, known_headwords=self.known_words) if cat.kind == "word" else R.VALIDATORS[cat.kind](r)
+        try:
+            v = R.validate_word(r, known_headwords=self.known_words) if cat.kind == "word" else R.VALIDATORS[cat.kind](r)
+        except Exception as e:  # noqa: BLE001  one malformed record never ends the run
+            v = {"ok": False, "problems": [f"validator_error:{type(e).__name__}"], "flags": []}
         d = ix.check(r) if v["ok"] else None
         meta = {"sub": row["sub"], "level": row["level"], "model": res.model_key, "provider": res.provider,
                 "served_model": getattr(res, "served_model", None), "fallback_used": res.fallback_used,

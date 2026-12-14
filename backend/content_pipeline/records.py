@@ -292,6 +292,8 @@ def build_word(raw: Dict[str, Any], *, entry_type: str, level: str, topic: str) 
 def validate_word(w: Dict[str, Any], *, known_headwords: Optional[set] = None) -> Dict[str, Any]:
     import content_quality as cq
     import content_validation as cv
+    if not str(w.get("headword") or "").strip():
+        return _result(["missing_headword"], [])
     problems = []
     res = cv.validate_word(dict(w))
     problems += [f"schema:{e['code']}" for e in (res.to_dict().get("errors") or [])]
