@@ -99,6 +99,11 @@ class GenerationConfig:
     min_continue_yield: float = 0.05
     max_batches_per_run: int = 150
     max_runtime_s: float = 3600.0
+    # Rate-limit-aware routing (off by default; docs/ai/PR13_FINAL_RELEASE_READINESS.md). When > 0, a model that
+    # answered HTTP 429 in this run is skipped for max(Retry-After, base x 2^(n-1)) seconds (n = its consecutive
+    # 429s, capped at rate_limit_cooldown_max_s), then tried again. It never removes the last model of the route.
+    rate_limit_cooldown_s: float = 0.0
+    rate_limit_cooldown_max_s: float = 900.0
     max_consecutive_failures: int = 4   # each failure = the whole model chain failed
     max_zero_yield_batches: int = 4
     retry_backoff_s: float = 2.0
@@ -142,6 +147,9 @@ class GenerationConfig:
         c.continue_window_batches = max(1, _env_int("VOCAB_GEN_CONTINUE_WINDOW", c.continue_window_batches))
         c.min_continue_yield = min(1.0, max(0.0, _env_float("VOCAB_GEN_MIN_CONTINUE_YIELD", c.min_continue_yield)))
         c.max_runtime_s = max(60.0, _env_float("VOCAB_GEN_MAX_RUNTIME_S", c.max_runtime_s))
+        c.rate_limit_cooldown_s = max(0.0, _env_float("VOCAB_GEN_RATE_LIMIT_COOLDOWN_S", c.rate_limit_cooldown_s))
+        c.rate_limit_cooldown_max_s = max(c.rate_limit_cooldown_s,
+                                          _env_float("VOCAB_GEN_RATE_LIMIT_COOLDOWN_MAX_S", c.rate_limit_cooldown_max_s))
         c.max_consecutive_failures = max(1, _env_int("VOCAB_GEN_MAX_FAILURES", c.max_consecutive_failures))
         c.max_zero_yield_batches = max(1, _env_int("VOCAB_GEN_MAX_ZERO_YIELD", c.max_zero_yield_batches))
         c.exclusion_cap = max(0, _env_int("VOCAB_GEN_EXCLUSION_CAP", c.exclusion_cap))
@@ -1181,6 +1189,31 @@ class GenerationEngine:
         recent: List[Tuple[int, int]] = []    # (candidates, new words) of the last successful batches
         continued = False
         excluded: Dict[str, str] = {}         # model -> reason, skipped for the rest of this run
+        cooldown: Dict[str, Tuple[float, int]] = {}   # model -> (skipped until, consecutive 429s); rate-limit routing
+
+        def note_rate_limits(attempts_: List[Dict[str, Any]], served: Optional[str] = None) -> List[str]:
+            """Update the per-model 429 cooldowns from one call's attempts. Returns the models newly cooled."""
+            if cfg.rate_limit_cooldown_s <= 0:
+                return []
+            now_ = self.clock()
+            out_ = []
+            for a in attempts_:
+                m_ = a.get("model")
+                if a.get("reason") != "rate_limited" or not m_:
+                    continue
+                n_ = cooldown.get(m_, (0.0, 0))[1] + 1
+                ra_ = a.get("retry_after")
+                wait_ = max(float(ra_) if isinstance(ra_, (int, float)) else 0.0,
+                            cfg.rate_limit_cooldown_s * (2 ** (n_ - 1)))
+                cooldown[m_] = (now_ + min(cfg.rate_limit_cooldown_max_s, wait_), n_)
+                out_.append(m_)
+            if served and served in cooldown:
+                del cooldown[served]
+            return out_
+
+        def cooling() -> List[str]:
+            now_ = self.clock()
+            return sorted(m_ for m_, (u_, _) in cooldown.items() if u_ > now_)
         size_cap = cfg.max_batch_size         # halved after a truncated / timed-out batch, regrows on success
         run_candidates = run_batches = consecutive_failures = zero_yield = 0
         last_error: Optional[str] = None
@@ -1288,8 +1321,9 @@ class GenerationEngine:
                     call_params["initial_letters"] = "".join(letters)
                 else:
                     call_params["initial_prefixes"] = list(letters)
-            if excluded:
-                call_params["exclude_models"] = sorted(excluded)
+            cooled_now = [m_ for m_ in cooling() if m_ not in excluded]
+            if excluded or cooled_now:
+                call_params["exclude_models"] = sorted(set(excluded) | set(cooled_now))
             avoid = build_exclusions(seen.newest_first(), index, params, cfg, rng, prefixes=letters)
 
             if await self._write(job_id, lambda j: None) is None:     # heartbeat before a long model call
@@ -1300,9 +1334,15 @@ class GenerationEngine:
                 kind, code = classify_error(e)
                 last_error = error_text(e)
                 attempts = [a for a in (getattr(e, "attempts", None) or []) if isinstance(a, dict)]
-                if code == "no_model_available" and excluded and not attempts:
-                    # every remaining model of the route was skipped for this run
-                    kind = "exhausted"
+                if code == "no_model_available" and (excluded or cooled_now) and not attempts:
+                    # every remaining model of the route was skipped: for this run (exhausted), or only for a
+                    # rate-limit cooldown (the cooldowns are dropped and the batch is retried with every model)
+                    kind = "cooling" if cooled_now else "exhausted"
+                    if cooled_now:
+                        cooldown.clear()
+                if kind == "cooling":
+                    continue                          # no provider was called: retry at once with every model
+                cooled = note_rate_limits(attempts)
                 newly = {a.get("model"): a.get("reason") for a in attempts
                          if a.get("reason") in _EXCLUDE_FOR_RUN and a.get("model") and a.get("model") not in excluded}
                 if kind != "fatal":
@@ -1319,12 +1359,12 @@ class GenerationEngine:
                     delay = max(delay, min(float(ra), cfg.max_retry_after_s))
                 calls, retries = _calls_of(e), _retries_of(e)
                 will_wait = kind not in ("fatal", "exhausted") and n_fail < cfg.max_consecutive_failures
-                if newly and kind != "fatal":
+                if (newly or cooled) and kind != "fatal":
                     delay = 0.0                       # the next attempt uses other models: no reason to wait
                 snapshot = dict(excluded)
 
                 def apply_fail(j, code=code, last_error=last_error, calls=calls, retries=retries,
-                               delay=delay, will_wait=will_wait, newly=newly, snapshot=snapshot):
+                               delay=delay, will_wait=will_wait, newly=newly, snapshot=snapshot, cooled=cooled):
                     j["failed_batches"] = int(j.get("failed_batches") or 0) + 1
                     j["last_error"] = last_error
                     account_calls(j, calls, retries, cfg)
@@ -1332,6 +1372,8 @@ class GenerationEngine:
                     for m, r in newly.items():
                         if m in snapshot:
                             _log(j, f"model {m} skipped for the rest of this run ({r})", cfg.log_cap)
+                    if cooled:
+                        _log(j, "rate limited (429), skipped while cooling down: " + ", ".join(cooled), cfg.log_cap)
                     if will_wait:
                         j["retry_count"] = int(j.get("retry_count") or 0) + 1
                         j["retry_waits_s"] = (list(j.get("retry_waits_s") or []) + [round(delay, 2)])[-20:]
@@ -1371,6 +1413,8 @@ class GenerationEngine:
                         if isinstance(c, dict) and not c.get("ok") and c.get("reason") in _EXCLUDE_FOR_RUN
                         and c.get("model") and c.get("model") not in excluded}
             excluded.update(ok_newly)
+            cooled_ok = note_rate_limits([a for a in (gen.get("attempts") or []) if isinstance(a, dict)],
+                                         served=gen.get("model_key"))
             entries = list(gen.get("entries") or [])
             raw_count = int(gen.get("raw_count", len(entries)) or 0)
             malformed = max(0, raw_count - len(entries))
@@ -1402,7 +1446,7 @@ class GenerationEngine:
                     + (f", letters {group_label(letters)}" if letters else "")
                     + (f" [{model_key}{' fallback' if fb else ''}]" if model_key else ""))
 
-            def apply_batch(j, out=out, malformed=malformed, raw_count=raw_count, line=line,
+            def apply_batch(j, out=out, malformed=malformed, raw_count=raw_count, line=line, cooled_ok=cooled_ok,
                             calls=calls, retries=retries, model_key=model_key, fb=fb, seen_list=seen_list,
                             db_error=db_error):
                 created_ids = [c["id"] for c in out.created]
@@ -1434,6 +1478,8 @@ class GenerationEngine:
                     j["fallback_used"] = True
                     j["fallback_batches"] = int(j.get("fallback_batches") or 0) + 1
                 account_calls(j, calls, retries, cfg)
+                if cooled_ok:
+                    _log(j, "rate limited (429), skipped while cooling down: " + ", ".join(cooled_ok), cfg.log_cap)
                 if ok_newly:
                     j["excluded_models"] = dict(excluded)
                     for m, r in ok_newly.items():

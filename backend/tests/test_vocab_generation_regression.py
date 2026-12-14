@@ -25,7 +25,7 @@ sys.path.insert(0, HERE)
 import pytest  # noqa: E402
 
 import vocab_generation as vg  # noqa: E402
-from test_vocab_generation import FakeRepo, ProviderError, entry, make, run  # noqa: E402
+from test_vocab_generation import Clock, FakeRepo, ProviderError, entry, make, run  # noqa: E402
 
 # Approximate initial-letter shares of English dictionary headwords (percent). A uniform synthetic alphabet hides
 # the problem: real banks are dense under s-, c-, p-, so the old fixed letter groups overflow the exclusion list.
@@ -456,3 +456,81 @@ def test_12_fallback_reservations_are_settled_or_released_exactly_once(monkeypat
     finally:
         state_store.configure()
         budget.reset()
+
+
+# --------------------------------------------------------------------------- rate-limit-aware routing (config C)
+class Throttled:
+    """Super VL answers 429 for the first `limited` calls it receives (Retry-After `ra`), Inkling always serves."""
+
+    def __init__(self, pool, limited=3, ra=None, all_cooling_once=False):
+        self.pool, self.limited, self.ra = list(pool), limited, ra
+        self.calls, self.svl_calls, self.n = [], 0, 0
+        self.all_cooling_once = all_cooling_once
+
+    async def __call__(self, count, avoid, params, job):
+        ex = list(params.get("exclude_models") or [])
+        self.calls.append(ex)
+        if self.all_cooling_once and "nemotron-super-vl" in ex and "inkling-2-mini" in ex:
+            self.all_cooling_once = False
+            raise ProviderError("no_model_available", attempts=[])      # every model of the route excluded
+        attempts = []
+        if "nemotron-super-vl" not in ex:
+            self.svl_calls += 1
+            if self.svl_calls <= self.limited:
+                attempts.append({"model": "nemotron-super-vl", "reason": "rate_limited", "retry_after": self.ra})
+            else:
+                return self._ok(count, "nemotron-super-vl", attempts)
+        return self._ok(count, "inkling-2-mini", attempts)
+
+    def _ok(self, count, model, attempts):
+        out = []
+        for _ in range(count):
+            out.append(entry(self.pool[self.n]))
+            self.n += 1
+        return {"entries": out, "raw_count": len(out), "model_key": model, "attempts": attempts,
+                "fallback_used": bool(attempts)}
+
+
+def test_rate_limit_cooldown_is_off_by_default():
+    pool = _pool(400, "rl")
+    gen = Throttled(pool, limited=100)
+    eng, store, repo, _ = make(60, repo=FakeRepo(), gen=gen)
+    job = run(eng.run("job_test"))
+    assert job["status"] == vg.COMPLETED
+    assert all(c == [] for c in gen.calls)                     # Super VL is tried on every batch
+
+
+def test_rate_limit_cooldown_skips_a_429_model_then_tries_it_again():
+    pool = _pool(600, "rc")
+    gen = Throttled(pool, limited=2)
+    cfg = vg.GenerationConfig(rate_limit_cooldown_s=30.0)
+    clock = Clock(step=1.0)                                     # every clock read advances 1 s
+    eng, store, repo, _ = make(200, repo=FakeRepo(), gen=gen, cfg=cfg, clock=clock)
+    job = run(eng.run("job_test"))
+    assert job["status"] == vg.COMPLETED
+    assert gen.calls[0] == [] and "nemotron-super-vl" in gen.calls[1]          # skipped after its 429
+    tried_again = [i for i, c in enumerate(gen.calls) if i > 0 and "nemotron-super-vl" not in c]
+    assert tried_again, "the cooldown expires and the model is tried again"
+    assert gen.svl_calls >= 3 and job["models_used"].get("nemotron-super-vl")  # it serves once it recovers
+    assert any("skipped while cooling down: nemotron-super-vl" in x for x in job["log"])
+
+
+def test_rate_limit_cooldown_honours_retry_after_and_never_empties_the_route():
+    pool = _pool(600, "ra")
+    gen = Throttled(pool, limited=1, ra=10_000.0, all_cooling_once=False)
+    cfg = vg.GenerationConfig(rate_limit_cooldown_s=5.0, rate_limit_cooldown_max_s=600.0)
+    eng, store, repo, _ = make(100, repo=FakeRepo(), gen=gen, cfg=cfg, clock=Clock(step=1.0))
+    job = run(eng.run("job_test"))
+    assert job["status"] == vg.COMPLETED and gen.svl_calls == 1                # capped Retry-After (600 s) covers the job
+    # every model cooling at once: the cooldowns are dropped and the batch retried, never a failed or ended job
+    gen = Throttled(_pool(300, "rb"), limited=1, all_cooling_once=True)
+
+    async def both_cool(count, avoid, params, job, g=gen):
+        if "nemotron-super-vl" in (params.get("exclude_models") or []):
+            params = dict(params, exclude_models=["nemotron-super-vl", "inkling-2-mini"])
+        return await g(count, avoid, params, job)
+    eng, store, repo, _ = make(40, repo=FakeRepo(), gen=both_cool, cfg=vg.GenerationConfig(rate_limit_cooldown_s=60.0),
+                               clock=Clock(step=1.0))
+    job = run(eng.run("job_test"))
+    assert job["status"] == vg.COMPLETED and job["failed_batches"] == 0
+    assert vg.GenerationConfig.from_env().rate_limit_cooldown_s == 0.0

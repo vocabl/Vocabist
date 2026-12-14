@@ -204,6 +204,12 @@ def reconcile(conn, job_id: str, job_tokens: Dict[str, Any]) -> Dict[str, Any]:
                      FROM public.ai_usage_events WHERE event->>'job_id' = %s GROUP BY model ORDER BY model""", (job_id,))
         by_model = {m: {"calls": n, "failed": f, "errors": sorted(x for x in (e or "").split(",") if x)}
                     for m, n, f, e in c.fetchall()}
+        c.execute("""SELECT model, coalesce(event->>'error_code', 'ok'), count(*),
+                            percentile_disc(0.5) WITHIN GROUP (ORDER BY (event->>'latency_ms')::int)
+                     FROM public.ai_usage_events WHERE event->>'job_id' = %s GROUP BY 1, 2 ORDER BY 1, 2""", (job_id,))
+        for m, code, n, p50 in c.fetchall():
+            by_model.setdefault(m, {"calls": 0, "failed": 0, "errors": []}).setdefault("by_code", {})[code] = \
+                {"n": n, "latency_p50_ms": p50}
     jt = job_tokens or {}
     return {"usage_events": calls, "successful_events": ok, "provider_reported_tokens": int(reported),
             "estimated_tokens": int(estimated), "tokens_used": int(used), "ledger_charged_tokens": int(charged),
@@ -273,7 +279,8 @@ def bolt_checks(api: Api, conn) -> Dict[str, Any]:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=["seed", "checks", "run"])
+    ap.add_argument("step", choices=["seed", "checks", "run", "reset", "route"])
+    ap.add_argument("--chain", default="", help="route: comma-separated vocabulary_generation chain; empty = default")
     ap.add_argument("--api", default="http://127.0.0.1:8000")
     ap.add_argument("--dsn", default="postgresql://vocabist@127.0.0.1:5432/vocabist_e2e")
     ap.add_argument("--out", required=True)
@@ -287,6 +294,28 @@ def main(argv=None) -> int:
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     if a.step == "seed":
         R = seed(conn)
+    elif a.step == "reset":
+        # a fresh start for the next configuration of the routing experiment: generated words, jobs and the model
+        # runtime (breaker) state go; the seeded bank and the usage history stay (usage is attributed by job id)
+        with conn.cursor() as c:
+            c.execute("DELETE FROM public.words WHERE provenance = 'AI_GENERATED'")
+            w = c.rowcount
+            c.execute("DELETE FROM public.ai_generation_jobs")
+            j = c.rowcount
+            c.execute("DELETE FROM public.ai_model_runtime")
+        R = {"deleted_words": w, "deleted_jobs": j}
+    elif a.step == "route":
+        api = Api(a.api)
+        api.login()
+        chain = [x for x in a.chain.split(",") if x]
+        body = {"task": "vocabulary_generation", "chain": chain, "enabled": bool(chain)}
+        r = api.put("/admin/ai/routing", body)
+        time.sleep(6)
+        view = {x["task"]: x for x in api.get("/admin/ai/routing").json()["routing"]}["vocabulary_generation"]
+        R = {"status": r.status_code, "detail": r.text[:300], "chain": view["chain"], "is_override": view["is_override"]}
+        if r.status_code != 200:
+            print(json.dumps(R))
+            return 1
     else:
         api = Api(a.api)
         api.login()
@@ -308,7 +337,8 @@ def main(argv=None) -> int:
                       f"{f['resume_count']} tokens {(f['tokens'] or {}).get('total')} in {j['seconds']} s", flush=True)
                 jobs.append(j)
             bank = {r["id"] for r in bank_rows()}
-            R = {"label": a.label, "engine_env": {k: v for k, v in os.environ.items() if k.startswith("VOCAB_GEN_")},
+            R = {"label": a.label, "routing": {x["task"]: x for x in api.get("/admin/ai/routing").json()["routing"]}
+                 ["vocabulary_generation"]["chain"], "engine_env": {k: v for k, v in os.environ.items() if k.startswith("VOCAB_GEN_")},
                  "jobs": jobs, "database": db_checks(conn, jobs, bank)}
     with open(a.out, "w", encoding="utf-8") as fh:
         json.dump(R, fh, indent=1, sort_keys=True, default=str)
