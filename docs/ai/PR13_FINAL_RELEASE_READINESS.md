@@ -259,8 +259,9 @@ No field was removed or renamed, and no status or stop-reason code was added.
 ## 8. Release checklist
 
 1. Owner reviews PR #13 and marks it ready. CI is green on the final commit (backend, frontend, admin-web, secret scan).
-2. Before deploy, read `GET /admin/ai/routing` in production for `vocabulary_generation`. If `is_override` is true, decide
-   whether to keep the override or reset it to the default ("Use default routing").
+2. Before deploy, the owner reads the saved `vocabulary_generation` override with one of the read-only methods in section
+   10.4, then applies the decision table in 10.3. If an override exists, the owner decides whether to keep it or reset it
+   to the default ("Use default routing").
 3. Deploy the image. No migration is part of this PR.
 4. After deploy:
    * `GET /admin/ai/routing` shows `inkling-2-mini → nemotron-lightning → nemotron-super-vl` with Bolt in
@@ -274,7 +275,8 @@ No field was removed or renamed, and no status or stop-reason code was added.
 
 ## 9. Decision
 
-**CONDITIONAL GO.**
+**CONDITIONAL GO on the code** (this section). The production routing preflight in section 10 is a separate result.
+It is **NO-GO until one read-only check is done**, because the saved production override could not be read.
 
 * **Why GO on the code.** The regression fixes hold: continuation, the hard limit with resume, Bolt quarantine and token
   accounting were validated live twice. The routing change is backed by two repetitions on four target sizes plus the probe.
@@ -284,3 +286,142 @@ No field was removed or renamed, and no status or stop-reason code was added.
   * the owner's review;
   * checklist step 2: the production routing override is checked before deploy, because an override would silently keep
     Super VL first.
+
+## 10. Production routing preflight
+
+Done on 2026-12-14 against PR #13 at `974a5d5`. No production setting, database row, migration, merge or deployment was
+changed, and no credential was read or printed. The only production-related reads were GitHub's public deployment
+records and the logs of earlier production workflow runs.
+
+### 10.1 Result: NO-GO until the saved override is read
+
+**The saved `vocabulary_generation` override is UNVERIFIED.** I found no authorized read-only mechanism I could use:
+
+| Mechanism | Why it was not used |
+|---|---|
+| `GET /api/admin/ai/routing` (admin Task Routing screen) | Needs a production admin session. None is available to this session, and using someone's session would not be authorized. |
+| `public.ai_settings` in the production database | The only route is the protected environment `vocabist-production-db`: a required reviewer, and `prod-db-migrations.yml` runs only on `main`. None of its read-only stages (`audit`, `ai-audit`, `jobs-audit`) reads `ai_settings` contents. Adding a stage would mean changing `main`, which is out of scope. |
+| Earlier documents | `AI_FINALIZATION_AND_MIGRATION_READINESS.md` lists saved overrides as UNVERIFIED. `DURABLE_OPERATIONAL_STATE_DESIGN.md` infers that the 2026-12-11 deploy wiped them, but marks that inference UNVERIFIED. Neither is evidence of today's state. |
+
+I did not guess the override. The result moves to GO or CONDITIONAL GO as soon as the owner reads it (10.4).
+
+### 10.2 What production runs now
+
+These facts come from GitHub's deployment records and the production workflow logs:
+
+* **API.** The Render deployment of `6e56fcd` (merge of PR #10) has been `success` since 2026-12-13 16:29 UTC (deployment
+  8515632960). Its default vocabulary chain is **Super VL → Bolt → Inkling 2 Mini → Lightning**, with no quarantine
+  (`TASK_QUARANTINE` does not exist in that commit).
+* **Where overrides live.**
+  * That code has the durable AI state (H-1). Migration 029 was applied on 2026-12-12: run
+    [49000139526](https://github.com/vocabl/Vocabist/actions/runs/49000139526), `M029_RESULT APPLIED`.
+  * In database mode, a saved override is the row `public.ai_settings` with key `routing:vocabulary_generation`, value
+    `{"chain": [...], "enabled": bool}`. Every change is also recorded in `ai_settings_audit`.
+  * "Use default routing" (`PUT {chain: [], enabled: false}`) deletes that row.
+
+### 10.3 Default and saved override after PR #13 is deployed
+
+`router.configured_chain` uses a saved override whenever it is `enabled` and its chain is not empty. Otherwise it uses the
+code default. `resolve_chain` then removes every model that is quarantined for the task, disabled, or lacks the
+capability. The quarantine applies to overrides and to `prefer_model` as well.
+
+| Saved state in production | Effective vocabulary chain after PR #13 | Outcome |
+|---|---|---|
+| No row, or `enabled: false`, or an empty chain | **Inkling 2 Mini → Lightning → Super VL** (the new default) | GO |
+| Override equal to the old default (`super-vl, bolt, inkling-2-mini, lightning`) | Super VL → Inkling 2 Mini → Lightning. Bolt is dropped, the routing screen shows "quarantined model(s) nemotron-bolt in this chain are never called", and Super VL stays first. Validation run 49249690827 tested a saved override with Bolt in it (`bolt, super-vl, inkling-2-mini, lightning`, `legacy_override_job`): Bolt was not called and the job completed. | CONDITIONAL GO: an authorized decision is needed to keep it or reset it |
+| Any other override without Bolt | Exactly the saved chain. The new default has no effect. | CONDITIONAL GO, same decision |
+| Override whose only model is Bolt | An empty chain. Every vocabulary job fails ("no model in this chain can serve the task") until the chain is changed. | NO-GO until the owner decides |
+
+`is_override` in the routing view is `true` whenever a chain is saved, even a disabled one. Read `enabled` as well.
+
+### 10.4 The read-only check that completes the preflight (owner, before deploy)
+
+Use any one of these. Each is a read and changes nothing:
+
+* Admin app, **Task Routing** screen, row "vocabulary generation". Note the label ("custom override" or "default") and the
+  chain.
+* `GET /api/admin/ai/routing` with an admin session. Note `task == "vocabulary_generation"`: `is_override`, `enabled`,
+  `chain`, `default_chain`.
+* In the Supabase SQL editor:
+  `SELECT value, version, updated_at FROM public.ai_settings WHERE key = 'routing:vocabulary_generation';`
+  Zero rows means no override.
+
+Record the result in the PR. Then apply the table in 10.3. If an override exists, keeping or resetting it is a release
+decision for the owner. This preflight did not change it.
+
+### 10.5 Rollback instructions (`OPERATIONS.md`), checked against the code
+
+| Instruction | Check |
+|---|---|
+| Reset an override with "Use default routing" or `PUT {chain: [], enabled: false}` | Correct. `state_store.set_routing` deletes the row (audited) when the chain is empty and `enabled` is false. |
+| Disable Inkling 2 Mini | Correct. The model toggle is global, and by default Inkling is only in the vocabulary chain, which keeps Lightning → Super VL. The text now says the toggle is global. |
+| Override `nemotron-super-vl, inkling-2-mini, nemotron-lightning` | The chain is valid: `validate_chain` accepts it and refuses any chain containing Bolt with 400. **Fixed:** the text called this "the order before PR #13", but production's order before PR #13 also has Bolt second. It now reads "the pre-PR #13 order without Bolt". |
+| Redeploy the previous image | **Added.** No schema changed. The previous image restores Bolt as the first vocabulary fallback, with no quarantine, where Bolt's degraded 400 ended jobs as `provider_configuration`. So the override row is the preferred rollback for routing problems. |
+| Revert the `DEFAULT_ROUTING` commit | Correct. An override is unaffected either way. |
+
+### 10.6 Other task types are unaffected
+
+I compared `DEFAULT_ROUTING` in the production commit `6e56fcd`, on `origin/main` and in PR #13 for all 14 tasks.
+**Only `vocabulary_generation` differs.** The other 13 are identical, including the 8 tasks whose chains contain Bolt:
+
+* `vocabulary_enrichment`
+* `advanced_vocabulary_analysis`
+* `practice_generation`
+* `classification`
+* `translation`
+* `advanced_agentic_task`
+* `ai_coach`
+* `content_review`
+
+The other code changes are all opt-in:
+
+* `TASK_QUARANTINE` has a single entry, `vocabulary_generation` → `nemotron-bolt`.
+* The gateway's `exclude_models` defaults to none, and only generation jobs pass it.
+* The 429 cooldown is off by default.
+
+Live check (validation run 49249690827, `bolt_checks.json`, `other_tasks_with_bolt`): in each of those 8 tasks, Bolt still
+resolves and the chain equals its default.
+
+### 10.7 Bolt quarantine for `vocabulary_generation`
+
+Enforced at every entry point, in code and tests on `974a5d5`, and live in run 49249690827:
+
+* the default chain does not contain Bolt;
+* `resolve_chain` drops it from a saved override and from `prefer_model`;
+* `PUT /admin/ai/routing` with Bolt answers 400 (`admin_override_with_bolt`: 400);
+* `POST /admin/ai/jobs` with `model: nemotron-bolt` answers 400 (`job_with_preferred_bolt`: 400);
+* in a job under a legacy override that contains Bolt, Bolt is not called (`legacy_override_job.bolt_called`: false);
+* the models view reports `quarantined_tasks.vocabulary_generation`;
+* in the routing experiment, Bolt made 0 calls in all 24 jobs.
+
+### 10.8 Do admin diagnostics communicate exclusions and fallback?
+
+| Signal | Shown? | Where |
+|---|---|---|
+| Fallback chain and override status | Yes | Admin app Task Routing: primary → fallbacks, timeouts, policy text ("Falls back …"), "custom override" or "default", "Use default routing". Admin-web Settings: "Custom" or "Default" |
+| Bolt in a saved vocabulary override | Yes, as a warning | Routing screen warning: "quarantined model(s) nemotron-bolt in this chain are never called for this task" (`routing_view` `warnings`, rendered by `frontend/app/admin/routing.tsx`) |
+| Bolt quarantine when the chain is the default | No | `quarantined_models` and `quarantined_tasks` are returned but no screen renders them. An admin sees it only as a 400 message when choosing Bolt |
+| Per-job fallback | Yes | Jobs screen: "Model: … (fallback used in N batches)"; "Model calls: model N calls (M failed)"; each batch log line tags the serving model "[… fallback]" |
+| Models excluded during a run | Partly | The `excluded_models` field is not rendered. The expanded job log does show "model X skipped for the rest of this run (reason)" and "rate limited (429), skipped while cooling down: X". The log keeps the most recent lines only (`log_cap`) |
+| Job stop reasons (all models skipped, provider configuration, hard limit) | Yes | The server's `stop_detail` sentence is shown verbatim and names the skipped models. Covered by the frontend test added in `22c7806` |
+
+The gaps are about visibility, not correctness: quarantine with the default chain, and exclusions only in the log. They do
+not block the release. A small follow-up could render `quarantined_models` on the routing row and `excluded_models` on the
+job card.
+
+### 10.9 Preflight verdict
+
+**NO-GO, pending the single read-only check in 10.4.** No routing or safety defect was found in PR #13:
+
+* other tasks are unchanged;
+* the Bolt quarantine holds;
+* the rollback steps are correct after the two fixes in 10.5.
+
+The open item is the unverified production override. If it turns out to be Bolt-only, vocabulary generation would stop
+working after deploy. Once the owner records the override:
+
+* no row, or disabled: **GO** through the approved release process;
+* an override exists: **CONDITIONAL GO**, and the owner decides to keep or reset it;
+* a Bolt-only override: **NO-GO** until it is changed.
+
+PR #13 stays open, draft and unmerged. Nothing was deployed.
