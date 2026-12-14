@@ -36,32 +36,36 @@
       "target": 1000
     },
     "idioms_expressions": {
-      "accepted": 62,
+      "accepted": 216,
       "by_level": {
-        "A2": 6,
-        "B1": 19,
-        "B2": 23,
-        "C1": 11,
-        "C2": 3
+        "A2": 18,
+        "B1": 54,
+        "B2": 81,
+        "C1": 47,
+        "C2": 16
       },
       "by_sub": {
-        "academic-advanced": 7,
-        "conversational": 10,
-        "everyday-idioms": 14,
-        "figurative": 6,
-        "informal": 13,
-        "workplace-business": 12
+        "academic-advanced": 40,
+        "conversational": 47,
+        "everyday-idioms": 36,
+        "figurative": 28,
+        "informal": 31,
+        "workplace-business": 34
       },
-      "file_sha256": "5584cffb12b44c627b0656803be9673a2f1f450545a029bd8d2237693c3e1795",
+      "file_sha256": "60f5296d69059d6e3a64ef3b1065c5fa796f0c8044636143a5768cc0ca5be055",
       "flags_for_review": {
-        "informal_register": 19
+        "ai_precheck_unavailable": 27,
+        "ai_precheck_uncertain": 2,
+        "informal_register": 51,
+        "regional_usage_claim": 2,
+        "sensitive_topic:rape": 2
       },
       "importable_now": true,
       "kind": "word",
       "label": "Idioms and expressions",
       "models": {
-        "nemotron-lightning": 8,
-        "nemotron-super-vl": 54
+        "nemotron-lightning": 83,
+        "nemotron-super-vl": 133
       },
       "target": 1000
     },
@@ -142,23 +146,24 @@
       "target": 1000
     },
     "phrasal_verbs": {
-      "accepted": 61,
+      "accepted": 86,
       "by_level": {
         "A1": 5,
         "A2": 7,
         "B1": 11,
-        "B2": 19,
-        "C1": 16,
-        "C2": 3
+        "B2": 30,
+        "C1": 28,
+        "C2": 5
       },
       "by_sub": {
-        "academic-advanced": 18,
-        "everyday": 13,
+        "academic-advanced": 30,
+        "everyday": 16,
         "travel-social": 10,
-        "work-business": 20
+        "work-business": 30
       },
-      "file_sha256": "168f911dd49aefcce9d272e4e97276c6629d4196efbf4a69eb48921be774114f",
+      "file_sha256": "86cfd8eaa6417499e54cddf9621fefa264e705cffe67e3aa63103df51f200df0",
       "flags_for_review": {
+        "ai_precheck_unavailable": 5,
         "ai_precheck_uncertain": 5,
         "informal_register": 1,
         "regional_usage_claim": 5
@@ -167,8 +172,8 @@
       "kind": "word",
       "label": "Phrasal verbs",
       "models": {
-        "nemotron-lightning": 6,
-        "nemotron-super-vl": 55
+        "nemotron-lightning": 20,
+        "nemotron-super-vl": 66
       },
       "target": 1000
     },
@@ -257,5 +262,5 @@
     }
   },
   "dataset_version": "library-2026-12-v2",
-  "total_accepted": 1632
+  "total_accepted": 1811
 }

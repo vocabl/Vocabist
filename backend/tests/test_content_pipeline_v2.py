@@ -273,6 +273,20 @@ def test_rate_limits_back_off_instead_of_stopping_the_job(tmp_path, monkeypatch)
     assert waits == [30.0, 60.0, 120.0, 240.0, 240.0, 240.0]
 
 
+def test_phrasal_brainstorm_keeps_only_verb_plus_particles(tmp_path, monkeypatch):
+    monkeypatch.setattr(RN, "plan_rows", lambda: [{"category": "phrasal_verbs", "sub": "work-business", "level": "B1", "target": 5}])
+
+    async def brainstorm_only(messages, **kw):
+        data = {"items": [{"headword": "close a deal"}, {"headword": "phase out"}, {"headword": "follow up on"},
+                          {"headword": "draw up a proposal"}, {"headword": "give up"}]}          # give up exists already
+        return SimpleNamespace(data=data, calls=[], model_key="m", provider="p", fallback_used=False)
+    run = RN.Runner(tmp_path / "r", ["phrasal_verbs"], call=brainstorm_only, caps=_caps(max_calls=1),
+                    root=tmp_path / "v2", sleep=_nosleep)
+    asyncio.run(run.run())
+    briefs = next(iter(run.state["cells"].values()))["briefs"]
+    assert [b["headword"] for b in briefs] == ["phase out", "follow up on"]
+
+
 def test_merge_revalidates_dedups_appends_and_manifest(tmp_path, monkeypatch):
     monkeypatch.setattr(dedup, "BODY_NEAR", 1.01)
     root = tmp_path / "v2"

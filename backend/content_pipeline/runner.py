@@ -272,6 +272,11 @@ class Runner:
                 continue
             if cat.kind == "word" and nz.headword_key(b.get("headword")) in (self.known_words or set()):
                 continue
+            if cat.kind == "word" and sub.store == "phrasal_verb":
+                from expressions import PARTICLES
+                words = nz.headword_key(b.get("headword")).split()
+                if len(words) < 2 or not set(words[1:]) <= PARTICLES:
+                    continue                                  # "close a deal" is a collocation, not a phrasal verb
             seen.add(key)
             self._mark_seen(cat.kind, key)
             cell["briefs"].append({k: b[k] for k in ("title", "situation", "headwords", "why", "headword", "meaning") if k in b})

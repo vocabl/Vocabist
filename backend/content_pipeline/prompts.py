@@ -147,7 +147,9 @@ def brainstorm(kind: str, *, category_label: str, sub_label: str, sub_brief: str
                f'in the group "{sub_label}" ({sub_brief}), for CEFR {level}. Only genuine confusions; no artificial '
                'pairs. JSON: {"items": [{"headwords": ["...", "..."], "why": "the confusion in one sentence"}]}')
     elif kind == "word":
-        what = {"phrasal_verb": "phrasal verbs (verb + particle)", "idiom": "idioms",
+        what = {"phrasal_verb": "phrasal verbs: a verb plus one or two particles only (up, out, off, on, in, down, over, "
+                                "away, back, through, into, with, for, about ...), with no object or noun, e.g. \"put off\", "
+                                "\"come up with\"", "idiom": "idioms",
                 "expression": "fixed expressions or set phrases"}[entry_type]
         ask = (f'{n} distinct, widely used English {what} for "{sub_label}" ({sub_brief}), suitable for CEFR {level}. '
                'Current usage only; nothing dated or rare. Each headword is a complete phrase as people say it (for example '
