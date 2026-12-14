@@ -110,39 +110,39 @@
       "target": 2000
     },
     "listening": {
-      "accepted": 206,
+      "accepted": 385,
       "by_level": {
-        "A1": 10,
-        "A2": 26,
-        "B1": 67,
-        "B2": 49,
-        "C1": 44,
+        "A1": 16,
+        "A2": 42,
+        "B1": 132,
+        "B2": 98,
+        "C1": 87,
         "C2": 10
       },
       "by_sub": {
-        "announcements": 11,
-        "educational": 28,
-        "everyday-dialogues": 26,
-        "interviews": 31,
-        "multi-speaker": 30,
-        "news-style": 26,
-        "short-stories": 15,
-        "travel": 19,
-        "workplace": 20
+        "announcements": 17,
+        "educational": 48,
+        "everyday-dialogues": 52,
+        "interviews": 64,
+        "multi-speaker": 45,
+        "news-style": 49,
+        "short-stories": 27,
+        "travel": 36,
+        "workplace": 47
       },
-      "file_sha256": "6b569904d1103d51a8a3e69cb99bfcea1af0a0ef855067dc17fee9182bca11fa",
+      "file_sha256": "490a30fbefeb6de50bdb91dc8f4de4c29aa0d26fce8d705a1f1f7e6cf90e951b",
       "flags_for_review": {
-        "ai_precheck_unavailable": 7,
-        "ai_precheck_uncertain": 19,
-        "regional_usage_claim": 27,
-        "sensitive_topic:rape": 1
+        "ai_precheck_unavailable": 64,
+        "ai_precheck_uncertain": 32,
+        "regional_usage_claim": 63,
+        "sensitive_topic:rape": 2
       },
       "importable_now": false,
       "kind": "listening",
       "label": "Listening exercises",
       "models": {
-        "nemotron-lightning": 76,
-        "nemotron-super-vl": 130
+        "nemotron-lightning": 142,
+        "nemotron-super-vl": 243
       },
       "target": 1000
     },
@@ -270,5 +270,5 @@
     }
   },
   "dataset_version": "library-2026-12-v2",
-  "total_accepted": 2615
+  "total_accepted": 2794
 }
