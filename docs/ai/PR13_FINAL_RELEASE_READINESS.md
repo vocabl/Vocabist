@@ -321,7 +321,23 @@ authorization.
 
 ### 9.1 CI on the final head
 
-{{CI_TABLE}}
+All runs below are on **`471d798`**, the last commit that changes code or tests. It contains `origin/main` at `5a0be68`.
+The commit after it only fills in this table; its CI is listed in the PR #13 final status comment.
+
+| Workflow | Run | Outcome |
+|---|---|---|
+| Backend tests, `test` | [49355322105](https://github.com/vocabl/Vocabist/actions/runs/49355322105) | **1,699 passed**, 0 failed, 0 skipped (includes `test_7b_pr13_changes_the_vocabulary_route_only`) |
+| Backend tests, `postgres` | same run | 225 passed, then 2 passed (Smart Review timings); migrations 001-024 twice, audits and the migration-driver rehearsal pass |
+| Backend tests, `e2e-api` | same run | API without providers, with the NVIDIA stub, the admin-web BFF against the API, the production smoke test and the migration-020 stage, all against the throwaway stack: success |
+| Backend tests, `docker`, `powershell-5-1` | same run | success |
+| Frontend checks | [49355327713](https://github.com/vocabl/Vocabist/actions/runs/49355327713) | `npm test` 408 of 408 passed; `tsc --noEmit` clean; `eslint .` clean; Expo SDK check: "Dependencies are up to date" |
+| Admin web checks | [49355333593](https://github.com/vocabl/Vocabist/actions/runs/49355333593) | unit tests 25 of 25; UI tests 35 of 35 (5 files); `next lint --max-warnings 0` no warnings; `tsc --noEmit` clean; production build compiled; smoke test of the built server passed |
+| Secret scan (push, pull_request) | [49355324289](https://github.com/vocabl/Vocabist/actions/runs/49355324289), [49355337771](https://github.com/vocabl/Vocabist/actions/runs/49355337771) | Gitleaks (tree and full history) and the pre-commit secret checker: success |
+
+* **Not run for this commit:** the live routing experiment and the live validation. Their workflows ran on the earlier
+  commits named in sections 2 and 6. They were not repeated because the later commits change no engine or routing code,
+  only tests and documentation, plus content-only commits from `main`.
+* **Frontend CI is not a PR gate.** It triggers only on pushes to `main`, so it was dispatched manually.
 
 ## 10. Production routing
 
