@@ -44,3 +44,8 @@ de97e6b162bd8b4519a3cae6ce8495a914aa2166:docs/product/PRODUCTION_OPERATIONAL_REA
 # H-1 test that checks error messages are redacted. Introduced on feat/h1-durable-operational-state
 # in c9bb202; the current tree assembles the string at runtime instead.
 c9bb202dbdb2f6fe2bf2a00f750912d31200643a:backend/tests/test_ai_state_backend.py:postgres-url-with-password:108
+
+# Reviewed false positive (not a secret): the sha256 of a generated output file, listed under the file name
+# "human_review/key.json" in the similarity-floor study manifest (commit dd3a733 on experiment/similarity-floor,
+# PR #12; the file was renamed to unblinding.json in e38e6af). Gitleaks scans every branch, so the entry is needed here too.
+dd3a73306e81c0ee378bb3dde26e05623a7c227e:backend/benchmarks/similarity_floor/results/MANIFEST.json:generic-api-key:19
