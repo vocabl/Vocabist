@@ -72,7 +72,9 @@ def test_preview_works_from_the_files_before_any_import(env):
     hotels = admin.get("/api/admin/library?kind=scenarios&category=hotels&limit=100", headers=H).json()
     assert hotels["total"] == N_HOTELS and all(i["needs_migration"] for i in hotels["items"])
     q = admin.get("/api/admin/library?kind=comparisons&q=sensible", headers=H).json()
-    assert [i["id"] for i in q["items"]] == ["lib-sensible-vs-sensitive"] and q["items"][0]["category"] == "adjectives"
+    ids = [i["id"] for i in q["items"]]
+    assert "lib-sensible-vs-sensitive" in ids and 1 <= q["total"] < N_COMP
+    assert next(i for i in q["items"] if i["id"] == "lib-sensible-vs-sensitive")["category"] == "adjectives"
     b2 = admin.get("/api/admin/library?kind=comparisons&level=B2&limit=100", headers=H).json()
     assert b2["total"] and all(i["level"] == "B2" for i in b2["items"])
     one = admin.get("/api/admin/library/comparisons/lib-lie-vs-lay", headers=H).json()

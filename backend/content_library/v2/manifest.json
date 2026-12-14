@@ -1,71 +1,72 @@
 {
   "categories": {
     "confused_words": {
-      "accepted": 154,
+      "accepted": 278,
       "by_level": {
-        "A1": 12,
-        "A2": 14,
-        "B1": 40,
-        "B2": 33,
-        "C1": 31,
-        "C2": 24
+        "A1": 23,
+        "A2": 25,
+        "B1": 62,
+        "B2": 70,
+        "C1": 65,
+        "C2": 33
       },
       "by_sub": {
-        "academic-exam": 12,
-        "british-american": 18,
-        "context": 17,
-        "everyday": 16,
-        "formal-informal": 28,
-        "grammar": 12,
-        "phrasal-expressions": 26,
-        "spelling-sound": 25
+        "academic-exam": 22,
+        "british-american": 34,
+        "context": 31,
+        "everyday": 27,
+        "formal-informal": 48,
+        "grammar": 30,
+        "phrasal-expressions": 45,
+        "spelling-sound": 41
       },
-      "file_sha256": "18079bebd0e6b7b2f2c4405551ec9343eddd3f4f06b6c4cea491674f848d3824",
+      "file_sha256": "5806dade4483c80cecb6b3febfaab2f2a6319b2bc9105df6a34434f8d077ec44",
       "flags_for_review": {
-        "ai_precheck_unavailable": 42,
-        "ai_precheck_uncertain": 8,
-        "answer_form_check": 6,
-        "regional_usage_claim": 25
+        "ai_precheck_unavailable": 100,
+        "ai_precheck_uncertain": 12,
+        "answer_form_check": 9,
+        "ipa_needs_expert_check": 1,
+        "regional_usage_claim": 45
       },
       "importable_now": true,
       "kind": "comparison",
       "label": "Confused words",
       "models": {
-        "nemotron-lightning": 69,
-        "nemotron-super-vl": 85
+        "nemotron-lightning": 113,
+        "nemotron-super-vl": 165
       },
       "target": 1000
     },
     "idioms_expressions": {
-      "accepted": 308,
+      "accepted": 352,
       "by_level": {
-        "A2": 20,
-        "B1": 68,
-        "B2": 134,
-        "C1": 70,
+        "A2": 27,
+        "B1": 79,
+        "B2": 149,
+        "C1": 81,
         "C2": 16
       },
       "by_sub": {
-        "academic-advanced": 93,
-        "conversational": 74,
-        "everyday-idioms": 38,
-        "figurative": 28,
-        "informal": 37,
-        "workplace-business": 38
+        "academic-advanced": 96,
+        "conversational": 85,
+        "everyday-idioms": 47,
+        "figurative": 33,
+        "informal": 42,
+        "workplace-business": 49
       },
-      "file_sha256": "44ff64f3a4e227127cb991ab6dc3b91a6ed7e6f5f1e5c5d1fc25345c5fc1281a",
+      "file_sha256": "c2013e81d8691e35b1f7907248e69bceef293f142e29d7ff9cd6aaf0519f6c00",
       "flags_for_review": {
-        "ai_precheck_unavailable": 52,
-        "ai_precheck_uncertain": 3,
-        "informal_register": 69,
+        "ai_precheck_unavailable": 72,
+        "ai_precheck_uncertain": 4,
+        "informal_register": 75,
         "regional_usage_claim": 3
       },
       "importable_now": true,
       "kind": "word",
       "label": "Idioms and expressions",
       "models": {
-        "nemotron-lightning": 129,
-        "nemotron-super-vl": 179
+        "nemotron-lightning": 149,
+        "nemotron-super-vl": 203
       },
       "target": 1000
     },
@@ -145,128 +146,128 @@
       "target": 1000
     },
     "phrasal_verbs": {
-      "accepted": 90,
+      "accepted": 195,
       "by_level": {
-        "A1": 5,
-        "A2": 7,
-        "B1": 11,
-        "B2": 34,
-        "C1": 28,
-        "C2": 5
+        "A1": 16,
+        "A2": 21,
+        "B1": 41,
+        "B2": 50,
+        "C1": 54,
+        "C2": 13
       },
       "by_sub": {
-        "academic-advanced": 30,
-        "everyday": 16,
-        "travel-social": 10,
-        "work-business": 34
+        "academic-advanced": 61,
+        "everyday": 58,
+        "travel-social": 16,
+        "work-business": 60
       },
-      "file_sha256": "6a8d77fa34cc02e32160e3192a4200f917783c3268ad1092460b592779344cc3",
+      "file_sha256": "08b3d42aa0fa8f8f76264e64afc420e1771271ac3500dacb0ca0bb6afd1f5743",
       "flags_for_review": {
-        "ai_precheck_unavailable": 7,
-        "ai_precheck_uncertain": 5,
-        "informal_register": 1,
-        "regional_usage_claim": 5
+        "ai_precheck_unavailable": 58,
+        "ai_precheck_uncertain": 6,
+        "informal_register": 2,
+        "regional_usage_claim": 10
       },
       "importable_now": true,
       "kind": "word",
       "label": "Phrasal verbs",
       "models": {
-        "nemotron-lightning": 21,
-        "nemotron-super-vl": 69
+        "nemotron-lightning": 57,
+        "nemotron-super-vl": 138
       },
       "target": 1000
     },
     "real_world_english": {
-      "accepted": 385,
+      "accepted": 611,
       "by_level": {
-        "A1": 35,
-        "A2": 98,
-        "B1": 99,
-        "B2": 99,
-        "C1": 52,
-        "C2": 2
+        "A1": 57,
+        "A2": 141,
+        "B1": 164,
+        "B2": 164,
+        "C1": 81,
+        "C2": 4
       },
       "by_sub": {
-        "agreeing-disagreeing": 29,
-        "apologising": 24,
-        "informal": 31,
-        "messaging": 37,
-        "native-speaker": 26,
-        "opinions": 23,
-        "polite-requests": 24,
-        "professional": 16,
-        "responding": 40,
-        "small-talk": 17,
-        "starting-ending": 33,
-        "telephone": 18,
-        "uncertainty": 37,
-        "workplace": 30
+        "agreeing-disagreeing": 43,
+        "apologising": 38,
+        "informal": 41,
+        "messaging": 48,
+        "native-speaker": 48,
+        "opinions": 37,
+        "polite-requests": 46,
+        "professional": 29,
+        "responding": 51,
+        "small-talk": 51,
+        "starting-ending": 44,
+        "telephone": 31,
+        "uncertainty": 51,
+        "workplace": 53
       },
-      "file_sha256": "b1f53eed800a729545e85d7a36bfa49b664bff300c7c0299e9bfdc65429f7f9f",
+      "file_sha256": "2d9d0216cf74992434c62af16ea1cdd929c83afb8ea819041421cd71496b79b4",
       "flags_for_review": {
-        "ai_precheck_unavailable": 46,
-        "ai_precheck_uncertain": 7,
-        "informal_register": 72,
-        "regional_usage_claim": 9
+        "ai_precheck_unavailable": 49,
+        "ai_precheck_uncertain": 13,
+        "informal_register": 108,
+        "regional_usage_claim": 12
       },
       "importable_now": true,
       "kind": "word",
       "label": "Real-world English",
       "models": {
-        "nemotron-lightning": 138,
-        "nemotron-super-vl": 247
+        "nemotron-lightning": 198,
+        "nemotron-super-vl": 413
       },
       "target": 1500
     },
     "scenarios": {
-      "accepted": 440,
+      "accepted": 569,
       "by_level": {
-        "A1": 51,
-        "A2": 91,
-        "B1": 96,
-        "B2": 103,
-        "C1": 75,
+        "A1": 55,
+        "A2": 125,
+        "B1": 132,
+        "B2": 137,
+        "C1": 96,
         "C2": 24
       },
       "by_sub": {
-        "airports-transport": 32,
-        "banking-finance": 21,
-        "complaints": 22,
-        "customer-service": 20,
-        "directions": 22,
-        "education-university": 20,
-        "emergencies": 19,
-        "friends-family": 22,
-        "healthcare": 27,
-        "hotels-accommodation": 22,
-        "job-interviews": 13,
-        "meetings": 18,
-        "negotiation": 13,
-        "online-meetings": 21,
-        "presentations": 19,
-        "restaurants-cafes": 20,
-        "shopping-retail": 27,
-        "social-introductions": 16,
-        "telephone": 20,
-        "travel-problems": 23,
-        "workplace": 23
+        "airports-transport": 39,
+        "banking-finance": 27,
+        "complaints": 29,
+        "customer-service": 27,
+        "directions": 26,
+        "education-university": 25,
+        "emergencies": 26,
+        "friends-family": 33,
+        "healthcare": 33,
+        "hotels-accommodation": 28,
+        "job-interviews": 20,
+        "meetings": 20,
+        "negotiation": 17,
+        "online-meetings": 27,
+        "presentations": 22,
+        "restaurants-cafes": 28,
+        "shopping-retail": 29,
+        "social-introductions": 23,
+        "telephone": 27,
+        "travel-problems": 32,
+        "workplace": 31
       },
-      "file_sha256": "5bf5d1782d99842963e8e5e9404dddfa9e21cca47e98fb32f760012aa26a3baf",
+      "file_sha256": "8477ad0334a0bafa72047a14e3cf42c49ae9923185dab9a0273130030f3c5b11",
       "flags_for_review": {
-        "ai_precheck_unavailable": 31,
-        "ai_precheck_uncertain": 30,
-        "regional_usage_claim": 141
+        "ai_precheck_unavailable": 75,
+        "ai_precheck_uncertain": 32,
+        "regional_usage_claim": 172
       },
       "importable_now": true,
       "kind": "scenario",
       "label": "Real-world scenarios",
       "models": {
-        "nemotron-lightning": 133,
-        "nemotron-super-vl": 307
+        "nemotron-lightning": 170,
+        "nemotron-super-vl": 399
       },
       "target": 1000
     }
   },
   "dataset_version": "library-2026-12-v2",
-  "total_accepted": 2794
+  "total_accepted": 3422
 }

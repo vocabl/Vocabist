@@ -277,4 +277,19 @@ at 140 words per minute.
 See `backend/content_library/v2/manifest.json` for the authoritative counts. The tables below are
 filled in at the end of each generation round.
 
-<!-- counts -->
+Generation stopped on 14 Dec 2026 at 17:05 UTC (11 CI rounds; later rounds were cancelled on request after their output was saved).
+
+| Category | Accepted (committed) | Target | Rejected at generation | of which duplicates | Tokens (provider-reported, approx.) | Production table |
+|---|---|---|---|---|---|---|
+| Confused words | 278 | 1000 | 370 | 28 | 1,941,865 | word_comparisons |
+| Idioms and expressions | 352 | 1000 | 468 | 4 | 1,867,893 | words (no gated writer yet) |
+| Listen and Repeat | 1032 | 2000 | 1608 | 1214 | 473,585 | none yet |
+| Listening exercises | 385 | 1000 | 421 | 2 | 2,559,333 | none yet |
+| Phrasal verbs | 195 | 1000 | 370 | 7 | 2,278,672 | words (no gated writer yet) |
+| Real-world English | 611 | 1500 | 1190 | 24 | 3,214,774 | words (no gated writer yet) |
+| Real-world scenarios | 569 | 1000 | 676 | 11 | 4,279,202 | scenarios |
+| **Total** | **3422** | 8,500 | 5,103 | 1,290 | ~16.6 million | |
+
+Model calls: 12,968 (3,293 failed after the whole fallback chain; most were rate limits or Bolt's DEGRADED errors). Cost in currency: unavailable (no published per-token price). Audio assets generated: 0.
+
+Simulated production dry run (v1 stored as imported): situations insert 569 / skip_identical 100 / duplicate 0 / blocked 0; comparisons insert 278 / skip_identical 149 / duplicate 0 / blocked 0. The real dry run against production decides the expected counts.
