@@ -1,0 +1,44 @@
+name: Backfill-3 full-index experiment - offline analysis (deterministic)
+
+# Reproduces every number of docs/ai/BACKFILL3_FULL_INDEX_EXPERIMENT.md from the committed raw file, without network,
+# credentials or database (the analysis runs twice inside a network namespace with no interfaces). Fails if the raw
+# data is inconsistent with the corpus or the query file, if the simulated pipeline does not reproduce the recorded
+# production results, if the two runs differ, or if the committed outputs differ.
+on:
+  push:
+    branches: [experiment/backfill3-full-index]
+    paths:
+      - .github/workflows/backfill3-analysis.yml
+      - backend/tools/backfill3_experiment.py
+      - backend/tools/similarity_floor_study.py
+      - backend/ai/dedup.py
+      - backend/benchmarks/backfill3/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-analysis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Analyse the committed raw file twice without network and compare with the committed outputs
+        run: |
+          set -euo pipefail
+          RAW=$(ls benchmarks/backfill3/raw/collect-*.json | sort | tail -1)
+          sha256sum "$RAW" benchmarks/backfill3/queries.json
+          PY=$(command -v python)
+          for i in 1 2; do
+            sudo env -i PATH="$PATH" HOME="$HOME" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" unshare --net -- "$PY" tools/backfill3_experiment.py analyze "$RAW" --out "$RUNNER_TEMP/run$i"
+          done
+          diff -r "$RUNNER_TEMP/run1" "$RUNNER_TEMP/run2"
+          diff -r "$RUNNER_TEMP/run1" benchmarks/backfill3/results
+          echo "two offline runs are identical and equal the committed outputs"
