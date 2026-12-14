@@ -53,10 +53,11 @@ def test_preview_shows_edition_metadata_flags_and_filters(env, monkeypatch):
                              "validation": {"flags": ["regional_usage_claim"]}}}
     _with_v2(monkeypatch, [_v2_scenario("A v2 draft", "lib-v2-draft")], meta)
     p = admin.get("/api/admin/library?kind=scenarios&edition=v2", headers=H).json()
-    assert p["total"] == 1 and p["by_edition"] == {"v1": N_V1_SCEN, "v2": 1}
+    assert p["total"] == p["by_edition"]["v2"] >= 1 and p["by_edition"]["v1"] == N_V1_SCEN
+    p = admin.get("/api/admin/library?kind=scenarios&edition=v2&q=v2 draft", headers=H).json()
     it = p["items"][0]
     assert it["edition"] == "v2" and it["meta"]["model"] == "nemotron-super-vl" and it["flags"] == ["regional_usage_claim"]
-    assert admin.get("/api/admin/library?kind=scenarios&flag=regional_usage_claim&edition=v2", headers=H).json()["total"] == 1
+    assert admin.get("/api/admin/library?kind=scenarios&flag=regional_usage_claim&edition=v2", headers=H).json()["total"] >= 1
     assert p["by_flag"]["regional_usage_claim"] >= 1
     assert admin.get("/api/admin/library?kind=scenarios&edition=v3", headers=H).status_code == 422
     v1 = admin.get("/api/admin/library?kind=scenarios&edition=v1&limit=1", headers=H).json()

@@ -52,7 +52,8 @@ class Caps:
     max_tokens: int = 3_000_000
     time_limit_s: float = 5 * 3600
     min_interval_s: float = 4.0
-    max_consecutive_failures: int = 6
+    max_consecutive_failures: int = 8
+    rate_limit_backoff_s: float = 30.0      # first wait when every model in the chain was rate limited
     verify: bool = True             # second, independent model check (the existing content pre-review)
 
 
@@ -186,12 +187,22 @@ class Runner:
                                     for c in getattr(e, "calls", None) or []]
             self._log(rec)
             retry_after = getattr(e, "retry_after", None)
-            if retry_after:
+            reasons = [str(f["reason"]) for f in rec["failed_models"]]
+            if reasons and all(r in ("rate_limited", "model_degraded") for r in reasons):
+                # the key's request budget, not the content: wait it out (doubling, at most 4 minutes)
+                # instead of moving through the chain to weaker models and stopping the job
+                self._consecutive_failures -= 1
+                self._rate_waits += 1
+                wait = min(self.caps.rate_limit_backoff_s * 2 ** min(self._rate_waits - 1, 3), 240.0)
+                self.state["rate_limit_waits_s"] = self.state.get("rate_limit_waits_s", 0) + wait
+                await self.sleep(max(wait, float(retry_after or 0)))
+            elif retry_after:
                 await self.sleep(min(float(retry_after), 120.0))
             return None
         for c in res.calls or []:
             self._account(c)
         self._consecutive_failures = 0
+        self._rate_waits = 0
         rec.update(ok=True, model=res.model_key, provider=res.provider, fallback=res.fallback_used,
                    failed_models=[{"model": c.get("model"), "reason": str(c.get("reason") or "")[:60]}
                                   for c in res.calls or [] if not c.get("ok")])
@@ -410,6 +421,7 @@ class Runner:
     async def run(self) -> Dict[str, Any]:
         self._t0 = self.clock()
         self._consecutive_failures = 0
+        self._rate_waits = 0
         self.state["run_ids"].append(self.run_id)
         self.state["stopped"] = None
         rows = [r for r in plan_rows() if r["category"] in self.categories]

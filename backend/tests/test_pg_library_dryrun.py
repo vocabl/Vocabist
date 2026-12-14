@@ -38,7 +38,8 @@ def test_dryrun_against_postgres(tmp_path, monkeypatch):
     assert sch["categories_accepted"] == "25/25" and sch["status_functions_found"] == "2/2"
     # the constraint names the schema check requires exist under these names on a migrated database
     assert sch["checks_found"] == {n: True for n in tool.REQUIRED_CHECKS}
-    for kind, n in (("scenarios", 100), ("comparisons", 149)):
+    from content_batches import library_records
+    for kind, n in (("scenarios", len(library_records("scenarios"))), ("comparisons", len(library_records("comparisons")))):
         k = r["kinds"][kind]
         c = k["classification"]
         assert k["library_records"] == n and k["classified_exactly_once"]

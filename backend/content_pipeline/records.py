@@ -48,6 +48,7 @@ CLAIMS = ("verified by", "reviewed by an editor", "native speaker checked", "aud
 ETYMOLOGY = ("originally", "comes from", "the origin", "dates back", "was first used", "etymology", "derives from",
              "derived from")
 SENSITIVE = ("suicide", "terroris", "racist", "rape", "drug dealer", "kill yourself", "porn", "nazi")
+_QUOTE_CHARS = re.compile(r"[“”\"«»]")
 _LOANWORD_ACCENTS = re.compile(r"[éèêëàâäïîôöüûç°×]")
 _IPA = re.compile(r"[ɪəˈˌæʊʌɒɔɑɜθðʃʒŋːɛɐɚɝʤʧɹ]")
 REGIONAL_WORDS = ("british", "american", "uk ", " us ", "australian", "canadian", "in the uk", "in the us")
@@ -208,11 +209,19 @@ def validate_comparison(c: Dict[str, Any]) -> Dict[str, Any]:
     heads = [nz.headword_key(h) for h in c.get("headwords") or []]
     if len(set(heads)) != len(heads):
         problems.append("repeated_headword")
-    if not c.get("typical_errors"):
-        problems.append("no_typical_error")
+    if len(c.get("typical_errors") or []) < 2:
+        problems.append("few_typical_errors")              # the library standard (tests/test_content_library.py)
+    for e in c.get("typical_errors") or []:
+        w, r = set(nz.tokens(e.get("wrong"))), set(nz.tokens(e.get("right")))
+        if len(w & r) / max(1, len(w | r)) < 0.12:
+            problems.append("typical_error_not_a_minimal_edit")   # the "wrong" line must be a near-copy of the right one
+            break
     for i in c.get("items") or []:
         if len(i.get("examples") or []) < 2:
             problems.append("few_examples")
+            break
+        if not (i.get("part_of_speech") and i.get("meaning") and i.get("use")):
+            problems.append("item_missing_part_of_speech_meaning_or_use")
             break
     for q in c.get("questions") or []:
         right = q["options"][q["answer"]]
@@ -254,9 +263,13 @@ def build_word(raw: Dict[str, Any], *, entry_type: str, level: str, topic: str) 
     register = _clean(raw.get("register")).lower() or "neutral"
     regional = [(_clean(n.get("variant")).lower(), _clean(n.get("note"))) for n in raw.get("regional_notes") or []
                 if isinstance(n, dict)]
-    common = dict(register=register, regional=regional, related=[_clean(r) for r in _list(raw.get("related")) if _clean(r)][:6],
-                  mistakes=_clean(raw.get("common_mistake")) or None,
-                  collocations=[_clean(c) for c in _list(raw.get("collocations")) if _clean(c)][:6])
+    # relation and collocation lists hold plain phrases: no quote marks; a collocation must contain
+    # the expression itself (content_quality MALFORMED_COLLOCATIONS)
+    plain = lambda v: _QUOTE_CHARS.sub("", _clean(v)).strip()  # noqa: E731
+    related = [plain(r) for r in _list(raw.get("related")) if plain(r) and plain(r).lower() != head.lower()][:6]
+    colls = [plain(c) for c in _list(raw.get("collocations")) if plain(c) and uses_word(plain(c), head)][:6]
+    common = dict(register=register, regional=regional, related=related,
+                  mistakes=_clean(raw.get("common_mistake")) or None, collocations=colls)
     if entry_type == "phrasal_verb":
         meanings = [{"definition": _clean(m.get("definition")), "example": _clean(m.get("example"))}
                     for m in raw.get("meanings") or [] if isinstance(m, dict) and _clean(m.get("definition"))][:4]
@@ -283,6 +296,8 @@ def validate_word(w: Dict[str, Any], *, known_headwords: Optional[set] = None) -
     problems += [f"gate:{b['code']}" for b in gate["blocking"]]
     if w.get("register") not in REGISTERS:
         problems.append("invalid_register")
+    if "..." in str(w.get("headword") or "") or "…" in str(w.get("headword") or ""):
+        problems.append("template_headword")          # a frame such as "Can I have ...?" is not an entry
     examples = [w.get("example")] + [m.get("example") for m in w.get("meanings") or []]
     for e in examples:
         if e and lq.sentence_problems(e, "example"):

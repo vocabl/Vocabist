@@ -6,6 +6,7 @@
     python tools/content_generate.py report   --run DIR
     python tools/content_generate.py merge    --run DIR [--categories ...]      # into backend/content_library/v2
     python tools/content_generate.py validate                                   # the committed dataset (CI)
+    python tools/content_generate.py prune                                      # drop records the current rules reject
 
 `generate` calls the AI gateway (Task.PRACTICE_GENERATION) and needs NVIDIA_API_KEY; it stops
 with exit code 3 when the key is missing. It writes candidates under DIR only. `merge`
@@ -111,6 +112,34 @@ def cmd_merge(a) -> int:
     return 0
 
 
+def cmd_prune(a) -> int:
+    """Remove committed records that no longer pass the current validators or duplicate earlier
+    ones (a reviewed change: run it, inspect the diff, commit). Prints the removed ids."""
+    out = {}
+    for slug, c in CATEGORIES.items():
+        entries = dataset.load(slug)
+        if not entries:
+            continue
+        ix = dedup.build(c.kind, dataset.existing(c.kind, include_v2=False))
+        known = {nz.headword_key(w.get("headword")) for w in dataset.existing("word", include_v2=False)} if c.kind == "word" else None
+        keep, removed = [], []
+        for e in entries:
+            r = e["record"]
+            v = R.validate_word(r, known_headwords=known) if c.kind == "word" else R.VALIDATORS[c.kind](r)
+            d = ix.check(r)
+            if not v["ok"] or d:
+                removed.append({"id": r.get("id") or r.get("headword"), "problems": v["problems"], "duplicate": d})
+                continue
+            ix.add(r)
+            keep.append(e)
+        if removed:
+            dataset.path(slug).write_text("".join(json.dumps(e, ensure_ascii=False, sort_keys=True) + "\n" for e in keep))
+            out[slug] = removed
+    dataset.write_manifest()
+    print(json.dumps(out, indent=2))
+    return 0
+
+
 def cmd_validate(a) -> int:
     bad = 0
     summary = {}
@@ -167,9 +196,10 @@ def main(argv=None) -> int:
     m.add_argument("--run", required=True)
     m.add_argument("--categories", default="")
     sub.add_parser("validate")
+    sub.add_parser("prune")
     a = ap.parse_args(argv)
     return {"plan": cmd_plan, "generate": cmd_generate, "report": cmd_report, "merge": cmd_merge,
-            "validate": cmd_validate}[a.cmd](a)
+            "validate": cmd_validate, "prune": cmd_prune}[a.cmd](a)
 
 
 if __name__ == "__main__":
