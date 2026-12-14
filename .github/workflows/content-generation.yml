@@ -1,0 +1,159 @@
+name: Content generation (manual, AI drafts, no database)
+
+# MANUAL ONLY. Generates Phase 2 English-learning drafts with the existing AI gateway
+# (Task.PRACTICE_GENERATION, NVIDIA hosted inference) and uploads the CANDIDATES as an artifact.
+# It never connects to a database, never commits, never publishes and never deploys. Candidates
+# reach the repository only through a reviewed commit after `tools/content_generate.py merge`
+# re-validates and re-deduplicates them; they reach production only through the gated import
+# (prod-content-write.yml) as REVIEW drafts.
+#
+# Cost and rate: NVIDIA's hosted endpoints are rate limited (about 40 requests per minute per key,
+# ai/registry.py) and publish no per-token price, so every run is capped by calls, tokens and time
+# per category, paced by a minimum interval between calls, and reports provider-reported tokens.
+# All seven categories run at once (about 4 calls a minute each, under the per-key limit).
+#
+# Resumable: each category's checkpoint (pending briefs, seen items) is cached, so a later run
+# continues instead of repeating work. The repository is public: artifacts hold draft teaching
+# content, model names and token counts only; the key is used only by the gateway and never printed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      categories:
+        description: "Comma-separated categories (scenarios,confused_words,real_world_english,phrasal_verbs,idioms_expressions,listen_repeat,listening)"
+        type: string
+        default: "scenarios,confused_words,real_world_english,phrasal_verbs,idioms_expressions,listen_repeat,listening"
+      max_calls_per_category:
+        description: "Model calls per category (cap)"
+        type: string
+        default: "300"
+      time_limit_min:
+        description: "Minutes per category (cap, at most 330)"
+        type: string
+        default: "300"
+      min_interval_s:
+        description: "Minimum seconds between calls in one category"
+        type: string
+        default: "6"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: content-generation
+  cancel-in-progress: false
+
+jobs:
+  mocked:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt -c constraints.txt pytest==9.1.1
+      - name: Pipeline against a fake gateway (no provider call)
+        run: python -m pytest -q tests/test_content_pipeline_v2.py
+
+  live:
+    needs: mocked
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        category: [scenarios, confused_words, real_world_english, phrasal_verbs, idioms_expressions, listen_repeat, listening]
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Inputs (validated before anything else)
+        id: inputs
+        working-directory: .
+        env:
+          CATS: ${{ inputs.categories }}
+          CAT: ${{ matrix.category }}
+          CALLS: ${{ inputs.max_calls_per_category }}
+          MINUTES: ${{ inputs.time_limit_min }}
+          GAP: ${{ inputs.min_interval_s }}
+        run: |
+          printf '%s' "$CALLS" | grep -Eqx '[0-9]{1,4}' || { echo "::error::max_calls_per_category must be a number"; exit 1; }
+          printf '%s' "$MINUTES" | grep -Eqx '[0-9]{1,3}' && [ "$MINUTES" -le 330 ] || { echo "::error::time_limit_min must be at most 330"; exit 1; }
+          printf '%s' "$GAP" | grep -Eqx '[0-9]{1,3}' && [ "$GAP" -ge 2 ] || { echo "::error::min_interval_s must be at least 2"; exit 1; }
+          printf '%s' "$CATS" | grep -Eqx '[a-z_,]+' || { echo "::error::categories must be a comma-separated list"; exit 1; }
+          if printf ',%s,' "$CATS" | grep -q ",$CAT,"; then echo "run=1" >> "$GITHUB_OUTPUT"; else echo "run=0" >> "$GITHUB_OUTPUT"; echo "not selected: $CAT"; fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+        if: steps.inputs.outputs.run == '1'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+        if: steps.inputs.outputs.run == '1'
+        with:
+          python-version: "3.12"
+      - if: steps.inputs.outputs.run == '1'
+        run: pip install -r requirements.txt -c constraints.txt
+
+      - name: Key present (value not shown)
+        if: steps.inputs.outputs.run == '1'
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+        run: test -n "$NVIDIA_API_KEY" || { echo "::error::NVIDIA_API_KEY secret is not available"; exit 1; }
+
+      - name: Restore this category's checkpoint
+        if: steps.inputs.outputs.run == '1'
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684   # v4.2.3, pinned
+        with:
+          path: ${{ runner.temp }}/gen/state.json
+          key: content-gen-${{ matrix.category }}-${{ github.run_id }}
+          restore-keys: content-gen-${{ matrix.category }}-
+
+      - name: Generate (capped by calls, tokens and time)
+        if: steps.inputs.outputs.run == '1'
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          VOCABIST_AI_STATE_DIR: ${{ runner.temp }}/ai-state
+          CAT: ${{ matrix.category }}
+          CALLS: ${{ inputs.max_calls_per_category }}
+          MINUTES: ${{ inputs.time_limit_min }}
+          GAP: ${{ inputs.min_interval_s }}
+          RUN_ID: ${{ github.run_id }}
+        run: >-
+          python tools/content_generate.py generate --out "$RUNNER_TEMP/gen" --categories "$CAT"
+          --max-calls "$CALLS" --time-limit-min "$MINUTES" --min-interval "$GAP" --run-id "$RUN_ID"
+
+      - name: Report
+        if: always() && steps.inputs.outputs.run == '1'
+        run: |
+          python tools/content_generate.py report --run "$RUNNER_TEMP/gen" || true
+          if [ -f "$RUNNER_TEMP/gen/report.md" ]; then cat "$RUNNER_TEMP/gen/report.md" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Save this category's checkpoint
+        if: always() && steps.inputs.outputs.run == '1'
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684   # v4.2.3, pinned
+        with:
+          path: ${{ runner.temp }}/gen/state.json
+          key: content-gen-${{ matrix.category }}-${{ github.run_id }}
+
+      - name: Upload candidates (draft content, counts and model names only)
+        if: always() && steps.inputs.outputs.run == '1'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2, pinned
+        with:
+          name: content-candidates-${{ matrix.category }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/gen/accepted/
+            ${{ runner.temp }}/gen/rejected/
+            ${{ runner.temp }}/gen/state.json
+            ${{ runner.temp }}/gen/calls.jsonl
+            ${{ runner.temp }}/gen/report.json
+            ${{ runner.temp }}/gen/report.md
+          if-no-files-found: warn
+          retention-days: 30
