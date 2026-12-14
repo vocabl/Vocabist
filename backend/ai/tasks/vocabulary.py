@@ -52,9 +52,11 @@ async def generate(
     enrichment_level: str = "standard",
     avoid: Optional[List[str]] = None,
     initial_letters: Optional[str] = None,
+    initial_prefixes: Optional[List[str]] = None,
     prefer_model: Optional[str] = None,
     admin_id: Optional[str] = None,
     job_id: Optional[str] = None,
+    exclude_models: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Return {entries, raw_count, model_key, provider, model_id, fallback_used, attempts, usage}.
 
@@ -67,14 +69,14 @@ async def generate(
         {"role": "user", "content": prompts.vocab_generation_prompt(
             count, cefr=cefr, topic=topic, part_of_speech=part_of_speech, exam=exam,
             vocabulary_type=vocabulary_type, avoid=avoid, enrichment_level=enrichment_level,
-            initial_letters=initial_letters,
+            initial_letters=initial_letters, initial_prefixes=initial_prefixes,
         )},
     ]
     res = await gateway.run_json(
         Task.VOCABULARY_GENERATION, messages, max_tokens=generation_token_budget(count, enrichment_level),
         temperature=GENERATION_TEMPERATURE,
         prefer_model=prefer_model, admin_id=admin_id, job_id=job_id,
-        validate_text=_require_usable_rows,
+        validate_text=_require_usable_rows, exclude_models=exclude_models or None,
     )
     rows = _rows_of(res.data)
     entries = []

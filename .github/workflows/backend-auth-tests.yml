@@ -163,6 +163,7 @@ jobs:
           tests/test_db_backend_selection.py
           tests/test_gateway_nvidia.py
           tests/test_vocab_generation.py
+          tests/test_vocab_generation_regression.py
           tests/test_generation_durability.py
           tests/test_embedding_calibration_v2.py
           tests/test_embedding_v2_integration.py

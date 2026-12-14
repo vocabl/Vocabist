@@ -57,7 +57,7 @@ def test_the_smoke_tool_end_to_end_against_a_fake_nvidia(monkeypatch, tmp_path):
     rows = {r["check"]: r for r in R["checks"]}
     assert rc in (0, 1) and set(rows) >= {
         "default vocabulary chain is the evidence-based one",
-        "pinned nemotron-super-vl: valid structured vocabulary", "pinned nemotron-bolt: valid structured vocabulary",
+        "pinned nemotron-super-vl: valid structured vocabulary",
         "pinned inkling-2-mini: valid structured vocabulary",
         "default routing: primary serves vocabulary generation without a fallback",
         "real fallback: a missing model (404) falls through to Bolt and both are recorded",

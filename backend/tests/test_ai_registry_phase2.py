@@ -154,7 +154,8 @@ def test_validate_chain_rejects(task, chain, needle):
 
 def test_validate_chain_accepts_good_chains_including_an_enabled_experimental_chat_model():
     assert router.validate_chain(Task.CLASSIFICATION, ["nemotron-bolt", "nemotron-lightning"]) == []
-    assert router.validate_chain(Task.VOCABULARY_GENERATION, ["nemotron-ultra", "nemotron-bolt"]) == []
+    assert router.validate_chain(Task.VOCABULARY_GENERATION, ["nemotron-ultra", "nemotron-lightning"]) == []
+    assert router.validate_chain(Task.VOCABULARY_ENRICHMENT, ["nemotron-ultra", "nemotron-bolt"]) == []
     assert router.validate_chain(Task.SEMANTIC_EMBEDDING, ["nemotron-embed-v2"]) == []
 
 
@@ -201,7 +202,9 @@ def test_default_vocabulary_route_follows_the_phase1_evidence():
     ev = {k: benchmark_summary.effective(registry.get_model(k).model_id, k) for k in
           ("nemotron-super-vl", "nemotron-bolt", "inkling-2-mini", "nemotron-lightning")}
     order = router.DEFAULT_ROUTING[Task.VOCABULARY_GENERATION]
-    assert order == ["nemotron-super-vl", "nemotron-bolt", "inkling-2-mini", "nemotron-lightning"]
+    # Bolt (second until 2026-12-13) is quarantined for this task: its hosted function is degraded
+    assert order == ["nemotron-super-vl", "inkling-2-mini", "nemotron-lightning"]
+    assert router.quarantined(Task.VOCABULARY_GENERATION, "nemotron-bolt")
     # the two Nemotron models were measured in the same run with the same judge: best first
     assert ev["nemotron-super-vl"]["vocabulary"]["stage1_score"] > ev["nemotron-bolt"]["vocabulary"]["stage1_score"]
     # the last fallback is the one with the worst valid-output rate and yield, judge-independent measures

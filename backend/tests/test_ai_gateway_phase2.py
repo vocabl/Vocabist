@@ -631,7 +631,8 @@ def test_inkling_request_carries_reasoning_effort_and_the_output_floor(monkeypat
     assert "chat_template_kwargs" not in p                       # that switch belongs to Nemotron models
 
 
-def test_when_super_vl_and_bolt_fail_vocabulary_generation_is_served_by_inkling_and_it_is_recorded(env, caplog):
+def test_when_super_vl_fails_vocabulary_generation_is_served_by_inkling_and_it_is_recorded(env, caplog):
+    # Bolt was the first fallback here until it was quarantined for vocabulary_generation (router.TASK_QUARANTINE)
     def behaviour(spec, n):
         if spec.key in ("nemotron-super-vl", "nemotron-bolt"):
             raise errors.TimeoutError_("slow")
@@ -642,12 +643,12 @@ def test_when_super_vl_and_bolt_fail_vocabulary_generation_is_served_by_inkling_
     env["monkeypatch"].setattr(gw, "get_provider", lambda name: provider)        # default routing, no override
     with caplog.at_level(logging.INFO, logger="vocabist.ai.gateway"):
         r = run(gw.gateway.run_chat(Task.VOCABULARY_GENERATION, [{"role": "user", "content": "x"}], expect_json=True))
-    assert provider.calls == ["nemotron-super-vl", "nemotron-bolt", "inkling-2-mini"]
+    assert provider.calls == ["nemotron-super-vl", "inkling-2-mini"]
     assert r.model_key == "inkling-2-mini" and r.fallback_used is True
-    assert [a["reason"] for a in r.attempts] == ["timeout", "timeout"]
+    assert [a["reason"] for a in r.attempts] == ["timeout"]
     assert r.served_model == "thinkingmachines/inkling-2-mini"
     served = [e for e in events() if e["success"]][0]
-    assert served["model"] == "inkling-2-mini" and served["fallback"] is True and served["attempt"] == 2
+    assert served["model"] == "inkling-2-mini" and served["fallback"] is True and served["attempt"] == 1
     assert served["total_tokens"] == 3000 and served["served_model"] == "thinkingmachines/inkling-2-mini"
     assert any("ai fallback" in m and "inkling-2-mini" in m for m in caplog.messages)
 

@@ -138,6 +138,10 @@ def test_model_listing_reports_retirement(client):
         assert m["status_reason"].startswith("retired by provider")
     live = models["nemotron-bolt"]
     assert not live["retired"] and live["enabled"] is True
+    # enabled for other tasks, quarantined for vocabulary generation, with the reason shown to the admin
+    assert list(live["quarantined_tasks"]) == [Task.VOCABULARY_GENERATION]
+    assert "DEGRADED" in live["quarantined_tasks"][Task.VOCABULARY_GENERATION]
+    assert models["nemotron-super-vl"]["quarantined_tasks"] == {}
     # never-called live models report UNKNOWN, not a faked AVAILABLE
     assert models["magpie-tts"]["status"] == ModelStatus.UNKNOWN
     assert not any(k.startswith("emergent") for k in models)

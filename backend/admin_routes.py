@@ -349,6 +349,9 @@ def build_admin_router(repo, get_current_user):
             m["settings_version"] = int((meta.get(f"model:{m['key']}") or {}).get("version") or 0)
             rec = health_state.get(m["key"]) or {}
             d = m.get("diagnosis") or {}
+            # per-task quarantines (router.TASK_QUARANTINE): the model is never routed to these tasks
+            m["quarantined_tasks"] = {t: r for t, q in ai_router.TASK_QUARANTINE.items()
+                                      for k, r in q.items() if k == m["key"]}
             if rec.get("status") and rec.get("status") != "UNKNOWN" and not d.get("retired"):
                 d["monitor_status"] = rec.get("status")
                 d["healthy"] = rec.get("status") == "AVAILABLE"

@@ -66,10 +66,11 @@ def test_resolve_chain_drops_incapable_and_respects_order():
     chain = router.resolve_chain(Task.VOCABULARY_GENERATION, cfg)
     keys = [s.key for s in chain]
     # Phase 1 evidence (docs/product/AI_MODEL_AUDIT_PHASE1.md): Super VL first (stage 1 97.8, the only model
-    # that finished the 100-word engine run), Bolt second (12/12 valid calls), Inkling 2 Mini third (closure
-    # run: 12/12 valid with reasoning_effort=low), Lightning last (6 of 12 calls returned unusable JSON).
-    # Admin overrides in the state store still win over these defaults.
-    assert keys == ["nemotron-super-vl", "nemotron-bolt", "inkling-2-mini", "nemotron-lightning"]
+    # that finished the 100-word engine run), Inkling 2 Mini second (closure run: 12/12 valid with
+    # reasoning_effort=low), Lightning last (6 of 12 calls returned unusable JSON). Bolt was second until it was
+    # quarantined for this task (router.TASK_QUARANTINE; docs/ai/VOCABULARY_GENERATION_REGRESSION.md).
+    # Admin overrides in the state store still win over these defaults, except for a quarantined model.
+    assert keys == ["nemotron-super-vl", "inkling-2-mini", "nemotron-lightning"]
     # embedding model must never appear in a chat task
     assert "nemotron-embed" not in keys
 
