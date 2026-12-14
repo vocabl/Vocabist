@@ -241,7 +241,8 @@ def test_migration_030_files_match_the_reviewed_hashes_and_the_check_rolls_back(
     assert hashlib.sha256(pm.M030_FILE.read_bytes()).hexdigest() == pm.M030_SHA256
     assert hashlib.sha256(pm.M030_ROLLBACK.read_bytes()).hexdigest() == pm.M030_ROLLBACK_SHA256
     assert pm.M030_CHECK.read_text().rstrip().endswith("ROLLBACK;") and "M030_FUNCTIONAL_OK" in pm.M030_CHECK.read_text()
-    sql = pm.M030_FILE.read_text().upper()
+    import re
+    sql = re.sub(r"--[^\n]*", "", pm.M030_FILE.read_text()).upper()       # code only, not comments
     for forbidden in ("DROP ", "DELETE ", "TRUNCATE", "UPDATE PUBLIC.WORDS", "ALTER TABLE PUBLIC.WORDS DROP"):
         assert forbidden not in sql, forbidden                     # additive only
     assert "SECURITY DEFINER" not in sql and sql.count("ENABLE ROW LEVEL SECURITY") == 2
