@@ -1,4 +1,4 @@
-name: Production content import (manual, WRITES 249 draft records)
+name: Production content import (manual, WRITES library drafts)
 
 # MANUAL ONLY: no push, pull_request or schedule trigger. This workflow WRITES to production:
 # it inserts the Real-world English and Easily Confused Words library records that are absent,

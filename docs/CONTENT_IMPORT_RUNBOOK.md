@@ -1,4 +1,4 @@
-# Production content import runbook (249 draft records)
+# Production content import runbook (library drafts)
 
 This runbook imports the Real-world English and Easily Confused Words library into production as
 drafts for review. Nothing is published: learners see a record only after an editor reviews and
@@ -6,12 +6,37 @@ publishes it in Admin → Content library.
 
 | Item | Value |
 |---|---|
-| Workflow | `.github/workflows/prod-content-write.yml`: "Production content import (manual, WRITES 249 draft records)" |
+| Workflow | `.github/workflows/prod-content-write.yml`: "Production content import (manual, WRITES library drafts)" |
 | Tool | `backend/tools/library_write.py` (writes); the read-only phase is the reviewed dry run, `backend/tools/library_import.py` |
 | Content | 100 situations and 149 comparisons, library version `library-2026-12-v1`, identical to the production dry run at `677e34e` (run 48476235587) |
 | Written-content digest | `ba29d2d60ea13ff7a9b1c89074304d1a82bd5587143c43b5a9fa40b2f452e2d2` (SHA-256 of the rows the tool writes) |
 | Writes | `public.scenarios` +100, `public.word_comparisons` +149, `public.content_audit_log` +249. All rows are status `REVIEW` (pending review) and provenance `AI_GENERATED`, with no reviewer set |
 | Never | updates, deletes, publishing, migrations, or any user, progress, session or account table |
+| Status | First edition (the table above) imported in run 49227503197 (14 Dec 2026). Second edition: see "Second edition" below |
+
+## Second edition (library-2026-12-v2)
+
+The second-edition situations and comparisons (`backend/content_library/v2`, docs/CONTENT_EXPANSION_PHASE2.md)
+are added to the same library registry after the first edition, so this workflow and tool import them
+unchanged:
+
+- First-edition rows already in production are classified `skip_identical`, or `skip_existing` if an
+  editor changed them. They are never overwritten.
+- Second-edition records are `insert`, `duplicate` (same content, title or headword set as a live row)
+  or `blocked`.
+
+The counts and the written-content digest above describe the first edition only. For the second edition:
+
+1. Run the dry run (`prod-content-import.yml`) on `main`. Its insert counts are the expected counts.
+   It must show 0 blocked.
+2. Take a new independent backup (docs/INDEPENDENT_CONTENT_BACKUP_RUNBOOK.md §7). A backup made
+   before the second edition fails the gate with `version_mismatch`, because the library version
+   changed.
+3. Start this workflow with the dry-run counts as `expected_scenarios` / `expected_comparisons`, plus
+   `backup_run_id`, then follow §3.
+
+The in-app "Import" button imports the first edition only. Second-edition records reach production
+only through this workflow.
 
 ## 1. Confirm the target project (owner)
 
@@ -48,7 +73,7 @@ your own confirmation that you reviewed it. It does not replace the gate, and no
 
 ## 3. Run it
 
-Start "Production content import (manual, WRITES 249 draft records)" on `main` with:
+Start "Production content import (manual, WRITES library drafts)" on `main` with:
 
 | Input | Value |
 |---|---|

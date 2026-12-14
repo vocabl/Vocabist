@@ -20,7 +20,10 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-LIBRARY_VERSION = "library-2026-12-v1"
+# the first edition (the 249 records imported in run 49227503197) carried "library-2026-12-v1" in
+# its audit rows; the registry now holds the second edition too, so new imports say v2
+LIBRARY_VERSION_V1 = "library-2026-12-v1"
+LIBRARY_VERSION = "library-2026-12-v2"
 PROVENANCE = "AI_GENERATED"
 
 

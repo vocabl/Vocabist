@@ -20,7 +20,7 @@ from typing import Dict, List, Tuple
 
 import scenarios as sc
 
-DATASET_VERSION = "library-2026-12-v2"
+from content_batches.library import LIBRARY_VERSION as DATASET_VERSION  # "library-2026-12-v2"
 LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
 # share of each level in a category whose content spans all levels
 LEVEL_MIX = {"A1": 0.10, "A2": 0.20, "B1": 0.30, "B2": 0.25, "C1": 0.12, "C2": 0.03}
