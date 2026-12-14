@@ -173,7 +173,8 @@ def test_17_candidate_budget_detail_is_accurate_at_the_checkpoint_and_the_hard_l
     eng, store, repo, _ = make(100, repo=FakeRepo(bank(pool, 60)), gen=ten_percent, cfg=cfg)
     job = run(eng.run("job_test"))
     assert job["stop_reason"] == vg.R_BUDGET and job["generated_count"] == 800      # 8 x 100
-    assert "hard candidate limit of this run: 800 candidate words (800 allowed" in job["stop_detail"]
+    assert "hard candidate limit of this run: 800 candidate words (800 allowed: the smaller of 8x the 100 needed" \
+        in job["stop_detail"]
     assert any("continuing: last batches yielded 10.0% new words" in line for line in job["log"])
 
 

@@ -1226,8 +1226,9 @@ class GenerationEngine:
             if run_candidates >= hard_budget:
                 return await self._finish(job_id, R_BUDGET,
                                           f"Stopped at the hard candidate limit of this run: {run_candidates} "
-                                          f"candidate words ({hard_budget} allowed = {cfg.max_candidate_factor:g}x "
-                                          f"the {remaining0} needed, at most {cfg.max_candidates_per_run}) with "
+                                          f"candidate words ({hard_budget} allowed: the smaller of "
+                                          f"{cfg.max_candidate_factor:g}x the {remaining0} needed and the per-run "
+                                          f"maximum of {cfg.max_candidates_per_run}) with "
                                           f"{remaining} words still to generate; most candidates were duplicates "
                                           "or rejected. Resume to continue.")
             if run_candidates >= budget:
