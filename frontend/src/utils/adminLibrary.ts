@@ -47,3 +47,58 @@ export function importSummary(r: { added: string[]; exists: string[]; needs_migr
   if (r.failed.length) parts.push(`${r.failed.length} could not be saved`);
   return parts.join(' · ');
 }
+
+/** Review flags the Phase 2 pipeline attaches to second-edition drafts: things a person should
+ *  check before publishing (none of them blocks import). */
+export const FLAG_LABEL: Record<string, string> = {
+  regional_usage_claim: 'Check the British / American usage note',
+  ipa_needs_expert_check: 'Check the pronunciation (IPA)',
+  answer_form_check: 'Check the answer form',
+  informal_register: 'Informal: check the usage label',
+  ai_precheck_uncertain: 'AI pre-check was unsure',
+  ai_precheck_unavailable: 'AI pre-check did not run',
+  pronunciation_detail_needs_expert_check: 'Pronunciation detail: expert check',
+  informal_spoken_form: 'Informal spoken form',
+};
+
+export function flagText(flag: string): string {
+  if (FLAG_LABEL[flag]) return FLAG_LABEL[flag];
+  if (flag.startsWith('sensitive_topic:')) return `Sensitive topic: ${flag.slice(16)}`;
+  return flag.replace(/_/g, ' ');
+}
+
+export const BULK_MAX = 100;
+
+/** Only records still pending review can be acted on in bulk (published ones never are). */
+export function bulkSelectable(items: { id: string; status: string }[]): string[] {
+  return items.filter((i) => i.status === 'REVIEW').map((i) => i.id);
+}
+
+/** The body of POST /admin/library/bulk-status, or an error a person must fix first. `confirm`
+ *  repeats the count, so a stale selection cannot act on records nobody looked at. */
+export function bulkBody(kind: 'scenarios' | 'comparisons', ids: string[], action: 'reject' | 'publish',
+  opts: { reason?: string; reviewed?: boolean }):
+  { ok: true; body: Record<string, unknown> } | { ok: false; error: string } {
+  const unique = Array.from(new Set(ids));
+  if (!unique.length) return { ok: false, error: 'Select at least one pending record.' };
+  if (unique.length > BULK_MAX) return { ok: false, error: `Select at most ${BULK_MAX} records at a time.` };
+  if (action === 'reject') {
+    const reason = (opts.reason ?? '').trim();
+    if (reason.length < 3) return { ok: false, error: 'Give a reason (at least 3 characters) to reject.' };
+    return { ok: true, body: { kind, ids: unique, action, reason: reason.slice(0, 500), confirm: unique.length } };
+  }
+  if (opts.reviewed !== true) return { ok: false, error: 'Confirm you reviewed every selected record.' };
+  return { ok: true, body: { kind, ids: unique, action, reviewed: true, confirm: unique.length } };
+}
+
+/** One line for a bulk result. */
+export function bulkSummary(r: { action: string; changed: string[]; skipped: unknown[]; blocked: unknown[];
+  conflict: string[]; not_found: string[] }): string {
+  const done = r.action === 'publish' ? 'published' : 'rejected';
+  const parts = [`${r.changed.length} ${done}`];
+  if (r.blocked.length) parts.push(`${r.blocked.length} failed the publish checks`);
+  if (r.skipped.length) parts.push(`${r.skipped.length} no longer pending`);
+  if (r.conflict.length) parts.push(`${r.conflict.length} changed meanwhile`);
+  if (r.not_found.length) parts.push(`${r.not_found.length} not imported`);
+  return parts.join(' · ');
+}

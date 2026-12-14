@@ -85,7 +85,7 @@ test('admin edit box: only editable fields, only real changes', () => {
 
 test('admin library: preview, import as review, publish only after "I reviewed this", reject needs a reason', () => {
   const s = src('app/admin/library.tsx');
-  assert.match(s, /adminApi\.library\(kind, \{ q: term, status, category, level, offset: pageParam, limit: PAGE \}\)/);
+  assert.match(s, /adminApi\.library\(kind, \{ q: term, status, category, level, edition, flag, offset: pageParam, limit: PAGE \}\)/);
   assert.match(s, /adminApi\.importLibrary\(kind\)/);
   assert.match(s, /disabled=\{busy \|\| !reviewed\[x\.id\]\}/);
   assert.match(s, /adminApi\.publishScenario\(x\.id, !!reviewed\[x\.id\]\) : adminApi\.publishComparison\(x\.id, !!reviewed\[x\.id\]\)/);
@@ -97,4 +97,30 @@ test('admin library: preview, import as review, publish only after "I reviewed t
   const api = src('src/api/admin.ts');
   assert.match(api, /'\/admin\/library\/import', \{ method: 'POST', body: batch \? \{ kind, batch \} : \{ kind \}/);
   assert.match(api, /archiveScenarioWithReason/);
+});
+
+test('bulk review needs a pending selection, a reason or an explicit review, and repeats the count', async () => {
+  const { bulkBody, bulkSelectable, bulkSummary, flagText, BULK_MAX } = await import('../src/utils/adminLibrary.ts');
+  assert.deepEqual(bulkSelectable([{ id: 'a', status: 'REVIEW' }, { id: 'b', status: 'PUBLISHED' }, { id: 'c', status: 'NOT_IMPORTED' }]), ['a']);
+  assert.equal(bulkBody('scenarios', [], 'reject', { reason: 'bad' }).ok, false);
+  assert.equal(bulkBody('scenarios', ['a'], 'reject', { reason: ' x ' }).ok, false);
+  assert.equal(bulkBody('scenarios', ['a'], 'publish', {}).ok, false);
+  assert.equal(bulkBody('scenarios', Array.from({ length: BULK_MAX + 1 }, (_, i) => `x${i}`), 'reject', { reason: 'too many' }).ok, false);
+  assert.deepEqual(bulkBody('comparisons', ['a', 'b', 'a'], 'reject', { reason: ' needs rewrite ' }),
+    { ok: true, body: { kind: 'comparisons', ids: ['a', 'b'], action: 'reject', reason: 'needs rewrite', confirm: 2 } });
+  assert.deepEqual(bulkBody('scenarios', ['a'], 'publish', { reviewed: true }),
+    { ok: true, body: { kind: 'scenarios', ids: ['a'], action: 'publish', reviewed: true, confirm: 1 } });
+  assert.equal(bulkSummary({ action: 'publish', changed: ['a'], skipped: [{}], blocked: [{}], conflict: [], not_found: [] }),
+    '1 published · 1 failed the publish checks · 1 no longer pending');
+  assert.equal(flagText('regional_usage_claim'), 'Check the British / American usage note');
+  assert.equal(flagText('sensitive_topic:drug dealer'), 'Sensitive topic: drug dealer');
+});
+
+test('the library screen offers edition and flag filters, metadata and a bulk bar; v2 is not imported from the app', () => {
+  const s = src('app/admin/library.tsx');
+  for (const id of ['library-edition-', 'library-flag-', 'library-meta-', 'library-bulk-reject', 'library-bulk-publish', 'library-bulk-reviewed']) {
+    assert.ok(s.includes(id), id);
+  }
+  assert.ok(s.includes('Import first-edition') && s.includes('imported by the production import workflow'));
+  assert.ok(s.includes("disabled={busy || !selected.length || !bulkReviewed}"));
 });

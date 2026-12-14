@@ -13,7 +13,7 @@ import { ApiError } from '@/src/api/client';
 import { adminApi, type LibraryItem, type LibraryKind, type LibraryPreview, type LibraryStatus } from '@/src/api/admin';
 import { AdminHeader, Loading, Tag, StatusBadge, adminStyles } from '@/src/components/admin/AdminUI';
 import { gateCodes, qualityText } from '@/src/utils/adminReview';
-import { STATUS_LABEL, editableJson, importSummary, parseEdit } from '@/src/utils/adminLibrary';
+import { STATUS_LABEL, bulkBody, bulkSelectable, bulkSummary, editableJson, flagText, importSummary, parseEdit } from '@/src/utils/adminLibrary';
 import { CEFR_LEVELS, mergeById, nextOffset } from '@/src/utils/library';
 import { ScrollView } from '@/src/components/Scrollable';
 
@@ -25,6 +25,11 @@ const STATUSES: LibraryStatus[] = ['NOT_IMPORTED', 'REVIEW', 'PUBLISHED', 'ARCHI
  * the repository files with the stored status of each record. Import adds drafts as pending
  * review (never published); each record is then read, edited, published with "I reviewed this"
  * or rejected (archived with a reason). Learners see only published records.
+ *
+ * Second-edition (v2) drafts show their generation metadata and review flags, and can be filtered
+ * by edition and flag. They are imported by the gated production workflow, not from here. Several
+ * pending records can be rejected (with a reason) or published (after "I reviewed every selected
+ * record") at once; the server applies the publish checks to each and never touches published rows.
  */
 export default function AdminLibrary() {
   const styles = adminStyles();
@@ -42,13 +47,19 @@ export default function AdminLibrary() {
   const [reviewed, setReviewed] = useState<Record<string, boolean>>({});
   const [reason, setReason] = useState<Record<string, string>>({});
   const [edit, setEdit] = useState<Record<string, string>>({});
+  const [edition, setEdition] = useState<'v1' | 'v2' | null>(null);
+  const [flag, setFlag] = useState<string | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkReason, setBulkReason] = useState('');
+  const [bulkReviewed, setBulkReviewed] = useState(false);
   useEffect(() => { const t = setTimeout(() => setTerm(search), 300); return () => clearTimeout(t); }, [search]);
   // a new kind: its own categories, nothing open
-  const switchKind = (k: LibraryKind) => { if (k !== kind) { setKind(k); setCategory(null); setOpen(null); } };
+  const switchKind = (k: LibraryKind) => { if (k !== kind) { setKind(k); setCategory(null); setOpen(null); setSelected([]); } };
 
   const list = useInfiniteQuery({
-    queryKey: ['admin-library', kind, term.trim(), status, category, level],
-    queryFn: ({ pageParam }) => adminApi.library(kind, { q: term, status, category, level, offset: pageParam, limit: PAGE }),
+    queryKey: ['admin-library', kind, term.trim(), status, category, level, edition, flag],
+    queryFn: ({ pageParam }) => adminApi.library(kind, { q: term, status, category, level, edition, flag, offset: pageParam, limit: PAGE }),
     initialPageParam: 0,
     getNextPageParam: (last: LibraryPreview, pages: LibraryPreview[]) => nextOffset(last, pages.map((p) => p.items)),
   });
@@ -85,7 +96,16 @@ export default function AdminLibrary() {
       `Saved: ${Object.keys(p.changes).join(', ')}`);
   };
 
+  const bulk = (action: 'reject' | 'publish') => {
+    const b = bulkBody(kind, selected, action, { reason: bulkReason, reviewed: bulkReviewed });
+    if (!b.ok) { setMsg((m) => ({ ...m, bulk: b.error })); return; }
+    run('bulk', () => adminApi.libraryBulk(b.body), (r) => bulkSummary(r)).then(() => { setSelected([]); setBulkReviewed(false); });
+  };
+  const toggle = (id: string) => setSelected((sel) => (sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]));
+  const selectable = bulkSelectable(items);
+
   const cats = Object.entries(first?.by_category ?? {});
+  const flags = Object.entries(first?.by_flag ?? {});
   const d = detail.data;
   const rec = d?.stored ?? d?.draft;
 
@@ -104,8 +124,9 @@ export default function AdminLibrary() {
       {first?.stored_error ? <AppText size={12} color={c.warning}>{`Stored rows: ${first.stored_error}. The preview still reads the files.`}</AppText> : null}
       <Pressable onPress={() => run('import', () => adminApi.importLibrary(kind), (r) => importSummary(r))} disabled={busy}
         style={rs.btn} testID="library-import" accessibilityRole="button">
-        <AppText size={13} color={c.brand}>{`Import all ${kind === 'scenarios' ? 'situations' : 'comparisons'} as pending review`}</AppText>
+        <AppText size={13} color={c.brand}>{`Import first-edition ${kind === 'scenarios' ? 'situations' : 'comparisons'} as pending review`}</AppText>
       </Pressable>
+      <AppText size={11} color={c.muted}>Second-edition drafts are imported by the production import workflow (verified backup first).</AppText>
       {msg.import ? <AppText size={12} color={c.muted} accessibilityLiveRegion="polite" testID="library-import-result">{msg.import}</AppText> : null}
 
       <SearchField value={search} onChangeText={setSearch} placeholder="Search titles, words, expressions" testID="library-search" />
@@ -123,13 +144,57 @@ export default function AdminLibrary() {
         <Chip label="All levels" selected={!level} onPress={() => setLevel(null)} />
         {CEFR_LEVELS.map((lv) => <Chip key={lv} label={lv} selected={level === lv} onPress={() => setLevel(level === lv ? null : lv)} />)}
       </ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={rs.row}>
+        <Chip label="Both editions" selected={!edition} onPress={() => setEdition(null)} />
+        {(['v1', 'v2'] as const).map((e) => <Chip key={e} label={`${e === 'v1' ? 'First' : 'Second'} edition (${first?.by_edition?.[e] ?? 0})`}
+          selected={edition === e} onPress={() => setEdition(edition === e ? null : e)} testID={`library-edition-${e}`} />)}
+      </ScrollView>
+      {flags.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={rs.row}>
+          <Chip label="Any check" selected={!flag} onPress={() => setFlag(null)} />
+          {flags.map(([f, n]) => <Chip key={f} label={`${flagText(f)} (${n})`} selected={flag === f}
+            onPress={() => setFlag(flag === f ? null : f)} testID={`library-flag-${f}`} />)}
+        </ScrollView>
+      ) : null}
       {first ? <AppText size={12} color={c.muted}>{`${first.total} match${first.total === 1 ? '' : 'es'}`}</AppText> : null}
+      <Pressable onPress={() => { setSelecting(!selecting); setSelected([]); }} style={rs.btn} testID="library-select" accessibilityRole="button">
+        <AppText size={13} color={c.brand}>{selecting ? 'Done selecting' : 'Select several pending records'}</AppText>
+      </Pressable>
+      {selecting ? (
+        <Card padded style={{ gap: 6 }} testID="library-bulk">
+          <AppText size={13} weight="medium">{`${selected.length} selected`}</AppText>
+          <Pressable onPress={() => setSelected(selectable)} disabled={!selectable.length} testID="library-select-page">
+            <AppText size={12} color={c.brand}>{`Select the ${selectable.length} pending records shown`}</AppText>
+          </Pressable>
+          <Input placeholder="Reason for rejecting the selected records" value={bulkReason} onChangeText={setBulkReason} />
+          <Pressable onPress={() => bulk('reject')} disabled={busy || !selected.length || bulkReason.trim().length < 3}
+            style={[rs.action, rs.outline]} testID="library-bulk-reject">
+            <AppText size={13} weight="medium" color={c.error}>{`Reject ${selected.length} selected`}</AppText>
+          </Pressable>
+          <Pressable onPress={() => setBulkReviewed(!bulkReviewed)} style={rs.check} accessibilityRole="checkbox"
+            accessibilityState={{ checked: bulkReviewed }} testID="library-bulk-reviewed">
+            <Icon name={bulkReviewed ? 'checkbox-marked' : 'checkbox-blank-outline'} size={20} color={c.brand} />
+            <AppText size={13} style={{ flex: 1 }}>I reviewed every selected record: natural English, correct answers and explanations</AppText>
+          </Pressable>
+          <Pressable onPress={() => bulk('publish')} disabled={busy || !selected.length || !bulkReviewed}
+            style={[rs.action, { backgroundColor: bulkReviewed && selected.length ? c.brand : c.border }]} testID="library-bulk-publish">
+            <AppText size={13} weight="medium" color={c.onBrand}>{`Publish ${selected.length} selected`}</AppText>
+          </Pressable>
+          {msg.bulk ? <AppText size={12} color={c.muted} accessibilityLiveRegion="polite" testID="library-bulk-result">{msg.bulk}</AppText> : null}
+        </Card>
+      ) : null}
 
       {list.isLoading ? <Loading /> : list.isError ? (
         <AppText size={13} color={c.muted}>The library could not load. Pull to retry.</AppText>
       ) : items.map((x) => (
         <Card key={x.id} padded style={{ gap: 8 }} testID={`library-item-${x.id}`}>
           <Pressable onPress={() => { setOpen(open === x.id ? null : x.id); }} style={rs.head} accessibilityRole="button">
+            {selecting && x.status === 'REVIEW' ? (
+              <Pressable onPress={() => toggle(x.id)} accessibilityRole="checkbox" accessibilityState={{ checked: selected.includes(x.id) }}
+                testID={`library-pick-${x.id}`} hitSlop={8}>
+                <Icon name={selected.includes(x.id) ? 'checkbox-marked' : 'checkbox-blank-outline'} size={22} color={c.brand} />
+              </Pressable>
+            ) : null}
             <View style={{ flex: 1 }}>
               <AppText weight="semibold" size={15}>{x.title}</AppText>
               <AppText size={12} color={c.muted}>{`${x.level} · ${x.category_name} · ${x.batch}`}</AppText>
@@ -141,7 +206,13 @@ export default function AdminLibrary() {
             {x.needs_migration ? <Tag label="Needs migration 026 to import" tone="warn" /> : null}
             {x.edited_since_import ? <Tag label="Edited since import" tone="brand" /> : null}
             {x.problems.map((p) => <Tag key={p} label={p} tone="warn" />)}
+            {(x.flags ?? []).map((f) => <Tag key={f} label={flagText(f)} tone="warn" />)}
           </View>
+          {x.meta ? (
+            <AppText size={11} color={c.muted} testID={`library-meta-${x.id}`}>
+              {`AI draft · ${x.meta.model ?? 'model unknown'} · ${(x.meta.generated_at ?? '').slice(0, 10)} · ${x.meta.dataset_version ?? ''}`}
+            </AppText>
+          ) : null}
           {open === x.id ? (detail.isLoading || !d ? <Loading /> : (
             <View style={{ gap: 6 }}>
               <RecordBody kind={kind} rec={rec} />
