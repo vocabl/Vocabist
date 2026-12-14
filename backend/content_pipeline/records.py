@@ -265,7 +265,11 @@ def build_word(raw: Dict[str, Any], *, entry_type: str, level: str, topic: str) 
                 if isinstance(n, dict)]
     # relation and collocation lists hold plain phrases: no quote marks; a collocation must contain
     # the expression itself (content_quality MALFORMED_COLLOCATIONS)
-    plain = lambda v: _QUOTE_CHARS.sub("", _clean(v)).strip()  # noqa: E731
+    def plain(v: Any) -> str:
+        t = _clean(v)
+        if "..." in t or "…" in t:
+            return ""                                   # a frame ("Could you ...?") is not a relation
+        return re.sub(r"[?!.,;:]+", "", _QUOTE_CHARS.sub("", t)).strip()
     related = [plain(r) for r in _list(raw.get("related")) if plain(r) and plain(r).lower() != head.lower()][:6]
     colls = [plain(c) for c in _list(raw.get("collocations")) if plain(c) and uses_word(plain(c), head)][:6]
     common = dict(register=register, regional=regional, related=related,
