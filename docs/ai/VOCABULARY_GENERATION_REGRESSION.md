@@ -199,7 +199,8 @@ Changes in `backend/ai/router.py`:
 * `resolve_chain` drops quarantined models, even an admin override or `prefer_model`.
 * `validate_chain` refuses them.
 * `routing_view` reports `quarantined_models` and a warning.
-* The vocabulary default chain is now Super VL → Inkling 2 Mini → Lightning.
+* The vocabulary default chain became Super VL → Inkling 2 Mini → Lightning. The routing experiment later in this PR
+  changed it to Inkling 2 Mini → Lightning → Super VL (`PR13_FINAL_RELEASE_READINESS.md`).
 
 ### Progress-aware continuation
 

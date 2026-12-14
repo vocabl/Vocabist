@@ -414,6 +414,36 @@ def test_7_bolt_remains_available_for_unrelated_tasks(monkeypatch):
     assert set(router.TASK_QUARANTINE) == {Task.VOCABULARY_GENERATION}
 
 
+# The default chains of every other task, exactly as in the production image before PR #13 (6e56fcd). PR #13
+# changes vocabulary_generation only; a change to any row below is a separate, reviewed routing decision.
+OTHER_TASK_ROUTES_BEFORE_PR13 = {
+    "vocabulary_enrichment": ["nemotron-bolt", "nemotron-super-vl", "nemotron-lightning"],
+    "advanced_vocabulary_analysis": ["nemotron-super-vl", "nemotron-bolt"],
+    "practice_generation": ["nemotron-super-vl", "nemotron-bolt", "nemotron-lightning"],
+    "classification": ["nemotron-bolt", "nemotron-lightning"],
+    "semantic_embedding": ["nemotron-embed-v2"],
+    "translation": ["riva-translate", "nemotron-super-vl", "nemotron-bolt"],
+    "multimodal_learning": ["nemotron-super-vl"],
+    "long_document_analysis": ["nemotron-super-vl", "nemotron-lightning"],
+    "advanced_agentic_task": ["nemotron-super-vl", "nemotron-bolt"],
+    "ai_coach_advanced": ["nemotron-super-vl", "nemotron-lightning"],
+    "ai_coach": ["nemotron-super-vl", "nemotron-lightning", "nemotron-bolt"],
+    "speech_synthesis": ["magpie-tts"],
+    "content_review": ["nemotron-super-vl", "nemotron-lightning", "nemotron-bolt"],
+}
+
+
+def test_7b_pr13_changes_the_vocabulary_route_only(monkeypatch):
+    router, Task = _router(monkeypatch)
+    assert router.DEFAULT_ROUTING[Task.VOCABULARY_GENERATION] == ["inkling-2-mini", "nemotron-lightning",
+                                                                 "nemotron-super-vl"]
+    others = {str(t): list(c) for t, c in router.DEFAULT_ROUTING.items() if t != Task.VOCABULARY_GENERATION}
+    assert others == OTHER_TASK_ROUTES_BEFORE_PR13
+    for t, chain in OTHER_TASK_ROUTES_BEFORE_PR13.items():
+        # nothing is quarantined outside vocabulary_generation, so each default chain resolves unfiltered by it
+        assert not any(router.quarantined(t, k) for k in chain), t
+
+
 def test_12_fallback_reservations_are_settled_or_released_exactly_once(monkeypatch, tmp_path):
     pytest.importorskip("pydantic")
     import importlib

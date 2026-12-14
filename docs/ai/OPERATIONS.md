@@ -53,7 +53,31 @@ no code change.
 | A budget set too low | set it to 0 (no limit) |
 | The Phase 2 code (after a future merge and deploy) | redeploy the previous image; the new state-store keys (`budgets`) are ignored by older code, usage events gain fields that older readers ignore, and no database schema changed |
 | Default routing change | revert the commit of `DEFAULT_ROUTING`; an admin override is unaffected either way |
-| Inkling 2 Mini misbehaves in production | either disable it in the admin panel (the toggle is global; by default Inkling is only in the vocabulary chain, which keeps Lightning and Super VL), or save the vocabulary override `nemotron-super-vl, inkling-2-mini, nemotron-lightning` (the pre-PR #13 order without Bolt; an override cannot hold Bolt, `PUT` answers 400). Undo either with the toggle or "Use default routing" |
-| The PR #13 image (vocabulary routing, Bolt quarantine, continuation) | redeploy the previous image. No schema changed. That image routes vocabulary generation Super VL → **Bolt** → Inkling 2 Mini → Lightning with no quarantine, and Bolt's degraded 400 ended jobs as `provider_configuration` there; prefer the override row above unless the code itself is at fault |
+| Vocabulary generation after PR #13 (Inkling first, Bolt quarantined) | see "Vocabulary generation rollback" below: routing-only first, the previous image only if the code is at fault |
 | An embedding model switch | see `EMBEDDING_STRATEGY.md`: switch the active identity back; the previous vectors were never deleted |
 | Database selection | unchanged in production: `DB_BACKEND=supabase` was already set; a deployment without it now fails to start instead of using MongoDB |
+
+### Vocabulary generation rollback (PR #13)
+
+PR #13 changes the vocabulary default to Inkling 2 Mini → Lightning → Super VL and quarantines Bolt for that task. There
+are two rollbacks, and they are not equivalent.
+
+1. **Routing only (preferred; keeps the Bolt quarantine).** No deploy is needed, and it takes effect within the 5 s
+   settings cache. Either:
+   * save the vocabulary override `nemotron-super-vl, inkling-2-mini, nemotron-lightning` (the pre-PR #13 order without
+     Bolt) on the Task Routing screen or with `PUT /api/admin/ai/routing`; or
+   * disable Inkling 2 Mini. The toggle is global, but by default Inkling is only in the vocabulary chain, which keeps
+     Lightning → Super VL.
+
+   Bolt stays out either way. The PR #13 code drops it from any chain and `PUT` refuses a chain that contains it (400).
+   Undo the change with "Use default routing" or the toggle.
+2. **Previous application image (`6e56fcd`).** Use this only if the PR #13 code itself is at fault. No schema changed, so
+   it is safe for data. **It does not preserve the quarantine.**
+   * Its default puts Bolt second.
+   * Bolt's degraded HTTP 400 ended jobs as `provider_configuration` there.
+   * An admin can choose Bolt for a job again.
+
+   To limit that, first save a Bolt-free vocabulary override (for example `inkling-2-mini, nemotron-lightning,
+   nemotron-super-vl`), then redeploy. The old image honours a saved override exactly, so Bolt stays out of the chain,
+   though not out of a job that explicitly asks for it. Clear the override with "Use default routing" when PR #13 is
+   deployed again.

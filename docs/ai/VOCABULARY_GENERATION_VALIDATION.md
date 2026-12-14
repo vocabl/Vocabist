@@ -3,6 +3,12 @@
 Status: complete. PR #13 (`fix/vocab-generation-regression`) is still a draft: not merged, not deployed. Raw
 results are in `backend/benchmarks/vocab_generation/results/`.
 
+> **Later change (same PR).** This validation ran with the route of that time, Super VL → Inkling 2 Mini → Lightning.
+> The routing experiment that followed (run 49270403542, `PR13_FINAL_RELEASE_READINESS.md`) changed the vocabulary
+> default to **Inkling 2 Mini → Lightning → Super VL**. Bolt stays quarantined. The engine results below are unaffected;
+> the routing statements describe the route as it was during these runs. The final release decision is in
+> `PR13_FINAL_RELEASE_READINESS.md`.
+
 ## Where it ran
 
 **No isolated hosted staging exists.**
@@ -28,7 +34,8 @@ genuinely isolated.
     (`tests/fixtures/embedding_calibration_v2_full/population.json`).
   * The 293 repository entries (`content_batches`, `seed_data`, expressions); some overlap the 767.
   * By level: A1 144, A2 187, B1 252, B2 210, C1 101, C2 78.
-* **Model chain: the real configured route, Super VL → Inkling 2 Mini → Lightning.** Bolt is quarantined. There
+* **Model chain: the configured route at the time, Super VL → Inkling 2 Mini → Lightning** (since changed to Inkling
+  first; see the note at the top). Bolt is quarantined. There
   were no mocks: every call went to NVIDIA.
 * **Bounds** (throwaway stack only):
   * `AI_TOKEN_BUDGET_VOCABULARY_GENERATION=6000000` (the daily ledger refuses any call beyond it);
@@ -115,8 +122,8 @@ Usage events (one per HTTP attempt, retries included), run 2:
   * No job ended because of a provider failure while a fallback was available.
   * The consecutive-failure limit (4) was never reached.
 * **Super VL's 429s cost latency, not tokens.** Its 429 attempts cost 0 tokens, but each batch first spends a refused
-  Super VL attempt and its retry before falling back. Whether to change the primary is a routing decision for the
-  owner. It was not changed here.
+  Super VL attempt and its retry before falling back. Whether to change the primary was left to the routing
+  experiment, which then made Inkling 2 Mini the primary (`PR13_FINAL_RELEASE_READINESS.md`, sections 2 and 3).
 * **The Bolt health ping on 2026-12-14 still answered HTTP 400 "DEGRADED function cannot be invoked."** The
   reactivation conditions are not met.
 
@@ -196,9 +203,10 @@ PR #13 now also contains this validation's tooling: the driver, the workflow, a 
 this document. The branch is merged with the current `main` (conflicts in the CI test list and `.gitleaksignore`
 resolved). Before release:
 1. Review the diff.
-2. Decide whether Super VL should stay the primary, given its rate limiting.
+2. The primary model: decided afterwards by the routing experiment, which made Inkling 2 Mini the primary.
 3. Release with the usual `[skip render]` merge and a manual deploy.
 4. Watch the first production jobs: candidates per accepted word, `stop_reason`, and per-model failures in the job
    view.
 
-No production configuration needs to change. The engine defaults ship with the code.
+No production configuration needs to change. The engine defaults ship with the code, and production has no saved
+vocabulary routing override (the owner's read-only SQL, `PR13_FINAL_RELEASE_READINESS.md` section 10.1).
