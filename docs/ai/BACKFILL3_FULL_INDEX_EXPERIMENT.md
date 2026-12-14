@@ -164,3 +164,32 @@ python tools/backfill3_experiment.py analyze benchmarks/backfill3/raw/collect-49
 * No change to the floors, routing, budgets, the Auto-Pinger or embeddings.
 * The only live calls were 490 embedding calls with the CI key against a throwaway database.
 * Backfill-3 exists only inside the offline analysis tools. Nothing in the application imports them.
+
+## Getting the complete corpus safely (investigation, nothing executed)
+
+The ~767 published words that make up the production index exist only in the production `public.words` table. The
+repository has their headwords, levels and parts of speech (`tests/fixtures/embedding_calibration_v2_full/population.json`),
+but no definitions or examples. Without those, the production passage text (`build_embedding_text`) cannot be
+rebuilt, and a passage that is only the headword would not be representative. The table holds library content, not
+learner data. Learner data lives in other tables (progress, sessions, saved words, accounts).
+
+| Option | What it gives | Production access | Risk | Recommendation |
+|---|---|---|---|---|
+| 1. Repository data only | 293 entries now. Adding the second-edition drafts on `main` (`backend/content_library/v2`: 61 phrasal verbs, 62 idioms and expressions) gives about 416 | none | Not the production index. The drafts are unreviewed (REVIEW) | Do next, on this branch. A larger index, no access needed |
+| 2. Owner-gated, read-only, aggregate-only run | The exact production index: published words only, content columns only | one READ ONLY transaction | Low: no copy leaves the runner | **Preferred** for the real full-index result |
+| 3. Encrypted content export (the `prod-content-backup.yml` pattern applied to `public.words`) | A reusable snapshot of the library | one READ ONLY transaction | The library ends up in an artifact. It is encrypted, but the repository is public | Only if option 2 is insufficient |
+
+How option 2 would work, modelled on the existing `prod-content-backup.yml` gates:
+1. A manual workflow on `main`, in the protected environment `vocabist-production-db` (required reviewer), with a
+   typed confirmation and the expected project hash.
+2. One `REPEATABLE READ READ ONLY` transaction that selects only the content columns `build_embedding_text` uses
+   (id, headword, definitions, meaning, part of speech, example, level, topic, synonyms, antonyms, related, word
+   family, exams) from `public.words WHERE status = 'PUBLISHED'`. No other table is read.
+3. Embedding happens on the runner into a throwaway PostgreSQL. The `analyze` step runs there. Only `analysis.json`
+   and `tables.md` are uploaded, with headwords replaced by opaque ids. The raw similarities, the word list and the
+   passages are deleted with the runner.
+4. It needs the fresh query set re-targeted to production word ids, which is possible because the 60 targets are
+   published words in the repository corpus.
+
+It needs an explicit owner decision and a reviewed workflow. Nothing in this branch reads production, and option 2
+is not implemented.
