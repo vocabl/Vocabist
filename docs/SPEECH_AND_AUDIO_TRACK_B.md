@@ -74,7 +74,43 @@ Volume if every clip were generated once:
 | Drill parts | 1,647 | 42,485 |
 
 Clips are generated only when a learner plays them, and each is cached, so real volume follows use.
-The audio benchmark projects audio hours, WAV storage and generation time from a 21-clip sample.
-Its report is uploaded with the run (`report.md`).
+
+## Benchmark result (run 49378008341, 14 Dec 2026, 30 calls)
+
+The sample was 21 clips with `EN-US.Sofia`: one per drill focus and one per listening genre.
+
+- **Success:** all 21 clips succeeded.
+- **Latency:** median 265 ms, p95 515 ms, maximum 642 ms. The real-time factor was 0.092, so
+  generation takes about a tenth of the audio's length.
+- **Audio size:** about 0.062 s of audio per character and 44,113 bytes per second (22.05 kHz
+  mono WAV).
+- **Projection for all 5,046 clips (374,915 characters):** about 6.4 hours of audio and about
+  1.0 GB of WAV in `tts_cache`. Generating them one at a time would take about 0.4 hours. This is
+  an estimate from the sample.
+- **Voice probes:**
+  - accepted: EN-US Ray, Aria, Jason, Leo and Mia;
+  - refused (`bad_request`): `EN-GB.Sofia`, `EN-GB.Ray` and `EN-IN.Sofia`.
+- **Voices the endpoint reports:** English voices are EN-US only. HI-IN voices exist, but they are
+  Hindi-locale voices. None is verified as Indian English, and none is offered.
+- **Clips for listening:** the WAV clips are in the run's artifact `audio-benchmark` (kept 14
+  days). A person should listen to them before generated audio is switched on.
+
+## Storage risk before switching audio on
+
+`tts_cache` stores each clip as WAV bytes inside the production PostgreSQL database
+(`db/supabase_repo.insert_tts_cache`). A Supabase Free project has a 500 MB database
+([Supabase: database-only cost](https://supabase.com/kb/faqs/platform/database-only-cost)). A
+project over its size limit can go into read-only mode
+([Supabase: database size](https://supabase.com/docs/guides/platform/database-size)).
+
+At 44 KB per second of audio:
+- the whole Track B content (about 1.0 GB) cannot fit;
+- each 100 MB of cache is about 38 minutes of audio.
+
+Before setting `CONTENT_AUDIO_TTS=on`, the owner should decide on one of these:
+- **Keep it off.** Device speech works with no storage at all.
+- **Turn it on and watch `tts_cache` size.** Turn it off again well before the limit.
+- **Change the format or location first.** Store compressed audio, or keep it outside the
+  database (for example object storage). This is a code change that has not been built.
 
 Bulk pre-generation is not built and must not be started without the owner's approval.

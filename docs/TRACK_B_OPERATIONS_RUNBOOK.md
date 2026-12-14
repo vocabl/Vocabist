@@ -150,6 +150,10 @@ Content audio is off by default. While it is off, the app uses the phone's own v
    - This is a Render environment change, which only the owner makes.
    - Audio is then generated on demand per clip and cached by text.
    - Per-user limits are 60 clips an hour (free) and 240 (pro).
+3. **Storage warning.** Cached clips are WAV bytes in the production database (`tts_cache`), and
+   Supabase Free allows 500 MB. All Track B audio would be about 1.0 GB. Read
+   `docs/SPEECH_AND_AUDIO_TRACK_B.md` ("Storage risk") before switching audio on, and watch the
+   table size while it is on.
 
 ## 7. If something goes wrong
 

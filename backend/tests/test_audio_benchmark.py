@@ -62,7 +62,8 @@ def test_probes_report_acceptance_without_claiming_an_accent():
     assert s["succeeded"] == s["clips"] == len(ab.sample_texts()) and s["latency_ms_median"] >= 0
     assert s["projection_all_content"]["clips"] == s["content"]["drill_clips"] + s["content"]["listening_clips"]
     md = ab.markdown(rep)
-    assert "not a verified accent" in md and "No price" in md and "en-US: " in md
+    assert "not a verified accent" in md and "No price" in md
+    assert "English locale voices: Magpie-Multilingual.EN-US.Ray, Magpie-Multilingual.EN-US.Sofia" in md
 
 
 def test_failures_are_counted_and_nothing_runs_without_a_key(monkeypatch, capsys):

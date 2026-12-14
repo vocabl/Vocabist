@@ -204,10 +204,11 @@ def markdown(rep: Dict[str, Any]) -> str:
         L.append(f"| {v['voice']} | {v['language_code']} | {'yes' if v['accepted'] else 'no'} | {v['latency_ms']} | {v.get('error', '')} |")
     L += ["", "An accepted voice name is not a verified accent. Only EN-US voices may be labelled until a person has listened."]
     if isinstance(rep.get("voices_served"), dict) and "error" not in rep["voices_served"]:
-        L += ["", "Voices the endpoint reports (English only):"]
-        for lang, names in sorted(rep["voices_served"].items()):
-            if lang.lower().startswith("en"):
-                L.append(f"- {lang}: {', '.join(sorted(names))}")
+        # one model reports all its locales under one language list, so pick English voices by name
+        names = sorted({n for ns in rep["voices_served"].values() for n in ns})
+        english = [n for n in names if ".EN-" in n.upper()]
+        L += ["", f"Voices the endpoint reports: {len(names)} in total; English locale voices: "
+              + (", ".join(english) if english else "none")]
     return "\n".join(L) + "\n"
 
 
