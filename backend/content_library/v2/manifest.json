@@ -206,54 +206,54 @@
       "target": 1500
     },
     "scenarios": {
-      "accepted": 141,
+      "accepted": 195,
       "by_level": {
-        "A1": 19,
-        "A2": 30,
-        "B1": 24,
-        "B2": 34,
-        "C1": 18,
+        "A1": 28,
+        "A2": 46,
+        "B1": 36,
+        "B2": 42,
+        "C1": 27,
         "C2": 16
       },
       "by_sub": {
-        "airports-transport": 13,
-        "banking-finance": 10,
-        "complaints": 6,
-        "customer-service": 3,
-        "directions": 5,
-        "education-university": 9,
-        "emergencies": 5,
-        "friends-family": 8,
-        "healthcare": 10,
-        "hotels-accommodation": 7,
-        "job-interviews": 4,
-        "meetings": 7,
-        "negotiation": 5,
-        "online-meetings": 6,
-        "presentations": 2,
-        "restaurants-cafes": 6,
-        "shopping-retail": 8,
-        "social-introductions": 4,
-        "telephone": 8,
-        "travel-problems": 8,
-        "workplace": 7
+        "airports-transport": 17,
+        "banking-finance": 15,
+        "complaints": 9,
+        "customer-service": 9,
+        "directions": 9,
+        "education-university": 10,
+        "emergencies": 7,
+        "friends-family": 10,
+        "healthcare": 12,
+        "hotels-accommodation": 10,
+        "job-interviews": 5,
+        "meetings": 10,
+        "negotiation": 7,
+        "online-meetings": 8,
+        "presentations": 3,
+        "restaurants-cafes": 8,
+        "shopping-retail": 10,
+        "social-introductions": 6,
+        "telephone": 10,
+        "travel-problems": 10,
+        "workplace": 10
       },
-      "file_sha256": "54454f3b437467688b421ea53f4b95554277ec64c490c71051aa9d56fc741c13",
+      "file_sha256": "020d17c8b9a736d99a422d924b2427fdd2048cac4fd6bb29802a27a31f4e8977",
       "flags_for_review": {
-        "ai_precheck_unavailable": 7,
-        "ai_precheck_uncertain": 12,
-        "regional_usage_claim": 48
+        "ai_precheck_unavailable": 8,
+        "ai_precheck_uncertain": 13,
+        "regional_usage_claim": 59
       },
       "importable_now": true,
       "kind": "scenario",
       "label": "Real-world scenarios",
       "models": {
-        "nemotron-lightning": 58,
-        "nemotron-super-vl": 83
+        "nemotron-lightning": 91,
+        "nemotron-super-vl": 104
       },
       "target": 1000
     }
   },
   "dataset_version": "library-2026-12-v2",
-  "total_accepted": 1495
+  "total_accepted": 1549
 }

@@ -156,9 +156,11 @@ class Runner:
 
     # ------------------------------------------------------------------ calls
     def _budget_left(self) -> Optional[str]:
-        if self.state["calls"] >= self.caps.max_calls:
+        # caps apply to this run; the state's totals keep growing across resumed runs
+        if self.state["calls"] - self._calls0 >= self.caps.max_calls:
             return "max_calls"
-        if self.state["tokens"]["total"] + self.state["tokens"]["estimated_total"] >= self.caps.max_tokens:
+        t = self.state["tokens"]
+        if t["total"] + t["estimated_total"] - self._tokens0 >= self.caps.max_tokens:
             return "max_tokens"
         if self.clock() - self._t0 >= self.caps.time_limit_s:
             return "time_limit"
@@ -422,6 +424,8 @@ class Runner:
         self._t0 = self.clock()
         self._consecutive_failures = 0
         self._rate_waits = 0
+        self._calls0 = self.state["calls"]
+        self._tokens0 = self.state["tokens"]["total"] + self.state["tokens"]["estimated_total"]
         self.state["run_ids"].append(self.run_id)
         self.state["stopped"] = None
         rows = [r for r in plan_rows() if r["category"] in self.categories]

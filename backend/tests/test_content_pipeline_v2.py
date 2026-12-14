@@ -202,6 +202,12 @@ def test_runner_generates_validates_dedups_checkpoints_and_resumes(tmp_path, mon
     rep2 = asyncio.run(run2.run())
     acc2 = (tmp_path / "run/accepted/scenarios.jsonl").read_text().splitlines()
     assert rep2["stopped"] == "all_targets_met_or_saturated" and len(acc2) == 3
+    # caps count this run only: a resumed run with a cap of 2 calls makes 2 calls, whatever the history
+    monkeypatch.setattr(RN, "plan_rows", lambda: [{"category": "scenarios", "sub": "airports-transport", "level": "A2", "target": 9}])
+    before = fake.n
+    rep3 = asyncio.run(RN.Runner(tmp_path / "run", ["scenarios"], call=fake, caps=_caps(max_calls=2), root=tmp_path / "v2",
+                                 sleep=_nosleep).run())
+    assert rep3["stopped"] == "max_calls" and fake.n - before == 2
     assert len({json.loads(x)["record"]["id"] for x in acc2}) == 3
 
 
