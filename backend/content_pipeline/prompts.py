@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List
 
-PROMPT_VERSION = "p2-2026-12-v3"
+PROMPT_VERSION = "p2-2026-12-v4"
 
 SYSTEM = (
     "You are an experienced writer of English-language teaching materials (CEFR A1-C2). You write natural, "
@@ -31,8 +31,8 @@ SYSTEM = (
 )
 
 
-def _avoid(avoid: List[str], limit: int = 90) -> str:
-    items = sorted(set(a for a in avoid if a))[-limit:]
+def _avoid(avoid: List[str], limit: int = 220) -> str:
+    items = list(dict.fromkeys(a for a in avoid if a))[-limit:]
     return "; ".join(items) if items else "(none yet)"
 
 
