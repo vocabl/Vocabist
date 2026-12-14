@@ -38,34 +38,34 @@
       "target": 1000
     },
     "idioms_expressions": {
-      "accepted": 352,
+      "accepted": 350,
       "by_level": {
         "A2": 27,
-        "B1": 79,
+        "B1": 78,
         "B2": 149,
-        "C1": 81,
+        "C1": 80,
         "C2": 16
       },
       "by_sub": {
-        "academic-advanced": 96,
-        "conversational": 85,
+        "academic-advanced": 95,
+        "conversational": 84,
         "everyday-idioms": 47,
         "figurative": 33,
         "informal": 42,
         "workplace-business": 49
       },
-      "file_sha256": "c2013e81d8691e35b1f7907248e69bceef293f142e29d7ff9cd6aaf0519f6c00",
+      "file_sha256": "707367f0db684f10b0a69cd3feee5167b401d796c9888b741eb30383e18d9b7f",
       "flags_for_review": {
         "ai_precheck_unavailable": 72,
         "ai_precheck_uncertain": 4,
-        "informal_register": 75,
+        "informal_register": 74,
         "regional_usage_claim": 3
       },
       "importable_now": true,
       "kind": "word",
       "label": "Idioms and expressions",
       "models": {
-        "nemotron-lightning": 149,
+        "nemotron-lightning": 147,
         "nemotron-super-vl": 203
       },
       "target": 1000
@@ -178,11 +178,11 @@
       "target": 1000
     },
     "real_world_english": {
-      "accepted": 611,
+      "accepted": 607,
       "by_level": {
-        "A1": 57,
-        "A2": 141,
-        "B1": 164,
+        "A1": 56,
+        "A2": 140,
+        "B1": 162,
         "B2": 164,
         "C1": 81,
         "C2": 4
@@ -192,30 +192,30 @@
         "apologising": 38,
         "informal": 41,
         "messaging": 48,
-        "native-speaker": 48,
-        "opinions": 37,
+        "native-speaker": 47,
+        "opinions": 36,
         "polite-requests": 46,
         "professional": 29,
         "responding": 51,
-        "small-talk": 51,
+        "small-talk": 50,
         "starting-ending": 44,
-        "telephone": 31,
+        "telephone": 30,
         "uncertainty": 51,
         "workplace": 53
       },
-      "file_sha256": "2d9d0216cf74992434c62af16ea1cdd929c83afb8ea819041421cd71496b79b4",
+      "file_sha256": "e4a5b224a6c07773bbf55822490895ed855346cfa3a3e0d5d91ef9cea326af29",
       "flags_for_review": {
         "ai_precheck_unavailable": 49,
         "ai_precheck_uncertain": 13,
-        "informal_register": 108,
+        "informal_register": 107,
         "regional_usage_claim": 12
       },
       "importable_now": true,
       "kind": "word",
       "label": "Real-world English",
       "models": {
-        "nemotron-lightning": 198,
-        "nemotron-super-vl": 413
+        "nemotron-lightning": 197,
+        "nemotron-super-vl": 410
       },
       "target": 1500
     },
@@ -269,5 +269,5 @@
     }
   },
   "dataset_version": "library-2026-12-v2",
-  "total_accepted": 3422
+  "total_accepted": 3416
 }

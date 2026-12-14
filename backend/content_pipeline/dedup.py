@@ -36,7 +36,9 @@ def identity(kind: str, r: Dict[str, Any]) -> str:
     if kind == "comparison":
         return "h:" + "|".join(sorted(nz.headword_key(h) for h in r.get("headwords") or []))
     if kind == "word":
-        return "w:" + nz.headword_key(r.get("headword"))
+        # punctuation does not make a different entry ("What's up?" = "what's up"): the words id is a
+        # slug of the headword, so these would also collide in the table
+        return "w:" + nz.slug(nz.headword_key(r.get("headword")), 100)
     if kind == "drill":
         extra = "|".join(nz.norm_text(p) for p in (r.get("pair") or []))
         return f"d:{r.get('focus')}:{nz.norm_text(r.get('text'))}:{extra}"
@@ -117,7 +119,7 @@ def brief_key(kind: str, brief: Dict[str, Any]) -> str:
     if kind == "comparison":
         return "h:" + "|".join(sorted(nz.headword_key(h) for h in brief.get("headwords") or []))
     if kind == "word":
-        return "w:" + nz.headword_key(brief.get("headword"))
+        return "w:" + nz.slug(nz.headword_key(brief.get("headword")), 100)
     if kind == "drill":
         extra = "|".join(nz.norm_text(p) for p in (brief.get("pair") or []))
         return f"d:{brief.get('focus')}:{nz.norm_text(brief.get('text'))}:{extra}"
