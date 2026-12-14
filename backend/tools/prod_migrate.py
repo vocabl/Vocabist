@@ -6,6 +6,7 @@
     python tools/prod_migrate.py ai-audit --out DIR             # read-only: identity, 027 prerequisites, 028 word-key audit
     python tools/prod_migrate.py jobs-audit --out DIR           # read-only: generation-job and AI-word invariants (counts)
     python tools/prod_migrate.py m029 --out DIR --confirm apply-029 --expect-fingerprint HEX12   # migration 029 once
+    python tools/prod_migrate.py m030 --out DIR --confirm apply-030 --expect-fingerprint HEX12   # migration 030 once
     python tools/prod_migrate.py m027 --out DIR --confirm apply-027 --expect-fingerprint HEX12   # migration 027 once
 
 Connection: only from the environment variable VOCABIST_PROD_DB_URL (a GitHub environment
@@ -865,6 +866,141 @@ def stage_m029(db, out, api, expect_fingerprint=""):
     say("M029_RESULT " + ("ALREADY_APPLIED" if already else "APPLIED"))
 
 
+M030_FILE = MIGRATIONS / "proposed" / "030_content_collections_listening_drills.sql"
+M030_ROLLBACK = MIGRATIONS / "proposed" / "030_content_collections_listening_drills_rollback.sql"
+M030_CHECK = MIGRATIONS / "verify" / "030_functional_check.sql"
+M030_SHA256 = "6fdb5d2b56eb210132c15d618d48fecbe9793ef98840a49d376576a2bd67631f"
+M030_ROLLBACK_SHA256 = "edcad0b8d2b557e77e662a72a7fdb9f51b3fe0e83eb1dcb5ad93ce33167b5077"
+M030_TABLES = ("listening_exercises", "pronunciation_drills")
+M030_FUNCTIONS = ("set_drill_status", "set_listening_status")
+M030_INDEXES = ("listening_exercises.listening_exercises_pkey", "listening_exercises.listening_exercises_status_level",
+                "pronunciation_drills.pronunciation_drills_pkey", "pronunciation_drills.pronunciation_drills_status_level",
+                "words.words_collection_status")
+M030_MARKERS = M030_TABLES + M030_FUNCTIONS + ("content_collection", "words_collection_status")
+M030_VERIFY_SQL = """SELECT json_build_object(
+  'tables', (SELECT coalesce(json_agg(json_build_object('name', c.relname, 'rls', c.relrowsecurity,
+        'policies', (SELECT count(*) FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = c.relname),
+        'service_role', json_build_object('select', has_table_privilege('service_role', c.oid, 'SELECT'),
+                                          'insert', has_table_privilege('service_role', c.oid, 'INSERT'),
+                                          'update', has_table_privilege('service_role', c.oid, 'UPDATE'),
+                                          'delete', has_table_privilege('service_role', c.oid, 'DELETE')),
+        'clients', has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE')
+                   OR has_table_privilege('authenticated', c.oid, 'SELECT,INSERT,UPDATE,DELETE')) ORDER BY c.relname), '[]'::json)
+     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname = ANY (%(tables)s)),
+  'functions', (SELECT coalesce(json_agg(json_build_object('name', p.proname, 'definer', p.prosecdef,
+        'service_role', has_function_privilege('service_role', p.oid, 'EXECUTE'),
+        'public', has_function_privilege('public', p.oid, 'EXECUTE'),
+        'anon', has_function_privilege('anon', p.oid, 'EXECUTE'),
+        'authenticated', has_function_privilege('authenticated', p.oid, 'EXECUTE')) ORDER BY p.proname), '[]'::json)
+     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.proname = ANY (%(functions)s)),
+  'indexes', (SELECT coalesce(json_agg(i.tablename || '.' || i.indexname ORDER BY 1), '[]'::json)
+     FROM pg_indexes i WHERE i.schemaname = 'public' AND (i.tablename = ANY (%(tables)s) OR i.indexname = 'words_collection_status')),
+  'collection_column', (SELECT data_type FROM information_schema.columns WHERE table_schema = 'public'
+     AND table_name = 'words' AND column_name = 'content_collection'),
+  'collection_check', (SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'words_content_collection_check'
+     AND conrelid = 'public.words'::regclass),
+  'collection_rows', (SELECT count(*) FROM public.words WHERE to_jsonb(words) ? 'content_collection'
+     AND to_jsonb(words)->>'content_collection' IS NOT NULL),
+  'rows', (SELECT coalesce(json_object_agg(c.relname,
+        (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM public.%%I', c.relname), false, false, '')))[1]::text::bigint), '{}'::json)
+     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname = ANY (%(tables)s)))"""
+
+
+def verify_m030_objects(db) -> dict:
+    v = json.loads(db.one(M030_VERIFY_SQL % {"tables": _sql_array(M030_TABLES), "functions": _sql_array(M030_FUNCTIONS)}))
+    tables = {t["name"]: t for t in v["tables"] or []}
+    fns = {f["name"]: f for f in v["functions"] or []}
+    problems = []
+    if sorted(tables) != sorted(M030_TABLES):
+        problems.append(f"tables {sorted(tables)}")
+    if sorted(fns) != sorted(M030_FUNCTIONS) or len(v["functions"] or []) != len(M030_FUNCTIONS):
+        problems.append(f"functions {sorted(fns)} (overloads or missing)")
+    missing_idx = sorted(set(M030_INDEXES) - set(v.get("indexes") or []))
+    if missing_idx:
+        problems.append(f"indexes missing: {missing_idx}")
+    if v.get("collection_column") != "text":
+        problems.append("words.content_collection missing")
+    if not all(f"'{c}'" in (v.get("collection_check") or "") for c in ("real_world_english", "idioms_expressions", "phrasal_verbs")):
+        problems.append("words_content_collection_check missing or different")
+    for name, t in tables.items():
+        if t["rls"] is not True or t["policies"]:
+            problems.append(f"{name}: RLS {t['rls']} policies {t['policies']}")
+        if t["service_role"] != {"select": True, "insert": True, "update": True, "delete": False}:
+            problems.append(f"{name}: service_role privileges {t['service_role']}")
+        if t["clients"]:
+            problems.append(f"{name}: a client role has privileges")
+    for name, f in fns.items():
+        if f["definer"] or not f["service_role"] or f["anon"] or f["authenticated"] or f["public"]:
+            problems.append(f"{name}: security {f}")
+    v["rows"] = {t: int(db.one(f"SELECT count(*) FROM public.{t}")) for t in M030_TABLES if t in tables}
+    v["present"] = bool(tables or fns or v.get("collection_column"))
+    v["problems"] = problems
+    return v
+
+
+def stage_m030(db, out, api, expect_fingerprint=""):
+    """Migration 030 once: content collections, listening exercises, pronunciation drills (additive)."""
+    if _sha(M030_FILE) != M030_SHA256 or _sha(M030_ROLLBACK) != M030_ROLLBACK_SHA256:
+        raise Stop("migration 030 or its rollback differs from the reviewed file (SHA-256)")
+    if not M030_CHECK.read_text().rstrip().endswith("ROLLBACK;"):
+        raise Stop("the 030 verification script must end in ROLLBACK")
+    say(f"migration 030 file unchanged: sha256 {M030_SHA256[:16]}; rollback {M030_ROLLBACK_SHA256[:16]}")
+    pre = stage_ai_audit(db, out, api)
+    fp = pre["identity"]["project_ref_sha256_12"]
+    if not re.fullmatch(r"[0-9a-f]{12}", expect_fingerprint or ""):
+        raise Stop("m030 needs --expect-fingerprint (12 hex digits from a previous ai-audit run)")
+    if fp != expect_fingerprint:
+        raise Stop(f"project fingerprint {fp} differs from the expected {expect_fingerprint}: wrong database")
+    classes, plan, _ = audit(db, out, "before-030")
+    if any(classes.get(n) != "A" for n in (*BASELINE, *ORDER)) or classes.get("020") not in ("A", "B") or plan["stop"]:
+        raise Stop(f"migrations 001-024 are not all applied as reviewed: {classes} {plan['stop']}")
+    before_text = (out / "audit-before-030.txt").read_text()
+    state = verify_m030_objects(db)
+    already = state["present"]
+    if already:
+        if state["problems"]:
+            raise Stop(f"migration 030 is partly present: {state['problems']}; nothing applied, an operator decides")
+        say("migration 030 is ALREADY APPLIED: not applied again; verifying only")
+    else:
+        rc, text, err = db.psql(["-1", "-f", str(M030_FILE)], write=True)
+        (out / "m030-apply.txt").write_text(text + ("\n-- stderr --\n" + err if err.strip() else ""))
+        if rc != 0:
+            raise Stop(f"migration 030 failed and was rolled back by its transaction: {first_error(err)}")
+        say("migration 030 applied in one transaction")
+    state = verify_m030_objects(db)
+    (out / "m030-objects.json").write_text(scrub(json.dumps(state, indent=2)))
+    if state["problems"]:
+        raise Stop(f"migration 030 objects do not verify: {state['problems']}")
+    say(f"objects verified: {len(M030_TABLES)} tables with RLS and no policies, service_role SELECT/INSERT/UPDATE, "
+        f"{len(M030_FUNCTIONS)} status functions (service_role only), words.content_collection with its CHECK and index")
+    rows_before = state["rows"]
+    rc, text, err = db.psql(["-f", str(M030_CHECK)], write=False, rw_rollback=True)
+    (out / "m030-functional.txt").write_text(scrub(text + "\n" + err))
+    if rc != 0 or "M030_FUNCTIONAL_OK" not in err + text:
+        raise Stop(f"functional check failed (inside a rolled-back transaction): {first_error(err)}")
+    if verify_m030_objects(db)["rows"] != rows_before:
+        raise Stop("the functional check left rows behind")
+    say(f"functional check passed inside a rolled-back transaction (defaults, status change, conflict, not found, "
+        f"audit rows, reviewed_by, pair and collection CHECKs); rows unchanged {rows_before}")
+    classes2, plan2, _ = audit(db, out, "after-030")
+    after_text = (out / "audit-after-030.txt").read_text()
+    removed = sorted(_fp_lines(before_text) - _fp_lines(after_text))
+    added = sorted(_fp_lines(after_text) - _fp_lines(before_text))
+    foreign = [l for l in added if not any(px in l for px in M030_MARKERS)]
+    rc_b, rc_a = _row_counts(before_text), _row_counts(after_text)
+    changed = sorted(t for t in rc_b if rc_a.get(t) != rc_b[t])
+    drift = {"removed": removed, "added_outside_030": foreign, "added_030": len(added) - len(foreign),
+             "row_counts_changed": changed, "classes_after": classes2}
+    (out / "m030-drift.json").write_text(scrub(json.dumps(drift, indent=2)))
+    if removed or foreign or changed or any(classes2.get(n) != classes.get(n) for n in (*BASELINE, *ORDER, "020")):
+        raise Stop(f"unexpected schema or data change around 030: {drift}")
+    say(f"no other schema object changed; {len(rc_b)} existing tables keep their exact row counts; 001-024 classification unchanged")
+    say("M030_RESULT " + ("ALREADY_APPLIED" if already else "APPLIED"))
+
+
 # ------------------------------------------------------------------ generation-job audit (read-only, counts only)
 
 JOBS_AUDIT_SQL = """SELECT json_build_object(
@@ -1071,7 +1207,7 @@ def stage_m020(db, out, api):
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=("audit", "main", "m020", "ai-audit", "m027", "m029", "jobs-audit"))
+    ap.add_argument("stage", choices=("audit", "main", "m020", "ai-audit", "m027", "m029", "m030", "jobs-audit"))
     ap.add_argument("--expect-fingerprint", default="", help="m027: the project fingerprint printed by ai-audit")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--api", help="deployed API base URL, e.g. https://vocabist-api-staging.onrender.com")
@@ -1079,7 +1215,8 @@ def main(argv=None) -> int:
     ap.add_argument("--confirm", default="", help='writes need "apply-main" (main) or "hash-sessions" (m020)')
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
-    need = {"main": "apply-main", "m020": "hash-sessions", "m027": "apply-027", "m029": "apply-029"}.get(args.stage)
+    need = {"main": "apply-main", "m020": "hash-sessions", "m027": "apply-027", "m029": "apply-029",
+            "m030": "apply-030"}.get(args.stage)
     if need and args.confirm != need:
         say(f"STOP: stage {args.stage} writes to the database and needs --confirm {need}")
         return 1
@@ -1095,6 +1232,8 @@ def main(argv=None) -> int:
             stage_m027(db, args.out, args.api, args.expect_fingerprint)
         elif args.stage == "m029":
             stage_m029(db, args.out, args.api, args.expect_fingerprint)
+        elif args.stage == "m030":
+            stage_m030(db, args.out, args.api, args.expect_fingerprint)
         else:
             {"audit": stage_audit, "main": stage_main, "m020": stage_m020, "ai-audit": stage_ai_audit,
              "jobs-audit": stage_jobs_audit}[args.stage](db, args.out, args.api)

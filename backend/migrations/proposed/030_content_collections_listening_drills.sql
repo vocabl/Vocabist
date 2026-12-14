@@ -130,6 +130,9 @@ BEGIN
             EXECUTE 'REVOKE ALL ON ' || t || ' FROM authenticated';
         END IF;
         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+            -- Supabase's default privileges give service_role ALL on new tables: the API never deletes
+            -- content (rejecting archives it), so DELETE and TRUNCATE are taken away
+            EXECUTE 'REVOKE ALL ON ' || t || ' FROM service_role';
             EXECUTE 'GRANT SELECT, INSERT, UPDATE ON ' || t || ' TO service_role';
         END IF;
     END LOOP;

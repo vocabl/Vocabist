@@ -420,6 +420,19 @@ jobs:
           grep -q "M029_RESULT APPLIED" rh-m029.log
           python tools/prod_migrate.py m029 --out rh/m029b --allow-local --confirm apply-029 --expect-fingerprint "$FP" | tee rh-m029b.log
           grep -q "M029_RESULT ALREADY_APPLIED" rh-m029b.log
+          # migration 030 (content collections, listening, drills) through its guarded stage, same pattern
+          if python tools/prod_migrate.py m030 --out rh/m030x --allow-local --expect-fingerprint "$FP" > rh-m030x.log; then exit 1; fi
+          grep -q "needs --confirm apply-030" rh-m030x.log
+          if python tools/prod_migrate.py m030 --out rh/m030w --allow-local --confirm apply-030 --expect-fingerprint 000000000000 > rh-m030w.log; then exit 1; fi
+          grep -q "differs from the expected" rh-m030w.log
+          ! test -f rh/m030w/m030-apply.txt
+          python tools/prod_migrate.py m030 --out rh/m030 --allow-local --confirm apply-030 --expect-fingerprint "$FP" | tee rh-m030.log
+          grep -q "migration 030 applied in one transaction" rh-m030.log
+          grep -q "functional check passed inside a rolled-back transaction" rh-m030.log
+          grep -q "no other schema object changed" rh-m030.log
+          grep -q "M030_RESULT APPLIED" rh-m030.log
+          python tools/prod_migrate.py m030 --out rh/m030b --allow-local --confirm apply-030 --expect-fingerprint "$FP" | tee rh-m030b.log
+          grep -q "M030_RESULT ALREADY_APPLIED" rh-m030b.log
           # without the confirm word nothing runs
           if python tools/prod_migrate.py main --out rh/noconfirm --allow-local > rh-noconfirm.log; then exit 1; fi
           grep -q "needs --confirm apply-main" rh-noconfirm.log
