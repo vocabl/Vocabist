@@ -102,10 +102,17 @@ def _clean(s: Any) -> str:
     return re.sub(r"\s+", " ", str(s or "")).strip()
 
 
+def _list(v: Any) -> List[Any]:
+    """A model sometimes returns one string where a list was asked for."""
+    if isinstance(v, (list, tuple)):
+        return list(v)
+    return [v] if isinstance(v, (str, dict)) and v else []
+
+
 def _opts(q: Dict[str, Any]) -> Optional[List[str]]:
     """Model questions give the right option and the wrong ones; the right one goes first."""
     right = _clean(q.get("correct"))
-    wrong = [_clean(w) for w in q.get("wrong") or [] if _clean(w)]
+    wrong = [_clean(w) for w in _list(q.get("wrong")) if _clean(w)]
     if not right or not wrong:
         return None
     return [right] + [w for w in wrong if w.lower() != right.lower()][:3]
@@ -118,7 +125,7 @@ def build_scenario(raw: Dict[str, Any], *, rid: str, category: str, level: str) 
     vocab = [{"headword": _clean(v.get("headword")).lower(), "note": _clean(v.get("note"))}
              for v in raw.get("vocabulary") or [] if isinstance(v, dict)]
     vocab = [v for v in vocab if v["headword"] and v["note"] and uses_word(text, v["headword"])]
-    exprs = [_clean(e).lower().rstrip(".!?") for e in raw.get("key_expressions") or [] if _clean(e)]
+    exprs = [_clean(e).lower().rstrip(".!?") for e in _list(raw.get("key_expressions")) if _clean(e)]
     exprs = list(dict.fromkeys(e for e in exprs if e.replace("’", "'") in text))
     qs = []
     for q in raw.get("questions") or []:
@@ -168,7 +175,7 @@ def build_comparison(raw: Dict[str, Any], *, rid: str, level: str) -> Dict[str, 
     for i in raw.get("items") or []:
         if not isinstance(i, dict):
             continue
-        exs = [_clean(e) for e in i.get("examples") or [] if _clean(e)]
+        exs = [_clean(e) for e in _list(i.get("examples")) if _clean(e)]
         item = {"headword": _clean(i.get("headword")), "part_of_speech": _clean(i.get("part_of_speech")).lower(),
                 "meaning": _clean(i.get("meaning")), "use": _clean(i.get("use")), "grammar": _clean(i.get("grammar")),
                 "example": exs[0] if exs else "", "examples": exs[:3]}
@@ -247,9 +254,9 @@ def build_word(raw: Dict[str, Any], *, entry_type: str, level: str, topic: str) 
     register = _clean(raw.get("register")).lower() or "neutral"
     regional = [(_clean(n.get("variant")).lower(), _clean(n.get("note"))) for n in raw.get("regional_notes") or []
                 if isinstance(n, dict)]
-    common = dict(register=register, regional=regional, related=[_clean(r) for r in raw.get("related") or [] if _clean(r)][:6],
+    common = dict(register=register, regional=regional, related=[_clean(r) for r in _list(raw.get("related")) if _clean(r)][:6],
                   mistakes=_clean(raw.get("common_mistake")) or None,
-                  collocations=[_clean(c) for c in raw.get("collocations") or [] if _clean(c)][:6])
+                  collocations=[_clean(c) for c in _list(raw.get("collocations")) if _clean(c)][:6])
     if entry_type == "phrasal_verb":
         meanings = [{"definition": _clean(m.get("definition")), "example": _clean(m.get("example"))}
                     for m in raw.get("meanings") or [] if isinstance(m, dict) and _clean(m.get("definition"))][:4]
@@ -258,7 +265,7 @@ def build_word(raw: Dict[str, Any], *, entry_type: str, level: str, topic: str) 
         sep = raw.get("separable")
         trans = _clean(raw.get("transitivity")).lower()
         return _pv(head, level, topic, meanings, trans, None if trans == "intransitive" else bool(sep), practice,
-                   grammar=[_clean(g) for g in raw.get("grammar_patterns") or [] if _clean(g)][:4], **common)
+                   grammar=[_clean(g) for g in _list(raw.get("grammar_patterns")) if _clean(g)][:4], **common)
     lit = (_clean(raw.get("literal_meaning")) or None) if entry_type == "idiom" else None
     dialogue = [(_clean(d.get("speaker")), _clean(d.get("text"))) for d in raw.get("dialogue") or [] if isinstance(d, dict)][:4]
     return _ex(head, entry_type, level, topic, _clean(raw.get("definition")), _clean(raw.get("example")), practice,
@@ -301,12 +308,12 @@ _WORD = re.compile(r"^[A-Za-z][A-Za-z'\-]*$")
 
 
 def build_drill(raw: Dict[str, Any], *, rid: str, focus: str, level: str) -> Dict[str, Any]:
-    pair = [_clean(p).lower() for p in raw.get("pair") or [] if _clean(p)][:2]
+    pair = [_clean(p).lower() for p in _list(raw.get("pair")) if _clean(p)][:2]
     text = _clean(raw.get("text"))
     if focus == "minimal_pair" and len(pair) == 2 and not text:
         text = f"{pair[0]} / {pair[1]}"
     d = {"id": rid, "focus": focus, "level": level, "text": text, "tip": _clean(raw.get("tip")),
-         "sound": _clean(raw.get("sound")), "examples": [_clean(e) for e in raw.get("examples") or [] if _clean(e)][:3],
+         "sound": _clean(raw.get("sound")), "examples": [_clean(e) for e in _list(raw.get("examples")) if _clean(e)][:3],
          "variant": (_clean(raw.get("variant")).lower() or "international"), "audio": dict(NO_AUDIO)}
     if focus == "minimal_pair":
         d["pair"] = pair

@@ -57,14 +57,30 @@ def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _items_of(data: Any) -> List[Any]:
+    """The list a reply holds: "records" / "items", else the only list value, else a bare list."""
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        for k in ("records", "items"):
+            if isinstance(data.get(k), list):
+                return data[k]
+        lists = [v for v in data.values() if isinstance(v, list)]
+        if len(lists) == 1:
+            return lists[0]
+    return []
+
+
 def _require_records(text: str) -> None:
     """validate_text for the gateway: a reply without a usable list is a model failure, so the
     gateway tries the next model instead of counting an empty answer."""
     from ai.gateway import extract_json
     from ai.errors import MalformedOutput
-    data = extract_json(text)
-    if not isinstance(data, dict) or not isinstance(data.get("records", data.get("items")), list) \
-            or not data.get("records", data.get("items")):
+    try:
+        data = extract_json(text)
+    except Exception:  # noqa: BLE001
+        raise MalformedOutput("reply is not JSON")
+    if not [x for x in _items_of(data) if isinstance(x, dict)]:
         raise MalformedOutput("no records in the reply")
 
 
@@ -159,6 +175,8 @@ class Runner:
             rec["error"] = type(e).__name__
             for c in getattr(e, "calls", None) or []:
                 self._account(c)
+            rec["failed_models"] = [{"model": c.get("model"), "reason": str(c.get("reason") or "")[:60]}
+                                    for c in getattr(e, "calls", None) or []]
             self._log(rec)
             retry_after = getattr(e, "retry_after", None)
             if retry_after:
@@ -167,7 +185,9 @@ class Runner:
         for c in res.calls or []:
             self._account(c)
         self._consecutive_failures = 0
-        rec.update(ok=True, model=res.model_key, provider=res.provider, fallback=res.fallback_used)
+        rec.update(ok=True, model=res.model_key, provider=res.provider, fallback=res.fallback_used,
+                   failed_models=[{"model": c.get("model"), "reason": str(c.get("reason") or "")[:60]}
+                                  for c in res.calls or [] if not c.get("ok")])
         self._log(rec)
         return res
 
@@ -215,7 +235,7 @@ class Runner:
                                   entry_type=sub.store if cat.kind == "word" else "")
         res = await self._model(msgs, max_tokens=MAX_TOKENS["brainstorm"], temperature=TEMPERATURE["brainstorm"],
                                 stage="brainstorm", cell=self._cell_key(row))
-        items = (res.data or {}).get("items") if res and isinstance(res.data, dict) else None
+        items = _items_of(res.data) if res else None
         new = 0
         ix, seen = self._index(row["category"]), self._seen(cat.kind)
         for b in items or []:
@@ -291,7 +311,7 @@ class Runner:
         if res is None:
             cell["briefs"] = briefs + cell["briefs"]          # retry these briefs later
             return
-        got = (res.data or {}).get("records") if isinstance(res.data, dict) else None
+        got = _items_of(res.data)
         ix = self._index(row["category"])
         for i, raw in enumerate(got or []):
             if not isinstance(raw, dict):
@@ -324,7 +344,7 @@ class Runner:
         if res is None:
             return
         before = cell["accepted"]
-        for raw in (res.data or {}).get("records") or [] if isinstance(res.data, dict) else []:
+        for raw in _items_of(res.data):
             if not isinstance(raw, dict):
                 continue
             pre = R.build_drill(raw, rid="tmp", focus=sub.store, level=row["level"])
