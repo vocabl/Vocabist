@@ -173,6 +173,58 @@ jobs:
           tests/test_content_v2_api.py
           tests/test_content_v2_import.py
 
+  postgres17:
+    # Track B on the production major (Supabase runs PostgreSQL 17): migration 030, the encrypted
+    # content backup (format 2: words and topics, pg_trgm in its own schema) restored into throwaway
+    # databases, and the gated content import, all built from the real migrations. Never Supabase.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: vocabist
+          POSTGRES_DB: vocabist_test
+          POSTGRES_HOST_AUTH_METHOD: trust # throwaway container on the runner; no password at all
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vocabist -d vocabist_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      VOCABIST_PG_TEST_DSN: postgresql://vocabist@localhost:5432/vocabist_test
+      DB_BACKEND: mongo
+      VOCABIST_ALLOW_LEGACY_DB: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: PostgreSQL 17 client tools (pg_dump must not be older than the server)
+        working-directory: .
+        run: |
+          . /etc/os-release
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-legacy-mongo.txt -c constraints.txt pytest==9.1.1 psycopg2-binary==2.9.10
+      - name: Server and client are PostgreSQL 17
+        run: |
+          psql "$VOCABIST_PG_TEST_DSN" -tAc "SHOW server_version" | grep -q '^17\.'
+          pg_dump --version | grep -q ' 17\.'
+      - name: Migration 030, backup format 2 and the content import on PostgreSQL 17
+        run: python -m pytest -q -rs tests/test_content_backup.py tests/test_content_v2_import.py
+
   postgres:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
