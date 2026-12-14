@@ -105,15 +105,38 @@
       "target": 2000
     },
     "listening": {
-      "accepted": 0,
-      "by_level": {},
-      "by_sub": {},
-      "file_sha256": null,
-      "flags_for_review": {},
+      "accepted": 123,
+      "by_level": {
+        "A1": 6,
+        "A2": 17,
+        "B1": 38,
+        "B2": 30,
+        "C1": 27,
+        "C2": 5
+      },
+      "by_sub": {
+        "announcements": 9,
+        "educational": 15,
+        "everyday-dialogues": 17,
+        "interviews": 18,
+        "multi-speaker": 16,
+        "news-style": 17,
+        "short-stories": 11,
+        "travel": 7,
+        "workplace": 13
+      },
+      "file_sha256": "d1018378ab5752c01a926112cd8035be3776a8729d36dc4ebbac5e16cde2ab35",
+      "flags_for_review": {
+        "ai_precheck_uncertain": 14,
+        "regional_usage_claim": 15
+      },
       "importable_now": false,
       "kind": "listening",
       "label": "Listening exercises",
-      "models": {},
+      "models": {
+        "nemotron-lightning": 37,
+        "nemotron-super-vl": 86
+      },
       "target": 1000
     },
     "phrasal_verbs": {
@@ -196,5 +219,5 @@
     }
   },
   "dataset_version": "library-2026-12-v2",
-  "total_accepted": 1231
+  "total_accepted": 1354
 }
