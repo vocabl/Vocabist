@@ -334,9 +334,14 @@ The commit after it only fills in this table; its CI is listed in the PR #13 fin
 | Admin web checks | [49355333593](https://github.com/vocabl/Vocabist/actions/runs/49355333593) | unit tests 25 of 25; UI tests 35 of 35 (5 files); `next lint --max-warnings 0` no warnings; `tsc --noEmit` clean; production build compiled; smoke test of the built server passed |
 | Secret scan (push, pull_request) | [49355324289](https://github.com/vocabl/Vocabist/actions/runs/49355324289), [49355337771](https://github.com/vocabl/Vocabist/actions/runs/49355337771) | Gitleaks (tree and full history) and the pre-commit secret checker: success |
 
-* **Not run for this commit:** the live routing experiment and the live validation. Their workflows ran on the earlier
-  commits named in sections 2 and 6. They were not repeated because the later commits change no engine or routing code,
-  only tests and documentation, plus content-only commits from `main`.
+* **Not run for this commit:** the live routing experiment (on `5454ac3`) and the live validation (on `e4bd8a4`). They
+  were not repeated because the code changes since then are known and small:
+  * the engine cooldown, which is off by default;
+  * the change of `DEFAULT_ROUTING` to the exact order the experiment ran as configuration B. B was applied there as an
+    admin override, through the same `resolve_chain` path.
+
+  Everything else since is tests, documentation and content-only commits from `main`. Nothing has run live with the new
+  order as the code default. The first post-deploy job (section 8, step 6) is that check.
 * **Frontend CI is not a PR gate.** It triggers only on pushes to `main`, so it was dispatched manually.
 
 ## 10. Production routing
