@@ -202,6 +202,12 @@ def test_runner_generates_validates_dedups_checkpoints_and_resumes(tmp_path, mon
     rep2 = asyncio.run(run2.run())
     acc2 = (tmp_path / "run/accepted/scenarios.jsonl").read_text().splitlines()
     assert rep2["stopped"] == "all_targets_met_or_saturated" and len(acc2) == 3
+    # caps count this run only: a resumed run with a cap of 2 calls makes 2 calls, whatever the history
+    monkeypatch.setattr(RN, "plan_rows", lambda: [{"category": "scenarios", "sub": "airports-transport", "level": "A2", "target": 9}])
+    before = fake.n
+    rep3 = asyncio.run(RN.Runner(tmp_path / "run", ["scenarios"], call=fake, caps=_caps(max_calls=2), root=tmp_path / "v2",
+                                 sleep=_nosleep).run())
+    assert rep3["stopped"] == "max_calls" and fake.n - before == 2
     assert len({json.loads(x)["record"]["id"] for x in acc2}) == 3
 
 
@@ -265,6 +271,20 @@ def test_rate_limits_back_off_instead_of_stopping_the_job(tmp_path, monkeypatch)
     rep = asyncio.run(run.run())
     assert rep["stopped"] == "max_calls"                       # not "provider_failures": the key was only busy
     assert waits == [30.0, 60.0, 120.0, 240.0, 240.0, 240.0]
+
+
+def test_phrasal_brainstorm_keeps_only_verb_plus_particles(tmp_path, monkeypatch):
+    monkeypatch.setattr(RN, "plan_rows", lambda: [{"category": "phrasal_verbs", "sub": "work-business", "level": "B1", "target": 5}])
+
+    async def brainstorm_only(messages, **kw):
+        data = {"items": [{"headword": "close a deal"}, {"headword": "phase out"}, {"headword": "follow up on"},
+                          {"headword": "draw up a proposal"}, {"headword": "give up"}]}          # give up exists already
+        return SimpleNamespace(data=data, calls=[], model_key="m", provider="p", fallback_used=False)
+    run = RN.Runner(tmp_path / "r", ["phrasal_verbs"], call=brainstorm_only, caps=_caps(max_calls=1),
+                    root=tmp_path / "v2", sleep=_nosleep)
+    asyncio.run(run.run())
+    briefs = next(iter(run.state["cells"].values()))["briefs"]
+    assert [b["headword"] for b in briefs] == ["phase out", "follow up on"]
 
 
 def test_merge_revalidates_dedups_appends_and_manifest(tmp_path, monkeypatch):
