@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List
 
-PROMPT_VERSION = "p2-2026-12-v2"
+PROMPT_VERSION = "p2-2026-12-v3"
 
 SYSTEM = (
     "You are an experienced writer of English-language teaching materials (CEFR A1-C2). You write natural, "
@@ -174,7 +174,10 @@ def write(kind: str, briefs: List[Dict[str, Any]], *, level: str, sub_label: str
                 'from key_expressions, "model_answer": one sentence that uses the target}, "regional_notes": [] or '
                 '[{"variant": american|british|australian|canadian|international, "note"}]}]}')
         ex = {"records": [scenario_example()]}
-        task = f'Write one complete situation for each brief below. Area: "{sub_label}". CEFR level: {level}.'
+        task = (f'Write one complete situation for each brief below. Area: "{sub_label}". CEFR level: {level}. '
+                'Rules for questions: never quote the right option (or its key words) in the prompt; every question has '
+                'a one-sentence explanation; exactly one option is right. The reply task\'s model_answer must contain '
+                'its target phrase word for word.')
     elif kind == "comparison":
         spec = ('{"records": [{"headwords": [...], "spelling_confusion": true only for spelling/sound confusions, '
                 '"items": [{"headword", "part_of_speech", "meaning", "use" (when to choose it), "grammar" (the pattern), '
@@ -219,7 +222,9 @@ def write(kind: str, briefs: List[Dict[str, Any]], *, level: str, sub_label: str
         ex = {"records": [LISTENING_EXAMPLE]}
         lengths = {"A1": "60-120", "A2": "80-180", "B1": "120-260", "B2": "160-340", "C1": "200-420", "C2": "220-480"}
         task = (f'Write one listening exercise for each brief below. Type: "{sub_label}" ({genre}). CEFR level: {level}. '
-                f'Transcript length: {lengths[level]} words. Every question must be answerable from the transcript alone.')
+                f'Transcript length: {lengths[level]} words (count them). Every question must be answerable from the '
+                'transcript alone; "evidence" is copied word for word from one transcript line. 3 or 4 options, all '
+                'different. No word origins.')
     else:
         raise ValueError(kind)
     return _msgs(f"{task}\nBriefs: {lines}\nJSON shape: {spec}\nExample (shape and quality only; do not copy its "

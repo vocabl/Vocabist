@@ -206,18 +206,54 @@
       "target": 1500
     },
     "scenarios": {
-      "accepted": 0,
-      "by_level": {},
-      "by_sub": {},
-      "file_sha256": null,
-      "flags_for_review": {},
+      "accepted": 141,
+      "by_level": {
+        "A1": 19,
+        "A2": 30,
+        "B1": 24,
+        "B2": 34,
+        "C1": 18,
+        "C2": 16
+      },
+      "by_sub": {
+        "airports-transport": 13,
+        "banking-finance": 10,
+        "complaints": 6,
+        "customer-service": 3,
+        "directions": 5,
+        "education-university": 9,
+        "emergencies": 5,
+        "friends-family": 8,
+        "healthcare": 10,
+        "hotels-accommodation": 7,
+        "job-interviews": 4,
+        "meetings": 7,
+        "negotiation": 5,
+        "online-meetings": 6,
+        "presentations": 2,
+        "restaurants-cafes": 6,
+        "shopping-retail": 8,
+        "social-introductions": 4,
+        "telephone": 8,
+        "travel-problems": 8,
+        "workplace": 7
+      },
+      "file_sha256": "54454f3b437467688b421ea53f4b95554277ec64c490c71051aa9d56fc741c13",
+      "flags_for_review": {
+        "ai_precheck_unavailable": 7,
+        "ai_precheck_uncertain": 12,
+        "regional_usage_claim": 48
+      },
       "importable_now": true,
       "kind": "scenario",
       "label": "Real-world scenarios",
-      "models": {},
+      "models": {
+        "nemotron-lightning": 58,
+        "nemotron-super-vl": 83
+      },
       "target": 1000
     }
   },
   "dataset_version": "library-2026-12-v2",
-  "total_accepted": 1354
+  "total_accepted": 1495
 }
