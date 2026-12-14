@@ -8,7 +8,7 @@ over a changed default.
 
 | Task | Default chain (primary first) | Fallback | Output check |
 |---|---|---|---|
-| vocabulary_generation | Super VL, Bolt, **Inkling 2 Mini**, Lightning | yes | JSON, usable rows |
+| vocabulary_generation | **Inkling 2 Mini**, Lightning, Super VL (Bolt quarantined; order since PR #13, see `PR13_FINAL_RELEASE_READINESS.md`) | yes | JSON, usable rows |
 | vocabulary_enrichment | Bolt, Super VL, Lightning | yes | JSON |
 | advanced_vocabulary_analysis | Super VL, Bolt | yes | JSON |
 | practice_generation | Super VL, Bolt, Lightning | yes | JSON |

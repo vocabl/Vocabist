@@ -53,6 +53,6 @@ no code change.
 | A budget set too low | set it to 0 (no limit) |
 | The Phase 2 code (after a future merge and deploy) | redeploy the previous image; the new state-store keys (`budgets`) are ignored by older code, usage events gain fields that older readers ignore, and no database schema changed |
 | Default routing change | revert the commit of `DEFAULT_ROUTING`; an admin override is unaffected either way |
-| Inkling 2 Mini misbehaves in production | disable it in the admin panel (it leaves the vocabulary chain; Super VL, Bolt and Lightning remain) |
+| Inkling 2 Mini misbehaves in production | disable it in the admin panel (it leaves the vocabulary chain; Lightning and Super VL remain), or set the vocabulary override `nemotron-super-vl, inkling-2-mini, nemotron-lightning` (the order before PR #13) |
 | An embedding model switch | see `EMBEDDING_STRATEGY.md`: switch the active identity back; the previous vectors were never deleted |
 | Database selection | unchanged in production: `DB_BACKEND=supabase` was already set; a deployment without it now fails to start instead of using MongoDB |

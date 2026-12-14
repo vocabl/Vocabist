@@ -41,6 +41,29 @@ test('resume and cancel are offered only when safe', () => {
   assert.equal(canCancel({ status: 'PARTIAL' }), false);
 });
 
+test('PR #13 job payloads: server sentences win, new fields are harmless, resume offers the remaining target', () => {
+  // Sentences as the backend writes them (vocab_generation.py; the hard limit as recorded in validation run 49249690827).
+  const hard = 'Stopped at the hard candidate limit of this run: 200 candidate words (200 allowed = 25x the 141 needed, '
+    + 'at most 200) with 16 words still to generate; most candidates were duplicates or rejected. Resume to continue.';
+  const partial = { status: 'PARTIAL', requested_count: 141, valid_count: 125, stop_reason: 'candidate_budget_exhausted',
+    stop_detail: hard, resumable: true, excluded_models: { 'nemotron-lightning': 'bad_request' } };
+  assert.equal(stopReasonText(partial), hard);
+  assert.equal(canResume(partial), true);
+  assert.equal(jobProgress(partial).remaining, 16);
+  assert.equal(jobStateText(partial), 'Partial');
+
+  const config = { status: 'FAILED', requested_count: 50, valid_count: 0, stop_reason: 'provider_configuration',
+    stop_detail: 'The AI provider rejected the request or is not configured (auth_failed); retrying would not help.' };
+  assert.match(stopReasonText(config), /auth_failed/);
+  assert.match(stopReasonText({ stop_reason: 'provider_configuration' }), /.+/);
+
+  const skipped = { status: 'PARTIAL', requested_count: 100, valid_count: 40, stop_reason: 'provider_unavailable',
+    stop_detail: 'Every model of the route was skipped in this run (inkling-2-mini: bad_request). '
+      + 'Resume later: a resumed run tries every model again.', resumable: true };
+  assert.match(stopReasonText(skipped), /Resume later/);
+  assert.equal(canResume(skipped), true);
+});
+
 test('timestamps render in UTC or as a dash', () => {
   assert.equal(formatJobTime('2026-12-06T14:03:59.123+00:00'), '2026-12-06 14:03');
   assert.equal(formatJobTime(null), '-');

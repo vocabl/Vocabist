@@ -58,8 +58,12 @@ def quarantined(task: str, model_key: str) -> Optional[str]:
 
 
 DEFAULT_ROUTING: Dict[str, List[str]] = {
-    # nemotron-bolt was the first fallback here; it is quarantined for this task (TASK_QUARANTINE above)
-    Task.VOCABULARY_GENERATION: ["nemotron-super-vl", "inkling-2-mini", "nemotron-lightning"],
+    # nemotron-bolt was the first fallback here; it is quarantined for this task (TASK_QUARANTINE above).
+    # Inkling 2 Mini first, Super VL last since 2026-12-14 (docs/ai/PR13_FINAL_RELEASE_READINESS.md): on the CI key
+    # Super VL answered 429 to 176 of its 216 generation attempts with the old order (routing experiment run
+    # 49270403542, 2 repetitions x 50/100/250/500 words); Inkling answered 0 of 308 attempts with 429, and the
+    # Inkling-first order needed 120 provider calls for the same 1,800 words instead of 328, in 2,173 s instead of 3,014 s.
+    Task.VOCABULARY_GENERATION: ["inkling-2-mini", "nemotron-lightning", "nemotron-super-vl"],
     Task.VOCABULARY_ENRICHMENT: ["nemotron-bolt", "nemotron-super-vl", "nemotron-lightning"],
     Task.ADVANCED_VOCABULARY_ANALYSIS: ["nemotron-super-vl", "nemotron-bolt"],
     Task.PRACTICE_GENERATION: ["nemotron-super-vl", "nemotron-bolt", "nemotron-lightning"],

@@ -427,14 +427,16 @@ def test_12_fallback_reservations_are_settled_or_released_exactly_once(monkeypat
     health.breaker.reset()
     budget.reset()
     calls = []
+    from ai import router
+    first, second, third = router.DEFAULT_ROUTING[Task.VOCABULARY_GENERATION]
 
     class Prov:
         async def chat(self, spec, messages, **kw):
             calls.append(spec.key)
-            if spec.key == "nemotron-super-vl":
+            if spec.key == first:
                 raise errors.MalformedOutput("cut off", usage={"prompt_tokens": 900, "completion_tokens": 3500,
                                                                "total_tokens": 4400})
-            if spec.key == "inkling-2-mini":
+            if spec.key == second:
                 raise errors.ModelDegraded("degraded", http_status=400)
             return {"text": '{"words":[{"headword":"kettle"}]}',
                     "usage": {"prompt_tokens": 900, "completion_tokens": 200, "total_tokens": 1100}}
@@ -442,8 +444,8 @@ def test_12_fallback_reservations_are_settled_or_released_exactly_once(monkeypat
     try:
         res = run(gw.gateway.run_json(Task.VOCABULARY_GENERATION, [{"role": "user", "content": "x"}],
                                       max_tokens=3500))
-        assert calls == ["nemotron-super-vl", "inkling-2-mini", "nemotron-lightning"]
-        assert res.model_key == "nemotron-lightning"
+        assert calls == [first, second, third]
+        assert res.model_key == third
         st = {r["task"]: r for r in run(budget.status({}, [Task.VOCABULARY_GENERATION]))}[Task.VOCABULARY_GENERATION]
         assert st["reserved_now"] == 0                         # every reservation finished
         assert st["used_today"] == 4400 + 1100                 # malformed answer billed, degraded call released
@@ -451,8 +453,8 @@ def test_12_fallback_reservations_are_settled_or_released_exactly_once(monkeypat
         # an excluded model is not called and reserves nothing
         calls.clear()
         run(gw.gateway.run_json(Task.VOCABULARY_GENERATION, [{"role": "user", "content": "x"}], max_tokens=3500,
-                                exclude_models=["nemotron-super-vl", "inkling-2-mini"]))
-        assert calls == ["nemotron-lightning"]
+                                exclude_models=[first, second]))
+        assert calls == [third]
     finally:
         state_store.configure()
         budget.reset()

@@ -89,7 +89,7 @@ async def main_async(a) -> Dict[str, Any]:
     # 0. the shipped defaults (no call)
     chain = [s.key for s in router.resolve_chain(Task.VOCABULARY_GENERATION, await state_store.load_config())]
     checks.add("default vocabulary chain is the evidence-based one",
-               chain == ["nemotron-super-vl", "inkling-2-mini", "nemotron-lightning"], chain=chain)
+               chain == ["inkling-2-mini", "nemotron-lightning", "nemotron-super-vl"], chain=chain)
 
     # 1. exact pinning, three models
     for key in VOCAB_CASES:

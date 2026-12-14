@@ -1,0 +1,10 @@
+{
+ "chain": [
+  "inkling-2-mini",
+  "nemotron-lightning",
+  "nemotron-super-vl"
+ ],
+ "detail": "{\"routing\":[{\"task\":\"vocabulary_generation\",\"required_capability\":\"chat\",\"chain\":[\"inkling-2-mini\",\"nemotron-lightning\",\"nemotron-super-vl\"],\"enabled\":true,\"is_override\":true,\"invalid_models\":[],\"retired_models\":[],\"unusable_models\":[],\"quarantined_models\":{\"nemotron-bolt\":\"quarantined for vocabular",
+ "is_override": true,
+ "status": 200
+}
