@@ -10,7 +10,7 @@ name: Content generation (manual, AI drafts, no database)
 # Cost and rate: NVIDIA's hosted endpoints are rate limited (about 40 requests per minute per key,
 # ai/registry.py) and publish no per-token price, so every run is capped by calls, tokens and time
 # per category, paced by a minimum interval between calls, and reports provider-reported tokens.
-# At most 4 categories run at once.
+# All seven categories run at once (about 4 calls a minute each, under the per-key limit).
 #
 # Resumable: each category's checkpoint (pending briefs, seen items) is cached, so a later run
 # continues instead of repeating work. The repository is public: artifacts hold draft teaching
@@ -68,7 +68,7 @@ jobs:
     timeout-minutes: 345
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 7
       matrix:
         category: [scenarios, confused_words, real_world_english, phrasal_verbs, idioms_expressions, listen_repeat, listening]
     defaults:

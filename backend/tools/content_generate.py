@@ -31,7 +31,7 @@ sys.path.insert(0, str(HERE.parent))
 
 from content_pipeline import dataset, dedup, records as R  # noqa: E402
 from content_pipeline import normalize as nz  # noqa: E402
-from content_pipeline.runner import Caps, Runner, gateway_call  # noqa: E402
+from content_pipeline.runner import Caps, Runner, gateway_call, review_call  # noqa: E402
 from content_pipeline.taxonomy import CATEGORIES, level_targets  # noqa: E402
 
 
@@ -57,8 +57,9 @@ def cmd_generate(a) -> int:
         print("NVIDIA_API_KEY is not set: no generation possible here (run the content-generation workflow)")
         return 3
     caps = Caps(max_calls=a.max_calls, max_tokens=a.max_tokens, time_limit_s=a.time_limit_min * 60,
-                min_interval_s=a.min_interval)
-    runner = Runner(Path(a.out), _cats(a.categories), call=gateway_call(a.prefer_model), caps=caps, run_id=a.run_id)
+                min_interval_s=a.min_interval, verify=not a.no_verify)
+    runner = Runner(Path(a.out), _cats(a.categories), call=gateway_call(a.prefer_model), caps=caps, run_id=a.run_id,
+                    review_call=review_call())
     rep = asyncio.run(runner.run())
     (Path(a.out) / "report.json").write_text(json.dumps(rep, indent=2))
     print(json.dumps(rep, indent=2))
@@ -159,6 +160,7 @@ def main(argv=None) -> int:
     g.add_argument("--min-interval", type=float, default=4.0)
     g.add_argument("--prefer-model", default=None)
     g.add_argument("--run-id", default="local")
+    g.add_argument("--no-verify", action="store_true", help="skip the second model check (not recommended)")
     r = sub.add_parser("report")
     r.add_argument("--run", required=True)
     m = sub.add_parser("merge")

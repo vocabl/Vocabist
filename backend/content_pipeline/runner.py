@@ -34,10 +34,12 @@ from content_pipeline import dataset, dedup, prompts, records as R
 from content_pipeline import normalize as nz
 from content_pipeline.taxonomy import CATEGORIES, plan_rows
 
-WRITE_BATCH = {"scenario": 1, "listening": 1, "comparison": 2, "word": 3}
+WRITE_BATCH = {"scenario": 1, "listening": 1, "comparison": 2, "word": 2}
 DRILLS_PER_CALL = 8
 BRAINSTORM_N = 10
-MAX_TOKENS = {"brainstorm": 1500, "scenario": 3200, "listening": 3400, "comparison": 3200, "word": 3400, "drill": 3000}
+MAX_TOKENS = {"brainstorm": 1500, "scenario": 3200, "listening": 3400, "comparison": 3200, "word": 4000, "drill": 3000,
+              "precheck": 1800}
+PRECHECK_REJECT = ("needs_correction", "blocked")
 TEMPERATURE = {"brainstorm": 0.9, "write": 0.6}
 SATURATE_AFTER = 3              # brainstorms in a row that yield nothing new
 WORD_TOPIC = {"work-business": "business", "workplace-business": "business", "workplace": "business",
@@ -51,6 +53,7 @@ class Caps:
     time_limit_s: float = 5 * 3600
     min_interval_s: float = 4.0
     max_consecutive_failures: int = 6
+    verify: bool = True             # second, independent model check (the existing content pre-review)
 
 
 def _now() -> str:
@@ -86,8 +89,10 @@ def _require_records(text: str) -> None:
 
 class Runner:
     def __init__(self, out: Path, categories: List[str], *, call: Callable[..., Awaitable[Any]], caps: Caps,
-                 run_id: str = "local", root: Path = dataset.ROOT, sleep=asyncio.sleep, clock=time.monotonic):
+                 run_id: str = "local", root: Path = dataset.ROOT, sleep=asyncio.sleep, clock=time.monotonic,
+                 review_call: Optional[Callable[..., Awaitable[Any]]] = None):
         self.out, self.caps, self.call, self.run_id, self.root = Path(out), caps, call, run_id, root
+        self.review_call = review_call
         self.sleep, self.clock = sleep, clock
         self.categories = [c for c in categories if c in CATEGORIES]
         for d in ("accepted", "rejected"):
@@ -160,7 +165,7 @@ class Runner:
             return "provider_failures"
         return None
 
-    async def _model(self, messages, *, max_tokens: int, temperature: float, stage: str, cell: str):
+    async def _model(self, messages, *, max_tokens: int, temperature: float, stage: str, cell: str, review: bool = False):
         wait = self.caps.min_interval_s - (self.clock() - self._last_call)
         if wait > 0:
             await self.sleep(wait)
@@ -168,7 +173,9 @@ class Runner:
         self.state["calls"] += 1
         rec = {"at": _now(), "stage": stage, "cell": cell, "ok": False}
         try:
-            res = await self.call(messages, max_tokens=max_tokens, temperature=temperature, validate_text=_require_records)
+            fn = self.review_call if review else self.call
+            res = await fn(messages, max_tokens=max_tokens, temperature=temperature,
+                           validate_text=None if review else _require_records)
         except Exception as e:  # noqa: BLE001  provider and budget errors: counted, never fatal by themselves
             self.state["failed_calls"] += 1
             self._consecutive_failures += 1
@@ -277,7 +284,42 @@ class Runner:
             rid, n = f"{base}-{n}", n + 1
         return rid
 
-    def _accept_or_reject(self, row, r: Dict[str, Any], res, brief: Optional[Dict[str, Any]]) -> None:
+    async def _precheck(self, kind: str, r: Dict[str, Any], cell: str) -> Optional[Dict[str, Any]]:
+        """The existing editorial pre-review (ai/tasks/content_review.py, route content_review) as a
+        second opinion before acceptance. Listening exercises are checked in article form (transcript
+        as body); drills have no reviewer kind and stay flagged for expert pronunciation review."""
+        if not self.caps.verify or self.review_call is None or kind == "drill":
+            return None
+        from ai.tasks import content_review as cr
+        ck = "article" if kind == "listening" else kind
+        item = r
+        if kind == "listening":
+            item = {"id": r["id"], "title": r["title"], "level": r["level"],
+                    "body": "\n".join(f"{t['speaker']}: {t['text']}" for t in r["transcript"]),
+                    "questions": [{"question": q["prompt"], "options": q["options"], "answer": q["answer"],
+                                   "explanation": q["explanation"]} for q in r["questions"]]}
+        msgs = cr.build_messages(ck, item)
+        if kind == "word" and r.get("practice_items"):
+            msgs[-1]["content"] += ("\nAlso check these practice exercises (answer = index of the right option): "
+                                    + json.dumps(r["practice_items"], ensure_ascii=False)
+                                    + "\nIf an exercise has more than one correct option, a wrong answer key, or an "
+                                    "unnatural sentence, add an issue with field \"practice_items\" and severity \"high\".")
+        res = await self._model(msgs, max_tokens=MAX_TOKENS["precheck"], temperature=0.1, stage="precheck",
+                                cell=cell, review=True)
+        if res is None:
+            return {"outcome": "unavailable"}
+        try:
+            parsed = cr.parse_result(ck, item, res.data)
+        except Exception:  # noqa: BLE001  an unusable review is "unavailable", never a pass
+            return {"outcome": "unavailable", "model": res.model_key}
+        checks = {**parsed["checks"], **cr.rule_checks(ck, item, ())}
+        blocking = [] if kind == "listening" else cr.gate_blocking(ck, item)
+        outcome = cr.decide(checks, parsed["issues"], blocking, parsed["uncertainties"], parsed["confidence"])
+        return {"outcome": outcome, "model": res.model_key, "prompt_version": cr.PROMPT_VERSION,
+                "confidence": parsed["confidence"], "failed_checks": sorted(c for c, v in checks.items() if v["status"] == "fail"),
+                "issues": parsed["issues"][:5], "uncertainties": parsed["uncertainties"][:3]}
+
+    async def _accept_or_reject(self, row, r: Dict[str, Any], res, brief: Optional[Dict[str, Any]]) -> None:
         cat = CATEGORIES[row["category"]]
         cell = self._cell(row)
         ix = self._index(row["category"])
@@ -291,11 +333,21 @@ class Runner:
             cell["rejected"] += 1
             self._append("rejected", row["category"], {"record": r, "meta": meta, "problems": v["problems"], "duplicate": d})
             return
+        pre = await self._precheck(cat.kind, r, self._cell_key(row))
+        flags = list(v["flags"])
+        if pre:
+            meta["precheck"] = pre
+            if pre["outcome"] in PRECHECK_REJECT:
+                cell["rejected"] += 1
+                self._append("rejected", row["category"], {"record": r, "meta": meta, "problems": [f"ai_precheck:{pre['outcome']}"]})
+                return
+            if pre["outcome"] != "ready_for_human_review":
+                flags.append(f"ai_precheck_{pre['outcome']}")
         ix.add(r)
         if cat.kind == "word":
             self.known_words.add(nz.headword_key(r.get("headword")))
         cell["accepted"] += 1
-        self._append("accepted", row["category"], {"record": r, "meta": {**meta, "validation": {"flags": v["flags"]},
+        self._append("accepted", row["category"], {"record": r, "meta": {**meta, "validation": {"flags": sorted(set(flags))},
                                                                              "content_hash": nz.content_hash(r)}})
 
     async def _write(self, row) -> None:
@@ -330,7 +382,7 @@ class Runner:
                 cell["rejected"] += 1
                 self._append("rejected", row["category"], {"raw": raw, "problems": [f"build:{type(e).__name__}"]})
                 continue
-            self._accept_or_reject(row, r, res, brief)
+            await self._accept_or_reject(row, r, res, brief)
 
     async def _drills(self, row) -> None:
         cat = CATEGORIES[row["category"]]
@@ -349,7 +401,7 @@ class Runner:
                 continue
             pre = R.build_drill(raw, rid="tmp", focus=sub.store, level=row["level"])
             r = R.build_drill(raw, rid=self._rid("drill", pre, row["level"], ix), focus=sub.store, level=row["level"])
-            self._accept_or_reject(row, r, res, None)
+            await self._accept_or_reject(row, r, res, None)
         cell["empty_brainstorms"] = 0 if cell["accepted"] > before else cell["empty_brainstorms"] + 1
         if cell["empty_brainstorms"] >= SATURATE_AFTER:
             cell["saturated"] = True
@@ -412,6 +464,17 @@ class Runner:
         return {"stopped": self.state["stopped"], "calls": self.state["calls"], "failed_calls": self.state["failed_calls"],
                 "tokens": self.state["tokens"], "models": self.state["models"], "categories": cats,
                 "cost": {"currency": "unavailable", "reason": "NVIDIA hosted endpoints publish no per-token price (ai/pricing.py)"}}
+
+
+def review_call():
+    """The existing pre-review route: Task.CONTENT_REVIEW (default chain super-vl, lightning, bolt)."""
+    from ai.gateway import gateway
+    from ai.schemas import Task
+
+    async def call(messages, *, max_tokens, temperature, validate_text=None):
+        return await gateway.run_json(Task.CONTENT_REVIEW, messages, max_tokens=max_tokens, temperature=temperature,
+                                      admin_id="script:content-pipeline")
+    return call
 
 
 def gateway_call(prefer_model: Optional[str] = None):

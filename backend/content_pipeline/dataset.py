@@ -83,15 +83,18 @@ def merge(category: str, candidates: Iterable[Dict[str, Any]], *, root: Path = R
     for e in candidates:
         r = e["record"]
         v = R.validate_word(r, known_headwords=known) if kind == "word" else R.VALIDATORS[kind](r)
-        if not v["ok"]:
-            invalid.append({"id": r.get("id") or r.get("headword"), "problems": v["problems"]})
+        pre = (e.get("meta") or {}).get("precheck") or {}
+        if not v["ok"] or pre.get("outcome") in ("needs_correction", "blocked"):
+            invalid.append({"id": r.get("id") or r.get("headword"),
+                            "problems": v["problems"] or [f"ai_precheck:{pre.get('outcome')}"]})
             continue
         d = ix.check(r)
         if d:
             dup.append({"id": r.get("id") or r.get("headword"), **d})
             continue
         ix.add(r)
-        meta = {**e.get("meta", {}), "validation": {"flags": v["flags"]}, "content_hash": nz.content_hash(r),
+        flags = sorted(set(v["flags"]) | set(((e.get("meta") or {}).get("validation") or {}).get("flags") or []))
+        meta = {**e.get("meta", {}), "validation": {"flags": flags}, "content_hash": nz.content_hash(r),
                 "dataset_version": DATASET_VERSION, "category": category, "review_status": "REVIEW"}
         added.append({"record": r, "meta": meta})
     if added:

@@ -195,6 +195,40 @@ def test_runner_generates_validates_dedups_checkpoints_and_resumes(tmp_path, mon
     assert len({json.loads(x)["record"]["id"] for x in acc2}) == 3
 
 
+class FakeReview:
+    """Scripted content pre-review: fails a check for titles containing "Porto", passes the rest."""
+
+    def __init__(self):
+        self.n = 0
+
+    async def __call__(self, messages, *, max_tokens, temperature, validate_text=None):
+        self.n += 1
+        content = json.loads(messages[-1]["content"].split("Content:\n", 1)[1].split("\n\nRules:", 1)[0])
+        bad = "Porto" in (content.get("title") or "")
+        checks = [{"code": c, "status": "fail" if bad and c == "questions_answerable" else "pass", "note": ""}
+                  for c in ("cefr_suitability", "regional_claims", "questions_answerable", "scenario_realism")]
+        data = {"checks": checks, "issues": [], "confidence": 0.9, "uncertainties": []}
+        return SimpleNamespace(data=data, calls=[{"model": "nemotron-super-vl", "ok": True, "usage": {"total": 50}}],
+                               model_key="nemotron-super-vl", provider="nvidia", fallback_used=False)
+
+
+def test_runner_precheck_rejects_needs_correction_and_records_the_outcome(tmp_path, monkeypatch):
+    monkeypatch.setattr(dedup, "BODY_NEAR", 1.01)
+    monkeypatch.setattr(RN, "plan_rows", lambda: [{"category": "scenarios", "sub": "airports-transport", "level": "A2", "target": 6}])
+    rv = FakeReview()
+    run = RN.Runner(tmp_path / "run", ["scenarios"], call=Fake(), review_call=rv, caps=_caps(max_calls=12),
+                    root=tmp_path / "v2", sleep=_nosleep)
+    asyncio.run(run.run())
+    acc = [json.loads(x) for x in (tmp_path / "run/accepted/scenarios.jsonl").read_text().splitlines()]
+    rej = [json.loads(x) for x in (tmp_path / "run/rejected/scenarios.jsonl").read_text().splitlines()]
+    assert rv.n >= 2 and acc and all(a["meta"]["precheck"]["outcome"] == "ready_for_human_review" for a in acc)
+    assert any(r["problems"] == ["ai_precheck:needs_correction"] and "Porto" in r["record"]["title"] for r in rej)
+    assert all("Porto" not in a["record"]["title"] for a in acc)
+    # merge refuses a needs_correction candidate even if it reached an accepted file
+    bad = {**acc[0], "meta": {**acc[0]["meta"], "precheck": {"outcome": "needs_correction"}}}
+    assert dataset.merge("scenarios", [bad], root=tmp_path / "v2")["added"] == 0
+
+
 def test_runner_stops_after_consecutive_provider_failures(tmp_path, monkeypatch):
     monkeypatch.setattr(RN, "plan_rows", lambda: [{"category": "scenarios", "sub": "directions", "level": "A1", "target": 2}])
     fake = Fake(fail_first=99)
