@@ -6,7 +6,8 @@
 # JWT secret and accounts exist only on this runner and are discarded with it.
 #
 #   e2e-stack.sh up                 # database + PostgREST + API without NVIDIA
-#   e2e-stack.sh restart-api [stub] # restart the API; "stub" points NVIDIA at the local stub
+#   e2e-stack.sh restart-api [stub|live] # restart the API; "stub" points NVIDIA at the local stub,
+#                                  "live" uses NVIDIA_LIVE_API_KEY (the CI key) against NVIDIA itself
 #   e2e-stack.sh logs
 set -euo pipefail
 
@@ -24,6 +25,11 @@ api_env() {
   unset NVIDIA_API_KEY NVIDIA_API_BASE_URL AZURE_SPEECH_KEY AZURE_SPEECH_REGION || true
   if [ "${1:-}" = "stub" ]; then
     export NVIDIA_API_KEY="e2e-stub-key-not-real" NVIDIA_API_BASE_URL="http://127.0.0.1:9911/v1"  # secret-check: allow (local stub, not a key)
+  fi
+  if [ "${1:-}" = "live" ]; then
+    # the repository CI key (NVIDIA_LIVE_API_KEY from the workflow secret); never a production credential
+    [ -n "${NVIDIA_LIVE_API_KEY:-}" ] || { log "live mode needs NVIDIA_LIVE_API_KEY"; return 1; }
+    export NVIDIA_API_KEY="$NVIDIA_LIVE_API_KEY"
   fi
 }
 

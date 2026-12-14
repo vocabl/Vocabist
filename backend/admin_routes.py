@@ -633,6 +633,10 @@ def build_admin_router(repo, get_current_user):
                 raise HTTPException(status_code=400, detail=f"Unknown exam '{body.exam}'")
         if body.model and not ai_router.capability_valid("vocabulary_generation", body.model):
             raise HTTPException(status_code=400, detail="Chosen model cannot generate vocabulary")
+        if body.model and ai_router.quarantined("vocabulary_generation", body.model):
+            # the router would drop it anyway; refusing says so instead of silently using another model
+            raise HTTPException(status_code=400, detail=f"'{body.model}' is quarantined for vocabulary generation: "
+                                + ai_router.quarantined("vocabulary_generation", body.model))
         return await _start_generation_job(body.model_dump(), admin["user_id"], idempotency_key)
 
     @router.post("/ai/jobs/import-legacy")

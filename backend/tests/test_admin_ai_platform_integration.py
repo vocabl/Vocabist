@@ -314,6 +314,19 @@ def test_generation_job_routes(client, monkeypatch):
     assert client.get(f"/api/admin/ai/jobs/{job['id']}", headers=H("admin-token")).json()["status"] == "CANCELLED"
 
 
+def test_a_quarantined_model_cannot_be_chosen_for_a_generation_job(client):
+    r = client.post("/api/admin/ai/jobs", json={"count": 5, "model": "nemotron-bolt"}, headers=H("admin-token"))
+    assert r.status_code == 400 and "quarantined for vocabulary generation" in r.json()["detail"]
+    r = client.put("/api/admin/ai/routing", json={"task": Task.VOCABULARY_GENERATION,
+                                                  "chain": ["nemotron-super-vl", "nemotron-bolt"]},
+                   headers=H("admin-token"))
+    assert r.status_code == 400 and "quarantined" in r.json()["detail"]
+    r = client.put("/api/admin/ai/routing", json={"task": Task.VOCABULARY_ENRICHMENT,
+                                                  "chain": ["nemotron-bolt", "nemotron-super-vl"]},
+                   headers=H("admin-token"))
+    assert r.status_code == 200                                     # other tasks keep Bolt
+
+
 def test_generation_job_idempotency_and_legacy_import_routes(client, monkeypatch):
     from ai import jobs
 
