@@ -379,15 +379,16 @@ def test_19_generation_and_deduplication_are_deterministic():
 
 
 # --------------------------------------------------------------------------- 6, 7, 12: routing and budget (pydantic)
-def _router():
+def _router(monkeypatch):
     pytest.importorskip("pydantic")
+    monkeypatch.setenv("NVIDIA_API_KEY", "test-key-not-real")        # resolve_chain drops providers without a key
     from ai import router
     from ai.schemas import Task
     return router, Task
 
 
-def test_6_bolt_is_never_selected_for_vocabulary_generation():
-    router, Task = _router()
+def test_6_bolt_is_never_selected_for_vocabulary_generation(monkeypatch):
+    router, Task = _router(monkeypatch)
     T = Task.VOCABULARY_GENERATION
     keys = lambda c: [s.key for s in c]
     assert "nemotron-bolt" not in router.DEFAULT_ROUTING[T]
@@ -403,8 +404,8 @@ def test_6_bolt_is_never_selected_for_vocabulary_generation():
     assert any("never called" in w for w in view["warnings"])
 
 
-def test_7_bolt_remains_available_for_unrelated_tasks():
-    router, Task = _router()
+def test_7_bolt_remains_available_for_unrelated_tasks(monkeypatch):
+    router, Task = _router(monkeypatch)
     for t in (Task.VOCABULARY_ENRICHMENT, Task.CLASSIFICATION, Task.TRANSLATION, Task.AI_COACH,
               Task.CONTENT_REVIEW, Task.PRACTICE_GENERATION):
         assert "nemotron-bolt" in [s.key for s in router.resolve_chain(t, {})], t
