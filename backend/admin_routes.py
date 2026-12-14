@@ -1102,6 +1102,16 @@ def build_admin_router(repo, get_current_user):
             logging.getLogger("vocabist").warning("library rows unavailable: %s", type(e).__name__)
             return {"rows": {}, "error": "the stored rows could not be read"}
 
+    _V2_META: Dict[str, Dict[str, Any]] = {}
+
+    def _v2_meta(kind: str) -> Dict[str, Any]:
+        """Generation metadata of second-edition records (model, time, prompt version, validation
+        flags) from backend/content_library/v2; read once per process."""
+        if kind not in _V2_META:
+            from content_batches import v2
+            _V2_META[kind] = v2.meta_by_id("scenarios" if kind == "scenarios" else "confused_words")
+        return _V2_META[kind]
+
     def _library_item(kind: str, batch: str, r: Dict[str, Any], row: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         import scenarios as sc
         from content_batches.library import COMPARISON_CATEGORIES, comparison_category
@@ -1116,6 +1126,14 @@ def build_admin_router(repo, get_current_user):
             item = {"id": r["id"], "title": r.get("title"), "level": r.get("level"), "category": cat,
                     "category_name": COMPARISON_CATEGORIES.get(cat, cat), "headwords": r.get("headwords"),
                     "summary": r.get("summary"), "needs_migration": False}
+        meta = _v2_meta(kind).get(r["id"])
+        item["edition"] = "v2" if batch.startswith("lib-v2-") else "v1"
+        if meta:
+            item["meta"] = {k: meta.get(k) for k in ("sub", "model", "provider", "generated_at", "prompt_version",
+                                                     "dataset_version", "run_id", "content_hash")}
+            item["flags"] = (meta.get("validation") or {}).get("flags") or []
+        else:
+            item["flags"] = []
         return {**item, "batch": batch, "status": status,
                 "review_state": {"NOT_IMPORTED": "draft", "DRAFT": "draft", "REVIEW": "pending_review",
                                  "PUBLISHED": "published", "ARCHIVED": "rejected_or_archived"}.get(status, status.lower()),
@@ -1125,10 +1143,12 @@ def build_admin_router(repo, get_current_user):
     @router.get("/library")
     async def library_preview(kind: str = "scenarios", q: Optional[str] = None, category: Optional[str] = None,
                               level: Optional[str] = None, status: Optional[str] = None, batch: Optional[str] = None,
+                              edition: Optional[str] = None, flag: Optional[str] = None,
                               offset: int = 0, limit: int = 20, admin: dict = Depends(get_current_admin)):
         """Owner / admin preview of the whole library from the repository files, with the stored
         status of each record (NOT_IMPORTED, REVIEW, PUBLISHED, ARCHIVED) and its quality checks.
-        Search, category, level, status and batch filters; paginated. Read-only."""
+        Search, category, level, status, batch, edition (v1 / v2) and review-flag filters (for example
+        regional_usage_claim: a usage claim a person should confirm); paginated. Read-only."""
         import content_listing as cl
         import library_quality as lq
         from content_batches import LIBRARIES, LIBRARY_VERSION, PROVENANCE, library_records
@@ -1142,11 +1162,15 @@ def build_admin_router(repo, get_current_user):
         records = {r["id"]: r for _, r in library_records(kind)}
         items = [_library_item(kind, b, r, stored["rows"].get(r["id"])) for b, r in library_records(kind)]
         text = cl.scenario_text if kind == "scenarios" else cl.comparison_text
+        if edition and edition not in ("v1", "v2"):
+            raise HTTPException(status_code=422, detail="edition must be v1 or v2")
         all_items = items
-        items = [i for i in items if (not batch or i["batch"] == batch) and (not st or i["status"] == st)]
-        items = [i for i in items if i["id"] in {r["id"] for r in cl.filter_rows(
-            [records[i["id"]] for i in items], text=text,
-            category_of=lambda r: _library_item(kind, "", r, None)["category"], q=q, category=category, level=level)}]
+        items = [i for i in items if (not batch or i["batch"] == batch) and (not st or i["status"] == st)
+                 and (not edition or i["edition"] == edition) and (not flag or flag in i["flags"])]
+        cat_of = {i["id"]: i["category"] for i in all_items}
+        keep = {r["id"] for r in cl.filter_rows([records[i["id"]] for i in items], text=text,
+                                                category_of=lambda r: cat_of[r["id"]], q=q, category=category, level=level)}
+        items = [i for i in items if i["id"] in keep]
         pg = cl.clamp_page(offset, limit, default_limit=20)
         page = cl.paginate(items, pg["offset"], pg["limit"])
         check = lq.scenario_problems if kind == "scenarios" else lq.comparison_problems
@@ -1158,6 +1182,8 @@ def build_admin_router(repo, get_current_user):
                 "by_category": cl.facet(all_items, lambda i: i["category"]),
                 "category_names": {i["category"]: i["category_name"] for i in all_items},
                 "by_level": cl.level_facet(all_items),
+                "by_edition": cl.facet(all_items, lambda i: i["edition"]),
+                "by_flag": {f: sum(1 for i in all_items if f in i["flags"]) for f in sorted({f for i in all_items for f in i["flags"]})},
                 "batches": {n: len(b) for n, b in LIBRARIES[kind].items()}}
 
     @router.get("/library/{kind}/{record_id}")
@@ -1189,10 +1215,17 @@ def build_admin_router(repo, get_current_user):
         from content_batches import LIBRARIES, LIBRARY_VERSION, PROVENANCE
         kind = _library_kind(str((body or {}).get("kind") or ""))
         (_scenarios_on if kind == "scenarios" else _comparisons_on)()
+        from content_batches import LIBRARIES_V1
         batch = (body or {}).get("batch")
         if batch is not None and batch not in LIBRARIES[kind]:
             raise HTTPException(status_code=422, detail=f"batch must be one of {sorted(LIBRARIES[kind])}")
-        names = [batch] if batch else list(LIBRARIES[kind])
+        if batch is not None and batch not in LIBRARIES_V1[kind]:
+            # the second edition (thousands of records) is written to production only by the gated
+            # import workflow (prod-content-write.yml: protected environment, verified backup, project
+            # fingerprint, one transaction), never from the app
+            raise HTTPException(status_code=409, detail="Second-edition batches are imported by the production "
+                                "import workflow (docs/CONTENT_IMPORT_RUNBOOK.md), not from the app.")
+        names = [batch] if batch else list(LIBRARIES_V1[kind])
         out: Dict[str, Any] = {"kind": kind, "version": LIBRARY_VERSION, "batches": names, "status": "REVIEW",
                                "added": [], "exists": [], "needs_migration": [], "not_ready": [], "failed": []}
         insert = repo.insert_scenario if kind == "scenarios" else repo.insert_comparison
@@ -1224,6 +1257,68 @@ def build_admin_router(repo, get_current_user):
         if out["needs_migration"]:
             out["note"] = ("These situations use categories added by proposed migration 026, which is not "
                            "applied. Nothing else changed; import again after the owner applies it.")
+        return out
+
+    BULK_MAX = 100
+
+    @router.post("/library/bulk-status")
+    async def library_bulk_status(body: Dict[str, Any] = Body(...), admin: dict = Depends(get_current_admin)):
+        """A person's decision on several pending library records at once.
+
+        {"kind": "scenarios"|"comparisons", "ids": [...], "action": "reject"|"publish",
+         "reason": "..." (reject: required, 3-500 characters), "reviewed": true (publish: required),
+         "confirm": <the number of ids> (required: a typed count, so a stale selection cannot act)}
+
+        Only rows that are still REVIEW change (the status functions compare the expected status, so a
+        row someone else changed meanwhile is reported as a conflict and left alone). PUBLISHED rows
+        are never touched. Publishing applies the same gate as the single-record route to every row.
+        Each change writes its own audit row. Nothing is published without "reviewed": true."""
+        import expressions as ex
+        import scenarios as sc
+        b = body if isinstance(body, dict) else {}
+        kind = _library_kind(str(b.get("kind") or ""))
+        (_scenarios_on if kind == "scenarios" else _comparisons_on)()
+        ids = [str(i) for i in b.get("ids") or [] if isinstance(i, str) and i]
+        ids = list(dict.fromkeys(ids))
+        action = b.get("action")
+        if action not in ("reject", "publish"):
+            raise HTTPException(status_code=422, detail="action must be reject or publish")
+        if not ids or len(ids) > BULK_MAX:
+            raise HTTPException(status_code=422, detail=f"ids must hold 1 to {BULK_MAX} record ids")
+        if b.get("confirm") != len(ids):
+            raise HTTPException(status_code=422, detail="confirm must equal the number of selected records")
+        reason = str(b.get("reason") or "").strip()[:500]
+        if action == "reject" and len(reason) < 3:
+            raise HTTPException(status_code=422, detail="A reason (at least 3 characters) is required to reject")
+        if action == "publish" and b.get("reviewed") is not True:
+            raise HTTPException(status_code=422, detail="Confirm you reviewed every selected record (reviewed: true)")
+        get = repo.get_scenario if kind == "scenarios" else repo.get_comparison
+        setter = _scenario_status if kind == "scenarios" else _comparison_status
+        out: Dict[str, Any] = {"kind": kind, "action": action, "changed": [], "skipped": [], "blocked": [],
+                               "conflict": [], "not_found": []}
+        for rid in ids:
+            row = await get(rid)
+            if not row:
+                out["not_found"].append(rid)
+                continue
+            if row.get("status") != "REVIEW":
+                out["skipped"].append({"id": rid, "status": row.get("status")})
+                continue
+            details: Dict[str, Any] = {"bulk": True, "count": len(ids)}
+            if action == "publish":
+                gate = sc.readiness(row, reviewed=True) if kind == "scenarios" else ex.comparison_readiness(row, reviewed=True)
+                if not gate["ready"]:
+                    out["blocked"].append({"id": rid, "blocking": [x["code"] for x in gate["blocking"]]})
+                    continue
+                details["reviewed"] = True
+            try:
+                await setter(rid, "PUBLISHED" if action == "publish" else "ARCHIVED", admin,
+                             ("rejected: " + reason) if action == "reject" else (reason or None), details, "REVIEW")
+            except HTTPException as e:
+                (out["conflict"] if e.status_code == 409 else out["not_found"] if e.status_code == 404 else out["blocked"]).append(
+                    rid if e.status_code in (404, 409) else {"id": rid, "blocking": ["STATUS_CHANGE_FAILED"]})
+                continue
+            out["changed"].append(rid)
         return out
 
     @router.post("/vocabulary/import-batch")

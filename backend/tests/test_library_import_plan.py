@@ -9,18 +9,23 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 import library_import_plan as lp  # noqa: E402
 import scenarios as sc  # noqa: E402
-from content_batches import library_records  # noqa: E402
+from content_batches import library_records, library_records_v1  # noqa: E402
 
 SCEN = library_records("scenarios")
 COMP = library_records("comparisons")
+# the whole library (first edition, already in production, plus the second edition); the first
+# edition alone is pinned at 100 / 149 in tests/test_content_library.py
+NS, NC = len(SCEN), len(COMP)
+NB = sum(1 for _, s in SCEN if s["category"] not in sc.STORED_CATEGORIES)          # need migration 026
+NB_V1 = sum(1 for _, s in library_records_v1("scenarios") if s["category"] not in sc.STORED_CATEGORIES)
 
 
 def test_empty_database_inserts_everything_and_never_updates():
     p = lp.plan("scenarios", SCEN, [], sc.CATEGORIES)
-    assert p["counts"] == {"insert": 100, "skip_identical": 0, "skip_existing": 0, "duplicate": 0, "blocked": 0,
+    assert p["counts"] == {"insert": NS, "skip_identical": 0, "skip_existing": 0, "duplicate": 0, "blocked": 0,
                            "update": 0}
     q = lp.plan("comparisons", COMP, [])
-    assert q["counts"]["insert"] == 149 and q["counts"]["update"] == 0
+    assert q["counts"]["insert"] == NC and q["counts"]["update"] == 0
     assert p["import_status"] == "REVIEW" and p["import_provenance"] == "AI_GENERATED"
 
 
@@ -33,7 +38,7 @@ def test_stored_rows_are_never_overwritten():
     assert by[s0["id"]]["action"] == "skip_identical"
     assert by[s1["id"]]["action"] == "skip_existing" and by[s1["id"]]["stored_status"] == "PUBLISHED"
     assert by[s1["id"]]["stored_reviewed"] is True
-    assert p["counts"]["insert"] == 98 and p["counts"]["update"] == 0
+    assert p["counts"]["insert"] == NS - 2 and p["counts"]["update"] == 0
 
 
 def test_duplicates_by_title_and_by_headwords():
@@ -47,12 +52,12 @@ def test_duplicates_by_title_and_by_headwords():
     q = lp.plan("comparisons", COMP, [stored])
     d = next(i for i in q["items"] if i["id"] == "lib-lie-vs-lay")
     assert d["action"] == "duplicate" and d["reason"] == "same headwords"
-    assert q["counts"]["duplicate"] == 1 and q["counts"]["insert"] == 148
+    assert q["counts"]["duplicate"] == 1 and q["counts"]["insert"] == NC - 1
 
 
 def test_categories_the_live_table_rejects_are_blocked():
     p = lp.plan("scenarios", SCEN, [], sc.STORED_CATEGORIES)        # as before migration 026
-    assert p["counts"]["blocked"] == 60 and p["counts"]["insert"] == 40
+    assert p["counts"]["blocked"] == NB and p["counts"]["insert"] == NS - NB and NB_V1 == 60
     b = next(i for i in p["items"] if i["action"] == "blocked")
     assert "not accepted by the live table" in b["problems"][0]
 
@@ -101,9 +106,9 @@ def test_repo_only_dryrun_has_no_duplicates(tmp_path):
     import library_import as tool
     assert tool.main(["dryrun", "--repo-only", "--out", str(tmp_path)]) == 0
     r = json.loads((tmp_path / "summary.json").read_text())
-    assert r["kinds"]["scenarios"]["classification"]["insert"] == 100
-    assert r["kinds"]["comparisons"]["classification"]["insert"] == 149
-    assert "| scenarios | 100 |" in (tmp_path / "summary.md").read_text()
+    assert r["kinds"]["scenarios"]["classification"]["insert"] == NS
+    assert r["kinds"]["comparisons"]["classification"]["insert"] == NC
+    assert f"| scenarios | {NS} |" in (tmp_path / "summary.md").read_text()
 
 
 TOOL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "library_import.py")
@@ -197,8 +202,8 @@ def test_probe_runs_first_rolled_back_and_the_whole_run_passes(monkeypatch, tmp_
     r = json.loads((tmp_path / "summary.json").read_text())
     assert r["problems"] == [] and r["safety"]["write_probe_refused"] is True
     assert r["schema"]["categories_accepted"] == "25/25" and all(r["schema"]["checks_found"].values())
-    assert r["kinds"]["scenarios"]["classification"]["insert"] == 100
-    assert r["kinds"]["comparisons"]["classification"]["insert"] == 149
+    assert r["kinds"]["scenarios"]["classification"]["insert"] == NS
+    assert r["kinds"]["comparisons"]["classification"]["insert"] == NC
     assert all(k["classified_exactly_once"] and k["classification"]["update"] == 0 for k in r["kinds"].values())
     assert sorted(p.name for p in tmp_path.iterdir()) == ["summary.json", "summary.md"]   # no per-record file
 
@@ -293,7 +298,7 @@ def test_same_content_under_another_id_is_a_duplicate():
     _, s0 = SCEN[7]
     p = lp.plan("scenarios", SCEN, [{**copy.deepcopy(s0), "id": "older-copy", "status": "PUBLISHED"}], sc.CATEGORIES)
     d = next(i for i in p["items"] if i["id"] == s0["id"])
-    assert d["action"] == "duplicate" and d["reason"] == "same content" and p["counts"]["insert"] == 99
+    assert d["action"] == "duplicate" and d["reason"] == "same content" and p["counts"]["insert"] == NS - 1
 
 
 def test_every_record_is_classified_exactly_once_and_deterministically():

@@ -57,6 +57,7 @@ commit, file or line is still reported. History is never rewritten for these ent
 | Fingerprint | Finding | Why it is not a secret |
 |---|---|---|
 | `c9bb202…:backend/tests/test_ai_state_backend.py:postgres-url-with-password:108` | A database URL in an error message passed to `state_backend.classify` in `test_error_classification`, on branch `feat/h1-durable-operational-state` | Checked on 2026-12-12. The user, password and host are the placeholder words `user`, `secret` and `host`. `host` is not a resolvable host name, and the test asserts the word `secret` does not appear in the redacted reason. No Vocabist database has used those values. The branch's later commit 9504817 builds the string at runtime. `main` carries the same entry because the scan reads all branches |
+| `dd3a733…:backend/benchmarks/similarity_floor/results/MANIFEST.json:generic-api-key:19` | A 64-character value in the similarity-floor study manifest, on branches `experiment/similarity-floor` and `experiment/backfill3-full-index` | Checked on 2026-12-14. It is the SHA-256 checksum of an output file, listed under the file name `human_review/key.json`, so the rule fires on the word "key". The branch carries the same reviewed entry (docs/ai/SIMILARITY_FLOOR_RECALIBRATION.md §12). `main` needs it because the scan reads all branches |
 
 ## If a secret is committed
 

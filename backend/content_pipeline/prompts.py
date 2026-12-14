@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List
 
-PROMPT_VERSION = "p2-2026-12-v1"
+PROMPT_VERSION = "p2-2026-12-v2"
 
 SYSTEM = (
     "You are an experienced writer of English-language teaching materials (CEFR A1-C2). You write natural, "
@@ -150,7 +150,9 @@ def brainstorm(kind: str, *, category_label: str, sub_label: str, sub_brief: str
         what = {"phrasal_verb": "phrasal verbs (verb + particle)", "idiom": "idioms",
                 "expression": "fixed expressions or set phrases"}[entry_type]
         ask = (f'{n} distinct, widely used English {what} for "{sub_label}" ({sub_brief}), suitable for CEFR {level}. '
-               'Current usage only; nothing dated or rare. JSON: {"items": [{"headword": "...", "meaning": "a few words"}]}')
+               'Current usage only; nothing dated or rare. Each headword is a complete phrase as people say it (for example '
+               '"could you give me a hand"), never a frame with "..." or a placeholder. '
+               'JSON: {"items": [{"headword": "...", "meaning": "a few words"}]}')
     else:
         raise ValueError(kind)
     return _msgs(f"Category: {category_label}.\nGive {ask}\nDo not repeat or rephrase any of these existing items: {_avoid(avoid)}.")
@@ -177,7 +179,7 @@ def write(kind: str, briefs: List[Dict[str, Any]], *, level: str, sub_label: str
         spec = ('{"records": [{"headwords": [...], "spelling_confusion": true only for spelling/sound confusions, '
                 '"items": [{"headword", "part_of_speech", "meaning", "use" (when to choose it), "grammar" (the pattern), '
                 '"examples": 2-3 sentences that use the headword}] (one item per headword, same order), "summary" (2-3 '
-                'sentences: the real distinction), "typical_errors": 1-3 [{"wrong", "right"}], "questions": 3-4 '
+                'sentences: the real distinction), "typical_errors": 2-3 [{"wrong": a typical learner mistake, "right": the same sentence corrected}], "questions": 3-4 '
                 '[{"prompt" with exactly one ____ blank, "correct": the right headword (or its correct form), "wrong": '
                 'the other headword(s), "explanation"}], "regional_notes": []}]}')
         ex = {"records": [comparison_example()]}
@@ -196,10 +198,12 @@ def write(kind: str, briefs: List[Dict[str, Any]], *, level: str, sub_label: str
         ex = {"records": [word_example("phrasal_verb")]}
         task = f'Write one entry for each phrasal verb below. Theme: "{sub_label}". CEFR level: {level}.'
     elif kind == "word":
-        spec = ('{"records": [{"headword", "definition" (plain, accurate), "example" (a natural sentence that uses the '
+        spec = ('{"records": [{"headword" (the complete expression exactly as people say it; never a frame with "..."), '
+                '"definition" (plain, accurate), "example" (a natural sentence that uses the '
                 'exact expression), "easy_example", "register": formal|neutral|informal, "literal_meaning": for idioms '
                 'only, the literal picture in a few words, else null, "dialogue": 2-3 [{"speaker", "text"}] using the '
-                'expression naturally, "collocations": 0-3, "common_mistake": one sentence or null, "related": 0-3, '
+                'expression naturally, "collocations": 0-3 short phrases that CONTAIN the expression, "common_mistake": '
+                'one sentence or null, "related": 0-3 plain expressions without quote marks, '
                 '"regional_notes": [], "practice": {"context": {"sentence" with one ____ for the whole expression, '
                 '"correct": the expression in the right form, "wrong": [3 other expressions], "explanation"}}}]}')
         ex = {"records": [word_example("idiom")]}
@@ -227,6 +231,7 @@ def drills(focus: str, *, sub_label: str, level: str, n: int, avoid: List[str]) 
         f'Write {n} distinct pronunciation practice items for "{sub_label}" at CEFR {level}. Each item: '
         f'{DRILL_FIELDS[focus]}; variant: international (or british/american only if the item is about that accent). '
         'The tip is one or two sentences of practical advice for a learner (max 220 characters). Text that a learner '
-        f'repeats must be at most 200 characters. Do not repeat these existing items: {_avoid(avoid)}.\n'
+        'repeats must be at most 200 characters; every sentence starts with a capital letter and ends with . ? or !. '
+        f'Never repeat an item from this list. Do not repeat these existing items: {_avoid(avoid)}.\n'
         'JSON: {"records": [ ... ]}\n'
         f'Example of one minimal-pair item (shape only): {json.dumps(DRILL_EXAMPLE, ensure_ascii=False)}')

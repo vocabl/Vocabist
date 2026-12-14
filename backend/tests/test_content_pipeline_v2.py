@@ -101,6 +101,16 @@ def test_build_and_validate_scenario_and_failures():
     assert "submarine" not in [v["headword"] for v in R.build_scenario(raw, rid="lib-x-y", category="travel", level="A2")["vocabulary"]]
 
 
+def test_word_entries_drop_foreign_collocations_and_refuse_frames():
+    raw = {**prompts.word_example("idiom"), "collocations": ["get to the point quickly", "a meeting", "“quotes”"],
+           "related": ["“cut to the chase”"]}
+    w = R.build_word(raw, entry_type="idiom", level="B2", topic="business")
+    assert w["collocations"] == ["get to the point quickly"] and w["related"] == ["cut to the chase"]
+    frame = R.build_word({**prompts.word_example("idiom"), "headword": "Can I have ...?"}, entry_type="expression",
+                         level="A1", topic="everyday")
+    assert "template_headword" in R.validate_word(frame)["problems"]
+
+
 def test_comparison_word_drill_and_listening_validators():
     c = R.build_comparison(prompts.comparison_example(), rid="lib-hear-vs-listen-2", level="A1")
     assert R.validate_comparison(c)["ok"]
@@ -236,6 +246,25 @@ def test_runner_stops_after_consecutive_provider_failures(tmp_path, monkeypatch)
                     root=tmp_path / "v2", sleep=_nosleep)
     rep = asyncio.run(run.run())
     assert rep["stopped"] == "provider_failures" and rep["failed_calls"] == 3
+
+
+def test_rate_limits_back_off_instead_of_stopping_the_job(tmp_path, monkeypatch):
+    monkeypatch.setattr(RN, "plan_rows", lambda: [{"category": "scenarios", "sub": "directions", "level": "A1", "target": 2}])
+    waits = []
+
+    async def sleep(s):
+        waits.append(s)
+
+    async def limited(messages, **kw):
+        e = RuntimeError("all rate limited")
+        e.calls = [{"model": "nemotron-super-vl", "ok": False, "reason": "rate_limited", "usage": {}},
+                   {"model": "nemotron-bolt", "ok": False, "reason": "model_degraded", "usage": {}}]
+        raise e
+    run = RN.Runner(tmp_path / "r", ["scenarios"], call=limited, caps=_caps(max_calls=6, max_consecutive_failures=3),
+                    root=tmp_path / "v2", sleep=sleep)
+    rep = asyncio.run(run.run())
+    assert rep["stopped"] == "max_calls"                       # not "provider_failures": the key was only busy
+    assert waits == [30.0, 60.0, 120.0, 240.0, 240.0, 240.0]
 
 
 def test_merge_revalidates_dedups_appends_and_manifest(tmp_path, monkeypatch):

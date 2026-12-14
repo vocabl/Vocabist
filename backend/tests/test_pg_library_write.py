@@ -25,6 +25,10 @@ def one(conn, sql, *args):
         c.execute(sql, args if args else None)
         return c.fetchone()[0]
 
+from content_batches import library_records as _lr  # noqa: E402
+
+# the whole library (first edition plus second edition); every record is written in one transaction
+NS, NC = len(_lr("scenarios")), len(_lr("comparisons"))
 pytestmark = pytest.mark.skipif(not DSN, reason="VOCABIST_PG_TEST_DSN not set (PostgreSQL tests run in CI)")
 MIGRATION = os.path.join(BACKEND, "migrations", "proposed", "026_scenario_categories.sql")
 OTHER_TABLES = ("users", "user_word_progress", "analytics_events", "learning_sessions", "user_sessions",
@@ -69,7 +73,8 @@ def others(conn):
     return out
 
 
-def run(tmp_path, fp=None, ns=100, nc=149):
+def run(tmp_path, fp=None, ns=None, nc=None):
+    ns, nc = NS if ns is None else ns, NC if nc is None else nc
     import library_write as lw
     rc = lw.main(["import", "--out", str(tmp_path), "--confirm", lw.CONFIRM, "--backup-verified",
                   "--expect-project-sha256", fp or lw.fingerprint("vocabist"),
@@ -82,18 +87,18 @@ def test_import_then_rerun(pg, tmp_path):
     before = others(pg)
     rc, r = run(tmp_path)
     assert rc == 0 and r["result"] == "imported" and r["write"] == "committed", r
-    assert lib_counts(pg) == (100, 149, 249)
+    assert lib_counts(pg) == (NS, NC, NS + NC)
     assert one(pg, "SELECT count(*) FROM public.scenarios WHERE id LIKE 'lib-%' AND (status <> 'REVIEW' "
                    "OR provenance <> 'AI_GENERATED' OR reviewed_by IS NOT NULL OR reviewed_at IS NOT NULL)") == 0
     assert one(pg, "SELECT count(*) FROM public.word_comparisons WHERE id LIKE 'lib-%' AND (status <> 'REVIEW' "
                    "OR provenance <> 'AI_GENERATED' OR reviewed_by IS NOT NULL)") == 0
     assert one(pg, "SELECT count(*) FROM public.content_audit_log WHERE details->>'source' = 'prod-content-write' "
-                   "AND action = 'import' AND to_status = 'REVIEW' AND details->>'provenance' = 'AI_GENERATED'") == 249
+                   "AND action = 'import' AND to_status = 'REVIEW' AND details->>'provenance' = 'AI_GENERATED'") == NS + NC
     assert one(pg, "SELECT count(DISTINCT actor) FROM public.content_audit_log WHERE details->>'source' = 'prod-content-write' "
                    "AND actor = 'workflow:prod-content-write' AND details->>'version' = %s AND from_status IS NULL",
                __import__("content_batches").LIBRARY_VERSION) == 1
     assert one(pg, "SELECT count(*) FROM public.content_audit_log WHERE details->>'source' = 'prod-content-write' "
-                   "AND word_id LIKE 'scenario:lib-%'") == 100
+                   "AND word_id LIKE 'scenario:lib-%'") == NS
     assert r["verification"]["all_pending_review_ai_generated_unreviewed"] is True
     assert r["verification"]["previously_stored_rows_unchanged"] is True
     assert others(pg) == before                                        # nothing else changed
@@ -104,7 +109,7 @@ def test_import_then_rerun(pg, tmp_path):
     assert one(pg, "SELECT dialogue::text FROM public.scenarios WHERE id = %s", s["id"]) is not None
     rc, r = run(tmp_path)
     assert rc == 0 and r["result"] == "already_imported_nothing_written"
-    assert lib_counts(pg) == (100, 149, 249) and others(pg) == before
+    assert lib_counts(pg) == (NS, NC, NS + NC) and others(pg) == before
 
 
 def test_a_failure_inside_the_transaction_leaves_nothing(pg, tmp_path, monkeypatch):
@@ -144,12 +149,12 @@ def test_an_edited_row_with_the_same_id_is_never_overwritten(pg, tmp_path):
         c.execute("INSERT INTO public.scenarios (id, title, category, level, objective, context, status, provenance, "
                   "reviewed_by) VALUES (%s, 'Edited by an editor', %s, %s, 'Edited.', 'Edited.', 'PUBLISHED', "
                   "'AI_GENERATED', 'admin-1')", (s["id"], s["category"], s["level"]))
-    rc, r = run(tmp_path)                                              # 100 expected, 99 new: refused
+    rc, r = run(tmp_path)                                              # NS expected, NS - 1 new: refused
     assert rc == 1 and r["stopped"] == "plan_differs_from_expected_counts"
     assert lib_counts(pg) == (1, 0, 0)
-    rc, r = run(tmp_path, ns=99)                                       # after the owner re-checks
+    rc, r = run(tmp_path, ns=NS - 1)                                       # after the owner re-checks
     assert rc == 0 and r["result"] == "imported", r
-    assert lib_counts(pg) == (100, 149, 248)
+    assert lib_counts(pg) == (NS, NC, NS + NC - 1)
     assert one(pg, "SELECT title || '|' || status || '|' || reviewed_by FROM public.scenarios WHERE id = %s",
                s["id"]) == "Edited by an editor|PUBLISHED|admin-1"
 

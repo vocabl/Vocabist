@@ -184,7 +184,7 @@ def test_search_filters_and_pagination_at_library_size():
 
 def test_scenario_search_and_category_filter():
     hotels = cl.filter_rows(SCEN, text=cl.scenario_text, category_of=lambda s: s["category"], category="hotels")
-    assert len(hotels) == 5
+    assert len(hotels) == sum(1 for s in SCEN if s["category"] == "hotels") >= 5
     found = cl.filter_rows(SCEN, text=cl.scenario_text, category_of=lambda s: s["category"], q="check-in")
     assert found and len(found) < len(SCEN)
     a2 = cl.filter_rows(SCEN, text=cl.scenario_text, category_of=lambda s: s["category"], level="A2",
@@ -211,3 +211,18 @@ def test_registry_batches_are_named_and_disjoint():
     assert all(n.startswith("lib-") for n in list(SCENARIO_LIBRARY) + list(COMPARISON_LIBRARY))
     assert sum(len(b) for b in SCENARIO_LIBRARY.values()) == len(SCEN)
     assert sum(len(b) for b in COMPARISON_LIBRARY.values()) == len(COMP)
+
+
+def test_first_edition_is_unchanged_and_second_edition_follows_it():
+    """The first edition (imported to production in run 49227503197) stays exactly as imported, so
+    a re-import reports it skip_identical; second-edition batches come after it and never reuse an id."""
+    import hashlib
+    import json as _json
+    from content_batches import LIBRARIES_V1, library_records_v1
+    v1s, v1c = library_records_v1("scenarios"), library_records_v1("comparisons")
+    assert len(v1s) == 100 and len(v1c) == 149
+    assert list(SCENARIO_LIBRARY)[:len(LIBRARIES_V1["scenarios"])] == list(LIBRARIES_V1["scenarios"])
+    assert [r for _, r in library_records("scenarios")][:100] == [r for _, r in v1s]
+    assert [r for _, r in library_records("comparisons")][:149] == [r for _, r in v1c]
+    v2 = [n for n in list(SCENARIO_LIBRARY) + list(COMPARISON_LIBRARY) if n.startswith("lib-v2-")]
+    assert all(n not in LIBRARIES_V1["scenarios"] and n not in LIBRARIES_V1["comparisons"] for n in v2)

@@ -1,0 +1,200 @@
+{
+  "categories": {
+    "confused_words": {
+      "accepted": 34,
+      "by_level": {
+        "A1": 4,
+        "A2": 6,
+        "B1": 7,
+        "B2": 6,
+        "C1": 4,
+        "C2": 7
+      },
+      "by_sub": {
+        "academic-exam": 2,
+        "british-american": 5,
+        "context": 5,
+        "everyday": 5,
+        "formal-informal": 6,
+        "grammar": 2,
+        "phrasal-expressions": 3,
+        "spelling-sound": 6
+      },
+      "file_sha256": "4c6a44cfe5abd4f4e6ec399d90a81f9eef3695fdefc19820d7134888ff7d834d",
+      "flags_for_review": {
+        "ai_precheck_unavailable": 2,
+        "ai_precheck_uncertain": 7,
+        "regional_usage_claim": 6
+      },
+      "importable_now": true,
+      "kind": "comparison",
+      "label": "Confused words",
+      "models": {
+        "nemotron-lightning": 8,
+        "nemotron-super-vl": 26
+      },
+      "target": 1000
+    },
+    "idioms_expressions": {
+      "accepted": 62,
+      "by_level": {
+        "A2": 6,
+        "B1": 19,
+        "B2": 23,
+        "C1": 11,
+        "C2": 3
+      },
+      "by_sub": {
+        "academic-advanced": 7,
+        "conversational": 10,
+        "everyday-idioms": 14,
+        "figurative": 6,
+        "informal": 13,
+        "workplace-business": 12
+      },
+      "file_sha256": "5584cffb12b44c627b0656803be9673a2f1f450545a029bd8d2237693c3e1795",
+      "flags_for_review": {
+        "informal_register": 19
+      },
+      "importable_now": true,
+      "kind": "word",
+      "label": "Idioms and expressions",
+      "models": {
+        "nemotron-lightning": 8,
+        "nemotron-super-vl": 54
+      },
+      "target": 1000
+    },
+    "listen_repeat": {
+      "accepted": 1032,
+      "by_level": {
+        "A1": 89,
+        "A2": 255,
+        "B1": 287,
+        "B2": 253,
+        "C1": 148
+      },
+      "by_sub": {
+        "connected-speech": 86,
+        "consonants": 83,
+        "conversational-sentences": 55,
+        "everyday-sentences": 101,
+        "intonation": 147,
+        "linking": 115,
+        "minimal-pairs": 42,
+        "reduced-forms": 90,
+        "sentence-stress": 74,
+        "vowels": 80,
+        "word-stress": 90,
+        "words": 69
+      },
+      "file_sha256": "5a3ea1b4b00cb363366305772950f4dd44bcc229437429b48cec045be2cb4cbd",
+      "flags_for_review": {
+        "informal_spoken_form": 90,
+        "ipa_needs_expert_check": 357,
+        "pronunciation_detail_needs_expert_check": 1032,
+        "regional_usage_claim": 8
+      },
+      "importable_now": false,
+      "kind": "drill",
+      "label": "Listen and Repeat",
+      "models": {
+        "nemotron-lightning": 164,
+        "nemotron-super-vl": 868
+      },
+      "target": 2000
+    },
+    "listening": {
+      "accepted": 0,
+      "by_level": {},
+      "by_sub": {},
+      "file_sha256": null,
+      "flags_for_review": {},
+      "importable_now": false,
+      "kind": "listening",
+      "label": "Listening exercises",
+      "models": {},
+      "target": 1000
+    },
+    "phrasal_verbs": {
+      "accepted": 61,
+      "by_level": {
+        "A1": 5,
+        "A2": 7,
+        "B1": 11,
+        "B2": 19,
+        "C1": 16,
+        "C2": 3
+      },
+      "by_sub": {
+        "academic-advanced": 18,
+        "everyday": 13,
+        "travel-social": 10,
+        "work-business": 20
+      },
+      "file_sha256": "168f911dd49aefcce9d272e4e97276c6629d4196efbf4a69eb48921be774114f",
+      "flags_for_review": {
+        "ai_precheck_uncertain": 5,
+        "informal_register": 1,
+        "regional_usage_claim": 5
+      },
+      "importable_now": true,
+      "kind": "word",
+      "label": "Phrasal verbs",
+      "models": {
+        "nemotron-lightning": 6,
+        "nemotron-super-vl": 55
+      },
+      "target": 1000
+    },
+    "real_world_english": {
+      "accepted": 42,
+      "by_level": {
+        "A1": 8,
+        "A2": 12,
+        "B1": 13,
+        "B2": 8,
+        "C1": 1
+      },
+      "by_sub": {
+        "agreeing-disagreeing": 2,
+        "apologising": 4,
+        "informal": 2,
+        "messaging": 6,
+        "native-speaker": 4,
+        "opinions": 4,
+        "responding": 9,
+        "starting-ending": 2,
+        "uncertainty": 5,
+        "workplace": 4
+      },
+      "file_sha256": "98c5b7bff2a7e691e83d794ba9ff50076e2be3e64162f2a30d0af3b02a20c4b2",
+      "flags_for_review": {
+        "informal_register": 13,
+        "regional_usage_claim": 1
+      },
+      "importable_now": true,
+      "kind": "word",
+      "label": "Real-world English",
+      "models": {
+        "nemotron-lightning": 9,
+        "nemotron-super-vl": 33
+      },
+      "target": 1500
+    },
+    "scenarios": {
+      "accepted": 0,
+      "by_level": {},
+      "by_sub": {},
+      "file_sha256": null,
+      "flags_for_review": {},
+      "importable_now": true,
+      "kind": "scenario",
+      "label": "Real-world scenarios",
+      "models": {},
+      "target": 1000
+    }
+  },
+  "dataset_version": "library-2026-12-v2",
+  "total_accepted": 1231
+}

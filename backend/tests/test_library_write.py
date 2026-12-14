@@ -20,6 +20,9 @@ import library_write as lw  # noqa: E402
 import scenarios as sc  # noqa: E402
 from content_batches import library_records  # noqa: E402
 
+# the whole library: first edition (already in production) plus the second edition
+NS, NC = len(library_records("scenarios")), len(library_records("comparisons"))
+
 REF = "abcdefghijklmnopqrst"
 FP = lw.fingerprint(REF)
 SENTINEL = "SENTINEL-PRODUCTION-VALUE"
@@ -53,8 +56,8 @@ class FakeDb:
 
 
 def args(**kw):
-    base = dict(confirm=lw.CONFIRM, backup_verified=True, expect_project_sha256=FP, expect_scenarios=100,
-                expect_comparisons=149)
+    base = dict(confirm=lw.CONFIRM, backup_verified=True, expect_project_sha256=FP, expect_scenarios=NS,
+                expect_comparisons=NC)
     return SimpleNamespace(**{**base, **kw})
 
 
@@ -108,8 +111,8 @@ def test_full_import_writes_one_transaction_and_verifies(world):
     world["after"] = imported_state()
     r = lw.run(world["factory"], args(), "workflow:test")
     assert r["result"] == "imported" and r["write"] == "committed"
-    assert r["verification"] == {"planned": {"scenarios": 100, "comparisons": 149},
-                                 "stored_after": {"scenarios": 100, "comparisons": 149},
+    assert r["verification"] == {"planned": {"scenarios": NS, "comparisons": NC},
+                                 "stored_after": {"scenarios": NS, "comparisons": NC},
                                  "all_pending_review_ai_generated_unreviewed": True,
                                  "previously_stored_rows_unchanged": True}
     writes = [s for d in world["dbs"] for s in d.sql]
@@ -129,13 +132,13 @@ def test_plan_must_match_the_expected_counts(world):
     world["before"] = live([{**copy.deepcopy(s0), "title": "Edited by an editor", "status": "PUBLISHED",
                              "reviewed": True}])
     with pytest.raises(lw.Stop) as e:
-        lw.run(world["factory"], args(), "t")                       # 99 new, 100 expected
+        lw.run(world["factory"], args(), "t")                       # NS - 1 new, NS expected
     assert e.value.category == "plan_differs_from_expected_counts" and all(not d.sql for d in world["dbs"])
-    # the owner re-checks and expects 99: the edited row is skipped, never overwritten
+    # the owner re-checks and expects NS - 1: the edited row is skipped, never overwritten
     after = imported_state()
     after["rows"]["scenarios"][0] = world["before"]["rows"]["scenarios"][0]
     world["after"] = after
-    r = lw.run(world["factory"], args(expect_scenarios=99), "t")
+    r = lw.run(world["factory"], args(expect_scenarios=NS - 1), "t")
     assert r["result"] == "imported" and r["verification"]["previously_stored_rows_unchanged"]
     sql = next(s for d in world["dbs"] for s in d.sql)
     assert s0["id"] not in sql.split("INSERT INTO public.scenarios")[1].split("INSERT INTO public.content_audit_log")[0]
@@ -178,8 +181,8 @@ def test_write_sql_inserts_only_with_fixed_status_and_rollback_markers():
     assert code.count("'REVIEW', 'AI_GENERATED'") == 2
     for m in lw.MARKERS:
         assert m in code
-    assert "IF n <> 100 " in code and "IF n <> 149 " in code and "IF n <> 0 OR h <> ''" in code
-    assert len(rows["scenarios"]) == 100 and len(rows["comparisons"]) == 149
+    assert f"IF n <> {NS} " in code and f"IF n <> {NC} " in code and "IF n <> 0 OR h <> ''" in code
+    assert len(rows["scenarios"]) == NS and len(rows["comparisons"]) == NC
     assert set(rows["scenarios"][0]) == set(lw.WRITE_COLUMNS["scenarios"]) | {"_batch"}
     # scalar texts are dollar-quoted plain text, not JSON strings
     assert re.search(r"'import', \$v[0-9a-f]{16}\$workflow:test\$v[0-9a-f]{16}\$, NULL", sql)
@@ -197,7 +200,7 @@ def test_stored_state_digest_matches_postgres_c_collation():
 def test_public_output_holds_categories_only(world, tmp_path, capsys):
     world["db_kw"] = {"rc": 3, "err": f"ERROR:  duplicate key value violates unique constraint DETAIL: Key (id)=({SENTINEL})"}
     rc = lw.main(["import", "--out", str(tmp_path), "--confirm", lw.CONFIRM, "--backup-verified",
-                  "--expect-project-sha256", FP, "--expect-scenarios", "100", "--expect-comparisons", "149"],
+                  "--expect-project-sha256", FP, "--expect-scenarios", str(NS), "--expect-comparisons", str(NC)],
                  db_factory=world["factory"])
     out = capsys.readouterr().out + "".join(f.read_text() for f in tmp_path.iterdir())
     assert rc == 1 and "STOP: query_failed_rolled_back" in out

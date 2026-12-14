@@ -260,6 +260,8 @@ export const adminApi = {
   // Real-world English / Easily Confused Words library (repository drafts; preview works before import)
   library: (kind: LibraryKind, f: LibraryQuery = {}) => api<LibraryPreview>(`/admin/library?${libraryQuery(kind, f)}`),
   libraryRecord: (kind: LibraryKind, id: string) => api<LibraryRecord>(`/admin/library/${kind}/${encodeURIComponent(id)}`),
+  libraryBulk: (body: Record<string, unknown>) => api<LibraryBulkResult>(
+    '/admin/library/bulk-status', { method: 'POST', body, timeoutMs: 120000 }),
   importLibrary: (kind: LibraryKind, batch?: string) => api<LibraryImport>(
     '/admin/library/import', { method: 'POST', body: batch ? { kind, batch } : { kind }, timeoutMs: 120000 }),
   editScenario: (id: string, changes: Record<string, unknown>) =>
@@ -303,18 +305,26 @@ export const adminApi = {
 export type LibraryKind = 'scenarios' | 'comparisons';
 export type LibraryStatus = 'NOT_IMPORTED' | 'DRAFT' | 'REVIEW' | 'PUBLISHED' | 'ARCHIVED';
 export type LibraryQuery = { q?: string; category?: string | null; level?: string | null; status?: LibraryStatus | null;
-  batch?: string | null; offset?: number; limit?: number };
+  batch?: string | null; edition?: 'v1' | 'v2' | null; flag?: string | null; offset?: number; limit?: number };
 export type LibraryItem = {
   id: string; title: string; level: string; category: string; category_name: string; batch: string;
   status: LibraryStatus; review_state: string; needs_migration: boolean; edited_since_import: boolean;
   reviewed_by?: string | null; reviewed_at?: string | null; problems: string[];
   objective?: string; headwords?: string[]; summary?: string;
+  edition?: 'v1' | 'v2'; flags?: string[];
+  meta?: { sub?: string; model?: string; provider?: string; generated_at?: string; prompt_version?: string;
+    dataset_version?: string; run_id?: string; content_hash?: string };
 };
 export type LibraryPreview = {
   kind: LibraryKind; version: string; provenance: string; stored_error: string | null;
   items: LibraryItem[]; total: number; offset: number; limit: number; has_more: boolean; library_total: number;
   by_status: Record<string, number>; by_category: Record<string, number>; category_names: Record<string, string>;
   by_level: Record<string, number>; batches: Record<string, number>;
+  by_edition?: Record<string, number>; by_flag?: Record<string, number>;
+};
+export type LibraryBulkResult = {
+  kind: LibraryKind; action: 'reject' | 'publish'; changed: string[]; skipped: { id: string; status: string }[];
+  blocked: { id: string; blocking: string[] }[]; conflict: string[]; not_found: string[];
 };
 export type LibraryRecord = {
   item: LibraryItem; draft: Record<string, any>; stored: Record<string, any> | null; problems: string[];
@@ -330,7 +340,7 @@ export function libraryQuery(kind: LibraryKind, f: LibraryQuery): string {
   const sp = new URLSearchParams({ kind, offset: String(f.offset ?? 0), limit: String(f.limit ?? 20) });
   const q = (f.q ?? '').trim();
   if (q) sp.set('q', q.slice(0, 80));
-  for (const k of ['category', 'level', 'status', 'batch'] as const) { const v = f[k]; if (v) sp.set(k, v); }
+  for (const k of ['category', 'level', 'status', 'batch', 'edition', 'flag'] as const) { const v = f[k]; if (v) sp.set(k, v); }
   return sp.toString();
 }
 
