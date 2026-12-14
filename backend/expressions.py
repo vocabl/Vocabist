@@ -83,7 +83,7 @@ def expression_problems(word: Dict[str, Any]) -> List[Dict[str, str]]:
         ctx = items.get("context")
         if isinstance(ctx, dict) and _item_ok(ctx, needs_blank=True) and et in EXPRESSION_TYPES:
             right = " ".join(ctx["options"][ctx["answer"]].lower().split())
-            if right != hw and right.split()[-1] != hw.split()[-1]:
+            if right != hw and (not right or not hw or right.split()[-1] != hw.split()[-1]):
                 bad("MALFORMED_PRACTICE_ITEM", "practice_items.context", "the right option must be this expression")
     for i, r in enumerate(word.get("regional_notes") or []):
         if not isinstance(r, dict) or r.get("variant") not in VARIANTS or not str(r.get("note") or "").strip():

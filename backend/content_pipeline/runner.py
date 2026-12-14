@@ -36,12 +36,12 @@ from content_pipeline.taxonomy import CATEGORIES, plan_rows
 
 WRITE_BATCH = {"scenario": 1, "listening": 1, "comparison": 2, "word": 2}
 DRILLS_PER_CALL = 8
-BRAINSTORM_N = 10
+BRAINSTORM_N = 15
 MAX_TOKENS = {"brainstorm": 1500, "scenario": 3200, "listening": 3400, "comparison": 3200, "word": 4000, "drill": 3000,
               "precheck": 1800}
 PRECHECK_REJECT = ("needs_correction", "blocked")
 TEMPERATURE = {"brainstorm": 0.9, "write": 0.6}
-SATURATE_AFTER = 3              # brainstorms in a row that yield nothing new
+SATURATE_AFTER = 4              # brainstorms in a row that yield nothing new
 WORD_TOPIC = {"work-business": "business", "workplace-business": "business", "workplace": "business",
               "professional": "business", "academic-advanced": "academic"}
 
@@ -137,6 +137,15 @@ class Runner:
         if kind == "word" and self.known_words is None:
             self.known_words = {nz.headword_key(w.get("headword")) for w in dataset.existing("word", root=self.root)}
         return self.ix[kind]
+
+    def _words_of_type(self, entry_type: str) -> List[Dict[str, Any]]:
+        if not hasattr(self, "_by_type"):
+            self._by_type: Dict[str, List[Dict[str, Any]]] = {}
+            words = dataset.existing("word", root=self.root) + [e["record"] for c in self.categories
+                                                                  if CATEGORIES[c].kind == "word" for e in self._accepted_here(c)]
+            for w in words:
+                self._by_type.setdefault(w.get("entry_type") or "word", []).append(w)
+        return self._by_type.get(entry_type, [])
 
     def _cell_key(self, row) -> str:
         return f"{row['category']}|{row['sub']}|{row['level']}"
@@ -240,6 +249,11 @@ class Runner:
         kind = CATEGORIES[category].kind
         ix = self._index(category)
         labels = [k.split(":", 1)[1] for k in ix.keys]
+        if kind == "word":
+            # the model avoids what it is shown: show entries of the same type (all phrasal verbs, all idioms ...)
+            store = CATEGORIES[category].sub(row["sub"]).store
+            same = [nz.headword_key(w.get("headword")) for w in self._words_of_type(store)]
+            return same[-200:] + [str(b.get("headword")) for b in self._cell(row)["briefs"]]
         pending = [str(b.get("title") or b.get("headword") or "/".join(b.get("headwords") or []))
                    for b in self._cell(row)["briefs"]]
         if kind == "comparison":
@@ -341,7 +355,10 @@ class Runner:
         cat = CATEGORIES[row["category"]]
         cell = self._cell(row)
         ix = self._index(row["category"])
-        v = R.validate_word(r, known_headwords=self.known_words) if cat.kind == "word" else R.VALIDATORS[cat.kind](r)
+        try:
+            v = R.validate_word(r, known_headwords=self.known_words) if cat.kind == "word" else R.VALIDATORS[cat.kind](r)
+        except Exception as e:  # noqa: BLE001  one malformed record never ends the run
+            v = {"ok": False, "problems": [f"validator_error:{type(e).__name__}"], "flags": []}
         d = ix.check(r) if v["ok"] else None
         meta = {"sub": row["sub"], "level": row["level"], "model": res.model_key, "provider": res.provider,
                 "served_model": getattr(res, "served_model", None), "fallback_used": res.fallback_used,
@@ -364,6 +381,7 @@ class Runner:
         ix.add(r)
         if cat.kind == "word":
             self.known_words.add(nz.headword_key(r.get("headword")))
+            self._words_of_type(r.get("entry_type") or "word").append(r)
         cell["accepted"] += 1
         self._append("accepted", row["category"], {"record": r, "meta": {**meta, "validation": {"flags": sorted(set(flags))},
                                                                              "content_hash": nz.content_hash(r)}})
@@ -433,6 +451,11 @@ class Runner:
         self._tokens0 = self.state["tokens"]["total"] + self.state["tokens"]["estimated_total"]
         self.state["run_ids"].append(self.run_id)
         self.state["stopped"] = None
+        if self.state.get("prompt_version") != prompts.PROMPT_VERSION:
+            # new prompts may find what the old ones could not: saturation is re-tested
+            for cell in self.state["cells"].values():
+                cell["saturated"], cell["empty_brainstorms"] = False, 0
+            self.state["prompt_version"] = prompts.PROMPT_VERSION
         rows = [r for r in plan_rows() if r["category"] in self.categories]
         repo = self._done_in_repo()
         # accepted counts always come from the files present: a restored checkpoint without its

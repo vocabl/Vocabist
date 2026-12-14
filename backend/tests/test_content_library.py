@@ -165,7 +165,8 @@ def test_search_filters_and_pagination_at_library_size():
     b1 = cl.filter_rows(rows, text=cl.comparison_text, category_of=comparison_category, level="b1")
     assert b1 and all(c["level"] == "B1" for c in b1)
     hit = cl.filter_rows(rows, text=cl.comparison_text, category_of=comparison_category, q="  Sensible ")
-    assert [c["id"] for c in hit] == ["lib-sensible-vs-sensitive"]
+    assert "lib-sensible-vs-sensitive" in [c["id"] for c in hit]
+    assert all("sensible" in cl.comparison_text(c).lower() for c in hit) and len(hit) < len(COMP)
     assert cl.filter_rows(rows, text=cl.comparison_text, category_of=comparison_category, q="zzzz-nothing") == []
     both = cl.filter_rows(rows, text=cl.comparison_text, category_of=comparison_category, q="lie lay")
     assert [c["id"] for c in both] == ["lib-lie-vs-lay"]

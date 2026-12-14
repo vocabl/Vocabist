@@ -88,7 +88,7 @@ def common_problems(record: Dict[str, Any]) -> Tuple[List[str], List[str]]:
     if re.search(r"https?://|www\.|\.mp3|\.wav", blob):
         problems.append("url_or_audio_reference")
     for s in SENSITIVE:
-        if s in blob:
+        if re.search(r"\b" + re.escape(s), blob):          # word start: "grapes" is not a match
             flags.append(f"sensitive_topic:{s}")
     if any(w in f" {blob} " for w in REGIONAL_WORDS) or record.get("regional_notes"):
         flags.append("regional_usage_claim")
@@ -265,7 +265,11 @@ def build_word(raw: Dict[str, Any], *, entry_type: str, level: str, topic: str) 
                 if isinstance(n, dict)]
     # relation and collocation lists hold plain phrases: no quote marks; a collocation must contain
     # the expression itself (content_quality MALFORMED_COLLOCATIONS)
-    plain = lambda v: _QUOTE_CHARS.sub("", _clean(v)).strip()  # noqa: E731
+    def plain(v: Any) -> str:
+        t = _clean(v)
+        if "..." in t or "…" in t:
+            return ""                                   # a frame ("Could you ...?") is not a relation
+        return re.sub(r"[?!.,;:]+", "", _QUOTE_CHARS.sub("", t)).strip()
     related = [plain(r) for r in _list(raw.get("related")) if plain(r) and plain(r).lower() != head.lower()][:6]
     colls = [plain(c) for c in _list(raw.get("collocations")) if plain(c) and uses_word(plain(c), head)][:6]
     common = dict(register=register, regional=regional, related=related,
@@ -288,6 +292,8 @@ def build_word(raw: Dict[str, Any], *, entry_type: str, level: str, topic: str) 
 def validate_word(w: Dict[str, Any], *, known_headwords: Optional[set] = None) -> Dict[str, Any]:
     import content_quality as cq
     import content_validation as cv
+    if not str(w.get("headword") or "").strip():
+        return _result(["missing_headword"], [])
     problems = []
     res = cv.validate_word(dict(w))
     problems += [f"schema:{e['code']}" for e in (res.to_dict().get("errors") or [])]
