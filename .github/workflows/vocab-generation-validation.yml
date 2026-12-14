@@ -9,7 +9,12 @@ name: Vocabulary generation validation (isolated stack, bounded, live)
 # Bounds (all on this throwaway stack only):
 #   AI_TOKEN_BUDGET_VOCABULARY_GENERATION=6000000  daily ledger: the gateway refuses any call beyond it
 #   engine defaults (150 batches / 3,600 s / 2M tokens per job / 4 consecutive failures) for 50, 100, 250;
-#   VOCAB_GEN_MAX_BATCHES=30 for the 500-word job, stricter than the default, so that it must resume
+#   phase "limits" (each STRICTER than the defaults, to exercise the paths the default run did not need):
+#     VOCAB_GEN_CANDIDATE_FACTOR=1 + VOCAB_GEN_MAX_CANDIDATES=400: a 250-word job must pass the candidate checkpoint
+#       (continuation) and stay under the hard limit
+#     VOCAB_GEN_CANDIDATE_FACTOR=1 + VOCAB_GEN_MAX_CANDIDATES=200: a 250-word job must stop at the hard limit with an
+#       accurate reason, then finish through Resume
+#     VOCAB_GEN_MAX_BATCHES=8: a 500-word job must continue through several resumes without repeating a word
 #   AI_MONITOR_SCHEDULER=off: no background pings
 # Runs when this workflow or backend/benchmarks/vocab_generation/RUN changes on the PR branch, or manually.
 on:
@@ -23,9 +28,9 @@ on:
       targets:
         description: Targets before the 500-word resume test
         default: "50,100,250"
-      run_500:
-        description: Run the 500-word resume test
-        default: "yes"
+      phase:
+        description: "default (50/100/250/500 at the engine defaults), limits (continuation, hard limit, resumes) or all"
+        default: "all"
 
 permissions:
   contents: read
@@ -102,17 +107,42 @@ jobs:
         working-directory: backend
         run: python tools/vocab_generation_validation.py checks --out "$OUT/bolt_checks.json"
       - name: Jobs at the default engine limits
-        working-directory: backend
-        run: python tools/vocab_generation_validation.py run --targets "${{ github.event.inputs.targets || '50,100,250' }}" --out "$OUT/jobs_default.json"
-      - name: 500-word job with a stricter per-run batch limit (must continue through resumes)
-        if: ${{ (github.event.inputs.run_500 || 'yes') == 'yes' }}
+        if: ${{ contains(fromJSON('["default","all"]'), github.event.inputs.phase || 'all') }}
         working-directory: backend
         env:
           NVIDIA_LIVE_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-          VOCAB_GEN_MAX_BATCHES: "30"
         run: |
           bash ../.github/scripts/e2e-stack.sh restart-api live
-          python tools/vocab_generation_validation.py run --targets 500 --max-resumes 5 --out "$OUT/jobs_500.json"
+          python tools/vocab_generation_validation.py run --label default --targets "${{ github.event.inputs.targets || '50,100,250,500' }}" --out "$OUT/jobs_default.json"
+      - name: "Limits 1: continuation past the candidate checkpoint (250 words, checkpoint 1x, hard limit 400)"
+        if: ${{ contains(fromJSON('["limits","all"]'), github.event.inputs.phase || 'all') }}
+        working-directory: backend
+        env:
+          NVIDIA_LIVE_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          VOCAB_GEN_CANDIDATE_FACTOR: "1"
+          VOCAB_GEN_MAX_CANDIDATES: "400"
+        run: |
+          bash ../.github/scripts/e2e-stack.sh restart-api live
+          python tools/vocab_generation_validation.py run --label continuation --targets 250 --cefr B2 --max-resumes 0 --out "$OUT/jobs_continuation.json"
+      - name: "Limits 2: hard candidate limit, then Resume (250 words, hard limit 200 per run)"
+        if: ${{ contains(fromJSON('["limits","all"]'), github.event.inputs.phase || 'all') }}
+        working-directory: backend
+        env:
+          NVIDIA_LIVE_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          VOCAB_GEN_CANDIDATE_FACTOR: "1"
+          VOCAB_GEN_MAX_CANDIDATES: "200"
+        run: |
+          bash ../.github/scripts/e2e-stack.sh restart-api live
+          python tools/vocab_generation_validation.py run --label hard_limit --targets 250 --cefr C1 --max-resumes 5 --out "$OUT/jobs_hard_limit.json"
+      - name: "Limits 3: 500 words through several resumes (8 batches per run)"
+        if: ${{ contains(fromJSON('["limits","all"]'), github.event.inputs.phase || 'all') }}
+        working-directory: backend
+        env:
+          NVIDIA_LIVE_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          VOCAB_GEN_MAX_BATCHES: "8"
+        run: |
+          bash ../.github/scripts/e2e-stack.sh restart-api live
+          python tools/vocab_generation_validation.py run --label resumes --targets 500 --max-resumes 5 --out "$OUT/jobs_resumes.json"
       - name: Leak check and summary
         if: always()
         env:

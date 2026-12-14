@@ -1,3 +1,3 @@
 Vocabulary generation validation marker (docs/ai/VOCABULARY_GENERATION_VALIDATION.md).
 Changing this file on fix/vocab-generation-regression starts .github/workflows/vocab-generation-validation.yml.
-validation 2
+validation 3: default + limits phases

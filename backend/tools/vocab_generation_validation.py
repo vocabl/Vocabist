@@ -216,6 +216,8 @@ def reconcile(conn, job_id: str, job_tokens: Dict[str, Any]) -> Dict[str, Any]:
 
 # --------------------------------------------------------------------------- Bolt checks
 def bolt_checks(api: Api, conn) -> Dict[str, Any]:
+    # router resolution only (no provider call is made here); resolve_chain drops providers without a key
+    os.environ.setdefault("NVIDIA_API_KEY", "resolution-check-only")
     from ai import router
     from ai.schemas import Task
     R: Dict[str, Any] = {}
@@ -278,6 +280,8 @@ def main(argv=None) -> int:
     ap.add_argument("--targets", default="50,100,250")
     ap.add_argument("--max-run-s", type=float, default=4200)
     ap.add_argument("--max-resumes", type=int, default=5)
+    ap.add_argument("--cefr", default=None, help="override the level of every job of this step")
+    ap.add_argument("--label", default="")
     a = ap.parse_args(argv)
     conn = connect(a.dsn)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
@@ -293,6 +297,8 @@ def main(argv=None) -> int:
             jobs = []
             for t in [int(x) for x in a.targets.split(",") if x]:
                 params = {"count": t, "part_of_speech": "mixed", "enrichment_level": "standard", **settings.get(t, {})}
+                if a.cefr:
+                    params["cefr"] = a.cefr
                 print(f"job target {t}: {params}", flush=True)
                 j = run_job(api, params, a.max_run_s, a.max_resumes)
                 j["reconciliation"] = reconcile(conn, j["job_id"], j["final"].get("tokens"))
@@ -302,7 +308,8 @@ def main(argv=None) -> int:
                       f"{f['resume_count']} tokens {(f['tokens'] or {}).get('total')} in {j['seconds']} s", flush=True)
                 jobs.append(j)
             bank = {r["id"] for r in bank_rows()}
-            R = {"jobs": jobs, "database": db_checks(conn, jobs, bank)}
+            R = {"label": a.label, "engine_env": {k: v for k, v in os.environ.items() if k.startswith("VOCAB_GEN_")},
+                 "jobs": jobs, "database": db_checks(conn, jobs, bank)}
     with open(a.out, "w", encoding="utf-8") as fh:
         json.dump(R, fh, indent=1, sort_keys=True, default=str)
     print(json.dumps(R if a.step == "seed" else {k: v for k, v in R.items() if k != "_job" and k != "jobs"},
