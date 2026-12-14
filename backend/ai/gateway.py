@@ -284,7 +284,10 @@ class Gateway:
         (e.g. a translation in the wrong language); the chain then moves on. exclude_models: keys skipped for
         this request (a generation job's models that rejected its request or are degraded in this run)."""
         cfg = await state_store.load_config()
-        chain = router.resolve_chain(task, cfg, prefer_model, exclude=exclude_models)
+        chain = router.resolve_chain(task, cfg, prefer_model)
+        if exclude_models:
+            # filtered here, not in resolve_chain, so tools that replace resolve_chain (benchmark pinning) still work
+            chain = [s for s in chain if s.key not in set(exclude_models)]
         request_id = uuid.uuid4().hex
         attempts: List[Dict[str, Any]] = []
 

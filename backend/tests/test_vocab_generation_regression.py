@@ -399,7 +399,7 @@ def test_6_bolt_is_never_selected_for_vocabulary_generation():
     problems = router.validate_chain(T, ["nemotron-super-vl", "nemotron-bolt"])
     assert any("quarantined for vocabulary_generation" in p for p in problems)
     view = {r["task"]: r for r in router.routing_view(override)}[T]
-    assert "nemotron-bolt" in view["quarantined_models"] and "degraded" in view["quarantined_models"]["nemotron-bolt"]
+    assert "nemotron-bolt" in view["quarantined_models"] and "degraded" in view["quarantined_models"]["nemotron-bolt"].lower()
     assert any("never called" in w for w in view["warnings"])
 
 

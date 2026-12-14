@@ -189,8 +189,7 @@ def test_routing_view_reports_policy_timeouts_and_roles():
     rows = {r["task"]: r for r in router.routing_view({})}
     assert set(rows) == set(ALL_TASKS)
     gen = rows[Task.VOCABULARY_GENERATION]
-    assert [c["key"] for c in gen["chain_detail"]] == ["nemotron-super-vl", "nemotron-bolt", "inkling-2-mini",
-                                                       "nemotron-lightning"]
+    assert [c["key"] for c in gen["chain_detail"]] == ["nemotron-super-vl", "inkling-2-mini", "nemotron-lightning"]
     assert gen["chain_detail"][0]["role"] == "primary" and gen["chain_detail"][1]["role"] == "fallback"
     assert all(c["timeout_s"] for c in gen["chain_detail"])
     assert gen["policy"]["output_validation"] == "json" and gen["default_chain"] == gen["chain"]
