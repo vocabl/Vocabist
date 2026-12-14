@@ -56,16 +56,38 @@ sys.path.insert(0, str(HERE))
 import library_import as ro  # noqa: E402  (error_category only)
 from content_batches import LIBRARY_VERSION  # noqa: E402
 
-FORMAT = "vocabist-content-backup/1"
-TABLES = ("scenarios", "word_comparisons", "content_audit_log")
+# Format 2 (Track B): adds the word content (words, topics) and, once migration 030 is applied,
+# the listening and Listen and Repeat tables. Format 1 bundles are refused (manifest_invalid).
+FORMAT = "vocabist-content-backup/2"
+CORE_TABLES = ("scenarios", "word_comparisons", "content_audit_log")
+WORD_TABLES = ("topics", "words")
+REQUIRED_TABLES = CORE_TABLES + WORD_TABLES
+OPTIONAL_TABLES = ("listening_exercises", "pronunciation_drills")          # migration 030
+KNOWN_TABLES = REQUIRED_TABLES + OPTIONAL_TABLES
+TABLES = REQUIRED_TABLES
 SEQUENCES = ("content_audit_log_id_seq",)
-FUNCTIONS = ("set_scenario_status", "set_comparison_status", "set_word_status")
+# set_updated_at is the BEFORE UPDATE trigger function of public.words (migration 007)
+REQUIRED_FUNCTIONS = ("set_scenario_status", "set_comparison_status", "set_word_status", "set_updated_at")
+OPTIONAL_FUNCTIONS = {"listening_exercises": "set_listening_status", "pronunciation_drills": "set_drill_status"}
+FUNCTIONS = REQUIRED_FUNCTIONS
+# extensions a covered index or column may depend on (pg_trgm: the words trigram indexes); the
+# restore recreates each in the same schema as in production, or the catalog would differ
+EXTENSIONS_ALLOWED = ("pg_trgm", "vector", "pgcrypto", "citext", "unaccent", "uuid-ossp")
+EXT_SCHEMA_RE = re.compile(r"[a-z_][a-z0-9_]{0,62}")
+
+
+def coverage_for(present) -> tuple:
+    """(tables, functions) a backup covers, given the KNOWN tables present in the source."""
+    present = set(present)
+    tables = REQUIRED_TABLES + tuple(t for t in OPTIONAL_TABLES if t in present)
+    functions = REQUIRED_FUNCTIONS + tuple(OPTIONAL_FUNCTIONS[t] for t in OPTIONAL_TABLES if t in present)
+    return tables, functions
 MEMBERS = ("manifest.json", "catalog.json", "functions.sql", "content.dump")
 CIPHERTEXT, PUBLIC_MANIFEST, CHECKSUMS = "backup.tar.gpg", "manifest.public.json", "SHA256SUMS"
 LIB_FILTER = {"scenarios": "id LIKE 'lib-%'", "word_comparisons": "id LIKE 'lib-%'",
               "content_audit_log": "details->>'source' = 'prod-content-write'"}
 # migrations that define the covered objects (a changed file means a different schema version)
-MIGRATION_PREFIXES = ("018_", "022_", "023_", "026_")
+MIGRATION_PREFIXES = ("001_", "002_", "007_", "018_", "021_", "022_", "023_", "026_", "030_")
 ROLE_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
 MAX_MEMBER_BYTES = 512 * 1024 * 1024
 DEFAULT_MAX_AGE_HOURS = 24
@@ -221,12 +243,14 @@ def _grants(acl: str, owner: str, excl: str) -> str:
             f"WHERE g.grantee <> ALL ({excl}))")
 
 
-def catalog_sql(exclude_roles=()) -> str:
+def catalog_sql(exclude_roles=(), tables=REQUIRED_TABLES, functions=REQUIRED_FUNCTIONS) -> str:
     """One JSON value describing every covered object. Roles in exclude_roles (the source's owner
-    names, when checking a restore that is owned by someone else) are left out of the grants."""
+    names, when checking a restore that is owned by someone else) are left out of the grants.
+    Run with search_path = pg_catalog on both sides, so every name is printed schema-qualified."""
     excl = _lit(exclude_roles)
-    names = _lit([*TABLES, *SEQUENCES])
-    funcs = _lit(FUNCTIONS)
+    names = _lit([*tables, *SEQUENCES])
+    rels = _lit(tables)
+    funcs = _lit(functions)
     return f"""SELECT jsonb_build_object(
  'objects', (SELECT coalesce(jsonb_object_agg(c.relname, jsonb_build_object(
     'kind', c.relkind::text, 'rls', c.relrowsecurity, 'force_rls', c.relforcerowsecurity,
@@ -257,26 +281,46 @@ def catalog_sql(exclude_roles=()) -> str:
     'last_value', s.last_value)), '{{}}'::jsonb) FROM pg_sequences s
     WHERE s.schemaname = 'public' AND s.sequencename = ANY ({names})),
  'owners', (SELECT coalesce(jsonb_agg(DISTINCT pg_get_userbyid(c.relowner)), '[]'::jsonb) FROM pg_class c
-    WHERE c.relnamespace = 'public'::regnamespace AND c.relname = ANY ({names}))
+    WHERE c.relnamespace = 'public'::regnamespace AND c.relname = ANY ({names})),
+ 'extensions', (SELECT coalesce(jsonb_agg(DISTINCT jsonb_build_array(e.extname, e.extnamespace::regnamespace::text)), '[]'::jsonb)
+    FROM pg_extension e JOIN pg_depend d ON d.refclassid = 'pg_extension'::regclass AND d.refobjid = e.oid AND d.deptype = 'e'
+    WHERE (d.classid = 'pg_opclass'::regclass AND d.objid IN (
+             SELECT unnest(i.indclass::oid[]) FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid
+             WHERE c.relnamespace = 'public'::regnamespace AND c.relname = ANY ({rels})))
+       OR (d.classid = 'pg_type'::regclass AND d.objid IN (
+             SELECT a.atttypid FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+             WHERE c.relnamespace = 'public'::regnamespace AND c.relname = ANY ({rels}) AND a.attnum > 0)))
 )::text"""
 
 
-def digest_sql() -> str:
+def digest_sql(tables=REQUIRED_TABLES) -> str:
+    """Row count and SHA-256 over every row's JSON, in a fixed order (works for any primary key)."""
     parts = []
-    for t in TABLES:
+    for t in tables:
+        if t not in KNOWN_TABLES:
+            raise Stop("internal_unknown_table")
+        lib = f", 'library_rows', count(*) FILTER (WHERE {LIB_FILTER[t]})" if t in LIB_FILTER else ""
         parts.append(f"'{t}', (SELECT jsonb_build_object('rows', count(*), 'sha256', encode(sha256(convert_to(coalesce("
-                     f"string_agg(to_jsonb(x)::text, E'\\n' ORDER BY x.id::text COLLATE \"C\"), ''), 'UTF8')), 'hex'), "
-                     f"'library_rows', count(*) FILTER (WHERE {LIB_FILTER[t]})) FROM public.{t} x)")
+                     f"string_agg(to_jsonb(x)::text, E'\\n' ORDER BY to_jsonb(x)::text COLLATE \"C\"), ''), 'UTF8')), 'hex'){lib}) "
+                     f"FROM public.{t} x)")
     return "SELECT jsonb_build_object(" + ", ".join(parts) + ")::text"
 
 
-FUNCTION_DEFS_SQL = f"""SELECT coalesce(jsonb_agg(jsonb_build_object('signature', quote_ident(n.nspname) || '.' || quote_ident(p.proname)
+COVERAGE_SQL = ("SELECT coalesce(jsonb_agg(c.relname ORDER BY c.relname), '[]'::jsonb)::text FROM pg_class c "
+                f"WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname = ANY ({_lit(KNOWN_TABLES)})")
+
+
+def function_defs_sql(functions=REQUIRED_FUNCTIONS) -> str:
+    return f"""SELECT coalesce(jsonb_agg(jsonb_build_object('signature', quote_ident(n.nspname) || '.' || quote_ident(p.proname)
   || '(' || pg_get_function_identity_arguments(p.oid) || ')', 'definition', pg_get_functiondef(p.oid),
   'grants', {_grants('p.proacl', 'p.proowner', "ARRAY[]::text[]")}) ORDER BY p.oid), '[]'::jsonb)::text
 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-WHERE p.pronamespace = 'public'::regnamespace AND p.proname = ANY ({_lit(FUNCTIONS)})"""
+WHERE p.pronamespace = 'public'::regnamespace AND p.proname = ANY ({_lit(functions)})"""
 
-SESSION_SQL = ("SET TIME ZONE 'UTC'; SET LOCAL statement_timeout = '120s'; "
+
+FUNCTION_DEFS_SQL = function_defs_sql()
+
+SESSION_SQL = ("SET TIME ZONE 'UTC'; SET LOCAL statement_timeout = '120s'; SET LOCAL search_path = pg_catalog; "
                "SELECT jsonb_build_object('server_version_num', current_setting('server_version_num')::int, "
                "'read_only', current_setting('transaction_read_only'), "
                "'created_at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'))::text")
@@ -361,9 +405,9 @@ class Snapshot:
         self.err.close()
 
 
-def dump_tables(db, snapshot_id: str, dest: Path) -> None:
+def dump_tables(db, snapshot_id: str, dest: Path, tables=REQUIRED_TABLES) -> None:
     cmd = ["pg_dump", "--format=custom", "--no-owner", "--no-tablespaces", "--strict-names", "--lock-wait-timeout=30000",
-           f"--snapshot={snapshot_id}", f"--file={dest}", *[a for t in TABLES for a in ("--table", f"public.{t}")]]
+           f"--snapshot={snapshot_id}", f"--file={dest}", *[a for t in tables for a in ("--table", f"public.{t}")]]
     p = run(cmd, env=prod_env(db))
     if p.returncode != 0 or not dest.is_file() or dest.stat().st_size == 0:
         raise Stop("pg_dump_failed_" + ro.error_category(p.stderr))
@@ -447,8 +491,10 @@ def rehearse(members: dict, admin_dsn: str) -> list:
         catalog = json.loads(members["catalog.json"])
     except ValueError:
         raise Stop("catalog_unreadable")
-    if "owners" not in catalog or "objects" not in catalog:
+    if "owners" not in catalog or "objects" not in catalog or "extensions" not in catalog:
         raise Stop("catalog_incomplete")
+    tables = tuple(manifest.get("tables") or ())
+    functions = tuple(manifest.get("functions") or ())
     d = Disposable(admin_dsn)
     work = Path(tempfile.mkdtemp(prefix="vocabist-restore-work-"))
     os.chmod(work, 0o700)
@@ -456,13 +502,13 @@ def rehearse(members: dict, admin_dsn: str) -> list:
     try:
         dump = work / "content.dump"
         dump.write_bytes(members["content.dump"])
-        # the archive must hold exactly the three tables' data: nothing narrower, nothing wider
+        # the archive must hold exactly the covered tables' data: nothing narrower, nothing wider
         toc = run(["pg_restore", "--list", str(dump)], env=tool_env())
         if toc.returncode != 0:
             raise Stop("dump_unreadable")
         data = sorted(re.findall(r"TABLE DATA public (\S+)", toc.stdout))
-        if data != sorted(TABLES):
-            raise Stop("incomplete_backup" if set(TABLES) - set(data) else "unexpected_tables_in_backup")
+        if data != sorted(tables):
+            raise Stop("incomplete_backup" if set(tables) - set(data) else "unexpected_tables_in_backup")
         passed.append("archive_lists_exactly_the_covered_tables")
 
         roles = set(catalog["owners"])
@@ -479,36 +525,57 @@ def rehearse(members: dict, admin_dsn: str) -> list:
                    f'CREATE ROLE "{r}" NOLOGIN; END IF; END $$;')
             if d.psql(d.name, ["-c", sql]).returncode != 0:
                 raise Stop("restore_roles_failed")
-        r = run(["pg_restore", "--no-owner", "--exit-on-error", "--single-transaction", f"--dbname={d.name}", str(dump)],
-                env=d.base)
-        if r.returncode != 0:
-            raise Stop("restore_failed_" + ro.error_category(r.stderr))
-        passed.append("archive_restored_in_one_transaction")
-        fr = d.psql(d.name, ["-1", "-f", "-"], stdin=members["functions.sql"].decode("utf8"))
+        # extensions first (same schema as the source), then tables, then the functions (the words
+        # trigger needs set_updated_at), then data, indexes, constraints and triggers: one script,
+        # one transaction, so a failure leaves nothing half-restored
+        ext_sql = []
+        for name, schema in catalog["extensions"]:
+            if name not in EXTENSIONS_ALLOWED or not EXT_SCHEMA_RE.fullmatch(schema):
+                raise Stop("catalog_extension_not_allowed")
+            ext_sql.append(f'CREATE SCHEMA IF NOT EXISTS "{schema}";\nCREATE EXTENSION IF NOT EXISTS "{name}" WITH SCHEMA "{schema}";')
+        sections = {}
+        for sec in ("pre-data", "data", "post-data"):
+            r = run(["pg_restore", "--no-owner", f"--section={sec}", "--file=-", str(dump)], env=tool_env())
+            if r.returncode != 0:
+                raise Stop("dump_unreadable")
+            sections[sec] = r.stdout
+        parts = [("extensions", "\n".join(ext_sql)), ("pre-data", sections["pre-data"]),
+                 ("functions", members["functions.sql"].decode("utf8")), ("data", sections["data"]),
+                 ("post-data", sections["post-data"])]
+        script, starts = "", []
+        for label, text in parts:
+            starts.append((script.count("\n") + 1, label))
+            script += text.rstrip("\n") + "\n"
+        fr = d.psql(d.name, ["-1", "-f", "-"], stdin=script, timeout=1800)
         if fr.returncode != 0:
-            raise Stop("restore_functions_failed")
-        passed.append("functions_recreated")
+            err = fr.stderr or ""
+            m = re.search(r"psql:<stdin>:(\d+):", err)
+            where = next((lab for first, lab in reversed(starts) if m and int(m.group(1)) >= first), "")
+            if where == "functions":
+                raise Stop("restore_functions_failed")
+            raise Stop("restore_failed_" + ro.error_category(err))
+        passed += ["archive_restored_in_one_transaction", "functions_recreated"]
 
         def one(sql: str) -> dict:
-            p = d.psql(d.name, ["-c", "SET TIME ZONE 'UTC'", "-c", sql])
+            p = d.psql(d.name, ["-c", "SET TIME ZONE 'UTC'", "-c", "SET search_path = pg_catalog", "-c", sql])
             if p.returncode != 0 or not p.stdout.strip():
                 raise Stop("restore_check_query_failed")
             return json.loads(p.stdout.strip().splitlines()[-1])
-        restored = one(catalog_sql(exclude_roles=catalog["owners"]))
+        restored = one(catalog_sql(exclude_roles=catalog["owners"], tables=tables, functions=functions))
         restored.pop("owners")
         expected = {k: v for k, v in catalog.items() if k != "owners"}
         if restored != expected:
             diff = sorted(k for k in set(restored) | set(expected) if restored.get(k) != expected.get(k))
             raise Stop("schema_mismatch_" + "_".join(diff) if diff else "schema_mismatch")
         passed += ["tables_columns_constraints_indexes_triggers_rls_grants_match", "functions_and_sequence_match"]
-        if sorted(restored["objects"]) != sorted([*TABLES, *SEQUENCES]):
+        if sorted(restored["objects"]) != sorted([*tables, *SEQUENCES]):
             raise Stop("incomplete_backup")
         if any(o["kind"] == "r" and not all(c[2] for c in o["constraints"]) for o in restored["objects"].values()):
             raise Stop("constraint_not_validated")
         if any(not i[1] for o in restored["objects"].values() for i in o["indexes"]):
             raise Stop("index_not_valid")
         passed.append("constraints_validated_and_indexes_valid")
-        digests = one(digest_sql())
+        digests = one(digest_sql(tables))
         if digests != manifest["row_digests"]:
             raise Stop("row_digest_mismatch")
         passed.append("row_counts_and_sha256_digests_match")
@@ -528,8 +595,9 @@ def parse_time(text: str) -> datetime:
 
 def verify_bundle(bundle: Path, public_manifest: Path, key: str, *, expect_project_sha256: str,
                   max_age_hours: float = DEFAULT_MAX_AGE_HOURS, admin_dsn: str = "", now: datetime | None = None,
-                  expect_run_id: str | None = None) -> dict:
-    """Every check a backup must pass before it counts. Works from the ENCRYPTED file only."""
+                  expect_run_id: str | None = None, require_tables=REQUIRED_TABLES) -> dict:
+    """Every check a backup must pass before it counts. Works from the ENCRYPTED file only.
+    require_tables: what the caller needs covered (an import gate names the tables it writes)."""
     if not bundle.is_file() or not public_manifest.is_file():
         raise Stop("backup_missing")
     if not re.fullmatch(r"[0-9a-fA-F]{64}", expect_project_sha256 or ""):
@@ -563,8 +631,16 @@ def verify_bundle(bundle: Path, public_manifest: Path, key: str, *, expect_proje
                 raise Stop("member_checksum_mismatch")
         if set(inner.get("members_sha256", {})) != set(MEMBERS) - {"manifest.json"}:
             raise Stop("incomplete_backup")
-        if sorted(inner.get("tables", [])) != sorted(TABLES) or sorted(inner.get("functions", [])) != sorted(FUNCTIONS):
+        covered = inner.get("tables") or []
+        if not isinstance(covered, list) or len(set(covered)) != len(covered) or not set(covered) <= set(KNOWN_TABLES):
             raise Stop("incomplete_backup")
+        want_tables, want_functions = coverage_for(covered)
+        if sorted(covered) != sorted(want_tables) or sorted(inner.get("functions", [])) != sorted(want_functions):
+            raise Stop("incomplete_backup")
+        if not set(require_tables) <= set(KNOWN_TABLES):
+            raise Stop("required_table_unknown")
+        if not set(require_tables) <= set(covered):
+            raise Stop("required_table_not_covered")
         for field in ("backup_id", "created_at", "run_id"):
             if pub.get(field) != inner.get(field):
                 raise Stop("manifest_mismatch")
@@ -584,6 +660,7 @@ def verify_bundle(bundle: Path, public_manifest: Path, key: str, *, expect_proje
         checks = rehearse(members, admin_dsn)
         return {"backup_id": inner["backup_id"], "created_at": inner["created_at"], "age_hours": round(age.total_seconds() / 3600, 2),
                 "row_counts": {t: v["rows"] for t, v in inner["row_digests"].items()}, "restore_checks": checks,
+                "covered_tables": covered,
                 "schema_fingerprint": inner["schema_fingerprint"]}
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -594,16 +671,23 @@ def build_members(db, snap: Snapshot, work: Path, fp: str, run_id: str) -> dict:
     srv_major = snap.info["server_version_num"] // 10000
     if client_major("pg_dump") < srv_major:
         raise Stop("pg_dump_older_than_server")
-    catalog = json.loads(snap.query(catalog_sql())[-1])
-    if sorted(catalog["objects"]) != sorted([*TABLES, *SEQUENCES]):
+    present = json.loads(snap.query(COVERAGE_SQL)[-1])
+    if not set(REQUIRED_TABLES) <= set(present):
         raise Stop("required_table_missing")
-    if sorted(k.split("(")[0] for k in catalog["functions"]) != sorted(FUNCTIONS):
+    tables, functions = coverage_for(present)
+    catalog = json.loads(snap.query(catalog_sql(tables=tables, functions=functions))[-1])
+    if sorted(catalog["objects"]) != sorted([*tables, *SEQUENCES]):
+        raise Stop("required_table_missing")
+    if sorted(k.split("(")[0] for k in catalog["functions"]) != sorted(functions):
         raise Stop("required_function_missing")
-    digests = json.loads(snap.query(digest_sql())[-1])
-    defs = json.loads(snap.query(FUNCTION_DEFS_SQL)[-1])
+    for name, schema in catalog["extensions"]:
+        if name not in EXTENSIONS_ALLOWED or not EXT_SCHEMA_RE.fullmatch(schema):
+            raise Stop("extension_not_allowed")
+    digests = json.loads(snap.query(digest_sql(tables))[-1])
+    defs = json.loads(snap.query(function_defs_sql(functions))[-1])
     dump = work / "content.dump"
-    dump_tables(db, snap.snapshot_id, dump)
-    after = json.loads(snap.query(digest_sql())[-1])
+    dump_tables(db, snap.snapshot_id, dump, tables)
+    after = json.loads(snap.query(digest_sql(tables))[-1])
     if after != digests:                                       # same snapshot: must be impossible
         raise Stop("snapshot_not_stable")
     members = {"catalog.json": canonical(catalog).encode(), "functions.sql": functions_script(defs).encode(),
@@ -611,7 +695,8 @@ def build_members(db, snap: Snapshot, work: Path, fp: str, run_id: str) -> dict:
     created = snap.info["created_at"]
     stamp = re.sub(r"[-:]", "", created)
     inner = {"format": FORMAT, "backup_id": f"vcb-{stamp}-{secrets.token_hex(3)}", "created_at": created, "run_id": run_id,
-             "project_fingerprint": fp, "tables": list(TABLES), "functions": list(FUNCTIONS), "sequences": list(SEQUENCES),
+             "project_fingerprint": fp, "tables": list(tables), "functions": list(functions), "sequences": list(SEQUENCES),
+             "extensions": catalog["extensions"],
              "row_digests": digests, "schema_fingerprint": hashlib.sha256(canonical(catalog).encode()).hexdigest(),
              "source_server_major": srv_major, "pg_dump_major": client_major("pg_dump"), "library_version": LIBRARY_VERSION,
              "migration_files_sha256": migration_hashes(),
@@ -625,7 +710,7 @@ def public_manifest(inner: dict, ciphertext: Path, key: str, rehearsal: dict) ->
             "project_fingerprint_prefix": inner["project_fingerprint"][:8], "covered_tables": inner["tables"],
             "covered_functions": inner["functions"], "row_counts": {t: v["rows"] for t, v in inner["row_digests"].items()},
             "library_version": inner["library_version"], "schema_fingerprint": inner["schema_fingerprint"],
-            "source_server_major": inner["source_server_major"],
+            "source_server_major": inner["source_server_major"], "extensions": inner.get("extensions", []),
             "ciphertext": {"file": CIPHERTEXT, "sha256": sha256_file(ciphertext), "bytes": ciphertext.stat().st_size,
                            "cipher": "gpg symmetric AES256 with integrity protection, passphrase from environment secret", "key_id": key_id(key)},
             "restore_rehearsal": rehearsal}
@@ -748,6 +833,8 @@ def main(argv=None, db_factory=None) -> int:
     v.add_argument("--expect-project-sha256", default="")
     v.add_argument("--expect-run-id", default=None)
     v.add_argument("--max-age-hours", type=float, default=DEFAULT_MAX_AGE_HOURS)
+    v.add_argument("--require-tables", default=",".join(REQUIRED_TABLES),
+                   help="comma-separated tables the caller writes; the backup must cover them")
     e = sub.add_parser("run-evidence")
     e.add_argument("--run-json", type=Path, required=True)
     e.add_argument("--artifacts-json", type=Path, required=True)
@@ -787,7 +874,8 @@ def main(argv=None, db_factory=None) -> int:
             os.environ.pop("VOCABIST_PROD_DB_URL", None)        # a restore rehearsal never needs it
             r = verify_bundle(a.bundle, a.manifest, load_key(), expect_project_sha256=a.expect_project_sha256,
                               max_age_hours=a.max_age_hours, admin_dsn=os.environ.get("VOCABIST_RESTORE_ADMIN_DSN", ""),
-                              expect_run_id=a.expect_run_id)
+                              expect_run_id=a.expect_run_id,
+                              require_tables=tuple(t for t in a.require_tables.split(",") if t))
             report = {"result": "backup_verified", **r}
         else:
             key = load_key(a.key_file)
