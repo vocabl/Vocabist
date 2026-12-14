@@ -18,7 +18,7 @@ import { SectionHeader } from '@/src/components/SectionHeader';
 import { Skeleton } from '@/src/components/Skeleton';
 import { api, ApiError } from '@/src/api/client';
 import {
-  getPreferredAccent, playAudioUrl, playExampleSentence, playWordPronunciation, speakOnDevice, stopAudio,
+  getPreferredAccent, playAudioUrl, playContentText, playExampleSentence, playWordPronunciation, speakOnDevice, stopAudio,
 } from '@/src/utils/audio';
 import { newRequestId } from '@/src/utils/serverSession';
 import {
@@ -27,7 +27,7 @@ import {
   type PickWord, type RecordState, type SpeakingResult, type SpeakingStatus,
 } from '@/src/utils/speaking';
 
-type Kind = 'word' | 'sentence' | 'reply';
+type Kind = 'word' | 'sentence' | 'reply' | 'drill';
 type WordDetail = { word: { id: string; headword: string; example?: string | null; easy_example?: string | null } };
 type ProfileLevel = { profile?: { level?: string | null } };
 
@@ -62,15 +62,18 @@ export default function SpeakingScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
-  const params = useLocalSearchParams<{ word?: string; kind?: string; scenario?: string; task?: string; text?: string }>();
+  const params = useLocalSearchParams<{ word?: string; kind?: string; scenario?: string; task?: string; text?: string; drill?: string; part?: string }>();
+  // a Listen and Repeat drill part: the text is shown here; the server compares with its own stored text
+  const drillId = params.drill ? String(params.drill) : '';
+  const drillPart = Number(params.part ?? 0) || 0;
   const wordId = params.word ? String(params.word) : undefined;
   const replyText = params.text ? String(params.text) : '';
-  const [kind, setKind] = useState<Kind>(params.kind === 'reply' ? 'reply' : params.kind === 'sentence' ? 'sentence' : 'word');
+  const [kind, setKind] = useState<Kind>(params.kind === 'drill' && drillId ? 'drill' : params.kind === 'reply' ? 'reply' : params.kind === 'sentence' ? 'sentence' : 'word');
   const statusQ = useQuery({ queryKey: ['speaking-status'], queryFn: () => api<SpeakingStatus>('/speaking/status') });
   const wordQ = useQuery({ queryKey: ['word', wordId], enabled: !!wordId, queryFn: () => api<WordDetail>(`/words/${wordId}`) });
   // Opened from the Practice tab without a word: offer saved words, then published words at
   // the learner's level (all levels when the level is not set or nothing is at that level).
-  const pickNeeded = !wordId && params.kind !== 'reply';
+  const pickNeeded = !wordId && params.kind !== 'reply' && params.kind !== 'drill';
   const profileQ = useQuery({ queryKey: ['profile'], enabled: pickNeeded, queryFn: () => api<ProfileLevel>('/profile') });
   const level = profileQ.data?.profile?.level ?? null;
   const savedQ = useQuery({ queryKey: ['saved'], enabled: pickNeeded, queryFn: () => api<{ words: PickWord[] }>('/saved') });
@@ -112,7 +115,8 @@ export default function SpeakingScreen() {
 
   const w = wordQ.data?.word;
   const sentence = (w?.easy_example || w?.example || '').trim();
-  const target = kind === 'reply' ? replyText : kind === 'sentence' ? sentence : w?.headword ?? '';
+  const target = kind === 'reply' || kind === 'drill' ? replyText : kind === 'sentence' ? sentence : w?.headword ?? '';
+  const canListen = kind === 'drill' ? !!target : kind !== 'reply' && !!w;
   const busyNow = state === 'asking' || state === 'recording' || state === 'checking';
   const step = recordingStep(state, !!myRecording, assessable, sent);
 
@@ -147,6 +151,7 @@ export default function SpeakingScreen() {
   }, []);
 
   const listen = async (slow = false) => {
+    if (kind === 'drill') { await playContentText(`/drills/${drillId}/audio?part=${drillPart}`, target, true, slow); return; }
     if (!w) return;
     if (kind === 'sentence' && sentence) await playExampleSentence(w.id, sentence, sentenceIndex(w.example, w.easy_example), slow);
     else await playWordPronunciation(w.id, w.headword, undefined, null, slow);
@@ -168,7 +173,9 @@ export default function SpeakingScreen() {
     try {
       const body = kind === 'reply'
         ? { kind, scenario_id: String(params.scenario), task: Number(params.task), text: replyText, audio: dataUrl, request_id: requestId.current }
-        : { kind, word_id: wordId, audio: dataUrl, request_id: requestId.current };
+        : kind === 'drill'
+          ? { kind, drill_id: drillId, part: drillPart, audio: dataUrl, request_id: requestId.current }
+          : { kind, word_id: wordId, audio: dataUrl, request_id: requestId.current };
       const r = await api<SpeakingResult>('/speaking/assess', { method: 'POST', body, timeoutMs: 45000 });
       setResult(r);
       setState('done');
@@ -350,7 +357,7 @@ export default function SpeakingScreen() {
         <View style={styles.card} testID="speaking-target">
           <AppText variant="overline" color={colors.onSurfaceTertiary}>{kind === 'reply' ? 'Your reply' : 'Say this'}</AppText>
           <AppText variant={kind === 'word' ? 'display' : 'title'} style={{ marginTop: 4 }}>{target}</AppText>
-          {kind !== 'reply' && w ? (
+          {canListen ? (
             <View style={styles.listenRow}>
               <Pressable onPress={() => listen()} disabled={state === 'recording'} accessibilityRole="button" style={styles.listen}
                 testID="speaking-listen">
@@ -394,7 +401,7 @@ export default function SpeakingScreen() {
                   <Icon name="play" size={20} color={colors.brand} />
                   <AppText variant="label" color={colors.brand}>Play my recording</AppText>
                 </Pressable>
-                {kind !== 'reply' && w ? (
+                {canListen ? (
                   <Pressable onPress={() => listen()} disabled={!step.canPlay} accessibilityRole="button" style={styles.listen} testID="speaking-compare">
                     <Icon name="volume-high" size={20} color={colors.brand} />
                     <AppText variant="label" color={colors.brand}>Compare with the model</AppText>
@@ -437,7 +444,7 @@ export default function SpeakingScreen() {
           {assessable ? null : (
             <View style={styles.notice} testID="speaking-unavailable">
               <AppText variant="body">Listen, say it aloud, then play your recording and compare. Try the slower version first if it is new to you.</AppText>
-              {kind !== 'reply' && w ? (
+              {canListen ? (
                 <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>
                   <Button label="Listen" icon="volume-high" variant="secondary" onPress={() => listen()} style={{ flex: 1 }}
                     disabled={state === 'recording'} testID="speaking-listen-again" />
@@ -490,9 +497,9 @@ export default function SpeakingScreen() {
         </View>
       ) : null}
 
-      {kind === 'reply' ? (
+      {kind === 'reply' || kind === 'drill' ? (
         <Pressable onPress={() => router.back()} style={{ marginTop: 16, minHeight: 40 }} accessibilityRole="button">
-          <AppText variant="label" color={colors.brand}>Back to the conversation</AppText>
+          <AppText variant="label" color={colors.brand}>{kind === 'drill' ? 'Back to the drill' : 'Back to the conversation'}</AppText>
         </Pressable>
       ) : w ? (
         <View style={{ marginTop: 16, flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>

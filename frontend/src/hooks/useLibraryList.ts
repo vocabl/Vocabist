@@ -5,8 +5,11 @@ import { listPath, mergeById, nextOffset, type LibraryFilters, type LibraryPage 
 
 const DEBOUNCE_MS = 300;
 
-/** Search, category and level filters plus "load more" paging for /scenarios and /comparisons. */
-export function useLibraryList<T extends { id: string }, K extends string>(base: '/scenarios' | '/comparisons', key: K) {
+export type LibraryBase = '/scenarios' | '/comparisons' | '/listening' | '/drills';
+
+/** Search, category and level filters plus "load more" paging for /scenarios, /comparisons,
+ *  /listening and /drills. categoryParam: the query name of the category filter (genre, focus). */
+export function useLibraryList<T extends { id: string }, K extends string>(base: LibraryBase, key: K, categoryParam = 'category') {
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
   const [category, setCategory] = useState<string | null>(null);
@@ -20,7 +23,7 @@ export function useLibraryList<T extends { id: string }, K extends string>(base:
   type Page = LibraryPage & Record<K, T[]>;
   const q = useInfiniteQuery({
     queryKey: [base.slice(1), filters.q, category, level],
-    queryFn: ({ pageParam }) => api<Page>(listPath(base, filters, pageParam)),
+    queryFn: ({ pageParam }) => api<Page>(listPath(base, filters, pageParam, undefined, categoryParam)),
     initialPageParam: 0,
     getNextPageParam: (last: Page, pages: Page[]) => nextOffset(last, pages.map((p) => p[key] ?? [])),
     staleTime: 60_000,

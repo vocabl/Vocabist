@@ -3,7 +3,24 @@
 export type ExpressionItem = {
   id: string; headword: string; entry_type: 'phrasal_verb' | 'idiom' | 'expression'; cefr?: string | null;
   register?: string | null; simple_definition?: string | null; grammar?: string | null; state: string; state_label: string;
+  collection?: string | null;
 };
+
+export type CollectionFacet = { slug: string; name: string; count: number };
+
+/** "/expressions?type=idiom&collection=idioms_expressions" (empty filters left out). */
+export function expressionsPath(type: string, collection: string): string {
+  const sp = new URLSearchParams();
+  if (type) sp.set('type', type);
+  if (collection) sp.set('collection', collection);
+  const qs = sp.toString();
+  return qs ? `/expressions?${qs}` : '/expressions';
+}
+
+/** Collection chips only for collections that have published entries (older servers send none). */
+export function collectionChips(list: CollectionFacet[] | undefined): CollectionFacet[] {
+  return (list ?? []).filter((c) => c && c.slug && c.count > 0);
+}
 
 export const EXPRESSION_FILTERS = [
   { type: '', label: 'All' }, { type: 'phrasal_verb', label: 'Phrasal verbs' },

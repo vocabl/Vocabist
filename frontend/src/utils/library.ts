@@ -11,12 +11,13 @@ export type LibraryPage = {
   categories?: CategoryFacet[]; levels?: Record<string, number>;
 };
 
-/** "/comparisons?limit=20&offset=0&q=lie&category=verbs&level=B1" (empty filters left out). */
-export function listPath(base: string, f: LibraryFilters, offset: number, limit = LIBRARY_PAGE): string {
+/** "/comparisons?limit=20&offset=0&q=lie&category=verbs&level=B1" (empty filters left out).
+ *  categoryParam: the name the list uses for its category filter (/listening: genre, /drills: focus). */
+export function listPath(base: string, f: LibraryFilters, offset: number, limit = LIBRARY_PAGE, categoryParam = 'category'): string {
   const sp = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   const q = (f.q ?? '').trim().slice(0, 80);
   if (q) sp.set('q', q);
-  if (f.category) sp.set('category', f.category);
+  if (f.category) sp.set(categoryParam, f.category);
   if (f.level) sp.set('level', f.level);
   return `${base}?${sp.toString()}`;
 }
@@ -46,10 +47,12 @@ export function levelChips(levels: Record<string, number> | undefined): string[]
   return CEFR_LEVELS.filter((lv) => (levels?.[lv] ?? 0) > 0);
 }
 
-type Kind = 'scenarios' | 'comparisons';
+type Kind = 'scenarios' | 'comparisons' | 'listening' | 'drills';
 const NOUN: Record<Kind, { many: string; none: string }> = {
   scenarios: { many: 'situations', none: 'No situations published yet' },
   comparisons: { many: 'comparisons', none: 'No comparisons published yet' },
+  listening: { many: 'listening exercises', none: 'No listening exercises published yet' },
+  drills: { many: 'drills', none: 'No drills published yet' },
 };
 
 /** Empty state that says why the list is empty: offline / not available, no match, or nothing published. */
