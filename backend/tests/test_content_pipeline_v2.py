@@ -101,6 +101,11 @@ def test_build_and_validate_scenario_and_failures():
     assert "submarine" not in [v["headword"] for v in R.build_scenario(raw, rid="lib-x-y", category="travel", level="A2")["vocabulary"]]
 
 
+def test_sensitive_words_match_whole_words_only():
+    assert R.common_problems({"t": "She bought grapes and drapes."})[1] == []
+    assert any(f.startswith("sensitive_topic") for f in R.common_problems({"t": "A story about a terrorist attack."})[1])
+
+
 def test_word_entries_drop_foreign_collocations_and_refuse_frames():
     raw = {**prompts.word_example("idiom"), "collocations": ["get to the point quickly", "a meeting", "“quotes”"],
            "related": ["“cut to the chase”"]}

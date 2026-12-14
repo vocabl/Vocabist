@@ -122,7 +122,7 @@ def cmd_prune(a) -> int:
             continue
         ix = dedup.build(c.kind, dataset.existing(c.kind, include_v2=False))
         known = {nz.headword_key(w.get("headword")) for w in dataset.existing("word", include_v2=False)} if c.kind == "word" else None
-        keep, removed = [], []
+        keep, removed, changed = [], [], 0
         for e in entries:
             r = e["record"]
             v = R.validate_word(r, known_headwords=known) if c.kind == "word" else R.VALIDATORS[c.kind](r)
@@ -131,8 +131,13 @@ def cmd_prune(a) -> int:
                 removed.append({"id": r.get("id") or r.get("headword"), "problems": v["problems"], "duplicate": d})
                 continue
             ix.add(r)
+            old = (e.get("meta") or {}).get("validation", {}).get("flags") or []
+            flags = sorted(set(v["flags"]) | {f for f in old if f.startswith("ai_precheck_")})
+            if flags != old:
+                e = {**e, "meta": {**e["meta"], "validation": {**e["meta"].get("validation", {}), "flags": flags}}}
+                changed += 1
             keep.append(e)
-        if removed:
+        if removed or changed:
             dataset.path(slug).write_text("".join(json.dumps(e, ensure_ascii=False, sort_keys=True) + "\n" for e in keep))
             out[slug] = removed
     dataset.write_manifest()

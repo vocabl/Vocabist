@@ -53,13 +53,12 @@
         "informal": 37,
         "workplace-business": 38
       },
-      "file_sha256": "cc6e1becfd8d4c6b8ece13d3c9fe81300fe93d7663efe6e3d1ad61872416983a",
+      "file_sha256": "44ff64f3a4e227127cb991ab6dc3b91a6ed7e6f5f1e5c5d1fc25345c5fc1281a",
       "flags_for_review": {
         "ai_precheck_unavailable": 52,
         "ai_precheck_uncertain": 3,
         "informal_register": 69,
-        "regional_usage_claim": 3,
-        "sensitive_topic:rape": 2
+        "regional_usage_claim": 3
       },
       "importable_now": true,
       "kind": "word",
@@ -130,12 +129,11 @@
         "travel": 36,
         "workplace": 47
       },
-      "file_sha256": "490a30fbefeb6de50bdb91dc8f4de4c29aa0d26fce8d705a1f1f7e6cf90e951b",
+      "file_sha256": "28fabdda33c93be9e5b71328c86c90704249b0d8ef68231b6383ddfb3ec6fab5",
       "flags_for_review": {
         "ai_precheck_unavailable": 64,
         "ai_precheck_uncertain": 32,
-        "regional_usage_claim": 63,
-        "sensitive_topic:rape": 2
+        "regional_usage_claim": 63
       },
       "importable_now": false,
       "kind": "listening",

@@ -88,7 +88,7 @@ def common_problems(record: Dict[str, Any]) -> Tuple[List[str], List[str]]:
     if re.search(r"https?://|www\.|\.mp3|\.wav", blob):
         problems.append("url_or_audio_reference")
     for s in SENSITIVE:
-        if s in blob:
+        if re.search(r"\b" + re.escape(s), blob):          # word start: "grapes" is not a match
             flags.append(f"sensitive_topic:{s}")
     if any(w in f" {blob} " for w in REGIONAL_WORDS) or record.get("regional_notes"):
         flags.append("regional_usage_claim")
