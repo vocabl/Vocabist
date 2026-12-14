@@ -188,8 +188,8 @@ How option 2 would work, modelled on the existing `prod-content-backup.yml` gate
 3. Embedding happens on the runner into a throwaway PostgreSQL. The `analyze` step runs there. Only `analysis.json`
    and `tables.md` are uploaded, with headwords replaced by opaque ids. The raw similarities, the word list and the
    passages are deleted with the runner.
-4. It needs the fresh query set re-targeted to production word ids, which is possible because the 60 targets are
-   published words in the repository corpus.
+4. It needs the fresh query set mapped to production word ids. That should work, because the 60 targets come from
+   the curated library that production publishes; the run itself must confirm each one is present.
 
 It needs an explicit owner decision and a reviewed workflow. Nothing in this branch reads production, and option 2
 is not implemented.
