@@ -88,6 +88,10 @@ test('generated content audio falls back to device speech and stops asking after
   assert.match(a, /export async function playContentText/);
   assert.match(a, /status === 503 \|\| status === 429\) contentAudioOff = true/);
   assert.match(a, /speakOnDevice\(text, await getPreferredAccent\(\), slow, untilDone, maxMs\)/);
+  // long listening turns come as several clips, played in order; Stop ends the sequence
+  assert.match(a, /\$\{audioPath\}&chunk=\$\{j\}/);
+  assert.match(a, /waitForFileEnd\(60_000, stopped\)/);
+  assert.match(a, /stopCount \+= 1;/);
 });
 
 test('practice tab links to listening exercises and drills in Skills; expressions filter by collection', () => {

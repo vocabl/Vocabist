@@ -1,0 +1,76 @@
+name: Audio benchmark (Track B, manual, small)
+
+# A small text-to-speech benchmark for listening and Listen and Repeat content
+# (backend/tools/audio_benchmark.py): one voice list request, one clip per drill focus and per
+# listening genre with the production voice, and one short probe per candidate voice (other EN-US
+# speakers, and the names an en-GB or Indian English voice would have). At most 40 calls (hard cap in
+# the tool). It never writes to the database or the TTS cache and never generates content audio in
+# bulk. The WAV clips are uploaded for a person to listen to before any accent is labelled.
+# Manual only; the mocked test must pass first.
+on:
+  workflow_dispatch:
+    inputs:
+      max_calls:
+        description: Hard cap on outbound calls (1-40; 30 covers the whole sample)
+        default: "30"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-model-benchmark
+  cancel-in-progress: false
+
+jobs:
+  mocked:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DB_BACKEND: mongo
+      VOCABIST_ALLOW_LEGACY_DB: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt pytest==9.1.1 pillow==12.0.0 wordfreq==3.1.1
+      - name: Benchmark tool against a fake speech service (mocked; not a live result)
+        run: python -m pytest -q tests/test_audio_benchmark.py
+
+  live:
+    needs: mocked
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      MAX_CALLS: ${{ github.event.inputs.max_calls }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt pillow==12.0.0 wordfreq==3.1.1
+      - name: Live benchmark
+        run: |
+          if [ -z "$NVIDIA_API_KEY" ]; then echo "::error::NVIDIA_API_KEY secret is not set"; exit 1; fi
+          case "$MAX_CALLS" in ''|*[!0-9]*) echo "::error::max_calls must be a number"; exit 1;; esac
+          if [ "$MAX_CALLS" -lt 1 ] || [ "$MAX_CALLS" -gt 40 ]; then echo "::error::max_calls must be 1-40"; exit 1; fi
+          python tools/audio_benchmark.py --max-calls "$MAX_CALLS" --out-dir "$RUNNER_TEMP/audio-bench"
+          cat "$RUNNER_TEMP/audio-bench/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audio-benchmark
+          path: ${{ runner.temp }}/audio-bench
+          retention-days: 14

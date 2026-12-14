@@ -118,6 +118,37 @@ def filter_rows(rows: List[Dict[str, Any]], *, q: Optional[str] = None, level: O
     return out
 
 
+TTS_MAX_CHARS = 300      # server.clean_for_tts keeps at most 300 characters per clip
+
+
+def tts_chunks(text: str, limit: int = TTS_MAX_CHARS) -> List[str]:
+    """Split a transcript turn into clips the speech service accepts whole: at sentence ends first,
+    then at commas or spaces, never inside a word. Joined with spaces they give the original text."""
+    import re
+    words = " ".join(str(text or "").split())
+    if len(words) <= limit:
+        return [words] if words else []
+    sentences = re.split(r"(?<=[.!?])\s+", words)
+    pieces: List[str] = []
+    for s in sentences:
+        while len(s) > limit:
+            cut = max(s.rfind(", ", 0, limit), s.rfind("; ", 0, limit))
+            cut = cut + 1 if cut > limit // 3 else s.rfind(" ", 0, limit)
+            if cut <= 0:
+                cut = limit
+            pieces.append(s[:cut].strip())
+            s = s[cut:].strip()
+        if s:
+            pieces.append(s)
+    out: List[str] = []
+    for piece in pieces:
+        if out and len(out[-1]) + 1 + len(piece) <= limit:
+            out[-1] = out[-1] + " " + piece
+        else:
+            out.append(piece)
+    return out
+
+
 def listening_text(x: Dict[str, Any]) -> str:
     return " ".join([str(x.get("title") or ""), str(x.get("context") or ""), str(x.get("topic") or "")])
 

@@ -3833,13 +3833,19 @@ async def get_listening_transcript(listening_id: str, user: dict = Depends(get_c
 
 
 @api.get("/listening/{listening_id}/audio")
-async def get_listening_audio(listening_id: str, turn: int = Query(0, ge=0, le=59), user: dict = Depends(get_current_user)):
-    """Generated audio for one transcript turn (by index; no free text)."""
+async def get_listening_audio(listening_id: str, turn: int = Query(0, ge=0, le=59), chunk: int = Query(0, ge=0, le=19),
+                              user: dict = Depends(get_current_user)):
+    """Generated audio for one transcript turn (by index; no free text). A turn longer than one clip
+    (300 characters) is split at sentence ends: `chunks` says how many, `chunk` picks one."""
     import content_v2 as cv
     tr = cv.transcript(await _one_published_v2("listening", listening_id))
     if turn >= len(tr):
         raise HTTPException(status_code=404, detail="No such turn")
-    return {**await _content_audio(user, tr[turn]["text"]), "turn": turn, "speaker": tr[turn]["speaker"]}
+    parts = cv.tts_chunks(tr[turn]["text"])
+    if chunk >= len(parts):
+        raise HTTPException(status_code=404, detail="No such chunk")
+    return {**await _content_audio(user, parts[chunk]), "turn": turn, "speaker": tr[turn]["speaker"],
+            "chunk": chunk, "chunks": len(parts)}
 
 
 @api.post("/listening/{listening_id}/check")

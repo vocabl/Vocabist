@@ -126,6 +126,33 @@ def test_audio_is_off_by_default_then_generated_for_stored_text_only(env, monkey
     assert c.get(f"/api/drills/{d['id']}/audio?part=0").status_code == 429
 
 
+def test_long_listening_turns_are_split_into_whole_clips(env, monkeypatch):
+    import content_v2 as cv
+    c, repo, _ = env
+    ls = rows("listening")
+    x = next(r for r in ls if any(len(t["text"]) > cv.TTS_MAX_CHARS for t in r["transcript"]))
+    turn = next(i for i, t in enumerate(x["transcript"]) if len(t["text"]) > cv.TTS_MAX_CHARS)
+    repo.add_v2("listening", x, "PUBLISHED")
+    made = []
+
+    async def fake_tts(text):
+        made.append(text)
+        return "b" * 64
+    monkeypatch.setattr(server, "make_tts", fake_tts)
+    monkeypatch.setenv("CONTENT_AUDIO_TTS", "on")
+    server._content_audio_hits.clear()
+    first = c.get(f"/api/listening/{x['id']}/audio?turn={turn}").json()
+    assert first["chunks"] >= 2 and first["chunk"] == 0
+    for j in range(1, first["chunks"]):
+        assert c.get(f"/api/listening/{x['id']}/audio?turn={turn}&chunk={j}").status_code == 200
+    assert c.get(f"/api/listening/{x['id']}/audio?turn={turn}&chunk={first['chunks']}").status_code == 404
+    assert all(len(t) <= cv.TTS_MAX_CHARS for t in made)
+    assert " ".join(made) == " ".join(x["transcript"][turn]["text"].split())       # nothing cut off
+    assert cv.tts_chunks("Short one.") == ["Short one."] and cv.tts_chunks("  ") == []
+    long_word = "x" * 650
+    assert [len(p) for p in cv.tts_chunks(long_word)] == [300, 300, 50]
+
+
 def test_drills_list_view_and_practice_event(env):
     c, repo, _ = env
     ds = rows("drills")

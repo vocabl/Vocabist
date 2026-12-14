@@ -77,7 +77,11 @@ function setRate(p: AudioPlayer, rate: number) {
   }
 }
 
+// Bumped by stopAudio: multi-clip playback (playContentText) stops at the next step.
+let stopCount = 0;
+
 export function stopAudio(): void {
+  stopCount += 1;
   try {
     player?.pause();
   } catch {
@@ -246,7 +250,7 @@ export async function prepareWords(wordIds: string[], onWord?: (id: string, stat
 }
 
 /** Resolves when the shared player finishes (or after maxMs, or when it stops playing). */
-function waitForFileEnd(maxMs = PLAY_END_MAX_MS): Promise<void> {
+function waitForFileEnd(maxMs = PLAY_END_MAX_MS, stopped?: () => boolean): Promise<void> {
   const p = player;
   if (!p) return Promise.resolve();
   return new Promise<void>((resolve) => {
@@ -255,9 +259,12 @@ function waitForFileEnd(maxMs = PLAY_END_MAX_MS): Promise<void> {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      clearInterval(poll);
       sub.remove();
       resolve();
     };
+    // Stop pauses the player without reaching the end: notice it instead of waiting out maxMs
+    const poll = setInterval(() => { if (stopped?.()) finish(); }, 250);
     const sub = p.addListener('playbackStatusUpdate', (st: AudioStatus) => {
       if (st.didJustFinish || st.error || (!st.playing && st.currentTime > 0 && st.duration > 0 && st.currentTime >= st.duration - 0.05)) finish();
     });
@@ -342,9 +349,21 @@ let contentAudioOff = false;
 export async function playContentText(audioPath: string, text: string, generated: boolean, slow = false, untilDone = false): Promise<PlaySource> {
   if (generated && !contentAudioOff) {
     try {
-      const res = await api<{ url: string }>(audioPath, { timeoutMs: 25000 });
+      // a long listening turn comes as several clips (`chunks`); play them in order, each to the end
+      const token = stopCount;
+      const stopped = () => stopCount !== token;
+      const res = await api<{ url: string; chunks?: number }>(audioPath, { timeoutMs: 25000 });
+      const chunks = Math.max(1, Math.min(20, res.chunks ?? 1));
+      if (stopped()) return 'generated';
       await playAudioUrl(mediaUrl(res.url), playbackRates(slow).file);
-      if (untilDone) await waitForFileEnd(60_000);
+      for (let j = 1; j < chunks; j += 1) {
+        await waitForFileEnd(60_000, stopped);
+        if (stopped()) return 'generated';
+        const next = await api<{ url: string }>(`${audioPath}&chunk=${j}`, { timeoutMs: 25000 });
+        if (stopped()) return 'generated';
+        await playAudioUrl(mediaUrl(next.url), playbackRates(slow).file);
+      }
+      if (untilDone) await waitForFileEnd(60_000, stopped);
       return 'generated';
     } catch (e) {
       const status = (e as { status?: number } | null)?.status;
