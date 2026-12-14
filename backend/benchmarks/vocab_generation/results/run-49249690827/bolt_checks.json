@@ -1,0 +1,292 @@
+{
+ "_job": {
+  "final": {
+   "batches": 1,
+   "completed_at": "2026-12-14T09:02:59.479040+00:00",
+   "created_at": "2026-12-14T09:02:14.273929+00:00",
+   "duplicate_breakdown": {
+    "existing": 1,
+    "in_job": 0,
+    "inflection": 0,
+    "variant": 0
+   },
+   "duplicate_count": 1,
+   "excluded_models": {},
+   "failed_batches": 0,
+   "fallback_batches": 1,
+   "generated_count": 17,
+   "id": "job_94f72701f1aa",
+   "invalid_count": 0,
+   "last_error": null,
+   "log": [
+    "batch 1: asked 17, got 17 -> +10 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, 6 unused, letters n/w [inkling-2-mini fallback]",
+    "finished: COMPLETED (target_reached)"
+   ],
+   "model_calls": {
+    "inkling-2-mini": {
+     "calls": 1,
+     "failures": 0,
+     "tokens": 3818
+    },
+    "nemotron-super-vl": {
+     "calls": 1,
+     "failures": 1,
+     "tokens": 2890
+    }
+   },
+   "models_used": {
+    "inkling-2-mini": 1
+   },
+   "params": {
+    "cefr": "B1",
+    "cost_budget": null,
+    "count": 10,
+    "enrichment_level": "standard",
+    "exam": null,
+    "model": null,
+    "part_of_speech": "mixed",
+    "quality": "standard",
+    "token_budget": null,
+    "topic": null,
+    "vocabulary_type": null
+   },
+   "requested_count": 10,
+   "resume_count": 0,
+   "retry_count": 0,
+   "seconds": 50.1,
+   "started_at": "2026-12-14T09:02:14.277414+00:00",
+   "status": "COMPLETED",
+   "stop_detail": "All requested words were saved.",
+   "stop_reason": "target_reached",
+   "surplus_count": 6,
+   "tokens": {
+    "completion": 5989,
+    "estimated_total": 0,
+    "failed_calls_total": 2890,
+    "prompt": 719,
+    "total": 6708
+   },
+   "updated_at": "2026-12-14T09:02:59.479040+00:00",
+   "valid_count": 10
+  },
+  "job_id": "job_94f72701f1aa",
+  "params": {
+   "cefr": "B1",
+   "count": 10,
+   "enrichment_level": "standard",
+   "part_of_speech": "mixed"
+  },
+  "runs": [
+   {
+    "batches": 1,
+    "completed_at": "2026-12-14T09:02:59.479040+00:00",
+    "created_at": "2026-12-14T09:02:14.273929+00:00",
+    "duplicate_breakdown": {
+     "existing": 1,
+     "in_job": 0,
+     "inflection": 0,
+     "variant": 0
+    },
+    "duplicate_count": 1,
+    "excluded_models": {},
+    "failed_batches": 0,
+    "fallback_batches": 1,
+    "generated_count": 17,
+    "id": "job_94f72701f1aa",
+    "invalid_count": 0,
+    "last_error": null,
+    "log": [
+     "batch 1: asked 17, got 17 -> +10 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, 6 unused, letters n/w [inkling-2-mini fallback]",
+     "finished: COMPLETED (target_reached)"
+    ],
+    "model_calls": {
+     "inkling-2-mini": {
+      "calls": 1,
+      "failures": 0,
+      "tokens": 3818
+     },
+     "nemotron-super-vl": {
+      "calls": 1,
+      "failures": 1,
+      "tokens": 2890
+     }
+    },
+    "models_used": {
+     "inkling-2-mini": 1
+    },
+    "params": {
+     "cefr": "B1",
+     "cost_budget": null,
+     "count": 10,
+     "enrichment_level": "standard",
+     "exam": null,
+     "model": null,
+     "part_of_speech": "mixed",
+     "quality": "standard",
+     "token_budget": null,
+     "topic": null,
+     "vocabulary_type": null
+    },
+    "requested_count": 10,
+    "resume_count": 0,
+    "retry_count": 0,
+    "seconds": 50.1,
+    "started_at": "2026-12-14T09:02:14.277414+00:00",
+    "status": "COMPLETED",
+    "stop_detail": "All requested words were saved.",
+    "stop_reason": "target_reached",
+    "surplus_count": 6,
+    "tokens": {
+     "completion": 5989,
+     "estimated_total": 0,
+     "failed_calls_total": 2890,
+     "prompt": 719,
+     "total": 6708
+    },
+    "updated_at": "2026-12-14T09:02:59.479040+00:00",
+    "valid_count": 10
+   }
+  ],
+  "seconds": 50.1
+ },
+ "admin_override_with_bolt": {
+  "detail": "{\"detail\":\"'nemotron-bolt' is quarantined for vocabulary_generation: quarantined for vocabulary_generation since 2026-12-13: NVIDIA's hosted Bolt E4B function answers HTTP 400 'DEGRADED function canno",
+  "status": 400
+ },
+ "bolt_in_vocabulary_chain": false,
+ "bolt_provider_ping": {
+  "body": "{\"model\":\"nemotron-bolt\",\"status\":\"UNAVAILABLE\",\"error\":\"model_degraded\",\"http_status\":400,\"method\":\"chat\",\"detail\":\"model_degraded HTTP 400: NVIDIA hosted function for this model is degraded and cannot be invoked ({\\\"status\\\":400,\\\"title\\\":\\\"Bad Request\\\",\\\"detail\\\":\\\"Function id '9fd8dea3-511e-477",
+  "status": 200
+ },
+ "default_chain": [
+  "nemotron-super-vl",
+  "inkling-2-mini",
+  "nemotron-lightning"
+ ],
+ "job_with_preferred_bolt": {
+  "detail": "{\"detail\":\"'nemotron-bolt' is quarantined for vocabulary generation: quarantined for vocabulary_generation since 2026-12-13: NVIDIA's hosted Bolt E4B function answers HTTP 400 'DEGRADED function canno",
+  "status": 400
+ },
+ "legacy_override_job": {
+  "bolt_called": false,
+  "job_id": "job_94f72701f1aa",
+  "model_calls": {
+   "inkling-2-mini": {
+    "calls": 1,
+    "failures": 0,
+    "tokens": 3818
+   },
+   "nemotron-super-vl": {
+    "calls": 1,
+    "failures": 1,
+    "tokens": 2890
+   }
+  },
+  "status": "COMPLETED",
+  "usage": {
+   "inkling-2-mini": {
+    "calls": 1,
+    "errors": [],
+    "failed": 0
+   },
+   "nemotron-super-vl": {
+    "calls": 1,
+    "errors": [
+     "malformed_output"
+    ],
+    "failed": 1
+   }
+  },
+  "valid": 10
+ },
+ "legacy_override_removed": true,
+ "legacy_override_view": {
+  "chain": [
+   "nemotron-bolt",
+   "nemotron-super-vl",
+   "inkling-2-mini",
+   "nemotron-lightning"
+  ],
+  "warnings": [
+   "quarantined model(s) nemotron-bolt in this chain are never called for this task"
+  ]
+ },
+ "models_view_bolt": {
+  "enabled": true,
+  "quarantined_tasks": {
+   "vocabulary_generation": "quarantined for vocabulary_generation since 2026-12-13: NVIDIA's hosted Bolt E4B function answers HTTP 400 'DEGRADED function cannot be invoked' (compatibility probe run 49132043792, 3 of 3 calls), and failed every recorded generation call (5 of 5 in a 50-word job, 1 of 1 in a 100-word job, where its 400 ended the job as provider_configuration). Restore only after the documented reactivation checks pass."
+  }
+ },
+ "other_tasks_with_bolt": {
+  "advanced_agentic_task": {
+   "bolt_resolved": true,
+   "chain": [
+    "nemotron-super-vl",
+    "nemotron-bolt"
+   ],
+   "equals_default": true
+  },
+  "advanced_vocabulary_analysis": {
+   "bolt_resolved": true,
+   "chain": [
+    "nemotron-super-vl",
+    "nemotron-bolt"
+   ],
+   "equals_default": true
+  },
+  "ai_coach": {
+   "bolt_resolved": true,
+   "chain": [
+    "nemotron-super-vl",
+    "nemotron-lightning",
+    "nemotron-bolt"
+   ],
+   "equals_default": true
+  },
+  "classification": {
+   "bolt_resolved": true,
+   "chain": [
+    "nemotron-bolt",
+    "nemotron-lightning"
+   ],
+   "equals_default": true
+  },
+  "content_review": {
+   "bolt_resolved": true,
+   "chain": [
+    "nemotron-super-vl",
+    "nemotron-lightning",
+    "nemotron-bolt"
+   ],
+   "equals_default": true
+  },
+  "practice_generation": {
+   "bolt_resolved": true,
+   "chain": [
+    "nemotron-super-vl",
+    "nemotron-bolt",
+    "nemotron-lightning"
+   ],
+   "equals_default": true
+  },
+  "translation": {
+   "bolt_resolved": true,
+   "chain": [
+    "riva-translate",
+    "nemotron-super-vl",
+    "nemotron-bolt"
+   ],
+   "equals_default": true
+  },
+  "vocabulary_enrichment": {
+   "bolt_resolved": true,
+   "chain": [
+    "nemotron-bolt",
+    "nemotron-super-vl",
+    "nemotron-lightning"
+   ],
+   "equals_default": true
+  }
+ },
+ "quarantine_reported": true
+}

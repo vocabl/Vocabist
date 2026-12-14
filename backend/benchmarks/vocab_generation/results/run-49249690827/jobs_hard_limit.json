@@ -1,0 +1,470 @@
+{
+ "database": {
+  "ai_words_not_claimed_by_any_job": 1160,
+  "duplicate_canonical_keys": [],
+  "generated_not_in_review": 0,
+  "generated_words": 1410,
+  "per_job": {
+   "job_b1aeb55d77c8": {
+    "all_saved_as_ai_generated": true,
+    "overlap_with_seeded_bank": 0,
+    "unique": 250,
+    "valid_count": 250,
+    "word_ids": 250
+   }
+  },
+  "words_claimed_by_two_jobs": 0
+ },
+ "engine_env": {
+  "VOCAB_GEN_CANDIDATE_FACTOR": "1",
+  "VOCAB_GEN_MAX_CANDIDATES": "200"
+ },
+ "jobs": [
+  {
+   "final": {
+    "batches": 23,
+    "completed_at": "2026-12-14T09:53:35.731317+00:00",
+    "created_at": "2026-12-14T09:37:50.579426+00:00",
+    "duplicate_breakdown": {
+     "existing": 160,
+     "in_job": 8,
+     "inflection": 1,
+     "variant": 0
+    },
+    "duplicate_count": 169,
+    "excluded_models": {},
+    "failed_batches": 2,
+    "fallback_batches": 20,
+    "generated_count": 422,
+    "id": "job_b1aeb55d77c8",
+    "invalid_count": 1,
+    "last_error": "no_model_available: all models failed for task 'vocabulary_generation' [nemotron-super-vl:rate_limited, inkling-2-mini:malformed_output, nemotron-lightning:rate_limited]",
+    "log": [
+     "batch 1: asked 20, got 20 -> +5 new, 15 dup (15 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters c [inkling-2-mini fallback]",
+     "batch 2: asked 20, got 20 -> +7 new, 13 dup (13 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters p [inkling-2-mini fallback]",
+     "batch 3: asked 20, got 20 -> +9 new, 11 dup (11 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters d/m [inkling-2-mini fallback]",
+     "batch 4: asked 20, got 22 -> +17 new, 5 dup (2 existing, 2 in job, 1 inflection, 0 accent variant), 0 rejected, letters b/r [nemotron-lightning fallback]",
+     "batch 5: asked 20, got 20 -> +13 new, 7 dup (7 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters a/e [inkling-2-mini fallback]",
+     "batch 6: asked 20, got 21 -> +8 new, 13 dup (13 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters f/t [inkling-2-mini fallback]",
+     "batch 7: asked 20, got 21 -> +11 new, 10 dup (8 existing, 2 in job, 0 inflection, 0 accent variant), 0 rejected, letters g/h/l [nemotron-super-vl]",
+     "batch 8: asked 20, got 20 -> +19 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters i/o/u [nemotron-lightning fallback]",
+     "batch 9: asked 20, got 20 -> +11 new, 9 dup (9 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters n/w [inkling-2-mini fallback]",
+     "batch 10: asked 16, got 16 -> +9 new, 7 dup (7 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters j/k/q/v/x/y/z [inkling-2-mini fallback]",
+     "finished: PARTIAL (candidate_budget_exhausted)",
+     "resumed (#1) for the remaining 141 words",
+     "batch 11: asked 20, got 21 -> +16 new, 5 dup (5 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters c [nemotron-lightning fallback]",
+     "batch 12: asked 20, got 20 -> +5 new, 15 dup (14 existing, 1 in job, 0 inflection, 0 accent variant), 0 rejected, letters p [inkling-2-mini fallback]",
+     "batch 13: asked 20, got 20 -> +15 new, 5 dup (5 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters d/m [inkling-2-mini fallback]",
+     "batch 14: asked 20, got 20 -> +17 new, 3 dup (3 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters b/r [inkling-2-mini fallback]",
+     "batch 15: asked 20, got 20 -> +18 new, 2 dup (1 existing, 1 in job, 0 inflection, 0 accent variant), 0 rejected, letters a/e [inkling-2-mini fallback]",
+     "batch 16: asked 20, got 21 -> +9 new, 12 dup (10 existing, 2 in job, 0 inflection, 0 accent variant), 0 rejected, letters f/t [nemotron-super-vl]",
+     "batch 17: generation failed (all_models_failed); waiting 10 s",
+     "batch 18: asked 10, got 10 -> +4 new, 6 dup (6 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters i/o/u [inkling-2-mini fallback]",
+     "batch 19: asked 15, got 15 -> +10 new, 5 dup (5 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters n/w [inkling-2-mini fallback]",
+     "candidate checkpoint 147 reached; continuing: last batches yielded 67.4% new words (hard limit 200)",
+     "batch 20: asked 20, got 20 -> +15 new, 5 dup (5 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters j/k/q/v/x/y/z [nemotron-lightning fallback]",
+     "batch 21: asked 20, got 21 -> +10 new, 10 dup (10 existing, 0 in job, 0 inflection, 0 accent variant), 1 rejected, letters s [nemotron-super-vl]",
+     "batch 22: asked 12, got 12 -> +6 new, 6 dup (6 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters c [inkling-2-mini fallback]",
+     "finished: PARTIAL (candidate_budget_exhausted)",
+     "resumed (#2) for the remaining 16 words",
+     "batch 23: generation failed (all_models_failed); waiting 10 s",
+     "batch 24: asked 10, got 10 -> +9 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters p [inkling-2-mini fallback]",
+     "batch 25: asked 12, got 12 -> +7 new, 3 dup (3 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, 2 unused, letters d/m [inkling-2-mini fallback]",
+     "finished: COMPLETED (target_reached)"
+    ],
+    "model_calls": {
+     "inkling-2-mini": {
+      "calls": 22,
+      "failures": 6,
+      "tokens": 126668
+     },
+     "nemotron-lightning": {
+      "calls": 6,
+      "failures": 2,
+      "tokens": 11311
+     },
+     "nemotron-super-vl": {
+      "calls": 25,
+      "failures": 22,
+      "tokens": 29115
+     }
+    },
+    "models_used": {
+     "inkling-2-mini": 16,
+     "nemotron-lightning": 4,
+     "nemotron-super-vl": 3
+    },
+    "params": {
+     "cefr": "C1",
+     "cost_budget": null,
+     "count": 250,
+     "enrichment_level": "standard",
+     "exam": null,
+     "model": null,
+     "part_of_speech": "mixed",
+     "quality": "standard",
+     "token_budget": null,
+     "topic": null,
+     "vocabulary_type": null
+    },
+    "requested_count": 250,
+    "resume_count": 2,
+    "retry_count": 26,
+    "seconds": 110.1,
+    "started_at": "2026-12-14T09:37:50.582468+00:00",
+    "status": "COMPLETED",
+    "stop_detail": "All requested words were saved.",
+    "stop_reason": "target_reached",
+    "surplus_count": 2,
+    "tokens": {
+     "completion": 136720,
+     "estimated_total": 794,
+     "failed_calls_total": 55506,
+     "prompt": 30374,
+     "total": 167094
+    },
+    "updated_at": "2026-12-14T09:53:35.731317+00:00",
+    "valid_count": 250
+   },
+   "job_id": "job_b1aeb55d77c8",
+   "params": {
+    "cefr": "C1",
+    "count": 250,
+    "enrichment_level": "standard",
+    "part_of_speech": "mixed"
+   },
+   "reconciliation": {
+    "by_model": {
+     "inkling-2-mini": {
+      "calls": 22,
+      "errors": [
+       "malformed_output",
+       "timeout"
+      ],
+      "failed": 6
+     },
+     "nemotron-lightning": {
+      "calls": 10,
+      "errors": [
+       "rate_limited"
+      ],
+      "failed": 6
+     },
+     "nemotron-super-vl": {
+      "calls": 45,
+      "errors": [
+       "malformed_output",
+       "rate_limited"
+      ],
+      "failed": 42
+     }
+    },
+    "estimated_tokens": 794,
+    "failed_call_tokens_ledger": 55506,
+    "job_equals_usage_events": true,
+    "job_estimated_total": 794,
+    "job_failed_calls_total": 55506,
+    "job_tokens_total": 167094,
+    "ledger_charged_tokens": 173094,
+    "provider_reported_tokens": 166300,
+    "successful_events": 23,
+    "tokens_used": 167094,
+    "usage_events": 77
+   },
+   "runs": [
+    {
+     "batches": 10,
+     "completed_at": "2026-12-14T09:44:24.257326+00:00",
+     "created_at": "2026-12-14T09:37:50.579426+00:00",
+     "duplicate_breakdown": {
+      "existing": 86,
+      "in_job": 4,
+      "inflection": 1,
+      "variant": 0
+     },
+     "duplicate_count": 91,
+     "excluded_models": {},
+     "failed_batches": 0,
+     "fallback_batches": 9,
+     "generated_count": 200,
+     "id": "job_b1aeb55d77c8",
+     "invalid_count": 0,
+     "last_error": null,
+     "log": [
+      "batch 1: asked 20, got 20 -> +5 new, 15 dup (15 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters c [inkling-2-mini fallback]",
+      "batch 2: asked 20, got 20 -> +7 new, 13 dup (13 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters p [inkling-2-mini fallback]",
+      "batch 3: asked 20, got 20 -> +9 new, 11 dup (11 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters d/m [inkling-2-mini fallback]",
+      "batch 4: asked 20, got 22 -> +17 new, 5 dup (2 existing, 2 in job, 1 inflection, 0 accent variant), 0 rejected, letters b/r [nemotron-lightning fallback]",
+      "batch 5: asked 20, got 20 -> +13 new, 7 dup (7 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters a/e [inkling-2-mini fallback]",
+      "batch 6: asked 20, got 21 -> +8 new, 13 dup (13 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters f/t [inkling-2-mini fallback]",
+      "batch 7: asked 20, got 21 -> +11 new, 10 dup (8 existing, 2 in job, 0 inflection, 0 accent variant), 0 rejected, letters g/h/l [nemotron-super-vl]",
+      "batch 8: asked 20, got 20 -> +19 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters i/o/u [nemotron-lightning fallback]",
+      "batch 9: asked 20, got 20 -> +11 new, 9 dup (9 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters n/w [inkling-2-mini fallback]",
+      "batch 10: asked 16, got 16 -> +9 new, 7 dup (7 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters j/k/q/v/x/y/z [inkling-2-mini fallback]",
+      "finished: PARTIAL (candidate_budget_exhausted)"
+     ],
+     "model_calls": {
+      "inkling-2-mini": {
+       "calls": 9,
+       "failures": 2,
+       "tokens": 53207
+      },
+      "nemotron-lightning": {
+       "calls": 2,
+       "failures": 0,
+       "tokens": 5664
+      },
+      "nemotron-super-vl": {
+       "calls": 10,
+       "failures": 9,
+       "tokens": 15056
+      }
+     },
+     "models_used": {
+      "inkling-2-mini": 7,
+      "nemotron-lightning": 2,
+      "nemotron-super-vl": 1
+     },
+     "params": {
+      "cefr": "C1",
+      "cost_budget": null,
+      "count": 250,
+      "enrichment_level": "standard",
+      "exam": null,
+      "model": null,
+      "part_of_speech": "mixed",
+      "quality": "standard",
+      "token_budget": null,
+      "topic": null,
+      "vocabulary_type": null
+     },
+     "requested_count": 250,
+     "resume_count": 0,
+     "retry_count": 9,
+     "seconds": 400.5,
+     "started_at": "2026-12-14T09:37:50.582468+00:00",
+     "status": "PARTIAL",
+     "stop_detail": "Stopped at the hard candidate limit of this run: 200 candidate words (200 allowed = 25x the 250 needed, at most 200) with 141 words still to generate; most candidates were duplicates or rejected. Resume to continue.",
+     "stop_reason": "candidate_budget_exhausted",
+     "surplus_count": 0,
+     "tokens": {
+      "completion": 62965,
+      "estimated_total": 0,
+      "failed_calls_total": 25845,
+      "prompt": 10962,
+      "total": 73927
+     },
+     "updated_at": "2026-12-14T09:44:24.257326+00:00",
+     "valid_count": 109
+    },
+    {
+     "batches": 21,
+     "completed_at": "2026-12-14T09:51:51.233994+00:00",
+     "created_at": "2026-12-14T09:37:50.579426+00:00",
+     "duplicate_breakdown": {
+      "existing": 156,
+      "in_job": 8,
+      "inflection": 1,
+      "variant": 0
+     },
+     "duplicate_count": 165,
+     "excluded_models": {},
+     "failed_batches": 1,
+     "fallback_batches": 18,
+     "generated_count": 400,
+     "id": "job_b1aeb55d77c8",
+     "invalid_count": 1,
+     "last_error": "no_model_available: all models failed for task 'vocabulary_generation' [nemotron-super-vl:rate_limited, inkling-2-mini:timeout, nemotron-lightning:rate_limited]",
+     "log": [
+      "batch 1: asked 20, got 20 -> +5 new, 15 dup (15 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters c [inkling-2-mini fallback]",
+      "batch 2: asked 20, got 20 -> +7 new, 13 dup (13 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters p [inkling-2-mini fallback]",
+      "batch 3: asked 20, got 20 -> +9 new, 11 dup (11 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters d/m [inkling-2-mini fallback]",
+      "batch 4: asked 20, got 22 -> +17 new, 5 dup (2 existing, 2 in job, 1 inflection, 0 accent variant), 0 rejected, letters b/r [nemotron-lightning fallback]",
+      "batch 5: asked 20, got 20 -> +13 new, 7 dup (7 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters a/e [inkling-2-mini fallback]",
+      "batch 6: asked 20, got 21 -> +8 new, 13 dup (13 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters f/t [inkling-2-mini fallback]",
+      "batch 7: asked 20, got 21 -> +11 new, 10 dup (8 existing, 2 in job, 0 inflection, 0 accent variant), 0 rejected, letters g/h/l [nemotron-super-vl]",
+      "batch 8: asked 20, got 20 -> +19 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters i/o/u [nemotron-lightning fallback]",
+      "batch 9: asked 20, got 20 -> +11 new, 9 dup (9 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters n/w [inkling-2-mini fallback]",
+      "batch 10: asked 16, got 16 -> +9 new, 7 dup (7 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters j/k/q/v/x/y/z [inkling-2-mini fallback]",
+      "finished: PARTIAL (candidate_budget_exhausted)",
+      "resumed (#1) for the remaining 141 words",
+      "batch 11: asked 20, got 21 -> +16 new, 5 dup (5 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters c [nemotron-lightning fallback]",
+      "batch 12: asked 20, got 20 -> +5 new, 15 dup (14 existing, 1 in job, 0 inflection, 0 accent variant), 0 rejected, letters p [inkling-2-mini fallback]",
+      "batch 13: asked 20, got 20 -> +15 new, 5 dup (5 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters d/m [inkling-2-mini fallback]",
+      "batch 14: asked 20, got 20 -> +17 new, 3 dup (3 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters b/r [inkling-2-mini fallback]",
+      "batch 15: asked 20, got 20 -> +18 new, 2 dup (1 existing, 1 in job, 0 inflection, 0 accent variant), 0 rejected, letters a/e [inkling-2-mini fallback]",
+      "batch 16: asked 20, got 21 -> +9 new, 12 dup (10 existing, 2 in job, 0 inflection, 0 accent variant), 0 rejected, letters f/t [nemotron-super-vl]",
+      "batch 17: generation failed (all_models_failed); waiting 10 s",
+      "batch 18: asked 10, got 10 -> +4 new, 6 dup (6 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters i/o/u [inkling-2-mini fallback]",
+      "batch 19: asked 15, got 15 -> +10 new, 5 dup (5 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters n/w [inkling-2-mini fallback]",
+      "candidate checkpoint 147 reached; continuing: last batches yielded 67.4% new words (hard limit 200)",
+      "batch 20: asked 20, got 20 -> +15 new, 5 dup (5 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters j/k/q/v/x/y/z [nemotron-lightning fallback]",
+      "batch 21: asked 20, got 21 -> +10 new, 10 dup (10 existing, 0 in job, 0 inflection, 0 accent variant), 1 rejected, letters s [nemotron-super-vl]",
+      "batch 22: asked 12, got 12 -> +6 new, 6 dup (6 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters c [inkling-2-mini fallback]",
+      "finished: PARTIAL (candidate_budget_exhausted)"
+     ],
+     "model_calls": {
+      "inkling-2-mini": {
+       "calls": 19,
+       "failures": 5,
+       "tokens": 109208
+      },
+      "nemotron-lightning": {
+       "calls": 5,
+       "failures": 1,
+       "tokens": 11311
+      },
+      "nemotron-super-vl": {
+       "calls": 22,
+       "failures": 19,
+       "tokens": 25880
+      }
+     },
+     "models_used": {
+      "inkling-2-mini": 14,
+      "nemotron-lightning": 4,
+      "nemotron-super-vl": 3
+     },
+     "params": {
+      "cefr": "C1",
+      "cost_budget": null,
+      "count": 250,
+      "enrichment_level": "standard",
+      "exam": null,
+      "model": null,
+      "part_of_speech": "mixed",
+      "quality": "standard",
+      "token_budget": null,
+      "topic": null,
+      "vocabulary_type": null
+     },
+     "requested_count": 250,
+     "resume_count": 1,
+     "retry_count": 22,
+     "seconds": 440.6,
+     "started_at": "2026-12-14T09:37:50.582468+00:00",
+     "status": "PARTIAL",
+     "stop_detail": "Stopped at the hard candidate limit of this run: 200 candidate words (200 allowed = 25x the 141 needed, at most 200) with 16 words still to generate; most candidates were duplicates or rejected. Resume to continue.",
+     "stop_reason": "candidate_budget_exhausted",
+     "surplus_count": 0,
+     "tokens": {
+      "completion": 120248,
+      "estimated_total": 794,
+      "failed_calls_total": 45215,
+      "prompt": 26151,
+      "total": 146399
+     },
+     "updated_at": "2026-12-14T09:51:51.233994+00:00",
+     "valid_count": 234
+    },
+    {
+     "batches": 23,
+     "completed_at": "2026-12-14T09:53:35.731317+00:00",
+     "created_at": "2026-12-14T09:37:50.579426+00:00",
+     "duplicate_breakdown": {
+      "existing": 160,
+      "in_job": 8,
+      "inflection": 1,
+      "variant": 0
+     },
+     "duplicate_count": 169,
+     "excluded_models": {},
+     "failed_batches": 2,
+     "fallback_batches": 20,
+     "generated_count": 422,
+     "id": "job_b1aeb55d77c8",
+     "invalid_count": 1,
+     "last_error": "no_model_available: all models failed for task 'vocabulary_generation' [nemotron-super-vl:rate_limited, inkling-2-mini:malformed_output, nemotron-lightning:rate_limited]",
+     "log": [
+      "batch 1: asked 20, got 20 -> +5 new, 15 dup (15 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters c [inkling-2-mini fallback]",
+      "batch 2: asked 20, got 20 -> +7 new, 13 dup (13 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters p [inkling-2-mini fallback]",
+      "batch 3: asked 20, got 20 -> +9 new, 11 dup (11 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters d/m [inkling-2-mini fallback]",
+      "batch 4: asked 20, got 22 -> +17 new, 5 dup (2 existing, 2 in job, 1 inflection, 0 accent variant), 0 rejected, letters b/r [nemotron-lightning fallback]",
+      "batch 5: asked 20, got 20 -> +13 new, 7 dup (7 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters a/e [inkling-2-mini fallback]",
+      "batch 6: asked 20, got 21 -> +8 new, 13 dup (13 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters f/t [inkling-2-mini fallback]",
+      "batch 7: asked 20, got 21 -> +11 new, 10 dup (8 existing, 2 in job, 0 inflection, 0 accent variant), 0 rejected, letters g/h/l [nemotron-super-vl]",
+      "batch 8: asked 20, got 20 -> +19 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters i/o/u [nemotron-lightning fallback]",
+      "batch 9: asked 20, got 20 -> +11 new, 9 dup (9 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters n/w [inkling-2-mini fallback]",
+      "batch 10: asked 16, got 16 -> +9 new, 7 dup (7 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters j/k/q/v/x/y/z [inkling-2-mini fallback]",
+      "finished: PARTIAL (candidate_budget_exhausted)",
+      "resumed (#1) for the remaining 141 words",
+      "batch 11: asked 20, got 21 -> +16 new, 5 dup (5 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters c [nemotron-lightning fallback]",
+      "batch 12: asked 20, got 20 -> +5 new, 15 dup (14 existing, 1 in job, 0 inflection, 0 accent variant), 0 rejected, letters p [inkling-2-mini fallback]",
+      "batch 13: asked 20, got 20 -> +15 new, 5 dup (5 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters d/m [inkling-2-mini fallback]",
+      "batch 14: asked 20, got 20 -> +17 new, 3 dup (3 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters b/r [inkling-2-mini fallback]",
+      "batch 15: asked 20, got 20 -> +18 new, 2 dup (1 existing, 1 in job, 0 inflection, 0 accent variant), 0 rejected, letters a/e [inkling-2-mini fallback]",
+      "batch 16: asked 20, got 21 -> +9 new, 12 dup (10 existing, 2 in job, 0 inflection, 0 accent variant), 0 rejected, letters f/t [nemotron-super-vl]",
+      "batch 17: generation failed (all_models_failed); waiting 10 s",
+      "batch 18: asked 10, got 10 -> +4 new, 6 dup (6 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters i/o/u [inkling-2-mini fallback]",
+      "batch 19: asked 15, got 15 -> +10 new, 5 dup (5 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters n/w [inkling-2-mini fallback]",
+      "candidate checkpoint 147 reached; continuing: last batches yielded 67.4% new words (hard limit 200)",
+      "batch 20: asked 20, got 20 -> +15 new, 5 dup (5 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters j/k/q/v/x/y/z [nemotron-lightning fallback]",
+      "batch 21: asked 20, got 21 -> +10 new, 10 dup (10 existing, 0 in job, 0 inflection, 0 accent variant), 1 rejected, letters s [nemotron-super-vl]",
+      "batch 22: asked 12, got 12 -> +6 new, 6 dup (6 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters c [inkling-2-mini fallback]",
+      "finished: PARTIAL (candidate_budget_exhausted)",
+      "resumed (#2) for the remaining 16 words",
+      "batch 23: generation failed (all_models_failed); waiting 10 s",
+      "batch 24: asked 10, got 10 -> +9 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters p [inkling-2-mini fallback]",
+      "batch 25: asked 12, got 12 -> +7 new, 3 dup (3 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, 2 unused, letters d/m [inkling-2-mini fallback]",
+      "finished: COMPLETED (target_reached)"
+     ],
+     "model_calls": {
+      "inkling-2-mini": {
+       "calls": 22,
+       "failures": 6,
+       "tokens": 126668
+      },
+      "nemotron-lightning": {
+       "calls": 6,
+       "failures": 2,
+       "tokens": 11311
+      },
+      "nemotron-super-vl": {
+       "calls": 25,
+       "failures": 22,
+       "tokens": 29115
+      }
+     },
+     "models_used": {
+      "inkling-2-mini": 16,
+      "nemotron-lightning": 4,
+      "nemotron-super-vl": 3
+     },
+     "params": {
+      "cefr": "C1",
+      "cost_budget": null,
+      "count": 250,
+      "enrichment_level": "standard",
+      "exam": null,
+      "model": null,
+      "part_of_speech": "mixed",
+      "quality": "standard",
+      "token_budget": null,
+      "topic": null,
+      "vocabulary_type": null
+     },
+     "requested_count": 250,
+     "resume_count": 2,
+     "retry_count": 26,
+     "seconds": 110.1,
+     "started_at": "2026-12-14T09:37:50.582468+00:00",
+     "status": "COMPLETED",
+     "stop_detail": "All requested words were saved.",
+     "stop_reason": "target_reached",
+     "surplus_count": 2,
+     "tokens": {
+      "completion": 136720,
+      "estimated_total": 794,
+      "failed_calls_total": 55506,
+      "prompt": 30374,
+      "total": 167094
+     },
+     "updated_at": "2026-12-14T09:53:35.731317+00:00",
+     "valid_count": 250
+    }
+   ],
+   "seconds": 951.3
+  }
+ ],
+ "label": "hard_limit"
+}
