@@ -34,13 +34,13 @@ from content_batches.confused_prepositions import CONFUSED_PREPOSITIONS  # noqa:
 from content_batches.confused_spelling import CONFUSED_SPELLING  # noqa: E402
 from content_batches.confused_expressions import CONFUSED_EXPRESSIONS  # noqa: E402
 
-SCENARIO_LIBRARY = {
+SCENARIO_LIBRARY_V1 = {
     "lib-rwe-everyday": RWE_EVERYDAY,
     "lib-rwe-work-study": RWE_WORK_STUDY,
     "lib-rwe-communication": RWE_COMMUNICATION,
     "lib-rwe-services-social": RWE_SERVICES_SOCIAL,
 }
-COMPARISON_LIBRARY = {
+COMPARISON_LIBRARY_V1 = {
     "lib-confused-verbs": CONFUSED_VERBS,
     "lib-confused-nouns": CONFUSED_NOUNS,
     "lib-confused-adjectives": CONFUSED_ADJECTIVES,
@@ -49,12 +49,27 @@ COMPARISON_LIBRARY = {
     "lib-confused-spelling": CONFUSED_SPELLING,
     "lib-confused-expressions": CONFUSED_EXPRESSIONS,
 }
+
+# Second edition (Phase 2, library-2026-12-v2): accepted, validated and deduplicated records from
+# backend/content_library/v2 (content_pipeline). The first edition above was imported to
+# production in run 49227503197 and stays byte-identical, so a re-import of v1 is
+# "skip_identical"; v2 batches are added after it, one per subcategory.
+from content_batches import v2 as _v2  # noqa: E402
+
+SCENARIO_LIBRARY = {**SCENARIO_LIBRARY_V1, **_v2.batches("scenarios")}
+COMPARISON_LIBRARY = {**COMPARISON_LIBRARY_V1, **_v2.batches("confused_words")}
 LIBRARIES = {"scenarios": SCENARIO_LIBRARY, "comparisons": COMPARISON_LIBRARY}
+LIBRARIES_V1 = {"scenarios": SCENARIO_LIBRARY_V1, "comparisons": COMPARISON_LIBRARY_V1}
 
 
 def library_records(kind: str):
-    """(batch name, record) pairs for one library kind ("scenarios" or "comparisons")."""
+    """(batch name, record) pairs for one library kind ("scenarios" or "comparisons"): v1 then v2."""
     return [(name, r) for name, batch in LIBRARIES[kind].items() for r in batch]
+
+
+def library_records_v1(kind: str):
+    """The first edition only (what production already holds)."""
+    return [(name, r) for name, batch in LIBRARIES_V1[kind].items() for r in batch]
 
 
 def all_entries():
