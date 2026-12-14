@@ -38,6 +38,25 @@ The counts and the written-content digest above describe the first edition only.
 The in-app "Import" button imports the first edition only. Second-edition records reach production
 only through this workflow.
 
+## Track B: word collections, listening and drills (`prod-content-v2.yml`)
+
+The three word collections, the listening exercises and the Listen and Repeat drills have their
+own workflow, **Production content v2**, backed by `backend/tools/content_v2_import.py`. It
+requires migration 030 (`prod-db-migrations.yml`, stage `m030`).
+
+| Input | Value |
+|---|---|
+| stage | `dryrun` (read-only) or `import` (writes REVIEW drafts) |
+| kind | `words`, `listening` or `drills` |
+| expected_project_sha256 | 64-hex SHA-256 of the project ref |
+| confirm | `insert-words-drafts`, `insert-listening-drafts` or `insert-drills-drafts` |
+| expected_counts | from the dry run, for example `real_world_english=607,idioms_expressions=350,phrasal_verbs=195`, `385` or `1032` |
+| backup_verified, backup_run_id, backup_max_age_hours | the new format 2 backup made just before this import |
+
+The full owner sequence (030, then for each kind a backup followed by its import, then review) is
+in `docs/TRACK_B_OPERATIONS_RUNBOOK.md`. The sections below describe the v1 import of situations
+and comparisons.
+
 ## 1. Confirm the target project (owner)
 
 The repository holds no project identifier, deliberately: it was removed after the password

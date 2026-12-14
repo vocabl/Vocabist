@@ -68,6 +68,42 @@ recovery more reliable, only more sensitive. If you later widen the import to ot
 The audit log holds editor identifiers and review reasons, and the scenarios and comparisons are
 unpublished drafts. That is why the file is encrypted even though no learner data is in it.
 
+### Format 2 (Track B): words, topics, listening and drills
+
+The Track B import (`tools/content_v2_import.py`) writes `words` and the migration 030 tables, so
+`content_backup.py` now writes format `vocabist-content-backup/2`. Format 1 bundles are refused by
+the restore and by every gate.
+
+| Object | Covered in format 2 |
+|---|---|
+| `scenarios`, `word_comparisons`, `content_audit_log` | always, as in format 1 |
+| `topics`, `words` | always: schema, rows, indexes and the `set_updated_at` trigger function on `words` |
+| `listening_exercises`, `pronunciation_drills` | when present (after migration 030), with `set_listening_status` and `set_drill_status` |
+| `set_scenario_status`, `set_comparison_status`, `set_word_status` | always, in `functions.sql` |
+| `pg_trgm` | recorded, and recreated in the same schema as production before the restore |
+| `word_embeddings` | **not** covered: derived data that can be rebuilt (needs `vector`) |
+
+Other details:
+- The catalog query runs with `search_path=pg_catalog` on both sides, so a schema-qualified type
+  compares the same in production and in the disposable restore.
+- Row digests are ordered by the text of each row (`to_jsonb(row)`), which works for `topics`
+  (key `slug`) as well as the `id` tables.
+- The restore is one `psql -1` script in this order: extensions, pre-data, `functions.sql`, data,
+  post-data.
+- Gates pass `--require-tables`:
+  - the v1 import requires `scenarios,word_comparisons,content_audit_log`;
+  - a v2 import requires the tables of its kind plus the audit log.
+
+`words` holds no learner data, but learner progress, saved words and review state reference it.
+That shapes recovery:
+
+- **Never TRUNCATE, DELETE or replace `words` or `topics` in production.** The foreign keys
+  cascade into learner progress.
+- A recovery of Track B words means rejecting the imported rows (they are REVIEW drafts) or
+  restoring into a disposable database and comparing. It never means overwriting the live table.
+- Restoring `words` into a disposable database is the supported check. A production restore of
+  `words` needs its own reviewed plan (§9).
+
 ## 2. Storage, and an important fact about GitHub artifacts
 
 - **This repository is public** (checked with the GitHub API: `private: false`). Artifacts of a

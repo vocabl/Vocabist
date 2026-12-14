@@ -293,7 +293,10 @@ def test_another_project_and_a_missing_030_write_nothing(pgdb, tmp_path):
 
 
 @needs_pg
-def test_public_output_holds_counts_and_categories_only(pgdb, tmp_path, capsys):
+def test_public_output_holds_counts_and_categories_only(pgdb, tmp_path, capsys, monkeypatch):
+    # on GitHub Actions the tool masks the DSN with ::add-mask:: (a runner command, never shown in the log);
+    # outside Actions nothing about the connection is printed at all, which is what this checks
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     n = dry("words", tmp_path / "d", pgdb)
     imp("words", tmp_path / "i", pgdb, n)
     text = capsys.readouterr().out + "".join(p.read_text() for p in (tmp_path / "d").iterdir()) + \

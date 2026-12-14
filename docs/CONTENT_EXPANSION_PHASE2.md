@@ -15,11 +15,11 @@ The audit found an existing table for five of the seven categories. Nothing new 
 |---|---|---|---|
 | Real-world scenarios | situation | `public.scenarios` | gated workflow `prod-content-write.yml` (ready) |
 | Confused words | comparison set | `public.word_comparisons` | gated workflow `prod-content-write.yml` (ready) |
-| Phrasal verbs | word entry, `entry_type = phrasal_verb` | `public.words` | **blocked**: no gated writer for `words` yet (§8) |
-| Idioms and expressions | word entry, `entry_type = idiom` or `expression` | `public.words` | **blocked** (§8) |
-| Real-world English (functional language) | word entry, `entry_type = expression`, register labelled | `public.words` | **blocked** (§8) |
-| Listen and Repeat | pronunciation drill, text only | none | **blocked**: needs a table and app support (§9) |
-| Listening exercises | transcript + comprehension questions, text only | none | **blocked** (§9) |
+| Phrasal verbs | word entry, `entry_type = phrasal_verb`, `content_collection = phrasal_verbs` | `public.words` | gated workflow `prod-content-v2.yml`, kind `words` (built; needs migration 030, §8) |
+| Idioms and expressions | word entry, `entry_type = idiom` or `expression`, `content_collection = idioms_expressions` | `public.words` | `prod-content-v2.yml`, kind `words` (§8) |
+| Real-world English (functional language) | word entry, `entry_type = expression`, register labelled, `content_collection = real_world_english` | `public.words` | `prod-content-v2.yml`, kind `words` (§8) |
+| Listen and Repeat | pronunciation drill, text only | `public.pronunciation_drills` (migration 030) | `prod-content-v2.yml`, kind `drills` (§9) |
+| Listening exercises | transcript + comprehension questions, text only | `public.listening_exercises` (migration 030) | `prod-content-v2.yml`, kind `listening` (§9) |
 
 Notes:
 
@@ -34,7 +34,9 @@ Notes:
 - Phrasal verbs keep all senses of one verb in a single row (`meanings[]`), because `words.canonical_key`
   is unique. Multiple senses are never stored as separate phrasal verbs.
 - `words.domains` accepts a fixed list of 14 values, so the Real-world English and idiom
-  subcategories are dataset metadata, not a column.
+  subcategories are dataset metadata. The collection itself is the new nullable column
+  `words.content_collection` (migration 030), used by `/api/expressions?collection=` and the
+  admin filters.
 
 ## 2. Pipeline
 
@@ -212,7 +214,16 @@ Rollback: imported rows are pending review and invisible to learners. Reject the
 (bulk reject with a reason), or use the targeted removal in `docs/CONTENT_IMPORT_RUNBOOK.md` §4,
 which only removes rows still exactly as imported. A whole-database restore is never used for this.
 
-## 8. Blocker: a gated import path for word entries
+## 8. Resolved (Track B): a gated import path for word entries
+
+**Status, Track B:** built and tested, not run in production. What was built:
+
+- backup format 2 now covers `words` and `topics` (with `pg_trgm` recreated in the production schema);
+- one tool, `tools/content_v2_import.py`, with the workflow `prod-content-v2.yml` (kind `words`);
+- migration 030 adds `words.content_collection`.
+
+The owner's steps are in `docs/TRACK_B_OPERATIONS_RUNBOOK.md`. The original analysis follows.
+
 
 Phrasal verbs, idioms, expressions and Real-world English are `words` rows. The only existing write
 path for them is the in-app `POST /api/admin/vocabulary/import-batch`. It is insert-only and
@@ -241,7 +252,19 @@ Required change, to be reviewed before it is built:
 3. **Workflow** `prod-words-write.yml` with the same gates as `prod-content-write.yml`: protected
    environment, confirm phrase, fingerprint, expected counts per entry type, and the backup gate.
 
-## 9. Blocker: Listen and Repeat and listening exercises
+## 9. Resolved (Track B): Listen and Repeat and listening exercises
+
+**Status, Track B:** built and tested, not run in production. What was built:
+
+- migration 030 tables `listening_exercises` and `pronunciation_drills`;
+- import kinds `listening` and `drills`;
+- learner routes `/api/listening…` and `/api/drills…`;
+- the app screens `app/listening` and `app/drills`;
+- admin review `/api/admin/content/{kind}` and the app screen `/admin/content`;
+- on-demand audio with long turns split into whole clips.
+
+See `docs/SPEECH_AND_AUDIO_TRACK_B.md`. The original analysis follows.
+
 
 Neither has a table, an endpoint or a screen today:
 
@@ -282,14 +305,19 @@ Generation stopped on 14 Dec 2026 at 17:05 UTC (11 CI rounds; later rounds were 
 | Category | Accepted (committed) | Target | Rejected at generation | of which duplicates | Tokens (provider-reported, approx.) | Production table |
 |---|---|---|---|---|---|---|
 | Confused words | 278 | 1000 | 370 | 28 | 1,941,865 | word_comparisons |
-| Idioms and expressions | 352 | 1000 | 468 | 4 | 1,867,893 | words (no gated writer yet) |
-| Listen and Repeat | 1032 | 2000 | 1608 | 1214 | 473,585 | none yet |
-| Listening exercises | 385 | 1000 | 421 | 2 | 2,559,333 | none yet |
-| Phrasal verbs | 195 | 1000 | 370 | 7 | 2,278,672 | words (no gated writer yet) |
-| Real-world English | 611 | 1500 | 1190 | 24 | 3,214,774 | words (no gated writer yet) |
+| Idioms and expressions | 352 | 1000 | 468 | 4 | 1,867,893 | words (`prod-content-v2.yml`) |
+| Listen and Repeat | 1032 | 2000 | 1608 | 1214 | 473,585 | pronunciation_drills (030) |
+| Listening exercises | 385 | 1000 | 421 | 2 | 2,559,333 | listening_exercises (030) |
+| Phrasal verbs | 195 | 1000 | 370 | 7 | 2,278,672 | words (`prod-content-v2.yml`) |
+| Real-world English | 611 | 1500 | 1190 | 24 | 3,214,774 | words (`prod-content-v2.yml`) |
 | Real-world scenarios | 569 | 1000 | 676 | 11 | 4,279,202 | scenarios |
 | **Total** | **3422** | 8,500 | 5,103 | 1,290 | ~16.6 million | |
 
 Model calls: 12,968 (3,293 failed after the whole fallback chain; most were rate limits or Bolt's DEGRADED errors). Cost in currency: unavailable (no published per-token price). Audio assets generated: 0.
 
 Simulated production dry run (v1 stored as imported): situations insert 569 / skip_identical 100 / duplicate 0 / blocked 0; comparisons insert 278 / skip_identical 149 / duplicate 0 / blocked 0. The real dry run against production decides the expected counts.
+
+Track B pruning (commit 5f8cbcc): the word identity now ignores punctuation, which removed 6
+near-duplicates. The dataset now holds Real-world English 607 and Idioms and expressions 350.
+Phrasal verbs (195), listening (385) and drills (1,032) are unchanged. QA of all 2,569 Track B
+records: `docs/CONTENT_QA_TRACK_B.md`.
