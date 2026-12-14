@@ -214,7 +214,8 @@ No field was removed or renamed, and no status or stop-reason code was added.
 |---|---|---|
 | `dc8ab49` | [49266949227](https://github.com/vocabl/Vocabist/actions/runs/49266949227) | 1,692 passed |
 | `5454ac3` (cooldown, probe, experiment) | [49270505356](https://github.com/vocabl/Vocabist/actions/runs/49270505356) | 1,695 passed; postgres, docker, e2e-api and PowerShell jobs green |
-| `92dd1c6` (new order, merged with main) | [49295825750](https://github.com/vocabl/Vocabist/actions/runs/49295825750) | 1 failed, 1,695 passed: `test_ai_model_compat` still expected Super VL to serve; fixed in the next commit (see the PR comment for the final run) |
+| `92dd1c6` (new order, merged with main) | [49295825750](https://github.com/vocabl/Vocabist/actions/runs/49295825750) | 1 failed, 1,695 passed: `test_ai_model_compat` still expected Super VL to serve; fixed in `22c7806` |
+| `22c7806` (fix + this document) | [49296973820](https://github.com/vocabl/Vocabist/actions/runs/49296973820) | 1,696 passed; postgres, docker, e2e-api and PowerShell jobs green. Frontend [49296980386](https://github.com/vocabl/Vocabist/actions/runs/49296980386) and admin web [49296985869](https://github.com/vocabl/Vocabist/actions/runs/49296985869) green |
 | Routing experiment, mocked job | [49270403542](https://github.com/vocabl/Vocabist/actions/runs/49270403542) | generation, regression and durability suites green |
 
 **Diff audit** (`origin/main...HEAD`):
