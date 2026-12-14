@@ -1,0 +1,124 @@
+name: Backfill-3 full-index experiment - raw score collection (bounded, live)
+
+# Raw data of the Backfill-3 full-index experiment (docs/ai/BACKFILL3_FULL_INDEX_EXPERIMENT.md): for each query of
+# backend/benchmarks/backfill3/queries.json, the production hybrid_search result (limit 20 and 25) with timings, the
+# cosine similarity to every corpus entry from public.match_word_embeddings, and the exact-stage ids. Embeddings only.
+# Isolated like the earlier studies: throwaway PostgreSQL + pgvector with the repository's migrations, temporary
+# local AI state, the repository corpus, the CI secret NVIDIA_API_KEY. No production system, no customer data.
+# Hard cap: max_calls (default 560), paced at rpm (default 36). Runs when this workflow or
+# backend/benchmarks/backfill3/RUN changes on the experiment branch, or manually. Analysis is offline.
+on:
+  push:
+    branches: [experiment/backfill3-full-index]
+    paths:
+      - .github/workflows/backfill3-collect.yml
+      - backend/benchmarks/backfill3/RUN
+  workflow_dispatch:
+    inputs:
+      max_calls:
+        description: Hard cap on provider requests
+        default: "560"
+      rpm:
+        description: Maximum provider requests per minute
+        default: "36"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-model-benchmark
+  cancel-in-progress: false
+
+jobs:
+  mocked:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DB_BACKEND: mongo
+      VOCABIST_ALLOW_LEGACY_DB: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt pytest==9.1.1
+      - name: Study tool against a fake NVIDIA (mocked; not a live result)
+        run: python -m pytest -q tests/test_backfill3_experiment.py tests/test_similarity_floor_study.py
+
+  live:
+    needs: mocked
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16      # plain PostgreSQL + pgvector (migration 009), like Supabase
+        env:
+          POSTGRES_USER: vocabist
+          POSTGRES_DB: vocabist_test
+          POSTGRES_HOST_AUTH_METHOD: trust # throwaway container on the runner; no password at all
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vocabist -d vocabist_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      VOCABIST_PG_TEST_DSN: postgresql://vocabist@localhost:5432/vocabist_test
+      DB_BACKEND: mongo                    # never contacted: the experiment uses its own local store
+      VOCABIST_ALLOW_LEGACY_DB: "1"
+      AI_STATE_BACKEND: file               # temporary local AI state (the tool also points it at a temp dir)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt psycopg2-binary==2.9.10
+      - name: Supabase roles and the repository's migrations (001-024) on the throwaway database
+        run: |
+          psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
+          SQL
+          for f in migrations/0[0-2][0-9]_*.sql; do
+            case "$(basename "$f")" in 000_*) continue ;; esac
+            psql "$VOCABIST_PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f "$f" > /dev/null
+          done
+          psql "$VOCABIST_PG_TEST_DSN" -tAc "SELECT extversion FROM pg_extension WHERE extname = 'vector'"
+          psql "$VOCABIST_PG_TEST_DSN" -tAc "SELECT pg_get_function_identity_arguments('public.match_word_embeddings'::regproc)"
+      - name: Bounded live collection
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          MAX_CALLS: ${{ github.event.inputs.max_calls || '560' }}
+          RPM: ${{ github.event.inputs.rpm || '36' }}
+        run: |
+          test -n "$NVIDIA_API_KEY" || { echo "::error::NVIDIA_API_KEY secret is not available"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/sfs"
+          set -o pipefail
+          python tools/backfill3_experiment.py collect --out "$RUNNER_TEMP/sfs/collect-$GITHUB_RUN_ID.json" | tee "$RUNNER_TEMP/sfs/summary.txt"
+          if grep -rF "$NVIDIA_API_KEY" "$RUNNER_TEMP/sfs"; then echo "::error::key in output"; exit 1; fi
+          python tools/backfill3_experiment.py analyze "$RUNNER_TEMP/sfs/collect-$GITHUB_RUN_ID.json" --out "$RUNNER_TEMP/sfs/analysis" | tee -a "$RUNNER_TEMP/sfs/summary.txt"
+      - name: Job summary
+        if: always()
+        run: |
+          { echo '```'; tail -c 60000 "$RUNNER_TEMP/sfs/summary.txt" 2>/dev/null || echo "no summary"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backfill3-raw
+          path: ${{ runner.temp }}/sfs/
+          if-no-files-found: warn
+          retention-days: 30

@@ -1,0 +1,3 @@
+Backfill-3 full-index experiment collection marker (docs/ai/BACKFILL3_FULL_INDEX_EXPERIMENT.md).
+Changing this file on experiment/backfill3-full-index starts .github/workflows/backfill3-collect.yml.
+collection 1

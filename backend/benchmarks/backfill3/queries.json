@@ -1,0 +1,2659 @@
+{
+ "about": "Fresh query set for the Backfill-3 full-index experiment (docs/ai/BACKFILL3_FULL_INDEX_EXPERIMENT.md). 60 target words drawn deterministically (random.Random(23)) from the curated corpus, excluding the 64 targets of the PR #11 description queries. Per target: one single-word cue (headword mode), two paraphrases (description mode) and one sentence (sentence mode), hand-written without the target's headword or the content words of its simple_definition (function words allowed: about, after, another, between, every, into, one, only, over, than, without). One judged-relevant word per query. Targets (and all their queries) are assigned to dev or test by a hash of the target id, so paraphrases of one target never cross splits. Written before any retrieval result was seen.",
+ "version": 1,
+ "function_words_allowed": [
+  "about",
+  "after",
+  "another",
+  "between",
+  "every",
+  "into",
+  "one",
+  "only",
+  "over",
+  "than",
+  "without"
+ ],
+ "queries": [
+  {
+   "id": "achieve-h",
+   "target": "achieve",
+   "group": "achieve",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "accomplish",
+   "relevant": [
+    "achieve"
+   ]
+  },
+  {
+   "id": "achieve-d1",
+   "target": "achieve",
+   "group": "achieve",
+   "split": "test",
+   "style": "description",
+   "query": "finally reach the goal you worked for",
+   "relevant": [
+    "achieve"
+   ]
+  },
+  {
+   "id": "achieve-d2",
+   "target": "achieve",
+   "group": "achieve",
+   "split": "test",
+   "style": "description",
+   "query": "manage to pull off a hard task",
+   "relevant": [
+    "achieve"
+   ]
+  },
+  {
+   "id": "achieve-s",
+   "target": "achieve",
+   "group": "achieve",
+   "split": "test",
+   "style": "sentence",
+   "query": "After years of training she managed to win the gold medal she dreamed of.",
+   "relevant": [
+    "achieve"
+   ]
+  },
+  {
+   "id": "acknowledge-h",
+   "target": "acknowledge",
+   "group": "acknowledge",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "concede",
+   "relevant": [
+    "acknowledge"
+   ]
+  },
+  {
+   "id": "acknowledge-d1",
+   "target": "acknowledge",
+   "group": "acknowledge",
+   "split": "dev",
+   "style": "description",
+   "query": "own it openly as genuine fact",
+   "relevant": [
+    "acknowledge"
+   ]
+  },
+  {
+   "id": "acknowledge-d2",
+   "target": "acknowledge",
+   "group": "acknowledge",
+   "split": "dev",
+   "style": "description",
+   "query": "own up to a mistake publicly",
+   "relevant": [
+    "acknowledge"
+   ]
+  },
+  {
+   "id": "acknowledge-s",
+   "target": "acknowledge",
+   "group": "acknowledge",
+   "split": "dev",
+   "style": "sentence",
+   "query": "The minister finally had to concede in public that the plan had failed.",
+   "relevant": [
+    "acknowledge"
+   ]
+  },
+  {
+   "id": "adapt-h",
+   "target": "adapt",
+   "group": "adapt",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "adjust",
+   "relevant": [
+    "adapt"
+   ]
+  },
+  {
+   "id": "adapt-d1",
+   "target": "adapt",
+   "group": "adapt",
+   "split": "test",
+   "style": "description",
+   "query": "get used to unfamiliar surroundings",
+   "relevant": [
+    "adapt"
+   ]
+  },
+  {
+   "id": "adapt-d2",
+   "target": "adapt",
+   "group": "adapt",
+   "split": "test",
+   "style": "description",
+   "query": "fit in after moving abroad",
+   "relevant": [
+    "adapt"
+   ]
+  },
+  {
+   "id": "adapt-s",
+   "target": "adapt",
+   "group": "adapt",
+   "split": "test",
+   "style": "sentence",
+   "query": "When we moved to Japan the children quickly got used to the local school.",
+   "relevant": [
+    "adapt"
+   ]
+  },
+  {
+   "id": "address-h",
+   "target": "address",
+   "group": "address",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "location",
+   "relevant": [
+    "address"
+   ]
+  },
+  {
+   "id": "address-d1",
+   "target": "address",
+   "group": "address",
+   "split": "test",
+   "style": "description",
+   "query": "where the post should be delivered",
+   "relevant": [
+    "address"
+   ]
+  },
+  {
+   "id": "address-d2",
+   "target": "address",
+   "group": "address",
+   "split": "test",
+   "style": "description",
+   "query": "flat, road and postcode details",
+   "relevant": [
+    "address"
+   ]
+  },
+  {
+   "id": "address-s",
+   "target": "address",
+   "group": "address",
+   "split": "test",
+   "style": "sentence",
+   "query": "Please write down where you live so the courier can bring the parcel.",
+   "relevant": [
+    "address"
+   ]
+  },
+  {
+   "id": "advice-h",
+   "target": "advice",
+   "group": "advice",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "guidance",
+   "relevant": [
+    "advice"
+   ]
+  },
+  {
+   "id": "advice-d1",
+   "target": "advice",
+   "group": "advice",
+   "split": "dev",
+   "style": "description",
+   "query": "tips on what you ought to do",
+   "relevant": [
+    "advice"
+   ]
+  },
+  {
+   "id": "advice-d2",
+   "target": "advice",
+   "group": "advice",
+   "split": "dev",
+   "style": "description",
+   "query": "a recommendation from a wise friend",
+   "relevant": [
+    "advice"
+   ]
+  },
+  {
+   "id": "advice-s",
+   "target": "advice",
+   "group": "advice",
+   "split": "dev",
+   "style": "sentence",
+   "query": "My grandmother always tells me what she thinks I ought to do about money.",
+   "relevant": [
+    "advice"
+   ]
+  },
+  {
+   "id": "ambition-h",
+   "target": "ambition",
+   "group": "ambition",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "aspiration",
+   "relevant": [
+    "ambition"
+   ]
+  },
+  {
+   "id": "ambition-d1",
+   "target": "ambition",
+   "group": "ambition",
+   "split": "dev",
+   "style": "description",
+   "query": "a burning desire to get ahead",
+   "relevant": [
+    "ambition"
+   ]
+  },
+  {
+   "id": "ambition-d2",
+   "target": "ambition",
+   "group": "ambition",
+   "split": "dev",
+   "style": "description",
+   "query": "big dreams about your future career",
+   "relevant": [
+    "ambition"
+   ]
+  },
+  {
+   "id": "ambition-s",
+   "target": "ambition",
+   "group": "ambition",
+   "split": "dev",
+   "style": "sentence",
+   "query": "Ever since she was a child she has wanted to become a famous surgeon.",
+   "relevant": [
+    "ambition"
+   ]
+  },
+  {
+   "id": "assume-h",
+   "target": "assume",
+   "group": "assume",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "presume",
+   "relevant": [
+    "assume"
+   ]
+  },
+  {
+   "id": "assume-d1",
+   "target": "assume",
+   "group": "assume",
+   "split": "dev",
+   "style": "description",
+   "query": "take it for granted with no proof",
+   "relevant": [
+    "assume"
+   ]
+  },
+  {
+   "id": "assume-d2",
+   "target": "assume",
+   "group": "assume",
+   "split": "dev",
+   "style": "description",
+   "query": "suppose so with no checking",
+   "relevant": [
+    "assume"
+   ]
+  },
+  {
+   "id": "assume-s",
+   "target": "assume",
+   "group": "assume",
+   "split": "dev",
+   "style": "sentence",
+   "query": "I simply took it for granted you were coming because nobody told me otherwise.",
+   "relevant": [
+    "assume"
+   ]
+  },
+  {
+   "id": "balance-h",
+   "target": "balance",
+   "group": "balance",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "equilibrium",
+   "relevant": [
+    "balance"
+   ]
+  },
+  {
+   "id": "balance-d1",
+   "target": "balance",
+   "group": "balance",
+   "split": "dev",
+   "style": "description",
+   "query": "a healthy mix of work and rest",
+   "relevant": [
+    "balance"
+   ]
+  },
+  {
+   "id": "balance-d2",
+   "target": "balance",
+   "group": "balance",
+   "split": "dev",
+   "style": "description",
+   "query": "keeping everything evenly weighted",
+   "relevant": [
+    "balance"
+   ]
+  },
+  {
+   "id": "balance-s",
+   "target": "balance",
+   "group": "balance",
+   "split": "dev",
+   "style": "sentence",
+   "query": "It is hard to give enough time to my job and my family at once.",
+   "relevant": [
+    "balance"
+   ]
+  },
+  {
+   "id": "beach-h",
+   "target": "beach",
+   "group": "beach",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "seaside",
+   "relevant": [
+    "beach"
+   ]
+  },
+  {
+   "id": "beach-d1",
+   "target": "beach",
+   "group": "beach",
+   "split": "dev",
+   "style": "description",
+   "query": "sandy shore by the ocean",
+   "relevant": [
+    "beach"
+   ]
+  },
+  {
+   "id": "beach-d2",
+   "target": "beach",
+   "group": "beach",
+   "split": "dev",
+   "style": "description",
+   "query": "place to sunbathe near waves",
+   "relevant": [
+    "beach"
+   ]
+  },
+  {
+   "id": "beach-s",
+   "target": "beach",
+   "group": "beach",
+   "split": "dev",
+   "style": "sentence",
+   "query": "On holiday we spent every afternoon lying on the shore watching the waves.",
+   "relevant": [
+    "beach"
+   ]
+  },
+  {
+   "id": "brother-h",
+   "target": "brother",
+   "group": "brother",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "sibling",
+   "relevant": [
+    "brother"
+   ]
+  },
+  {
+   "id": "brother-d1",
+   "target": "brother",
+   "group": "brother",
+   "split": "dev",
+   "style": "description",
+   "query": "my male sibling",
+   "relevant": [
+    "brother"
+   ]
+  },
+  {
+   "id": "brother-d2",
+   "target": "brother",
+   "group": "brother",
+   "split": "dev",
+   "style": "description",
+   "query": "male child of my mum and dad",
+   "relevant": [
+    "brother"
+   ]
+  },
+  {
+   "id": "brother-s",
+   "target": "brother",
+   "group": "brother",
+   "split": "dev",
+   "style": "sentence",
+   "query": "My mum and dad have two sons, so I always had someone to play football with.",
+   "relevant": [
+    "brother"
+   ]
+  },
+  {
+   "id": "city-h",
+   "target": "city",
+   "group": "city",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "metropolis",
+   "relevant": [
+    "city"
+   ]
+  },
+  {
+   "id": "city-d1",
+   "target": "city",
+   "group": "city",
+   "split": "test",
+   "style": "description",
+   "query": "a big urban area",
+   "relevant": [
+    "city"
+   ]
+  },
+  {
+   "id": "city-d2",
+   "target": "city",
+   "group": "city",
+   "split": "test",
+   "style": "description",
+   "query": "lots of skyscrapers and busy streets",
+   "relevant": [
+    "city"
+   ]
+  },
+  {
+   "id": "city-s",
+   "target": "city",
+   "group": "city",
+   "split": "test",
+   "style": "sentence",
+   "query": "London is huge, with millions of people, tall buildings and busy roads.",
+   "relevant": [
+    "city"
+   ]
+  },
+  {
+   "id": "coherent-h",
+   "target": "coherent",
+   "group": "coherent",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "lucid",
+   "relevant": [
+    "coherent"
+   ]
+  },
+  {
+   "id": "coherent-d1",
+   "target": "coherent",
+   "group": "coherent",
+   "split": "dev",
+   "style": "description",
+   "query": "an argument that hangs together",
+   "relevant": [
+    "coherent"
+   ]
+  },
+  {
+   "id": "coherent-d2",
+   "target": "coherent",
+   "group": "coherent",
+   "split": "dev",
+   "style": "description",
+   "query": "clear and tightly structured reasoning",
+   "relevant": [
+    "coherent"
+   ]
+  },
+  {
+   "id": "coherent-s",
+   "target": "coherent",
+   "group": "coherent",
+   "split": "dev",
+   "style": "sentence",
+   "query": "Her essay was easy to follow because each idea connected to the next one.",
+   "relevant": [
+    "coherent"
+   ]
+  },
+  {
+   "id": "collaborate-h",
+   "target": "collaborate",
+   "group": "collaborate",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "cooperate",
+   "relevant": [
+    "collaborate"
+   ]
+  },
+  {
+   "id": "collaborate-d1",
+   "target": "collaborate",
+   "group": "collaborate",
+   "split": "test",
+   "style": "description",
+   "query": "team up on a joint project",
+   "relevant": [
+    "collaborate"
+   ]
+  },
+  {
+   "id": "collaborate-d2",
+   "target": "collaborate",
+   "group": "collaborate",
+   "split": "test",
+   "style": "description",
+   "query": "join forces with other people",
+   "relevant": [
+    "collaborate"
+   ]
+  },
+  {
+   "id": "collaborate-s",
+   "target": "collaborate",
+   "group": "collaborate",
+   "split": "test",
+   "style": "sentence",
+   "query": "The two universities joined forces to build the giant telescope jointly.",
+   "relevant": [
+    "collaborate"
+   ]
+  },
+  {
+   "id": "colleague-h",
+   "target": "colleague",
+   "group": "colleague",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "coworker",
+   "relevant": [
+    "colleague"
+   ]
+  },
+  {
+   "id": "colleague-d1",
+   "target": "colleague",
+   "group": "colleague",
+   "split": "dev",
+   "style": "description",
+   "query": "someone from my office",
+   "relevant": [
+    "colleague"
+   ]
+  },
+  {
+   "id": "colleague-d2",
+   "target": "colleague",
+   "group": "colleague",
+   "split": "dev",
+   "style": "description",
+   "query": "somebody I share a job with",
+   "relevant": [
+    "colleague"
+   ]
+  },
+  {
+   "id": "colleague-s",
+   "target": "colleague",
+   "group": "colleague",
+   "split": "dev",
+   "style": "sentence",
+   "query": "The woman at the next desk helped me finish the report before the deadline.",
+   "relevant": [
+    "colleague"
+   ]
+  },
+  {
+   "id": "concise-h",
+   "target": "concise",
+   "group": "concise",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "brief",
+   "relevant": [
+    "concise"
+   ]
+  },
+  {
+   "id": "concise-d1",
+   "target": "concise",
+   "group": "concise",
+   "split": "test",
+   "style": "description",
+   "query": "short and to the point",
+   "relevant": [
+    "concise"
+   ]
+  },
+  {
+   "id": "concise-d2",
+   "target": "concise",
+   "group": "concise",
+   "split": "test",
+   "style": "description",
+   "query": "saying much using little",
+   "relevant": [
+    "concise"
+   ]
+  },
+  {
+   "id": "concise-s",
+   "target": "concise",
+   "group": "concise",
+   "split": "test",
+   "style": "sentence",
+   "query": "Keep your answer short and simple, because the examiner has little time to read.",
+   "relevant": [
+    "concise"
+   ]
+  },
+  {
+   "id": "conducive-h",
+   "target": "conducive",
+   "group": "conducive",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "favourable",
+   "relevant": [
+    "conducive"
+   ]
+  },
+  {
+   "id": "conducive-d1",
+   "target": "conducive",
+   "group": "conducive",
+   "split": "test",
+   "style": "description",
+   "query": "creates good conditions for success",
+   "relevant": [
+    "conducive"
+   ]
+  },
+  {
+   "id": "conducive-d2",
+   "target": "conducive",
+   "group": "conducive",
+   "split": "test",
+   "style": "description",
+   "query": "helps something come about smoothly",
+   "relevant": [
+    "conducive"
+   ]
+  },
+  {
+   "id": "conducive-s",
+   "target": "conducive",
+   "group": "conducive",
+   "split": "test",
+   "style": "sentence",
+   "query": "A quiet, tidy room is a good setting for studying for long hours.",
+   "relevant": [
+    "conducive"
+   ]
+  },
+  {
+   "id": "confirm-h",
+   "target": "confirm",
+   "group": "confirm",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "verify",
+   "relevant": [
+    "confirm"
+   ]
+  },
+  {
+   "id": "confirm-d1",
+   "target": "confirm",
+   "group": "confirm",
+   "split": "test",
+   "style": "description",
+   "query": "make certain a booking is still on",
+   "relevant": [
+    "confirm"
+   ]
+  },
+  {
+   "id": "confirm-d2",
+   "target": "confirm",
+   "group": "confirm",
+   "split": "test",
+   "style": "description",
+   "query": "check and state it is certain",
+   "relevant": [
+    "confirm"
+   ]
+  },
+  {
+   "id": "confirm-s",
+   "target": "confirm",
+   "group": "confirm",
+   "split": "test",
+   "style": "sentence",
+   "query": "The hotel sent an email stating that our room was certainly reserved.",
+   "relevant": [
+    "confirm"
+   ]
+  },
+  {
+   "id": "contribute-h",
+   "target": "contribute",
+   "group": "contribute",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "donate",
+   "relevant": [
+    "contribute"
+   ]
+  },
+  {
+   "id": "contribute-d1",
+   "target": "contribute",
+   "group": "contribute",
+   "split": "dev",
+   "style": "description",
+   "query": "chip in to a shared cause",
+   "relevant": [
+    "contribute"
+   ]
+  },
+  {
+   "id": "contribute-d2",
+   "target": "contribute",
+   "group": "contribute",
+   "split": "dev",
+   "style": "description",
+   "query": "add your part to the group effort",
+   "relevant": [
+    "contribute"
+   ]
+  },
+  {
+   "id": "contribute-s",
+   "target": "contribute",
+   "group": "contribute",
+   "split": "dev",
+   "style": "sentence",
+   "query": "Everyone in the office chipped in a few pounds towards the leaving present.",
+   "relevant": [
+    "contribute"
+   ]
+  },
+  {
+   "id": "controversial-h",
+   "target": "controversial",
+   "group": "controversial",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "divisive",
+   "relevant": [
+    "controversial"
+   ]
+  },
+  {
+   "id": "controversial-d1",
+   "target": "controversial",
+   "group": "controversial",
+   "split": "test",
+   "style": "description",
+   "query": "a hotly debated subject",
+   "relevant": [
+    "controversial"
+   ]
+  },
+  {
+   "id": "controversial-d2",
+   "target": "controversial",
+   "group": "controversial",
+   "split": "test",
+   "style": "description",
+   "query": "sparks strong arguments on both sides",
+   "relevant": [
+    "controversial"
+   ]
+  },
+  {
+   "id": "controversial-s",
+   "target": "controversial",
+   "group": "controversial",
+   "split": "test",
+   "style": "sentence",
+   "query": "The new law has divided the country, with people arguing about it every day.",
+   "relevant": [
+    "controversial"
+   ]
+  },
+  {
+   "id": "develop-h",
+   "target": "develop",
+   "group": "develop",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "evolve",
+   "relevant": [
+    "develop"
+   ]
+  },
+  {
+   "id": "develop-d1",
+   "target": "develop",
+   "group": "develop",
+   "split": "test",
+   "style": "description",
+   "query": "evolve gradually to something more advanced",
+   "relevant": [
+    "develop"
+   ]
+  },
+  {
+   "id": "develop-d2",
+   "target": "develop",
+   "group": "develop",
+   "split": "test",
+   "style": "description",
+   "query": "build and improve a product step by step",
+   "relevant": [
+    "develop"
+   ]
+  },
+  {
+   "id": "develop-s",
+   "target": "develop",
+   "group": "develop",
+   "split": "test",
+   "style": "sentence",
+   "query": "The small startup slowly turned to one of the largest companies in Europe over the years.",
+   "relevant": [
+    "develop"
+   ]
+  },
+  {
+   "id": "distinguish-h",
+   "target": "distinguish",
+   "group": "distinguish",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "differentiate",
+   "relevant": [
+    "distinguish"
+   ]
+  },
+  {
+   "id": "distinguish-d1",
+   "target": "distinguish",
+   "group": "distinguish",
+   "split": "dev",
+   "style": "description",
+   "query": "tell twins apart",
+   "relevant": [
+    "distinguish"
+   ]
+  },
+  {
+   "id": "distinguish-d2",
+   "target": "distinguish",
+   "group": "distinguish",
+   "split": "dev",
+   "style": "description",
+   "query": "spot what makes two things unlike",
+   "relevant": [
+    "distinguish"
+   ]
+  },
+  {
+   "id": "distinguish-s",
+   "target": "distinguish",
+   "group": "distinguish",
+   "split": "dev",
+   "style": "sentence",
+   "query": "Can you tell apart real leather and the cheap plastic version when you touch them?",
+   "relevant": [
+    "distinguish"
+   ]
+  },
+  {
+   "id": "drink-h",
+   "target": "drink",
+   "group": "drink",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "sip",
+   "relevant": [
+    "drink"
+   ]
+  },
+  {
+   "id": "drink-d1",
+   "target": "drink",
+   "group": "drink",
+   "split": "dev",
+   "style": "description",
+   "query": "gulp some juice or tea",
+   "relevant": [
+    "drink"
+   ]
+  },
+  {
+   "id": "drink-d2",
+   "target": "drink",
+   "group": "drink",
+   "split": "dev",
+   "style": "description",
+   "query": "have a glass of something cold",
+   "relevant": [
+    "drink"
+   ]
+  },
+  {
+   "id": "drink-s",
+   "target": "drink",
+   "group": "drink",
+   "split": "dev",
+   "style": "sentence",
+   "query": "After the long run he finished two whole bottles of water in a minute.",
+   "relevant": [
+    "drink"
+   ]
+  },
+  {
+   "id": "emphasize-h",
+   "target": "emphasize",
+   "group": "emphasize",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "underline",
+   "relevant": [
+    "emphasize"
+   ]
+  },
+  {
+   "id": "emphasize-d1",
+   "target": "emphasize",
+   "group": "emphasize",
+   "split": "dev",
+   "style": "description",
+   "query": "put special weight on a point",
+   "relevant": [
+    "emphasize"
+   ]
+  },
+  {
+   "id": "emphasize-d2",
+   "target": "emphasize",
+   "group": "emphasize",
+   "split": "dev",
+   "style": "description",
+   "query": "highlight what really matters",
+   "relevant": [
+    "emphasize"
+   ]
+  },
+  {
+   "id": "emphasize-s",
+   "target": "emphasize",
+   "group": "emphasize",
+   "split": "dev",
+   "style": "sentence",
+   "query": "The teacher said several times that the exam starts at nine sharp.",
+   "relevant": [
+    "emphasize"
+   ]
+  },
+  {
+   "id": "esoteric-h",
+   "target": "esoteric",
+   "group": "esoteric",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "obscure",
+   "relevant": [
+    "esoteric"
+   ]
+  },
+  {
+   "id": "esoteric-d1",
+   "target": "esoteric",
+   "group": "esoteric",
+   "split": "test",
+   "style": "description",
+   "query": "experts alone get it",
+   "relevant": [
+    "esoteric"
+   ]
+  },
+  {
+   "id": "esoteric-d2",
+   "target": "esoteric",
+   "group": "esoteric",
+   "split": "test",
+   "style": "description",
+   "query": "niche learning few people share",
+   "relevant": [
+    "esoteric"
+   ]
+  },
+  {
+   "id": "esoteric-s",
+   "target": "esoteric",
+   "group": "esoteric",
+   "split": "test",
+   "style": "sentence",
+   "query": "The lecture covered such a niche topic that just three people in the room followed it.",
+   "relevant": [
+    "esoteric"
+   ]
+  },
+  {
+   "id": "exaggerate-h",
+   "target": "exaggerate",
+   "group": "exaggerate",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "overstate",
+   "relevant": [
+    "exaggerate"
+   ]
+  },
+  {
+   "id": "exaggerate-d1",
+   "target": "exaggerate",
+   "group": "exaggerate",
+   "split": "dev",
+   "style": "description",
+   "query": "make a story sound grander for effect",
+   "relevant": [
+    "exaggerate"
+   ]
+  },
+  {
+   "id": "exaggerate-d2",
+   "target": "exaggerate",
+   "group": "exaggerate",
+   "split": "dev",
+   "style": "description",
+   "query": "blow things out of proportion",
+   "relevant": [
+    "exaggerate"
+   ]
+  },
+  {
+   "id": "exaggerate-s",
+   "target": "exaggerate",
+   "group": "exaggerate",
+   "split": "dev",
+   "style": "sentence",
+   "query": "He said the fish he caught was as big as a car, which was clearly not true.",
+   "relevant": [
+    "exaggerate"
+   ]
+  },
+  {
+   "id": "fix-h",
+   "target": "fix",
+   "group": "fix",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "mend",
+   "relevant": [
+    "fix"
+   ]
+  },
+  {
+   "id": "fix-d1",
+   "target": "fix",
+   "group": "fix",
+   "split": "test",
+   "style": "description",
+   "query": "get the broken bike working again",
+   "relevant": [
+    "fix"
+   ]
+  },
+  {
+   "id": "fix-d2",
+   "target": "fix",
+   "group": "fix",
+   "split": "test",
+   "style": "description",
+   "query": "sort out a leaking tap",
+   "relevant": [
+    "fix"
+   ]
+  },
+  {
+   "id": "fix-s",
+   "target": "fix",
+   "group": "fix",
+   "split": "test",
+   "style": "sentence",
+   "query": "My dad spent the whole afternoon getting the old washing machine working again.",
+   "relevant": [
+    "fix"
+   ]
+  },
+  {
+   "id": "flexible-h",
+   "target": "flexible",
+   "group": "flexible",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "adaptable",
+   "relevant": [
+    "flexible"
+   ]
+  },
+  {
+   "id": "flexible-d1",
+   "target": "flexible",
+   "group": "flexible",
+   "split": "test",
+   "style": "description",
+   "query": "able to bend without breaking",
+   "relevant": [
+    "flexible"
+   ]
+  },
+  {
+   "id": "flexible-d2",
+   "target": "flexible",
+   "group": "flexible",
+   "split": "test",
+   "style": "description",
+   "query": "happy to switch plans at short notice",
+   "relevant": [
+    "flexible"
+   ]
+  },
+  {
+   "id": "flexible-s",
+   "target": "flexible",
+   "group": "flexible",
+   "split": "test",
+   "style": "sentence",
+   "query": "My boss lets me choose my hours, so I can start late on some days.",
+   "relevant": [
+    "flexible"
+   ]
+  },
+  {
+   "id": "fundamental-h",
+   "target": "fundamental",
+   "group": "fundamental",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "basic",
+   "relevant": [
+    "fundamental"
+   ]
+  },
+  {
+   "id": "fundamental-d1",
+   "target": "fundamental",
+   "group": "fundamental",
+   "split": "dev",
+   "style": "description",
+   "query": "at the very core",
+   "relevant": [
+    "fundamental"
+   ]
+  },
+  {
+   "id": "fundamental-d2",
+   "target": "fundamental",
+   "group": "fundamental",
+   "split": "dev",
+   "style": "description",
+   "query": "essential underlying principle",
+   "relevant": [
+    "fundamental"
+   ]
+  },
+  {
+   "id": "fundamental-s",
+   "target": "fundamental",
+   "group": "fundamental",
+   "split": "dev",
+   "style": "sentence",
+   "query": "Respect for human rights is at the very heart of a fair society.",
+   "relevant": [
+    "fundamental"
+   ]
+  },
+  {
+   "id": "guest-h",
+   "target": "guest",
+   "group": "guest",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "visitor",
+   "relevant": [
+    "guest"
+   ]
+  },
+  {
+   "id": "guest-d1",
+   "target": "guest",
+   "group": "guest",
+   "split": "dev",
+   "style": "description",
+   "query": "someone staying over at our place",
+   "relevant": [
+    "guest"
+   ]
+  },
+  {
+   "id": "guest-d2",
+   "target": "guest",
+   "group": "guest",
+   "split": "dev",
+   "style": "description",
+   "query": "somebody who comes to your party",
+   "relevant": [
+    "guest"
+   ]
+  },
+  {
+   "id": "guest-s",
+   "target": "guest",
+   "group": "guest",
+   "split": "dev",
+   "style": "sentence",
+   "query": "We prepared the spare bedroom because my aunt is staying with us this weekend.",
+   "relevant": [
+    "guest"
+   ]
+  },
+  {
+   "id": "influence-h",
+   "target": "influence",
+   "group": "influence",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "impact",
+   "relevant": [
+    "influence"
+   ]
+  },
+  {
+   "id": "influence-d1",
+   "target": "influence",
+   "group": "influence",
+   "split": "test",
+   "style": "description",
+   "query": "the effect someone has on your choices",
+   "relevant": [
+    "influence"
+   ]
+  },
+  {
+   "id": "influence-d2",
+   "target": "influence",
+   "group": "influence",
+   "split": "test",
+   "style": "description",
+   "query": "sway over how others behave",
+   "relevant": [
+    "influence"
+   ]
+  },
+  {
+   "id": "influence-s",
+   "target": "influence",
+   "group": "influence",
+   "split": "test",
+   "style": "sentence",
+   "query": "My older sister shaped many of the decisions I made as a teenager.",
+   "relevant": [
+    "influence"
+   ]
+  },
+  {
+   "id": "inherent-h",
+   "target": "inherent",
+   "group": "inherent",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "intrinsic",
+   "relevant": [
+    "inherent"
+   ]
+  },
+  {
+   "id": "inherent-d1",
+   "target": "inherent",
+   "group": "inherent",
+   "split": "test",
+   "style": "description",
+   "query": "built into its very essence",
+   "relevant": [
+    "inherent"
+   ]
+  },
+  {
+   "id": "inherent-d2",
+   "target": "inherent",
+   "group": "inherent",
+   "split": "test",
+   "style": "description",
+   "query": "an essential quality from the start",
+   "relevant": [
+    "inherent"
+   ]
+  },
+  {
+   "id": "inherent-s",
+   "target": "inherent",
+   "group": "inherent",
+   "split": "test",
+   "style": "sentence",
+   "query": "Every sport carries some risk that simply comes with playing it.",
+   "relevant": [
+    "inherent"
+   ]
+  },
+  {
+   "id": "insight-h",
+   "target": "insight",
+   "group": "insight",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "perception",
+   "relevant": [
+    "insight"
+   ]
+  },
+  {
+   "id": "insight-d1",
+   "target": "insight",
+   "group": "insight",
+   "split": "dev",
+   "style": "description",
+   "query": "a sudden profound grasp of a problem",
+   "relevant": [
+    "insight"
+   ]
+  },
+  {
+   "id": "insight-d2",
+   "target": "insight",
+   "group": "insight",
+   "split": "dev",
+   "style": "description",
+   "query": "seeing plainly what lies beneath",
+   "relevant": [
+    "insight"
+   ]
+  },
+  {
+   "id": "insight-s",
+   "target": "insight",
+   "group": "insight",
+   "split": "dev",
+   "style": "sentence",
+   "query": "Talking to the nurses gave me a much sharper picture of how hospitals really work.",
+   "relevant": [
+    "insight"
+   ]
+  },
+  {
+   "id": "issue-h",
+   "target": "issue",
+   "group": "issue",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "matter",
+   "relevant": [
+    "issue"
+   ]
+  },
+  {
+   "id": "issue-d1",
+   "target": "issue",
+   "group": "issue",
+   "split": "test",
+   "style": "description",
+   "query": "a topic people are worried about",
+   "relevant": [
+    "issue"
+   ]
+  },
+  {
+   "id": "issue-d2",
+   "target": "issue",
+   "group": "issue",
+   "split": "test",
+   "style": "description",
+   "query": "a concern raised at the meeting",
+   "relevant": [
+    "issue"
+   ]
+  },
+  {
+   "id": "issue-s",
+   "target": "issue",
+   "group": "issue",
+   "split": "test",
+   "style": "sentence",
+   "query": "Climate change was the main topic everyone wanted to talk about at the summit.",
+   "relevant": [
+    "issue"
+   ]
+  },
+  {
+   "id": "justify-h",
+   "target": "justify",
+   "group": "justify",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "defend",
+   "relevant": [
+    "justify"
+   ]
+  },
+  {
+   "id": "justify-d1",
+   "target": "justify",
+   "group": "justify",
+   "split": "test",
+   "style": "description",
+   "query": "explain why a decision was right",
+   "relevant": [
+    "justify"
+   ]
+  },
+  {
+   "id": "justify-d2",
+   "target": "justify",
+   "group": "justify",
+   "split": "test",
+   "style": "description",
+   "query": "offer grounds for your choice",
+   "relevant": [
+    "justify"
+   ]
+  },
+  {
+   "id": "justify-s",
+   "target": "justify",
+   "group": "justify",
+   "split": "test",
+   "style": "sentence",
+   "query": "The manager had to explain to the board why he spent so much on the party.",
+   "relevant": [
+    "justify"
+   ]
+  },
+  {
+   "id": "kitchen-h",
+   "target": "kitchen",
+   "group": "kitchen",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "cookhouse",
+   "relevant": [
+    "kitchen"
+   ]
+  },
+  {
+   "id": "kitchen-d1",
+   "target": "kitchen",
+   "group": "kitchen",
+   "split": "dev",
+   "style": "description",
+   "query": "place with the oven and fridge",
+   "relevant": [
+    "kitchen"
+   ]
+  },
+  {
+   "id": "kitchen-d2",
+   "target": "kitchen",
+   "group": "kitchen",
+   "split": "dev",
+   "style": "description",
+   "query": "where meals get made at home",
+   "relevant": [
+    "kitchen"
+   ]
+  },
+  {
+   "id": "kitchen-s",
+   "target": "kitchen",
+   "group": "kitchen",
+   "split": "dev",
+   "style": "sentence",
+   "query": "Mum is next to the oven making soup for dinner tonight in our house.",
+   "relevant": [
+    "kitchen"
+   ]
+  },
+  {
+   "id": "limit-h",
+   "target": "limit",
+   "group": "limit",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "cap",
+   "relevant": [
+    "limit"
+   ]
+  },
+  {
+   "id": "limit-d1",
+   "target": "limit",
+   "group": "limit",
+   "split": "dev",
+   "style": "description",
+   "query": "the maximum you may reach",
+   "relevant": [
+    "limit"
+   ]
+  },
+  {
+   "id": "limit-d2",
+   "target": "limit",
+   "group": "limit",
+   "split": "dev",
+   "style": "description",
+   "query": "a ceiling you cannot go above",
+   "relevant": [
+    "limit"
+   ]
+  },
+  {
+   "id": "limit-s",
+   "target": "limit",
+   "group": "limit",
+   "split": "dev",
+   "style": "sentence",
+   "query": "You may bring only one bag of twenty kilos on this flight, not more.",
+   "relevant": [
+    "limit"
+   ]
+  },
+  {
+   "id": "lunch-h",
+   "target": "lunch",
+   "group": "lunch",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "midday",
+   "relevant": [
+    "lunch"
+   ]
+  },
+  {
+   "id": "lunch-d1",
+   "target": "lunch",
+   "group": "lunch",
+   "split": "dev",
+   "style": "description",
+   "query": "food you eat around noon",
+   "relevant": [
+    "lunch"
+   ]
+  },
+  {
+   "id": "lunch-d2",
+   "target": "lunch",
+   "group": "lunch",
+   "split": "dev",
+   "style": "description",
+   "query": "food at the break in the school timetable",
+   "relevant": [
+    "lunch"
+   ]
+  },
+  {
+   "id": "lunch-s",
+   "target": "lunch",
+   "group": "lunch",
+   "split": "dev",
+   "style": "sentence",
+   "query": "We usually eat sandwiches in the park at twelve o'clock with our team.",
+   "relevant": [
+    "lunch"
+   ]
+  },
+  {
+   "id": "message-h",
+   "target": "message",
+   "group": "message",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "text",
+   "relevant": [
+    "message"
+   ]
+  },
+  {
+   "id": "message-d1",
+   "target": "message",
+   "group": "message",
+   "split": "dev",
+   "style": "description",
+   "query": "a note texted to a friend's phone",
+   "relevant": [
+    "message"
+   ]
+  },
+  {
+   "id": "message-d2",
+   "target": "message",
+   "group": "message",
+   "split": "dev",
+   "style": "description",
+   "query": "something you post on WhatsApp",
+   "relevant": [
+    "message"
+   ]
+  },
+  {
+   "id": "message-s",
+   "target": "message",
+   "group": "message",
+   "split": "dev",
+   "style": "sentence",
+   "query": "I texted my brother a quick note on his phone to say I would be late.",
+   "relevant": [
+    "message"
+   ]
+  },
+  {
+   "id": "money-h",
+   "target": "money",
+   "group": "money",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "cash",
+   "relevant": [
+    "money"
+   ]
+  },
+  {
+   "id": "money-d1",
+   "target": "money",
+   "group": "money",
+   "split": "test",
+   "style": "description",
+   "query": "what you pay with in shops",
+   "relevant": [
+    "money"
+   ]
+  },
+  {
+   "id": "money-d2",
+   "target": "money",
+   "group": "money",
+   "split": "test",
+   "style": "description",
+   "query": "the stuff in your wallet",
+   "relevant": [
+    "money"
+   ]
+  },
+  {
+   "id": "money-s",
+   "target": "money",
+   "group": "money",
+   "split": "test",
+   "style": "sentence",
+   "query": "I have nothing left in my wallet or purse to pay for the bus.",
+   "relevant": [
+    "money"
+   ]
+  },
+  {
+   "id": "neighbour-h",
+   "target": "neighbour",
+   "group": "neighbour",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "nextdoor",
+   "relevant": [
+    "neighbour"
+   ]
+  },
+  {
+   "id": "neighbour-d1",
+   "target": "neighbour",
+   "group": "neighbour",
+   "split": "dev",
+   "style": "description",
+   "query": "the family living next to us",
+   "relevant": [
+    "neighbour"
+   ]
+  },
+  {
+   "id": "neighbour-d2",
+   "target": "neighbour",
+   "group": "neighbour",
+   "split": "dev",
+   "style": "description",
+   "query": "family from the flat across the hall",
+   "relevant": [
+    "neighbour"
+   ]
+  },
+  {
+   "id": "neighbour-s",
+   "target": "neighbour",
+   "group": "neighbour",
+   "split": "dev",
+   "style": "sentence",
+   "query": "The man in the house next to ours always waters our plants when we travel.",
+   "relevant": [
+    "neighbour"
+   ]
+  },
+  {
+   "id": "noisy-h",
+   "target": "noisy",
+   "group": "noisy",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "loud",
+   "relevant": [
+    "noisy"
+   ]
+  },
+  {
+   "id": "noisy-d1",
+   "target": "noisy",
+   "group": "noisy",
+   "split": "test",
+   "style": "description",
+   "query": "full of shouting and banging",
+   "relevant": [
+    "noisy"
+   ]
+  },
+  {
+   "id": "noisy-d2",
+   "target": "noisy",
+   "group": "noisy",
+   "split": "test",
+   "style": "description",
+   "query": "too much racket to sleep",
+   "relevant": [
+    "noisy"
+   ]
+  },
+  {
+   "id": "noisy-s",
+   "target": "noisy",
+   "group": "noisy",
+   "split": "test",
+   "style": "sentence",
+   "query": "The party upstairs was so loud that we could not hear the television.",
+   "relevant": [
+    "noisy"
+   ]
+  },
+  {
+   "id": "novice-h",
+   "target": "novice",
+   "group": "novice",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "beginner",
+   "relevant": [
+    "novice"
+   ]
+  },
+  {
+   "id": "novice-d1",
+   "target": "novice",
+   "group": "novice",
+   "split": "dev",
+   "style": "description",
+   "query": "someone just starting out",
+   "relevant": [
+    "novice"
+   ]
+  },
+  {
+   "id": "novice-d2",
+   "target": "novice",
+   "group": "novice",
+   "split": "dev",
+   "style": "description",
+   "query": "a newcomer with no experience",
+   "relevant": [
+    "novice"
+   ]
+  },
+  {
+   "id": "novice-s",
+   "target": "novice",
+   "group": "novice",
+   "split": "dev",
+   "style": "sentence",
+   "query": "On my first day of skiing I kept falling over because I had never tried before.",
+   "relevant": [
+    "novice"
+   ]
+  },
+  {
+   "id": "pernicious-h",
+   "target": "pernicious",
+   "group": "pernicious",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "insidious",
+   "relevant": [
+    "pernicious"
+   ]
+  },
+  {
+   "id": "pernicious-d1",
+   "target": "pernicious",
+   "group": "pernicious",
+   "split": "dev",
+   "style": "description",
+   "query": "slowly damaging in secret",
+   "relevant": [
+    "pernicious"
+   ]
+  },
+  {
+   "id": "pernicious-d2",
+   "target": "pernicious",
+   "group": "pernicious",
+   "split": "dev",
+   "style": "description",
+   "query": "damage that creeps up unseen",
+   "relevant": [
+    "pernicious"
+   ]
+  },
+  {
+   "id": "pernicious-s",
+   "target": "pernicious",
+   "group": "pernicious",
+   "split": "dev",
+   "style": "sentence",
+   "query": "Rumours spread quietly for years and slowly destroyed trust in the company.",
+   "relevant": [
+    "pernicious"
+   ]
+  },
+  {
+   "id": "pervasive-h",
+   "target": "pervasive",
+   "group": "pervasive",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "permeating",
+   "relevant": [
+    "pervasive"
+   ]
+  },
+  {
+   "id": "pervasive-d1",
+   "target": "pervasive",
+   "group": "pervasive",
+   "split": "dev",
+   "style": "description",
+   "query": "seeping into all corners",
+   "relevant": [
+    "pervasive"
+   ]
+  },
+  {
+   "id": "pervasive-d2",
+   "target": "pervasive",
+   "group": "pervasive",
+   "split": "dev",
+   "style": "description",
+   "query": "felt throughout the whole organisation",
+   "relevant": [
+    "pervasive"
+   ]
+  },
+  {
+   "id": "pervasive-s",
+   "target": "pervasive",
+   "group": "pervasive",
+   "split": "dev",
+   "style": "sentence",
+   "query": "The smell of smoke had spread into all the rooms of the house after the fire.",
+   "relevant": [
+    "pervasive"
+   ]
+  },
+  {
+   "id": "pragmatic-h",
+   "target": "pragmatic",
+   "group": "pragmatic",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "practical",
+   "relevant": [
+    "pragmatic"
+   ]
+  },
+  {
+   "id": "pragmatic-d1",
+   "target": "pragmatic",
+   "group": "pragmatic",
+   "split": "dev",
+   "style": "description",
+   "query": "sensible and down to earth",
+   "relevant": [
+    "pragmatic"
+   ]
+  },
+  {
+   "id": "pragmatic-d2",
+   "target": "pragmatic",
+   "group": "pragmatic",
+   "split": "dev",
+   "style": "description",
+   "query": "focused on what actually works",
+   "relevant": [
+    "pragmatic"
+   ]
+  },
+  {
+   "id": "pragmatic-s",
+   "target": "pragmatic",
+   "group": "pragmatic",
+   "split": "dev",
+   "style": "sentence",
+   "query": "Instead of dreaming about a perfect plan, she chose the option that would actually work.",
+   "relevant": [
+    "pragmatic"
+   ]
+  },
+  {
+   "id": "prefer-h",
+   "target": "prefer",
+   "group": "prefer",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "favour",
+   "relevant": [
+    "prefer"
+   ]
+  },
+  {
+   "id": "prefer-d1",
+   "target": "prefer",
+   "group": "prefer",
+   "split": "dev",
+   "style": "description",
+   "query": "enjoy tea rather above coffee",
+   "relevant": [
+    "prefer"
+   ]
+  },
+  {
+   "id": "prefer-d2",
+   "target": "prefer",
+   "group": "prefer",
+   "split": "dev",
+   "style": "description",
+   "query": "pick a certain option as favourite",
+   "relevant": [
+    "prefer"
+   ]
+  },
+  {
+   "id": "prefer-s",
+   "target": "prefer",
+   "group": "prefer",
+   "split": "dev",
+   "style": "sentence",
+   "query": "Given the choice, I would rather stay home tonight instead of going to a crowded club.",
+   "relevant": [
+    "prefer"
+   ]
+  },
+  {
+   "id": "read-h",
+   "target": "read",
+   "group": "read",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "peruse",
+   "relevant": [
+    "read"
+   ]
+  },
+  {
+   "id": "read-d1",
+   "target": "read",
+   "group": "read",
+   "split": "dev",
+   "style": "description",
+   "query": "go through a novel page by page",
+   "relevant": [
+    "read"
+   ]
+  },
+  {
+   "id": "read-d2",
+   "target": "read",
+   "group": "read",
+   "split": "dev",
+   "style": "description",
+   "query": "scan the newspaper and take it in",
+   "relevant": [
+    "read"
+   ]
+  },
+  {
+   "id": "read-s",
+   "target": "read",
+   "group": "read",
+   "split": "dev",
+   "style": "sentence",
+   "query": "Every night before bed I go through a few chapters of a detective novel.",
+   "relevant": [
+    "read"
+   ]
+  },
+  {
+   "id": "recalcitrant-h",
+   "target": "recalcitrant",
+   "group": "recalcitrant",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "defiant",
+   "relevant": [
+    "recalcitrant"
+   ]
+  },
+  {
+   "id": "recalcitrant-d1",
+   "target": "recalcitrant",
+   "group": "recalcitrant",
+   "split": "test",
+   "style": "description",
+   "query": "stubbornly refuses orders",
+   "relevant": [
+    "recalcitrant"
+   ]
+  },
+  {
+   "id": "recalcitrant-d2",
+   "target": "recalcitrant",
+   "group": "recalcitrant",
+   "split": "test",
+   "style": "description",
+   "query": "uncooperative and hard to control",
+   "relevant": [
+    "recalcitrant"
+   ]
+  },
+  {
+   "id": "recalcitrant-s",
+   "target": "recalcitrant",
+   "group": "recalcitrant",
+   "split": "test",
+   "style": "sentence",
+   "query": "The pupil refused to follow any rule the teacher gave, however often she asked.",
+   "relevant": [
+    "recalcitrant"
+   ]
+  },
+  {
+   "id": "relevant-h",
+   "target": "relevant",
+   "group": "relevant",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "pertinent",
+   "relevant": [
+    "relevant"
+   ]
+  },
+  {
+   "id": "relevant-d1",
+   "target": "relevant",
+   "group": "relevant",
+   "split": "dev",
+   "style": "description",
+   "query": "related to the topic at hand",
+   "relevant": [
+    "relevant"
+   ]
+  },
+  {
+   "id": "relevant-d2",
+   "target": "relevant",
+   "group": "relevant",
+   "split": "dev",
+   "style": "description",
+   "query": "has a bearing on the question",
+   "relevant": [
+    "relevant"
+   ]
+  },
+  {
+   "id": "relevant-s",
+   "target": "relevant",
+   "group": "relevant",
+   "split": "dev",
+   "style": "sentence",
+   "query": "Please include only facts that bear on the question in your answer.",
+   "relevant": [
+    "relevant"
+   ]
+  },
+  {
+   "id": "request-h",
+   "target": "request",
+   "group": "request",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "appeal",
+   "relevant": [
+    "request"
+   ]
+  },
+  {
+   "id": "request-d1",
+   "target": "request",
+   "group": "request",
+   "split": "test",
+   "style": "description",
+   "query": "a courteous plea for help",
+   "relevant": [
+    "request"
+   ]
+  },
+  {
+   "id": "request-d2",
+   "target": "request",
+   "group": "request",
+   "split": "test",
+   "style": "description",
+   "query": "an official ask sent to the council",
+   "relevant": [
+    "request"
+   ]
+  },
+  {
+   "id": "request-s",
+   "target": "request",
+   "group": "request",
+   "split": "test",
+   "style": "sentence",
+   "query": "We wrote to the council begging them to repair the street lights near our school.",
+   "relevant": [
+    "request"
+   ]
+  },
+  {
+   "id": "resolve-h",
+   "target": "resolve",
+   "group": "resolve",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "settle",
+   "relevant": [
+    "resolve"
+   ]
+  },
+  {
+   "id": "resolve-d1",
+   "target": "resolve",
+   "group": "resolve",
+   "split": "dev",
+   "style": "description",
+   "query": "sort out a dispute",
+   "relevant": [
+    "resolve"
+   ]
+  },
+  {
+   "id": "resolve-d2",
+   "target": "resolve",
+   "group": "resolve",
+   "split": "dev",
+   "style": "description",
+   "query": "put an end to a quarrel",
+   "relevant": [
+    "resolve"
+   ]
+  },
+  {
+   "id": "resolve-s",
+   "target": "resolve",
+   "group": "resolve",
+   "split": "dev",
+   "style": "sentence",
+   "query": "After weeks of talks the two sides finally ended their long quarrel.",
+   "relevant": [
+    "resolve"
+   ]
+  },
+  {
+   "id": "return-h",
+   "target": "return",
+   "group": "return",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "comeback",
+   "relevant": [
+    "return"
+   ]
+  },
+  {
+   "id": "return-d1",
+   "target": "return",
+   "group": "return",
+   "split": "dev",
+   "style": "description",
+   "query": "head home after a trip",
+   "relevant": [
+    "return"
+   ]
+  },
+  {
+   "id": "return-d2",
+   "target": "return",
+   "group": "return",
+   "split": "dev",
+   "style": "description",
+   "query": "revisit an earlier spot",
+   "relevant": [
+    "return"
+   ]
+  },
+  {
+   "id": "return-s",
+   "target": "return",
+   "group": "return",
+   "split": "dev",
+   "style": "sentence",
+   "query": "We will arrive home in London on Sunday evening after our holiday in Spain.",
+   "relevant": [
+    "return"
+   ]
+  },
+  {
+   "id": "solution-h",
+   "target": "solution",
+   "group": "solution",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "answer",
+   "relevant": [
+    "solution"
+   ]
+  },
+  {
+   "id": "solution-d1",
+   "target": "solution",
+   "group": "solution",
+   "split": "dev",
+   "style": "description",
+   "query": "the remedy for a difficulty",
+   "relevant": [
+    "solution"
+   ]
+  },
+  {
+   "id": "solution-d2",
+   "target": "solution",
+   "group": "solution",
+   "split": "dev",
+   "style": "description",
+   "query": "a fix that makes the trouble disappear",
+   "relevant": [
+    "solution"
+   ]
+  },
+  {
+   "id": "solution-s",
+   "target": "solution",
+   "group": "solution",
+   "split": "dev",
+   "style": "sentence",
+   "query": "The engineers finally found how to stop the bridge from shaking in strong wind.",
+   "relevant": [
+    "solution"
+   ]
+  },
+  {
+   "id": "suggest-h",
+   "target": "suggest",
+   "group": "suggest",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "propose",
+   "relevant": [
+    "suggest"
+   ]
+  },
+  {
+   "id": "suggest-d1",
+   "target": "suggest",
+   "group": "suggest",
+   "split": "test",
+   "style": "description",
+   "query": "put forward a proposal",
+   "relevant": [
+    "suggest"
+   ]
+  },
+  {
+   "id": "suggest-d2",
+   "target": "suggest",
+   "group": "suggest",
+   "split": "test",
+   "style": "description",
+   "query": "recommend a plan for others",
+   "relevant": [
+    "suggest"
+   ]
+  },
+  {
+   "id": "suggest-s",
+   "target": "suggest",
+   "group": "suggest",
+   "split": "test",
+   "style": "sentence",
+   "query": "I think we should try the new Thai restaurant, said my friend.",
+   "relevant": [
+    "suggest"
+   ]
+  },
+  {
+   "id": "tenacious-h",
+   "target": "tenacious",
+   "group": "tenacious",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "dogged",
+   "relevant": [
+    "tenacious"
+   ]
+  },
+  {
+   "id": "tenacious-d1",
+   "target": "tenacious",
+   "group": "tenacious",
+   "split": "dev",
+   "style": "description",
+   "query": "never gives up easily",
+   "relevant": [
+    "tenacious"
+   ]
+  },
+  {
+   "id": "tenacious-d2",
+   "target": "tenacious",
+   "group": "tenacious",
+   "split": "dev",
+   "style": "description",
+   "query": "keeps going despite setbacks",
+   "relevant": [
+    "tenacious"
+   ]
+  },
+  {
+   "id": "tenacious-s",
+   "target": "tenacious",
+   "group": "tenacious",
+   "split": "dev",
+   "style": "sentence",
+   "query": "Even after twenty rejections she kept sending her novel to publishers until one said yes.",
+   "relevant": [
+    "tenacious"
+   ]
+  },
+  {
+   "id": "uncomfortable-h",
+   "target": "uncomfortable",
+   "group": "uncomfortable",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "uneasy",
+   "relevant": [
+    "uncomfortable"
+   ]
+  },
+  {
+   "id": "uncomfortable-d1",
+   "target": "uncomfortable",
+   "group": "uncomfortable",
+   "split": "test",
+   "style": "description",
+   "query": "uneasy in a tight chair",
+   "relevant": [
+    "uncomfortable"
+   ]
+  },
+  {
+   "id": "uncomfortable-d2",
+   "target": "uncomfortable",
+   "group": "uncomfortable",
+   "split": "test",
+   "style": "description",
+   "query": "feeling awkward in a strange silence",
+   "relevant": [
+    "uncomfortable"
+   ]
+  },
+  {
+   "id": "uncomfortable-s",
+   "target": "uncomfortable",
+   "group": "uncomfortable",
+   "split": "test",
+   "style": "sentence",
+   "query": "The chair was so hard that I could not sit still during the long film.",
+   "relevant": [
+    "uncomfortable"
+   ]
+  },
+  {
+   "id": "update-h",
+   "target": "update",
+   "group": "update",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "upgrade",
+   "relevant": [
+    "update"
+   ]
+  },
+  {
+   "id": "update-d1",
+   "target": "update",
+   "group": "update",
+   "split": "dev",
+   "style": "description",
+   "query": "the latest release of an app",
+   "relevant": [
+    "update"
+   ]
+  },
+  {
+   "id": "update-d2",
+   "target": "update",
+   "group": "update",
+   "split": "dev",
+   "style": "description",
+   "query": "the latest on the situation",
+   "relevant": [
+    "update"
+   ]
+  },
+  {
+   "id": "update-s",
+   "target": "update",
+   "group": "update",
+   "split": "dev",
+   "style": "sentence",
+   "query": "My phone asked me to install the latest release of the software tonight.",
+   "relevant": [
+    "update"
+   ]
+  },
+  {
+   "id": "viable-h",
+   "target": "viable",
+   "group": "viable",
+   "split": "test",
+   "style": "headword_cue",
+   "query": "feasible",
+   "relevant": [
+    "viable"
+   ]
+  },
+  {
+   "id": "viable-d1",
+   "target": "viable",
+   "group": "viable",
+   "split": "test",
+   "style": "description",
+   "query": "a plan that will hold up",
+   "relevant": [
+    "viable"
+   ]
+  },
+  {
+   "id": "viable-d2",
+   "target": "viable",
+   "group": "viable",
+   "split": "test",
+   "style": "description",
+   "query": "could actually succeed in practice",
+   "relevant": [
+    "viable"
+   ]
+  },
+  {
+   "id": "viable-s",
+   "target": "viable",
+   "group": "viable",
+   "split": "test",
+   "style": "sentence",
+   "query": "The bank agreed the business plan was realistic and could make a profit.",
+   "relevant": [
+    "viable"
+   ]
+  },
+  {
+   "id": "website-h",
+   "target": "website",
+   "group": "website",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "webpage",
+   "relevant": [
+    "website"
+   ]
+  },
+  {
+   "id": "website-d1",
+   "target": "website",
+   "group": "website",
+   "split": "dev",
+   "style": "description",
+   "query": "a company's home on the web",
+   "relevant": [
+    "website"
+   ]
+  },
+  {
+   "id": "website-d2",
+   "target": "website",
+   "group": "website",
+   "split": "dev",
+   "style": "description",
+   "query": "where you find a firm online",
+   "relevant": [
+    "website"
+   ]
+  },
+  {
+   "id": "website-s",
+   "target": "website",
+   "group": "website",
+   "split": "dev",
+   "style": "sentence",
+   "query": "You can book tickets on the museum's online booking site before you visit.",
+   "relevant": [
+    "website"
+   ]
+  },
+  {
+   "id": "widespread-h",
+   "target": "widespread",
+   "group": "widespread",
+   "split": "dev",
+   "style": "headword_cue",
+   "query": "common",
+   "relevant": [
+    "widespread"
+   ]
+  },
+  {
+   "id": "widespread-d1",
+   "target": "widespread",
+   "group": "widespread",
+   "split": "dev",
+   "style": "description",
+   "query": "found almost everywhere",
+   "relevant": [
+    "widespread"
+   ]
+  },
+  {
+   "id": "widespread-d2",
+   "target": "widespread",
+   "group": "widespread",
+   "split": "dev",
+   "style": "description",
+   "query": "occurring across the whole country",
+   "relevant": [
+    "widespread"
+   ]
+  },
+  {
+   "id": "widespread-s",
+   "target": "widespread",
+   "group": "widespread",
+   "split": "dev",
+   "style": "sentence",
+   "query": "The illness quickly affected people in almost every town in the region.",
+   "relevant": [
+    "widespread"
+   ]
+  }
+ ]
+}
