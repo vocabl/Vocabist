@@ -37,36 +37,36 @@
       "target": 1000
     },
     "idioms_expressions": {
-      "accepted": 216,
+      "accepted": 308,
       "by_level": {
-        "A2": 18,
-        "B1": 54,
-        "B2": 81,
-        "C1": 47,
+        "A2": 20,
+        "B1": 68,
+        "B2": 134,
+        "C1": 70,
         "C2": 16
       },
       "by_sub": {
-        "academic-advanced": 40,
-        "conversational": 47,
-        "everyday-idioms": 36,
+        "academic-advanced": 93,
+        "conversational": 74,
+        "everyday-idioms": 38,
         "figurative": 28,
-        "informal": 31,
-        "workplace-business": 34
+        "informal": 37,
+        "workplace-business": 38
       },
-      "file_sha256": "60f5296d69059d6e3a64ef3b1065c5fa796f0c8044636143a5768cc0ca5be055",
+      "file_sha256": "cc6e1becfd8d4c6b8ece13d3c9fe81300fe93d7663efe6e3d1ad61872416983a",
       "flags_for_review": {
-        "ai_precheck_unavailable": 27,
-        "ai_precheck_uncertain": 2,
-        "informal_register": 51,
-        "regional_usage_claim": 2,
+        "ai_precheck_unavailable": 52,
+        "ai_precheck_uncertain": 3,
+        "informal_register": 69,
+        "regional_usage_claim": 3,
         "sensitive_topic:rape": 2
       },
       "importable_now": true,
       "kind": "word",
       "label": "Idioms and expressions",
       "models": {
-        "nemotron-lightning": 83,
-        "nemotron-super-vl": 133
+        "nemotron-lightning": 129,
+        "nemotron-super-vl": 179
       },
       "target": 1000
     },
@@ -270,5 +270,5 @@
     }
   },
   "dataset_version": "library-2026-12-v2",
-  "total_accepted": 2523
+  "total_accepted": 2615
 }
