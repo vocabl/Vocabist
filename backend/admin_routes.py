@@ -349,6 +349,9 @@ def build_admin_router(repo, get_current_user):
             m["settings_version"] = int((meta.get(f"model:{m['key']}") or {}).get("version") or 0)
             rec = health_state.get(m["key"]) or {}
             d = m.get("diagnosis") or {}
+            # per-task quarantines (router.TASK_QUARANTINE): the model is never routed to these tasks
+            m["quarantined_tasks"] = {t: r for t, q in ai_router.TASK_QUARANTINE.items()
+                                      for k, r in q.items() if k == m["key"]}
             if rec.get("status") and rec.get("status") != "UNKNOWN" and not d.get("retired"):
                 d["monitor_status"] = rec.get("status")
                 d["healthy"] = rec.get("status") == "AVAILABLE"
@@ -630,6 +633,10 @@ def build_admin_router(repo, get_current_user):
                 raise HTTPException(status_code=400, detail=f"Unknown exam '{body.exam}'")
         if body.model and not ai_router.capability_valid("vocabulary_generation", body.model):
             raise HTTPException(status_code=400, detail="Chosen model cannot generate vocabulary")
+        if body.model and ai_router.quarantined("vocabulary_generation", body.model):
+            # the router would drop it anyway; refusing says so instead of silently using another model
+            raise HTTPException(status_code=400, detail=f"'{body.model}' is quarantined for vocabulary generation: "
+                                + ai_router.quarantined("vocabulary_generation", body.model))
         return await _start_generation_job(body.model_dump(), admin["user_id"], idempotency_key)
 
     @router.post("/ai/jobs/import-legacy")

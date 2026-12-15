@@ -6,7 +6,7 @@ constraints are weighed together.
 
 | Workload | Chosen | Behind it | Not chosen, and why |
 |---|---|---|---|
-| Bulk vocabulary generation | Nemotron 3.5 Super VL | Bolt, Inkling 2 Mini, Lightning | Ultra: best quality (91.7) but 26 to 31 s per call, kept as an inactive offline tier; Step, Inkling Small, GLM, MiniMax: 54 to 142 s per call; Kimi K3.1 Pro: HTTP 503 Overloaded; Nano Omni: JSON 0.11 |
+| Bulk vocabulary generation | Inkling 2 Mini (since PR #13: Super VL answered 429 to most calls on the CI key; `PR13_FINAL_RELEASE_READINESS.md`) | Lightning, Super VL (Bolt quarantined) | Ultra: best quality (91.7) but 26 to 31 s per call, kept as an inactive offline tier; Step, Inkling Small, GLM, MiniMax: 54 to 142 s per call; Kimi K3.1 Pro: HTTP 503 Overloaded; Nano Omni: JSON 0.11 |
 | Fast generation, enrichment, classification | Bolt | Super VL, Lightning | |
 | Advanced reasoning, AI coach, content review | Super VL (unchanged) | Lightning, Bolt | Ultra reasons well but 26 to 31 s per call; coach scores did not separate the models |
 | Translation | Riva (baseline kept) | Super VL, Bolt | chrF 91.5 / 95.1 / 92.5 on one reference: not enough to replace the baseline |

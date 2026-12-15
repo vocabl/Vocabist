@@ -1,0 +1,1118 @@
+{
+ "header_names_on_200": [
+  "access-control-expose-headers",
+  "connection",
+  "content-type",
+  "date",
+  "nvcf-reqid",
+  "nvcf-status",
+  "transfer-encoding",
+  "vary",
+  "x-request-id"
+ ],
+ "header_names_on_429": [
+  "connection",
+  "content-length",
+  "content-type",
+  "date",
+  "nvcf-error-source",
+  "vary",
+  "x-request-id"
+ ],
+ "log": [
+  {
+   "finish_reason": "stop",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 10:59:08 GMT",
+    "nvcf-reqid": "78461d7e-5c33-49f8-b0f9-b5578b13d216",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "d218ccff-bca0-4877-9d17-2dea5db58570"
+   },
+   "max_tokens": 24,
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "ms": 300,
+   "n": 1,
+   "status": 200,
+   "t_s": 0.1,
+   "tag": "minimal:nemotron-super-vl",
+   "usage": {
+    "completion_tokens": 2,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "prompt_tokens": 20,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 22
+   }
+  },
+  {
+   "finish_reason": "length",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 10:59:13 GMT",
+    "nvcf-reqid": "9283e24e-bf40-423f-8c08-528995c0a90d",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "352a972f-e8c9-493e-8e0c-99e2a79023c4"
+   },
+   "max_tokens": 24,
+   "model_id": "thinkingmachines/inkling-2-mini",
+   "ms": 242,
+   "n": 2,
+   "status": 200,
+   "t_s": 5.5,
+   "tag": "minimal:inkling-2-mini",
+   "usage": {
+    "completion_tokens": 24,
+    "completion_tokens_details": {
+     "reasoning_tokens": 23
+    },
+    "prompt_tokens": 19,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 43
+   }
+  },
+  {
+   "body": "{\"status\":429,\"title\":\"Too Many Requests\"}",
+   "headers": {
+    "connection": "keep-alive",
+    "content-length": "42",
+    "content-type": "application/problem+json",
+    "date": "Mon, 14 Dec 2026 10:59:18 GMT",
+    "nvcf-error-source": "upstream_status",
+    "vary": "Origin",
+    "x-request-id": "4f60f333-c233-4943-83b0-627176df8fb2"
+   },
+   "max_tokens": 24,
+   "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "ms": 40,
+   "n": 3,
+   "status": 429,
+   "t_s": 10.7,
+   "tag": "minimal:nemotron-lightning"
+  },
+  {
+   "body": "{\"status\":429,\"title\":\"Too Many Requests\"}",
+   "headers": {
+    "connection": "keep-alive",
+    "content-length": "42",
+    "content-type": "application/problem+json",
+    "date": "Mon, 14 Dec 2026 10:59:23 GMT",
+    "nvcf-error-source": "upstream_status",
+    "vary": "Origin",
+    "x-request-id": "588ba9ce-39fb-485e-be2d-030844c677fd"
+   },
+   "max_tokens": 24,
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "ms": 41,
+   "n": 4,
+   "status": 429,
+   "t_s": 15.8,
+   "tag": "minimal:nemotron-super-vl"
+  },
+  {
+   "finish_reason": "length",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 10:59:31 GMT",
+    "nvcf-reqid": "23f0f488-c49c-408c-8f5c-55e69934fb08",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "161d7562-8036-4f04-8e96-4691f3ed93c8"
+   },
+   "max_tokens": 24,
+   "model_id": "thinkingmachines/inkling-2-mini",
+   "ms": 2734,
+   "n": 5,
+   "status": 200,
+   "t_s": 20.8,
+   "tag": "minimal:inkling-2-mini",
+   "usage": {
+    "completion_tokens": 24,
+    "completion_tokens_details": {
+     "reasoning_tokens": 23
+    },
+    "prompt_tokens": 19,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 43
+   }
+  },
+  {
+   "finish_reason": "stop",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 10:59:36 GMT",
+    "nvcf-reqid": "f50f06c5-4140-4221-ae24-ce6ab8f3cc63",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "12f4dff0-f8be-4e6d-9134-f3988b2c9330"
+   },
+   "max_tokens": 24,
+   "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "ms": 226,
+   "n": 6,
+   "status": 200,
+   "t_s": 28.6,
+   "tag": "minimal:nemotron-lightning",
+   "usage": {
+    "completion_tokens": 2,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "prompt_tokens": 20,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 22
+   }
+  },
+  {
+   "body": "{\"status\":429,\"title\":\"Too Many Requests\"}",
+   "headers": {
+    "connection": "keep-alive",
+    "content-length": "42",
+    "content-type": "application/problem+json",
+    "date": "Mon, 14 Dec 2026 10:59:41 GMT",
+    "nvcf-error-source": "upstream_status",
+    "vary": "Origin",
+    "x-request-id": "c0c5a14a-50b2-4840-96bf-5763435aa51e"
+   },
+   "max_tokens": 24,
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "ms": 38,
+   "n": 7,
+   "status": 429,
+   "t_s": 33.8,
+   "tag": "minimal:nemotron-super-vl"
+  },
+  {
+   "finish_reason": "length",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 10:59:47 GMT",
+    "nvcf-reqid": "8ad4a64f-1344-4dc1-a6e0-af2a60443159",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "132742d7-72d0-44a9-ae47-ce2bc5498a8f"
+   },
+   "max_tokens": 24,
+   "model_id": "thinkingmachines/inkling-2-mini",
+   "ms": 379,
+   "n": 8,
+   "status": 200,
+   "t_s": 38.9,
+   "tag": "minimal:inkling-2-mini",
+   "usage": {
+    "completion_tokens": 24,
+    "completion_tokens_details": {
+     "reasoning_tokens": 23
+    },
+    "prompt_tokens": 19,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 43
+   }
+  },
+  {
+   "body": "{\"status\":429,\"title\":\"Too Many Requests\"}",
+   "headers": {
+    "connection": "keep-alive",
+    "content-length": "42",
+    "content-type": "application/problem+json",
+    "date": "Mon, 14 Dec 2026 10:59:52 GMT",
+    "nvcf-error-source": "upstream_status",
+    "vary": "Origin",
+    "x-request-id": "c1b0feef-0567-4f8b-bdbd-6595532f7a99"
+   },
+   "max_tokens": 24,
+   "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "ms": 40,
+   "n": 9,
+   "status": 429,
+   "t_s": 44.3,
+   "tag": "minimal:nemotron-lightning"
+  },
+  {
+   "body": "{\"status\":429,\"title\":\"Too Many Requests\"}",
+   "headers": {
+    "connection": "keep-alive",
+    "content-length": "42",
+    "content-type": "application/problem+json",
+    "date": "Mon, 14 Dec 2026 10:59:57 GMT",
+    "nvcf-error-source": "upstream_status",
+    "vary": "Origin",
+    "x-request-id": "2315526a-696f-4083-a65c-7c2e88bc2858"
+   },
+   "max_tokens": 24,
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "ms": 41,
+   "n": 10,
+   "status": 429,
+   "t_s": 49.3,
+   "tag": "minimal:nemotron-super-vl"
+  },
+  {
+   "finish_reason": "length",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 11:00:02 GMT",
+    "nvcf-reqid": "65a6b6c9-7880-4669-85ba-20014384e3a4",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "b5d704f4-4582-4164-96af-1f0d09eb78a2"
+   },
+   "max_tokens": 24,
+   "model_id": "thinkingmachines/inkling-2-mini",
+   "ms": 381,
+   "n": 11,
+   "status": 200,
+   "t_s": 54.4,
+   "tag": "minimal:inkling-2-mini",
+   "usage": {
+    "completion_tokens": 24,
+    "completion_tokens_details": {
+     "reasoning_tokens": 23
+    },
+    "prompt_tokens": 19,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 43
+   }
+  },
+  {
+   "finish_reason": "stop",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 11:00:07 GMT",
+    "nvcf-reqid": "7e677572-effe-4378-8e04-11cfebd84264",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "afb0958e-d6a6-4628-badf-c65365040a0c"
+   },
+   "max_tokens": 24,
+   "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "ms": 217,
+   "n": 12,
+   "status": 200,
+   "t_s": 59.8,
+   "tag": "minimal:nemotron-lightning",
+   "usage": {
+    "completion_tokens": 2,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "prompt_tokens": 20,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 22
+   }
+  },
+  {
+   "finish_reason": "stop",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 11:00:13 GMT",
+    "nvcf-reqid": "741dde19-8dc5-434e-9ab8-2988059da575",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "84df25ab-f79c-4e98-8650-60139bbee756"
+   },
+   "max_tokens": 24,
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "ms": 256,
+   "n": 13,
+   "status": 200,
+   "t_s": 65.0,
+   "tag": "minimal:nemotron-super-vl",
+   "usage": {
+    "completion_tokens": 2,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "prompt_tokens": 20,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 22
+   }
+  },
+  {
+   "finish_reason": "length",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 11:00:18 GMT",
+    "nvcf-reqid": "95d70fe6-c312-4a75-8399-33cafa928e96",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "68703f47-3051-4af3-ab57-1d6effba9707"
+   },
+   "max_tokens": 24,
+   "model_id": "thinkingmachines/inkling-2-mini",
+   "ms": 315,
+   "n": 14,
+   "status": 200,
+   "t_s": 70.3,
+   "tag": "minimal:inkling-2-mini",
+   "usage": {
+    "completion_tokens": 24,
+    "completion_tokens_details": {
+     "reasoning_tokens": 23
+    },
+    "prompt_tokens": 19,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 43
+   }
+  },
+  {
+   "body": "{\"status\":429,\"title\":\"Too Many Requests\"}",
+   "headers": {
+    "connection": "keep-alive",
+    "content-length": "42",
+    "content-type": "application/problem+json",
+    "date": "Mon, 14 Dec 2026 11:00:23 GMT",
+    "nvcf-error-source": "upstream_status",
+    "vary": "Origin",
+    "x-request-id": "f1ba878a-55e6-4313-ac48-629bdf99dfb4"
+   },
+   "max_tokens": 24,
+   "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "ms": 42,
+   "n": 15,
+   "status": 429,
+   "t_s": 75.6,
+   "tag": "minimal:nemotron-lightning"
+  },
+  {
+   "body": "{\"status\":429,\"title\":\"Too Many Requests\"}",
+   "headers": {
+    "connection": "keep-alive",
+    "content-length": "42",
+    "content-type": "application/problem+json",
+    "date": "Mon, 14 Dec 2026 11:00:28 GMT",
+    "nvcf-error-source": "upstream_status",
+    "vary": "Origin",
+    "x-request-id": "e20c6da3-2f97-4507-9f13-7abba0a531cd"
+   },
+   "max_tokens": 3500,
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "ms": 43,
+   "n": 16,
+   "status": 429,
+   "t_s": 80.7,
+   "tag": "generation:nemotron-super-vl"
+  },
+  {
+   "finish_reason": "stop",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 11:00:54 GMT",
+    "nvcf-reqid": "ece201b7-b39e-4b1b-986f-9d5272ede3f2",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "2ba07a35-ade0-49ae-8aa9-01fab65a7a1f"
+   },
+   "max_tokens": 6000,
+   "model_id": "thinkingmachines/inkling-2-mini",
+   "ms": 15560,
+   "n": 17,
+   "status": 200,
+   "t_s": 90.8,
+   "tag": "generation:inkling-2-mini",
+   "usage": {
+    "completion_tokens": 3084,
+    "completion_tokens_details": {
+     "reasoning_tokens": 611
+    },
+    "prompt_tokens": 316,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 3400
+   }
+  },
+  {
+   "finish_reason": "stop",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 11:01:16 GMT",
+    "nvcf-reqid": "6730e2e3-7930-48e4-84f2-3ad4b8e96c1f",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "be2be3f0-087a-4120-898f-989f93a51b68"
+   },
+   "max_tokens": 3500,
+   "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "ms": 12196,
+   "n": 18,
+   "status": 200,
+   "t_s": 116.3,
+   "tag": "generation:nemotron-lightning",
+   "usage": {
+    "completion_tokens": 1448,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "prompt_tokens": 268,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 1716
+   }
+  },
+  {
+   "body": "{\"status\":429,\"title\":\"Too Many Requests\"}",
+   "headers": {
+    "connection": "keep-alive",
+    "content-length": "42",
+    "content-type": "application/problem+json",
+    "date": "Mon, 14 Dec 2026 11:01:26 GMT",
+    "nvcf-error-source": "upstream_status",
+    "vary": "Origin",
+    "x-request-id": "800d4ca2-88ec-4ad3-afe3-494a80ebb6a4"
+   },
+   "max_tokens": 3500,
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "ms": 37,
+   "n": 19,
+   "status": 429,
+   "t_s": 138.6,
+   "tag": "generation:nemotron-super-vl"
+  },
+  {
+   "finish_reason": "stop",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 11:01:51 GMT",
+    "nvcf-reqid": "c8751e87-8092-42a3-8238-9e42c2387ee6",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "aa0bce2f-3fd4-41e3-afab-75b21d686aa2"
+   },
+   "max_tokens": 6000,
+   "model_id": "thinkingmachines/inkling-2-mini",
+   "ms": 15233,
+   "n": 20,
+   "status": 200,
+   "t_s": 148.6,
+   "tag": "generation:inkling-2-mini",
+   "usage": {
+    "completion_tokens": 2854,
+    "completion_tokens_details": {
+     "reasoning_tokens": 451
+    },
+    "prompt_tokens": 316,
+    "prompt_tokens_details": {
+     "cached_tokens": 256
+    },
+    "total_tokens": 3170
+   }
+  },
+  {
+   "finish_reason": "stop",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 11:02:17 GMT",
+    "nvcf-reqid": "290bc90f-3a75-44cf-be79-1d7f200531f7",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "bea1afd8-fe07-4f80-b5fa-8a30c7cbd4a7"
+   },
+   "max_tokens": 3500,
+   "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "ms": 15561,
+   "n": 21,
+   "status": 200,
+   "t_s": 173.9,
+   "tag": "generation:nemotron-lightning",
+   "usage": {
+    "completion_tokens": 1591,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "prompt_tokens": 268,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 1859
+   }
+  },
+  {
+   "body": "{\"status\":429,\"title\":\"Too Many Requests\"}",
+   "headers": {
+    "connection": "keep-alive",
+    "content-length": "42",
+    "content-type": "application/problem+json",
+    "date": "Mon, 14 Dec 2026 11:02:27 GMT",
+    "nvcf-error-source": "upstream_status",
+    "vary": "Origin",
+    "x-request-id": "03924848-5cfb-424b-8118-93a3177202e3"
+   },
+   "max_tokens": 3500,
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "ms": 39,
+   "n": 22,
+   "status": 429,
+   "t_s": 199.5,
+   "tag": "generation:nemotron-super-vl"
+  },
+  {
+   "finish_reason": "stop",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 11:02:55 GMT",
+    "nvcf-reqid": "d6b76c74-f83a-49dd-a491-e7c58a6ebe8a",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "be5854e2-198c-42a9-8b53-d0d748117320"
+   },
+   "max_tokens": 6000,
+   "model_id": "thinkingmachines/inkling-2-mini",
+   "ms": 17818,
+   "n": 23,
+   "status": 200,
+   "t_s": 209.5,
+   "tag": "generation:inkling-2-mini",
+   "usage": {
+    "completion_tokens": 2713,
+    "completion_tokens_details": {
+     "reasoning_tokens": 340
+    },
+    "prompt_tokens": 316,
+    "prompt_tokens_details": {
+     "cached_tokens": 256
+    },
+    "total_tokens": 3029
+   }
+  },
+  {
+   "finish_reason": "stop",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 11:03:24 GMT",
+    "nvcf-reqid": "5ba75630-bd00-4eb4-b51f-f88e8fe07245",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "bf46dec6-488f-41d3-8ae9-3a7d9a3da14a"
+   },
+   "max_tokens": 3500,
+   "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "ms": 19607,
+   "n": 24,
+   "status": 200,
+   "t_s": 237.4,
+   "tag": "generation:nemotron-lightning",
+   "usage": {
+    "completion_tokens": 1545,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "prompt_tokens": 268,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 1813
+   }
+  },
+  {
+   "finish_reason": "stop",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 11:04:16 GMT",
+    "nvcf-reqid": "ad6cdfd0-b584-4fc5-b710-6ff5b4d19337",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "b1dec22a-7d73-4a7e-8476-bdd3008987d9"
+   },
+   "max_tokens": 3500,
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "ms": 41691,
+   "n": 25,
+   "status": 200,
+   "t_s": 267.0,
+   "tag": "generation:nemotron-super-vl",
+   "usage": {
+    "completion_tokens": 1627,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    },
+    "prompt_tokens": 268,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 1895
+   }
+  },
+  {
+   "finish_reason": "stop",
+   "headers": {
+    "access-control-expose-headers": "nvcf-reqid",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "date": "Mon, 14 Dec 2026 11:04:42 GMT",
+    "nvcf-reqid": "3db54b56-2fe7-4100-a2e2-9ef060403894",
+    "nvcf-status": "fulfilled",
+    "transfer-encoding": "chunked",
+    "vary": "Origin",
+    "x-request-id": "46e9d32c-9b8f-4d49-ab70-3ed60daf87f3"
+   },
+   "max_tokens": 6000,
+   "model_id": "thinkingmachines/inkling-2-mini",
+   "ms": 16043,
+   "n": 26,
+   "status": 200,
+   "t_s": 318.7,
+   "tag": "generation:inkling-2-mini",
+   "usage": {
+    "completion_tokens": 2661,
+    "completion_tokens_details": {
+     "reasoning_tokens": 262
+    },
+    "prompt_tokens": 316,
+    "prompt_tokens_details": {
+     "cached_tokens": 256
+    },
+    "total_tokens": 2977
+   }
+  },
+  {
+   "body": "{\"status\":429,\"title\":\"Too Many Requests\"}",
+   "headers": {
+    "connection": "keep-alive",
+    "content-length": "42",
+    "content-type": "application/problem+json",
+    "date": "Mon, 14 Dec 2026 11:04:52 GMT",
+    "nvcf-error-source": "upstream_status",
+    "vary": "Origin",
+    "x-request-id": "a1c49617-2672-4d16-bc33-49856d78221b"
+   },
+   "max_tokens": 3500,
+   "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "ms": 43,
+   "n": 27,
+   "status": 429,
+   "t_s": 344.8,
+   "tag": "generation:nemotron-lightning"
+  },
+  {
+   "body": "{\"status\":429,\"title\":\"Too Many Requests\"}",
+   "headers": {
+    "connection": "keep-alive",
+    "content-length": "42",
+    "content-type": "application/problem+json",
+    "date": "Mon, 14 Dec 2026 11:05:02 GMT",
+    "nvcf-error-source": "upstream_status",
+    "vary": "Origin",
+    "x-request-id": "478e34ab-dc99-41ca-a058-942ae76ad053"
+   },
+   "max_tokens": 24,
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "ms": 58,
+   "n": 28,
+   "status": 429,
+   "t_s": 354.8,
+   "tag": "burst:nemotron-super-vl"
+  },
+  {
+   "body": "{\"status\":429,\"title\":\"Too Many Requests\"}",
+   "headers": {
+    "connection": "keep-alive",
+    "content-length": "42",
+    "content-type": "application/problem+json",
+    "date": "Mon, 14 Dec 2026 11:05:02 GMT",
+    "nvcf-error-source": "upstream_status",
+    "vary": "Origin",
+    "x-request-id": "9ca58f84-31be-4f24-88a7-1d62a918706d"
+   },
+   "max_tokens": 24,
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "ms": 37,
+   "n": 29,
+   "status": 429,
+   "t_s": 354.9,
+   "tag": "burst:nemotron-super-vl"
+  },
+  {
+   "body": "{\"status\":429,\"title\":\"Too Many Requests\"}",
+   "headers": {
+    "connection": "keep-alive",
+    "content-length": "42",
+    "content-type": "application/problem+json",
+    "date": "Mon, 14 Dec 2026 11:05:02 GMT",
+    "nvcf-error-source": "upstream_status",
+    "vary": "Origin",
+    "x-request-id": "d11adbe6-9603-4e25-bf35-bbd11cf50120"
+   },
+   "max_tokens": 24,
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "ms": 37,
+   "n": 30,
+   "status": 429,
+   "t_s": 354.9,
+   "tag": "burst:nemotron-super-vl"
+  },
+  {
+   "body": "{\"status\":429,\"title\":\"Too Many Requests\"}",
+   "headers": {
+    "connection": "keep-alive",
+    "content-length": "42",
+    "content-type": "application/problem+json",
+    "date": "Mon, 14 Dec 2026 11:05:03 GMT",
+    "nvcf-error-source": "upstream_status",
+    "vary": "Origin",
+    "x-request-id": "104e2197-7e33-45f1-97e2-d80688248ca1"
+   },
+   "max_tokens": 24,
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "ms": 38,
+   "n": 31,
+   "status": 429,
+   "t_s": 355.0,
+   "tag": "burst:nemotron-super-vl"
+  }
+ ],
+ "outcomes": [
+  {
+   "model": "nemotron-super-vl",
+   "outcome": "ok",
+   "phase": "minimal",
+   "round": 0
+  },
+  {
+   "model": "inkling-2-mini",
+   "outcome": "ok",
+   "phase": "minimal",
+   "round": 0
+  },
+  {
+   "model": "nemotron-lightning",
+   "outcome": "rate_limited",
+   "phase": "minimal",
+   "round": 0
+  },
+  {
+   "model": "nemotron-super-vl",
+   "outcome": "rate_limited",
+   "phase": "minimal",
+   "round": 1
+  },
+  {
+   "model": "inkling-2-mini",
+   "outcome": "ok",
+   "phase": "minimal",
+   "round": 1
+  },
+  {
+   "model": "nemotron-lightning",
+   "outcome": "ok",
+   "phase": "minimal",
+   "round": 1
+  },
+  {
+   "model": "nemotron-super-vl",
+   "outcome": "rate_limited",
+   "phase": "minimal",
+   "round": 2
+  },
+  {
+   "model": "inkling-2-mini",
+   "outcome": "ok",
+   "phase": "minimal",
+   "round": 2
+  },
+  {
+   "model": "nemotron-lightning",
+   "outcome": "rate_limited",
+   "phase": "minimal",
+   "round": 2
+  },
+  {
+   "model": "nemotron-super-vl",
+   "outcome": "rate_limited",
+   "phase": "minimal",
+   "round": 3
+  },
+  {
+   "model": "inkling-2-mini",
+   "outcome": "ok",
+   "phase": "minimal",
+   "round": 3
+  },
+  {
+   "model": "nemotron-lightning",
+   "outcome": "ok",
+   "phase": "minimal",
+   "round": 3
+  },
+  {
+   "model": "nemotron-super-vl",
+   "outcome": "ok",
+   "phase": "minimal",
+   "round": 4
+  },
+  {
+   "model": "inkling-2-mini",
+   "outcome": "ok",
+   "phase": "minimal",
+   "round": 4
+  },
+  {
+   "model": "nemotron-lightning",
+   "outcome": "rate_limited",
+   "phase": "minimal",
+   "round": 4
+  },
+  {
+   "model": "nemotron-super-vl",
+   "outcome": "rate_limited",
+   "phase": "generation",
+   "round": 0
+  },
+  {
+   "model": "inkling-2-mini",
+   "outcome": "ok",
+   "phase": "generation",
+   "round": 0
+  },
+  {
+   "model": "nemotron-lightning",
+   "outcome": "ok",
+   "phase": "generation",
+   "round": 0
+  },
+  {
+   "model": "nemotron-super-vl",
+   "outcome": "rate_limited",
+   "phase": "generation",
+   "round": 1
+  },
+  {
+   "model": "inkling-2-mini",
+   "outcome": "ok",
+   "phase": "generation",
+   "round": 1
+  },
+  {
+   "model": "nemotron-lightning",
+   "outcome": "ok",
+   "phase": "generation",
+   "round": 1
+  },
+  {
+   "model": "nemotron-super-vl",
+   "outcome": "rate_limited",
+   "phase": "generation",
+   "round": 2
+  },
+  {
+   "model": "inkling-2-mini",
+   "outcome": "ok",
+   "phase": "generation",
+   "round": 2
+  },
+  {
+   "model": "nemotron-lightning",
+   "outcome": "ok",
+   "phase": "generation",
+   "round": 2
+  },
+  {
+   "model": "nemotron-super-vl",
+   "outcome": "ok",
+   "phase": "generation",
+   "round": 3
+  },
+  {
+   "model": "inkling-2-mini",
+   "outcome": "ok",
+   "phase": "generation",
+   "round": 3
+  },
+  {
+   "model": "nemotron-lightning",
+   "outcome": "rate_limited",
+   "phase": "generation",
+   "round": 3
+  },
+  {
+   "model": "nemotron-super-vl",
+   "outcome": "rate_limited",
+   "phase": "burst",
+   "round": 0
+  },
+  {
+   "model": "nemotron-super-vl",
+   "outcome": "rate_limited",
+   "phase": "burst",
+   "round": 1
+  },
+  {
+   "model": "nemotron-super-vl",
+   "outcome": "rate_limited",
+   "phase": "burst",
+   "round": 2
+  },
+  {
+   "model": "nemotron-super-vl",
+   "outcome": "rate_limited",
+   "phase": "burst",
+   "round": 3
+  }
+ ],
+ "rate_limit_headers_seen": [],
+ "spacing_s": 5.0,
+ "started": "2026-12-14T11:05:03Z",
+ "summary": {
+  "burst:nemotron-super-vl": {
+   "calls": 4,
+   "ms": [
+    58,
+    37,
+    37,
+    38
+   ],
+   "status": {
+    "429": 4
+   }
+  },
+  "generation:inkling-2-mini": {
+   "calls": 4,
+   "ms": [
+    15560,
+    15233,
+    17818,
+    16043
+   ],
+   "status": {
+    "200": 4
+   }
+  },
+  "generation:nemotron-lightning": {
+   "calls": 4,
+   "ms": [
+    12196,
+    15561,
+    19607,
+    43
+   ],
+   "status": {
+    "200": 3,
+    "429": 1
+   }
+  },
+  "generation:nemotron-super-vl": {
+   "calls": 4,
+   "ms": [
+    43,
+    37,
+    39,
+    41691
+   ],
+   "status": {
+    "200": 1,
+    "429": 3
+   }
+  },
+  "minimal:inkling-2-mini": {
+   "calls": 5,
+   "ms": [
+    242,
+    2734,
+    379,
+    381,
+    315
+   ],
+   "status": {
+    "200": 5
+   }
+  },
+  "minimal:nemotron-lightning": {
+   "calls": 5,
+   "ms": [
+    40,
+    226,
+    40,
+    217,
+    42
+   ],
+   "status": {
+    "200": 2,
+    "429": 3
+   }
+  },
+  "minimal:nemotron-super-vl": {
+   "calls": 5,
+   "ms": [
+    300,
+    41,
+    38,
+    41,
+    256
+   ],
+   "status": {
+    "200": 2,
+    "429": 3
+   }
+  }
+ }
+}

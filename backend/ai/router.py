@@ -5,7 +5,7 @@ never hard-code model choices — they ask the gateway for a task.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 from . import registry, policy
 from .schemas import Task, TASK_REQUIRED_CAPABILITY, ALL_TASKS
@@ -35,8 +35,35 @@ MAX_CHAIN_LENGTH = 6
 #
 # Retired models (HTTP 410: kimi-k3, gpt-oss-20b, nemotron-super, muse-glimmer, nemotron-embed) appear
 # in no chain; the router also drops any model marked `retired` in the registry.
+# Per-task model quarantine: a model that must not serve one task, whatever the configured chain, an admin
+# override or a prefer_model says. Unrelated tasks keep the model. resolve_chain drops it, validate_chain refuses
+# it, routing_view reports it. Lifting a quarantine is a reviewed code change (docs/ai/VOCABULARY_GENERATION_REGRESSION.md
+# "Reactivating Bolt"), never a setting: the provider endpoint must be healthy, structured generation must
+# succeed, several consecutive health and generation tests must pass, and the decision must be documented.
+TASK_QUARANTINE: Dict[str, Dict[str, str]] = {
+    Task.VOCABULARY_GENERATION: {
+        "nemotron-bolt": (
+            "quarantined for vocabulary_generation since 2026-12-13: NVIDIA's hosted Bolt E4B function answers "
+            "HTTP 400 'DEGRADED function cannot be invoked' (compatibility probe run 49132043792, 3 of 3 calls), "
+            "and failed every recorded generation call (5 of 5 in a 50-word job, 1 of 1 in a 100-word job, where "
+            "its 400 ended the job as provider_configuration). Restore only after the documented reactivation "
+            "checks pass."),
+    },
+}
+
+
+def quarantined(task: str, model_key: str) -> Optional[str]:
+    """The quarantine reason when `model_key` must not serve `task`, else None."""
+    return TASK_QUARANTINE.get(task, {}).get(model_key)
+
+
 DEFAULT_ROUTING: Dict[str, List[str]] = {
-    Task.VOCABULARY_GENERATION: ["nemotron-super-vl", "nemotron-bolt", "inkling-2-mini", "nemotron-lightning"],
+    # nemotron-bolt was the first fallback here; it is quarantined for this task (TASK_QUARANTINE above).
+    # Inkling 2 Mini first, Super VL last since 2026-12-14 (docs/ai/PR13_FINAL_RELEASE_READINESS.md): on the CI key
+    # Super VL answered 429 to 176 of its 216 generation attempts with the old order (routing experiment run
+    # 49270403542, 2 repetitions x 50/100/250/500 words); Inkling answered 0 of 308 attempts with 429, and the
+    # Inkling-first order needed 120 provider calls for the same 1,800 words instead of 328, in 2,173 s instead of 3,014 s.
+    Task.VOCABULARY_GENERATION: ["inkling-2-mini", "nemotron-lightning", "nemotron-super-vl"],
     Task.VOCABULARY_ENRICHMENT: ["nemotron-bolt", "nemotron-super-vl", "nemotron-lightning"],
     Task.ADVANCED_VOCABULARY_ANALYSIS: ["nemotron-super-vl", "nemotron-bolt"],
     Task.PRACTICE_GENERATION: ["nemotron-super-vl", "nemotron-bolt", "nemotron-lightning"],
@@ -83,12 +110,16 @@ def resolve_chain(
     task: str,
     cfg: Dict[str, Any],
     prefer_model: Optional[str] = None,
+    exclude: Optional[Iterable[str]] = None,
 ) -> List[registry.ModelSpec]:
     """Return the ordered, capability-valid, enabled ModelSpec chain for a task.
 
     - A forced ``prefer_model`` is moved to the front (if capable).
     - Models lacking the task's required capability are dropped.
     - Disabled models / providers without keys are dropped.
+    - Models quarantined for this task (TASK_QUARANTINE) are dropped, even when forced.
+    - ``exclude`` (model keys) are dropped: a caller's per-request exclusions (e.g. a generation job
+      skipping a model that rejected its request or is degraded in this run).
     """
     required = TASK_REQUIRED_CAPABILITY.get(task, "chat")
     cfg_models = (cfg or {}).get("models", {})
@@ -105,6 +136,8 @@ def resolve_chain(
         if k in seen:
             continue
         seen.add(k)
+        if quarantined(task, k) or (exclude and k in exclude):
+            continue
         spec = registry.get_model(k)
         if not spec:
             continue
@@ -147,6 +180,8 @@ def validate_chain(task: str, chain: List[str]) -> List[str]:
             problems.append(f"'{k}' is retired by its provider")
         elif spec.routing_blockers:
             problems.append(f"'{k}' cannot be routed: " + "; ".join(spec.routing_blockers))
+        elif quarantined(task, k):
+            problems.append(f"'{k}' is quarantined for {task}: {quarantined(task, k)}")
         elif not spec.has(TASK_REQUIRED_CAPABILITY.get(task, "chat")):
             problems.append(f"'{k}' lacks the '{TASK_REQUIRED_CAPABILITY.get(task, 'chat')}' capability required for {task}")
     if task == Task.SEMANTIC_EMBEDDING and not problems:
@@ -195,6 +230,9 @@ def routing_view(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
             # a saved override written before the model was retired: it is kept (and audited) as saved, but those
             # models are skipped at run time (registry.is_enabled), never called
             warnings.append(f"retired model(s) {', '.join(retired)} in this chain are skipped; edit the chain to remove them")
+        held = [k for k in chain if quarantined(task, k)]
+        if held:
+            warnings.append(f"quarantined model(s) {', '.join(held)} in this chain are never called for this task")
         if chain and len(unusable) == len(chain):
             warnings.append("no model in this chain can serve the task: requests fail until the chain is changed "
                             "(there is no silent switch to another model)")
@@ -207,6 +245,7 @@ def routing_view(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
             "invalid_models": [k for k in chain if not capability_valid(task, k) or is_retired(k)],
             "retired_models": retired,
             "unusable_models": unusable,
+            "quarantined_models": {k: v for k, v in TASK_QUARANTINE.get(task, {}).items()},
             "warnings": warnings,
             # --- Phase 2 ---
             "chain_detail": _chain_detail(task, chain),

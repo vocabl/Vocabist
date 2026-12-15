@@ -8,7 +8,7 @@ over a changed default.
 
 | Task | Default chain (primary first) | Fallback | Output check |
 |---|---|---|---|
-| vocabulary_generation | Super VL, Bolt, **Inkling 2 Mini**, Lightning | yes | JSON, usable rows |
+| vocabulary_generation | **Inkling 2 Mini**, Lightning, Super VL (Bolt quarantined; order since PR #13, see `PR13_FINAL_RELEASE_READINESS.md`) | yes | JSON, usable rows |
 | vocabulary_enrichment | Bolt, Super VL, Lightning | yes | JSON |
 | advanced_vocabulary_analysis | Super VL, Bolt | yes | JSON |
 | practice_generation | Super VL, Bolt, Lightning | yes | JSON |
@@ -48,14 +48,17 @@ with the admin id. Only an admin session (`ADMIN_EMAILS`, optionally `ADMIN_USER
 
 ## Saved overrides versus the new defaults
 
-The routing in force for a task is, in this order: (1) a saved admin override in `config.json` of the AI state directory
-(`routing.<task>` with `enabled: true`), else (2) `DEFAULT_ROUTING` in code. A saved override is **never** merged with, or
+The routing in force for a task is, in this order: (1) a saved admin override (`enabled: true`, non-empty chain), else
+(2) `DEFAULT_ROUTING` in code. In database mode (production since migration 029) the override is the row
+`public.ai_settings` with key `routing:<task>`; in local mode it is `routing.<task>` in `config.json` of the AI state
+directory. Quarantined models (`router.TASK_QUARANTINE`) are removed from either. A saved override is **never** merged with, or
 updated to, a new default. Consequences when this branch is deployed:
 
 * An instance that has never saved an override for a task (the usual case) switches to the new default chain.
 * An instance with a saved override for `vocabulary_generation` keeps its own chain. The Task Routing screen marks it **Custom**
   (web: Routing tab, State column "Custom"; mobile: Task Routing, "custom override" with a "Use default routing" button), so check for "Custom" before expecting
-  Super VL first.
+  the default order (Inkling 2 Mini first since PR #13). Production had no such override on 2026-12-14
+  (`PR13_FINAL_RELEASE_READINESS.md`, section 10.1).
 * An override that names a model which is now retired or blocked is not silently honoured at read time: the screen marks it
   "Invalid model" and the gateway skips an unusable model. Writes are validated in full (above).
 * `{"chain": [], "enabled": false}` on `PUT /api/admin/ai/routing` clears an override and returns the task to the default.

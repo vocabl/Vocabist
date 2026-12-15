@@ -138,6 +138,10 @@ def test_model_listing_reports_retirement(client):
         assert m["status_reason"].startswith("retired by provider")
     live = models["nemotron-bolt"]
     assert not live["retired"] and live["enabled"] is True
+    # enabled for other tasks, quarantined for vocabulary generation, with the reason shown to the admin
+    assert list(live["quarantined_tasks"]) == [Task.VOCABULARY_GENERATION]
+    assert "DEGRADED" in live["quarantined_tasks"][Task.VOCABULARY_GENERATION]
+    assert models["nemotron-super-vl"]["quarantined_tasks"] == {}
     # never-called live models report UNKNOWN, not a faked AVAILABLE
     assert models["magpie-tts"]["status"] == ModelStatus.UNKNOWN
     assert not any(k.startswith("emergent") for k in models)
@@ -308,6 +312,19 @@ def test_generation_job_routes(client, monkeypatch):
     listed = client.get("/api/admin/ai/jobs", headers=H("admin-token")).json()["jobs"]
     assert [j["id"] for j in listed] == [job["id"]] and listed[0]["valid_count"] == 5
     assert client.get(f"/api/admin/ai/jobs/{job['id']}", headers=H("admin-token")).json()["status"] == "CANCELLED"
+
+
+def test_a_quarantined_model_cannot_be_chosen_for_a_generation_job(client):
+    r = client.post("/api/admin/ai/jobs", json={"count": 5, "model": "nemotron-bolt"}, headers=H("admin-token"))
+    assert r.status_code == 400 and "quarantined for vocabulary generation" in r.json()["detail"]
+    r = client.put("/api/admin/ai/routing", json={"task": Task.VOCABULARY_GENERATION,
+                                                  "chain": ["nemotron-super-vl", "nemotron-bolt"]},
+                   headers=H("admin-token"))
+    assert r.status_code == 400 and "quarantined" in r.json()["detail"]
+    r = client.put("/api/admin/ai/routing", json={"task": Task.VOCABULARY_ENRICHMENT,
+                                                  "chain": ["nemotron-bolt", "nemotron-super-vl"]},
+                   headers=H("admin-token"))
+    assert r.status_code == 200                                     # other tasks keep Bolt
 
 
 def test_generation_job_idempotency_and_legacy_import_routes(client, monkeypatch):

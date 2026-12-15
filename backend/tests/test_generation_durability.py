@@ -615,7 +615,7 @@ def test_gateway_short_retry_after_is_waited_inline_long_one_is_raised(monkeypat
 @pytest.mark.parametrize("scope,expected_calls", [
     ("auto", ["nemotron-lightning", "nemotron-super-vl"]),        # two 429s from one key: stop there
     ("provider", ["nemotron-lightning"]),
-    ("model", ["nemotron-lightning", "nemotron-super-vl", "nemotron-bolt"]),
+    ("model", ["nemotron-lightning", "nemotron-super-vl", "inkling-2-mini"]),
 ])
 def test_rate_limited_key_is_not_hammered_across_models(monkeypatch, scope, expected_calls):
     errors = pytest.importorskip("ai.errors")
@@ -624,7 +624,8 @@ def test_rate_limited_key_is_not_hammered_across_models(monkeypatch, scope, expe
     def chat(spec, n):
         raise errors.RateLimited("429", retry_after=30.0)
 
-    gw, Prov, _ = _gw_env(monkeypatch, ["nemotron-lightning", "nemotron-super-vl", "nemotron-bolt"], chat)
+    # (Bolt is quarantined for vocabulary_generation; Inkling is the third model of this override)
+    gw, Prov, _ = _gw_env(monkeypatch, ["nemotron-lightning", "nemotron-super-vl", "inkling-2-mini"], chat)
     Prov.calls = []
     from ai.tasks import vocabulary
     with pytest.raises(errors.NoModelAvailable) as ei:

@@ -38,7 +38,8 @@ sys.path.insert(0, str(HERE))
 
 import ai_model_benchmark as B  # noqa: E402  (limiter, call log, exact-model pinning)
 
-VOCAB_CASES = ["nemotron-super-vl", "nemotron-bolt", "inkling-2-mini"]
+# nemotron-bolt is quarantined for vocabulary_generation (router.TASK_QUARANTINE): not exercised here
+VOCAB_CASES = ["nemotron-super-vl", "inkling-2-mini"]
 
 
 class Checks:
@@ -88,7 +89,7 @@ async def main_async(a) -> Dict[str, Any]:
     # 0. the shipped defaults (no call)
     chain = [s.key for s in router.resolve_chain(Task.VOCABULARY_GENERATION, await state_store.load_config())]
     checks.add("default vocabulary chain is the evidence-based one",
-               chain == ["nemotron-super-vl", "nemotron-bolt", "inkling-2-mini", "nemotron-lightning"], chain=chain)
+               chain == ["inkling-2-mini", "nemotron-lightning", "nemotron-super-vl"], chain=chain)
 
     # 1. exact pinning, three models
     for key in VOCAB_CASES:

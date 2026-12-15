@@ -214,7 +214,7 @@ def test_an_experimental_chat_model_can_be_enabled_and_routed_by_an_admin(client
     assert r.status_code == 200
     row = {x["task"]: x for x in r.json()["routing"]}[Task.VOCABULARY_GENERATION]
     assert [c["key"] for c in row["chain_detail"]] == ["nemotron-super-vl", "nemotron-ultra"]
-    assert row["is_override"] is True and row["default_chain"][0] == "nemotron-super-vl"
+    assert row["is_override"] is True and row["default_chain"][0] == "inkling-2-mini"
     assert row["chain_detail"][1]["lifecycle"] == "experimental" and row["chain_detail"][1]["timeout_s"] == 150.0
 
 

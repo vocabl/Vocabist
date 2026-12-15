@@ -1,0 +1,134 @@
+name: Vocabulary generation routing experiment (isolated stack, bounded, live)
+
+# docs/ai/PR13_FINAL_RELEASE_READINESS.md. Compares three vocabulary_generation configurations on the throwaway CI stack
+# of .github/scripts/e2e-stack.sh (PostgreSQL + PostgREST + the real API, DB_BACKEND=supabase, migrations 001-029),
+# with the 972-word fixture bank and the repository CI key NVIDIA_API_KEY. No production system or data.
+#
+#   A  default chain   Super VL -> Inkling 2 Mini -> Lightning
+#   B  Inkling first   Inkling 2 Mini -> Lightning -> Super VL     (admin routing override on this stack only)
+#   C  default chain + rate-limit-aware routing (VOCAB_GEN_RATE_LIMIT_COOLDOWN_S=60: a model that answered 429 is
+#      skipped for 60 s, doubling per consecutive 429, at most 900 s, never the last model of the route)
+#
+# Each configuration starts from the seeded bank (generated words, jobs and model runtime state are deleted between
+# configurations) and runs 50, 100, 250 and 500-word jobs at the engine defaults. Two repetitions, one after the other
+# (max-parallel 1, so the two never share the key's limits), in the orders A B C and C B A. Before the first
+# repetition a bounded probe records NVIDIA's 429 bodies and headers (tools/nvidia_rate_limit_probe.py, <= 40 calls).
+# Bounds: AI_TOKEN_BUDGET_VOCABULARY_GENERATION=6000000 per repetition, engine defaults, AI_MONITOR_SCHEDULER=off.
+on:
+  push:
+    branches: [fix/vocab-generation-regression]
+    paths:
+      - .github/workflows/vocab-routing-experiment.yml
+      - backend/benchmarks/vocab_routing/RUN
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-model-benchmark
+  cancel-in-progress: false
+
+jobs:
+  mocked:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DB_BACKEND: mongo
+      VOCABIST_ALLOW_LEGACY_DB: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt pytest==9.1.1
+      - run: python -m pytest -q tests/test_vocab_generation.py tests/test_vocab_generation_regression.py tests/test_generation_durability.py
+
+  live:
+    needs: mocked
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        rep: [1, 2]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: vocabist
+          POSTGRES_DB: vocabist_e2e
+          POSTGRES_HOST_AUTH_METHOD: trust   # throwaway container on the runner
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vocabist -d vocabist_e2e"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      E2E_WORK: ${{ github.workspace }}/e2e-work
+      OUT: ${{ github.workspace }}/e2e-work/routing
+      AI_MONITOR_SCHEDULER: "off"
+      AI_TOKEN_BUDGET_VOCABULARY_GENERATION: "6000000"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt -c constraints.txt psycopg2-binary==2.9.10
+      - name: Throwaway stack and the full-size fixture bank
+        working-directory: backend
+        run: |
+          set -eo pipefail
+          bash ../.github/scripts/e2e-stack.sh up
+          mkdir -p "$OUT"
+          python tools/vocab_generation_validation.py seed --out "$OUT/seed.json"
+      - name: NVIDIA 429 probe (bodies and headers; at most 40 calls)
+        if: ${{ matrix.rep == 1 }}
+        working-directory: backend
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+        run: python tools/nvidia_rate_limit_probe.py --out "$OUT/rate_limit_probe.json"
+      - name: Configurations A, B, C
+        working-directory: backend
+        env:
+          NVIDIA_LIVE_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+        run: |
+          set -o pipefail
+          if [ "${{ matrix.rep }}" = "1" ]; then ORDER="A B C"; else ORDER="C B A"; fi
+          for CFG in $ORDER; do
+            echo "::group::configuration $CFG (repetition ${{ matrix.rep }})"
+            python tools/vocab_generation_validation.py reset --out "$OUT/reset_$CFG.json"
+            if [ "$CFG" = "C" ]; then
+              VOCAB_GEN_RATE_LIMIT_COOLDOWN_S=60 bash ../.github/scripts/e2e-stack.sh restart-api live
+            else
+              bash ../.github/scripts/e2e-stack.sh restart-api live
+            fi
+            if [ "$CFG" = "B" ]; then CHAIN="inkling-2-mini,nemotron-lightning,nemotron-super-vl"; else CHAIN=""; fi
+            python tools/vocab_generation_validation.py route --chain "$CHAIN" --out "$OUT/route_$CFG.json"
+            python tools/vocab_generation_validation.py run --label "$CFG-rep${{ matrix.rep }}" --targets 50,100,250,500 \
+              --out "$OUT/jobs_${CFG}_rep${{ matrix.rep }}.json" || echo "::warning::configuration $CFG ended with an error"
+            echo "::endgroup::"
+          done
+      - name: Leak check
+        if: always()
+        env:
+          K: ${{ secrets.NVIDIA_API_KEY }}
+        run: |
+          if [ -n "$K" ] && grep -rF "$K" "$OUT" "$E2E_WORK/api.log"; then echo "::error::key in output"; exit 1; fi
+          ls -la "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vocab-routing-rep${{ matrix.rep }}
+          path: ${{ env.OUT }}/
+          retention-days: 30

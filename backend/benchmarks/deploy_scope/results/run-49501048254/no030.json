@@ -1,0 +1,304 @@
+{
+ "phase": "no030",
+ "db_before": {
+  "curated_words": 972,
+  "curated_fingerprint": "c52875199e03bd4134c59ce968e1191c",
+  "published_words": 972,
+  "ai_generated_by_status": {},
+  "content_audit_log_rows": 0,
+  "migration_030": {
+   "listening_exercises": false,
+   "pronunciation_drills": false,
+   "words.content_collection": false
+  }
+ },
+ "db_after": {
+  "curated_words": 972,
+  "curated_fingerprint": "c52875199e03bd4134c59ce968e1191c",
+  "published_words": 972,
+  "ai_generated_by_status": {},
+  "content_audit_log_rows": 0,
+  "migration_030": {
+   "listening_exercises": false,
+   "pronunciation_drills": false,
+   "words.content_collection": false
+  }
+ },
+ "writes_changed_nothing": {
+  "curated_fingerprint": true,
+  "content_audit_log_rows": true,
+  "published_words": true,
+  "ai_generated_by_status": true
+ },
+ "api_rss_mb": 2.2,
+ "api_log": {
+  "tracebacks": 10,
+  "exception_lines": {
+   "postgrest.exceptions.APIError": 10
+  },
+  "unavailable_warnings": 2
+ },
+ "existing_ok": true,
+ "track_b_ok": true,
+ "track_b_5xx": [
+  "GET /listening/x",
+  "GET /listening/x/transcript",
+  "GET /drills/x",
+  "POST /drills/x/practised",
+  "POST /admin/content/listening/<draft>/publish",
+  "POST /admin/content/listening/<draft>/reject",
+  "POST /admin/content/listening/bulk-status",
+  "POST /admin/content/drills/<draft>/publish",
+  "POST /admin/content/drills/<draft>/reject",
+  "POST /admin/content/drills/bulk-status"
+ ],
+ "checks": [
+  {
+   "group": "existing",
+   "check": "GET /healthz",
+   "status": 200,
+   "ok": true,
+   "body": ""
+  },
+  {
+   "group": "existing",
+   "check": "GET /readyz database",
+   "status": 200,
+   "ok": true,
+   "body": ""
+  },
+  {
+   "group": "existing",
+   "check": "GET /expressions",
+   "status": 200,
+   "ok": true,
+   "body": "",
+   "count": 0
+  },
+  {
+   "group": "existing",
+   "check": "GET /expressions?collection=real_world_english",
+   "status": 200,
+   "ok": true,
+   "body": ""
+  },
+  {
+   "group": "existing",
+   "check": "GET /comparisons",
+   "status": 200,
+   "ok": true,
+   "body": ""
+  },
+  {
+   "group": "existing",
+   "check": "GET /scenarios",
+   "status": 200,
+   "ok": true,
+   "body": ""
+  },
+  {
+   "group": "existing",
+   "check": "GET /progress",
+   "status": 200,
+   "ok": true,
+   "body": ""
+  },
+  {
+   "group": "existing",
+   "check": "GET /progress/overview",
+   "status": 200,
+   "ok": true,
+   "body": ""
+  },
+  {
+   "group": "existing",
+   "check": "GET /admin/vocabulary/review {'limit': 50}",
+   "status": 200,
+   "ok": true,
+   "body": ""
+  },
+  {
+   "group": "existing",
+   "check": "GET /admin/vocabulary/review {'limit': 50, 'collection': 'real_world_english'}",
+   "status": 200,
+   "ok": true,
+   "body": ""
+  },
+  {
+   "group": "existing",
+   "check": "GET /admin/library",
+   "status": 200,
+   "ok": true,
+   "body": ""
+  },
+  {
+   "group": "existing",
+   "check": "GET /admin/ai/routing",
+   "status": 200,
+   "ok": true,
+   "body": ""
+  },
+  {
+   "group": "existing",
+   "check": "GET /admin/ai/jobs",
+   "status": 200,
+   "ok": true,
+   "body": ""
+  },
+  {
+   "group": "track_b_learner",
+   "check": "GET /listening",
+   "status": 200,
+   "ok": true,
+   "body": "",
+   "items": 0,
+   "available_flag": true
+  },
+  {
+   "group": "track_b_learner",
+   "check": "GET /drills",
+   "status": 200,
+   "ok": true,
+   "body": "",
+   "items": 0,
+   "available_flag": true
+  },
+  {
+   "group": "track_b_learner",
+   "check": "GET /listening/x",
+   "status": 500,
+   "ok": true,
+   "body": "{\"detail\":\"Internal server error\",\"request_id\":\"3d938f1558554427\"}"
+  },
+  {
+   "group": "track_b_learner",
+   "check": "GET /listening/x/transcript",
+   "status": 500,
+   "ok": true,
+   "body": "{\"detail\":\"Internal server error\",\"request_id\":\"ea8e00b61c1641a7\"}"
+  },
+  {
+   "group": "track_b_learner",
+   "check": "POST /listening/x/check",
+   "status": 422,
+   "ok": true,
+   "body": "{\"detail\":[{\"type\":\"list_type\",\"loc\":[\"body\",\"answers\"],\"msg\":\"Input should be a valid list\",\"input\":{}}]}"
+  },
+  {
+   "group": "track_b_learner",
+   "check": "GET /drills/x",
+   "status": 500,
+   "ok": true,
+   "body": "{\"detail\":\"Internal server error\",\"request_id\":\"5f2ea8dd38a04989\"}"
+  },
+  {
+   "group": "track_b_learner",
+   "check": "POST /drills/x/practised",
+   "status": 500,
+   "ok": true,
+   "body": "{\"detail\":\"Internal server error\",\"request_id\":\"a097b207221f40ab\"}"
+  },
+  {
+   "group": "track_b_learner",
+   "check": "POST /speaking kind=drill",
+   "status": 404,
+   "ok": true,
+   "body": "{\"detail\":\"Not Found\"}"
+  },
+  {
+   "group": "track_b_admin",
+   "check": "GET /admin/content/listening",
+   "status": 200,
+   "ok": true,
+   "body": "",
+   "total": 385,
+   "storage_flag": true,
+   "first_status": "NOT_IMPORTED"
+  },
+  {
+   "group": "track_b_admin",
+   "check": "GET /admin/content/drills",
+   "status": 200,
+   "ok": true,
+   "body": "",
+   "total": 1032,
+   "storage_flag": true,
+   "first_status": "NOT_IMPORTED"
+  },
+  {
+   "group": "track_b_admin",
+   "check": "GET /admin/content/words",
+   "status": 200,
+   "ok": true,
+   "body": "",
+   "total": 1152,
+   "storage_flag": true,
+   "first_status": "NOT_IMPORTED"
+  },
+  {
+   "group": "track_b_admin",
+   "check": "GET /admin/content/listening/<draft>",
+   "status": 200,
+   "ok": true,
+   "body": ""
+  },
+  {
+   "group": "track_b_admin",
+   "check": "POST /admin/content/listening/<draft>/publish",
+   "status": 500,
+   "ok": true,
+   "body": "{\"detail\":\"Internal server error\",\"request_id\":\"7ed9361b78b84e01\"}"
+  },
+  {
+   "group": "track_b_admin",
+   "check": "POST /admin/content/listening/<draft>/reject",
+   "status": 500,
+   "ok": true,
+   "body": "{\"detail\":\"Internal server error\",\"request_id\":\"ef79df7c306b4c62\"}"
+  },
+  {
+   "group": "track_b_admin",
+   "check": "POST /admin/content/listening/bulk-status",
+   "status": 500,
+   "ok": true,
+   "body": "{\"detail\":\"Internal server error\",\"request_id\":\"964c1aa137344560\"}",
+   "result": null
+  },
+  {
+   "group": "track_b_admin",
+   "check": "GET /admin/content/drills/<draft>",
+   "status": 200,
+   "ok": true,
+   "body": ""
+  },
+  {
+   "group": "track_b_admin",
+   "check": "POST /admin/content/drills/<draft>/publish",
+   "status": 500,
+   "ok": true,
+   "body": "{\"detail\":\"Internal server error\",\"request_id\":\"536a8f812be348a5\"}"
+  },
+  {
+   "group": "track_b_admin",
+   "check": "POST /admin/content/drills/<draft>/reject",
+   "status": 500,
+   "ok": true,
+   "body": "{\"detail\":\"Internal server error\",\"request_id\":\"a6e4fc27ec7343ac\"}"
+  },
+  {
+   "group": "track_b_admin",
+   "check": "POST /admin/content/drills/bulk-status",
+   "status": 500,
+   "ok": true,
+   "body": "{\"detail\":\"Internal server error\",\"request_id\":\"106fece29d9a4bbe\"}",
+   "result": null
+  },
+  {
+   "group": "track_b_admin",
+   "check": "POST /admin/content/words/<id>/publish (words are reviewed in the queue)",
+   "status": 409,
+   "ok": true,
+   "body": "{\"detail\":\"Words are reviewed through /api/admin/vocabulary/{id}/publish and /reject\"}"
+  }
+ ]
+}

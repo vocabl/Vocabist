@@ -1,0 +1,122 @@
+[
+  {
+    "check": "1. health and readiness",
+    "ok": true,
+    "detail": "{'ok': True, 'healthz': 200, 'readyz': 200}"
+  },
+  {
+    "check": "2. auth providers",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "2. register (new account)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "2. GET /api/auth/me with the session",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "2. wrong password refused (401)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "2. sign in again (second session) and /auth/me",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "14. capabilities without a session: 401 by design",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "14. capabilities with a session",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "3. preferences read and save",
+    "ok": true,
+    "detail": "GET 200, PATCH 200/200 {\"preferences\":{\"country_code\":null,\"interface_locale\":\"en\",\"learning_language\":\"en\",\"explanation_language\":\"en\",\"englis"
+  },
+  {
+    "check": "4. onboarding with preferences",
+    "ok": true,
+    "detail": "HTTP 200 {\"profile\":{\"user_id\":\"user_d7ddad308c6a\",\"reason\":\"work\",\"level\":\"B1\",\"daily_minutes\":10,\"exam_slug\":null,\"exam_date\":n"
+  },
+  {
+    "check": "4. preferences persist across sign-in",
+    "ok": true,
+    "detail": "{'time_format': '24h', 'english_variant': 'british', 'timezone': 'Asia/Kolkata', 'daily_minutes': 10}"
+  },
+  {
+    "check": "5. daily plan for today",
+    "ok": true,
+    "detail": "{\"date\":\"2026-12-15\",\"plan_id\":\"22\",\"timezone\":\"Asia/Kolkata\",\"is_new_student\":true,\"target\":12,\"estimated_minutes\":7,\"review_backlog\":0,\"activities\":"
+  },
+  {
+    "check": "5. home summary",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "6. practice questions and answer submission",
+    "ok": true,
+    "detail": "8/8 correct"
+  },
+  {
+    "check": "7. XP, streak and session completion",
+    "ok": true,
+    "detail": "HTTP 200; xp 0 -> 80; streak 1"
+  },
+  {
+    "check": "7. progress",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "8. learning session created and resumed from another sign-in",
+    "ok": true,
+    "detail": "active=True resume=200"
+  },
+  {
+    "check": "9. Smart Review queue",
+    "ok": true,
+    "detail": "{\"items\":[],\"count\":0,\"limit\":20,\"offset\":0,\"has_more\":false,\"counts\":{\"due\":0,\"learning_due\":0,\"maintenance_due\":0,\"mai"
+  },
+  {
+    "check": "10. saved vocabulary",
+    "ok": true,
+    "detail": "save HTTP 200"
+  },
+  {
+    "check": "11. reading list and article",
+    "ok": true,
+    "detail": "11 articles; detail HTTP 200"
+  },
+  {
+    "check": "12. learning paths",
+    "ok": true,
+    "detail": "create HTTP 200 {\"path\":{\"id\":\"lp_44b0dcd39c13bf6a\",\"goal\":\"everyday\",\"goal_name\":\"Everyday English\",\"title\":\"Everyday English\",\"descrip"
+  },
+  {
+    "check": "12. scenarios",
+    "ok": true,
+    "detail": "HTTP 200; 0 published"
+  },
+  {
+    "check": "13. expressions and comparisons",
+    "ok": true,
+    "detail": "expressions 200, comparisons 200"
+  },
+  {
+    "check": "cleanup: test account deleted (sign-in refused afterwards)",
+    "ok": true,
+    "detail": ""
+  }
+]

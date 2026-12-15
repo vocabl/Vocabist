@@ -608,13 +608,15 @@ def test_saturation_stops_with_reason():
 
 
 def test_candidate_budget_bounds_a_low_yield_job():
+    # 1 new word in 20 is below a 10% continuation threshold: the run stops at the 5x checkpoint
     existing = existing_nouns(50)
     gen = Counter(0.05, [e[0] for e in existing])          # 1 new word in 20
-    cfg = vg.GenerationConfig(max_zero_yield_batches=100)
+    cfg = vg.GenerationConfig(max_zero_yield_batches=100, min_continue_yield=0.10)
     eng, store, repo, _ = make(100, repo=FakeRepo(existing), gen=gen, cfg=cfg)
     job = run(eng.run("job_test"))
     assert job["status"] == vg.PARTIAL and job["stop_reason"] == vg.R_BUDGET
     assert job["generated_count"] <= 500 and job["valid_count"] < 100
+    assert "below the 10.0% needed to continue" in job["stop_detail"]
 
 
 def test_time_limit_is_enforced():

@@ -38,6 +38,7 @@ def vocab_generation_prompt(
     avoid: Optional[List[str]] = None,
     enrichment_level: str = "standard",
     initial_letters: Optional[str] = None,
+    initial_prefixes: Optional[List[str]] = None,
 ) -> str:
     constraints = []
     if cefr:
@@ -51,6 +52,9 @@ def vocab_generation_prompt(
     if initial_letters:
         letters = ", ".join(c for c in str(initial_letters) if c.isalpha())
         constraints.append(f"every headword starts with one of these letters: {letters}")
+    elif initial_prefixes:
+        pre = ", ".join(f'"{p}"' for p in initial_prefixes if p)
+        constraints.append(f"every headword starts with one of these beginnings: {pre}")
     cons = ("; ".join(constraints)) or "general English vocabulary"
 
     avoid_txt = ""

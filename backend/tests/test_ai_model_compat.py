@@ -82,12 +82,14 @@ def chat_ok(text="ok", usage=None):
 
 BOLT, SVL, LIGHT = "nvidia/nemotron-3.5-bolt-e4b", registry.get_model("nemotron-super-vl").model_id, \
     registry.get_model("nemotron-lightning").model_id
+INK = registry.get_model("inkling-2-mini").model_id
 
 
 # =========================================================================== Bolt E4B
 def test_bolt_minimal_and_vocabulary_requests_have_the_documented_shape(monkeypatch):
     from ai.tasks import vocabulary
-    h = patch(monkeypatch, {BOLT: lambda u, p: chat_ok(json.dumps(WORDS)) if p["max_tokens"] > 100 else chat_ok()})
+    h = patch(monkeypatch, {BOLT: lambda u, p: chat_ok(json.dumps(WORDS)) if p["max_tokens"] > 100 else chat_ok(),
+                            INK: chat_ok(json.dumps(WORDS))})
     spec = registry.get_model("nemotron-bolt")
     kind, send, _ = monitor.probe_request(spec)
     assert kind == "chat" and run(send())["text"] == "ok"
@@ -95,14 +97,25 @@ def test_bolt_minimal_and_vocabulary_requests_have_the_documented_shape(monkeypa
     assert url == "https://integrate.api.nvidia.com/v1/chat/completions"
     assert p == {"model": BOLT, "messages": [{"role": "user", "content": "Reply with: ok"}], "max_tokens": 24,
                  "temperature": 0.0, "stream": False, "chat_template_kwargs": {"enable_thinking": False}}
-    res = run(vocabulary.generate(2, cefr="B1", prefer_model="nemotron-bolt"))
+    # The vocabulary request shape, sent to the provider directly: Bolt is quarantined for vocabulary_generation
+    # (router.TASK_QUARANTINE), so the gateway never routes this task to it, even with prefer_model.
+    from ai import prompts
+    msgs = [{"role": "system", "content": prompts.vocab_generation_system()},
+            {"role": "user", "content": prompts.vocab_generation_prompt(2, cefr="B1")}]
+    out = run(nvidia.NvidiaProvider().chat(spec, msgs, temperature=vocabulary.GENERATION_TEMPERATURE,
+                                           max_tokens=vocabulary.generation_token_budget(2, "standard"),
+                                           expect_json=True))
     url, p = h.calls[-1]
     assert p["max_tokens"] == vocabulary.generation_token_budget(2, "standard") and p["temperature"] == 0.7
     assert [m["role"] for m in p["messages"]] == ["system", "user"]
     # Bolt declares no JSON mode: no response_format / guided decoding is sent; JSON is requested by the prompt
     assert "response_format" not in p and "tools" not in p and "max_completion_tokens" not in p
-    assert res["model_key"] == "nemotron-bolt" and len(res["entries"]) == 2
-    assert res["usage"]["total_tokens"] == 18                                   # provider-reported usage extracted
+    assert out["usage"]["total_tokens"] == 18                                   # provider-reported usage
+    n = len(h.calls)
+    res = run(vocabulary.generate(2, cefr="B1", prefer_model="nemotron-bolt"))
+    # the default primary serves it (Inkling 2 Mini since PR #13); Bolt is never called
+    assert res["model_key"] == "inkling-2-mini" and len(res["entries"]) == 2
+    assert [p["model"] for _, p in h.calls[n:]] == [INK]
 
 
 def test_the_degraded_function_400_is_a_provider_outage_that_falls_back(monkeypatch):

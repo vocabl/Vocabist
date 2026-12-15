@@ -278,11 +278,16 @@ class Gateway:
         admin_id: Optional[str] = None,
         job_id: Optional[str] = None,
         validate_text: Optional[Callable[[str], None]] = None,
+        exclude_models: Optional[List[str]] = None,
     ) -> GatewayResult:
         """validate_text(text) may raise MalformedOutput to reject one model's answer
-        (e.g. a translation in the wrong language); the chain then moves on."""
+        (e.g. a translation in the wrong language); the chain then moves on. exclude_models: keys skipped for
+        this request (a generation job's models that rejected its request or are degraded in this run)."""
         cfg = await state_store.load_config()
         chain = router.resolve_chain(task, cfg, prefer_model)
+        if exclude_models:
+            # filtered here, not in resolve_chain, so tools that replace resolve_chain (benchmark pinning) still work
+            chain = [s for s in chain if s.key not in set(exclude_models)]
         request_id = uuid.uuid4().hex
         attempts: List[Dict[str, Any]] = []
 

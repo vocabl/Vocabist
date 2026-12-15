@@ -154,7 +154,8 @@ def test_validate_chain_rejects(task, chain, needle):
 
 def test_validate_chain_accepts_good_chains_including_an_enabled_experimental_chat_model():
     assert router.validate_chain(Task.CLASSIFICATION, ["nemotron-bolt", "nemotron-lightning"]) == []
-    assert router.validate_chain(Task.VOCABULARY_GENERATION, ["nemotron-ultra", "nemotron-bolt"]) == []
+    assert router.validate_chain(Task.VOCABULARY_GENERATION, ["nemotron-ultra", "nemotron-lightning"]) == []
+    assert router.validate_chain(Task.VOCABULARY_ENRICHMENT, ["nemotron-ultra", "nemotron-bolt"]) == []
     assert router.validate_chain(Task.SEMANTIC_EMBEDDING, ["nemotron-embed-v2"]) == []
 
 
@@ -188,8 +189,7 @@ def test_routing_view_reports_policy_timeouts_and_roles():
     rows = {r["task"]: r for r in router.routing_view({})}
     assert set(rows) == set(ALL_TASKS)
     gen = rows[Task.VOCABULARY_GENERATION]
-    assert [c["key"] for c in gen["chain_detail"]] == ["nemotron-super-vl", "nemotron-bolt", "inkling-2-mini",
-                                                       "nemotron-lightning"]
+    assert [c["key"] for c in gen["chain_detail"]] == ["inkling-2-mini", "nemotron-lightning", "nemotron-super-vl"]
     assert gen["chain_detail"][0]["role"] == "primary" and gen["chain_detail"][1]["role"] == "fallback"
     assert all(c["timeout_s"] for c in gen["chain_detail"])
     assert gen["policy"]["output_validation"] == "json" and gen["default_chain"] == gen["chain"]
@@ -197,19 +197,22 @@ def test_routing_view_reports_policy_timeouts_and_roles():
     assert emb["fallback"] is False and emb["output_validation"] == "vector"
 
 
-def test_default_vocabulary_route_follows_the_phase1_evidence():
+def test_default_vocabulary_route_follows_the_routing_experiment():
     ev = {k: benchmark_summary.effective(registry.get_model(k).model_id, k) for k in
           ("nemotron-super-vl", "nemotron-bolt", "inkling-2-mini", "nemotron-lightning")}
     order = router.DEFAULT_ROUTING[Task.VOCABULARY_GENERATION]
-    assert order == ["nemotron-super-vl", "nemotron-bolt", "inkling-2-mini", "nemotron-lightning"]
-    # the two Nemotron models were measured in the same run with the same judge: best first
-    assert ev["nemotron-super-vl"]["vocabulary"]["stage1_score"] > ev["nemotron-bolt"]["vocabulary"]["stage1_score"]
-    # the last fallback is the one with the worst valid-output rate and yield, judge-independent measures
-    lightning = ev["nemotron-lightning"]["output_reliability"]
-    for k in ("nemotron-super-vl", "nemotron-bolt", "inkling-2-mini"):
-        o = ev[k]["output_reliability"]
-        assert o["valid_output"] / o["valid_output_of"] > lightning["valid_output"] / lightning["valid_output_of"], k
-    assert lightning["valid_output"] == 6 and lightning["valid_output_of"] == 12
+    # Bolt (second until 2026-12-13) is quarantined for this task: its hosted function is degraded.
+    # Inkling first and Super VL last since the routing experiment of 2026-12-14 (run 49270403542; configuration B
+    # against the old Super VL-first order A and A with a 429 cooldown, C; docs/ai/PR13_FINAL_RELEASE_READINESS.md).
+    assert order == ["inkling-2-mini", "nemotron-lightning", "nemotron-super-vl"]
+    assert router.quarantined(Task.VOCABULARY_GENERATION, "nemotron-bolt")
+    # the primary has a valid-output rate at least as good as the model it replaced (judge-independent measure)
+    rate = {k: v["output_reliability"]["valid_output"] / v["output_reliability"]["valid_output_of"] for k, v in ev.items()}
+    assert rate["inkling-2-mini"] >= rate["nemotron-super-vl"]
+    # Lightning has the worst valid-output rate of the chain and is never the primary
+    assert ev["nemotron-lightning"]["output_reliability"]["valid_output"] == 6
+    assert all(rate[k] > rate["nemotron-lightning"] for k in ("nemotron-super-vl", "nemotron-bolt", "inkling-2-mini"))
+    assert order[0] != "nemotron-lightning"
 
 
 def test_inkling_record_carries_the_two_settings_the_closure_runs_found_and_both_reach_the_request():

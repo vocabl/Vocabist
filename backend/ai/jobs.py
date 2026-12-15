@@ -153,6 +153,8 @@ async def _generate(count: int, avoid: List[str], params: Dict[str, Any], job: D
         enrichment_level=params.get("enrichment_level", "standard"),
         avoid=avoid,
         initial_letters=params.get("initial_letters"),
+        initial_prefixes=params.get("initial_prefixes"),
+        exclude_models=params.get("exclude_models"),
         prefer_model=params.get("model"),
         admin_id=job.get("admin_id"),
         job_id=job.get("id"),
