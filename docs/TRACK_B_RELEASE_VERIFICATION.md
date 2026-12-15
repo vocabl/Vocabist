@@ -129,3 +129,48 @@ physical device were not tested in this session.
   §10).
 - **Effective production routing and the Bolt call count:** read-only jobs-audit run 49581200291 is waiting for
   the owner's approval. A production 50-word generation test was not run, because it needs an admin session.
+
+## 7. Closure pass (15 Dec 2026, 16:40–17:30 UTC)
+
+### Deployment of the backend fixes
+
+The latest Render deploy is still `dep-dcglpoo473hc73aq66vg` of `98f4b26` (15:30 UTC). The fixes are not
+deployed:
+- `223712c`: Review Queue collection filter, chunked id lookups and paged published words;
+- `4f78c62`: correction stages and the `answer_length_cue` review flag.
+
+**Why `98f4b26` was deployed although it carried `[skip render]`.** `render.yaml` sets `rootDir: backend`, so only
+commits that change `backend/` start an automatic build. `98f4b26` changed only `docs/`, so an automatic deploy of
+it is impossible. The record is therefore a manual deploy from the Render dashboard, which builds the branch head
+(`98f4b26` at 15:29). `[skip render]` keeps working as intended for the backend commits since then: none of them
+started a build.
+
+No Render deploy hook or API key is available to this repository's workflows or to this session. Deploying `main`
+is an owner action in the Render dashboard (Manual Deploy → latest commit).
+
+Since `98f4b26`, the code on `main` changes:
+- `backend/admin_routes.py`, `backend/db/*`, `backend/admin_content_v2.py`, `backend/content_pipeline/*` and the
+  tools;
+- no migration file (migration 030 hashes unchanged) and no new dependency.
+
+Compatible with the applied schema: the collection filter uses `words.content_collection` (030), and the paged
+read uses `id` order.
+
+### Pending protected runs (owner approval in GitHub Actions)
+
+| Run | What | Kind |
+|---|---|---|
+| 49581200291 | prod-db-migrations `jobs-audit` with the AI section (override, Bolt calls since PR #13, reservations) | read-only |
+| 49598350754 | prod-content-v2 `correct` plan, drills | read-only |
+| next | backup → `correct-apply` drills (24) → backup → `correct-apply` listening (18) → `audit` | writes REVIEW drafts only |
+
+### What this session cannot do
+
+| Item | Limitation |
+|---|---|
+| Production admin review checks after deploy | No admin session (an admin login is required, and creating one would write a user) |
+| Authenticated learner API checks in production | No learner session, for the same reason |
+| 50-word production generation test | Needs an admin session (`POST /api/admin/ai/jobs`) |
+| Physical-device audio and recording | No hardware; automated and emulator tests only |
+
+The CI evidence for these paths is in §3–§5.

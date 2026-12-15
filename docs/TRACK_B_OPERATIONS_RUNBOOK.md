@@ -162,6 +162,25 @@ Content audio is off by default. While it is off, the app uses the phone's own v
    `docs/SPEECH_AND_AUDIO_TRACK_B.md` ("Storage risk") before switching audio on, and watch the
    table size while it is on.
 
+## 6a. Editorial corrections of REVIEW drafts
+
+Committed corrections (`backend/content_library/v2/corrections/*.json`) reach production only through
+**Production content v2**:
+
+1. Stage `correct`, kind `drills` or `listening`. This is read-only. Expect `correct_plan_ok`, and note the `apply`
+   count.
+2. Create a fresh backup (§2).
+3. Stage `correct-apply`, same kind, with:
+   - confirm `correct-<kind>-drafts`;
+   - expected_counts: the apply count;
+   - backup_verified ticked, plus backup_run_id.
+4. Approve the backup gate, then the job. Expect `corrected` and the verification line: every correction now in
+   place, every record still REVIEW and unreviewed, other rows unchanged.
+5. Stage `audit` confirms the result: `stored_as_written_or_corrected` and `audit_other_actions: {'correct': N}`.
+
+A record that an editor has changed or published is refused, and the run changes nothing. A repeated run reports
+`already_corrected_nothing_written`.
+
 ## 7. If something goes wrong
 
 - **A gate stops a workflow:** nothing was written. Read the stop reason in the job log.
