@@ -1,0 +1,197 @@
+{
+ "database": {
+  "ai_words_not_claimed_by_any_job": 0,
+  "duplicate_canonical_keys": [],
+  "generated_not_in_review": 0,
+  "generated_words": 50,
+  "per_job": {
+   "job_e9157025ca6c": {
+    "all_saved_as_ai_generated": true,
+    "overlap_with_seeded_bank": 0,
+    "unique": 50,
+    "valid_count": 50,
+    "word_ids": 50
+   }
+  },
+  "words_claimed_by_two_jobs": 0
+ },
+ "engine_env": {},
+ "jobs": [
+  {
+   "final": {
+    "batches": 3,
+    "completed_at": "2026-12-15T08:50:27.643352+00:00",
+    "created_at": "2026-12-15T08:49:30.841339+00:00",
+    "duplicate_breakdown": {
+     "existing": 2,
+     "in_job": 0,
+     "inflection": 0,
+     "variant": 0
+    },
+    "duplicate_count": 2,
+    "excluded_models": {},
+    "failed_batches": 0,
+    "fallback_batches": 0,
+    "generated_count": 54,
+    "id": "job_e9157025ca6c",
+    "invalid_count": 0,
+    "last_error": null,
+    "log": [
+     "batch 1: asked 20, got 20 -> +19 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters f/t [inkling-2-mini]",
+     "batch 2: asked 20, got 20 -> +19 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters g/h/l [inkling-2-mini]",
+     "batch 3: asked 14, got 14 -> +12 new, 0 dup (0 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, 2 unused, letters i/o/u [inkling-2-mini]",
+     "finished: COMPLETED (target_reached)"
+    ],
+    "model_calls": {
+     "inkling-2-mini": {
+      "calls": 3,
+      "failures": 0,
+      "tokens": 13694
+     }
+    },
+    "models_used": {
+     "inkling-2-mini": 3
+    },
+    "params": {
+     "cefr": "A2",
+     "cost_budget": null,
+     "count": 50,
+     "enrichment_level": "standard",
+     "exam": null,
+     "model": null,
+     "part_of_speech": "mixed",
+     "quality": "standard",
+     "token_budget": null,
+     "topic": null,
+     "vocabulary_type": null
+    },
+    "requested_count": 50,
+    "resume_count": 0,
+    "retry_count": 0,
+    "seconds": 60.1,
+    "started_at": "2026-12-15T08:49:30.844976+00:00",
+    "status": "COMPLETED",
+    "stop_detail": "All requested words were saved.",
+    "stop_reason": "target_reached",
+    "surplus_count": 2,
+    "tokens": {
+     "completion": 12272,
+     "estimated_total": 0,
+     "failed_calls_total": 0,
+     "prompt": 1422,
+     "total": 13694
+    },
+    "updated_at": "2026-12-15T08:50:27.643352+00:00",
+    "valid_count": 50
+   },
+   "job_id": "job_e9157025ca6c",
+   "params": {
+    "cefr": "A2",
+    "count": 50,
+    "enrichment_level": "standard",
+    "part_of_speech": "mixed"
+   },
+   "reconciliation": {
+    "by_model": {
+     "inkling-2-mini": {
+      "by_code": {
+       "ok": {
+        "latency_p50_ms": 19555,
+        "n": 3
+       }
+      },
+      "calls": 3,
+      "errors": [],
+      "failed": 0
+     }
+    },
+    "estimated_tokens": 0,
+    "failed_call_tokens_ledger": 0,
+    "job_equals_usage_events": true,
+    "job_estimated_total": 0,
+    "job_failed_calls_total": 0,
+    "job_tokens_total": 13694,
+    "ledger_charged_tokens": 13694,
+    "provider_reported_tokens": 13694,
+    "successful_events": 3,
+    "tokens_used": 13694,
+    "usage_events": 3
+   },
+   "runs": [
+    {
+     "batches": 3,
+     "completed_at": "2026-12-15T08:50:27.643352+00:00",
+     "created_at": "2026-12-15T08:49:30.841339+00:00",
+     "duplicate_breakdown": {
+      "existing": 2,
+      "in_job": 0,
+      "inflection": 0,
+      "variant": 0
+     },
+     "duplicate_count": 2,
+     "excluded_models": {},
+     "failed_batches": 0,
+     "fallback_batches": 0,
+     "generated_count": 54,
+     "id": "job_e9157025ca6c",
+     "invalid_count": 0,
+     "last_error": null,
+     "log": [
+      "batch 1: asked 20, got 20 -> +19 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters f/t [inkling-2-mini]",
+      "batch 2: asked 20, got 20 -> +19 new, 1 dup (1 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, letters g/h/l [inkling-2-mini]",
+      "batch 3: asked 14, got 14 -> +12 new, 0 dup (0 existing, 0 in job, 0 inflection, 0 accent variant), 0 rejected, 2 unused, letters i/o/u [inkling-2-mini]",
+      "finished: COMPLETED (target_reached)"
+     ],
+     "model_calls": {
+      "inkling-2-mini": {
+       "calls": 3,
+       "failures": 0,
+       "tokens": 13694
+      }
+     },
+     "models_used": {
+      "inkling-2-mini": 3
+     },
+     "params": {
+      "cefr": "A2",
+      "cost_budget": null,
+      "count": 50,
+      "enrichment_level": "standard",
+      "exam": null,
+      "model": null,
+      "part_of_speech": "mixed",
+      "quality": "standard",
+      "token_budget": null,
+      "topic": null,
+      "vocabulary_type": null
+     },
+     "requested_count": 50,
+     "resume_count": 0,
+     "retry_count": 0,
+     "seconds": 60.1,
+     "started_at": "2026-12-15T08:49:30.844976+00:00",
+     "status": "COMPLETED",
+     "stop_detail": "All requested words were saved.",
+     "stop_reason": "target_reached",
+     "surplus_count": 2,
+     "tokens": {
+      "completion": 12272,
+      "estimated_total": 0,
+      "failed_calls_total": 0,
+      "prompt": 1422,
+      "total": 13694
+     },
+     "updated_at": "2026-12-15T08:50:27.643352+00:00",
+     "valid_count": 50
+    }
+   ],
+   "seconds": 60.1
+  }
+ ],
+ "label": "no030",
+ "routing": [
+  "inkling-2-mini",
+  "nemotron-lightning",
+  "nemotron-super-vl"
+ ]
+}

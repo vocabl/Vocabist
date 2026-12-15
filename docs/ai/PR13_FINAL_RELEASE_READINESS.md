@@ -4,6 +4,9 @@
 10), so after deploy the effective vocabulary order is **Inkling 2 Mini → Lightning → Super VL**, with Bolt quarantined
 for that task only. The only remaining step is the owner's separate merge and deployment authorization.
 
+**Deployment scope:** merging deploys all 36 commits since `6e56fcd`, including Track B, without migration 030. That was
+audited separately and found safe (Option A): `PR13_DEPLOYMENT_SCOPE_AUDIT.md`.
+
 Branch `fix/vocab-generation-regression`, PR #13 (draft). Nothing was merged or deployed, no migration was run, and no
 production system or data was touched. Every live call used the repository CI key (`NVIDIA_API_KEY`) on the throwaway CI
 stack of `.github/scripts/e2e-stack.sh` (PostgreSQL + PostgREST + the real API, migrations 001-029, 972-word fixture
