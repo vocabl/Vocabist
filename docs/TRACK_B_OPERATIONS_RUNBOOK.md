@@ -191,15 +191,59 @@ step summary (aggregates only), and in the backup artifacts' `manifest.public.js
 | Backup before drills | 49554867255 | f71ba5c | format 2, passed; listening 385, drills 0, audit 2,645 (+385) |
 | Import drills, attempt 1 | 49555394391 | f71ba5c | backup gate failed installing the PostgreSQL client (packages.microsoft.com 403); import job skipped, nothing written |
 | Import drills, attempt 2 | 49555969850 | f71ba5c | stuck in queue for 40 minutes; cancelled before any job started |
-| Import drills, attempt 3 | 49563185031 | 15fbc34 | **waiting for environment approval** (see below) |
+| Import drills, attempt 3 | 49563185031 | 15fbc34 | approved by the owner; backup gate verified 49554867255; `imported`, 1,032 rows as written, previously stored rows unchanged |
 
-The 9 skipped words already exist in production under the same canonical key with different
-content; the import never overwrites, so they keep their current content and no collection.
+The 9 skipped words already exist in production under the same id, with different content (earlier
+app-generated drafts). The import never overwrites, so they keep their current content and no collection
+(confirmed by the post-import audit below).
 
 All imported rows are REVIEW, provenance AI_GENERATED, `reviewed_by` NULL: nothing was published.
 
-Drills: run 49563185031 waits on `vocabist-production-db`. The earlier runs were approved by the agent on
-the owner's instruction; this approval returned HTTP 403, so it needs the owner's approval in the
-Actions UI. Backup 49554867255 stays valid until 15 Dec 13:49 UTC + 24 h; its version check holds
-for 15fbc34 (no migration, dataset or tool change since f71ba5c). If it expires, make a new backup and
-dispatch a new import; do not reuse older backups.
+## Post-import verification (15 Dec 2026, read-only)
+
+Two read-only runs of the `audit` stage of Production content v2 (`content_v2_import.py audit`): drills alone in
+49579918237 (223712c), and all three kinds in 49580554254 (9839740). Each audit had the project check, TLS
+verify-full, a refused write probe and every query proven read-only, and each passed (`audit_ok`).
+
+| Check | Words | Listening | Drills |
+|---|---|---|---|
+| Rows in the table | 6,869 (5,726 + 1,143) | 385 | 1,032 |
+| Imported rows present | 1,143 | 385 | 1,032 |
+| Status / provenance of imported rows | REVIEW / AI_GENERATED | same | same |
+| Reviewed or published | 0 | 0 | 0 |
+| Stored exactly as written (content hash per row) | 1,143 | 385 | 1,032 |
+| Import audit rows (exactly one per record, as written) | 1,143 | 385 | 1,032 |
+| Any other audit action on these records | none | none | none |
+| Required fields missing, JSON shape wrong, table rule broken | 0 | 0 | 0 |
+| Identity duplicates in the table | 0 (no duplicate canonical key in `words`) | 0 | 0 |
+| References | 0 words with an unknown topic | answer keys all in range | – |
+| Learner progress on imported words | 0 | – | – |
+
+Words table, all rows: PUBLISHED 767 and ARCHIVED 3 (unchanged since the 12 Dec jobs audit), REVIEW 6,099. The
+REVIEW count is 4,956 earlier app-generated drafts plus 1,143 imported.
+
+**The 9 skipped words.** Their ids equal 9 dataset ids, so the import classified them as `skip_existing`
+(same id, different content). They were app-generated REVIEW drafts before the import. Now:
+- `content_collection` is still NULL;
+- they have no import audit row;
+- their content differs from the dataset;
+- the import's own check proved that every row stored before the run was unchanged by it.
+
+Three of the 1,152 dataset-id rows have `updated_at` later than `created_at`. All 1,143 imported rows still match the
+dataset exactly, so no such update changed imported content.
+
+Backup 49577664673 (15:45 UTC, format 2, restore rehearsal passed) records, after all three imports:
+- `content_audit_log` 3,677 rows (1,117 + 1,143 + 385 + 1,032);
+- scenarios 681 and comparisons 433, unchanged.
+
+**AI routing (prod-db-migrations `jobs-audit`, AI section):** run 49581200291 waits for the owner's environment
+approval. It reports, read-only:
+- the saved vocabulary-generation override, if any;
+- the model enabled flags;
+- calls per model for `vocabulary_generation` since the PR #13 deploy, including Bolt;
+- reservation states.
+
+**Backup references:** 49551575288 (before words), 49553838956 (before listening), 49554867255 (before drills),
+49577664673 (after all imports).
+
+Content quality: `docs/CONTENT_QA_TRACK_B.md`. Proposed corrections, not applied: `docs/TRACK_B_CONTENT_CORRECTIONS.md`.

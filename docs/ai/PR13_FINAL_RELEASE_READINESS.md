@@ -452,6 +452,28 @@ code of both images.
      stays out of the default chain, but not out of a job that explicitly asks for Bolt.
    * When PR #13 is redeployed later, clear that override with "Use default routing".
 
+### 10.6a Deployment record (15 Dec 2026)
+
+* **Merge:** PR #13 was merged by the owner at 15:01:57 UTC; the merge commit is `3afadda108703677e525f391f27a4d404f7aead3`.
+* **First deploy:** Render `dep-dcglcq6q1p3s73d8ke7g` of `3afadda` reported success at 15:03:31 UTC (GitHub
+  deployment 8571212752, environment "main - vocabist-api-staging").
+* **Current deploy:** `dep-dcglpoo473hc73aq66vg` of `98f4b26` reported success at 15:30:13 UTC. It adds only a
+  documentation commit on top of `3afadda`, so the running image has the PR #13 code.
+* **Health:** `GET /readyz` on 15 Dec at 15:33 UTC answered 200 with database true, NVIDIA configured true, and `ai_state`
+  true in `database` mode.
+* **Production read-only check:** `prod-db-migrations` stage `jobs-audit` now has an AI section
+  (`tools/prod_migrate.AI_ROUTING_AUDIT_SQL`), tested in `tests/test_pg_ai_routing_audit.py`. It reports:
+  * any saved `routing:*` override;
+  * model enabled flags;
+  * calls per model for `vocabulary_generation` since `PR13_DEPLOYED_AT`, including `bolt_vocabulary_generation_since_pr13`;
+  * calls per task since the deploy;
+  * reservation states, with reserved-past-expiry and finalized-without-time counts.
+
+  Run 49581200291 waits for the owner's approval, and its result belongs here once it has run.
+* **Not run:** a 50-word production generation test. It needs an admin session in production, which this session
+  does not have. The safe mechanism exists: generated words are stored as REVIEW drafts, never published. It must
+  be started by an admin.
+
 ### 10.7 Do admin diagnostics communicate exclusions and fallback?
 
 | Signal | Shown? | Where |

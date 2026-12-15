@@ -81,3 +81,19 @@ are two rollbacks, and they are not equivalent.
    nemotron-super-vl`), then redeploy. The old image honours a saved override exactly, so Bolt stays out of the chain,
    though not out of a job that explicitly asks for it. Clear the override with "Use default routing" when PR #13 is
    deployed again.
+
+## Post-release verification (read-only)
+
+After a routing change or deploy, run **Production database migrations** with stage `jobs-audit`. It is read-only
+and needs no confirm word. Its AI section in `jobs-audit.json` and the log reports:
+
+* **`vocabulary_generation_override_chain`:** a saved override, or null when the default applies.
+* **`model_enabled_flags`:** enabled flags saved per model.
+* **`vocabulary_generation_since_pr13` and `bolt_vocabulary_generation_since_pr13`:** calls, successes and
+  fallbacks per model since `PR13_DEPLOYED_AT`. Bolt must be `{}`.
+* **`tasks_since_pr13`:** calls per task and model, to confirm that the other tasks keep their routes.
+* **`reservations_reserved_past_expiry` and `reservations_finalized_without_time`:** both must be 0, or be
+  explained by the recovery loop's next pass.
+
+Content after a Track B import: **Production content v2**, stage `audit` (all three kinds in one run, read-only). See
+`docs/TRACK_B_OPERATIONS_RUNBOOK.md`.
