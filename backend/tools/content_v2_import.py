@@ -1,6 +1,7 @@
 """Track B content import: words collections, listening exercises, Listen and Repeat drills.
 
     python tools/content_v2_import.py dryrun --kind words|listening|drills --out DIR [--repo-only]
+    python tools/content_v2_import.py audit --kind KIND --out DIR --expect-project-sha256 HEX   # read-only, after an import
     python tools/content_v2_import.py import --kind KIND --out DIR --confirm insert-KIND-drafts \\
         --expect-project-sha256 HEX --expect-counts COUNTS --backup-verified
 
@@ -379,9 +380,146 @@ def run_import(db_factory, a, actor: str) -> dict:
     return report
 
 
+# ------------------------------------------------------------------ post-import audit (read-only)
+JSON_SHAPE = {"words": {"meanings": list, "practice_items": dict, "collocations": list, "regional_notes": list,
+                        "dialogue": list},
+              "listening": {"speakers": list, "transcript": list, "questions": list},
+              "drills": {"examples": list}}
+
+
+def _keys_literal(keys) -> str:
+    """text[] of canonical keys (free text such as "i'd say"), passed as a dollar-quoted JSON array."""
+    tag = f"$k{secrets.token_hex(8)}$"
+    return f"ARRAY(SELECT jsonb_array_elements_text({_literal(sorted(set(keys)), tag)}::jsonb))::text[]"
+
+
+def audit_sql(kind: str, ids, skipped_ids) -> str:
+    """One read-only JSON query: aggregates over the dataset's rows, their audit history and the table."""
+    table, subject = P.TABLE[kind], P.SUBJECT[kind]
+    ds = _ids_literal(ids)
+    sk = _keys_literal(skipped_ids)
+    extra = ""
+    if kind == "words":
+        extra = f""",
+  'topic_missing', (SELECT count(*) FROM t WHERE t.topic IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.topics p WHERE p.slug = t.topic)),
+  'by_collection', (SELECT coalesce(json_object_agg(c, n), '{{}}') FROM (SELECT coalesce(content_collection, 'none') c, count(*) n FROM t GROUP BY 1) x),
+  'table_by_collection', (SELECT coalesce(json_object_agg(c, n), '{{}}') FROM (SELECT coalesce(content_collection, 'none') c, count(*) n FROM public.words GROUP BY 1) x),
+  'canonical_key_duplicates', (SELECT count(*) FROM (SELECT canonical_key FROM public.words GROUP BY 1 HAVING count(*) > 1) x),
+  'learner_progress_on_imported', (SELECT count(*) FROM public.user_word_progress p JOIN t ON t.id = p.word_id),
+  'skipped', (SELECT json_build_object('n', count(*),
+       'by_status', (SELECT coalesce(json_object_agg(status, n), '{{}}') FROM (SELECT status, count(*) n FROM public.words
+            WHERE canonical_key = ANY ({sk}) GROUP BY 1) y),
+       'by_provenance', (SELECT coalesce(json_object_agg(provenance, n), '{{}}') FROM (SELECT provenance, count(*) n FROM public.words
+            WHERE canonical_key = ANY ({sk}) GROUP BY 1) y),
+       'collection_set', count(*) FILTER (WHERE w.content_collection IS NOT NULL),
+       'updated_after_first_import', count(*) FILTER (WHERE w.updated_at > (SELECT min(l.created_at) FROM public.content_audit_log l
+            WHERE l.action = 'import' AND l.details->>'source' = '{SOURCE}')),
+       'import_audit_rows', (SELECT count(*) FROM public.content_audit_log l JOIN public.words w2 ON l.word_id = w2.id
+            WHERE w2.canonical_key = ANY ({sk}) AND l.action = 'import' AND l.details->>'source' = '{SOURCE}'))
+     FROM public.words w WHERE w.canonical_key = ANY ({sk}))"""
+    return f"""WITH ds AS (SELECT unnest({ds}) AS id), t AS (SELECT x.* FROM public.{table} x JOIN ds USING (id)),
+  a AS (SELECT l.* FROM public.content_audit_log l JOIN ds ON l.word_id = '{subject}' || ds.id)
+SELECT json_build_object(
+  'table_rows', (SELECT count(*) FROM public.{table}),
+  'dataset_ids', (SELECT count(*) FROM ds),
+  'present', (SELECT count(*) FROM t),
+  'by_status', (SELECT coalesce(json_object_agg(status, n), '{{}}') FROM (SELECT status, count(*) n FROM t GROUP BY 1) x),
+  'by_provenance', (SELECT coalesce(json_object_agg(provenance, n), '{{}}') FROM (SELECT provenance, count(*) n FROM t GROUP BY 1) x),
+  'reviewed', (SELECT count(*) FROM t WHERE reviewed_by IS NOT NULL OR reviewed_at IS NOT NULL),
+  'table_by_status', (SELECT coalesce(json_object_agg(status, n), '{{}}') FROM (SELECT status, count(*) n FROM public.{table} GROUP BY 1) x),
+  'audit_import_rows', (SELECT count(*) FROM a WHERE action = 'import'),
+  'ids_with_exactly_one_import_audit', (SELECT count(*) FROM (SELECT word_id FROM a WHERE action = 'import' GROUP BY 1 HAVING count(*) = 1) x),
+  'audit_import_rows_as_written', (SELECT count(*) FROM a WHERE action = 'import' AND to_status = 'REVIEW' AND from_status IS NULL
+       AND details->>'source' = '{SOURCE}' AND details->>'version' = '{DATASET_VERSION}' AND details->>'status' = 'REVIEW'
+       AND details->>'provenance' = 'AI_GENERATED' AND actor LIKE 'workflow:prod-content-v2%'),
+  'audit_other_actions', (SELECT coalesce(json_object_agg(action, n), '{{}}') FROM (SELECT action, count(*) n FROM a WHERE action <> 'import' GROUP BY 1) x),
+  'import_runs', (SELECT count(DISTINCT actor) FROM a WHERE action = 'import'),
+  'updated_after_insert', (SELECT count(*) FROM t WHERE updated_at > created_at + interval '1 second'){extra})"""
+
+
+def audit_rows(kind: str, plan_rows: dict, stored: dict) -> dict:
+    """Content checks in memory over the stored rows of this dataset (counts only leave this function)."""
+    present = [i for i in plan_rows if i in stored]
+    out = {"stored_as_written": sum(1 for i in present if P.written_hash(kind, stored[i]) == P.written_hash(kind, plan_rows[i])),
+           "required_missing": {}, "json_shape_wrong": {}, "identity_duplicates_in_table": 0, "table_problems": {}}
+    for i in present:
+        r = stored[i]
+        for f in P.REQUIRED_FIELDS[kind]:
+            v = r.get(f)
+            if v is None or v == "" or v == [] or v == {}:
+                out["required_missing"][f] = out["required_missing"].get(f, 0) + 1
+        for f, typ in JSON_SHAPE[kind].items():
+            if f in r and r[f] is not None and not isinstance(r[f], typ):
+                out["json_shape_wrong"][f] = out["json_shape_wrong"].get(f, 0) + 1
+        for p in P.table_problems(kind, r):
+            k = p.split(":")[0]
+            out["table_problems"][k] = out["table_problems"].get(k, 0) + 1
+    if kind == "listening":
+        bad = 0
+        for i in present:
+            for q in stored[i].get("questions") or []:
+                if not isinstance(q, dict) or not isinstance(q.get("answer"), int) or not (0 <= q["answer"] < len(q.get("options") or [])):
+                    bad += 1
+        out["answer_index_out_of_range"] = bad
+    if kind != "words":
+        keys = [P.identity(kind, r) for r in stored.values()]
+        out["identity_duplicates_in_table"] = len(keys) - len(set(keys))
+    return out
+
+
+def run_audit(db_factory, a) -> dict:
+    """Read-only check of what an import left in production: counts, status, provenance, review state,
+    stored-as-written, required fields, JSON shape, references, audit history and (words) the records the
+    import skipped. Writes nothing; prints aggregates only."""
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", a.expect_project_sha256 or ""):
+        raise Stop("expected_project_fingerprint_missing")
+    intended = P.plan(a.kind, P.source_entries(a.kind, dataset.load), [], known_headwords=None)
+    plan_rows = {i["id"]: i["row"] for i in intended["items"] if i.get("row") and i["id"]}
+    db = db_factory()
+    try:
+        fp = check_identity(db, a.expect_project_sha256)
+        live = read_live(db, a.kind, list(plan_rows))
+        if P.schema_problems_for(a.kind, live):
+            raise Stop("schema_problems")
+        stored = {str(r["id"]): r for r in live.get("rows") or [] if str(r["id"]) in plan_rows}
+        skipped_keys = []
+        if a.kind == "words":
+            by_key = {r.get("canonical_key"): str(r["id"]) for r in live.get("rows") or []}
+            skipped_keys = sorted({row["canonical_key"] for i, row in plan_rows.items()
+                                   if i not in stored and by_key.get(row.get("canonical_key")) not in (None, i)})
+        agg = ro._json_query(db, audit_sql(a.kind, list(plan_rows), []) if a.kind != "words" else
+                             audit_sql(a.kind, list(plan_rows), skipped_keys))
+    finally:
+        db.close()
+    report = {"kind": a.kind, "table": P.TABLE[a.kind], "dataset_version": DATASET_VERSION, "project_fingerprint_prefix": fp,
+              "dataset_manifest_sha256": _manifest_sha(), "dataset_records": len(plan_rows), "audit": agg,
+              "content": audit_rows(a.kind, plan_rows, stored),
+              "safety": {"write_probe_refused": bool(live.get("write_refused")), "default_transaction_read_only": live.get("read_only"),
+                         "every_query_read_only": True, "rls_all_rows_visible": bool((live.get("visibility") or {}).get("sees_all"))}}
+    if a.kind == "words":
+        report["skipped_identity_keys"] = len(skipped_keys)
+    report["result"] = "audit_ok"
+    return report
+
+
+def audit_markdown(s: dict) -> str:
+    lines = [f"### Post-import audit ({s.get('kind')}, {s.get('dataset_version', '')})", ""]
+    if "stopped" in s:
+        return "\n".join(lines + [f"**STOP: {s['stopped']}** (read-only; nothing was written)"]) + "\n"
+    lines += [f"- Result: `{s['result']}` (read-only); project fingerprint prefix `{s['project_fingerprint_prefix']}`; TLS verify-full",
+              f"- Safety: `{s['safety']}`", f"- Dataset records: {s['dataset_records']}"]
+    for k, v in s["audit"].items():
+        lines.append(f"- {k}: `{v}`")
+    for k, v in s["content"].items():
+        lines.append(f"- content {k}: `{v}`")
+    if "skipped_identity_keys" in s:
+        lines.append(f"- skipped identity keys: {s['skipped_identity_keys']}")
+    return "\n".join(lines) + "\n"
+
+
 def main(argv=None, db_factory=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=["dryrun", "import"])
+    ap.add_argument("stage", choices=["dryrun", "import", "audit"])
     ap.add_argument("--kind", choices=P.KINDS, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--repo-only", action="store_true", help="dry run without a database (the repository only)")
@@ -412,7 +550,8 @@ def main(argv=None, db_factory=None) -> int:
                 finally:
                     os.environ.pop("VOCABIST_PROD_DB_URL", None)
         try:
-            report = run_dryrun(db_factory, a) if a.stage == "dryrun" else run_import(db_factory, a, a.actor[:200])
+            report = (run_dryrun(db_factory, a) if a.stage == "dryrun" else run_audit(db_factory, a) if a.stage == "audit"
+                      else run_import(db_factory, a, a.actor[:200]))
         except (Stop, ro.DryRunStop) as e:
             report = {"kind": a.kind, "stopped": e.category}
         except prod_migrate.Stop as e:
@@ -420,10 +559,10 @@ def main(argv=None, db_factory=None) -> int:
         except Exception as e:  # noqa: BLE001  type only: a message could echo values
             report = {"kind": a.kind, "stopped": f"unexpected {type(e).__name__}"}
     (a.out / "summary.json").write_text(json.dumps(report, indent=2))
-    md = markdown(report)
+    md = audit_markdown(report) if a.stage == "audit" else markdown(report)
     (a.out / "summary.md").write_text(md)
     print(md)
-    return 0 if report.get("result") in ("dry_run_ok", "imported", "already_imported_nothing_written") else 1
+    return 0 if report.get("result") in ("dry_run_ok", "imported", "already_imported_nothing_written", "audit_ok") else 1
 
 
 if __name__ == "__main__":

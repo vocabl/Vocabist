@@ -1035,6 +1035,33 @@ JOBS_AUDIT_SQL = """SELECT json_build_object(
   'words_duplicate_canonical_key', (SELECT count(*) FROM (SELECT canonical_key FROM public.words GROUP BY 1 HAVING count(*) > 1) d),
   'words_non_ascii_headword', (SELECT count(*) FROM public.words WHERE headword ~ '[^[:ascii:]]'))"""
 
+# Migration 029 AI state (when present): model keys, enabled flags and call counts only; never a setting's other
+# fields, a prompt, a user or a request. PR13_DEPLOYED_AT: Render deploy of 3afadda (PR #13) reported success.
+PR13_DEPLOYED_AT = "2026-12-15T15:03:31Z"
+AI_ROUTING_AUDIT_SQL = f"""SELECT json_build_object(
+  'routing_overrides', (SELECT coalesce(json_agg(key ORDER BY key), '[]'::json) FROM public.ai_settings WHERE key LIKE 'routing:%'),
+  'vocabulary_generation_override_chain', (SELECT value->'chain' FROM public.ai_settings WHERE key = 'routing:vocabulary_generation'),
+  'vocabulary_generation_override_enabled', (SELECT value->'enabled' FROM public.ai_settings WHERE key = 'routing:vocabulary_generation'),
+  'model_enabled_flags', (SELECT coalesce(json_object_agg(substr(key, 7), value->'enabled'), '{{}}'::json) FROM public.ai_settings
+        WHERE key LIKE 'model:%' AND value ? 'enabled'),
+  'vocabulary_generation_since_pr13', (SELECT coalesce(json_object_agg(model, s), '{{}}'::json) FROM (
+        SELECT model, json_build_object('calls', count(*), 'ok', count(*) FILTER (WHERE success),
+               'fallback', count(*) FILTER (WHERE (event->>'fallback')::boolean IS TRUE)) AS s
+        FROM public.ai_usage_events WHERE scope = 'app' AND task = 'vocabulary_generation' AND ts >= '{PR13_DEPLOYED_AT}'
+        GROUP BY model) v),
+  'vocabulary_generation_7d', (SELECT coalesce(json_object_agg(model, n), '{{}}'::json) FROM (
+        SELECT model, count(*) AS n FROM public.ai_usage_events WHERE scope = 'app' AND task = 'vocabulary_generation'
+        AND ts >= now() - interval '7 days' GROUP BY model) v),
+  'tasks_since_pr13', (SELECT coalesce(json_object_agg(task, m), '{{}}'::json) FROM (
+        SELECT task, json_object_agg(model, n) AS m FROM (SELECT task, model, count(*) AS n FROM public.ai_usage_events
+        WHERE scope = 'app' AND ts >= '{PR13_DEPLOYED_AT}' GROUP BY 1, 2) x GROUP BY task) t),
+  'reservations_by_status', (SELECT coalesce(json_object_agg(status, n), '{{}}'::json) FROM (
+        SELECT status, count(*) AS n FROM public.ai_budget_reservations GROUP BY 1) r),
+  'reservations_reserved_past_expiry', (SELECT count(*) FROM public.ai_budget_reservations
+        WHERE status = 'RESERVED' AND expires_at < now()),
+  'reservations_finalized_without_time', (SELECT count(*) FROM public.ai_budget_reservations
+        WHERE status IN ('SETTLED', 'RELEASED') AND finalized_at IS NULL))"""
+
 JOBS_EXPECT_ZERO = ("status_column_differs_from_record", "id_differs_from_record", "running_without_worker",
                     "running_without_lease", "terminal_holding_worker_or_lease", "overshoot", "duplicate_active_settings",
                     "duplicate_idempotency_keys", "updated_before_created", "created_in_future")
@@ -1048,6 +1075,10 @@ def stage_jobs_audit(db, out, api):
     if db.one("SELECT to_regclass('public.ai_generation_jobs') IS NOT NULL") != "t":
         raise Stop("ai_generation_jobs does not exist (migration 027 not applied)")
     res = json.loads(db.one(JOBS_AUDIT_SQL))
+    if db.one("SELECT to_regclass('public.ai_settings') IS NOT NULL AND to_regclass('public.ai_usage_events') IS NOT NULL") == "t":
+        res["ai"] = json.loads(db.one(AI_ROUTING_AUDIT_SQL))
+        ai = res["ai"]
+        ai["bolt_vocabulary_generation_since_pr13"] = (ai.get("vocabulary_generation_since_pr13") or {}).get("nemotron-bolt", {})
     res["violations"] = {k: res[k] for k in JOBS_EXPECT_ZERO if res[k]}
     res["attention"] = {k: res[k] for k in ("running_lease_expired", "queued_older_than_1h") if res[k]}
     (out / "jobs-audit.json").write_text(scrub(json.dumps(res, indent=2)))

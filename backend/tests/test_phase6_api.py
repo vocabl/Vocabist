@@ -221,3 +221,27 @@ def test_speaking_uses_published_references_and_never_charges_a_retry_twice(env,
     monkeypatch.setitem(server.SPEAKING_LIMIT, "free", len(server._speak_hits.get("u1", [])))
     assert c.post("/api/speaking/assess", json={**body, "request_id": "req_00000009"}).status_code == 429
     assert repo.xp == 0 and repo.progress == {}
+
+
+def test_review_queue_collection_filter_reaches_every_imported_word(env, monkeypatch):
+    """Production holds 1,143 imported REVIEW words; the collection filter runs in the database query,
+    not over the newest 1000 rows, so every word of a collection can be reached."""
+    c, repo, admin = env
+    calls = []
+    words = {f"w{i:04d}": {"id": f"w{i:04d}", "headword": f"word {i}", "status": "REVIEW", "provenance": "AI_GENERATED",
+                           "content_collection": "real_world_english" if i % 2 else None} for i in range(2400)}
+
+    async def list_words_by_status(status, provenance=None, search=None, offset=0, limit=50, cefr=None,
+                                   part_of_speech=None, content_collection=None):
+        calls.append({"limit": limit, "content_collection": content_collection})
+        rows = [copy.deepcopy(w) for w in words.values() if w["status"] == status
+                and (not content_collection or w.get("content_collection") == content_collection)]
+        return len(rows), rows[offset:offset + limit]
+    monkeypatch.setattr(repo, "list_words_by_status", list_words_by_status)
+    q = admin.get("/api/admin/vocabulary/review?collection=real_world_english&limit=200&offset=1100", headers=H).json()
+    assert q["total"] == 1200 and len(q["words"]) == 100
+    assert all(w["content_collection"] == "real_world_english" for w in q["words"])
+    assert calls[-1] == {"limit": 200, "content_collection": "real_world_english"}      # filtered by the database
+    q = admin.get("/api/admin/vocabulary/review?limit=10", headers=H).json()
+    assert q["total"] == 2400 and calls[-1]["content_collection"] is None
+    assert admin.get("/api/admin/vocabulary/review?collection=bogus", headers=H).status_code == 422

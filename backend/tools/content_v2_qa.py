@@ -147,11 +147,61 @@ def cross_collection_headwords() -> List[Dict[str, Any]]:
     return [{"identity": k, "collections": v} for k, v in sorted(seen.items()) if len(v) > 1]
 
 
+# ------------------------------------------------------------------ heuristic warnings (Track B closure review)
+PARTICLES = {"up", "down", "off", "on", "out", "in", "over", "back", "away", "through", "around", "about", "along",
+             "forward", "into", "after", "across", "by", "apart", "ahead"}
+# a confirmed defect: listed by id in docs/TRACK_B_CONTENT_CORRECTIONS.md, still REVIEW in production
+CONFIRMED_STRESS_ERRORS = {"lr-academic", "lr-agenda", "lr-parallelogram", "lr-entrepreneur-c1", "lr-architecture",
+                           "lr-sophisticated", "lr-successful", "lr-beginner"}
+
+
+def heuristics() -> Dict[str, Any]:
+    """Warnings a reviewer should look at. Deterministic, never blocking: each needs a person's judgement."""
+    words = [(c, r) for c in ("real_world_english", "idioms_expressions", "phrasal_verbs") for r in dataset.records(c)]
+    w = {
+        "phrasal_headword_not_base_form": sorted(r["id"] if r.get("id") else r["headword"] for c, r in words
+                                                 if c == "phrasal_verbs" and re.match(r"^\w+ing\b", r["headword"])
+                                                 and not re.match(r"^(bring|ring|sing)\b", r["headword"])),
+        "headword_ing_form_elsewhere": sorted(r["headword"] for c, r in words if c != "phrasal_verbs"
+                                              and re.match(r"^[A-Za-z]+ing\s", r["headword"])
+                                              and r["headword"].split()[0].lower() not in ("bearing", "nothing", "something", "being", "thing")),
+        "verb_particle_outside_phrasal_collection": sum(1 for c, r in words if c != "phrasal_verbs" and r.get("entry_type") != "phrasal_verb"
+                                                        and len(r["headword"].split()) in (2, 3) and r["headword"].split()[1] in PARTICLES),
+        "capitalised_headwords": sum(1 for c, r in words if r["headword"][:1].isupper() and not re.match(r"^I(\b|'|’)", r["headword"])),
+        "headword_ends_with_punctuation": sum(1 for c, r in words if re.search(r"[?.!]$", r["headword"])),
+    }
+    qs = [(r, q) for r in dataset.records("listening") for q in r.get("questions") or []]
+    longest = sum(1 for r, q in qs if [len(o) for o in q["options"]].count(max(len(o) for o in q["options"])) == 1
+                  and len(q["options"][q["answer"]]) == max(len(o) for o in q["options"]))
+    chance = sum(1 / len(q["options"]) for r, q in qs) / max(1, len(qs))
+    gist_not_main = sum(1 for r, q in qs if q["type"] == "gist" and not any(
+        k in q["prompt"].lower() for k in ("main", "mainly", "about", "purpose", "topic", "overall", "why is", "what is the")))
+    li = {"questions": len(qs), "correct_option_uniquely_longest": longest, "share": round(longest / max(1, len(qs)), 3),
+          "chance": round(chance, 3), "gist_questions_not_asking_main_idea": gist_not_main}
+    drills = dataset.records("listen_repeat")
+    into = [r for r in drills if r["focus"] == "intonation"]
+    d = {
+        # a closed choice question ("tea or coffee?") ends with a fall: rise-fall, not rising
+        "intonation_choice_question_marked_rising": sorted(r["id"] for r in into if r.get("pattern") == "rising"
+            and re.search(r"\bor\b[^?]*\?$", r["text"]) and re.search(r"\bfall", r["tip"].lower())),
+        "ipa_mixes_uk_vowels_with_rhotic_r": sorted(r["id"] for r in drills if r.get("sound")
+            and re.search(r"(ɒ|əʊ|ɜː|ɑː|ɔː)", r["sound"]) and re.search(r"(ɜːr|ɑːr|ɔːr|ɚ|ɝ)", r["sound"])),
+        "word_stress_span_over_one_syllable": sorted(r["id"] for r in drills if r["focus"] == "word_stress" and r.get("stress")
+            and any(len(re.findall(r"[aeiouy]+", u.lower().rstrip("e"))) > 1 for u in re.findall(r"[A-Z]{2,}", r["stress"]))),
+        "ipa_without_stress_mark_multisyllable": sorted(r["id"] for r in drills if r.get("sound") and "ˈ" not in r["sound"]
+            and " vs " not in r["sound"] and " or " not in r["sound"] and len(re.findall(r"[aeiouæɑɒɐɔəɛɜɪʊʌ]+", r["sound"])) > 1 and len(r["text"].split()) == 1),
+        "stress_marking_confirmed_wrong": sorted(CONFIRMED_STRESS_ERRORS & {r["id"] for r in drills}),
+        "minimal_pair_example_without_article": sorted(r["id"] for r in drills if r["focus"] == "minimal_pair"
+            for e in (r.get("examples") or []) if re.match(r"^(Bat|Pot|Cat|Ship|Sheep|Bed|Bad|Pen|Pan|Hat|Hut)\s", e)),
+    }
+    return {"words": w, "listening": li, "drills": d}
+
+
 def run() -> Dict[str, Any]:
     cats = {c: audit_category(c) for c in CATEGORIES}
     return {"dataset_version": dataset.DATASET_VERSION,
             "total_records": sum(c["records"] for c in cats.values()),
-            "categories": cats, "cross_collection_headwords": cross_collection_headwords()}
+            "categories": cats, "cross_collection_headwords": cross_collection_headwords(), "heuristics": heuristics()}
 
 
 def markdown(rep: Dict[str, Any]) -> str:
@@ -209,6 +259,13 @@ def markdown(rep: Dict[str, Any]) -> str:
             L += ["", "Repeated openings or texts (worth varying):"]
             for k, n in list(flat.items())[:10]:
                 L.append(f"- “{k}” × {n}")
+    h = rep["heuristics"]
+    L += ["", "## Heuristic warnings (closure review, not blocking)", "",
+          "Deterministic patterns found during the representative semantic review; each needs an editor's judgement. "
+          "Specific corrections are proposed in `docs/TRACK_B_CONTENT_CORRECTIONS.md`.", ""]
+    for grp, vals in h.items():
+        for k, v in vals.items():
+            L.append(f"- {grp} `{k}`: " + (f"{len(v)} ({', '.join(v[:8])}{'…' if len(v) > 8 else ''})" if isinstance(v, list) else f"{v}"))
     lr = rep["categories"]["listen_repeat"]
     no_pre = lr["precheck"].get("none", 0)
     L += ["", "## Notes for reviewers", "",

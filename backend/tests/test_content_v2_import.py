@@ -305,3 +305,56 @@ def test_public_output_holds_counts_and_categories_only(pgdb, tmp_path, capsys, 
         assert forbidden not in text, forbidden
     some = next(i for i in full_plan("words")["items"] if i["action"] == "insert")
     assert some["row"]["headword"] not in text and some["id"] not in text
+
+
+# ------------------------------------------------------------------ post-import audit (read-only)
+def audit(kind, out, pgdb, fp=FP_LOCAL):
+    rc = tool(["audit", "--kind", kind, "--out", str(out), "--allow-local", "--expect-project-sha256", fp], pgdb)
+    return rc, json.loads((out / "summary.json").read_text())
+
+
+@needs_pg
+@pytest.mark.parametrize("kind", P.KINDS)
+def test_audit_after_import_accounts_for_every_record_and_writes_nothing(pgdb, tmp_path, kind):
+    taken = None
+    if kind == "words":
+        # a production word that already holds one dataset key under another id: the import skips it
+        some = next(i for i in full_plan("words")["items"] if i["action"] == "insert")
+        taken = some["row"]["canonical_key"]
+        pgdb.psql("INSERT INTO public.words (id, headword, canonical_key, status, provenance) VALUES "
+                  f"('pg-taken', 'taken', $k${taken}$k$, 'PUBLISHED', 'CURATED')")
+    n = dry(kind, tmp_path / "d", pgdb)
+    rc, r = imp(kind, tmp_path / "i", pgdb, n)
+    assert rc == 0 and r["result"] == "imported"
+    inserted = r["verification"]["stored_after"]
+    state = pgdb.psql("SELECT md5(string_agg(to_jsonb(t)::text, ',' ORDER BY 1)) FROM (SELECT * FROM public.content_audit_log) t")
+    rc, a = audit(kind, tmp_path / "a", pgdb)
+    assert rc == 0 and a["result"] == "audit_ok", a
+    g, c = a["audit"], a["content"]
+    assert g["present"] == inserted and g["by_status"] == {"REVIEW": inserted} and g["by_provenance"] == {"AI_GENERATED": inserted}
+    assert g["reviewed"] == 0 and g["audit_import_rows"] == inserted == g["ids_with_exactly_one_import_audit"]
+    assert g["audit_import_rows_as_written"] == inserted and g["audit_other_actions"] == {} and g["import_runs"] == 1
+    assert c["stored_as_written"] == inserted and c["required_missing"] == {} and c["json_shape_wrong"] == {}
+    assert c["table_problems"] == {} and c["identity_duplicates_in_table"] == 0
+    if kind == "words":
+        assert g["topic_missing"] == 0 and g["canonical_key_duplicates"] == 0 and g["learner_progress_on_imported"] == 0
+        assert a["skipped_identity_keys"] == 1 and inserted == a["dataset_records"] - 1
+        assert g["skipped"]["n"] == 1 and g["skipped"]["collection_set"] == 0 and g["skipped"]["import_audit_rows"] == 0
+        assert g["skipped"]["by_status"] == {"PUBLISHED": 1} and g["skipped"]["updated_after_first_import"] == 0
+    if kind == "listening":
+        assert c["answer_index_out_of_range"] == 0
+    assert pgdb.psql("SELECT md5(string_agg(to_jsonb(t)::text, ',' ORDER BY 1)) FROM (SELECT * FROM public.content_audit_log) t") == state
+    # an editor's action shows up: one record published through the status function
+    first = pgdb.psql(f"SELECT id FROM public.{P.TABLE[kind]} WHERE status = 'REVIEW' ORDER BY id LIMIT 1")
+    pgdb.psql(f"SELECT public.{P.STATUS_FUNCTION[kind]}('{first}', 'ARCHIVED', 'admin-test', 'audit test', '{{}}'::jsonb, 'REVIEW')")
+    rc, a = audit(kind, tmp_path / "a2", pgdb)
+    assert a["audit"]["by_status"] == {"REVIEW": inserted - 1, "ARCHIVED": 1}
+    assert a["audit"]["audit_other_actions"] and sum(a["audit"]["audit_other_actions"].values()) == 1
+
+
+@needs_pg
+def test_audit_needs_the_project_hash_and_stops_on_another_project(pgdb, tmp_path):
+    rc, a = audit("drills", tmp_path / "x", pgdb, fp="")
+    assert rc == 1 and a["stopped"] == "expected_project_fingerprint_missing"
+    rc, a = audit("drills", tmp_path / "y", pgdb, fp="b" * 64)
+    assert rc == 1 and a["stopped"] == "project_mismatch"

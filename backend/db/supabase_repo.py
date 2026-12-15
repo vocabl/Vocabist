@@ -480,19 +480,26 @@ class SupabaseRepository(DatabaseRepository):
         r = await q.order("headword").range(offset, end).execute()
         return (r.count or 0), _normalize_docs(r.data or [])
 
-    async def find_words_by_ids(self, ids: List[str]) -> List[Dict[str, Any]]:
-        if not ids:
+    # An IN filter travels in the request URL and a response is capped at PostgREST's max-rows (often
+    # 1000): a long list (the admin view of 1,152 Track B words) is asked for in chunks.
+    IN_CHUNK = 150
+
+    async def _words_in(self, column: str, values: List[str]) -> List[Dict[str, Any]]:
+        values = list(dict.fromkeys(v for v in values if v))
+        if not values:
             return []
         sb = await self._client()
-        r = await sb.table("words").select("*").in_("id", ids).execute()
-        return _normalize_docs(r.data or [])
+        out: List[Dict[str, Any]] = []
+        for i in range(0, len(values), self.IN_CHUNK):
+            r = await sb.table("words").select("*").in_(column, values[i:i + self.IN_CHUNK]).execute()
+            out += r.data or []
+        return _normalize_docs(out)
+
+    async def find_words_by_ids(self, ids: List[str]) -> List[Dict[str, Any]]:
+        return await self._words_in("id", ids)
 
     async def find_words_by_headwords(self, headwords: List[str]) -> List[Dict[str, Any]]:
-        if not headwords:
-            return []
-        sb = await self._client()
-        r = await sb.table("words").select("*").in_("headword", headwords).execute()
-        return _normalize_docs(r.data or [])
+        return await self._words_in("headword", headwords)
 
     async def find_published_words_by_exam(self, exam_slug: str) -> List[Dict[str, Any]]:
         sb = await self._client()
@@ -539,9 +546,9 @@ class SupabaseRepository(DatabaseRepository):
             and (now - _words_cache_ts) < _WORDS_CACHE_TTL
         ):
             return _words_cache
-        sb = await self._client()
-        r = await sb.table("words").select("*").eq("status", "PUBLISHED").execute()
-        _words_cache = _normalize_docs(r.data or [])
+        # paged: with the Track B collections published there are more than max-rows (1,000) published
+        # words, and a single request would silently return only the first page
+        _words_cache = _normalize_docs(await self._paged_words("*", status="PUBLISHED"))
         _words_cache_ts = now
         return _words_cache
 
@@ -661,13 +668,15 @@ class SupabaseRepository(DatabaseRepository):
     WORDS_PAGE = 1000
     WORDS_MAX_ROWS = 1_000_000
 
-    async def _paged_words(self, columns: str) -> List[Dict[str, Any]]:
+    async def _paged_words(self, columns: str, status: Optional[str] = None) -> List[Dict[str, Any]]:
         sb = await self._client()
-        cols = columns if "id" in columns.split(",") else "id," + columns
+        cols = columns if columns == "*" or "id" in columns.split(",") else "id," + columns
         out: List[Dict[str, Any]] = []
         last: Optional[str] = None
         while len(out) < self.WORDS_MAX_ROWS:
             q = sb.table("words").select(cols).order("id")
+            if status:
+                q = q.eq("status", status)
             if last is not None:
                 q = q.gt("id", last)
             r = await q.limit(self.WORDS_PAGE).execute()
@@ -1610,6 +1619,7 @@ class SupabaseRepository(DatabaseRepository):
         limit: int = 50,
         cefr: Optional[str] = None,
         part_of_speech: Optional[str] = None,
+        content_collection: Optional[str] = None,
     ) -> Tuple[int, List[Dict[str, Any]]]:
         sb = await self._client()
         q = sb.table("words").select("*", count="exact").eq("status", status)
@@ -1619,6 +1629,8 @@ class SupabaseRepository(DatabaseRepository):
             q = q.eq("cefr", cefr)
         if part_of_speech:
             q = q.eq("part_of_speech", part_of_speech)
+        if content_collection:                      # migration 030 (words_collection_status index)
+            q = q.eq("content_collection", content_collection)
         if search:
             q = q.ilike("headword", f"%{search}%")
         end = offset + limit - 1

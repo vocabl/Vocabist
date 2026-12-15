@@ -167,3 +167,23 @@ def test_tool_refuses_a_live_dry_run_without_the_full_hash_before_connecting():
             I.run_dryrun(factory, SimpleNamespace(kind="words", expect_project_sha256=fp))
         assert e.value.category == "expected_project_fingerprint_missing"
     assert calls == []
+
+
+@needs_pg
+def test_audit_job_end_to_end_after_an_import_reads_only(tmp_path, pgdb):
+    _, url, psql = pgdb
+    sys.path.insert(0, str(REPO / "backend" / "tools"))
+    sys.path.insert(0, str(REPO / "backend"))
+    import json
+    import content_v2_import as I
+    os.environ["VOCABIST_PROD_DB_URL"] = url
+    assert I.main(["dryrun", "--kind", "drills", "--out", str(tmp_path / "d"), "--allow-local", "--expect-project-sha256", FP_LOCAL]) == 0
+    os.environ["VOCABIST_PROD_DB_URL"] = url
+    assert I.main(["import", "--kind", "drills", "--out", str(tmp_path / "i"), "--allow-local", "--expect-project-sha256", FP_LOCAL,
+                   "--confirm", "insert-drills-drafts", "--backup-verified", "--expect-counts", "1032"]) == 0
+    before = psql(STATE)
+    res, summary, temp = run_job(tmp_path / "wf", "audit", {"stage": "audit", "kind": "drills", "expected_project_sha256": FP_LOCAL}, url)
+    assert set(outcome(res).values()) == {"success"}, res
+    assert "Result: `audit_ok` (read-only)" in summary and "by_status: `{'REVIEW': 1032}`" in summary
+    assert "audit_import_rows_as_written: `1032`" in summary and "content stored_as_written: `1032`" in summary
+    assert psql(STATE) == before and not (temp / "v2").exists()

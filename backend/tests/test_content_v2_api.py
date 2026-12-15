@@ -233,3 +233,24 @@ def test_admin_bulk_touches_pending_rows_only(env):
     assert r["changed"] == ids[1:] and r["skipped"] == [{"id": ids[0], "status": "PUBLISHED"}]
     assert repo.v2["drills"][ids[0]]["status"] == "PUBLISHED"
     assert all(a[4] == "rejected: needs a rewrite" for a in repo.v2_audit)
+
+
+def test_review_drafts_are_invisible_on_every_learner_route(env, monkeypatch):
+    """Production holds 385 listening and 1,032 drill drafts (REVIEW): no learner route may serve them."""
+    c, repo, _ = env
+    monkeypatch.setenv("CONTENT_AUDIO_TTS", "on")
+
+    async def fake_tts(text):
+        raise AssertionError("no audio may be generated for a draft")
+    monkeypatch.setattr(server, "make_tts", fake_tts)
+    x, d = rows("listening")[0], rows("drills")[0]
+    for status in ("REVIEW", "DRAFT", "ARCHIVED"):
+        repo.add_v2("listening", x, status)
+        repo.add_v2("drills", d, status)
+        assert c.get("/api/listening").json()["items"] == [] and c.get("/api/drills").json()["items"] == []
+        assert c.get(f"/api/listening?q={x['title'].split()[0]}").json()["total"] == 0
+        for path in (f"/api/listening/{x['id']}", f"/api/listening/{x['id']}/transcript", f"/api/listening/{x['id']}/audio?turn=0",
+                     f"/api/drills/{d['id']}", f"/api/drills/{d['id']}/audio?part=0"):
+            assert c.get(path).status_code == 404, (status, path)
+        assert c.post(f"/api/listening/{x['id']}/check", json={"answers": [0] * len(x["questions"])}).status_code == 404
+        assert c.post(f"/api/drills/{d['id']}/practised", json={"repeats": 1}).status_code == 404

@@ -679,5 +679,6 @@ class DatabaseRepository:
         limit: int = 50,
         cefr: Optional[str] = None,
         part_of_speech: Optional[str] = None,
+        content_collection: Optional[str] = None,
     ) -> Tuple[int, List[Dict[str, Any]]]:
         raise NotImplementedError

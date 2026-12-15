@@ -9,6 +9,9 @@ name: Production content v2 (manual; dry run READ-ONLY, or WRITES word / listeni
 #   checks, the per-category plan (insert / skip / duplicate / invalid). Writes nothing.
 #   Needs expected_project_sha256 (the full 64-hex SHA-256 of the project ref) like the import:
 #   a connection to any other project stops before anything is read.
+# stage = audit: READ-ONLY, after an import. Same identity, TLS and read-only proof as the dry run; counts,
+#   status, provenance, review state, stored-as-written, required fields, JSON shape, references and the
+#   audit history of the dataset's rows (words: also the records the import skipped). Writes nothing.
 # stage = import: WRITES new rows only, as REVIEW (pending review) with provenance AI_GENERATED, one
 #   audit row each, in one transaction. Never updates, deletes or publishes; touches no learner table.
 #
@@ -34,9 +37,9 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "dryrun (read-only) or import (writes)"
+        description: "dryrun (read-only), import (writes), or audit (read-only, after an import)"
         type: choice
-        options: [dryrun, import]
+        options: [dryrun, import, audit]
         default: dryrun
       kind:
         description: "words, listening or drills"
@@ -111,6 +114,53 @@ jobs:
           KIND: ${{ inputs.kind }}
         run: >-
           python tools/content_v2_import.py dryrun --kind "$KIND" --out "$RUNNER_TEMP/v2"
+          --expect-project-sha256 "$FP"
+      - name: Summary (aggregates only)
+        if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
+        run: |
+          f="$RUNNER_TEMP/v2/summary.md"
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Remove local output
+        if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
+        run: rm -rf "$RUNNER_TEMP/v2"
+
+  audit:
+    if: github.ref == 'refs/heads/main' && inputs.stage == 'audit'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: vocabist-production-db
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Inputs (validated before anything else)
+        working-directory: .
+        env:
+          FP: ${{ inputs.expected_project_sha256 }}
+        run: |
+          # the dry run reads production, so it proves the target project first, exactly like the import
+          if printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{12}'; then
+            echo "::error::expected_project_sha256 is the 12-hex ai-audit fingerprint; give the full 64-hex SHA-256 of the project ref"; exit 1
+          fi
+          printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex (the full SHA-256 of the project ref)"; exit 1; }
+          echo "inputs ok"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: psql --version
+      - name: Post-import audit (secret used only here; read-only)
+        env:
+          VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
+          FP: ${{ inputs.expected_project_sha256 }}
+          KIND: ${{ inputs.kind }}
+        run: >-
+          python tools/content_v2_import.py audit --kind "$KIND" --out "$RUNNER_TEMP/v2"
           --expect-project-sha256 "$FP"
       - name: Summary (aggregates only)
         if: always()

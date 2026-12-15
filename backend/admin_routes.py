@@ -723,10 +723,13 @@ def build_admin_router(repo, get_current_user):
         cefr = cefr.upper() if cefr else None
         if cefr and cefr not in {"A1", "A2", "B1", "B2", "C1", "C2"}:
             raise HTTPException(status_code=422, detail="Invalid CEFR level")
-        post = bool(entry_type or quality or collection)
+        # the collection is filtered in the database (migration 030 column): 1,143 imported REVIEW words
+        # exceed the 1000-row post-filter window, so filtering after loading would miss some of them
+        post = bool(entry_type or quality)
         total, words = await repo.list_words_by_status(
             "REVIEW", provenance=provenance.upper() if provenance else None, search=search,
             offset=0 if post else offset, limit=1000 if post else limit, cefr=cefr, part_of_speech=part_of_speech,
+            **({"content_collection": collection} if collection else {}),
         )
         known = set((await _id_by_key()).keys())
         for w in words:
@@ -737,8 +740,7 @@ def build_admin_router(repo, get_current_user):
             scanned = len(words)
             words = [w for w in words
                      if (not entry_type or (w.get("entry_type") or "word") == entry_type)
-                     and (not quality or quality in w["quality"]["blocking"] or quality in w["quality"]["warnings"])
-                     and (not collection or w.get("content_collection") == collection)]
+                     and (not quality or quality in w["quality"]["blocking"] or quality in w["quality"]["warnings"])]
             return {"total": len(words), "words": words[offset:offset + limit],
                     "scanned": scanned, "scan_complete": scanned >= total}
         return {"total": total, "words": words}

@@ -103,6 +103,27 @@ Repeated openings or texts (worth varying):
 - “bus” × 3
 - “thought” × 3
 
+## Heuristic warnings (closure review, not blocking)
+
+Deterministic patterns found during the representative semantic review; each needs an editor's judgement. Specific corrections are proposed in `docs/TRACK_B_CONTENT_CORRECTIONS.md`.
+
+- words `phrasal_headword_not_base_form`: 1 (homing in on)
+- words `headword_ing_form_elsewhere`: 16 (Anything exciting happening?, Pouring down, according to, anything exciting, barking up the wrong tree, cutting corners, cutting edge, going places…)
+- words `verb_particle_outside_phrasal_collection`: 45
+- words `capitalised_headwords`: 121
+- words `headword_ends_with_punctuation`: 34
+- listening `questions`: 1911
+- listening `correct_option_uniquely_longest`: 1174
+- listening `share`: 0.614
+- listening `chance`: 0.318
+- listening `gist_questions_not_asking_main_idea`: 99
+- drills `intonation_choice_question_marked_rising`: 3 (lr-are-you-coming-on-monday-tuesday-or-wednesday, lr-would-you-prefer-tea-coffee-or-juice, lr-would-you-prefer-tea-or-coffee)
+- drills `ipa_mixes_uk_vowels_with_rhotic_r`: 3 (lr-architect, lr-bore, lr-entrepreneur)
+- drills `word_stress_span_over_one_syllable`: 8 (lr-academic, lr-agenda, lr-architecture, lr-beginner, lr-entrepreneur-c1, lr-parallelogram, lr-sophisticated, lr-successful)
+- drills `ipa_without_stress_mark_multisyllable`: 2 (lr-architect, lr-honest)
+- drills `stress_marking_confirmed_wrong`: 8 (lr-academic, lr-agenda, lr-architecture, lr-beginner, lr-entrepreneur-c1, lr-parallelogram, lr-sophisticated, lr-successful)
+- drills `minimal_pair_example_without_article`: 2 (lr-pat-bat, lr-pat-pot)
+
 ## Notes for reviewers
 
 - 1032 of 1032 Listen and Repeat drills had no NVIDIA pre-check (the pre-review covered the other collections). Pronunciation details (tips, stress marks, IPA guides) need a person with phonetics knowledge.
