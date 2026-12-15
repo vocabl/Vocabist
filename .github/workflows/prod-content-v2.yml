@@ -178,15 +178,8 @@ jobs:
           python-version: "3.12"
       - name: PostgreSQL 17 client tools
         working-directory: .
-        run: |
-          . /etc/os-release
-          sudo install -d /usr/share/postgresql-common/pgdg
-          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
-            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends postgresql-client-17
-          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+        # PGDG only, signed and fingerprint-pinned; no other apt source is contacted (run 49555394391)
+        run: bash .github/scripts/install-pg17-client.sh
       - name: Backup run evidence (the right workflow, on main, by hand, successful, artifact present)
         env:
           GH_TOKEN: ${{ github.token }}

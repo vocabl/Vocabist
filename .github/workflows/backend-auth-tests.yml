@@ -175,6 +175,7 @@ jobs:
           tests/test_content_v2_qa.py
           tests/test_audio_benchmark.py
           tests/test_workflow_paths.py
+          tests/test_pg17_client_install.py
 
   postgres17:
     # Track B on the production major (Supabase runs PostgreSQL 17): migration 030, the encrypted
@@ -208,17 +209,33 @@ jobs:
           python-version: "3.14"
           cache: pip
           cache-dependency-path: backend/requirements.txt
-      - name: PostgreSQL 17 client tools (pg_dump must not be older than the server)
+      - name: Reproduce run 49555394391 (a third-party apt source answers 403 and stops a plain apt-get update)
         working-directory: .
         run: |
-          . /etc/os-release
-          sudo install -d /usr/share/postgresql-common/pgdg
-          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
-            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends postgresql-client-17
-          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+          # a local stand-in for the failing packages.microsoft.com source: every request answers 403
+          python3 -c 'import http.server as h
+          class H(h.BaseHTTPRequestHandler):
+              def do_GET(self):
+                  open("/tmp/forbidden.hits", "a").write(self.path + "\n"); self.send_error(403)
+              do_HEAD = do_GET
+              def log_message(self, *a): pass
+          h.ThreadingHTTPServer(("127.0.0.1", 18403), H).serve_forever()' &
+          sleep 1
+          echo "deb http://127.0.0.1:18403/ubuntu/24.04/prod noble main" | sudo tee /etc/apt/sources.list.d/zz-e2e-forbidden.list >/dev/null
+          if sudo apt-get update -qq; then echo "::error::the failure was not reproduced"; exit 1; fi
+          wc -l < /tmp/forbidden.hits > /tmp/forbidden.before
+          echo "reproduced: a plain apt-get update fails while a third-party source answers 403 ($(cat /tmp/forbidden.before) requests)"
+      - name: PostgreSQL 17 client tools (pg_dump must not be older than the server)
+        working-directory: .
+        # PGDG only, signed and fingerprint-pinned; no other apt source is contacted (run 49555394391)
+        run: bash .github/scripts/install-pg17-client.sh
+      - name: The forbidden source was still configured and the install never contacted it
+        working-directory: .
+        run: |
+          test -f /etc/apt/sources.list.d/zz-e2e-forbidden.list
+          [ "$(wc -l < /tmp/forbidden.hits)" = "$(cat /tmp/forbidden.before)" ] || { echo "::error::the install contacted the forbidden source"; exit 1; }
+          sudo rm -f /etc/apt/sources.list.d/zz-e2e-forbidden.list
+          /usr/lib/postgresql/17/bin/pg_dump --version | grep -Eq ' 17\.[0-9]+'
       - name: Install dependencies
         run: pip install -r requirements.txt -r requirements-legacy-mongo.txt -c constraints.txt pytest==9.1.1 psycopg2-binary==2.9.10 pyyaml==6.0.3
       - name: Server and client are PostgreSQL 17
