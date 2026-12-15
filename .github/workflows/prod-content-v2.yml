@@ -158,10 +158,14 @@ jobs:
         env:
           VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
           FP: ${{ inputs.expected_project_sha256 }}
-          KIND: ${{ inputs.kind }}
-        run: >-
-          python tools/content_v2_import.py audit --kind "$KIND" --out "$RUNNER_TEMP/v2"
-          --expect-project-sha256 "$FP"
+        # all three kinds in one approved run (the kind input is ignored here); each is its own read-only session
+        run: |
+          rc=0
+          for k in words listening drills; do
+            python tools/content_v2_import.py audit --kind "$k" --out "$RUNNER_TEMP/v2/$k" --expect-project-sha256 "$FP" || rc=1
+          done
+          cat "$RUNNER_TEMP"/v2/*/summary.md > "$RUNNER_TEMP/v2/summary.md"
+          exit $rc
       - name: Summary (aggregates only)
         if: always()
         working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not

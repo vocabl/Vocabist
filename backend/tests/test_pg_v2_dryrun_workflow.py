@@ -184,6 +184,6 @@ def test_audit_job_end_to_end_after_an_import_reads_only(tmp_path, pgdb):
     before = psql(STATE)
     res, summary, temp = run_job(tmp_path / "wf", "audit", {"stage": "audit", "kind": "drills", "expected_project_sha256": FP_LOCAL}, url)
     assert set(outcome(res).values()) == {"success"}, res
-    assert "Result: `audit_ok` (read-only)" in summary and "by_status: `{'REVIEW': 1032}`" in summary
+    assert summary.count("Result: `audit_ok` (read-only)") == 3 and "by_status: `{'REVIEW': 1032}`" in summary
     assert "audit_import_rows_as_written: `1032`" in summary and "content stored_as_written: `1032`" in summary
     assert psql(STATE) == before and not (temp / "v2").exists()
