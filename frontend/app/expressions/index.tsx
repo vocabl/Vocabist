@@ -13,9 +13,11 @@ import { SectionHeader } from '@/src/components/SectionHeader';
 import { Skeleton } from '@/src/components/Skeleton';
 import { EmptyState } from '@/src/components/EmptyState';
 import { api } from '@/src/api/client';
-import { EXPRESSION_FILTERS, practiseHref, type ExpressionItem } from '@/src/utils/expressions';
+import {
+  EXPRESSION_FILTERS, collectionChips, expressionsPath, practiseHref, type CollectionFacet, type ExpressionItem,
+} from '@/src/utils/expressions';
 
-type Resp = { expressions: ExpressionItem[]; counts: Record<string, number> };
+type Resp = { expressions: ExpressionItem[]; counts: Record<string, number>; collections?: CollectionFacet[] };
 
 /** Phrasal verbs, idioms and everyday expressions (published, reviewed), with your status. */
 export default function ExpressionsScreen() {
@@ -23,7 +25,12 @@ export default function ExpressionsScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const [type, setType] = useState<string>('');
-  const q = useQuery({ queryKey: ['expressions', type], queryFn: () => api<Resp>(`/expressions${type ? `?type=${type}` : ''}`) });
+  const [collection, setCollection] = useState<string>('');
+  const q = useQuery({ queryKey: ['expressions', type, collection], queryFn: () => api<Resp>(expressionsPath(type, collection)) });
+  // the facet counts are for the current type filter; keep the chips from the unfiltered collection view
+  const allQ = useQuery({ queryKey: ['expressions', type, ''], enabled: !!collection,
+    queryFn: () => api<Resp>(expressionsPath(type, '')) });
+  const collections = collectionChips((collection ? allQ.data : q.data)?.collections);
   const items = q.data?.expressions ?? [];
   const practise = practiseHref(items);
 
@@ -39,6 +46,15 @@ export default function ExpressionsScreen() {
           <Chip key={f.type || 'all'} label={f.label} selected={type === f.type} onPress={() => setType(f.type)} testID={`expr-filter-${f.type || 'all'}`} />
         ))}
       </View>
+      {collections.length ? (
+        <View style={styles.chips} testID="expr-collections">
+          <Chip label="All collections" selected={!collection} onPress={() => setCollection('')} testID="expr-collection-all" />
+          {collections.map((c) => (
+            <Chip key={c.slug} label={c.name} selected={collection === c.slug} accessibilityLabel={`${c.name}, ${c.count}`}
+              onPress={() => setCollection(collection === c.slug ? '' : c.slug)} testID={`expr-collection-${c.slug}`} />
+          ))}
+        </View>
+      ) : null}
       {practise ? (
         <ListRow testID="expressions-practise" icon="play" title="Practise expressions you're learning"
           subtitle="Meaning, then the situation, then the grammar" onPress={() => router.push(practise as Href)} style={{ marginTop: 16 }} />

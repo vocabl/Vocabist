@@ -28,6 +28,7 @@ const NAV = [
   { href: '/admin/library', icon: 'bookshelf', title: 'Content library', sub: 'Preview, import and review situations and confused words', section: 'Vocabulary' },
   { href: '/admin/scenarios', icon: 'forum-outline', title: 'Scenarios', sub: 'Review real-world English situations', section: 'Vocabulary' },
   { href: '/admin/comparisons', icon: 'call-split', title: 'Confused words', sub: 'Review word comparisons', section: 'Vocabulary' },
+  { href: '/admin/content', icon: 'headphones', title: 'Listening & drills', sub: 'Review listening, Listen and Repeat and word collections', section: 'Vocabulary' },
   { href: '/admin/jobs', icon: 'cog-sync-outline', title: 'Vocabulary Generator', sub: 'Bulk AI generation & jobs', section: 'Vocabulary' },
   { href: '/admin/embeddings', icon: 'vector-combine', title: 'Embeddings', sub: 'Semantic search vectors', section: 'Vocabulary' },
   // AI

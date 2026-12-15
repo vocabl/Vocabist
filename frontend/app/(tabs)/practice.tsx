@@ -186,6 +186,10 @@ export default function Practice() {
           <ListRow testID="focus-listening" icon="headphones" title="Listening"
             subtitle={ov && ov.practised_count ? 'Hear a word, then choose or spell it' : 'Practise some words first'}
             onPress={() => go('/session?source=listening')} />
+          <ListRow testID="mode-listening" icon="headphones-box" title="Listening exercises"
+            subtitle="Conversations and short talks with questions" onPress={() => go('/listening')} />
+          <ListRow testID="mode-drills" icon="account-voice" title="Listen and Repeat drills"
+            subtitle="Sounds, stress, linking and everyday sentences" onPress={() => go('/drills')} />
           <ListRow testID="mode-scenarios" icon="forum-outline" title="Real-world English"
             subtitle="What to say at work, travelling or with friends"
             onPress={() => go('/scenarios')} />

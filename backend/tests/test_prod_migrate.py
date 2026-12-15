@@ -234,3 +234,20 @@ def test_m029_index_list_matches_the_migration_and_the_rollback_renames_indexes(
     assert sql.count("CREATE INDEX IF NOT EXISTS") == sum(1 for e in pm.M029_INDEXES if not e.endswith("_pkey"))
     rb = pm.M029_ROLLBACK.read_text()
     assert "ALTER INDEX public.%I RENAME TO %I" in rb and "ALTER SEQUENCE public.%I RENAME TO %I" in rb
+
+
+def test_migration_030_files_match_the_reviewed_hashes_and_the_check_rolls_back():
+    import hashlib
+    assert hashlib.sha256(pm.M030_FILE.read_bytes()).hexdigest() == pm.M030_SHA256
+    assert hashlib.sha256(pm.M030_ROLLBACK.read_bytes()).hexdigest() == pm.M030_ROLLBACK_SHA256
+    assert pm.M030_CHECK.read_text().rstrip().endswith("ROLLBACK;") and "M030_FUNCTIONAL_OK" in pm.M030_CHECK.read_text()
+    import re
+    sql = re.sub(r"--[^\n]*", "", pm.M030_FILE.read_text()).upper()       # code only, not comments
+    for forbidden in ("DROP ", "DELETE ", "TRUNCATE", "UPDATE PUBLIC.WORDS", "ALTER TABLE PUBLIC.WORDS DROP"):
+        assert forbidden not in sql, forbidden                     # additive only
+    assert "SECURITY DEFINER" not in sql and sql.count("ENABLE ROW LEVEL SECURITY") == 2
+
+
+def test_m030_needs_its_confirm_word(tmp_path, capsys):
+    assert pm.main(["m030", "--out", str(tmp_path)]) == 1
+    assert "needs --confirm apply-030" in capsys.readouterr().out

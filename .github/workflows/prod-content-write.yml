@@ -209,6 +209,7 @@ jobs:
           python tools/content_backup.py verify --bundle "$RUNNER_TEMP/backup-in/backup.tar.gpg"
           --manifest "$RUNNER_TEMP/backup-in/manifest.public.json" --out "$RUNNER_TEMP/backup-verify"
           --expect-project-sha256 "$FP" --expect-run-id "$BACKUP_RUN" --max-age-hours "$MAXAGE"
+          --require-tables scenarios,word_comparisons,content_audit_log
 
       - name: Summary (fixed categories and counts only)
         if: always()

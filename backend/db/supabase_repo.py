@@ -974,6 +974,53 @@ class SupabaseRepository(DatabaseRepository):
             "p_expected_status": expected_status}).execute()
         return _rpc_object(r, "set_scenario_status")
 
+    # Listening exercises and pronunciation drills (migration 030) --------------
+    CONTENT_V2_SQL = True
+    _V2_TABLE = {"listening": "listening_exercises", "drills": "pronunciation_drills"}
+    _V2_RPC = {"listening": "set_listening_status", "drills": "set_drill_status"}
+
+    def _v2_table(self, kind: str) -> str:
+        if kind not in self._V2_TABLE:
+            raise ValueError("unknown content kind")
+        return self._V2_TABLE[kind]
+
+    async def list_content_v2(self, kind: str, status: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Every row (paged: PostgREST caps a response at its max-rows setting, often 1000)."""
+        sb = await self._client()
+        out: List[Dict[str, Any]] = []
+        page = 1000
+        for start in range(0, 20000, page):
+            q = sb.table(self._v2_table(kind)).select("*")
+            if status:
+                q = q.eq("status", status)
+            r = await q.order("id").range(start, start + page - 1).execute()
+            rows = r.data or []
+            out += rows
+            if len(rows) < page:
+                break
+        return _normalize_docs(out)
+
+    async def get_content_v2(self, kind: str, item_id: str) -> Optional[Dict[str, Any]]:
+        sb = await self._client()
+        r = await sb.table(self._v2_table(kind)).select("*").eq("id", item_id).limit(1).execute()
+        rows = _normalize_docs(r.data or [])
+        return rows[0] if rows else None
+
+    async def update_content_v2(self, kind: str, item_id: str, updates: Dict[str, Any]) -> None:
+        sb = await self._client()
+        await sb.table(self._v2_table(kind)).update(_serialize_doc(updates)).eq("id", item_id).execute()
+
+    async def set_content_v2_status(self, kind: str, item_id: str, to_status: str, actor: str, reason: Optional[str],
+                                    details: Dict[str, Any], expected_status: Optional[str] = None) -> Dict[str, Any]:
+        sb = await self._client()
+        fn = self._V2_RPC[kind] if kind in self._V2_RPC else None
+        if not fn:
+            raise ValueError("unknown content kind")
+        r = await sb.rpc(fn, {"p_id": item_id, "p_to_status": to_status, "p_actor": actor, "p_reason": reason,
+                              "p_details": json.loads(json.dumps(details or {}, default=str)),
+                              "p_expected_status": expected_status}).execute()
+        return _rpc_object(r, fn)
+
     # Confused-word comparisons (migration 023) ---------------------------------
     COMPARISONS_SQL = True
 

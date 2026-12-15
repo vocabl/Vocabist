@@ -1,3 +1,4 @@
+import { contentV2Query, type ContentV2Kind, type ContentV2Query } from '@/src/utils/adminContentV2';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/src/api/client';
 import type { BudgetRow, Diagnosis } from '@/src/utils/aiAdmin';
@@ -300,7 +301,41 @@ export const adminApi = {
   },
   // Visual extract (admin)
   visualExtract: (body: any) => api('/admin/ai/multimodal/extract', { method: 'POST', body }),
+  // Track B: listening exercises, Listen and Repeat drills, word collections (migration 030)
+  contentV2: (kind: ContentV2Kind, f: ContentV2Query) => api<ContentV2List>(contentV2Query(kind, f)),
+  contentV2Item: (kind: ContentV2Kind, id: string) =>
+    api<ContentV2Detail>(`/admin/content/${kind}/${encodeURIComponent(id)}`),
+  contentV2Publish: (kind: ContentV2Kind, id: string, reviewed: boolean) =>
+    api(`/admin/content/${kind}/${encodeURIComponent(id)}/publish`, { method: 'POST', body: { reviewed } }),
+  contentV2Reject: (kind: ContentV2Kind, id: string, reason: string) =>
+    api(`/admin/content/${kind}/${encodeURIComponent(id)}/reject`, { method: 'POST', body: { reason } }),
+  contentV2Bulk: (kind: ContentV2Kind, body: { ids: string[]; action: 'publish' | 'reject'; confirm: number; reason?: string; reviewed?: boolean }) =>
+    api<ContentV2Bulk>(`/admin/content/${kind}/bulk-status`, { method: 'POST', body, timeoutMs: 120000 }),
 };
+
+export type { ContentV2Kind, ContentV2Query };
+export type ContentV2Item = {
+  id: string; title: string; level: string; group: string | null; collection: string | null; status: LibraryStatus;
+  edition: string; flags: string[]; precheck?: string | null; reviewed_by?: string | null; reviewed_at?: string | null;
+  edited_since_import?: boolean; audio: { stored: boolean; generated_on_demand: boolean };
+  meta: { sub?: string; model?: string; provider?: string; generated_at?: string; prompt_version?: string;
+    dataset_version?: string; run_id?: string; content_hash?: string };
+};
+export type ContentV2List = {
+  kind: ContentV2Kind; storage: boolean; items: ContentV2Item[]; total: number; offset: number; limit: number;
+  has_more: boolean; library_total: number; by_status: Record<string, number>; by_group: Record<string, number>;
+  by_level: Record<string, number>; by_collection: Record<string, number>; by_flag: Record<string, number>;
+  group_names: Record<string, string>;
+};
+export type ContentV2Detail = {
+  item: ContentV2Item; draft: Record<string, any> | null; stored: Record<string, any> | null;
+  learner_preview: Record<string, any> | null;
+  readiness: { ready: boolean; blocking: { code: string; message: string }[]; warnings: unknown[] };
+  audit: { id: number; action: string; actor: string; to_status?: string; reason?: string; created_at?: string }[] | null;
+};
+export type ContentV2Bulk = { kind: ContentV2Kind; action: string; changed: string[]; skipped: { id: string; status: string }[];
+  blocked: { id: string; blocking: string[] }[]; conflict: string[]; not_found: string[] };
+
 
 export type LibraryKind = 'scenarios' | 'comparisons';
 export type LibraryStatus = 'NOT_IMPORTED' | 'DRAFT' | 'REVIEW' | 'PUBLISHED' | 'ARCHIVED';

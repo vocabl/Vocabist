@@ -303,6 +303,25 @@ class DatabaseRepository:
         raise NotImplementedError
 
     # ------------------------------------------------------------------ #
+    # Listening exercises and pronunciation drills (migration 030): editorial content,
+    # scenario lifecycle. kind is "listening" or "drills".
+    # ------------------------------------------------------------------ #
+    CONTENT_V2_SQL = False
+
+    async def list_content_v2(self, kind: str, status: Optional[str] = None) -> List[Dict[str, Any]]:
+        raise NotImplementedError
+
+    async def get_content_v2(self, kind: str, item_id: str) -> Optional[Dict[str, Any]]:
+        raise NotImplementedError
+
+    async def update_content_v2(self, kind: str, item_id: str, updates: Dict[str, Any]) -> None:
+        raise NotImplementedError
+
+    async def set_content_v2_status(self, kind: str, item_id: str, to_status: str, actor: str, reason: Optional[str],
+                                    details: Dict[str, Any], expected_status: Optional[str] = None) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    # ------------------------------------------------------------------ #
     # Editorial pre-reviews (migration 024): AI advice stored apart from content.
     # ------------------------------------------------------------------ #
     CONTENT_PREREVIEW_SQL = False

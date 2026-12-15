@@ -1,0 +1,266 @@
+name: Production content v2 (manual; dry run READ-ONLY, or WRITES word / listening / drill drafts)
+
+# MANUAL ONLY: no push, pull_request or schedule trigger. Track B content: the three word collections
+# (Real-world English, Idioms and expressions, Phrasal verbs -> public.words), listening exercises
+# (public.listening_exercises) and Listen and Repeat drills (public.pronunciation_drills), from the
+# committed datasets in backend/content_library/v2 (backend/tools/content_v2_import.py).
+#
+# stage = dryrun: READ-ONLY. Write probe refused, every query proven read-only, schema and RLS
+#   checks, the per-category plan (insert / skip / duplicate / invalid). Writes nothing.
+# stage = import: WRITES new rows only, as REVIEW (pending review) with provenance AI_GENERATED, one
+#   audit row each, in one transaction. Never updates, deletes or publishes; touches no learner table.
+#
+# Gates for stage = import, all required:
+#   1. the protected environment "vocabist-production-db" (required reviewer), approved twice:
+#      backup-gate, then the import job;
+#   2. confirm = insert-<kind>-drafts;
+#   3. backup_verified = true AND the job backup-gate passes: the independent encrypted backup
+#      (prod-content-backup.yml, run backup_run_id) is a successful main run, fresh, of the same
+#      project, at the same repository versions, restores into a disposable PostgreSQL, and COVERS
+#      the tables this kind writes (words + topics, or the migration 030 table) and the audit log;
+#   4. expected_project_sha256: a connection to any other project stops before reading;
+#   5. expected_counts (from the dry run) must equal the plan at run time;
+#   6. the read-only checks pass first.
+# Migration 030 must be applied before any v2 import (prod-db-migrations.yml, stage m030).
+#
+# Connection: only the environment secret VOCABIST_PROD_DB_URL via tools/prod_migrate.Db (TLS
+# verify-full to the pinned Supabase roots, masked, password in a 0600 file). The repository is
+# public: the log shows aggregate counts and fixed categories only; no artifact is uploaded.
+# Never deploys, never touches Render.
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "dryrun (read-only) or import (writes)"
+        type: choice
+        options: [dryrun, import]
+        default: dryrun
+      kind:
+        description: "words, listening or drills"
+        type: choice
+        options: [words, listening, drills]
+        default: words
+      expected_project_sha256:
+        description: "SHA-256 (64 hex) of the production Supabase project ref: printf '%s' '<ref>' | sha256sum"
+        type: string
+        default: ""
+      confirm:
+        description: "import only: type exactly insert-<kind>-drafts"
+        type: string
+        default: ""
+      expected_counts:
+        description: "import only: words -> real_world_english=N,idioms_expressions=N,phrasal_verbs=N; listening / drills -> N (from the dry run)"
+        type: string
+        default: ""
+      backup_verified:
+        description: "import only: I reviewed the verified independent backup"
+        type: boolean
+        default: false
+      backup_run_id:
+        description: "import only: run id of the successful 'Production content backup' run (digits)"
+        type: string
+        default: ""
+      backup_max_age_hours:
+        description: "import only: freshness window of the backup in hours (1 to 72)"
+        type: string
+        default: "24"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vocabist-production-db
+  cancel-in-progress: false
+
+jobs:
+  dryrun:
+    if: github.ref == 'refs/heads/main' && inputs.stage == 'dryrun'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: vocabist-production-db
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Inputs (validated before anything else)
+        working-directory: .
+        env:
+          FP: ${{ inputs.expected_project_sha256 }}
+        run: |
+          printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex"; exit 1; }
+          echo "inputs ok"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: psql --version
+      - name: Dry run (secret used only here; read-only)
+        env:
+          VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
+          FP: ${{ inputs.expected_project_sha256 }}
+          KIND: ${{ inputs.kind }}
+        run: >-
+          python tools/content_v2_import.py dryrun --kind "$KIND" --out "$RUNNER_TEMP/v2"
+          --expect-project-sha256 "$FP"
+      - name: Summary (aggregates only)
+        if: always()
+        run: |
+          f="$RUNNER_TEMP/v2/summary.md"
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Remove local output
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/v2"
+
+  backup-gate:
+    # Verifies the independent backup. Holds the backup key but NOT the production database URL.
+    if: github.ref == 'refs/heads/main' && inputs.stage == 'import'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: vocabist-production-db
+    permissions:
+      contents: read
+      actions: read               # list and download the backup run's artifact
+    services:
+      restore-target:             # the DISPOSABLE restore target
+        image: postgres:17
+        env:
+          POSTGRES_USER: restore_admin
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restore_admin"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Gate inputs (validated before anything else)
+        id: gate
+        working-directory: .
+        env:
+          KIND: ${{ inputs.kind }}
+          CONFIRM: ${{ inputs.confirm }}
+          FP: ${{ inputs.expected_project_sha256 }}
+          BACKUP: ${{ inputs.backup_verified }}
+          BACKUP_RUN: ${{ inputs.backup_run_id }}
+          MAXAGE: ${{ inputs.backup_max_age_hours }}
+        run: |
+          [ "$CONFIRM" = "insert-$KIND-drafts" ] || { echo "::error::confirm must be insert-$KIND-drafts"; exit 1; }
+          [ "$BACKUP" = "true" ] || { echo "::error::backup_verified must be true"; exit 1; }
+          printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex"; exit 1; }
+          printf '%s' "$BACKUP_RUN" | grep -Eqx '[0-9]{1,20}' || { echo "::error::backup_run_id must be the numeric run id of the backup workflow"; exit 1; }
+          printf '%s' "$MAXAGE" | grep -Eqx '[0-9]{1,2}' && [ "$MAXAGE" -ge 1 ] && [ "$MAXAGE" -le 72 ] || { echo "::error::backup_max_age_hours must be 1 to 72"; exit 1; }
+          case "$KIND" in
+            words) echo "tables=words,topics,content_audit_log" >> "$GITHUB_OUTPUT" ;;
+            listening) echo "tables=listening_exercises,content_audit_log" >> "$GITHUB_OUTPUT" ;;
+            drills) echo "tables=pronunciation_drills,content_audit_log" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::unknown kind"; exit 1 ;;
+          esac
+          echo "gate inputs ok"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+        with:
+          python-version: "3.12"
+      - name: PostgreSQL 17 client tools
+        working-directory: .
+        run: |
+          . /etc/os-release
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - name: Backup run evidence (the right workflow, on main, by hand, successful, artifact present)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BACKUP_RUN: ${{ inputs.backup_run_id }}
+        run: |
+          gh api "repos/$REPO/actions/runs/$BACKUP_RUN" > "$RUNNER_TEMP/run.json"
+          gh api "repos/$REPO/actions/runs/$BACKUP_RUN/artifacts" > "$RUNNER_TEMP/artifacts.json"
+          python tools/content_backup.py run-evidence --run-json "$RUNNER_TEMP/run.json" \
+            --artifacts-json "$RUNNER_TEMP/artifacts.json" --run-id "$BACKUP_RUN" --repo "$REPO"
+          gh run download "$BACKUP_RUN" --repo "$REPO" -n "vocabist-content-backup-$BACKUP_RUN" -D "$RUNNER_TEMP/backup-in"
+      - name: Verify the encrypted backup (decrypt, checksums, identity, freshness, versions, coverage, disposable restore)
+        env:
+          VOCABIST_BACKUP_KEY: ${{ secrets.VOCABIST_BACKUP_KEY }}
+          VOCABIST_RESTORE_ADMIN_DSN: postgresql://restore_admin@localhost:5432/postgres
+          FP: ${{ inputs.expected_project_sha256 }}
+          BACKUP_RUN: ${{ inputs.backup_run_id }}
+          MAXAGE: ${{ inputs.backup_max_age_hours }}
+          TABLES: ${{ steps.gate.outputs.tables }}
+        run: >-
+          python tools/content_backup.py verify --bundle "$RUNNER_TEMP/backup-in/backup.tar.gpg"
+          --manifest "$RUNNER_TEMP/backup-in/manifest.public.json" --out "$RUNNER_TEMP/backup-verify"
+          --expect-project-sha256 "$FP" --expect-run-id "$BACKUP_RUN" --max-age-hours "$MAXAGE"
+          --require-tables "$TABLES"
+      - name: Summary (fixed categories and counts only)
+        if: always()
+        run: |
+          f="$RUNNER_TEMP/backup-verify/summary.md"
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Remove local files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/backup-in" "$RUNNER_TEMP/backup-verify" "$RUNNER_TEMP/run.json" "$RUNNER_TEMP/artifacts.json"
+
+  import:
+    if: github.ref == 'refs/heads/main' && inputs.stage == 'import'
+    needs: backup-gate            # no production access happens before the independent backup is verified
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: vocabist-production-db
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Inputs (validated before anything else)
+        working-directory: .
+        env:
+          KIND: ${{ inputs.kind }}
+          CONFIRM: ${{ inputs.confirm }}
+          FP: ${{ inputs.expected_project_sha256 }}
+          NC: ${{ inputs.expected_counts }}
+          BACKUP: ${{ inputs.backup_verified }}
+        run: |
+          [ "$CONFIRM" = "insert-$KIND-drafts" ] || { echo "::error::confirm must be insert-$KIND-drafts"; exit 1; }
+          [ "$BACKUP" = "true" ] || { echo "::error::backup_verified must be true"; exit 1; }
+          printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex"; exit 1; }
+          printf '%s' "$NC" | grep -Eqx '[a-z_=0-9,]{1,120}' || { echo "::error::expected_counts has an unexpected form"; exit 1; }
+          echo "inputs ok"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: psql --version
+      - name: Import (secret used only here; one transaction, inserts only)
+        env:
+          VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
+          KIND: ${{ inputs.kind }}
+          FP: ${{ inputs.expected_project_sha256 }}
+          NC: ${{ inputs.expected_counts }}
+          RUN_ID: ${{ github.run_id }}
+        run: >-
+          python tools/content_v2_import.py import --kind "$KIND" --out "$RUNNER_TEMP/v2"
+          --confirm "insert-$KIND-drafts" --backup-verified
+          --expect-project-sha256 "$FP" --expect-counts "$NC"
+          --actor "workflow:prod-content-v2 run $RUN_ID"
+      - name: Summary (aggregates only)
+        if: always()
+        run: |
+          f="$RUNNER_TEMP/v2/summary.md"
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Remove local output
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/v2"

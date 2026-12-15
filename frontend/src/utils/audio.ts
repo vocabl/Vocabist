@@ -77,7 +77,11 @@ function setRate(p: AudioPlayer, rate: number) {
   }
 }
 
+// Bumped by stopAudio: multi-clip playback (playContentText) stops at the next step.
+let stopCount = 0;
+
 export function stopAudio(): void {
+  stopCount += 1;
   try {
     player?.pause();
   } catch {
@@ -90,7 +94,8 @@ export function stopAudio(): void {
  * On-device speech (iOS AVSpeechSynthesizer / Android TextToSpeech). Resolves
  * true only when the engine reports that speaking started.
  */
-export async function speakOnDevice(text: string, accent: 'us' | 'uk' = 'us', slow = false, untilDone = false): Promise<boolean> {
+export async function speakOnDevice(text: string, accent: 'us' | 'uk' = 'us', slow = false, untilDone = false,
+  maxMs = PLAY_END_MAX_MS): Promise<boolean> {
   try {
     await ensureMode();
     try {
@@ -119,7 +124,7 @@ export async function speakOnDevice(text: string, accent: 'us' | 'uk' = 'us', sl
         // untilDone ("Listen to all words"): resolve when the word has been said, not when it starts
         onStart: () => {
           if (!untilDone) done(true);
-          else { clearTimeout(timer); timer = setTimeout(() => done(true), PLAY_END_MAX_MS); }
+          else { clearTimeout(timer); timer = setTimeout(() => done(true), maxMs); }
         },
         onDone: () => done(true),
         onStopped: () => done(true),
@@ -245,7 +250,7 @@ export async function prepareWords(wordIds: string[], onWord?: (id: string, stat
 }
 
 /** Resolves when the shared player finishes (or after maxMs, or when it stops playing). */
-function waitForFileEnd(maxMs = PLAY_END_MAX_MS): Promise<void> {
+function waitForFileEnd(maxMs = PLAY_END_MAX_MS, stopped?: () => boolean): Promise<void> {
   const p = player;
   if (!p) return Promise.resolve();
   return new Promise<void>((resolve) => {
@@ -254,9 +259,12 @@ function waitForFileEnd(maxMs = PLAY_END_MAX_MS): Promise<void> {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      clearInterval(poll);
       sub.remove();
       resolve();
     };
+    // Stop pauses the player without reaching the end: notice it instead of waiting out maxMs
+    const poll = setInterval(() => { if (stopped?.()) finish(); }, 250);
     const sub = p.addListener('playbackStatusUpdate', (st: AudioStatus) => {
       if (st.didJustFinish || st.error || (!st.playing && st.currentTime > 0 && st.duration > 0 && st.currentTime >= st.duration - 0.05)) finish();
     });
@@ -327,6 +335,45 @@ export async function playAllWords(items: PlayAllItem[], onWord: (i: number, r: 
     await new Promise((ok) => setTimeout(ok, PLAY_ALL_GAP_MS));
   }
   return out;
+}
+
+// Generated content audio was refused (switched off, hourly limit, provider down): device speech
+// for the rest of this app run, so each tap does not wait for a request that will fail again.
+let contentAudioOff = false;
+
+/**
+ * A fixed piece of published listening or drill text. `audioPath` is the server's per-part audio
+ * route (/listening/{id}/audio?turn=N, /drills/{id}/audio?part=N), which generates speech from the
+ * stored text. Falls back to device speech when generated audio is off or fails.
+ */
+export async function playContentText(audioPath: string, text: string, generated: boolean, slow = false, untilDone = false): Promise<PlaySource> {
+  if (generated && !contentAudioOff) {
+    try {
+      // a long listening turn comes as several clips (`chunks`); play them in order, each to the end
+      const token = stopCount;
+      const stopped = () => stopCount !== token;
+      const res = await api<{ url: string; chunks?: number }>(audioPath, { timeoutMs: 25000 });
+      const chunks = Math.max(1, Math.min(20, res.chunks ?? 1));
+      if (stopped()) return 'generated';
+      await playAudioUrl(mediaUrl(res.url), playbackRates(slow).file);
+      for (let j = 1; j < chunks; j += 1) {
+        await waitForFileEnd(60_000, stopped);
+        if (stopped()) return 'generated';
+        const next = await api<{ url: string }>(`${audioPath}&chunk=${j}`, { timeoutMs: 25000 });
+        if (stopped()) return 'generated';
+        await playAudioUrl(mediaUrl(next.url), playbackRates(slow).file);
+      }
+      if (untilDone) await waitForFileEnd(60_000, stopped);
+      return 'generated';
+    } catch (e) {
+      const status = (e as { status?: number } | null)?.status;
+      if (status === 503 || status === 429) contentAudioOff = true;
+    }
+  }
+  // a sentence can take far longer than one word: allow about 0.7 s a word (more when slow)
+  const words = text.trim().split(/\s+/).length;
+  const maxMs = Math.max(PLAY_END_MAX_MS, words * (slow ? 1100 : 700) + 2000);
+  return (await speakOnDevice(text, await getPreferredAccent(), slow, untilDone, maxMs)) ? 'device' : 'none';
 }
 
 /**

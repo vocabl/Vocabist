@@ -3626,8 +3626,10 @@ async def scenario_reply(scenario_id: str, body: ScenarioReplyBody, user: dict =
 
 @api.get("/expressions")
 async def list_expressions(type: Optional[str] = Query(None, pattern="^(phrasal_verb|idiom|expression)$"),
+                           collection: Optional[str] = Query(None, pattern="^(real_world_english|idioms_expressions|phrasal_verbs)$"),
                            user: dict = Depends(get_current_user)):
-    """Published phrasal verbs, idioms and expressions with this learner's state."""
+    """Published phrasal verbs, idioms and expressions with this learner's state. collection: one of the
+    Phase 2 collections (migration 030: words.content_collection)."""
     import expressions as ex
     import knowledge_graph as kg
     uid = user["user_id"]
@@ -3639,14 +3641,20 @@ async def list_expressions(type: Optional[str] = Query(None, pattern="^(phrasal_
         et = w.get("entry_type") or "word"
         if et not in ex.EXPRESSION_TYPES or (type and et != type):
             continue
+        if collection and w.get("content_collection") != collection:
+            continue
         st = kg.learner_state(prog.get(w["id"]), w["id"] in saved, False, now)
         items.append({"id": w["id"], "headword": w["headword"], "entry_type": et, "cefr": w.get("cefr"),
                       "register": w.get("register"), "simple_definition": w.get("simple_definition"),
-                      "grammar": ex.phrasal_summary(w), "state": st, "state_label": kg.STATE_LABELS[st]})
+                      "grammar": ex.phrasal_summary(w), "state": st, "state_label": kg.STATE_LABELS[st],
+                      "collection": w.get("content_collection")})
     order = {c: i for i, c in enumerate(("A1", "A2", "B1", "B2", "C1", "C2"))}
     items.sort(key=lambda x: (order.get(x["cefr"], 9), x["headword"]))
+    import content_v2 as cv
     return {"expressions": items, "counts": {t: sum(1 for i in items if i["entry_type"] == t)
-                                             for t in ex.EXPRESSION_TYPES}}
+                                             for t in ex.EXPRESSION_TYPES},
+            "collections": [{"slug": k, "name": v, "count": sum(1 for i in items if i["collection"] == k)}
+                            for k, v in cv.COLLECTIONS.items()]}
 
 
 # ---------------------------------------------------------------------------
@@ -3735,6 +3743,181 @@ async def _speaking_variant(uid: str) -> Optional[str]:
         return None
 
 
+# ---------------------------------------------------------------------------
+# Listening exercises and Listen and Repeat drills (migration 030; content_v2.py). Published only.
+# Audio: generated on demand from the stored text and cached by text hash, only when
+# CONTENT_AUDIO_TTS=on (owner decision after the audio benchmark); otherwise the app uses device speech.
+# ---------------------------------------------------------------------------
+CONTENT_AUDIO_LIMIT = {"free": 60, "pro": 240}      # generated-audio requests per user per hour (provider cost)
+_content_audio_hits: dict = {}
+
+
+def content_audio_on() -> bool:
+    return os.environ.get("CONTENT_AUDIO_TTS", "").strip().lower() in ("1", "on", "true", "yes")
+
+
+async def _published_v2(kind: str) -> List[dict]:
+    if not getattr(repo, "CONTENT_V2_SQL", False):
+        return []
+    try:
+        return [x for x in await repo.list_content_v2(kind, "PUBLISHED") if x.get("status") == "PUBLISHED"]
+    except Exception as e:
+        logging.getLogger("vocabist").warning("%s unavailable: %s", kind, type(e).__name__)
+        return []
+
+
+async def _one_published_v2(kind: str, item_id: str) -> dict:
+    x = await repo.get_content_v2(kind, item_id) if getattr(repo, "CONTENT_V2_SQL", False) else None
+    if not x or x.get("status") != "PUBLISHED":
+        raise HTTPException(status_code=404, detail="Not found")
+    return x
+
+
+async def _content_audio(user: dict, text: str) -> dict:
+    """One clip for a fixed piece of published text; never free text from the client."""
+    import time as _t
+    if not content_audio_on():
+        raise HTTPException(status_code=503, detail="Generated audio is not switched on; use device speech")
+    uid = user["user_id"]
+    now = _t.monotonic()
+    hits = [t for t in _content_audio_hits.get(uid, []) if now - t < 3600]
+    if len(hits) >= CONTENT_AUDIO_LIMIT.get(user.get("tier", "free"), CONTENT_AUDIO_LIMIT["free"]):
+        raise HTTPException(status_code=429, detail="Hourly audio limit reached; use device speech")
+    record_hits(_content_audio_hits, uid, hits + [now], _HITS_MAX_USERS, now)
+    try:
+        key = await make_tts(text)
+    except Exception as e:
+        logging.getLogger("vocabist").warning("content audio failed: %s", type(e).__name__)
+        raise HTTPException(status_code=503, detail="Generated audio is unavailable")
+    return {"url": tts_path(key), "text": clean_for_tts(text), "source": "generated"}
+
+
+@api.get("/listening")
+async def list_listening(q: Optional[str] = None, level: Optional[str] = None, genre: Optional[str] = None,
+                         topic: Optional[str] = None, offset: Optional[int] = None, limit: Optional[int] = None,
+                         user: dict = Depends(get_current_user)):
+    """Published listening exercises: not done first, then by level. Search, level, type and topic filters."""
+    import content_listing as cl
+    import content_v2 as cv
+    pub = await _published_v2("listening")
+    rows = cv.filter_rows(pub, q=q, level=level, field="genre" if genre else ("topic" if topic else None),
+                          value=genre or topic, text_of=cv.listening_text)
+    if genre and topic:
+        rows = [r for r in rows if r.get("topic") == topic]
+    done = await _event_ids(user["user_id"], "listening_completed", "listening_id")
+    order = {lv: i for i, lv in enumerate(cv.LEVELS)}
+    rows.sort(key=lambda r: (r.get("id") in done, order.get(r.get("level"), 9), r.get("id") or ""))
+    pg = cl.clamp_page(offset, limit, default_limit=20)
+    page = cl.paginate(rows, pg["offset"], pg["limit"])
+    genres = cl.facet(pub, lambda r: r.get("genre"))
+    return {"available": getattr(repo, "CONTENT_V2_SQL", False), "audio_available": content_audio_on(),
+            "items": [{**cv.listening_summary(r), "done": r.get("id") in done} for r in page["items"]],
+            "total": page["total"], "offset": page["offset"], "has_more": page["has_more"],
+            "genres": [{"slug": k, "name": v, "count": genres[k]} for k, v in cv.GENRES.items() if k in genres],
+            "topics": cl.facet(pub, lambda r: r.get("topic")), "levels": cl.level_facet(pub)}
+
+
+@api.get("/listening/{listening_id}")
+async def get_listening(listening_id: str, user: dict = Depends(get_current_user)):
+    import content_v2 as cv
+    x = await _one_published_v2("listening", listening_id)
+    done = await _event_ids(user["user_id"], "listening_completed", "listening_id")
+    return {"exercise": {**cv.listening_view(x, content_audio_on()), "done": listening_id in done}}
+
+
+@api.get("/listening/{listening_id}/transcript")
+async def get_listening_transcript(listening_id: str, user: dict = Depends(get_current_user)):
+    """The transcript, when the learner chooses to reveal it."""
+    import content_v2 as cv
+    return {"transcript": cv.transcript(await _one_published_v2("listening", listening_id))}
+
+
+@api.get("/listening/{listening_id}/audio")
+async def get_listening_audio(listening_id: str, turn: int = Query(0, ge=0, le=59), chunk: int = Query(0, ge=0, le=19),
+                              user: dict = Depends(get_current_user)):
+    """Generated audio for one transcript turn (by index; no free text). A turn longer than one clip
+    (300 characters) is split at sentence ends: `chunks` says how many, `chunk` picks one."""
+    import content_v2 as cv
+    tr = cv.transcript(await _one_published_v2("listening", listening_id))
+    if turn >= len(tr):
+        raise HTTPException(status_code=404, detail="No such turn")
+    parts = cv.tts_chunks(tr[turn]["text"])
+    if chunk >= len(parts):
+        raise HTTPException(status_code=404, detail="No such chunk")
+    return {**await _content_audio(user, parts[chunk]), "turn": turn, "speaker": tr[turn]["speaker"],
+            "chunk": chunk, "chunks": len(parts)}
+
+
+@api.post("/listening/{listening_id}/check")
+async def check_listening(listening_id: str, body: ArticleCheckBody, user: dict = Depends(get_current_user)):
+    """Score on the server; recorded as listening_completed. No XP, no word progress."""
+    import content_v2 as cv
+    x = await _one_published_v2("listening", listening_id)
+    try:
+        out = cv.score_listening(x, body.answers)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    await repo.log_event(user["user_id"], "listening_completed", {
+        "listening_id": listening_id, "level": x.get("level"), "genre": x.get("genre"),
+        "correct": out["correct"], "total": out["total"]})
+    return out
+
+
+@api.get("/drills")
+async def list_drills(q: Optional[str] = None, level: Optional[str] = None, focus: Optional[str] = None,
+                      offset: Optional[int] = None, limit: Optional[int] = None, user: dict = Depends(get_current_user)):
+    """Published Listen and Repeat drills: not practised first, then by level. Search, level and focus filters."""
+    import content_listing as cl
+    import content_v2 as cv
+    pub = await _published_v2("drills")
+    rows = cv.filter_rows(pub, q=q, level=level, field="focus" if focus else None, value=focus, text_of=cv.drill_text)
+    done = await _event_ids(user["user_id"], "drill_practised", "drill_id")
+    order = {lv: i for i, lv in enumerate(cv.LEVELS)}
+    rows.sort(key=lambda r: (r.get("id") in done, order.get(r.get("level"), 9), r.get("focus") or "", r.get("id") or ""))
+    pg = cl.clamp_page(offset, limit, default_limit=20)
+    page = cl.paginate(rows, pg["offset"], pg["limit"])
+    focus_counts = cl.facet(pub, lambda r: r.get("focus"))
+    return {"available": getattr(repo, "CONTENT_V2_SQL", False), "audio_available": content_audio_on(),
+            "items": [{**cv.drill_view(r, content_audio_on()), "done": r.get("id") in done} for r in page["items"]],
+            "total": page["total"], "offset": page["offset"], "has_more": page["has_more"],
+            "focus": [{"slug": k, "name": v, "count": focus_counts[k]} for k, v in cv.FOCUS.items() if k in focus_counts],
+            "levels": cl.level_facet(pub)}
+
+
+@api.get("/drills/{drill_id}")
+async def get_drill(drill_id: str, user: dict = Depends(get_current_user)):
+    import content_v2 as cv
+    d = await _one_published_v2("drills", drill_id)
+    done = await _event_ids(user["user_id"], "drill_practised", "drill_id")
+    return {"drill": {**cv.drill_view(d, content_audio_on()), "parts": cv.drill_parts(d), "done": drill_id in done}}
+
+
+@api.get("/drills/{drill_id}/audio")
+async def get_drill_audio(drill_id: str, part: int = Query(0, ge=0, le=8), user: dict = Depends(get_current_user)):
+    """Generated audio for one part of a drill (the target, a pair word or an example; by index)."""
+    import content_v2 as cv
+    parts = cv.drill_parts(await _one_published_v2("drills", drill_id))
+    if part >= len(parts):
+        raise HTTPException(status_code=404, detail="No such part")
+    return {**await _content_audio(user, parts[part]), "part": part}
+
+
+class DrillPractisedBody(BaseModel):
+    repeats: int = Field(default=1, ge=1, le=50)
+    recorded: bool = False
+
+
+@api.post("/drills/{drill_id}/practised")
+async def drill_practised(drill_id: str, body: DrillPractisedBody, user: dict = Depends(get_current_user)):
+    """Records that the learner practised the drill (repeats, whether they recorded themselves).
+    No audio is sent or stored here. No XP, no word progress, not part of the daily goal."""
+    d = await _one_published_v2("drills", drill_id)
+    await repo.log_event(user["user_id"], "drill_practised", {
+        "drill_id": drill_id, "focus": d.get("focus"), "level": d.get("level"), "repeats": body.repeats,
+        "recorded": body.recorded})
+    return {"ok": True}
+
+
 @api.get("/capabilities")
 async def capabilities(user: dict = Depends(get_current_user)):
     """Which provider-backed features are available, so the app can show an honest state
@@ -3757,7 +3940,9 @@ async def speaking_status(user: dict = Depends(get_current_user)):
 
 
 class SpeakingBody(BaseModel):
-    kind: Literal["word", "sentence", "reply"]
+    kind: Literal["word", "sentence", "reply", "drill"]
+    drill_id: Optional[str] = Field(default=None, max_length=80)
+    part: Optional[int] = Field(default=None, ge=0, le=8)
     word_id: Optional[str] = Field(default=None, max_length=200)
     scenario_id: Optional[str] = Field(default=None, max_length=80)
     task: Optional[int] = Field(default=None, ge=0, le=20)
@@ -3780,6 +3965,16 @@ async def _speaking_reference(uid: str, body: SpeakingBody) -> Dict[str, Any]:
         if not sentence:
             raise HTTPException(status_code=409, detail="This word has no example sentence to read.")
         return {"text": sentence, "word_id": w["id"]}
+    if body.kind == "drill":
+        import content_v2 as cv
+        d = await repo.get_content_v2("drills", body.drill_id or "") if body.drill_id and getattr(repo, "CONTENT_V2_SQL", False) else None
+        if not d or d.get("status") != "PUBLISHED":
+            raise HTTPException(status_code=404, detail="Drill not found")
+        parts = cv.drill_parts(d)
+        i = body.part or 0
+        if i >= len(parts):
+            raise HTTPException(status_code=404, detail="No such part")
+        return {"text": parts[i], "word_id": None, "drill_id": d["id"]}
     s = await repo.get_scenario(body.scenario_id or "") if body.scenario_id and getattr(repo, "SCENARIOS_SQL", False) else None
     if not s or s.get("status") != "PUBLISHED":
         raise HTTPException(status_code=404, detail="Scenario not found")

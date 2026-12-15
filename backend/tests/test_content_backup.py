@@ -35,9 +35,7 @@ needs_pg = pytest.mark.skipif(not DSN or not all(shutil.which(t) for t in TOOLS)
 KEY = base64.b64encode(bytes(range(32))).decode()              # fixed test keys derived from counters: not credentials
 OTHER_KEY = base64.b64encode(bytes(range(100, 132))).decode()
 SENTINEL_TITLE, SENTINEL_ACTOR, SENTINEL_EMAIL = "SENTINEL-TITLE-9f3a", "SENTINEL-ACTOR-9f3a", "learner-9f3a@example.invalid"
-MIGRATIONS = [BACKEND / "migrations" / n for n in ("018_vocabulary_content_enrichment.sql", "022_learning_paths_and_scenarios.sql",
-                                                   "023_expressions_and_comparisons.sql",
-                                                   "proposed/026_scenario_categories.sql")]
+SENTINEL_PROGRESS = "learner-progress-9f3a"
 
 
 # ------------------------------------------------------------------ helpers
@@ -54,24 +52,28 @@ def psql(db: str, sql: str = "", *files):
     return p.stdout.strip()
 
 
-def make_source(tag: str, migrations=MIGRATIONS) -> str:
-    name = f"bk_{tag}_{os.urandom(3).hex()}_test"
-    psql(urlparse(DSN).path.lstrip("/"), f'CREATE DATABASE "{name}"')
-    psql(name, "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF; "
-               "IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF; "
-               "IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN; END IF; END $$")
-    psql(name, f"CREATE TABLE public.users (user_id text PRIMARY KEY, email text); "
-               f"INSERT INTO public.users VALUES ('u1', '{SENTINEL_EMAIL}'); "
-               "CREATE TABLE public.words (id text PRIMARY KEY, status text NOT NULL DEFAULT 'REVIEW', provenance text DEFAULT 'CURATED')")
-    for m in migrations:
-        psql(name, "", m)
-    if "023_expressions_and_comparisons.sql" in [m.name for m in migrations]:
-        psql(name, f"INSERT INTO public.scenarios (id, title, category, level, objective, context) VALUES "
-                   f"('lib-one', '{SENTINEL_TITLE}', 'dining', 'B1', 'obj', 'ctx'), ('old-two', 'Older', 'everyday', 'A2', 'o', 'c'); "
-                   "INSERT INTO public.word_comparisons (id, title, level, headwords, summary, items) VALUES "
-                   "('lib-cmp-one', 'borrow vs lend', 'A2', '[\"borrow\",\"lend\"]', 'borrow takes, lend gives out', '[]');")
+def make_source(tag: str, *, proposed=("026",), extension_schema=None, missing_table=None) -> str:
+    """A throwaway database built from the real migrations 001-024 (+026, optionally 030), with
+    content rows and one learner (whose data must never reach a backup)."""
+    import pg_migrated_db as M
+    name = M.create(f"bk_{tag}_{os.urandom(3).hex()}_test", proposed=proposed, extension_schema=extension_schema)
+    psql(name, f"INSERT INTO public.users (user_id, email) VALUES ('user_bk0000001', '{SENTINEL_EMAIL}')")
+    psql(name, "INSERT INTO public.topics (slug, name) VALUES ('everyday', 'Everyday') ON CONFLICT (slug) DO NOTHING; "
+               "INSERT INTO public.words (id, headword, canonical_key, topic, status, provenance, simple_definition) VALUES "
+               "('bk-alpha', 'alpha', 'alpha', 'everyday', 'PUBLISHED', 'CURATED', 'the first letter'), "
+               "('bk-give-up', 'give up', 'give up', 'everyday', 'REVIEW', 'AI_GENERATED', 'stop trying')")
+    psql(name, "INSERT INTO public.user_word_progress (user_id, word_id) VALUES ('user_bk0000001', 'bk-alpha')")
+    psql(name, f"INSERT INTO public.scenarios (id, title, category, level, objective, context) VALUES "
+               f"('lib-one', '{SENTINEL_TITLE}', 'dining', 'B1', 'obj', 'ctx'), ('old-two', 'Older', 'everyday', 'A2', 'o', 'c'); "
+               "INSERT INTO public.word_comparisons (id, title, level, headwords, summary, items) VALUES "
+               "('lib-cmp-one', 'borrow vs lend', 'A2', '[\"borrow\",\"lend\"]', 'borrow takes, lend gives out', '[]');")
     psql(name, f"INSERT INTO public.content_audit_log (word_id, action, actor, to_status) VALUES "
                f"('scenario:old-two', 'import', '{SENTINEL_ACTOR}', 'REVIEW'), ('word:x', 'status_change', 'editor', 'PUBLISHED')")
+    if "030" in proposed:
+        psql(name, "INSERT INTO public.pronunciation_drills (id, focus, level, text, tip) VALUES "
+                   "('lr-think', 'consonant', 'A1', 'think', 'Put your tongue between your teeth.')")
+    if missing_table:
+        psql(name, f"DROP TABLE public.{missing_table} CASCADE")
     return name
 
 
@@ -109,7 +111,7 @@ def good(tmp_path_factory):
     mp = pytest.MonkeyPatch()
     mp.setenv("VOCABIST_BACKUP_KEY", KEY)
     mp.setenv("VOCABIST_RESTORE_ADMIN_DSN", DSN)
-    db = make_source("good")
+    db = make_source("good", extension_schema="extensions")
     out = tmp_path_factory.mktemp("good")
     try:
         rc = run_backup(mp, db, out)
@@ -176,7 +178,9 @@ def variant(good, tmp_path, mutate, **kw):
 def test_backup_creates_encrypted_verified_bundle(good):
     out, pub = good["out"], good["pub"]
     assert sorted(p.name for p in out.iterdir()) == sorted([cb.CIPHERTEXT, cb.PUBLIC_MANIFEST, cb.CHECKSUMS, "summary.json", "summary.md"])
-    assert pub["covered_tables"] == list(cb.TABLES) and pub["row_counts"] == {"scenarios": 2, "word_comparisons": 1, "content_audit_log": 2}
+    assert pub["covered_tables"] == list(cb.REQUIRED_TABLES)
+    assert pub["row_counts"] == {"scenarios": 2, "word_comparisons": 1, "content_audit_log": 2, "topics": 1, "words": 2}
+    assert pub["extensions"] == [["pg_trgm", "extensions"]]                 # restored into the same schema
     assert pub["restore_rehearsal"]["passed"] and "row_counts_and_sha256_digests_match" in pub["restore_rehearsal"]["checks"]
     assert pub["library_version"] == cb.LIBRARY_VERSION and pub["project_fingerprint_prefix"] == good["fp"][:8]
     assert "project_fingerprint" not in pub and good["fp"] not in json.dumps(pub)        # only a prefix is public
@@ -210,6 +214,7 @@ def test_encryption_hides_content_and_decrypts_only_with_the_key(good, tmp_path)
     toc = subprocess.run(["pg_restore", "--list", str(tmp_path / "c.dump")], capture_output=True, text=True).stdout
     assert sorted(re.findall(r"TABLE DATA public (\S+)", toc)) == sorted(cb.TABLES)
     assert "users" not in toc and SENTINEL_EMAIL.encode() not in members["content.dump"]
+    assert "user_word_progress" not in toc and b"user_bk0000001" not in members["content.dump"]   # no learner data
 
 
 @needs_pg
@@ -296,7 +301,7 @@ def test_expired_and_future_backups_rejected(good):
 # ------------------------------------------------------------------ 8-9: missing table, schema mismatch, incomplete
 @needs_pg
 def test_backup_with_a_missing_table_fails_closed(env, tmp_path):
-    db = make_source("partial", MIGRATIONS[:2])                      # no migration 023: word_comparisons does not exist
+    db = make_source("partial", missing_table="word_comparisons")
     try:
         assert run_backup(env, db, tmp_path / "o") == 1
         assert json.loads((tmp_path / "o" / "summary.json").read_text())["stopped"] == "required_table_missing"
@@ -437,7 +442,7 @@ def test_snapshot_session_is_read_only_and_backup_changes_nothing(env, tmp_path)
     import prod_migrate
     db = make_source("ro")
     try:
-        digest = psql(db, cb.digest_sql())
+        digest = psql(db, cb.digest_sql(cb.REQUIRED_TABLES))
         env.setenv("VOCABIST_PROD_DB_URL", _url(db))
         d = prod_migrate.Db(True)
         snap = cb.Snapshot(d)
@@ -449,7 +454,7 @@ def test_snapshot_session_is_read_only_and_backup_changes_nothing(env, tmp_path)
         d.close()
         assert psql(db, "SELECT to_regclass('public.zz_probe') IS NULL") == "t"
         assert run_backup(env, db, tmp_path / "o") == 0
-        assert psql(db, cb.digest_sql()) == digest
+        assert psql(db, cb.digest_sql(cb.REQUIRED_TABLES)) == digest
     finally:
         drop(db)
 
@@ -605,3 +610,53 @@ def test_import_tool_and_dry_run_are_not_changed_by_this_work():
     src = (BACKEND / "tools" / "content_backup.py").read_text()
     assert "library_write" not in src and "import library_import as ro" in src
     assert not re.search(r"\b(INSERT INTO|UPDATE public|DELETE FROM|TRUNCATE|DROP TABLE|ALTER TABLE)\b", src.split("class Disposable")[0])
+
+
+# ------------------------------------------------------------------ format 2: word content and migration 030 tables
+@needs_pg
+def test_backup_covers_030_tables_when_present_and_gates_name_what_they_need(env, tmp_path, good):
+    db = make_source("m030", proposed=("026", "030"))
+    try:
+        out = tmp_path / "o"
+        assert run_backup(env, db, out) == 0
+        pub = json.loads((out / cb.PUBLIC_MANIFEST).read_text())
+        assert pub["covered_tables"] == [*cb.REQUIRED_TABLES, *cb.OPTIONAL_TABLES]
+        assert {"set_listening_status", "set_drill_status", "set_updated_at"} <= set(pub["covered_functions"])
+        assert pub["row_counts"]["pronunciation_drills"] == 1 and pub["extensions"] == [["pg_trgm", "public"]]
+        r = cb.verify_bundle(out / cb.CIPHERTEXT, out / cb.PUBLIC_MANIFEST, KEY, expect_project_sha256=fp_of(db),
+                             admin_dsn=DSN, require_tables=("words", "topics", "pronunciation_drills"))
+        assert "pronunciation_drills" in r["covered_tables"]
+    finally:
+        drop(db)
+    # a backup taken before 030 cannot open the gate of an import that writes the 030 tables
+    stop("required_table_not_covered", verify, good, require_tables=("listening_exercises",))
+    stop("required_table_unknown", verify, good, require_tables=("users",))
+    assert verify(good, require_tables=("words", "topics"))["covered_tables"] == list(cb.REQUIRED_TABLES)
+
+
+@needs_pg
+def test_words_trigger_index_and_fk_survive_the_restore(good, tmp_path):
+    plain = tmp_path / "p.tar"
+    cb.decrypt_file(good["out"] / cb.CIPHERTEXT, plain, KEY)
+    cat = json.loads(cb.read_bundle(plain)["catalog.json"])
+    words = cat["objects"]["words"]
+    assert any("trg_words_updated_at" in t and "set_updated_at" in t for t in words["triggers"])
+    assert any("extensions.gin_trgm_ops" in i[0] for i in words["indexes"])
+    assert any(c[1] == "f" and "topics(slug)" in c[3] for c in words["constraints"])
+    assert words["rls"] is True and cat["objects"]["topics"]["rls"] is True
+
+
+def test_catalog_extensions_are_allow_listed():
+    assert "pg_trgm" in cb.EXTENSIONS_ALLOWED and not cb.EXT_SCHEMA_RE.fullmatch('ext"; DROP')
+    assert cb.coverage_for(["words"]) == (cb.REQUIRED_TABLES, cb.REQUIRED_FUNCTIONS)
+    t, f = cb.coverage_for(["listening_exercises"])
+    assert t[-1] == "listening_exercises" and f[-1] == "set_listening_status"
+    stop("internal_unknown_table", cb.digest_sql, ("users",))
+
+
+@needs_pg
+def test_format_1_bundles_are_refused(good, tmp_path):
+    pub = json.loads((good["out"] / cb.PUBLIC_MANIFEST).read_text())
+    pub["format"] = "vocabist-content-backup/1"
+    (tmp_path / "m.json").write_text(json.dumps(pub))
+    stop("manifest_invalid", verify, good, manifest=tmp_path / "m.json")

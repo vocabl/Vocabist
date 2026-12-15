@@ -713,6 +713,7 @@ def build_admin_router(repo, get_current_user):
         provenance: Optional[str] = None,
         entry_type: Optional[str] = Query(None, pattern="^(word|phrasal_verb|idiom|expression)$"),
         quality: Optional[str] = Query(None, max_length=60, pattern="^[A-Z_]+$"),
+        collection: Optional[str] = Query(None, pattern="^(real_world_english|idioms_expressions|phrasal_verbs)$"),
         offset: int = Query(0, ge=0, le=100_000), limit: int = Query(50, ge=1, le=200),
         admin: dict = Depends(get_current_admin),
     ):
@@ -722,7 +723,7 @@ def build_admin_router(repo, get_current_user):
         cefr = cefr.upper() if cefr else None
         if cefr and cefr not in {"A1", "A2", "B1", "B2", "C1", "C2"}:
             raise HTTPException(status_code=422, detail="Invalid CEFR level")
-        post = bool(entry_type or quality)
+        post = bool(entry_type or quality or collection)
         total, words = await repo.list_words_by_status(
             "REVIEW", provenance=provenance.upper() if provenance else None, search=search,
             offset=0 if post else offset, limit=1000 if post else limit, cefr=cefr, part_of_speech=part_of_speech,
@@ -736,7 +737,8 @@ def build_admin_router(repo, get_current_user):
             scanned = len(words)
             words = [w for w in words
                      if (not entry_type or (w.get("entry_type") or "word") == entry_type)
-                     and (not quality or quality in w["quality"]["blocking"] or quality in w["quality"]["warnings"])]
+                     and (not quality or quality in w["quality"]["blocking"] or quality in w["quality"]["warnings"])
+                     and (not collection or w.get("content_collection") == collection)]
             return {"total": len(words), "words": words[offset:offset + limit],
                     "scanned": scanned, "scan_complete": scanned >= total}
         return {"total": total, "words": words}
@@ -858,6 +860,10 @@ def build_admin_router(repo, get_current_user):
     # NVIDIA editorial pre-review (migration 024): advice stored apart from content.
     from admin_prereview import register_prereview_routes
     register_prereview_routes(router, repo, get_current_admin, edit_word)
+
+    # Track B content (listening, drills, word collections; migration 030)
+    from admin_content_v2 import register_content_v2_routes
+    register_content_v2_routes(router, repo, get_current_admin)
 
     # ------------------------------------------------------------------ #
     # READING ARTICLES — same review lifecycle as words (migration 021)
