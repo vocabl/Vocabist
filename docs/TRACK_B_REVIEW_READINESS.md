@@ -57,6 +57,7 @@ published.**
 | 11 | No level or flag filter in the collections screen (the API had both) | `content.tsx` |
 | 12 | A content id (`i-m-afraid`) could not be found from the Review Queue search (headword search only) | `review_queue` |
 | 13 | The post-import audit's `skipped` block counted only same-headword conflicts, so the 9 same-id skips showed as "skipped 0" | `run_audit` / `audit_sql` |
+| 14 | The listening publish gate crashed (HTTP 500, `IndexError`) on a question whose answer index is outside its options, instead of refusing it | `content_pipeline/records.py` `validate_listening`; found by the new test in CI run 49620024722 |
 
 ## 4. Improvements implemented
 
@@ -123,6 +124,9 @@ published.**
 - **The audit markdown** prints this as a table and explains that `present` counts every id found in the table, whoever wrote it.
 - **Output is counts only:** no id leaves the tool. Existing audit keys are unchanged, and no production record or historical audit row is touched.
 
+**Validator:** `validate_listening` reports `answer_out_of_range` (blocking) for a bad answer key instead of
+raising, so the gate gives a clear 400.
+
 **QA sample:** `backend/tools/track_b_qa_sample.py` generates `docs/TRACK_B_QA_SAMPLE.md` (section 8).
 
 ## 5. Files changed
@@ -131,6 +135,7 @@ published.**
 |---|---|
 | `backend/admin_routes.py` | Archived words not publishable; reasons and CAS for reject and archive; reopen route; stricter bulk reject; id search in the queue |
 | `backend/admin_content_v2.py` | Publish only from REVIEW; reopen route; same-id flag; word validation and library-aware readiness in detail; id search |
+| `backend/content_pipeline/records.py` | `answer_out_of_range` instead of a crash in `validate_listening` |
 | `backend/tools/content_v2_import.py` | `skip_reasons`, `reconcile_sql`, `reconcile`, reconciliation in the audit report and markdown |
 | `backend/tools/track_b_qa_sample.py` | New: deterministic 25-item sample and checklist |
 | `frontend/app/admin/review.tsx`, `frontend/app/admin/content.tsx` | The UI improvements above |
@@ -177,7 +182,20 @@ published.**
 - learner invisibility of drafts;
 - the import regression suite (`test_import_then_rerun_and_nothing_else_changes`, `test_audit_after_import_accounts_for_every_record_and_writes_nothing`).
 
-CI results for the final commit are recorded in the pull request.
+**CI on `e582ac8`** (the last code commit):
+
+| Workflow | Run | Result |
+|---|---|---|
+| Backend tests, `test` job | [49621274695](https://github.com/vocabl/Vocabist/actions/runs/49621274695) | 1,837 passed, 0 failed, 16 skipped. The skipped tests need PostgreSQL and run in the jobs below |
+| Backend tests, `postgres17` | same run | 72 passed, including the content import, backup and v2 workflow tests and the new reconciliation test |
+| Backend tests, `postgres` | same run | 259 passed and 2 passed |
+| Backend tests, `e2e-api`, `docker`, `powershell-5-1` | same run | passed |
+| Frontend checks | [49621280124](https://github.com/vocabl/Vocabist/actions/runs/49621280124) | 426 of 426 tests; typecheck and lint clean; Expo SDK "Dependencies are up to date" |
+| Admin web checks | [49621286293](https://github.com/vocabl/Vocabist/actions/runs/49621286293) | unit 25/25, UI 35/35; lint and typecheck clean; production build and smoke test passed |
+| Secret scan | [49621276169](https://github.com/vocabl/Vocabist/actions/runs/49621276169), [49621289494](https://github.com/vocabl/Vocabist/actions/runs/49621289494) | passed |
+
+The first CI run on `ee93b14` ([49620024722](https://github.com/vocabl/Vocabist/actions/runs/49620024722)) failed one new test.
+It exposed problem 14, fixed in `e582ac8`; no test was weakened.
 
 ## 8. The 25-item QA sample
 
