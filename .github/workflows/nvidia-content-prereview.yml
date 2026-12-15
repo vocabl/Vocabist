@@ -42,6 +42,7 @@ jobs:
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v4
+        id: checkout
 
       - uses: actions/setup-python@v5
         with:
@@ -73,7 +74,7 @@ jobs:
         run: python tools/nvidia_prereview.py --include-phase6 --limit "${{ github.event.inputs.limit || '400' }}" --sleep 1
 
       - name: Report
-        if: always()
+        if: always() && steps.checkout.outcome == 'success'   # runs the checked-out tool
         run: |
           python tools/nvidia_prereview.py --report-only --include-phase6 --report prereview_report.md || true
           [ -f prereview_report.md ] && head -c 60000 prereview_report.md >> "$GITHUB_STEP_SUMMARY" || true

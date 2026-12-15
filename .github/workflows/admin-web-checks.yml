@@ -33,6 +33,7 @@ jobs:
       ADMIN_WEB_ORIGIN: http://localhost:3000
     steps:
       - uses: actions/checkout@v4
+        id: checkout
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -45,7 +46,7 @@ jobs:
           npm ls next react react-dom typescript --depth=0
 
       - name: Lockfile for review (uploaded, never committed by CI)
-        if: always()
+        if: always() && steps.checkout.outcome == 'success'   # reads the checked-out package-lock.json
         run: |
           mkdir -p "$RUNNER_TEMP/lock"
           cp package-lock.json "$RUNNER_TEMP/lock/" 2>/dev/null || true

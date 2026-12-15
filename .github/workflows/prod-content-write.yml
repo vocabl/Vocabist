@@ -118,12 +118,14 @@ jobs:
 
       - name: Summary (aggregates only)
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: |
           f="$RUNNER_TEMP/library-write/summary.md"
           if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
 
       - name: Remove local output
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: rm -rf "$RUNNER_TEMP/library-write"
 
   backup-gate:
@@ -213,10 +215,12 @@ jobs:
 
       - name: Summary (fixed categories and counts only)
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: |
           f="$RUNNER_TEMP/backup-verify/summary.md"
           if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
 
       - name: Remove local files
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: rm -rf "$RUNNER_TEMP/backup-in" "$RUNNER_TEMP/backup-verify" "$RUNNER_TEMP/run.json" "$RUNNER_TEMP/artifacts.json"

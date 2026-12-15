@@ -62,7 +62,7 @@ jobs:
         # compare backend/fsrs_scheduler.py with it; the app itself does not depend on it.
         # requirements-legacy-mongo.txt: the tests below use DB_BACKEND=mongo as an inert placeholder
         # (server.repo is replaced), which needs the legacy driver; the production image does not install it.
-        run: pip install -r requirements.txt -r requirements-legacy-mongo.txt -c constraints.txt pytest==9.1.1 fsrs==6.3.4
+        run: pip install -r requirements.txt -r requirements-legacy-mongo.txt -c constraints.txt pytest==9.1.1 fsrs==6.3.4 pyyaml==6.0.3
 
       - name: Compile check
         run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py content_listing.py library_quality.py library_import_plan.py tools/library_import.py tools/library_write.py content_batches/*.py content_pipeline/*.py tools/content_generate.py content_v2.py content_v2_plan.py admin_content_v2.py tools/content_v2_import.py tools/content_backup.py tools/content_v2_qa.py tools/audio_benchmark.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py answer_leak.py tools/answer_leak_audit.py content_ingest.py vocab_schema.py vocab_generation.py generation_job_store.py ai/jobs.py ai/health.py ai/budget.py ai/monitor.py ai/state_backend.py ai/diagnostics.py ai/deployment.py ai/policy.py ai/pricing.py ai/benchmark_summary.py tools/ai_benchmark_summary.py tools/word_key_repair.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py knowledge_graph.py learning_paths.py scenarios.py scenario_content.py practice_recommendations.py reading_intelligence.py expressions.py expression_content.py ai/speech_assessment.py tools/content_audit.py reading_tools.py content_audit_rules.py content_corrections.py tools/phase5_audit.py tools/apply_content_corrections.py tools/classify_migrations.py tools/prod_migrate.py tools/ai_settings_capture.py tools/ai_model_compat_probe.py ai/tasks/rerank.py tools/retrieval_quality_experiment.py tests/e2e/prod_smoke.py db/*.py
@@ -174,6 +174,7 @@ jobs:
           tests/test_content_v2_import.py
           tests/test_content_v2_qa.py
           tests/test_audio_benchmark.py
+          tests/test_workflow_paths.py
 
   postgres17:
     # Track B on the production major (Supabase runs PostgreSQL 17): migration 030, the encrypted
@@ -219,13 +220,13 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends postgresql-client-17
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
       - name: Install dependencies
-        run: pip install -r requirements.txt -r requirements-legacy-mongo.txt -c constraints.txt pytest==9.1.1 psycopg2-binary==2.9.10
+        run: pip install -r requirements.txt -r requirements-legacy-mongo.txt -c constraints.txt pytest==9.1.1 psycopg2-binary==2.9.10 pyyaml==6.0.3
       - name: Server and client are PostgreSQL 17
         run: |
           psql "$VOCABIST_PG_TEST_DSN" -tAc "SHOW server_version" | grep -q '^17\.'
           pg_dump --version | grep -q ' 17\.'
-      - name: Migration 030, backup format 2 and the content import on PostgreSQL 17
-        run: python -m pytest -q -rs tests/test_content_backup.py tests/test_content_v2_import.py
+      - name: Migration 030, backup format 2, the content import and the v2 dry-run job on PostgreSQL 17
+        run: python -m pytest -q -rs tests/test_content_backup.py tests/test_content_v2_import.py tests/test_pg_v2_dryrun_workflow.py
 
   postgres:
     runs-on: ubuntu-24.04

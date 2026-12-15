@@ -62,10 +62,12 @@ jobs:
 
       - name: Summary (aggregates only)
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: |
           f="$RUNNER_TEMP/library-import/summary.md"
           if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
 
       - name: Remove local output
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: rm -rf "$RUNNER_TEMP/library-import"

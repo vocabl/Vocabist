@@ -278,10 +278,13 @@ def markdown(s: dict) -> str:
 
 
 def run_dryrun(db_factory, a) -> dict:
+    # a live dry run reads production: it proves the target project first, like the import, and
+    # refuses before connecting when the full 64-hex project hash is missing
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", a.expect_project_sha256 or ""):
+        raise Stop("expected_project_fingerprint_missing")
     db = db_factory()
     try:
-        if a.expect_project_sha256:
-            check_identity(db, a.expect_project_sha256)
+        check_identity(db, a.expect_project_sha256)
         cand = _candidate_ids(a.kind)
         live = read_live(db, a.kind, cand)
     finally:

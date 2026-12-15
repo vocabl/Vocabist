@@ -73,6 +73,7 @@ jobs:
             --max-calls "${{ github.event.inputs.max_calls || '1400' }}"
       - name: Summary
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: '[ -f "$RUNNER_TEMP/bench/report.md" ] && head -c 60000 "$RUNNER_TEMP/bench/report.md" >> "$GITHUB_STEP_SUMMARY" || true'
       - uses: actions/upload-artifact@v4
         if: always()

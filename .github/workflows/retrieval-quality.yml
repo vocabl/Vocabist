@@ -113,6 +113,7 @@ jobs:
           if grep -rF "$NVIDIA_API_KEY" "$RUNNER_TEMP/retrieval"; then echo "::error::key in output"; exit 1; fi
       - name: Job summary
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: |
           { echo '```'; tail -c 60000 "$RUNNER_TEMP/retrieval/summary.txt" 2>/dev/null || echo "no summary"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

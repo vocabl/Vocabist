@@ -27,6 +27,12 @@ Related documents:
 - Work from `main` at or after the commit that added this runbook.
 - Have the production project ref ready and compute its hash:
   `printf '%s' '<ref>' | sha256sum`. The expected value starts with `37c182885dce`.
+  - **Production content v2 and Production content backup need all 64 hex characters**, for the
+    dry run as well as the import. Both workflows reject anything else before they read
+    production. Production content v2 also marks the input as required and names the mistake
+    when it is given the 12-character fingerprint.
+  - **Production database migrations** (`expect_fingerprint`) takes the 12-character fingerprint
+    that `ai-audit` prints. The two values are not interchangeable.
 - Be ready to approve the environment `vocabist-production-db` once per job.
 - Do not run two of these workflows at the same time. They share the concurrency group
   `vocabist-production-db`, so a second run waits for the first.
@@ -83,7 +89,8 @@ it writes.
 ## 3. Dry runs (read-only)
 
 Run **Actions → Production content v2** three times, with stage `dryrun` and kind `words`, then
-`listening`, then `drills`. Each run needs expected_project_sha256.
+`listening`, then `drills`. Each run needs expected_project_sha256: the full 64-hex SHA-256
+from §0, not the 12-hex fingerprint.
 
 Each run proves its session is read-only and checks the schema and RLS. It then prints the plan
 per category: insert, skip_identical, skip_existing, duplicate and invalid.

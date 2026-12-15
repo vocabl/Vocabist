@@ -93,6 +93,7 @@ jobs:
           if printf ',%s,' "$CATS" | grep -q ",$CAT,"; then echo "run=1" >> "$GITHUB_OUTPUT"; else echo "run=0" >> "$GITHUB_OUTPUT"; echo "not selected: $CAT"; fi
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+        id: checkout
         if: steps.inputs.outputs.run == '1'
         with:
           persist-credentials: false
@@ -132,7 +133,7 @@ jobs:
           --max-calls "$CALLS" --time-limit-min "$MINUTES" --min-interval "$GAP" --run-id "$RUN_ID"
 
       - name: Report
-        if: always() && steps.inputs.outputs.run == '1'
+        if: always() && steps.inputs.outputs.run == '1' && steps.checkout.outcome == 'success'
         run: |
           python tools/content_generate.py report --run "$RUNNER_TEMP/gen" || true
           if [ -f "$RUNNER_TEMP/gen/report.md" ]; then cat "$RUNNER_TEMP/gen/report.md" >> "$GITHUB_STEP_SUMMARY"; fi

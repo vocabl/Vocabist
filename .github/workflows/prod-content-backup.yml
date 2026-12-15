@@ -112,6 +112,7 @@ jobs:
 
       - name: Summary (fixed categories and counts only)
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: |
           f="$RUNNER_TEMP/content-backup/summary.md"
           if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
@@ -131,4 +132,5 @@ jobs:
 
       - name: Remove local output
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: rm -rf "$RUNNER_TEMP/content-backup"

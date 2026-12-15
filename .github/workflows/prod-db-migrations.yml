@@ -121,6 +121,7 @@ jobs:
 
       - name: Summary
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import json, os, pathlib

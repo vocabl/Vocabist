@@ -7,6 +7,8 @@ name: Production content v2 (manual; dry run READ-ONLY, or WRITES word / listeni
 #
 # stage = dryrun: READ-ONLY. Write probe refused, every query proven read-only, schema and RLS
 #   checks, the per-category plan (insert / skip / duplicate / invalid). Writes nothing.
+#   Needs expected_project_sha256 (the full 64-hex SHA-256 of the project ref) like the import:
+#   a connection to any other project stops before anything is read.
 # stage = import: WRITES new rows only, as REVIEW (pending review) with provenance AI_GENERATED, one
 #   audit row each, in one transaction. Never updates, deletes or publishes; touches no learner table.
 #
@@ -42,9 +44,9 @@ on:
         options: [words, listening, drills]
         default: words
       expected_project_sha256:
-        description: "SHA-256 (64 hex) of the production Supabase project ref: printf '%s' '<ref>' | sha256sum"
+        description: "Required for dryrun and import: the full 64-hex SHA-256 of the production Supabase project ref (printf '%s' '<ref>' | sha256sum). Not the 12-hex fingerprint printed by prod-db-migrations ai-audit."
         type: string
-        default: ""
+        required: true
       confirm:
         description: "import only: type exactly insert-<kind>-drafts"
         type: string
@@ -88,7 +90,11 @@ jobs:
         env:
           FP: ${{ inputs.expected_project_sha256 }}
         run: |
-          printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex"; exit 1; }
+          # the dry run reads production, so it proves the target project first, exactly like the import
+          if printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{12}'; then
+            echo "::error::expected_project_sha256 is the 12-hex ai-audit fingerprint; give the full 64-hex SHA-256 of the project ref"; exit 1
+          fi
+          printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex (the full SHA-256 of the project ref)"; exit 1; }
           echo "inputs ok"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
         with:
@@ -108,11 +114,13 @@ jobs:
           --expect-project-sha256 "$FP"
       - name: Summary (aggregates only)
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: |
           f="$RUNNER_TEMP/v2/summary.md"
           if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
       - name: Remove local output
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: rm -rf "$RUNNER_TEMP/v2"
 
   backup-gate:
@@ -205,11 +213,13 @@ jobs:
           --require-tables "$TABLES"
       - name: Summary (fixed categories and counts only)
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: |
           f="$RUNNER_TEMP/backup-verify/summary.md"
           if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
       - name: Remove local files
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: rm -rf "$RUNNER_TEMP/backup-in" "$RUNNER_TEMP/backup-verify" "$RUNNER_TEMP/run.json" "$RUNNER_TEMP/artifacts.json"
 
   import:
@@ -258,9 +268,11 @@ jobs:
           --actor "workflow:prod-content-v2 run $RUN_ID"
       - name: Summary (aggregates only)
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: |
           f="$RUNNER_TEMP/v2/summary.md"
           if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
       - name: Remove local output
         if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: rm -rf "$RUNNER_TEMP/v2"
