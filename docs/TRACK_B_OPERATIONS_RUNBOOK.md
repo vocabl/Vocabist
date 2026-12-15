@@ -172,3 +172,34 @@ Content audio is off by default. While it is off, the app uses the phone's own v
   delete cascades into learner data.
 - **Whole-table recovery:** follow `docs/INDEPENDENT_CONTENT_BACKUP_RUNBOOK.md` §9. It restores into
   a disposable database first and is never pointed at production without a separate decision.
+
+## Production record (15 Dec 2026)
+
+Project fingerprint `37c182885dce` in every run. All runs on `main`; evidence is in each run's log and
+step summary (aggregates only), and in the backup artifacts' `manifest.public.json`.
+
+| Step | Run | Commit | Result |
+|---|---|---|---|
+| Migration 030 | 49506830316 | 7511095 | `M030_RESULT APPLIED`; 2 tables RLS, no policies, service_role without DELETE; 0 rows; no drift |
+| Dry run words | 49550049186 | f71ba5c | `dry_run_ok`; insert 1,143 (602 / 347 / 194), skip_existing 9 (5 / 3 / 1), 0 duplicate, 0 invalid |
+| Dry run listening | 49550412031 | f71ba5c | `dry_run_ok`; insert 385 |
+| Dry run drills | 49550678460 | f71ba5c | `dry_run_ok`; insert 1,032 |
+| Backup before words | 49551575288 | f71ba5c | format 2, restore rehearsal passed; words 5,726, audit 1,117 |
+| Import words | 49552566689 | f71ba5c | backup gate verified 49551575288; `imported`, 1,143 rows as written, previously stored rows unchanged |
+| Backup before listening | 49553838956 | f71ba5c | format 2, passed; words 6,869 (+1,143), audit 2,260 (+1,143) |
+| Import listening | 49554256375 | f71ba5c | backup gate verified 49553838956; `imported`, 385 rows |
+| Backup before drills | 49554867255 | f71ba5c | format 2, passed; listening 385, drills 0, audit 2,645 (+385) |
+| Import drills, attempt 1 | 49555394391 | f71ba5c | backup gate failed installing the PostgreSQL client (packages.microsoft.com 403); import job skipped, nothing written |
+| Import drills, attempt 2 | 49555969850 | f71ba5c | stuck in queue for 40 minutes; cancelled before any job started |
+| Import drills, attempt 3 | 49563185031 | 15fbc34 | **waiting for environment approval** (see below) |
+
+The 9 skipped words already exist in production under the same canonical key with different
+content; the import never overwrites, so they keep their current content and no collection.
+
+All imported rows are REVIEW, provenance AI_GENERATED, `reviewed_by` NULL: nothing was published.
+
+Drills: run 49563185031 waits on `vocabist-production-db`. The earlier runs were approved by the agent on
+the owner's instruction; this approval returned HTTP 403, so it needs the owner's approval in the
+Actions UI. Backup 49554867255 stays valid until 15 Dec 13:49 UTC + 24 h; its version check holds
+for 15fbc34 (no migration, dataset or tool change since f71ba5c). If it expires, make a new backup and
+dispatch a new import; do not reuse older backups.
