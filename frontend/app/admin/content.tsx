@@ -13,9 +13,10 @@ import { ScrollView } from '@/src/components/Scrollable';
 import { ApiError } from '@/src/api/client';
 import { adminApi, type ContentV2Kind, type LibraryStatus } from '@/src/api/admin';
 import { AdminHeader, Loading, StatusBadge, Tag, adminStyles } from '@/src/components/admin/AdminUI';
-import { gateCodes, qualityText } from '@/src/utils/adminReview';
+import { auditLine, gateCodes, qualityText, reasonReady, reviewErrorText } from '@/src/utils/adminReview';
 import {
-  COLLECTION_NAMES, STATUS_NAMES, V2_KINDS, V2_STATUSES, bulkReady, bulkSummary, facetChips, metaLines, selectable,
+  COLLECTION_NAMES, FLAG_NAMES, STATUS_NAMES, V2_KINDS, V2_STATUSES, bulkReady, bulkSummary, facetChips, metaLines, selectable,
+  wordReviewLines,
 } from '@/src/utils/adminContentV2';
 
 const PAGE = 20;
@@ -37,6 +38,9 @@ export default function AdminContentV2() {
   const [status, setStatus] = useState<LibraryStatus | null>(null);
   const [group, setGroup] = useState<string | null>(null);
   const [collection, setCollection] = useState<string | null>(null);
+  const [level, setLevel] = useState<string | null>(null);
+  const [flag, setFlag] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
@@ -50,7 +54,7 @@ export default function AdminContentV2() {
   const [bulkReason, setBulkReason] = useState('');
   const [bulkReviewed, setBulkReviewed] = useState(false);
 
-  const f = { q: search, status, group, collection, offset, limit: PAGE };
+  const f = { q: search, status, group, collection, level, flag, offset, limit: PAGE };
   const q = useQuery({ queryKey: ['admin-content-v2', kind, f], queryFn: () => adminApi.contentV2(kind, f) });
   const detailQ = useQuery({ queryKey: ['admin-content-v2-item', kind, open], enabled: !!open,
     queryFn: () => adminApi.contentV2Item(kind, open as string) });
@@ -59,7 +63,7 @@ export default function AdminContentV2() {
   const words = kind === 'words';
 
   const reset = (next: Partial<{ kind: ContentV2Kind }> = {}) => {
-    if (next.kind) { setKind(next.kind); setGroup(null); setCollection(null); }
+    if (next.kind) { setKind(next.kind); setGroup(null); setCollection(null); setLevel(null); setFlag(null); }
     setOffset(0); setOpen(null); setPicked([]); setTyped('');
   };
 
@@ -68,7 +72,8 @@ export default function AdminContentV2() {
     try { const r = await fn(); setMsg((m) => ({ ...m, [key]: typeof r === 'string' ? r : ok })); await q.refetch(); if (open) detailQ.refetch(); }
     catch (e) {
       const codes = e instanceof ApiError ? gateCodes(e.detail) : [];
-      const text = e instanceof Error && e.message ? e.message : 'Failed';
+      const text = reviewErrorText(e instanceof ApiError ? e.status : undefined, e instanceof Error ? e.message : undefined);
+      if (e instanceof ApiError && e.status === 409) { void q.refetch(); if (open) void detailQ.refetch(); }
       setMsg((m) => ({ ...m, [key]: codes.length ? `${text}: ${codes.map(qualityText).join('; ')}` : text }));
     } finally { setBusy(false); }
   };
@@ -92,7 +97,7 @@ export default function AdminContentV2() {
           <Chip key={k.kind} label={k.label} selected={kind === k.kind} onPress={() => reset({ kind: k.kind })} testID={`v2-kind-${k.kind}`} />
         ))}
       </View>
-      <Input placeholder="Search titles" value={search} onChangeText={(v) => { setSearch(v); reset(); }} testID="v2-search" />
+      <Input placeholder="Search titles or an exact id" value={search} onChangeText={(v) => { setSearch(v); reset(); }} testID="v2-search" />
       <View style={rs.chips}>
         <Chip label="Any status" selected={!status} onPress={() => { setStatus(null); reset(); }} testID="v2-status-all" />
         {V2_STATUSES.map((s) => (
@@ -109,6 +114,22 @@ export default function AdminContentV2() {
           );
         })}
       </View>
+      <View style={rs.chips}>
+        <Chip label="Any level" selected={!level} onPress={() => { setLevel(null); reset(); }} testID="v2-level-all" />
+        {facetChips(data?.by_level).map((l) => (
+          <Chip key={l.slug} label={`${l.slug} (${l.count})`} selected={level === l.slug} testID={`v2-level-${l.slug}`}
+            onPress={() => { setLevel(level === l.slug ? null : l.slug); reset(); }} />
+        ))}
+      </View>
+      {facetChips(data?.by_flag, FLAG_NAMES).length ? (
+        <View style={rs.chips}>
+          <Chip label="Any flag" selected={!flag} onPress={() => { setFlag(null); reset(); }} testID="v2-flag-all" />
+          {facetChips(data?.by_flag, FLAG_NAMES).map((fl) => (
+            <Chip key={fl.slug} label={`${fl.name} (${fl.count})`} selected={flag === fl.slug} testID={`v2-flag-${fl.slug}`}
+              onPress={() => { setFlag(flag === fl.slug ? null : fl.slug); reset(); }} />
+          ))}
+        </View>
+      ) : null}
       {words ? (
         <Pressable onPress={() => router.push('/admin/review' as Href)} style={rs.btn} testID="v2-words-review">
           <AppText size={13} color={c.brand}>Words are published from the Review Queue</AppText>
@@ -177,7 +198,7 @@ export default function AdminContentV2() {
                 </View>
                 {x.flags.length || x.edited_since_import ? (
                   <View style={rs.chips}>
-                    {x.flags.map((fl) => <Tag key={fl} label={fl.replace(/_/g, ' ')} tone="warn" />)}
+                    {x.flags.map((fl) => <Tag key={fl} label={FLAG_NAMES[fl] ?? fl.replace(/_/g, ' ')} tone="warn" />)}
                     {x.edited_since_import ? <Tag label="edited since import" /> : null}
                   </View>
                 ) : null}
@@ -204,33 +225,66 @@ export default function AdminContentV2() {
                           {(preview.examples ?? []).map((e: string) => <AppText key={e} size={12} color={c.muted}>{`• ${e}`}</AppText>)}
                         </>
                       ) : null}
-                      {words && d.draft ? (
-                        <>
-                          <AppText size={13}>{d.draft.simple_definition}</AppText>
-                          {d.draft.example ? <AppText size={12} color={c.muted}>{`“${d.draft.example}”`}</AppText> : null}
-                        </>
+                      {words && (d.stored ?? d.draft) ? (
+                        <View style={{ gap: 4 }} testID={`v2-word-${x.id}`}>
+                          {x.stored_differs ? (
+                            <AppText size={12} color={c.error} testID={`v2-same-id-${x.id}`}>
+                              A different, earlier word is stored under this id. The import did not overwrite it: the lines below
+                              show the stored word, which is what learners would get if it were published.
+                            </AppText>
+                          ) : null}
+                          {wordReviewLines(d.stored ?? d.draft ?? {}).map((l) => (
+                            <AppText key={l} size={12} color={c.onSurfaceTertiary}>{l}</AppText>
+                          ))}
+                        </View>
                       ) : null}
                       {d.readiness.blocking.map((b) => <Tag key={b.code} label={`Blocks: ${qualityText(b.code)}`} tone="warn" />)}
-                      {(d.audit ?? []).slice(0, 5).map((a) => (
-                        <AppText key={a.id} size={11} color={c.muted}>{`${a.created_at ?? ''} ${a.action} ${a.to_status ?? ''} by ${a.actor}${a.reason ? ` · ${a.reason}` : ''}`}</AppText>
-                      ))}
-                      {!words && x.status !== 'NOT_IMPORTED' ? (
+                      {(d.readiness.warnings ?? []).map((w) => <Tag key={'w' + w.code} label={qualityText(w.code)} />)}
+                      {(d.validation?.errors ?? []).map((v) => <Tag key={'ve' + v.code} label={`Invalid: ${qualityText(v.code)}`} tone="warn" />)}
+                      {(d.validation?.warnings ?? []).map((v) => <Tag key={'vw' + v.code} label={qualityText(v.code)} />)}
+                      {(d.audit ?? []).length ? <AppText size={12} weight="medium">Review history</AppText> : null}
+                      {(d.audit ?? []).map((a) => <AppText key={a.id} size={11} color={c.muted}>{auditLine(a)}</AppText>)}
+                      {d.stored && x.status === 'ARCHIVED' ? (
                         <>
-                          {x.status !== 'PUBLISHED' ? (
+                          <Input placeholder="Reason for reopening" value={reason[x.id] ?? ''}
+                            onChangeText={(v) => setReason((r) => ({ ...r, [x.id]: v }))} testID={`v2-reopen-reason-${x.id}`} />
+                          <Pressable onPress={() => run(x.id, () => (words ? adminApi.reopen(x.id, (reason[x.id] ?? '').trim())
+                            : adminApi.contentV2Reopen(kind, x.id, (reason[x.id] ?? '').trim())), 'Reopened for review')}
+                            disabled={busy || !reasonReady(reason[x.id])} style={[rs.action, rs.outline]} testID={`v2-reopen-${x.id}`}>
+                            <AppText size={13} weight="medium" color={c.brand}>Reopen for review</AppText>
+                          </Pressable>
+                        </>
+                      ) : null}
+                      {!words && x.status !== 'NOT_IMPORTED' && x.status !== 'ARCHIVED' ? (
+                        <>
+                          {x.status === 'REVIEW' ? (
                             <>
                               <Pressable onPress={() => setReviewed((r) => ({ ...r, [x.id]: !r[x.id] }))} style={rs.check}
                                 accessibilityRole="checkbox" accessibilityState={{ checked: !!reviewed[x.id] }} testID={`v2-reviewed-${x.id}`}>
                                 <Icon name={reviewed[x.id] ? 'checkbox-marked' : 'checkbox-blank-outline'} size={20} color={c.brand} />
                                 <AppText size={13} style={{ flex: 1 }}>I reviewed this: accurate English, answers and explanations</AppText>
                               </Pressable>
-                              <Pressable onPress={() => run(x.id, () => adminApi.contentV2Publish(kind, x.id, !!reviewed[x.id]), 'Published')}
-                                disabled={busy || !reviewed[x.id]} style={[rs.action, { backgroundColor: c.brand, opacity: reviewed[x.id] ? 1 : 0.5 }]}
-                                testID={`v2-publish-${x.id}`}>
-                                <AppText size={13} weight="medium" color={c.onBrand}>Publish</AppText>
-                              </Pressable>
+                              {confirming === x.id ? (
+                                <View style={{ gap: 6 }} testID={`v2-confirm-${x.id}`}>
+                                  <AppText size={13} weight="medium">Publish to learners? Every learner will see it.</AppText>
+                                  <Pressable onPress={() => { setConfirming(null); void run(x.id, () => adminApi.contentV2Publish(kind, x.id, !!reviewed[x.id]), 'Published'); }}
+                                    disabled={busy} style={[rs.action, { backgroundColor: c.brand }]} testID={`v2-confirm-yes-${x.id}`}>
+                                    <AppText size={13} weight="medium" color={c.onBrand}>Yes, publish</AppText>
+                                  </Pressable>
+                                  <Pressable onPress={() => setConfirming(null)} style={[rs.action, rs.outline]} testID={`v2-confirm-no-${x.id}`}>
+                                    <AppText size={13} weight="medium" color={c.onSurfaceTertiary}>Cancel</AppText>
+                                  </Pressable>
+                                </View>
+                              ) : (
+                                <Pressable onPress={() => setConfirming(x.id)}
+                                  disabled={busy || !reviewed[x.id]} style={[rs.action, { backgroundColor: c.brand, opacity: reviewed[x.id] ? 1 : 0.5 }]}
+                                  testID={`v2-publish-${x.id}`}>
+                                  <AppText size={13} weight="medium" color={c.onBrand}>Publish…</AppText>
+                                </Pressable>
+                              )}
                             </>
                           ) : null}
-                          {x.status !== 'ARCHIVED' ? (
+                          {x.status === 'REVIEW' || x.status === 'PUBLISHED' ? (
                             <>
                               <Input placeholder="Reason for rejecting" value={reason[x.id] ?? ''}
                                 onChangeText={(v) => setReason((r) => ({ ...r, [x.id]: v }))} testID={`v2-reason-${x.id}`} />
@@ -241,7 +295,7 @@ export default function AdminContentV2() {
                             </>
                           ) : null}
                         </>
-                      ) : !words ? (
+                      ) : !words && x.status === 'NOT_IMPORTED' ? (
                         <AppText size={12} color={c.muted}>Not imported yet: it can be reviewed here after the owner runs the import.</AppText>
                       ) : null}
                     </View>

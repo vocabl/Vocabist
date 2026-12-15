@@ -345,6 +345,11 @@ def test_audit_after_import_accounts_for_every_record_and_writes_nothing(pgdb, t
         assert a["skipped_identity_keys"] == 1 and inserted == a["dataset_records"] - 1
         assert g["skipped"]["n"] == 1 and g["skipped"]["collection_set"] == 0 and g["skipped"]["import_audit_rows"] == 0
         assert g["skipped"]["by_status"] == {"PUBLISHED": 1} and g["skipped"]["updated_after_first_import"] == 0
+    rec = a["reconciliation"]
+    assert rec["accounted"] is True and rec["records"]["inserted_by_import"] == inserted
+    assert rec["records"]["same_headword_other_id"] == (1 if kind == "words" else 0)
+    assert rec["records"]["same_id_conflict_content_differs"] == rec["records"]["missing"] == 0
+    assert rec["audit_anomalies"] == {"ids_with_several_import_rows": 0, "import_rows_without_stored_record": 0}
     if kind == "listening":
         assert c["answer_index_out_of_range"] == 0
     assert pgdb.psql("SELECT md5(string_agg(to_jsonb(t)::text, ',' ORDER BY 1)) FROM (SELECT * FROM public.content_audit_log) t") == state
@@ -442,3 +447,64 @@ def test_corrections_file_is_whitelisted_and_matches_the_dataset():
         fixed = I.corrected_rows(kind, rows)
         for i in {c["id"] for c in corrections}:
             assert validate(fixed[i])["problems"] == [], i
+
+
+# ------------------------------------------------------------------ reconciliation (the Track B 9-word case)
+def test_skip_reasons_name_same_id_conflicts_apart_from_same_headword_conflicts():
+    p0 = full_plan("words")
+    a, b = [i for i in p0["items"] if i["action"] == "insert"][:2]
+    stored = [{**a["row"], "simple_definition": "an older, different word"},           # same id, other content
+              {**b["row"], "id": "older-" + b["id"]}]                                   # same headword, other id
+    r = I.skip_reasons(full_plan("words", stored))
+    assert r == {"same_id_content_differs": 1, "same_identity_other_id": 1}
+    s = I.public_summary("words", full_plan("words", stored), None, "test")
+    assert s["skip_existing_by_reason"] == r and "same id 1" in I.markdown(s)
+
+
+def test_reconcile_puts_every_dataset_record_in_exactly_one_category():
+    p = P.plan("drills", P.source_entries("drills", dataset.load), [])
+    plan_rows = {i["id"]: i["row"] for i in p["items"] if i.get("row")}
+    ids = sorted(plan_rows)
+    ins, conflict, identical, missing = ids[:5], ids[5], ids[6], ids[7]
+    stored = {i: dict(plan_rows[i]) for i in ins + [identical]}
+    stored[conflict] = {**plan_rows[conflict], "text": "an earlier drill under the same id"}
+    info = {"import_audited": {i: 1 for i in ins} | {ins[0]: 2, "ghost": 1},
+            "updated_after_insert": [ins[1], conflict]}
+    rest = [i for i in ids if i not in stored and i != missing]
+    stored.update({i: dict(plan_rows[i]) for i in rest})
+    info["import_audited"].update({i: 1 for i in rest})
+    r = I.reconcile("drills", plan_rows, stored, info, set(), invalid=2)
+    c = r["records"]
+    assert c["inserted_by_import"] == len(ins) + len(rest) and c["same_id_conflict_content_differs"] == 1
+    assert c["same_id_identical_not_audited"] == 1 and c["missing"] == 1 and c["invalid_in_dataset"] == 2
+    assert r["accounted"] is True and sum(c.values()) == len(plan_rows) + 2
+    assert r["updated_after_insert"] == {"inserted_by_import": 1, "pre_existing_same_id": 1}
+    assert r["audit_anomalies"] == {"ids_with_several_import_rows": 1, "import_rows_without_stored_record": 1}
+    md = I.audit_markdown({"kind": "drills", "dataset_version": "v", "result": "audit_ok", "project_fingerprint_prefix": "x",
+                           "safety": {}, "dataset_records": len(plan_rows), "audit": {}, "content": {}, "reconciliation": r})
+    assert "Same id already stored with different content: skipped, not overwritten | 1 |" in md and "adds up" in md
+    for i in ids:                                                            # counts only: no id leaves the tool
+        assert i not in json.dumps(r)
+
+
+@needs_pg
+def test_audit_reports_a_same_id_earlier_word_and_its_later_update(pgdb, tmp_path):
+    """Production: 9 dataset ids already held other AI words; the import skipped them, the old audit reported
+    'skipped 0' and three of them had a later updated_at. The reconciliation names all of it."""
+    some = [i for i in full_plan("words")["items"] if i["action"] == "insert"][3]
+    pgdb.psql("INSERT INTO public.words (id, headword, canonical_key, status, provenance) VALUES "
+              f"($i${some['id']}$i$, 'an earlier entry', $k${some['row']['canonical_key']}$k$, 'REVIEW', 'AI_GENERATED')")
+    n = dry("words", tmp_path / "d", pgdb)
+    d = json.loads((tmp_path / "d" / "summary.json").read_text())
+    assert d["skip_existing_by_reason"] == {"same_id_content_differs": 1, "same_identity_other_id": 0}
+    rc, r = imp("words", tmp_path / "i", pgdb, n)
+    assert rc == 0 and r["result"] == "imported"
+    pgdb.psql(f"UPDATE public.words SET created_at = now() - interval '1 hour' WHERE id = $i${some['id']}$i$")   # trigger: updated_at = now()
+    rc, a = audit("words", tmp_path / "a", pgdb)
+    rec = a["reconciliation"]
+    assert rc == 0 and rec["accounted"] is True
+    assert rec["records"]["same_id_conflict_content_differs"] == 1 and rec["records"]["inserted_by_import"] == a["dataset_records"] - 1
+    assert rec["updated_after_insert"] == {"inserted_by_import": 0, "pre_existing_same_id": 1}
+    assert a["audit"]["present"] == a["dataset_records"] and a["audit"]["audit_import_rows"] == a["dataset_records"] - 1
+    md = (tmp_path / "a" / "summary.md").read_text() if (tmp_path / "a" / "summary.md").exists() else I.audit_markdown(a)
+    assert "Same id already stored with different content" in md and some["id"] not in md

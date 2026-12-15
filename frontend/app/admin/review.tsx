@@ -12,8 +12,9 @@ import { ApiError } from '@/src/api/client';
 import { adminApi, ReviewWord } from '@/src/api/admin';
 import { AdminHeader, Loading, Tag, StatusBadge, adminStyles } from '@/src/components/admin/AdminUI';
 import {
-  ENTRY_TYPES, PROVENANCES, QUALITY_FILTERS, batchLabel, blockingAfterReview, editChanges, formatList, gateCodes,
-  importSummary, qualityText, type ContentBatch, type EditDraft,
+  COLLECTIONS, COLLECTION_LABELS, ENTRY_TYPES, PROVENANCES, QUALITY_FILTERS, REVIEW_PAGE, auditLine, batchLabel,
+  blockingAfterReview, editChanges, formatList, gateCodes, importSummary, qualityText, reasonReady, reviewErrorText,
+  type ContentBatch, type EditDraft,
 } from '@/src/utils/adminReview';
 import { ScrollView } from '@/src/components/Scrollable';
 
@@ -42,7 +43,8 @@ function omit<T>(o: Record<string, T>, key: string): Record<string, T> {
   return out;
 }
 
-function Chips({ values, value, onChange, testPrefix }: { values: string[]; value: string; onChange: (v: string) => void; testPrefix: string }) {
+function Chips({ values, value, onChange, testPrefix, labels }: { values: string[]; value: string; onChange: (v: string) => void;
+  testPrefix: string; labels?: Record<string, string> }) {
   const { colors: c } = useTheme();
   return (
     <View style={rStyles.tags}>
@@ -50,7 +52,7 @@ function Chips({ values, value, onChange, testPrefix }: { values: string[]; valu
         <Pressable key={v || 'all'} onPress={() => onChange(v)} testID={`${testPrefix}-${v || 'all'}`}
           accessibilityRole="button" accessibilityState={{ selected: value === v }}
           style={[rStyles.chip, value === v && { borderColor: c.brand, backgroundColor: c.brand + '14' }]}>
-          <AppText size={12} color={value === v ? c.brand : c.onSurfaceTertiary}>{v || 'All'}</AppText>
+          <AppText size={12} color={value === v ? c.brand : c.onSurfaceTertiary}>{labels?.[v] ?? (v || 'All')}</AppText>
         </Pressable>
       ))}
     </View>
@@ -68,6 +70,11 @@ export default function AdminReview() {
   const [entryType, setEntryType] = useState('');
   const [provenance, setProvenance] = useState('');
   const [quality, setQuality] = useState('');
+  const [collection, setCollection] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [reason, setReason] = useState<Record<string, string>>({});
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [auditOpen, setAuditOpen] = useState<string | null>(null);
   const [showBatches, setShowBatches] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -76,16 +83,22 @@ export default function AdminReview() {
   const [editing, setEditing] = useState<Record<string, EditDraft>>({});
 
   const q = useQuery({
-    queryKey: ['admin-review', search, cefr, pos, entryType, provenance, quality],
-    queryFn: () => adminApi.reviewQueue({ search, cefr, part_of_speech: pos, entry_type: entryType, provenance, quality }),
+    queryKey: ['admin-review', search, cefr, pos, entryType, provenance, quality, collection, offset],
+    queryFn: () => adminApi.reviewQueue({ search, cefr, part_of_speech: pos, entry_type: entryType, provenance, quality, collection }, offset),
   });
+  const auditQ = useQuery({ queryKey: ['admin-word-audit', auditOpen], enabled: !!auditOpen,
+    queryFn: () => adminApi.wordAudit(auditOpen as string) });
+  // every filter change starts again at the first page
+  const filter = (set: (v: string) => void) => (v: string) => { set(v); setOffset(0); setOpen(null); };
+  const total = q.data?.total ?? 0;
   const words = q.data?.words ?? [];
   const batchesQ = useQuery({ queryKey: ['admin-content-batches'], enabled: showBatches, queryFn: adminApi.contentBatches });
 
 
   const fail = (id: string, e: unknown, fallback: string) => {
     const codes = e instanceof ApiError ? gateCodes(e.detail) : [];
-    const text = e instanceof Error && e.message ? e.message : fallback;
+    const text = reviewErrorText(e instanceof ApiError ? e.status : undefined, e instanceof Error ? e.message : undefined, fallback);
+    if (e instanceof ApiError && e.status === 409) void q.refetch();
     setMsg((m) => ({ ...m, [id]: codes.length ? `${text}: ${codes.map(qualityText).join('; ')}` : text }));
   };
 
@@ -139,7 +152,7 @@ export default function AdminReview() {
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40 }]}>
       <AdminHeader title="Review Queue" subtitle={`${q.data?.total ?? 0} words awaiting review`} />
-      <Input icon="magnify" placeholder="Search headword" value={search} onChangeText={setSearch} testID="review-search" />
+      <Input icon="magnify" placeholder="Search headword or id" value={search} onChangeText={filter(setSearch)} testID="review-search" />
       <Pressable onPress={importExpressions} disabled={!!busy} style={rStyles.fieldBtn} testID="import-expressions">
         <AppText size={12} color={c.brand}>Import curated phrasal verbs & expressions (as REVIEW)</AppText>
       </Pressable>
@@ -163,16 +176,18 @@ export default function AdminReview() {
         </Card>
       ) : null}
       {msg.import ? <AppText size={11} color={c.muted} accessibilityLiveRegion="polite">{msg.import}</AppText> : null}
+      <AppText size={12} weight="medium" color={c.onSurfaceTertiary}>Collection (Track B)</AppText>
+      <Chips values={COLLECTIONS} value={collection} onChange={filter(setCollection)} testPrefix="review-collection" labels={COLLECTION_LABELS} />
       <AppText size={12} weight="medium" color={c.onSurfaceTertiary}>Level</AppText>
-      <Chips values={CEFR} value={cefr} onChange={setCefr} testPrefix="review-cefr" />
+      <Chips values={CEFR} value={cefr} onChange={filter(setCefr)} testPrefix="review-cefr" />
       <AppText size={12} weight="medium" color={c.onSurfaceTertiary}>Part of speech</AppText>
-      <Chips values={POS} value={pos} onChange={setPos} testPrefix="review-pos" />
+      <Chips values={POS} value={pos} onChange={filter(setPos)} testPrefix="review-pos" />
       <AppText size={12} weight="medium" color={c.onSurfaceTertiary}>Content type</AppText>
-      <Chips values={ENTRY_TYPES} value={entryType} onChange={setEntryType} testPrefix="review-type" />
+      <Chips values={ENTRY_TYPES} value={entryType} onChange={filter(setEntryType)} testPrefix="review-type" />
       <AppText size={12} weight="medium" color={c.onSurfaceTertiary}>Source</AppText>
-      <Chips values={PROVENANCES} value={provenance} onChange={setProvenance} testPrefix="review-provenance" />
+      <Chips values={PROVENANCES} value={provenance} onChange={filter(setProvenance)} testPrefix="review-provenance" />
       <AppText size={12} weight="medium" color={c.onSurfaceTertiary}>Quality issue</AppText>
-      <Chips values={QUALITY_FILTERS} value={quality} onChange={setQuality} testPrefix="review-quality" />
+      <Chips values={QUALITY_FILTERS} value={quality} onChange={filter(setQuality)} testPrefix="review-quality" />
       {q.data?.scan_complete === false ? (
         <AppText size={11} color={c.muted}>{`Type and quality filters looked at the newest ${q.data.scanned} words only.`}</AppText>
       ) : null}
@@ -181,7 +196,11 @@ export default function AdminReview() {
         AI-written content; it does not skip any other check.
       </AppText>
 
-      {q.isLoading ? <Loading /> : words.length === 0 ? (
+      {total > 0 ? (
+        <AppText size={12} color={c.muted} testID="review-range">{`Showing ${offset + 1}-${offset + words.length} of ${total}`}</AppText>
+      ) : null}
+      {q.isError ? <AppText size={13} color={c.error} testID="review-error">The review queue could not load. Pull to retry or change a filter.</AppText> : null}
+      {q.isLoading ? <Loading /> : q.isError ? null : words.length === 0 ? (
         <View style={rStyles.empty}>
           <Icon name="check-circle-outline" size={28} color={c.success} />
           <AppText size={13} color={c.muted} style={{ marginTop: 8, textAlign: 'center' }}>
@@ -197,7 +216,10 @@ export default function AdminReview() {
             <Pressable onPress={() => setOpen(open === w.id ? null : w.id)} style={rStyles.head}>
               <View style={{ flex: 1 }}>
                 <AppText weight="semibold" size={16}>{w.headword}</AppText>
-                <AppText size={12} color={c.muted}>{w.part_of_speech || '—'} · {w.cefr || 'no CEFR'}{w.provenance ? ` · ${w.provenance}` : ''}</AppText>
+                <AppText size={12} color={c.muted}>
+                  {[w.part_of_speech || '—', w.cefr || 'no CEFR', w.provenance, w.content_collection ? COLLECTION_LABELS[w.content_collection] : null, w.id]
+                    .filter(Boolean).join(' · ')}
+                </AppText>
               </View>
               <StatusBadge status={w.status || 'REVIEW'} />
               <Icon name={open === w.id ? 'chevron-up' : 'chevron-down'} size={20} color={c.muted} />
@@ -245,6 +267,9 @@ export default function AdminReview() {
                         {w.antonyms?.map((a) => <Tag key={'a' + a} label={`≠ ${a}`} tone="warn" />)}
                       </View>
                     ) : null}
+                    {w.phonetic_us || w.phonetic_uk ? (
+                      <AppText size={12} color={c.muted}>{`IPA: US ${w.phonetic_us || '—'} · UK ${w.phonetic_uk || '—'}`}</AppText>
+                    ) : null}
                     {w.mnemonic ? <AppText size={12} color={c.muted}>Hook: {w.mnemonic}</AppText> : null}
                     {w.common_mistakes ? <AppText size={12} color={c.muted}>Mistake: {w.common_mistakes}</AppText> : null}
                     <View style={rStyles.tags}>
@@ -277,24 +302,70 @@ export default function AdminReview() {
                   <AppText size={12} color={c.error}>Cannot publish yet: {blocking.map(qualityText).join('; ')}</AppText>
                 ) : null}
 
+                {confirming === w.id ? (
+                  <View style={{ gap: 6 }} testID={`confirm-publish-${w.id}`}>
+                    <AppText size={13} weight="medium">Publish to learners? Every learner will see this word.</AppText>
+                    <View style={rStyles.actions}>
+                      <Pressable onPress={() => { setConfirming(null); void act(w.id, () => adminApi.publishReviewed(w.id, isReviewed), 'Published'); }}
+                        disabled={!!busy} style={[rStyles.actionBtn, { backgroundColor: c.brand }]} testID={`confirm-publish-yes-${w.id}`}>
+                        <AppText size={13} weight="medium" color={c.onBrand}>Yes, publish</AppText>
+                      </Pressable>
+                      <Pressable onPress={() => setConfirming(null)} style={[rStyles.actionBtn, rStyles.reject]} testID={`confirm-publish-no-${w.id}`}>
+                        <AppText size={13} weight="medium" color={c.onSurfaceTertiary}>Cancel</AppText>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : null}
+                <Input label="Reason (required to reject; kept in the audit log)" value={reason[w.id] ?? ''}
+                  onChangeText={(v) => setReason((r) => ({ ...r, [w.id]: v }))} testID={`reject-reason-${w.id}`} />
                 <View style={rStyles.actions}>
-                  <Pressable onPress={() => act(w.id, () => adminApi.publishReviewed(w.id, isReviewed), 'Published')}
+                  <Pressable onPress={() => setConfirming(w.id)}
                     disabled={!!busy || blocking.length > 0 || !!draft}
                     style={[rStyles.actionBtn, { backgroundColor: c.brand, opacity: blocking.length || draft ? 0.4 : 1 }]} testID={`publish-${w.id}`}>
                     <Icon name="check" size={16} color={c.onBrand} />
-                    <AppText size={13} weight="medium" color={c.onBrand}>Publish</AppText>
+                    <AppText size={13} weight="medium" color={c.onBrand}>Publish…</AppText>
                   </Pressable>
-                  <Pressable onPress={() => act(w.id, () => adminApi.reject(w.id), 'Rejected')} disabled={!!busy} style={[rStyles.actionBtn, rStyles.reject]} testID={`reject-${w.id}`}>
+                  <Pressable onPress={() => act(w.id, () => adminApi.reject(w.id, (reason[w.id] ?? '').trim()), 'Rejected (archived)')}
+                    disabled={!!busy || !reasonReady(reason[w.id])}
+                    style={[rStyles.actionBtn, rStyles.reject, { opacity: reasonReady(reason[w.id]) ? 1 : 0.4 }]} testID={`reject-${w.id}`}>
                     <Icon name="close" size={16} color={c.error} />
                     <AppText size={13} weight="medium" color={c.error}>Reject</AppText>
                   </Pressable>
                 </View>
+                <Pressable onPress={() => setAuditOpen(auditOpen === w.id ? null : w.id)} style={rStyles.fieldBtn} testID={`audit-open-${w.id}`}
+                  accessibilityRole="button" accessibilityState={{ expanded: auditOpen === w.id }}>
+                  <AppText size={12} color={c.brand}>{auditOpen === w.id ? 'Hide history' : 'Show review history'}</AppText>
+                </Pressable>
+                {auditOpen === w.id ? (
+                  auditQ.isLoading ? <Loading /> : auditQ.isError ? (
+                    <AppText size={12} color={c.error}>The history could not load.</AppText>
+                  ) : (
+                    <View style={{ gap: 2 }} testID={`audit-${w.id}`}>
+                      {(auditQ.data?.entries ?? []).length === 0 ? <AppText size={11} color={c.muted}>No review actions yet.</AppText> : null}
+                      {(auditQ.data?.entries ?? []).map((a) => <AppText key={a.id} size={11} color={c.muted}>{auditLine(a)}</AppText>)}
+                    </View>
+                  )
+                ) : null}
               </View>
             )}
             {msg[w.id] ? <AppText size={11} color={c.muted} accessibilityLiveRegion="polite">{msg[w.id]}</AppText> : null}
           </Card>
         );
       })}
+      {total > REVIEW_PAGE ? (
+        <View style={rStyles.actions}>
+          {offset > 0 ? (
+            <Pressable onPress={() => { setOffset(Math.max(0, offset - REVIEW_PAGE)); setOpen(null); }} style={rStyles.fieldBtn} testID="review-prev">
+              <AppText size={12} color={c.brand}>Previous</AppText>
+            </Pressable>
+          ) : null}
+          {offset + words.length < total ? (
+            <Pressable onPress={() => { setOffset(offset + REVIEW_PAGE); setOpen(null); }} style={rStyles.fieldBtn} testID="review-next">
+              <AppText size={12} color={c.brand}>Next</AppText>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
     </ScrollView>
   );
 }

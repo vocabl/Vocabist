@@ -17,6 +17,58 @@ export const STATUS_NAMES: Record<string, string> = {
   NOT_IMPORTED: 'Not imported', DRAFT: 'Draft', REVIEW: 'Awaiting review', PUBLISHED: 'Published', ARCHIVED: 'Archived',
 };
 
+/** Reviewer-facing names for the flags (generation flags, review-time checks, the same-id marker). */
+export const FLAG_NAMES: Record<string, string> = {
+  same_id_existing_word: 'Same id: an earlier word is stored',
+  answer_length_cue: 'Answer is the longest option',
+  pronunciation_detail_needs_expert_check: 'Pronunciation detail: expert check',
+  ipa_needs_expert_check: 'IPA: expert check',
+  informal_register: 'Informal register',
+  informal_spoken_form: 'Informal spoken form',
+  regional_usage_claim: 'Regional usage claim',
+  answer_form_check: 'Check the answer form',
+};
+
+/**
+ * The full content of a word a reviewer must check before publishing, one line per field, empty fields
+ * left out: definition, example(s), IPA, part of speech and level, collection and topic, synonyms,
+ * antonyms, collocations, phrasal-verb details, related words with their resolved state.
+ */
+export function wordReviewLines(w: Record<string, any>): string[] {
+  const list = (v: unknown): string => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x).join(', ') : '');
+  const out: string[] = [];
+  const add = (label: string, v: unknown) => { const t = typeof v === 'string' ? v.trim() : list(v); if (t) out.push(`${label}: ${t}`); };
+  add('Headword', w.headword);
+  add('Type', [w.entry_type, w.part_of_speech].filter(Boolean).join(' · '));
+  add('Level', w.cefr);
+  add('Collection', COLLECTION_NAMES[w.content_collection ?? ''] ?? w.content_collection);
+  add('Topic', w.topic);
+  add('Definition', w.simple_definition);
+  add('Literal meaning', w.literal_meaning);
+  add('Example', w.example);
+  add('Easy example', w.easy_example);
+  const ctx = Array.isArray(w.contextual_examples) ? w.contextual_examples.map((e: any) => (typeof e === 'string' ? e : e?.sentence)).filter(Boolean) : [];
+  add('More examples', ctx);
+  const ipa = w.pronunciation && typeof w.pronunciation === 'object'
+    ? ['us', 'uk'].map((k) => (w.pronunciation[k]?.ipa ? `${k.toUpperCase()} ${w.pronunciation[k].ipa}` : '')).filter(Boolean).join(' · ')
+    : [w.phonetic_us ? `US ${w.phonetic_us}` : '', w.phonetic_uk ? `UK ${w.phonetic_uk}` : ''].filter(Boolean).join(' · ');
+  add('IPA', ipa);
+  add('Register', w.register);
+  add('Synonyms', w.synonyms);
+  add('Antonyms', w.antonyms);
+  add('Collocations', w.collocations);
+  if (w.phrasal && typeof w.phrasal === 'object') {
+    const p = w.phrasal;
+    add('Phrasal verb', [p.verb, p.particle, p.separable === true ? 'separable' : p.separable === false ? 'inseparable' : '',
+      p.transitive === true ? 'transitive' : p.transitive === false ? 'intransitive' : ''].filter(Boolean).join(' '));
+  }
+  const rel = w.relations && typeof w.relations === 'object' ? Object.entries(w.relations as Record<string, any[]>) : [];
+  const relLines = rel.flatMap(([field, items]) => (Array.isArray(items) ? items : [])
+    .map((e) => `${field.replace(/_/g, ' ')} ${e?.headword ?? '?'}${e?.ref ? '' : ' (not in the library)'}`));
+  add('Related', relLines);
+  return out;
+}
+
 /** Only stored rows awaiting review can be changed in bulk (the server skips the rest anyway). */
 export function selectable(status: string): boolean {
   return status === 'REVIEW';

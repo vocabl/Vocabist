@@ -6,6 +6,7 @@ word collections (Real-world English, Idioms and expressions, Phrasal verbs).
     GET  /api/admin/content/{kind}/{item_id}            draft, stored row, publish checks, metadata, audit
     POST /api/admin/content/{kind}/{item_id}/publish    {"reviewed": true}  (listening, drills)
     POST /api/admin/content/{kind}/{item_id}/reject     {"reason": "..."}   (listening, drills)
+    POST /api/admin/content/{kind}/{item_id}/reopen     {"reason": "..."}   (listening, drills: ARCHIVED -> REVIEW)
     POST /api/admin/content/{kind}/bulk-status          {"ids", "action", "reason" | "reviewed", "confirm"}
 
 The list joins the committed datasets (backend/content_library/v2, so drafts are visible before the
@@ -13,9 +14,11 @@ production import) with the stored rows, like /api/admin/library. Words are publ
 through the existing vocabulary routes (/api/admin/vocabulary/...), which apply the word publish gate;
 this module only lists and previews them, with their collection and generation metadata.
 
-Nothing here publishes without a person's "reviewed": true. Rejecting archives the row (status
-ARCHIVED, with the reason in the audit log); it can be published again only through review, so the
-UI calls it "Reject (archive)". PUBLISHED rows are never touched by the bulk route.
+Nothing here publishes without a person's "reviewed": true, and only a row awaiting review (REVIEW)
+can be published. Rejecting archives the row (status ARCHIVED, with the reason in the audit log); an
+archived row is never published directly: it must be reopened (ARCHIVED -> REVIEW, with a reason, audited)
+and reviewed again. PUBLISHED rows are never touched by the bulk route. Every status change is a
+compare-and-swap against the status the reviewer saw, so a concurrent reviewer's change is a 409.
 """
 from __future__ import annotations
 
@@ -29,6 +32,8 @@ CATEGORY = {"listening": ("listening",), "drills": ("listen_repeat",),
 GROUP_FIELD = {"listening": "genre", "drills": "focus", "words": "entry_type"}
 STATUSES = ("NOT_IMPORTED", "DRAFT", "REVIEW", "PUBLISHED", "ARCHIVED")
 BULK_MAX = 100
+SAME_ID_FLAG = "same_id_existing_word"
+ARCHIVED_NOT_PUBLISHABLE = "This item was rejected (archived). Reopen it for review before it can be published."
 
 
 def _flags(kind: str, row: Dict[str, Any], meta: Dict[str, Any]) -> List[str]:
@@ -104,6 +109,11 @@ def register_content_v2_routes(router, repo, get_current_admin: Callable) -> Non
                "audio": {"stored": False, "generated_on_demand": kind != "words"}}
         if st and kind != "words":
             out["edited_since_import"] = any(st.get(k) != row.get(k) for k in P.COLUMNS[kind] if k in st and k != "id")
+        if st and kind == "words" and st.get("content_collection") != d["category"]:
+            # the stored row under this id is not this draft (an earlier word with the same id, which the
+            # import never overwrites: TRACK_B reconciliation, 9 words): review the STORED word, not the draft
+            out["flags"] = out["flags"] + [SAME_ID_FLAG]
+            out["stored_differs"] = True
         return out
 
     @router.get("/content/{kind}")
@@ -127,7 +137,8 @@ def register_content_v2_routes(router, repo, get_current_admin: Callable) -> Non
         items = [i for i in items if (not st or i["status"] == st) and (not lv or i["level"] == lv)
                  and (not group or i["group"] == group) and (not collection or i["collection"] == collection)
                  and (not flag or flag in i["flags"])
-                 and (not terms or all(t in nz.norm_text(i["title"]) for t in terms))]
+                 and (not terms or all(t in nz.norm_text(i["title"]) for t in terms)
+                      or (q or "").strip().lower() == str(i["id"]).lower())]
         pg = cl.clamp_page(offset, limit, default_limit=20)
         page = cl.paginate(items, pg["offset"], pg["limit"])
         flags: Dict[str, int] = {}
@@ -156,10 +167,33 @@ def register_content_v2_routes(router, repo, get_current_admin: Callable) -> Non
         audit = await repo.get_content_audit(subject) if st else []
         prev = cv.listening_view(current, False) | {"transcript": cv.transcript(current)} if kind == "listening" else \
             cv.drill_view(current, False) if kind == "drills" else None
+        validation = None
+        if kind == "words":
+            ready, validation = await word_checks(item_id, {**current, "provenance": (st or {}).get("provenance", "AI_GENERATED")})
+        else:
+            ready = readiness(kind, {**current, "provenance": (st or {}).get("provenance", "AI_GENERATED")})
         return {"item": item(kind, d, st) if d else {"id": item_id, "status": st.get("status"), "edition": "stored"},
                 "draft": d["row"] if d else None, "stored": st, "learner_preview": prev,
-                "readiness": readiness(kind, {**current, "provenance": (st or {}).get("provenance", "AI_GENERATED")}),
-                "audit": audit}
+                "readiness": ready, "validation": validation, "audit": audit}
+
+    async def word_checks(item_id: str, row: Dict[str, Any]):
+        """The checks the word publish route runs (relations resolved against the library, broken references)."""
+        import content_quality as cq
+        from content_validation import validate_word
+        from vocab_schema import normalize_headword
+        id_by_key: Dict[str, str] = {}
+        try:
+            for x in await repo.load_all_words_minimal():
+                k = normalize_headword(x.get("headword", ""))
+                if k and k not in id_by_key:
+                    id_by_key[k] = x["id"]
+            exam_slugs = await repo.get_exam_slugs()
+        except Exception:
+            return cq.publish_readiness(row), None
+        res = validate_word(row, id_by_key=id_by_key, known_word_ids=set(id_by_key.values()),
+                            known_exam_slugs=exam_slugs, existing_id=item_id).to_dict()
+        return cq.publish_readiness(row, known_headwords=set(id_by_key)), {
+            "valid": res.get("valid"), "errors": res.get("errors") or [], "warnings": res.get("warnings") or []}
 
     def _v2_on(kind: str) -> None:
         if kind == "words":
@@ -190,6 +224,10 @@ def register_content_v2_routes(router, repo, get_current_admin: Callable) -> Non
             raise HTTPException(status_code=404, detail="Not found")
         if row.get("status") == "PUBLISHED":
             return {"status": "unchanged"}
+        if row.get("status") == "ARCHIVED":
+            raise HTTPException(status_code=409, detail=ARCHIVED_NOT_PUBLISHABLE)
+        if row.get("status") != "REVIEW":
+            raise HTTPException(status_code=409, detail=f"Only a record awaiting review can be published (it is {row.get('status')})")
         gate = readiness(kind, row, reviewed)
         if not gate["ready"]:
             raise HTTPException(status_code=400, detail={"message": "Publish checks failed", "readiness": gate})
@@ -207,6 +245,21 @@ def register_content_v2_routes(router, repo, get_current_admin: Callable) -> Non
         if not row:
             raise HTTPException(status_code=404, detail="Not found")
         return await _status(kind, item_id, "ARCHIVED", admin, "rejected: " + reason, {"rejected": True}, row.get("status"))
+
+    @router.post("/content/{kind}/{item_id}/reopen")
+    async def content_reopen(kind: str, item_id: str, body: Dict[str, Any] = Body(...), admin: dict = Depends(get_current_admin)):
+        """ARCHIVED -> REVIEW with a reason (audited). The record then needs a fresh review before publishing."""
+        kind = _kind(kind)
+        _v2_on(kind)
+        reason = str((body or {}).get("reason") or "").strip()[:500]
+        if len(reason) < 3:
+            raise HTTPException(status_code=422, detail="A reason (at least 3 characters) is required to reopen")
+        row = await repo.get_content_v2(kind, item_id)
+        if not row:
+            raise HTTPException(status_code=404, detail="Not found")
+        if row.get("status") != "ARCHIVED":
+            raise HTTPException(status_code=409, detail="Only an archived (rejected) record can be reopened for review")
+        return await _status(kind, item_id, "REVIEW", admin, "reopened: " + reason, {"reopened": True}, "ARCHIVED")
 
     @router.post("/content/{kind}/bulk-status")
     async def content_bulk(kind: str, body: Dict[str, Any] = Body(...), admin: dict = Depends(get_current_admin)):
