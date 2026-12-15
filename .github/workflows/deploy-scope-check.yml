@@ -1,0 +1,112 @@
+name: Deployment scope check (merged code without / with / after rolling back migration 030; isolated stack)
+
+# docs/ai/PR13_DEPLOYMENT_SCOPE_AUDIT.md. Merging PR #13 deploys every commit since production's 6e56fcd (PR #13 and
+# Track B) while production has no migration 030. This runs that exact code on the throwaway CI stack of
+# .github/scripts/e2e-stack.sh, whose database has production's schema WITHOUT 030 (001-024, 027, 029), then:
+#   1. no030      every Track B endpoint, the existing endpoints the commits touched, the learner smoke test, and ONE
+#                 live 50-word vocabulary job (repository CI key, bounded) through the real admin API;
+#   2. with030    030 applied to the runner's database, API restarted, the same checks;
+#   3. rolledback 030's rollback applied (the new tables are empty), API restarted, the same checks.
+# Each phase fingerprints the words table and the audit log before and after, so a write that changes data fails.
+# Nothing here touches production: the database, PostgREST and API exist only on this runner.
+on:
+  push:
+    branches: [fix/vocab-generation-regression]
+    paths:
+      - .github/workflows/deploy-scope-check.yml
+      - backend/tests/e2e/deploy_scope_check.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-model-benchmark
+  cancel-in-progress: false
+
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: vocabist
+          POSTGRES_DB: vocabist_e2e
+          POSTGRES_HOST_AUTH_METHOD: trust   # throwaway container on the runner
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vocabist -d vocabist_e2e"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      E2E_WORK: ${{ github.workspace }}/e2e-work
+      OUT: ${{ github.workspace }}/e2e-work/scope
+      PGURL: postgresql://vocabist@127.0.0.1:5432/vocabist_e2e
+      AI_MONITOR_SCHEDULER: "off"
+      AI_TOKEN_BUDGET_VOCABULARY_GENERATION: "200000"
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt -c constraints.txt psycopg2-binary==2.9.10
+      - name: Stack without migration 030 (production's schema), fixture bank
+        run: |
+          set -eo pipefail
+          bash ../.github/scripts/e2e-stack.sh up
+          mkdir -p "$OUT"
+          psql "$PGURL" -Atc "SELECT to_regclass('public.listening_exercises') IS NULL AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'words' AND column_name = 'content_collection')" | grep -qx t
+          python tools/vocab_generation_validation.py seed --out "$OUT/seed.json"
+      - name: "Phase 1: no030 (API with the CI key)"
+        env:
+          NVIDIA_LIVE_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+        run: |
+          set -o pipefail
+          bash ../.github/scripts/e2e-stack.sh restart-api live
+          python tests/e2e/deploy_scope_check.py --phase no030 --out "$OUT/no030.json"
+          python tests/e2e/prod_smoke.py --api http://127.0.0.1:8000 --out "$OUT/smoke-no030"
+          python tools/vocab_generation_validation.py run --label no030 --targets 50 --max-run-s 900 \
+            --out "$OUT/job50_no030.json"
+          python tests/e2e/deploy_scope_check.py --phase no030 --out "$OUT/no030_after_job.json" || true
+          cp "$E2E_WORK/api.log" "$OUT/api_no030.log"
+      - name: "Phase 2: with030 (migration 030 applied to this runner's database only)"
+        run: |
+          set -o pipefail
+          psql "$PGURL" -v ON_ERROR_STOP=1 -q -f migrations/proposed/030_content_collections_listening_drills.sql
+          psql "$PGURL" -v ON_ERROR_STOP=1 -q -f migrations/proposed/030_content_collections_listening_drills.sql
+          echo "030 applied twice (idempotent)"
+          bash ../.github/scripts/e2e-stack.sh restart-api
+          sleep 6
+          python tests/e2e/deploy_scope_check.py --phase with030 --out "$OUT/with030.json"
+          python tests/e2e/prod_smoke.py --api http://127.0.0.1:8000 --out "$OUT/smoke-with030"
+          cp "$E2E_WORK/api.log" "$OUT/api_with030.log"
+      - name: "Phase 3: rolledback (030's rollback; the new tables are empty)"
+        run: |
+          set -o pipefail
+          psql "$PGURL" -v ON_ERROR_STOP=1 -q -f migrations/proposed/030_content_collections_listening_drills_rollback.sql
+          bash ../.github/scripts/e2e-stack.sh restart-api
+          sleep 6
+          python tests/e2e/deploy_scope_check.py --phase rolledback --out "$OUT/rolledback.json"
+          python tests/e2e/prod_smoke.py --api http://127.0.0.1:8000 --out "$OUT/smoke-rolledback"
+          cp "$E2E_WORK/api.log" "$OUT/api_rolledback.log"
+      - name: Leak check
+        if: always()
+        working-directory: .
+        env:
+          K: ${{ secrets.NVIDIA_API_KEY }}
+        run: |
+          if [ -n "$K" ] && grep -rF "$K" "$OUT"; then echo "::error::key in output"; exit 1; fi
+          ls -la "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deploy-scope-check
+          path: ${{ env.OUT }}/
+          retention-days: 30
