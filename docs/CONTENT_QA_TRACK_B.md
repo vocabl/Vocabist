@@ -56,7 +56,7 @@ Repeated openings or texts (worth varying):
 
 Validator: every record passes.
 
-Flags for the reviewer (not blocking): `regional_usage_claim` 63.
+Flags for the reviewer (not blocking): `answer_length_cue` 283, `regional_usage_claim` 63.
 
 Pre-check outcomes: ready_for_human_review 289, unavailable 64, uncertain 32.
 Models: nemotron-super-vl 243, nemotron-lightning 142.
@@ -116,7 +116,10 @@ Deterministic patterns found during the representative semantic review; each nee
 - listening `correct_option_uniquely_longest`: 1174
 - listening `share`: 0.614
 - listening `chance`: 0.318
-- listening `gist_questions_not_asking_main_idea`: 99
+- listening `answer_length_cue_questions`: 523
+- listening `exercises_with_a_cue_in_half_or_more_questions`: 75 (ls-a-rainy-picnic, ls-ai-in-healthcare, ls-bike-share-scheme-expands, ls-bus-schedule, ls-bus-ticket-machine-error, ls-car-rental-fuel-policy-explanation, ls-central-bank-adjusts-interest-rate-policy, ls-city-council-approves-new-cycling-infrastructure…)
+- listening `gist_prompts_screened`: 99
+- listening `gist_reclassified_by_corrections`: 18
 - drills `intonation_choice_question_marked_rising`: 3 (lr-are-you-coming-on-monday-tuesday-or-wednesday, lr-would-you-prefer-tea-coffee-or-juice, lr-would-you-prefer-tea-or-coffee)
 - drills `ipa_mixes_uk_vowels_with_rhotic_r`: 3 (lr-architect, lr-bore, lr-entrepreneur)
 - drills `word_stress_span_over_one_syllable`: 8 (lr-academic, lr-agenda, lr-architecture, lr-beginner, lr-entrepreneur-c1, lr-parallelogram, lr-sophisticated, lr-successful)

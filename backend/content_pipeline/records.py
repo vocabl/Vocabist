@@ -474,8 +474,25 @@ def validate_listening(x: Dict[str, Any]) -> Dict[str, Any]:
         problems.append("audio_claimed")
     if x.get("variant") not in VARIANTS:
         problems.append("invalid_variant")
+    if answer_length_cues(qs):
+        flags.append("answer_length_cue")       # a reviewer balances the options; not blocking (Track B closure)
     p, f = common_problems({k: v for k, v in x.items() if k not in ("audio", "variant")})
     return _result(sorted(set(problems)) + p, flags + f)
+
+
+def answer_length_cues(questions) -> List[int]:
+    """Indexes of questions whose correct option gives itself away by length: it is the longest option, at
+    least 30% and 10 characters longer than every distractor (measured on the 385 Track B exercises: 523 of
+    1,911 questions). Learners can then pick it without listening."""
+    out = []
+    for i, q in enumerate(questions or []):
+        opts, a = (q or {}).get("options") or [], (q or {}).get("answer")
+        if not isinstance(a, int) or not (0 <= a < len(opts)) or len(opts) < 2:
+            continue
+        right, rest = len(str(opts[a])), max(len(str(o)) for j, o in enumerate(opts) if j != a)
+        if right >= 1.3 * rest and right - rest >= 10:
+            out.append(i)
+    return out
 
 
 BUILDERS = {"scenario": build_scenario, "comparison": build_comparison, "word": build_word,

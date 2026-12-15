@@ -254,3 +254,16 @@ def test_review_drafts_are_invisible_on_every_learner_route(env, monkeypatch):
             assert c.get(path).status_code == 404, (status, path)
         assert c.post(f"/api/listening/{x['id']}/check", json={"answers": [0] * len(x["questions"])}).status_code == 404
         assert c.post(f"/api/drills/{d['id']}/practised", json={"repeats": 1}).status_code == 404
+
+
+def test_listening_answer_length_cue_is_flagged_for_reviewers():
+    from content_pipeline import records as R
+    q = lambda opts, a: {"options": opts, "answer": a}
+    assert R.answer_length_cues([q(["Yes", "No", "Because the train was cancelled this morning"], 2)]) == [0]
+    assert R.answer_length_cues([q(["At the bus stop", "At the station", "At home"], 0)]) == []        # longest, but no cue
+    assert R.answer_length_cues([q(["short", "a much longer distractor option"], 0)]) == []
+    assert R.answer_length_cues([{"options": ["a"], "answer": 5}, None]) == []
+    import admin_content_v2 as A
+    row = {"questions": [q(["Yes", "No", "Because the train was cancelled this morning"], 2)]}
+    assert "answer_length_cue" in A._flags("listening", row, {})
+    assert A._flags("drills", row, {"validation": {"flags": ["ipa_needs_expert_check"]}}) == ["ipa_needs_expert_check"]

@@ -187,3 +187,22 @@ def test_audit_job_end_to_end_after_an_import_reads_only(tmp_path, pgdb):
     assert summary.count("Result: `audit_ok` (read-only)") == 3 and "by_status: `{'REVIEW': 1032}`" in summary
     assert "audit_import_rows_as_written: `1032`" in summary and "content stored_as_written: `1032`" in summary
     assert psql(STATE) == before and not (temp / "v2").exists()
+
+
+@needs_pg
+def test_correct_plan_job_is_read_only(tmp_path, pgdb):
+    _, url, psql = pgdb
+    sys.path.insert(0, str(REPO / "backend" / "tools"))
+    sys.path.insert(0, str(REPO / "backend"))
+    import content_v2_import as I
+    os.environ["VOCABIST_PROD_DB_URL"] = url
+    assert I.main(["dryrun", "--kind", "drills", "--out", str(tmp_path / "d"), "--allow-local", "--expect-project-sha256", FP_LOCAL]) == 0
+    os.environ["VOCABIST_PROD_DB_URL"] = url
+    assert I.main(["import", "--kind", "drills", "--out", str(tmp_path / "i"), "--allow-local", "--expect-project-sha256", FP_LOCAL,
+                   "--confirm", "insert-drills-drafts", "--backup-verified", "--expect-counts", "1032"]) == 0
+    before = psql(STATE)
+    res, summary, _ = run_job(tmp_path / "wf", "correct-plan", {"stage": "correct", "kind": "drills", "expected_project_sha256": FP_LOCAL}, url)
+    assert set(outcome(res).values()) == {"success"}, res
+    n = len(I.load_corrections("drills")[0])
+    assert "Result: `correct_plan_ok`; write: `not attempted`" in summary and f"Classification: `{{'apply': {n}}}`" in summary
+    assert psql(STATE) == before

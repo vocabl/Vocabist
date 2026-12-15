@@ -226,7 +226,8 @@ def write(kind: str, briefs: List[Dict[str, Any]], *, level: str, sub_label: str
         task = (f'Write one listening exercise for each brief below. Type: "{sub_label}" ({genre}). CEFR level: {level}. '
                 f'Transcript length: {lengths[level]} words (count them). Every question must be answerable from the '
                 'transcript alone; "evidence" is copied word for word from one transcript line. 3 or 4 options, all '
-                'different. No word origins.')
+                'different, of similar length and detail: the correct option must not be the longest one more often '
+                'than the others. No word origins.')
     else:
         raise ValueError(kind)
     return _msgs(f"{task}\nBriefs: {lines}\nJSON shape: {spec}\nExample (shape and quality only; do not copy its "

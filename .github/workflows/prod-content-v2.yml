@@ -12,6 +12,12 @@ name: Production content v2 (manual; dry run READ-ONLY, or WRITES word / listeni
 # stage = audit: READ-ONLY, after an import. Same identity, TLS and read-only proof as the dry run; counts,
 #   status, provenance, review state, stored-as-written, required fields, JSON shape, references and the
 #   audit history of the dataset's rows (words: also the records the import skipped). Writes nothing.
+# stage = correct: READ-ONLY plan of the committed editorial corrections
+#   (backend/content_library/v2/corrections/*.json) for listening or drills: apply / already / conflict / not REVIEW.
+# stage = correct-apply: WRITES those corrections behind the same backup gate and approvals as the import, confirm
+#   correct-<kind>-drafts and expected_counts = the plan's "apply" count. One transaction; each UPDATE matches only a
+#   REVIEW, unreviewed row still holding the expected old value; one audit row each ('correct', REVIEW -> REVIEW, old
+#   and new value, reason, file hash). Never publishes, never touches another row or field.
 # stage = import: WRITES new rows only, as REVIEW (pending review) with provenance AI_GENERATED, one
 #   audit row each, in one transaction. Never updates, deletes or publishes; touches no learner table.
 #
@@ -37,9 +43,9 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "dryrun (read-only), import (writes), or audit (read-only, after an import)"
+        description: "dryrun (read-only), import (writes), audit (read-only), correct (plan, read-only) or correct-apply (writes corrections)"
         type: choice
-        options: [dryrun, import, audit]
+        options: [dryrun, import, audit, correct, correct-apply]
         default: dryrun
       kind:
         description: "words, listening or drills"
@@ -51,7 +57,7 @@ on:
         type: string
         required: true
       confirm:
-        description: "import only: type exactly insert-<kind>-drafts"
+        description: "import: insert-<kind>-drafts; correct-apply: correct-<kind>-drafts"
         type: string
         default: ""
       expected_counts:
@@ -177,9 +183,56 @@ jobs:
         working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
         run: rm -rf "$RUNNER_TEMP/v2"
 
+  correct-plan:
+    if: github.ref == 'refs/heads/main' && inputs.stage == 'correct'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: vocabist-production-db
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Inputs (validated before anything else)
+        working-directory: .
+        env:
+          FP: ${{ inputs.expected_project_sha256 }}
+        run: |
+          # the dry run reads production, so it proves the target project first, exactly like the import
+          if printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{12}'; then
+            echo "::error::expected_project_sha256 is the 12-hex ai-audit fingerprint; give the full 64-hex SHA-256 of the project ref"; exit 1
+          fi
+          printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex (the full SHA-256 of the project ref)"; exit 1; }
+          echo "inputs ok"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: psql --version
+      - name: Corrections plan (secret used only here; read-only)
+        env:
+          VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
+          FP: ${{ inputs.expected_project_sha256 }}
+          KIND: ${{ inputs.kind }}
+        run: >-
+          python tools/content_v2_import.py correct --kind "$KIND" --out "$RUNNER_TEMP/v2"
+          --expect-project-sha256 "$FP"
+      - name: Summary (aggregates only)
+        if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
+        run: |
+          f="$RUNNER_TEMP/v2/summary.md"
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Remove local output
+        if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
+        run: rm -rf "$RUNNER_TEMP/v2"
+
   backup-gate:
     # Verifies the independent backup. Holds the backup key but NOT the production database URL.
-    if: github.ref == 'refs/heads/main' && inputs.stage == 'import'
+    if: github.ref == 'refs/heads/main' && (inputs.stage == 'import' || inputs.stage == 'correct-apply')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: vocabist-production-db
@@ -206,13 +259,15 @@ jobs:
         working-directory: .
         env:
           KIND: ${{ inputs.kind }}
+          STAGE: ${{ inputs.stage }}
           CONFIRM: ${{ inputs.confirm }}
           FP: ${{ inputs.expected_project_sha256 }}
           BACKUP: ${{ inputs.backup_verified }}
           BACKUP_RUN: ${{ inputs.backup_run_id }}
           MAXAGE: ${{ inputs.backup_max_age_hours }}
         run: |
-          [ "$CONFIRM" = "insert-$KIND-drafts" ] || { echo "::error::confirm must be insert-$KIND-drafts"; exit 1; }
+          if [ "$STAGE" = "correct-apply" ]; then WANT="correct-$KIND-drafts"; else WANT="insert-$KIND-drafts"; fi
+          [ "$CONFIRM" = "$WANT" ] || { echo "::error::confirm must be $WANT"; exit 1; }
           [ "$BACKUP" = "true" ] || { echo "::error::backup_verified must be true"; exit 1; }
           printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex"; exit 1; }
           printf '%s' "$BACKUP_RUN" | grep -Eqx '[0-9]{1,20}' || { echo "::error::backup_run_id must be the numeric run id of the backup workflow"; exit 1; }
@@ -311,6 +366,60 @@ jobs:
         run: >-
           python tools/content_v2_import.py import --kind "$KIND" --out "$RUNNER_TEMP/v2"
           --confirm "insert-$KIND-drafts" --backup-verified
+          --expect-project-sha256 "$FP" --expect-counts "$NC"
+          --actor "workflow:prod-content-v2 run $RUN_ID"
+      - name: Summary (aggregates only)
+        if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
+        run: |
+          f="$RUNNER_TEMP/v2/summary.md"
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Remove local output
+        if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
+        run: rm -rf "$RUNNER_TEMP/v2"
+  correct-apply:
+    if: github.ref == 'refs/heads/main' && inputs.stage == 'correct-apply'
+    needs: backup-gate            # no production access happens before the independent backup is verified
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: vocabist-production-db
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Inputs (validated before anything else)
+        working-directory: .
+        env:
+          KIND: ${{ inputs.kind }}
+          CONFIRM: ${{ inputs.confirm }}
+          FP: ${{ inputs.expected_project_sha256 }}
+          NC: ${{ inputs.expected_counts }}
+          BACKUP: ${{ inputs.backup_verified }}
+        run: |
+          [ "$CONFIRM" = "correct-$KIND-drafts" ] || { echo "::error::confirm must be correct-$KIND-drafts"; exit 1; }
+          [ "$BACKUP" = "true" ] || { echo "::error::backup_verified must be true"; exit 1; }
+          printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex"; exit 1; }
+          printf '%s' "$NC" | grep -Eqx '[0-9]{1,4}' || { echo "::error::expected_counts must be the plan's apply count"; exit 1; }
+          echo "inputs ok"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: psql --version
+      - name: Corrections (secret used only here; one transaction, REVIEW drafts only)
+        env:
+          VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
+          KIND: ${{ inputs.kind }}
+          FP: ${{ inputs.expected_project_sha256 }}
+          NC: ${{ inputs.expected_counts }}
+          RUN_ID: ${{ github.run_id }}
+        run: >-
+          python tools/content_v2_import.py correct --apply --kind "$KIND" --out "$RUNNER_TEMP/v2"
+          --confirm "correct-$KIND-drafts" --backup-verified
           --expect-project-sha256 "$FP" --expect-counts "$NC"
           --actor "workflow:prod-content-v2 run $RUN_ID"
       - name: Summary (aggregates only)

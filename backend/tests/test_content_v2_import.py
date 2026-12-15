@@ -159,8 +159,12 @@ def test_workflow_gates():
     assert "VOCABIST_PROD_DB_URL" not in jobs["backup-gate"] and "VOCABIST_BACKUP_KEY" not in jobs["import"] + jobs["dryrun"]
     assert "--require-tables" in jobs["backup-gate"] and "words,topics,content_audit_log" in jobs["backup-gate"]
     assert "content_v2_import.py import" not in jobs["dryrun"] and "content_v2_import.py dryrun" in jobs["dryrun"]
-    for j in ("backup-gate", "import"):
-        assert '[ "$CONFIRM" = "insert-$KIND-drafts" ]' in jobs[j] and '[ "$BACKUP" = "true" ]' in jobs[j]
+    assert '[ "$CONFIRM" = "insert-$KIND-drafts" ]' in jobs["import"] and '[ "$BACKUP" = "true" ]' in jobs["import"]
+    # the backup gate serves the import and the corrections: the confirm word follows the stage
+    assert 'WANT="correct-$KIND-drafts"; else WANT="insert-$KIND-drafts"' in jobs["backup-gate"]
+    assert '[ "$CONFIRM" = "$WANT" ]' in jobs["backup-gate"] and '[ "$BACKUP" = "true" ]' in jobs["backup-gate"]
+    assert '[ "$CONFIRM" = "correct-$KIND-drafts" ]' in jobs["import"]              # the correct-apply job, after import
+    assert "needs: backup-gate" in jobs["import"].split("\n  correct-apply:\n")[1]
     assert "upload-artifact" not in w and "--allow-local" not in w and "pip install" not in w
     uses = re.findall(r"uses:\s*(\S+)", w)
     assert uses and all(re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", u) for u in uses), uses
@@ -358,3 +362,83 @@ def test_audit_needs_the_project_hash_and_stops_on_another_project(pgdb, tmp_pat
     assert rc == 1 and a["stopped"] == "expected_project_fingerprint_missing"
     rc, a = audit("drills", tmp_path / "y", pgdb, fp="b" * 64)
     assert rc == 1 and a["stopped"] == "project_mismatch"
+
+
+# ------------------------------------------------------------------ editorial corrections (REVIEW stays REVIEW)
+def correct(kind, out, pgdb, apply=False, n=None, confirm=None, fp=FP_LOCAL, backup=True):
+    args = ["correct", "--kind", kind, "--out", str(out), "--allow-local", "--expect-project-sha256", fp]
+    if apply:
+        args += ["--apply", "--confirm", confirm or f"correct-{kind}-drafts", "--expect-counts", str(n)] + (["--backup-verified"] if backup else [])
+    rc = tool(args, pgdb)
+    return rc, json.loads((out / "summary.json").read_text())
+
+
+@needs_pg
+@pytest.mark.parametrize("kind", ["drills", "listening"])
+def test_corrections_plan_apply_rerun_and_audit(pgdb, tmp_path, kind):
+    corrections, _ = I.load_corrections(kind)
+    n = dry(kind, tmp_path / "d", pgdb)
+    assert imp(kind, tmp_path / "i", pgdb, n)[0] == 0
+    table = P.TABLE[kind]
+    others = pgdb.psql(f"SELECT md5(string_agg(to_jsonb(t)::text, ',' ORDER BY id)) FROM public.{table} t "
+                       f"WHERE id <> ALL ({I._ids_literal({c['id'] for c in corrections})})")
+    rc, plan = correct(kind, tmp_path / "p", pgdb)
+    assert rc == 0 and plan["result"] == "correct_plan_ok" and plan["classification"] == {"apply": len(corrections)}
+    assert plan["write"] == "not attempted"
+    # gates refuse before writing
+    assert correct(kind, tmp_path / "g1", pgdb, apply=True, n=len(corrections), confirm="insert-drills-drafts")[1]["stopped"] == "confirm_phrase_missing"
+    assert correct(kind, tmp_path / "g2", pgdb, apply=True, n=len(corrections), backup=False)[1]["stopped"] == "backup_not_confirmed"
+    assert correct(kind, tmp_path / "g3", pgdb, apply=True, n=1)[1]["stopped"] == "plan_differs_from_expected_counts"
+    rc, r = correct(kind, tmp_path / "a", pgdb, apply=True, n=len(corrections))
+    assert rc == 0 and r["result"] == "corrected", r
+    assert r["verification"] == {"planned": len(corrections), "now_corrected": len(corrections),
+                                 "still_review_unreviewed": len({c["id"] for c in corrections}), "other_rows_unchanged": True}
+    for c in corrections:
+        if "index" in c:
+            got = pgdb.psql(f"SELECT questions->{c['index']}->>'{c['key']}' FROM public.{table} WHERE id = '{c['id']}'")
+        else:
+            got = pgdb.psql(f"SELECT {c['field']} FROM public.{table} WHERE id = '{c['id']}'")
+        assert got == c["to"], (c["id"], got)
+    assert pgdb.psql(f"SELECT count(*) FROM public.content_audit_log WHERE action = 'correct' AND from_status = 'REVIEW' "
+                     f"AND to_status = 'REVIEW' AND details->>'source' = 'prod-content-v2-correct'") == str(len(corrections))
+    assert pgdb.psql(f"SELECT count(*) FROM public.{table} WHERE status <> 'REVIEW' OR reviewed_by IS NOT NULL") == "0"
+    assert pgdb.psql(f"SELECT md5(string_agg(to_jsonb(t)::text, ',' ORDER BY id)) FROM public.{table} t "
+                     f"WHERE id <> ALL ({I._ids_literal({c['id'] for c in corrections})})") == others
+    rc, again = correct(kind, tmp_path / "b", pgdb, apply=True, n=len(corrections))
+    assert rc == 0 and again["result"] == "already_corrected_nothing_written"
+    rc, a = audit(kind, tmp_path / "au", pgdb)
+    assert a["content"]["stored_as_written_or_corrected"] == a["audit"]["present"]
+    assert a["audit"]["audit_other_actions"] == {"correct": len(corrections)}
+
+
+@needs_pg
+def test_corrections_refuse_a_changed_or_published_record(pgdb, tmp_path):
+    corrections, _ = I.load_corrections("drills")
+    n = dry("drills", tmp_path / "d", pgdb)
+    assert imp("drills", tmp_path / "i", pgdb, n)[0] == 0
+    first = corrections[0]
+    pgdb.psql(f"UPDATE public.pronunciation_drills SET {first['field']} = 'edited by an editor' WHERE id = '{first['id']}'")
+    rc, plan = correct("drills", tmp_path / "p", pgdb)
+    assert plan["result"] == "correct_plan_conflicts" and plan["classification"]["conflict"] >= 1
+    rc, r = correct("drills", tmp_path / "a", pgdb, apply=True, n=len(corrections) - 1)
+    assert rc == 1 and r["stopped"] == "corrections_conflict"
+    assert pgdb.psql("SELECT count(*) FROM public.content_audit_log WHERE action = 'correct'") == "0"
+    other = next(c for c in corrections if c["id"] != first["id"])
+    pgdb.psql(f"SELECT public.set_drill_status('{other['id']}', 'PUBLISHED', 'admin-test', 'test', '{{}}'::jsonb, 'REVIEW')")
+    rc, plan = correct("drills", tmp_path / "p2", pgdb)
+    assert plan["classification"].get("not_review", 0) >= 1
+
+
+def test_corrections_file_is_whitelisted_and_matches_the_dataset():
+    from content_pipeline import records as R
+    import copy
+    for kind, loader, validate in (("drills", "listen_repeat", R.validate_drill), ("listening", "listening", R.validate_listening)):
+        corrections, sha = I.load_corrections(kind)
+        assert corrections and len(sha) == 64
+        rows = {r["id"]: copy.deepcopy(r) for r in dataset.records(loader)}
+        for c in corrections:
+            assert c["field"] in I.CORRECTABLE[kind]
+            assert I.current_value(rows[c["id"]], c) == c["from"], c["id"]          # the committed text it replaces
+        fixed = I.corrected_rows(kind, rows)
+        for i in {c["id"] for c in corrections}:
+            assert validate(fixed[i])["problems"] == [], i

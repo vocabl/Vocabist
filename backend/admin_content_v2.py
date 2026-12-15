@@ -31,6 +31,15 @@ STATUSES = ("NOT_IMPORTED", "DRAFT", "REVIEW", "PUBLISHED", "ARCHIVED")
 BULK_MAX = 100
 
 
+def _flags(kind: str, row: Dict[str, Any], meta: Dict[str, Any]) -> List[str]:
+    """Generation-time flags, plus review checks computed now (listening: options whose length gives the answer away)."""
+    from content_pipeline import records as R
+    flags = list((meta.get("validation") or {}).get("flags") or [])
+    if kind == "listening" and R.answer_length_cues(row.get("questions")) and "answer_length_cue" not in flags:
+        flags.append("answer_length_cue")
+    return flags
+
+
 def register_content_v2_routes(router, repo, get_current_admin: Callable) -> None:
     import content_v2 as cv
     import content_v2_plan as P
@@ -87,7 +96,7 @@ def register_content_v2_routes(router, repo, get_current_admin: Callable) -> Non
         title = row.get("title") or row.get("text") or row.get("headword")
         out = {"id": row.get("id"), "title": title, "level": row.get("level") or row.get("cefr"),
                "group": row.get(GROUP_FIELD[kind]), "collection": d["category"] if kind == "words" else None,
-               "status": status, "edition": "v2", "flags": (meta.get("validation") or {}).get("flags") or [],
+               "status": status, "edition": "v2", "flags": _flags(kind, row, meta),
                "precheck": (meta.get("precheck") or {}).get("outcome"),
                "meta": {k: meta.get(k) for k in ("sub", "model", "provider", "generated_at", "prompt_version",
                                                  "dataset_version", "run_id", "content_hash")},

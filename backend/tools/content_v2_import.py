@@ -1,6 +1,8 @@
 """Track B content import: words collections, listening exercises, Listen and Repeat drills.
 
     python tools/content_v2_import.py dryrun --kind words|listening|drills --out DIR [--repo-only]
+    python tools/content_v2_import.py correct --kind drills|listening --out DIR --expect-project-sha256 HEX [--apply \
+        --confirm correct-KIND-drafts --backup-verified --expect-counts N]   # plan read-only; --apply writes
     python tools/content_v2_import.py audit --kind KIND --out DIR --expect-project-sha256 HEX   # read-only, after an import
     python tools/content_v2_import.py import --kind KIND --out DIR --confirm insert-KIND-drafts \\
         --expect-project-sha256 HEX --expect-counts COUNTS --backup-verified
@@ -380,6 +382,182 @@ def run_import(db_factory, a, actor: str) -> dict:
     return report
 
 
+# ------------------------------------------------------------------ editorial corrections of REVIEW drafts
+CORRECTIONS_FILE = HERE.parent / "content_library" / "v2" / "corrections" / "track-b-2026-12-15.json"
+# the only fields a correction may change; never status, provenance, reviewer, id or identity text
+CORRECTABLE = {"drills": {"stress", "tip", "pattern", "sound"}, "listening": {"questions"}}
+QUESTION_KEYS = {"type"}
+CORRECT_SOURCE = "prod-content-v2-correct"
+
+
+def load_corrections(kind: str, path: Path = CORRECTIONS_FILE) -> tuple:
+    """(corrections of this kind, sha256 of the file). Refuses anything outside the whitelist."""
+    raw = path.read_bytes()
+    doc = json.loads(raw)
+    out = []
+    for c in doc.get("corrections") or []:
+        if c.get("kind") != kind:
+            continue
+        if kind not in CORRECTABLE or c.get("field") not in CORRECTABLE[kind]:
+            raise Stop("correction_field_not_allowed")
+        if kind == "listening" and (c.get("key") not in QUESTION_KEYS or not isinstance(c.get("index"), int)):
+            raise Stop("correction_field_not_allowed")
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{2,79}", str(c.get("id") or "")) or c.get("from") == c.get("to"):
+            raise Stop("correction_malformed")
+        if not isinstance(c.get("reason"), str) or len(c["reason"]) < 10:
+            raise Stop("correction_needs_reason")
+        out.append(c)
+    return out, hashlib.sha256(raw).hexdigest()
+
+
+def current_value(row: dict, c: dict):
+    if "index" in c:
+        qs = row.get(c["field"]) or []
+        return qs[c["index"]].get(c["key"]) if 0 <= c["index"] < len(qs) and isinstance(qs[c["index"]], dict) else None
+    return row.get(c["field"])
+
+
+def plan_corrections(kind: str, corrections, stored: dict) -> dict:
+    """apply: REVIEW row whose current value is exactly `from`; already: the value is `to`; else conflict or not REVIEW."""
+    items = []
+    for c in corrections:
+        r = stored.get(c["id"])
+        if r is None:
+            act = "missing"
+        elif r.get("status") != P.IMPORT_STATUS or r.get("reviewed"):
+            act = "not_review"
+        else:
+            v = current_value(r, c)
+            act = "apply" if v == c["from"] else "already" if v == c["to"] else "conflict"
+        items.append({**c, "action": act})
+    return {"items": items, "counts": _count(i["action"] for i in items)}
+
+
+def correct_sql(kind: str, items, actor: str, sha: str) -> str:
+    table = P.TABLE[kind]
+    subject = P.SUBJECT[kind]
+    do = f"$do{secrets.token_hex(8)}$"
+    if not re.fullmatch(r"[A-Za-z0-9 :._/-]{1,200}", actor):
+        raise Stop("internal_bad_actor")
+    parts = ["SET TRANSACTION READ WRITE;", f"LOCK TABLE public.{table} IN SHARE ROW EXCLUSIVE MODE;", f"DO {do}",
+             "DECLARE n bigint;", "BEGIN"]
+    for c in items:
+        tag = f"$c{secrets.token_hex(8)}$"
+        frm, to = _literal(c["from"], tag), _literal(c["to"], tag)
+        rid = _ids_literal([c["id"]])
+        if "index" in c:
+            path = "'{" + str(int(c["index"])) + "," + c["key"] + "}'"
+            cond = f"questions->{int(c['index'])}->'{c['key']}' = {frm}::jsonb"
+            setv = f"questions = jsonb_set(questions, {path}, {to}::jsonb, false)"
+        else:
+            col = c["field"]
+            cond = f"to_jsonb({col}) = {frm}::jsonb"
+            setv = f"{col} = {to}::jsonb #>> '{{}}'"
+        details = _literal({"field": c["field"], **({"index": c["index"], "key": c["key"]} if "index" in c else {}),
+                            "from": c["from"], "to": c["to"], "reason": c["reason"], "corrections_sha256": sha,
+                            "source": CORRECT_SOURCE}, tag)
+        parts += [f"  UPDATE public.{table} SET {setv}, updated_at = now()",
+                  f"    WHERE id = ({rid})[1] AND status = 'REVIEW' AND reviewed_by IS NULL AND {cond};",
+                  "  GET DIAGNOSTICS n = ROW_COUNT;",
+                  "  IF n <> 1 THEN RAISE EXCEPTION 'VOCABIST_V2_STATE_CHANGED'; END IF;",
+                  "  INSERT INTO public.content_audit_log (word_id, action, actor, from_status, to_status, reason, details)",
+                  f"    VALUES ('{subject}' || ({rid})[1], 'correct', $a$" + actor + "$a$, 'REVIEW', 'REVIEW',",
+                  f"            'editorial correction (stays REVIEW)', {details}::jsonb);"]
+    parts += ["END", f"{do};"]
+    return "\n".join(parts) + "\n"
+
+
+def _stored_rows(db, kind: str, ids) -> dict:
+    cols = ", ".join(f"'{c}', {c}" for c in P.COLUMNS[kind])
+    rows = ro._json_query(db, f"""SELECT coalesce(json_agg(json_build_object({cols}, 'status', status,
+        'reviewed', reviewed_by IS NOT NULL)), '[]') FROM public.{P.TABLE[kind]} WHERE id = ANY ({_ids_literal(ids)})""") or []
+    return {str(r["id"]): r for r in rows}
+
+
+def run_correct(db_factory, a, actor: str) -> dict:
+    """Plan (read-only) or apply (`--apply`: gated like the import) the committed corrections of one kind.
+    Each change is one UPDATE that only matches a REVIEW, unreviewed row still holding the expected old value,
+    with an audit row ('correct', REVIEW -> REVIEW, old and new value, reason, file hash). Nothing is published."""
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", a.expect_project_sha256 or ""):
+        raise Stop("expected_project_fingerprint_missing")
+    if a.kind not in CORRECTABLE:
+        raise Stop("kind_has_no_corrections")
+    corrections, sha = load_corrections(a.kind)
+    if a.apply:
+        if a.confirm != f"correct-{a.kind}-drafts":
+            raise Stop("confirm_phrase_missing")
+        if not a.backup_verified:
+            raise Stop("backup_not_confirmed")
+        if not re.fullmatch(r"[0-9]{1,4}", a.expect_counts or ""):
+            raise Stop("expected_counts_invalid")
+    ids = sorted({c["id"] for c in corrections})
+    db = db_factory()
+    try:
+        fp = check_identity(db, a.expect_project_sha256)
+        live = read_live(db, a.kind, [])
+        if P.schema_problems_for(a.kind, live):
+            raise Stop("schema_problems")
+        stored = _stored_rows(db, a.kind, ids)
+    finally:
+        db.close()
+    plan = plan_corrections(a.kind, corrections, stored)
+    report = {"kind": a.kind, "corrections_file": CORRECTIONS_FILE.name, "corrections_sha256": sha,
+              "project_fingerprint_prefix": fp, "records": len(ids), "corrections": len(corrections),
+              "classification": plan["counts"], "write": "not attempted",
+              "safety": {"write_probe_refused": bool(live.get("write_refused")), "default_transaction_read_only": live.get("read_only"),
+                         "every_query_read_only": True, "rls_all_rows_visible": bool((live.get("visibility") or {}).get("sees_all"))}}
+    todo = [i for i in plan["items"] if i["action"] == "apply"]
+    bad = sum(v for k, v in plan["counts"].items() if k not in ("apply", "already"))
+    if not a.apply:
+        report["result"] = "correct_plan_ok" if not bad else "correct_plan_conflicts"
+        return report
+    if bad:
+        raise Stop("corrections_conflict")
+    if not todo:
+        report["result"] = "already_corrected_nothing_written"
+        return report
+    if len(todo) != int(a.expect_counts):
+        raise Stop("plan_differs_from_expected_counts")
+    db = db_factory()
+    try:
+        check_identity(db, a.expect_project_sha256)
+        before = ro._json_query(db, before_rows_digest_sql(a.kind, ids))
+        rc, _, err = db.psql(["-1"], write=True, stdin=correct_sql(a.kind, todo, actor, sha))
+    finally:
+        db.close()
+    report["write"] = "committed" if rc == 0 else write_category(err)
+    db = db_factory()
+    try:
+        after = _stored_rows(db, a.kind, ids)
+        after_digest = ro._json_query(db, before_rows_digest_sql(a.kind, ids))
+    finally:
+        db.close()
+    final = plan_corrections(a.kind, corrections, after)
+    report["verification"] = {"planned": len(todo), "now_corrected": final["counts"].get("already", 0),
+                              "still_review_unreviewed": sum(1 for r in after.values() if r.get("status") == "REVIEW" and not r.get("reviewed")),
+                              "other_rows_unchanged": before == after_digest}
+    if rc != 0:
+        raise Stop(report["write"])
+    v = report["verification"]
+    if v["now_corrected"] != len(corrections) or v["still_review_unreviewed"] != len(ids) or not v["other_rows_unchanged"]:
+        raise Stop("post_correction_verification_failed")
+    report["result"] = "corrected"
+    return report
+
+
+def correct_markdown(s: dict) -> str:
+    lines = [f"### Editorial corrections ({s.get('kind')})", ""]
+    if "stopped" in s:
+        return "\n".join(lines + [f"**STOP: {s['stopped']}** (any write transaction was rolled back)"]) + "\n"
+    lines += [f"- Result: `{s['result']}`; write: `{s['write']}`; project fingerprint prefix `{s['project_fingerprint_prefix']}`; TLS verify-full",
+              f"- Safety: `{s['safety']}`",
+              f"- File `{s['corrections_file']}` sha256 `{s['corrections_sha256'][:16]}`: {s['corrections']} corrections on {s['records']} records",
+              f"- Classification: `{s['classification']}`"]
+    if "verification" in s:
+        lines.append(f"- Verification: `{s['verification']}`")
+    return "\n".join(lines) + "\n"
+
+
 # ------------------------------------------------------------------ post-import audit (read-only)
 JSON_SHAPE = {"words": {"meanings": list, "practice_items": dict, "collocations": list, "regional_notes": list,
                         "dialogue": list},
@@ -437,10 +615,30 @@ SELECT json_build_object(
   'updated_after_insert', (SELECT count(*) FROM t WHERE updated_at > created_at + interval '1 second'){extra})"""
 
 
+def corrected_rows(kind: str, plan_rows: dict) -> dict:
+    """The dataset rows with the committed editorial corrections applied (what a corrected row should equal)."""
+    import copy
+    if kind not in CORRECTABLE:
+        return plan_rows
+    out = {i: copy.deepcopy(r) for i, r in plan_rows.items()}
+    for c in load_corrections(kind)[0]:
+        r = out.get(c["id"])
+        if r is None:
+            continue
+        if "index" in c:
+            r[c["field"]][c["index"]][c["key"]] = c["to"]
+        else:
+            r[c["field"]] = c["to"]
+    return out
+
+
 def audit_rows(kind: str, plan_rows: dict, stored: dict) -> dict:
     """Content checks in memory over the stored rows of this dataset (counts only leave this function)."""
     present = [i for i in plan_rows if i in stored]
+    fixed = corrected_rows(kind, plan_rows)
     out = {"stored_as_written": sum(1 for i in present if P.written_hash(kind, stored[i]) == P.written_hash(kind, plan_rows[i])),
+           "stored_as_written_or_corrected": sum(1 for i in present if P.written_hash(kind, stored[i]) in
+                                                 (P.written_hash(kind, plan_rows[i]), P.written_hash(kind, fixed[i]))),
            "required_missing": {}, "json_shape_wrong": {}, "identity_duplicates_in_table": 0, "table_problems": {}}
     for i in present:
         r = stored[i]
@@ -519,7 +717,7 @@ def audit_markdown(s: dict) -> str:
 
 def main(argv=None, db_factory=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=["dryrun", "import", "audit"])
+    ap.add_argument("stage", choices=["dryrun", "import", "audit", "correct"])
     ap.add_argument("--kind", choices=P.KINDS, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--repo-only", action="store_true", help="dry run without a database (the repository only)")
@@ -527,6 +725,7 @@ def main(argv=None, db_factory=None) -> int:
     ap.add_argument("--expect-project-sha256", default="")
     ap.add_argument("--expect-counts", default="")
     ap.add_argument("--backup-verified", action="store_true")
+    ap.add_argument("--apply", action="store_true", help="correct: write (gated); without it the stage only plans, read-only")
     ap.add_argument("--actor", default="workflow:prod-content-v2")
     ap.add_argument("--allow-local", action="store_true", help="CI rehearsal only: accept a localhost database")
     a = ap.parse_args(argv)
@@ -551,6 +750,7 @@ def main(argv=None, db_factory=None) -> int:
                     os.environ.pop("VOCABIST_PROD_DB_URL", None)
         try:
             report = (run_dryrun(db_factory, a) if a.stage == "dryrun" else run_audit(db_factory, a) if a.stage == "audit"
+                      else run_correct(db_factory, a, a.actor[:200]) if a.stage == "correct"
                       else run_import(db_factory, a, a.actor[:200]))
         except (Stop, ro.DryRunStop) as e:
             report = {"kind": a.kind, "stopped": e.category}
@@ -559,10 +759,11 @@ def main(argv=None, db_factory=None) -> int:
         except Exception as e:  # noqa: BLE001  type only: a message could echo values
             report = {"kind": a.kind, "stopped": f"unexpected {type(e).__name__}"}
     (a.out / "summary.json").write_text(json.dumps(report, indent=2))
-    md = audit_markdown(report) if a.stage == "audit" else markdown(report)
+    md = audit_markdown(report) if a.stage == "audit" else correct_markdown(report) if a.stage == "correct" else markdown(report)
     (a.out / "summary.md").write_text(md)
     print(md)
-    return 0 if report.get("result") in ("dry_run_ok", "imported", "already_imported_nothing_written", "audit_ok") else 1
+    return 0 if report.get("result") in ("dry_run_ok", "imported", "already_imported_nothing_written", "audit_ok",
+                                           "correct_plan_ok", "corrected", "already_corrected_nothing_written") else 1
 
 
 if __name__ == "__main__":

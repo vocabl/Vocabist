@@ -1,0 +1,421 @@
+{
+ "version": "track-b-corrections-2026-12-15",
+ "source": "docs/TRACK_B_CONTENT_CORRECTIONS.md",
+ "status_after": "REVIEW",
+ "corrections": [
+  {
+   "kind": "drills",
+   "id": "lr-successful",
+   "field": "stress",
+   "from": "SUCCESSful",
+   "to": "sucCESSful",
+   "reason": "successful is stressed on the second syllable (/səkˈses.fəl/); the record marked and described the first",
+   "priority": 1
+  },
+  {
+   "kind": "drills",
+   "id": "lr-successful",
+   "field": "tip",
+   "from": "Stress the first syllable. The second syllable is unstressed and spoken fast.",
+   "to": "Stress the second syllable: suc-CESS-ful. The first and last syllables are short and weak.",
+   "reason": "successful is stressed on the second syllable (/səkˈses.fəl/); the record marked and described the first",
+   "priority": 1
+  },
+  {
+   "kind": "drills",
+   "id": "lr-academic",
+   "field": "stress",
+   "from": "aCADEMic",
+   "to": "acaDEMic",
+   "reason": "academic is stressed on the third syllable (/ˌæk.əˈdem.ɪk/); the record marked two syllables and described the second",
+   "priority": 1
+  },
+  {
+   "kind": "drills",
+   "id": "lr-academic",
+   "field": "tip",
+   "from": "The stress is on the second syllable, even though the word ends in -ic.",
+   "to": "Stress the third syllable: a-ca-DEM-ic. Compare a-CAD-e-my, where the stress is on the second.",
+   "reason": "academic is stressed on the third syllable (/ˌæk.əˈdem.ɪk/); the record marked two syllables and described the second",
+   "priority": 1
+  },
+  {
+   "kind": "drills",
+   "id": "lr-agenda",
+   "field": "stress",
+   "from": "AGENda",
+   "to": "aGENda",
+   "reason": "agenda is stressed on the second syllable (/əˈdʒen.də/); the record marked and described the first",
+   "priority": 1
+  },
+  {
+   "kind": "drills",
+   "id": "lr-agenda",
+   "field": "tip",
+   "from": "The first syllable receives the main stress, even though it ends in a vowel sound.",
+   "to": "Stress the second syllable: a-GEN-da. The first and last vowels are weak, like the 'a' in 'about'.",
+   "reason": "agenda is stressed on the second syllable (/əˈdʒen.də/); the record marked and described the first",
+   "priority": 1
+  },
+  {
+   "kind": "drills",
+   "id": "lr-parallelogram",
+   "field": "stress",
+   "from": "PARAllelogram",
+   "to": "paralLELogram",
+   "reason": "parallelogram is stressed on the third syllable (/ˌpær.əˈlel.ə.ɡræm/); the record marked and described the first",
+   "priority": 1
+  },
+  {
+   "kind": "drills",
+   "id": "lr-parallelogram",
+   "field": "tip",
+   "from": "Stress the first syllable. The second 'a' is a very short, reduced vowel.",
+   "to": "Stress the third syllable: par-a-LEL-o-gram. The vowels around it are short and weak.",
+   "reason": "parallelogram is stressed on the third syllable (/ˌpær.əˈlel.ə.ɡræm/); the record marked and described the first",
+   "priority": 1
+  },
+  {
+   "kind": "drills",
+   "id": "lr-entrepreneur-c1",
+   "field": "stress",
+   "from": "entrePRENEUR",
+   "to": "entrepreNEUR",
+   "reason": "entrepreneur is stressed on the last (fourth) syllable (/ˌɒn.trə.prəˈnɜː/); the record marked two syllables and described the third",
+   "priority": 1
+  },
+  {
+   "kind": "drills",
+   "id": "lr-entrepreneur-c1",
+   "field": "tip",
+   "from": "Stress the third syllable. The first 'e' is pronounced quickly and lightly.",
+   "to": "Stress the last syllable: en-tre-pre-NEUR. Say the first three syllables quickly and lightly.",
+   "reason": "entrepreneur is stressed on the last (fourth) syllable (/ˌɒn.trə.prəˈnɜː/); the record marked two syllables and described the third",
+   "priority": 1
+  },
+  {
+   "kind": "drills",
+   "id": "lr-architecture",
+   "field": "stress",
+   "from": "ARchiTECTURE",
+   "to": "ARchitecture",
+   "reason": "architecture has one main stress, on the first syllable (/ˈɑː.kɪ.tek.tʃə/); the record also marked the last two syllables",
+   "priority": 1
+  },
+  {
+   "kind": "drills",
+   "id": "lr-architecture",
+   "field": "tip",
+   "from": "Primary stress falls on the first syllable, with secondary stress on the third.",
+   "to": "Stress the first syllable: AR-chi-tec-ture. Say the other syllables more lightly.",
+   "reason": "architecture has one main stress, on the first syllable (/ˈɑː.kɪ.tek.tʃə/); the record also marked the last two syllables",
+   "priority": 1
+  },
+  {
+   "kind": "drills",
+   "id": "lr-sophisticated",
+   "field": "stress",
+   "from": "soPHistiCATED",
+   "to": "soPHIsticated",
+   "reason": "sophisticated is stressed on the second syllable only (/səˈfɪs.tɪ.keɪ.tɪd/); the record also marked the last syllables; the tip was already right",
+   "priority": 1
+  },
+  {
+   "kind": "drills",
+   "id": "lr-beginner",
+   "field": "stress",
+   "from": "beGINNER",
+   "to": "beGINner",
+   "reason": "beginner is stressed on the second syllable only (/bɪˈɡɪn.ə/); the marking covered the unstressed last syllable as well",
+   "priority": 1
+  },
+  {
+   "kind": "drills",
+   "id": "lr-beginner",
+   "field": "tip",
+   "from": "The second syllable is stressed; say \"be\" quickly and \"GINNER\" clearly.",
+   "to": "The second syllable is stressed: be-GIN-ner. Say \"be\" and \"ner\" quickly.",
+   "reason": "beginner is stressed on the second syllable only (/bɪˈɡɪn.ə/); the marking covered the unstressed last syllable as well",
+   "priority": 1
+  },
+  {
+   "kind": "drills",
+   "id": "lr-i-have-an-important-meeting-today",
+   "field": "tip",
+   "from": "The 'h' in 'have' links to 'an' with a smooth vowel flow.",
+   "to": "Link the /v/ at the end of 'have' to the vowel of 'an': I ha-van important meeting. Do not pause between them.",
+   "reason": "the linking is consonant to vowel: the final /v/ of 'have' joins 'an'; the 'h' of 'have' does not link to anything",
+   "priority": 1
+  },
+  {
+   "kind": "drills",
+   "id": "lr-would-you-prefer-tea-or-coffee",
+   "field": "pattern",
+   "from": "rising",
+   "to": "rise-fall",
+   "reason": "a closed choice question rises on the options and falls on the last one, as the tip says; 'rising' contradicted it",
+   "priority": 2
+  },
+  {
+   "kind": "drills",
+   "id": "lr-would-you-prefer-tea-coffee-or-juice",
+   "field": "pattern",
+   "from": "rising",
+   "to": "rise-fall",
+   "reason": "a closed choice question rises on the options and falls on the last one, as the tip says; 'rising' contradicted it",
+   "priority": 2
+  },
+  {
+   "kind": "drills",
+   "id": "lr-are-you-coming-on-monday-tuesday-or-wednesday",
+   "field": "pattern",
+   "from": "rising",
+   "to": "rise-fall",
+   "reason": "a closed choice question rises on the options and falls on the last one, as the tip says; 'rising' contradicted it",
+   "priority": 2
+  },
+  {
+   "kind": "drills",
+   "id": "lr-architect",
+   "field": "sound",
+   "from": "/ɑːrkɪtekt/",
+   "to": "/ˈɑːkɪtekt/ or /ˈɑːrkɪtekt/",
+   "reason": "the IPA mixed a UK vowel with a US r and had no stress mark; the standard UK and US forms are given, stressed on the first syllable",
+   "priority": 2
+  },
+  {
+   "kind": "drills",
+   "id": "lr-bore",
+   "field": "sound",
+   "from": "/bɔːr/",
+   "to": "/bɔː/ or /bɔːr/",
+   "reason": "the IPA mixed a UK vowel with a US r; both standard forms are given",
+   "priority": 2
+  },
+  {
+   "kind": "drills",
+   "id": "lr-bore",
+   "field": "tip",
+   "from": "For /bɔːr/, start with the 'bought' vowel and add a subtle /r/ colour at the end.",
+   "to": "Use the long vowel of 'bought'. In British English the r is silent (/bɔː/); in American English you hear it (/bɔːr/).",
+   "reason": "the tip described only the rhotic form while the vowel was the UK one",
+   "priority": 2
+  },
+  {
+   "kind": "drills",
+   "id": "lr-entrepreneur",
+   "field": "sound",
+   "from": "/ˌɒn.trə.prəˈnɜːr/",
+   "to": "/ˌɒntrəprəˈnɜː/ or /ˌɑːntrəprəˈnɜːr/",
+   "reason": "the IPA mixed UK vowels with a US r; both standard forms are given",
+   "priority": 2
+  },
+  {
+   "kind": "drills",
+   "id": "lr-honest",
+   "field": "sound",
+   "from": "/ɒnɪst/",
+   "to": "/ˈɒnɪst/ or /ˈɑːnɪst/",
+   "reason": "no stress mark; honest is stressed on the first syllable; UK and US forms are given",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-at-the-supermarket",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "detail",
+   "reason": "the question asks for one stated detail (\"What does the customer buy?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-pizza-delivery",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "detail",
+   "reason": "the question asks for one stated detail (\"What does the caller want to order?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-train-seat-reservation",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "detail",
+   "reason": "the question asks for one stated detail (\"What is Clara travelling to?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-park-bench-chat",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "detail",
+   "reason": "the question asks for one stated detail (\"What are Ben's plans for the weekend?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-talking-about-weekend-plans",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "detail",
+   "reason": "the question asks for one stated detail (\"What does Ben plan to do on the weekend?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-interview-with-a-freelance-graphic-designer",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "detail",
+   "reason": "the question asks for one stated detail (\"What was Mark's previous job before becoming freelance?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-checking-into-a-hostel",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "detail",
+   "reason": "the question asks for one stated detail (\"What does Sam have with him when he arrives?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-the-benefits-of-walking",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "detail",
+   "reason": "the question asks for one stated detail (\"According to the speaker, what is one physical benefit of walking?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-interview-with-a-high-school-teacher",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "detail",
+   "reason": "the question asks for one stated detail (\"What is Mark's biggest challenge in the classroom?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-job-interview-for-a-marketing-manager-position",
+   "field": "questions",
+   "index": 3,
+   "key": "type",
+   "from": "gist",
+   "to": "detail",
+   "reason": "the question asks for one stated detail (\"What was the outcome of the campaign Lena led that she is proud of?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-the-missing-key",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "inference",
+   "reason": "the question asks for a reason the listener must infer (\"Why can't Leo find his key?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-doctors-waiting-room",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "detail",
+   "reason": "the question asks for one stated detail (\"What does the patient ask the nurse?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-the-science-of-black-holes",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "detail",
+   "reason": "the question asks for one stated detail (\"What happens when a massive star runs out of nuclear fuel?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-interview-with-a-sustainability-consultant",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "detail",
+   "reason": "the question asks for one stated detail (\"What does Alex say 'green' means for companies?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-interview-with-a-city-cyclist",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "detail",
+   "reason": "the question asks for one stated detail (\"Why does Mia prefer cycling to taking the bus?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-the-missing-wallet",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "inference",
+   "reason": "the question asks for a reason the listener must infer (\"Why does Anna think she left her wallet at the checkout?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-how-the-internet-works",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "detail",
+   "reason": "the question asks for one stated detail (\"What analogy does the tutor use to describe the internet?\"), not the main idea",
+   "priority": 2
+  },
+  {
+   "kind": "listening",
+   "id": "ls-interview-with-a-street-musician",
+   "field": "questions",
+   "index": 0,
+   "key": "type",
+   "from": "gist",
+   "to": "detail",
+   "reason": "the question asks for one stated detail (\"Why does Leo enjoy playing in the street?\"), not the main idea",
+   "priority": 2
+  }
+ ]
+}

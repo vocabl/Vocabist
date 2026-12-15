@@ -42,7 +42,8 @@ KIND = {"real_world_english": "word", "idioms_expressions": "word", "phrasal_ver
 IPA_ALLOWED = re.compile(r"^\s*[/\[][/\[\]\s.ˈˌːˑ‿͡()abd-pr-wzæɑɒɐɔəɚɛɜɝɪʊʌθðʃʒŋɹɾʔʤʧɫʍχɡɘɵɤʉ̃ʲˀ\-,|]*[/\]]\s*$")
 UK_IPA = re.compile(r"ɒ|əʊ")
 US_IPA = re.compile(r"oʊ|ɝ|ɚ|ɾ")
-REPEAT_MIN = 6         # an opening or tip shared by this many records is listed
+REPEAT_MIN = 6
+CORRECTIONS = os.path.join(BACKEND, "content_library", "v2", "corrections", "track-b-2026-12-15.json")         # an opening or tip shared by this many records is listed
 
 
 def _validate(kind: str, rec: Dict[str, Any], known: set) -> Dict[str, Any]:
@@ -176,8 +177,19 @@ def heuristics() -> Dict[str, Any]:
     chance = sum(1 / len(q["options"]) for r, q in qs) / max(1, len(qs))
     gist_not_main = sum(1 for r, q in qs if q["type"] == "gist" and not any(
         k in q["prompt"].lower() for k in ("main", "mainly", "about", "purpose", "topic", "overall", "why is", "what is the")))
+    cues = {r["id"]: R.answer_length_cues(r["questions"]) for r in dataset.records("listening")}
     li = {"questions": len(qs), "correct_option_uniquely_longest": longest, "share": round(longest / max(1, len(qs)), 3),
-          "chance": round(chance, 3), "gist_questions_not_asking_main_idea": gist_not_main}
+          "chance": round(chance, 3),
+          # strong cue: the answer is at least 30% and 10 characters longer than every distractor (flag answer_length_cue)
+          "answer_length_cue_questions": sum(len(v) for v in cues.values()),
+          "exercises_with_a_cue_in_half_or_more_questions": sorted(i for i, v in cues.items()
+                                                                   if v and len(v) * 2 >= len(next(r for r in dataset.records("listening") if r["id"] == i)["questions"])),
+          # keyword screen for "gist" prompts that do not ask for the main idea; each was read in the closure review:
+          # 18 test a detail or an inference and are reclassified by the corrections file, the rest ask for the situation
+          # or purpose (a valid gist question)
+          "gist_prompts_screened": gist_not_main,
+          "gist_reclassified_by_corrections": sum(1 for c in json.load(open(CORRECTIONS))["corrections"]
+                                                  if c["kind"] == "listening" and c.get("key") == "type" and c["from"] == "gist")}
     drills = dataset.records("listen_repeat")
     into = [r for r in drills if r["focus"] == "intonation"]
     d = {
