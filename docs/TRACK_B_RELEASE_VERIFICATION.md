@@ -161,7 +161,8 @@ read uses `id` order.
 | Run | What | Kind |
 |---|---|---|
 | 49581200291 | prod-db-migrations `jobs-audit` with the AI section (override, Bolt calls since PR #13, reservations) | read-only |
-| 49598350754 | prod-content-v2 `correct` plan, drills | read-only |
+| 49598350754 | prod-content-v2 `correct` plan, drills, at 4f78c62 | cancelled 18:10 UTC before it started; superseded by the plan at the final data |
+| 49612033592 | prod-content-v2 `correct` plan, drills, at 477c517 | read-only; queued behind 49581200291 |
 | next | backup → `correct-apply` drills (24) → backup → `correct-apply` listening (18) → `audit` | writes REVIEW drafts only |
 
 ### What this session cannot do
@@ -174,3 +175,13 @@ read uses `id` order.
 | Physical-device audio and recording | No hardware; automated and emulator tests only |
 
 The CI evidence for these paths is in §3–§5.
+
+### Status at 19:38 UTC
+
+Run 49581200291 is still waiting for the required reviewer (`vocabl`) on `vocabist-production-db`. It is
+approvable and has no wait timer. Every later production step is ordered after it:
+- the Render deploy;
+- the drills plan (49612033592);
+- backups, `correct-apply` and the final audit.
+
+Render still serves `98f4b26`. No production write happened in this pass.

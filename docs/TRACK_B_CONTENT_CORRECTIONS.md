@@ -21,7 +21,7 @@ below).
 
 **Status (15 Dec 2026, 17:20 UTC):**
 - the corrections are committed (`4f78c62`, CI green);
-- the read-only plan for drills (run 49598350754) waits for the owner's environment approval;
+- the read-only plan for drills at the final data is run 49612033592 (the earlier 49598350754 at 4f78c62 was cancelled before it started). It waits behind the AI audit run 49581200291 for the owner's environment approval;
 - applying needs backup → `correct-apply drills` (24 corrections) → backup → `correct-apply listening` (18). Each
   run needs the owner's approval.
 
