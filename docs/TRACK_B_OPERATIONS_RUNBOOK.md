@@ -132,14 +132,27 @@ The import never updates, deletes or publishes, and it touches no learner table.
 
 ## 5. Review and publish (editors)
 
-- **Listening and drills:** Admin → **Listening & drills** (`/admin/content` in the app).
-  - Filter by status, genre or focus, level, and validation flag.
-  - Read the learner preview, the answers with evidence, and the generation details.
-  - Tick "I reviewed this", then Publish. Reject requires a reason.
+The full audit, the lifecycle rules and the reviewer checklist are in `docs/TRACK_B_REVIEW_READINESS.md`;
+start with the 25-item sample in `docs/TRACK_B_QA_SAMPLE.md`.
+
+- **Listening and drills:** Admin → **Listening, drills and collections** (`/admin/content` in the app).
+  - Filter by status, genre or focus, level and validation flag; search a title or an exact id.
+  - Read the learner preview, the answers with evidence, the generation details, the publish checks and the
+    review history.
+  - Tick "I reviewed this", tap Publish… and confirm. Only a record awaiting review (REVIEW) can be published.
+  - Reject needs a reason (3+ characters). A rejected record is archived; it can be published again only after
+    **Reopen for review** (reason required, audited) and a fresh review.
   - Bulk actions apply only to rows awaiting review and need the selection count typed in.
-- **Word collections:** the Review Queue (`/admin/review`) publishes words, as before. The API
-  filter `GET /api/admin/vocabulary/review?collection=…` narrows the queue to one collection.
-- Use `docs/CONTENT_QA_TRACK_B.md` as the checklist:
+- **Word collections:** the Review Queue (`/admin/review`) publishes words.
+  - Filter by collection (Real-world English, Idioms and expressions, Phrasal verbs), level, type, source and
+    quality code; page through all of them (50 per page); search a headword or an exact id.
+  - The collections screen shows each word's stored content (definition, examples, IPA, relations with
+    unresolved ones marked) and the publish checks. A word flagged **Same id: an earlier word is stored** is one
+    of the 9 dataset ids that already held another word: review the stored word, which is what would be
+    published.
+  - Publish… asks for confirmation; Reject needs a reason; archived words are reopened from the collections
+    screen. Bulk reject (API) needs a reason and leaves published and archived words alone.
+- Use `docs/CONTENT_QA_TRACK_B.md` and `docs/TRACK_B_CONTENT_CORRECTIONS.md` as the checklist:
   - flags such as `regional_usage_claim`, `ipa_needs_expert_check` and
     `pronunciation_detail_needs_expert_check`;
   - the drills, which had no NVIDIA pre-check.

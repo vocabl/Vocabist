@@ -468,7 +468,12 @@ def validate_listening(x: Dict[str, Any]) -> Dict[str, Any]:
         ev = nz.norm_text(q.get("evidence"))
         if not ev or ev not in full:
             problems.append("evidence_not_in_transcript")   # every answer must be supported by the transcript
-        if nz.norm_text(q["options"][q["answer"]]) and nz.norm_text(q["options"][q["answer"]]) in nz.norm_text(q["prompt"]):
+        ans = q.get("answer")
+        if not isinstance(ans, int) or isinstance(ans, bool) or not (0 <= ans < len(q["options"])):
+            # an edited or corrected record with a bad answer key is refused by the gate, not a server error
+            problems.append("answer_out_of_range")
+            continue
+        if nz.norm_text(q["options"][ans]) and nz.norm_text(q["options"][ans]) in nz.norm_text(q["prompt"]):
             problems.append("answer_in_prompt")
     if x.get("audio") != NO_AUDIO:
         problems.append("audio_claimed")
