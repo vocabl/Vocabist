@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, ViewStyle } from 'react-native';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from './AppText';
 import { Icon } from './Icon';
@@ -32,8 +33,11 @@ export function EmptyState({
 }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
+
   return (
-    <View
+    <Animated.View
+      entering={reducedMotion ? undefined : FadeIn.duration(240)}
       style={[styles.wrap, compact && styles.compact, style]}
       testID={testID}
       accessibilityLiveRegion="polite"
@@ -41,14 +45,17 @@ export function EmptyState({
       <View style={[styles.iconBubble, compact && styles.iconBubbleCompact]}>
         <Icon name={icon} size={compact ? 24 : 30} color={colors.brand} />
       </View>
-      <AppText weight="semibold" size={compact ? 15 : 17} style={{ marginTop: 12, textAlign: 'center' }}>
+      <AppText
+        variant={compact ? 'bodyStrong' : 'heading'}
+        style={{ marginTop: 14, textAlign: 'center' }}
+      >
         {title}
       </AppText>
       {description ? (
         <AppText
-          size={14}
+          variant="body"
           color={colors.muted}
-          style={{ marginTop: 6, textAlign: 'center', lineHeight: 20, maxWidth: 320 }}
+          style={{ marginTop: 6, textAlign: 'center', maxWidth: 320 }}
         >
           {description}
         </AppText>
@@ -75,7 +82,7 @@ export function EmptyState({
           ) : null}
         </View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -88,12 +95,15 @@ const useStyles = makeStyles((t) => ({
   },
   compact: { paddingVertical: 24 },
   iconBubble: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     backgroundColor: t.colors.brandTertiary,
+    borderWidth: 1,
+    borderColor: t.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
+    ...t.shadow.sm,
   },
   iconBubbleCompact: { width: 48, height: 48, borderRadius: 24 },
   actions: { marginTop: t.spacing.xl, alignItems: 'center', gap: t.spacing.sm },

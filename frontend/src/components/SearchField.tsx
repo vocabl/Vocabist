@@ -70,8 +70,9 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border,
     borderRadius: t.radius.md,
     paddingLeft: t.spacing.md,
-    height: 48,
+    minHeight: 48,
+    ...t.shadow.sm,
   },
-  input: { flex: 1, fontFamily: t.fontFamily.regular, fontSize: 16, color: t.colors.onSurface, height: '100%' },
+  input: { flex: 1, fontFamily: t.fontFamily.regular, fontSize: 16, color: t.colors.onSurface, minHeight: 46, paddingVertical: 8 },
   clear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 }));

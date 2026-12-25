@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, TextInput, Platform, Keyboard, Pressable, ActivityIndicator } from 'react-native';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -75,6 +76,7 @@ function localSummary(results: SessionResult[], questions: Question[]): ServerSu
 export default function Session() {
   const styles = useStyles();
   const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const qc = useQueryClient();
@@ -630,6 +632,10 @@ export default function Session() {
         contentContainerStyle={[styles.inner, { paddingBottom: 140 }]}
         showsVerticalScrollIndicator={false}
       >
+        <Animated.View
+          key={`${index}:${phase === 'feedback' ? 'question' : phase}`}
+          entering={reducedMotion ? undefined : FadeIn.duration(180)}
+        >
         {phase === 'teach' ? (
           <LessonCard card={q.card} reinforce={q.reinforce} />
         ) : !scored ? (
@@ -698,6 +704,7 @@ export default function Session() {
           </View>
           )
         )}
+        </Animated.View>
       </KeyboardAwareScrollView>
 
       <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }} style={styles.footerWrap}>
@@ -775,9 +782,10 @@ function IconLine({ icon, text, italic }: { icon: React.ComponentProps<typeof Ic
 }
 
 function IntroStat({ value, label }: { value: number | string; label: string }) {
+  const styles = useStyles();
   const { colors } = useTheme();
   return (
-    <View style={{ minWidth: 72 }}>
+    <View style={styles.introStat}>
       <AppText variant="title">{value}</AppText>
       <AppText variant="caption" color={colors.muted}>{label}</AppText>
     </View>
@@ -794,19 +802,34 @@ const useStyles = makeStyles((t) => ({
   introBar: { alignItems: 'flex-end' },
   introClose: { alignSelf: 'flex-end', minHeight: t.layout.minTouch, justifyContent: 'center' },
   introArt: { alignItems: 'center', marginTop: t.spacing.sm, marginBottom: t.spacing.lg },
-  introStats: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.xl, marginTop: t.spacing.lg, marginBottom: t.spacing.sm },
+  introStats: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm, marginTop: t.spacing.lg, marginBottom: t.spacing.sm },
+  introStat: {
+    minWidth: 82,
+    backgroundColor: t.colors.surfaceSecondary,
+    borderRadius: t.radius.md,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    paddingHorizontal: t.spacing.md,
+    paddingVertical: t.spacing.sm,
+    ...t.shadow.sm,
+  },
   introFooter: { paddingTop: t.spacing.md, borderTopWidth: 1, borderTopColor: t.colors.divider },
   preview: { marginTop: t.spacing.lg, gap: t.spacing.sm },
   previewHead: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm },
   listenAll: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: t.layout.minTouch },
   indicators: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.lg },
   prepRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, minHeight: 28 },
-  wordCard: { backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.border,
-    padding: t.spacing.md, gap: 2 },
+  wordCard: {
+    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.border,
+    padding: t.spacing.md, gap: 2, ...t.shadow.sm,
+  },
   wordHead: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm },
   wordPlay: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   prompt: { lineHeight: 32 },
-  sentence: { marginTop: 14, padding: t.spacing.lg, borderRadius: t.radius.md, backgroundColor: t.colors.surfaceTertiary },
+  sentence: {
+    marginTop: 14, padding: t.spacing.lg, borderRadius: t.radius.md, backgroundColor: t.colors.surfaceTertiary,
+    borderLeftWidth: 3, borderLeftColor: t.colors.accent,
+  },
   input: {
     height: 56, borderWidth: 1, borderColor: t.colors.borderStrong, borderRadius: t.radius.md, paddingHorizontal: t.spacing.lg,
     fontSize: 20, fontFamily: t.fontFamily.medium, color: t.colors.onSurface, backgroundColor: t.colors.surfaceSecondary,

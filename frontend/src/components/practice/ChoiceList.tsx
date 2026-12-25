@@ -1,5 +1,7 @@
 import React from 'react';
-import { View, Pressable } from 'react-native';
+import { Platform, View, Pressable } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 import { Icon } from '../Icon';
@@ -14,11 +16,90 @@ type Props = {
 };
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+const SPRING_CONFIG = { damping: 18, stiffness: 320, mass: 0.6 };
+
+function ChoiceOption({
+  option,
+  index,
+  tone,
+  isSel,
+  isAnswer,
+  isWrongPick,
+  disabled,
+  onSelect,
+}: {
+  option: string;
+  index: number;
+  tone: 'idle' | 'selected' | 'right' | 'wrong';
+  isSel: boolean;
+  isAnswer: boolean;
+  isWrongPick: boolean;
+  disabled: boolean;
+  onSelect: () => void;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
+  const scale = useSharedValue(1);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePress = () => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+    onSelect();
+  };
+
+  return (
+    <Animated.View style={animStyle}>
+      <Pressable
+        testID={`option-${index}`}
+        onPress={handlePress}
+        onPressIn={() => {
+          if (!disabled && !reducedMotion) scale.set(withSpring(0.985, SPRING_CONFIG));
+        }}
+        onPressOut={() => {
+          if (!reducedMotion) scale.set(withSpring(1, SPRING_CONFIG));
+        }}
+        disabled={disabled}
+        accessibilityRole="radio"
+        accessibilityState={{ selected: isSel, disabled }}
+        accessibilityLabel={`${option}${isAnswer ? ', correct answer' : isWrongPick ? ', your answer, incorrect' : ''}`}
+        style={({ pressed }) => [
+          styles.option,
+          tone === 'selected' && styles.selected,
+          tone === 'right' && styles.right,
+          tone === 'wrong' && styles.wrong,
+          pressed && tone === 'idle' && styles.pressed,
+        ]}
+      >
+        <View
+          style={[
+            styles.letter,
+            tone === 'selected' && { backgroundColor: colors.brand, borderColor: colors.brand },
+            tone === 'right' && { borderColor: colors.success, backgroundColor: colors.surfaceSecondary },
+            tone === 'wrong' && { borderColor: colors.error, backgroundColor: colors.surfaceSecondary },
+          ]}
+        >
+          {tone === 'right' ? (
+            <Icon name="check" size={16} color={colors.success} />
+          ) : tone === 'wrong' ? (
+            <Icon name="close" size={16} color={colors.error} />
+          ) : (
+            <AppText variant="caption" weight="medium" color={tone === 'selected' ? colors.onBrand : colors.onSurfaceTertiary}>
+              {LETTERS[index] ?? index + 1}
+            </AppText>
+          )}
+        </View>
+        <AppText variant="body" style={{ flex: 1, lineHeight: 22 }}>{option}</AppText>
+      </Pressable>
+    </Animated.View>
+  );
+}
 
 /** Answer options as full-width rows with a clear selected state and result colours. */
 export function ChoiceList({ options, selected, onSelect, reveal, disabled }: Props) {
-  const styles = useStyles();
-  const { colors } = useTheme();
   return (
     <View style={{ gap: 10 }} accessibilityRole="radiogroup">
       {options.map((o, i) => {
@@ -27,35 +108,17 @@ export function ChoiceList({ options, selected, onSelect, reveal, disabled }: Pr
         const isWrongPick = !!reveal && isSel && !reveal.chosenCorrect;
         const tone = isAnswer ? 'right' : isWrongPick ? 'wrong' : isSel ? 'selected' : 'idle';
         return (
-          <Pressable
+          <ChoiceOption
             key={`${i}-${o}`}
-            testID={`option-${i}`}
-            onPress={() => onSelect(o)}
-            disabled={disabled || !!reveal}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: isSel, disabled: disabled || !!reveal }}
-            accessibilityLabel={`${o}${isAnswer ? ', correct answer' : isWrongPick ? ', your answer, incorrect' : ''}`}
-            style={({ pressed }) => [
-              styles.option,
-              tone === 'selected' && styles.selected,
-              tone === 'right' && styles.right,
-              tone === 'wrong' && styles.wrong,
-              pressed && tone === 'idle' && styles.pressed,
-            ]}
-          >
-            <View style={[styles.letter, tone === 'selected' && { backgroundColor: colors.brand, borderColor: colors.brand }]}>
-              {tone === 'right' ? (
-                <Icon name="check" size={16} color={colors.success} />
-              ) : tone === 'wrong' ? (
-                <Icon name="close" size={16} color={colors.error} />
-              ) : (
-                <AppText variant="caption" weight="medium" color={tone === 'selected' ? colors.onBrand : colors.onSurfaceTertiary}>
-                  {LETTERS[i] ?? i + 1}
-                </AppText>
-              )}
-            </View>
-            <AppText variant="body" style={{ flex: 1, lineHeight: 22 }}>{o}</AppText>
-          </Pressable>
+            option={o}
+            index={i}
+            tone={tone}
+            isSel={isSel}
+            isAnswer={isAnswer}
+            isWrongPick={isWrongPick}
+            disabled={!!(disabled || reveal)}
+            onSelect={() => onSelect(o)}
+          />
         );
       })}
     </View>
@@ -67,6 +130,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row', alignItems: 'center', gap: t.spacing.md,
     minHeight: 56, paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.md,
     borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surfaceSecondary,
+    ...t.shadow.sm,
   },
   pressed: { backgroundColor: t.colors.surfaceTertiary },
   selected: { borderColor: t.colors.brand, backgroundColor: t.colors.brandTertiary },

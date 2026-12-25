@@ -69,10 +69,12 @@ export default function Profile() {
 
       {/* Identity */}
       <View style={styles.identity} testID="profile-identity">
-        <Avatar name={name} picture={user?.picture} size={64} onPress={() => go('/settings/photo')}
-          accessibilityLabel="Change your profile photo" testID="profile-avatar" />
+        <View style={styles.avatarRing}>
+          <Avatar name={name} picture={user?.picture} size={64} onPress={() => go('/settings/photo')}
+            accessibilityLabel="Change your profile photo" testID="profile-avatar" />
+        </View>
         <View style={{ flex: 1 }}>
-          <AppText variant="heading" testID="profile-name">{name || 'Add your name'}</AppText>
+          <AppText variant="editorial" testID="profile-name">{name || 'Add your name'}</AppText>
           {user?.email ? <AppText variant="caption" color={colors.muted}>{user.email}</AppText> : null}
           {joined && !isNaN(joined.getTime()) ? (
             <AppText variant="caption" color={colors.muted}>Learning since {fmt.longDate(joined, { month: 'long', year: 'numeric' })}</AppText>
@@ -88,13 +90,13 @@ export default function Profile() {
           <>
             <View style={styles.stats}>
               <Stat value={level ?? '–'} label={level ? 'level' : 'level not set'} a11y={level ? `Level ${level}, ${LEVEL_NAMES[level]}` : 'Level not set'} testID="profile-level" />
-              <Stat value={s ? String(s.totals.streak) : '–'} label="day streak" testID="profile-streak" />
+              <Stat value={s ? String(s.totals.streak) : '–'} label="day streak" accent={!!s && s.totals.streak > 0} testID="profile-streak" />
               <Stat value={s ? String(s.totals.words_learned) : '–'} label="words learned in total" testID="profile-words-learned" />
             </View>
             {goal ? (
               <View style={styles.divider} testID="profile-today">
                 <AppText variant="bodyStrong">{goal.complete ? "Today's goal is done" : goalLabel(goal)}</AppText>
-                <ProgressBar value={goal.fraction} style={{ marginTop: 8 }} accessibilityLabel={goalA11yLabel(goal)} />
+                <ProgressBar value={goal.fraction} color={goal.complete ? colors.success : colors.brand} style={{ marginTop: 8 }} accessibilityLabel={goalA11yLabel(goal)} />
                 <View style={{ marginTop: 10 }}><DayMetrics today={s!.today} testID="profile-day-metrics" /></View>
               </View>
             ) : sumQ.isError ? (
@@ -130,11 +132,11 @@ export default function Profile() {
   );
 }
 
-function Stat({ value, label, a11y, testID }: { value: string; label: string; a11y?: string; testID?: string }) {
+function Stat({ value, label, a11y, accent, testID }: { value: string; label: string; a11y?: string; accent?: boolean; testID?: string }) {
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1 }} testID={testID} accessible accessibilityLabel={a11y ?? `${value} ${label}`}>
-      <AppText variant="heading">{value}</AppText>
+      <AppText variant="heading" color={accent ? colors.accent : colors.onSurface}>{value}</AppText>
       <AppText variant="caption" color={colors.muted}>{label}</AppText>
     </View>
   );
@@ -142,10 +144,18 @@ function Stat({ value, label, a11y, testID }: { value: string; label: string; a1
 
 const useStyles = makeStyles((t) => ({
   identity: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg },
+  avatarRing: {
+    borderRadius: t.radius.pill,
+    borderWidth: 1.5,
+    borderColor: t.colors.border,
+    padding: 2,
+    flexShrink: 0,
+  },
   section: { marginTop: t.layout.sectionGap },
   card: {
     marginTop: t.spacing.xl, backgroundColor: t.colors.surfaceSecondary, borderWidth: 1, borderColor: t.colors.border,
     borderRadius: t.radius.lg, padding: t.spacing.lg,
+    ...t.shadow.sm,
   },
   stats: { flexDirection: 'row', gap: t.spacing.md },
   divider: { borderTopWidth: 1, borderTopColor: t.colors.divider, marginTop: t.spacing.lg, paddingTop: t.spacing.md },

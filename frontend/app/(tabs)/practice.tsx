@@ -3,7 +3,9 @@ import { clientClock, clockQuery } from '@/src/utils/dailyPlan';
 import { goalA11yLabel, goalLabel, goalProgress, homeSummaryKey, type GoalSummary } from '@/src/utils/dailyGoal';
 import { useLocalDay } from '@/src/hooks/useLocalDay';
 import { DayMetrics } from '@/src/components/learning/DayMetrics';
-import { View, Pressable } from 'react-native';
+import { Platform, View, Pressable } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/src/theme';
@@ -12,6 +14,7 @@ import { Chip } from '@/src/components/Chip';
 import { Icon } from '@/src/components/Icon';
 import { InlineNotice } from '@/src/components/InlineNotice';
 import { ListRow } from '@/src/components/ListRow';
+import { ContinueCard } from '@/src/components/learning/ContinueCard';
 import { ProgressBar } from '@/src/components/ProgressBar';
 import { Screen, ScreenHeader } from '@/src/components/Screen';
 import { SectionHeader } from '@/src/components/SectionHeader';
@@ -103,22 +106,30 @@ export default function Practice() {
       {cont?.kind === 'server' ? (
         <View style={styles.section}>
           <SectionHeader title="Continue learning" />
-          <ListRow
+          <ContinueCard
             testID="practice-resume"
             icon="play"
+            tone="brand"
+            eyebrow="Active session"
             title={sourceMeta(cont.session.source, cont.session.ref ?? undefined).title}
             subtitle={continueSubtitle(cont.session)}
+            progress={{ done: cont.session.answered_count, total: cont.session.total }}
+            actionLabel="Resume"
             onPress={() => go(continueHref(cont.session))}
           />
         </View>
       ) : cont?.kind === 'device' ? (
         <View style={styles.section}>
           <SectionHeader title="Continue learning" />
-          <ListRow
+          <ContinueCard
             testID="practice-resume"
             icon="play"
+            tone="brand"
+            eyebrow="Saved on this device"
             title={sourceMeta(cont.resume.source, cont.resume.ref).title}
-            subtitle={`${cont.resume.answered} of ${cont.resume.total} answered${cont.resume.session ? ' · continue from the next question' : ''} · saved on this device`}
+            subtitle={`${cont.resume.answered} of ${cont.resume.total} answered${cont.resume.session ? ' · continue from the next question' : ''}`}
+            progress={{ done: cont.resume.answered, total: cont.resume.total }}
+            actionLabel="Resume"
             onPress={() => go(resumeHref(cont.resume))}
           />
         </View>
@@ -263,33 +274,56 @@ function DailyStat({ value, label, warn }: { value: number; label: string; warn?
   );
 }
 
+const MODE_SPRING = { damping: 18, stiffness: 320, mass: 0.6 };
+
 function ModeCard({ icon, tone = 'brand', title, text, meta, onPress, disabled, testID }: {
   icon: React.ComponentProps<typeof Icon>['name']; tone?: 'brand' | 'warning'; title: string; text: string;
   meta?: string; onPress: () => void; disabled?: boolean; testID?: string;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
+  const scale = useSharedValue(1);
   const fg = tone === 'warning' ? colors.warning : colors.brand;
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePress = () => {
+    if (disabled) return;
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    onPress();
+  };
+
   return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled }}
-      accessibilityLabel={`${title}. ${meta ?? ''}`}
-      style={({ pressed }) => [styles.mode, disabled && { opacity: 0.6 }, pressed && { backgroundColor: colors.surfaceTertiary }]}
-    >
-      <View style={[styles.modeIcon, { backgroundColor: tone === 'warning' ? colors.warningSoft : colors.brandTertiary }]}>
-        <Icon name={icon} size={22} color={fg} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <AppText variant="bodyStrong">{title}</AppText>
-        <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>{text}</AppText>
-        {meta ? <AppText variant="caption" weight="medium" color={tone === 'warning' ? colors.onWarningSoft : colors.onSurfaceTertiary} style={{ marginTop: 6 }}>{meta}</AppText> : null}
-      </View>
-      {!disabled ? <Icon name="chevron-right" size={22} color={colors.muted} /> : null}
-    </Pressable>
+    <Animated.View style={animStyle}>
+      <Pressable
+        testID={testID}
+        onPress={handlePress}
+        onPressIn={() => {
+          if (!disabled && !reducedMotion) scale.set(withSpring(0.985, MODE_SPRING));
+        }}
+        onPressOut={() => {
+          if (!reducedMotion) scale.set(withSpring(1, MODE_SPRING));
+        }}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !!disabled }}
+        accessibilityLabel={`${title}. ${meta ?? ''}`}
+        style={({ pressed }) => [styles.mode, disabled && { opacity: 0.6 }, pressed && { backgroundColor: colors.surfaceTertiary }]}
+      >
+        <View style={[styles.modeIcon, { backgroundColor: tone === 'warning' ? colors.warningSoft : colors.brandTertiary }]}>
+          <Icon name={icon} size={22} color={fg} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <AppText variant="bodyStrong">{title}</AppText>
+          <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>{text}</AppText>
+          {meta ? <AppText variant="caption" weight="medium" color={tone === 'warning' ? colors.onWarningSoft : colors.onSurfaceTertiary} style={{ marginTop: 6 }}>{meta}</AppText> : null}
+        </View>
+        {!disabled ? <Icon name="chevron-right" size={22} color={colors.muted} /> : null}
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -301,6 +335,7 @@ const useStyles = makeStyles((t) => ({
   mode: {
     flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, padding: t.spacing.lg,
     backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border,
+    ...t.shadow.sm,
   },
   modeIcon: { width: 44, height: 44, borderRadius: t.radius.md, alignItems: 'center', justifyContent: 'center' },
   sub: { marginTop: 20, marginBottom: 10 },

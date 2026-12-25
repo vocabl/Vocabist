@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View, Pressable } from 'react-native';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { storage } from '@/src/utils/storage';
@@ -39,6 +40,7 @@ function deviceLocales(): string[] {
 export default function Onboarding() {
   const styles = useStyles();
   const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { refresh } = useAuth();
@@ -131,18 +133,20 @@ export default function Onboarding() {
         </Pressable>
         <View style={{ flex: 1 }}>
           <AppText variant="caption" color={colors.muted}>{t('common.stepOf', { current: step + 1, total: ONBOARDING_STAGES.length })}</AppText>
-          <ProgressBar value={(step + 1) / ONBOARDING_STAGES.length} height={4} style={{ marginTop: 6 }} />
+          <ProgressBar value={(step + 1) / ONBOARDING_STAGES.length} height={5} style={{ marginTop: 6 }} />
         </View>
       </View>
 
       <ScrollView resetKey={step} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <OnboardingStages stage={stage} value={choices} t={t} suggestedCountry={suggestedCountry(deviceLocales())}
-          onChange={(patch: Partial<OnboardingChoices>) => setChoices((c) => ({ ...c, ...patch }))} />
+        <Animated.View key={step} entering={reducedMotion ? undefined : FadeIn.duration(200)}>
+          <OnboardingStages stage={stage} value={choices} t={t} suggestedCountry={suggestedCountry(deviceLocales())}
+            onChange={(patch: Partial<OnboardingChoices>) => setChoices((c) => ({ ...c, ...patch }))} />
+        </Animated.View>
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
         {last ? (
-          <Button testID="onboarding-next" label={t('onb.startLearning')} onPress={finish} loading={saving} />
+          <Button testID="onboarding-next" variant="accent" icon="check" label={t('onb.startLearning')} onPress={finish} loading={saving} />
         ) : (
           <Button testID="onboarding-next" label={t('common.continue')} onPress={() => setStep((s) => s + 1)} />
         )}
@@ -160,6 +164,9 @@ const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.surface },
   top: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, marginBottom: t.spacing.md },
   body: { paddingHorizontal: t.spacing.xl, paddingTop: t.spacing.md, paddingBottom: t.spacing.xl },
-  footer: { paddingHorizontal: t.spacing.xl, paddingTop: t.spacing.md, borderTopWidth: 1, borderTopColor: t.colors.divider, backgroundColor: t.colors.surface },
+  footer: {
+    paddingHorizontal: t.spacing.xl, paddingTop: t.spacing.md, borderTopWidth: 1, borderTopColor: t.colors.divider,
+    backgroundColor: t.colors.surface, ...t.shadow.md,
+  },
   skip: { alignItems: 'center', paddingVertical: 12 },
 }));

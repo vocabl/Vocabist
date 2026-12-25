@@ -523,7 +523,7 @@ export default function Discover() {
                 <SectionHeader title="Picked for you" subtitle="Based on words you practised, saved or read" />
                 <View style={{ gap: 12 }} testID="picked-words">
                   {picked.map((w) => (
-                    <View key={w.id} style={{ gap: 4 }}>
+                    <View key={w.id} style={{ gap: 6 }}>
                       <WordRow
                         item={withSaved(w)}
                         onPress={() => go(`/word/${w.id}`)}
@@ -531,7 +531,14 @@ export default function Discover() {
                         trailing="save"
                         testID={`picked-${w.id}`}
                       />
-                      <AppText variant="caption" color={colors.muted} testID={`picked-reason-${w.id}`}>{w.reason}</AppText>
+                      {w.reason ? (
+                        <View style={styles.reasonPill}>
+                          <Icon name="star-four-points" size={13} color={colors.accent} />
+                          <AppText variant="caption" color={colors.onWarningSoft} style={{ flex: 1 }} testID={`picked-reason-${w.id}`}>
+                            {w.reason}
+                          </AppText>
+                        </View>
+                      ) : null}
                     </View>
                   ))}
                 </View>
@@ -587,12 +594,23 @@ const useStyles = makeStyles((t) => ({
   sectionFirst: { marginTop: t.spacing.sm },
   section: { marginTop: t.layout.sectionGap },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.md },
-  gridItem: { flexBasis: '46%', flexGrow: 1 },
+  gridItem: { flexBasis: '47%', maxWidth: '48.5%', flexGrow: 1 },
   examCard: {
     backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border,
     padding: t.spacing.lg,
+    ...t.shadow.sm,
   },
   examTop: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
   examBadge: { width: 44, height: 44, borderRadius: t.radius.md, backgroundColor: t.colors.brandTertiary, alignItems: 'center', justifyContent: 'center' },
+  reasonPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: t.colors.warningSoft,
+    borderRadius: t.radius.sm,
+    paddingHorizontal: t.spacing.sm,
+    paddingVertical: 4,
+  },
   pressed: { backgroundColor: t.colors.surfaceTertiary },
 }));

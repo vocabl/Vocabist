@@ -1,5 +1,7 @@
 import React from 'react';
-import { View, ViewStyle, Pressable, StyleProp } from 'react-native';
+import { Platform, View, ViewStyle, Pressable, StyleProp } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
 import { makeStyles } from '@/src/theme';
 
 type Props = {
@@ -11,19 +13,40 @@ type Props = {
   accessibilityLabel?: string;
 };
 
+const SPRING_CONFIG = { damping: 18, stiffness: 320, mass: 0.6 };
+
 export function Card({ children, style, onPress, testID, padded = true, accessibilityLabel }: Props) {
   const styles = useStyles();
+  const reducedMotion = useReducedMotion();
+  const scale = useSharedValue(1);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
   if (onPress) {
+    const handlePress = () => {
+      if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      onPress();
+    };
     return (
-      <Pressable
-        testID={testID}
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        style={({ pressed }) => [styles.card, padded && styles.padded, style, pressed && styles.pressed]}
-      >
-        {children}
-      </Pressable>
+      <Animated.View style={animStyle}>
+        <Pressable
+          testID={testID}
+          onPress={handlePress}
+          onPressIn={() => {
+            if (!reducedMotion) scale.set(withSpring(0.985, SPRING_CONFIG));
+          }}
+          onPressOut={() => {
+            if (!reducedMotion) scale.set(withSpring(1, SPRING_CONFIG));
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+          style={({ pressed }) => [styles.card, padded && styles.padded, style, pressed && styles.pressed]}
+        >
+          {children}
+        </Pressable>
+      </Animated.View>
     );
   }
   return (
@@ -42,5 +65,5 @@ const useStyles = makeStyles((t) => ({
     ...t.shadow.sm,
   },
   padded: { padding: t.spacing.lg },
-  pressed: { opacity: 0.9, transform: [{ scale: 0.995 }] },
+  pressed: { opacity: 0.92 },
 }));

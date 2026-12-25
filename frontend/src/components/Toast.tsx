@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
+import Animated, { FadeInUp, FadeOutUp, useReducedMotion } from 'react-native-reanimated';
 import { radius, spacing, shadow, fontFamily, useTheme } from '@/src/theme';
 import { Icon } from './Icon';
 import { AppText } from './AppText';
@@ -21,6 +21,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
 
   const show = useCallback((message: string, type: ToastType = 'info') => {
     const id = ++counter;
@@ -44,8 +45,20 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <View style={[styles.wrap, { top: insets.top + spacing.sm, pointerEvents: 'box-none' }]}>
         {toasts.map((t) => (
-          <Animated.View key={t.id} entering={FadeInUp} exiting={FadeOutUp}
-            style={[styles.toast, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
+          <Animated.View
+            key={t.id}
+            entering={reducedMotion ? undefined : FadeInUp.duration(220)}
+            exiting={reducedMotion ? undefined : FadeOutUp.duration(180)}
+            accessibilityLiveRegion="polite"
+            style={[
+              styles.toast,
+              {
+                backgroundColor: colors.surfaceSecondary,
+                borderColor: colors.border,
+                borderLeftColor: colorFor[t.type],
+              },
+            ]}
+          >
             <Icon name={iconFor[t.type]} size={20} color={colorFor[t.type]} />
             <AppText size={14} weight="medium" style={{ flex: 1 }} color={colors.onSurface}>
               {t.message}
@@ -72,6 +85,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     borderRadius: radius.md,
     borderWidth: 1,
+    borderLeftWidth: 3,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
     ...shadow.md,

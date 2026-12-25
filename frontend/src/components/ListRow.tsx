@@ -1,5 +1,7 @@
 import React from 'react';
-import { View, Pressable, StyleProp, ViewStyle } from 'react-native';
+import { Platform, View, Pressable, StyleProp, ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
 import { makeStyles, useTheme, type Theme } from '@/src/theme';
 import { AppText } from './AppText';
 import { Icon } from './Icon';
@@ -48,6 +50,8 @@ type Props = {
   accessibilityHint?: string;
 };
 
+const SPRING_CONFIG = { damping: 18, stiffness: 320, mass: 0.6 };
+
 /** One learning activity or destination: icon, title, supporting line, action. */
 export function ListRow({
   title, subtitle, eyebrow, icon, tone = 'brand', trailing, onPress, variant = 'card', style, testID,
@@ -55,6 +59,13 @@ export function ListRow({
 }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
+  const scale = useSharedValue(1);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
   const body = (
     <>
       {icon ? <IconTile name={icon} tone={tone} /> : null}
@@ -68,17 +79,31 @@ export function ListRow({
   );
   const base = [styles.row, variant === 'card' && styles.card, style];
   if (!onPress) return <View testID={testID} style={base}>{body}</View>;
+
+  const handlePress = () => {
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    onPress();
+  };
+
   return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? [eyebrow, title, subtitle].filter(Boolean).join(', ')}
-      accessibilityHint={accessibilityHint}
-      style={({ pressed }) => [...base, pressed && styles.pressed]}
-    >
-      {body}
-    </Pressable>
+    <Animated.View style={animStyle}>
+      <Pressable
+        testID={testID}
+        onPress={handlePress}
+        onPressIn={() => {
+          if (!reducedMotion) scale.set(withSpring(0.985, SPRING_CONFIG));
+        }}
+        onPressOut={() => {
+          if (!reducedMotion) scale.set(withSpring(1, SPRING_CONFIG));
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? [eyebrow, title, subtitle].filter(Boolean).join(', ')}
+        accessibilityHint={accessibilityHint}
+        style={({ pressed }) => [...base, pressed && styles.pressed]}
+      >
+        {body}
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -91,6 +116,7 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border,
     paddingHorizontal: t.spacing.lg,
     paddingVertical: t.spacing.md,
+    ...t.shadow.sm,
   },
   pressed: { backgroundColor: t.colors.surfaceTertiary },
 }));

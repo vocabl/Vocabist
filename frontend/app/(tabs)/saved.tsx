@@ -136,5 +136,6 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.layout.screenPadding, paddingTop: t.spacing.md,
     backgroundColor: t.colors.surface,
     borderTopWidth: 1, borderTopColor: t.colors.divider,
+    ...t.shadow.md,
   },
 }));

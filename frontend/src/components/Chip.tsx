@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable } from 'react-native';
+import { Platform, Pressable } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from './AppText';
 
@@ -14,10 +15,14 @@ type Props = {
 export function Chip({ label, selected, onPress, testID, accessibilityLabel }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const handlePress = () => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+    onPress?.();
+  };
   return (
     <Pressable
       testID={testID}
-      onPress={onPress}
+      onPress={handlePress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ selected: !!selected }}
@@ -37,8 +42,9 @@ export function Chip({ label, selected, onPress, testID, accessibilityLabel }: P
 
 const useStyles = makeStyles((t) => ({
   chip: {
-    height: 36,
+    minHeight: 36,
     paddingHorizontal: t.spacing.lg,
+    paddingVertical: 6,
     borderRadius: t.radius.pill,
     alignItems: 'center',
     justifyContent: 'center',

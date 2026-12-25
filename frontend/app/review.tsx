@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { View, Pressable, RefreshControl } from 'react-native';
+import { Platform, View, Pressable, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
@@ -49,6 +50,7 @@ const NEAR_MASTERED_THRESHOLD = 75;
 export default function Review() {
   const styles = useStyles();
   const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -146,7 +148,7 @@ export default function Review() {
         ListHeaderComponent={
           <View style={{ gap: 16 }}>
             {/* Headline */}
-            <Animated.View entering={FadeInDown.duration(240)}>
+            <Animated.View entering={reducedMotion ? undefined : FadeInDown.duration(240)}>
               <Card style={styles.hero} testID="review-hero">
                 <View style={styles.heroHead}>
                   <View style={styles.heroIcon}>
@@ -228,7 +230,10 @@ export default function Review() {
                     <Pressable
                       key={c.key}
                       testID={`review-chip-${c.key}`}
-                      onPress={() => setFilter(c.key)}
+                      onPress={() => {
+                        if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+                        setFilter(c.key);
+                      }}
                       style={[styles.chip, active ? styles.chipActive : styles.chipInactive]}
                       accessibilityRole="button"
                       accessibilityState={{ selected: active }}

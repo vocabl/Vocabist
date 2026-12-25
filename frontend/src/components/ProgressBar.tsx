@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, StyleProp, ViewStyle } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useTheme } from '@/src/theme';
 
 type Props = {
@@ -13,10 +14,25 @@ type Props = {
   testID?: string;
 };
 
-/** Flat linear progress indicator (no gradients or animation). */
+/** Smooth linear progress indicator respecting reduced-motion preferences. */
 export function ProgressBar({ value, height = 8, color, trackColor, accessibilityLabel, style, testID }: Props) {
   const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
   const pct = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+  const progress = useSharedValue(pct);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      progress.set(pct);
+      return;
+    }
+    progress.set(withTiming(pct, { duration: 360, easing: Easing.out(Easing.cubic) }));
+  }, [pct, reducedMotion, progress]);
+
+  const fillStyle = useAnimatedStyle(() => ({
+    width: `${progress.value * 100}%`,
+  }));
+
   return (
     <View
       testID={testID}
@@ -26,7 +42,12 @@ export function ProgressBar({ value, height = 8, color, trackColor, accessibilit
       accessibilityValue={{ min: 0, max: 100, now: Math.round(pct * 100) }}
       style={[{ height, borderRadius: height / 2, backgroundColor: trackColor ?? colors.track, overflow: 'hidden' }, style]}
     >
-      <View style={{ width: `${pct * 100}%`, height: '100%', borderRadius: height / 2, backgroundColor: color ?? colors.brand }} />
+      <Animated.View
+        style={[
+          { height: '100%', borderRadius: height / 2, backgroundColor: color ?? colors.brand },
+          fillStyle,
+        ]}
+      />
     </View>
   );
 }
