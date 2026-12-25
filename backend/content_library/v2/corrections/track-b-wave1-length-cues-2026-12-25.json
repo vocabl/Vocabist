@@ -1,0 +1,1839 @@
+{
+  "version": "track-b-wave1-length-cues-2026-12-25",
+  "status_after": "REVIEW",
+  "note": "Rebalances distractor lengths for 50 Wave 1 listening exercises (101 questions) without altering correct answers or publishing.",
+  "corrections": [
+    {
+      "kind": "listening",
+      "id": "ls-train-platform-change",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "A train has been cancelled",
+        "A train is running late",
+        "A train will leave from a different platform"
+      ],
+      "to": [
+        "A train has been cancelled due to signal work",
+        "A train is running late because of heavy rain",
+        "A train will leave from a different platform"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-train-platform-change",
+      "field": "questions",
+      "index": 2,
+      "key": "options",
+      "from": [
+        "Next to platform four",
+        "On the left side of the main concourse, near the ticket office",
+        "On the right side of the station"
+      ],
+      "to": [
+        "Next to platform four by the main stairs and lift",
+        "On the left side of the main concourse, near the ticket office",
+        "On the right side of the station near the waiting room"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-train-platform-change",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "Problems or trouble caused by the change",
+        "A delay of several hours",
+        "A free ticket"
+      ],
+      "to": [
+        "Problems or trouble caused by the change",
+        "A delay of several hours on the main line",
+        "A free ticket for the next express service"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-first-day-at-work",
+      "field": "questions",
+      "index": 1,
+      "key": "options",
+      "from": [
+        "He trained with Sarah",
+        "He met the marketing team",
+        "He met the team, set up his computer, and had a tour of the office",
+        "He had a team meeting"
+      ],
+      "to": [
+        "He trained with Sarah in the customer support department",
+        "He met the marketing team and reviewed their weekly schedule",
+        "He met the team, set up his computer, and had a tour of the office",
+        "He had a long team meeting with the regional director"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-first-day-at-work",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "A break",
+        "A holiday",
+        "A meal",
+        "A meeting for training"
+      ],
+      "to": [
+        "A short coffee break",
+        "A public bank holiday",
+        "A shared team lunch",
+        "A meeting for training"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-planning-a-weekend-trip",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "Directly, without changing buses",
+        "Very quickly",
+        "At night"
+      ],
+      "to": [
+        "Directly, without changing buses",
+        "Very quickly along the coast",
+        "Late at night after dinner"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-the-water-cycle",
+      "field": "questions",
+      "index": 1,
+      "key": "options",
+      "from": [
+        "Water falls from clouds as rain",
+        "Water cools down and forms clouds",
+        "Water turns into vapour and rises into the air"
+      ],
+      "to": [
+        "Water falls from dark clouds as heavy rain",
+        "Water cools down and forms thick white clouds",
+        "Water turns into vapour and rises into the air"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-weekly-team-update",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "To plan a company party",
+        "To give a weekly team update on projects",
+        "To hire a new team member"
+      ],
+      "to": [
+        "To plan a company party for next month",
+        "To give a weekly team update on projects",
+        "To hire a new team member for marketing"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-weekly-team-update",
+      "field": "questions",
+      "index": 1,
+      "key": "options",
+      "from": [
+        "Fix a payment bug",
+        "Send files to Leo",
+        "Check the colours on mobile devices"
+      ],
+      "to": [
+        "Fix a payment bug in the checkout",
+        "Send design files to Leo by noon",
+        "Check the colours on mobile devices"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-weekly-team-update",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "To report another bug",
+        "To tell Sam when the checkout page is finished",
+        "To ask for more time"
+      ],
+      "to": [
+        "To report another bug in the login screen",
+        "To tell Sam when the checkout page is finished",
+        "To ask for more time on the design review"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-weekly-team-update",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "An insect",
+        "A new feature",
+        "A mistake in a computer program"
+      ],
+      "to": [
+        "An insect found inside the office",
+        "A new feature requested by users",
+        "A mistake in a computer program"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-volunteer-coordinator-interview",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "A candidate's experience as a volunteer coordinator",
+        "A manager starting a new garden",
+        "A candidate applying for a teaching job"
+      ],
+      "to": [
+        "A candidate's experience as a volunteer coordinator",
+        "A manager starting a new community garden project",
+        "A candidate applying for a full-time teaching job"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-volunteer-coordinator-interview",
+      "field": "questions",
+      "index": 2,
+      "key": "options",
+      "from": [
+        "Because the garden was flooded",
+        "Because the supplies arrived late",
+        "Because several volunteers could not come due to bad weather"
+      ],
+      "to": [
+        "Because the garden was flooded after a heavy storm",
+        "Because the gardening supplies arrived a week late",
+        "Because several volunteers could not come due to bad weather"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-volunteer-coordinator-interview",
+      "field": "questions",
+      "index": 5,
+      "key": "options",
+      "from": [
+        "She cancelled the project forever",
+        "She asked the manager for help",
+        "She moved the planting day to the following Saturday and sent a message"
+      ],
+      "to": [
+        "She cancelled the community planting project forever and told everyone",
+        "She asked the project manager to reschedule the entire summer programme",
+        "She moved the planting day to the following Saturday and sent a message"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-the-wrong-suitcase",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "He lost his suitcase at the airport",
+        "His room is not ready",
+        "He opened a suitcase containing someone else's clothes"
+      ],
+      "to": [
+        "He lost his blue suitcase at the airport baggage claim",
+        "His hotel room is not ready for check-in yet today",
+        "He opened a suitcase containing someone else's clothes"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-the-wrong-suitcase",
+      "field": "questions",
+      "index": 1,
+      "key": "options",
+      "from": [
+        "Two bright blue shirts and a pair of red trousers",
+        "A dark green suitcase and a name tag",
+        "A blue shirt and black trousers"
+      ],
+      "to": [
+        "Two bright blue shirts and a pair of red trousers",
+        "A dark green suitcase with a damaged leather tag",
+        "A light blue shirt and a pair of black trousers"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-project-deadline-extension",
+      "field": "questions",
+      "index": 2,
+      "key": "options",
+      "from": [
+        "As a complaint about too much work",
+        "As a request for personal time off",
+        "As a quality issue to ensure accuracy for senior leadership."
+      ],
+      "to": [
+        "As a complaint about having far too much daily work",
+        "As a request for personal time off next Friday afternoon",
+        "As a quality issue to ensure accuracy for senior leadership."
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-project-deadline-extension",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "To ask someone for their opinion or advice.",
+        "To physically run past someone",
+        "To delete a document"
+      ],
+      "to": [
+        "To ask someone for their opinion or advice.",
+        "To physically run past someone in the hallway.",
+        "To delete a shared document from the folder."
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-the-birthday-gift",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "A book for himself",
+        "A gift for his dad",
+        "A birthday present for his sister"
+      ],
+      "to": [
+        "A novel for himself to read",
+        "A birthday gift for his dad",
+        "A birthday present for his sister"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-the-birthday-gift",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "Because notebooks are cheap",
+        "Because she likes music",
+        "Because his sister writes stories every day"
+      ],
+      "to": [
+        "Because leather notebooks are always cheap",
+        "Because she likes listening to classical music",
+        "Because his sister writes stories every day"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-a-rainy-picnic",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "A family moves their picnic indoors because of the weather",
+        "A family cancels their picnic and goes home",
+        "A family plays football in the rain"
+      ],
+      "to": [
+        "A family moves their picnic indoors because of the weather",
+        "A family cancels their weekend picnic and drives back home",
+        "A family plays football in the park despite the heavy rain"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-a-rainy-picnic",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "Put things away and leave",
+        "Buy more food",
+        "Start a game"
+      ],
+      "to": [
+        "Put things away and leave",
+        "Buy more food at the shop",
+        "Start a new outdoor game"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-a-rainy-picnic",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "They fly the kite",
+        "They decide to have the picnic in the living room",
+        "They go for a walk"
+      ],
+      "to": [
+        "They fly the red kite across the open field",
+        "They decide to have the picnic in the living room",
+        "They go for a long walk around the lake"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-printer-problems",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "A page printed to check if the printer works",
+        "A page about software tests",
+        "A page for an exam"
+      ],
+      "to": [
+        "A page printed to check if the printer works",
+        "A page explaining how to update the software",
+        "A practice page printed for an upcoming exam"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-printer-problems",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "Leo cancels the meeting",
+        "Samira asks him to print a test page",
+        "Samira calls the IT team"
+      ],
+      "to": [
+        "Leo cancels the afternoon team meeting",
+        "Samira asks him to print a test page",
+        "Samira calls the IT support team right away"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-train-cancellation",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "To advertise replacement bus services",
+        "To explain how to claim a refund",
+        "To tell passengers that the 18:45 train to Manchester is cancelled"
+      ],
+      "to": [
+        "To advertise weekend replacement bus services across the region",
+        "To explain how passengers can claim a full ticket refund online",
+        "To tell passengers that the 18:45 train to Manchester is cancelled"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-train-cancellation",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "Wait on Platform 3",
+        "Go to the ticket office",
+        "Go to the station forecourt and follow the signs to the bus pick-up point"
+      ],
+      "to": [
+        "Wait on Platform 3 until the next express train arrives",
+        "Go to the main ticket office to exchange your travel pass",
+        "Go to the station forecourt and follow the signs to the bus pick-up point"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-urban-bike-lanes",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "Official documents or permits",
+        "Buildings or land occupied by a business",
+        "Ideas or suggestions"
+      ],
+      "to": [
+        "Official documents or building permits",
+        "Buildings or land occupied by a business",
+        "Ideas or suggestions from local residents"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-urban-bike-lanes",
+      "field": "questions",
+      "index": 5,
+      "key": "options",
+      "from": [
+        "The network will be removed because of business complaints",
+        "No further changes are planned",
+        "The council will extend it by twenty kilometres next year and review resident feedback for the eastern suburbs"
+      ],
+      "to": [
+        "The entire bike lane network will be removed next month because of complaints from local businesses",
+        "No further changes or extensions are planned for the city cycling network over the next five years",
+        "The council will extend it by twenty kilometres next year and review resident feedback for the eastern suburbs"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-budget-cuts",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "To explain how budget cuts will affect the team",
+        "To introduce a new team member",
+        "To announce a company merger"
+      ],
+      "to": [
+        "To explain how budget cuts will affect the team",
+        "To introduce a new team member to the group",
+        "To announce a major company merger next quarter"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-budget-cuts",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "Angry at the staff",
+        "Serious but understanding that the news is difficult",
+        "Excited about the changes"
+      ],
+      "to": [
+        "Angry at the staff for missing their targets",
+        "Serious but understanding that the news is difficult",
+        "Excited about the upcoming department changes"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-the-busy-train",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "He missed his train",
+        "He lost his ticket",
+        "There is no seat for him on the train"
+      ],
+      "to": [
+        "He missed his morning train to work",
+        "He lost his return ticket at the gate",
+        "There is no seat for him on the train"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-why-bees-matter",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "Why bees are important for food and nature",
+        "How to keep bees at home",
+        "The history of beekeeping"
+      ],
+      "to": [
+        "Why bees are important for food and nature",
+        "How to keep honey bees safely at home",
+        "The long history of modern beekeeping"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-why-bees-matter",
+      "field": "questions",
+      "index": 1,
+      "key": "options",
+      "from": [
+        "Meat and dairy products",
+        "Fruit, vegetables, nuts, and seeds",
+        "Only flowers and grass"
+      ],
+      "to": [
+        "Fresh meat and everyday dairy products",
+        "Fruit, vegetables, nuts, and seeds",
+        "Only wild flowers and tall green grass"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-why-bees-matter",
+      "field": "questions",
+      "index": 2,
+      "key": "options",
+      "from": [
+        "Only bees will be affected",
+        "Food production will increase",
+        "Many foods will not grow and nature will suffer"
+      ],
+      "to": [
+        "Only honey bees will be affected in the long run",
+        "Global food production will steadily increase",
+        "Many foods will not grow and nature will suffer"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-why-bees-matter",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "Damaging or bad for something",
+        "Useful and helpful",
+        "Expensive and rare"
+      ],
+      "to": [
+        "Damaging or bad for something",
+        "Useful and helpful for growth",
+        "Expensive and hard to find"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-why-bees-matter",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "She is not interested",
+        "She believes it is necessary and positive",
+        "She thinks it is too difficult"
+      ],
+      "to": [
+        "She is not really interested in the topic",
+        "She believes it is necessary and positive",
+        "She thinks it is far too difficult to do"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-bike-sharing-scheme-expands",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "An expansion of the city's bike-sharing scheme",
+        "A new bus route",
+        "A discount on car parking"
+      ],
+      "to": [
+        "An expansion of the city's bike-sharing scheme",
+        "A new express bus route through the city centre",
+        "A weekend discount on all downtown car parking"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-bike-sharing-scheme-expands",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "Ten next month in the city centre, ten by the end of the year in the suburbs",
+        "All twenty next month",
+        "All twenty by the end of the year"
+      ],
+      "to": [
+        "Ten next month in the city centre, ten by the end of the year in the suburbs",
+        "All twenty new docking stations opening next month in the city centre",
+        "All twenty new docking stations opening together by the end of the year"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-project-deadline-stress",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "How to plan a team meeting",
+        "How to finish a project before a tight deadline",
+        "How to hire a new team member"
+      ],
+      "to": [
+        "How to plan a productive weekly team meeting",
+        "How to finish a project before a tight deadline",
+        "How to hire a new team member for the group"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-project-deadline-stress",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "A meeting to discuss a project",
+        "A person who manages a team",
+        "The date or time by which something must be finished"
+      ],
+      "to": [
+        "A formal team meeting to discuss a new client project",
+        "A senior person who manages a large product team",
+        "The date or time by which something must be finished"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-broken-umbrella",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "A man working in an office building",
+        "A man meeting a woman at reception",
+        "A man dealing with a broken umbrella on the way to a meeting",
+        "A man buying a new umbrella"
+      ],
+      "to": [
+        "A man working late inside an office building",
+        "A man meeting a colleague at the main reception",
+        "A man dealing with a broken umbrella on the way to a meeting",
+        "A man buying a new umbrella at a department store"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-broken-umbrella",
+      "field": "questions",
+      "index": 1,
+      "key": "options",
+      "from": [
+        "It was closed and put in a bag",
+        "One of the metal ribs broke and the fabric turned inside out",
+        "It was stolen by someone on the street",
+        "It was left behind in a shop"
+      ],
+      "to": [
+        "It was neatly closed and placed inside his travel bag",
+        "One of the metal ribs broke and the fabric turned inside out",
+        "It was accidentally taken by someone waiting on the street",
+        "It was left behind on a shelf inside the coffee shop"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-software-upgrade-issues",
+      "field": "questions",
+      "index": 1,
+      "key": "options",
+      "from": [
+        "He cannot open shared files",
+        "He cannot send emails",
+        "His computer freezes when he prints an invoice"
+      ],
+      "to": [
+        "He cannot open any shared project files",
+        "He cannot send or receive client emails",
+        "His computer freezes when he prints an invoice"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-bus-schedule-change",
+      "field": "questions",
+      "index": 2,
+      "key": "options",
+      "from": [
+        "Half past six in the morning",
+        "Six o'clock",
+        "Half past seven"
+      ],
+      "to": [
+        "Half past six in the morning",
+        "Six o'clock sharp every day",
+        "Half past seven on weekdays"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-bus-schedule-change",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "Call the bus company",
+        "Wait at Market Street",
+        "Check the timetable or ask at the information desk"
+      ],
+      "to": [
+        "Call the local bus company office directly",
+        "Wait at the Market Street bus shelter",
+        "Check the timetable or ask at the information desk"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-meeting-room",
+      "field": "questions",
+      "index": 1,
+      "key": "options",
+      "from": [
+        "He does not know the project",
+        "He does not enjoy speaking in front of everyone",
+        "He is too busy with other work"
+      ],
+      "to": [
+        "He does not know the details of the project",
+        "He does not enjoy speaking in front of everyone",
+        "He is too busy finishing other urgent work"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-meeting-room",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "Do something one after the other",
+        "Work at the same time",
+        "Choose one person only"
+      ],
+      "to": [
+        "Do something one after the other",
+        "Work together at the exact same time",
+        "Choose only one person to lead"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-meeting-room",
+      "field": "questions",
+      "index": 5,
+      "key": "options",
+      "from": [
+        "Leila will present this time, Sam will present next time",
+        "Maya will present this time, Leila will present next time",
+        "Sam presented last time, Leila presented the month before, Sam will present this time"
+      ],
+      "to": [
+        "Leila will present the update this time, and Sam will present it next month",
+        "Maya will present the update this time, and Leila will present it next month",
+        "Sam presented last time, Leila presented the month before, Sam will present this time"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-book-recommendations",
+      "field": "questions",
+      "index": 2,
+      "key": "options",
+      "from": [
+        "At the library or as an e-book",
+        "Only in a bookshop",
+        "Only on paper"
+      ],
+      "to": [
+        "At the library or as an e-book",
+        "Only in an independent bookshop",
+        "Only in a printed paperback copy"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-book-recommendations",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "It is about science",
+        "It is thought-provoking and easy to follow",
+        "It is very long and difficult"
+      ],
+      "to": [
+        "It is mainly about modern space science",
+        "It is thought-provoking and easy to follow",
+        "It is very long and difficult to finish"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-understanding-climate-change",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "The causes and effects of climate change",
+        "How to predict the weather",
+        "The history of fossil fuels"
+      ],
+      "to": [
+        "The causes and effects of climate change",
+        "How meteorologists predict daily weather",
+        "The early industrial history of fossil fuels"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-understanding-climate-change",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "Gases released into the atmosphere",
+        "Sounds made by machines",
+        "Electrical signals"
+      ],
+      "to": [
+        "Gases released into the atmosphere",
+        "Loud sounds made by heavy machines",
+        "Weak electrical signals in wires"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-university-admissions-interview",
+      "field": "questions",
+      "index": 1,
+      "key": "options",
+      "from": [
+        "He worked on a farm",
+        "He studied water quality at school",
+        "He saw a polluted river harming local wildlife"
+      ],
+      "to": [
+        "He worked on a small family farm last summer",
+        "He studied local water quality at high school",
+        "He saw a polluted river harming local wildlife"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-university-admissions-interview",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "Official regulations",
+        "Other possible methods or options",
+        "Additional expenses"
+      ],
+      "to": [
+        "Strict official government regulations",
+        "Other possible methods or options",
+        "Unexpected additional travel expenses"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-university-seminar-group",
+      "field": "questions",
+      "index": 5,
+      "key": "options",
+      "from": [
+        "Create a live television broadcast",
+        "Make the issue feel real and easier to understand",
+        "Make the issue more complicated"
+      ],
+      "to": [
+        "Create a live local television broadcast",
+        "Make the issue feel real and easier to understand",
+        "Make the research issue seem more complicated"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-water-conservation-rules",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "To warn residents about flooding",
+        "To explain how to install a hosepipe",
+        "To announce temporary garden watering restrictions"
+      ],
+      "to": [
+        "To warn local residents about river flooding",
+        "To explain how to install a garden hosepipe",
+        "To announce temporary garden watering restrictions"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-water-conservation-rules",
+      "field": "questions",
+      "index": 2,
+      "key": "options",
+      "from": [
+        "Pools used for watering plants",
+        "Small shallow pools for children to play in",
+        "Large swimming pools for exercise"
+      ],
+      "to": [
+        "Deep pools used for watering garden plants",
+        "Small shallow pools for children to play in",
+        "Large public swimming pools for exercise"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-travel-plans",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "Comparing their plans for a weekend trip",
+        "Booking a hotel room",
+        "Choosing a birthday present"
+      ],
+      "to": [
+        "Comparing their plans for a weekend trip",
+        "Booking a quiet hotel room near the coast",
+        "Choosing a birthday present for a friend"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-travel-plans",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "Because they need tickets for the castle",
+        "Because the museum is full",
+        "Because the train leaves early"
+      ],
+      "to": [
+        "Because they need tickets for the castle",
+        "Because the city museum is already full",
+        "Because the morning train leaves early"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-job-interview",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "A competition with a prize",
+        "Something new and difficult that tests your skills",
+        "A problem that cannot be solved"
+      ],
+      "to": [
+        "A friendly team competition with a prize",
+        "Something new and difficult that tests your skills",
+        "A technical problem that cannot ever be solved"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-school-recycling-programme",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "A new sports programme",
+        "A new recycling programme at a school",
+        "A new school building"
+      ],
+      "to": [
+        "A new after-school sports programme",
+        "A new recycling programme at a school",
+        "A new science and library building"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-school-recycling-programme",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "Recycled paper",
+        "Plastic bottles",
+        "Rubbish buried in the ground"
+      ],
+      "to": [
+        "Clean recycled office paper",
+        "Empty clear plastic bottles",
+        "Rubbish buried in the ground"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-how-to-write-a-formal-email",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "How to write a CV",
+        "How to write a formal email to employers",
+        "How to find a job"
+      ],
+      "to": [
+        "How to write a clear academic CV",
+        "How to write a formal email to employers",
+        "How to find a part-time office job"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-how-to-write-a-formal-email",
+      "field": "questions",
+      "index": 2,
+      "key": "options",
+      "from": [
+        "Connected to the job",
+        "Expensive",
+        "Difficult"
+      ],
+      "to": [
+        "Connected to the job",
+        "Too expensive to buy",
+        "Very difficult to do"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-community-health-fair",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "To provide free health checks and information to local residents",
+        "To raise money for local clinics",
+        "To celebrate the opening of the community center"
+      ],
+      "to": [
+        "To provide free health checks and information to local residents",
+        "To raise money for new equipment at local clinics",
+        "To celebrate the grand opening of the new community center"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-community-health-fair",
+      "field": "questions",
+      "index": 2,
+      "key": "options",
+      "from": [
+        "It replaces the need for local hospitals",
+        "It offers jobs to local residents",
+        "It lets people speak to health professionals without waiting for an appointment"
+      ],
+      "to": [
+        "It completely replaces the need for regular local hospital and clinic visits",
+        "It offers full-time medical and administrative jobs to local residents",
+        "It lets people speak to health professionals without waiting for an appointment"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-lost-passport",
+      "field": "questions",
+      "index": 1,
+      "key": "options",
+      "from": [
+        "On the bus.",
+        "In her backpack.",
+        "On a table at the station cafe."
+      ],
+      "to": [
+        "On the back seat of the bus.",
+        "Inside her blue travel backpack.",
+        "On a table at the station cafe."
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-lost-passport",
+      "field": "questions",
+      "index": 2,
+      "key": "options",
+      "from": [
+        "Because Lena does not have her passport with her.",
+        "Because the hostel is full.",
+        "Because Lena has no money."
+      ],
+      "to": [
+        "Because Lena does not have her passport with her.",
+        "Because the hostel is already completely full tonight.",
+        "Because Lena has no cash or card with her."
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-weekend-plans",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "At the market",
+        "At Tom's house",
+        "Outside the sports centre"
+      ],
+      "to": [
+        "At the outdoor food market",
+        "At Tom's family house",
+        "Outside the sports centre"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-restaurant-table",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "To be happy about something that will happen",
+        "To wait for a long time",
+        "To forget something"
+      ],
+      "to": [
+        "To be happy about something that will happen",
+        "To wait patiently in a long line for a table",
+        "To forget an important reservation you made"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-selecting-a-holiday-destination",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "A place with a beach and a town nearby",
+        "Only the mountains",
+        "Only a big city"
+      ],
+      "to": [
+        "A place with a beach and a town nearby",
+        "Only high mountains with quiet trails",
+        "Only a big city with busy museums"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-bus-route-diversion",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "To tell passengers about bus route diversions",
+        "To advertise new bus routes",
+        "To explain how to buy tickets"
+      ],
+      "to": [
+        "To tell passengers about bus route diversions",
+        "To advertise several new evening bus routes",
+        "To explain how to buy discounted bus tickets"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-customer-service-role-interview",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "The company's product range",
+        "How the candidate handles difficult customers and performance targets",
+        "The candidate's previous job experience"
+      ],
+      "to": [
+        "The company's updated summer product range",
+        "How the candidate handles difficult customers and performance targets",
+        "The candidate's previous part-time retail job experience"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-customer-service-role-interview",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "Records of customer complaints",
+        "Prepared messages used for common questions",
+        "Computer software programs"
+      ],
+      "to": [
+        "Archived records of past customer complaints",
+        "Prepared messages used for common questions",
+        "Internal computer software training programs"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-customer-service-role-interview",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "She thinks it is unfair",
+        "She ignores it",
+        "She accepts it and changes her behaviour"
+      ],
+      "to": [
+        "She thinks the feedback is totally unfair",
+        "She ignores it and keeps working normally",
+        "She accepts it and changes her behaviour"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-the-garden-fence",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "How to build a new fence",
+        "Who should pay for the fence repair",
+        "Who owns the garden"
+      ],
+      "to": [
+        "How to build a tall new wooden fence",
+        "Who should pay for the fence repair",
+        "Who legally owns the back garden"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-museum-tour",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "To introduce the museum's history",
+        "To welcome visitors and give important information about the museum tour",
+        "To sell museum tickets"
+      ],
+      "to": [
+        "To introduce the museum's early architectural history and collections",
+        "To welcome visitors and give important information about the museum tour",
+        "To sell discounted museum audio guides and tickets at the main desk"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-museum-tour",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "Run through the galleries",
+        "Touch the artwork",
+        "Stay on the marked paths and keep an eye on their belongings"
+      ],
+      "to": [
+        "Run quickly through the main upstairs galleries",
+        "Touch the delicate artwork in the glass cases",
+        "Stay on the marked paths and keep an eye on their belongings"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-parking-fine",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "A driver receives a parking ticket he believes is unfair",
+        "A driver argues about the price of fuel",
+        "A warden argues about road maintenance"
+      ],
+      "to": [
+        "A driver receives a parking ticket he believes is unfair",
+        "A driver argues with a warden about the price of fuel",
+        "A traffic warden argues about local road maintenance"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-parking-fine",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "something that blocks or hinders traffic",
+        "a traffic sign",
+        "a parking meter"
+      ],
+      "to": [
+        "something that blocks or hinders traffic",
+        "a painted metal road traffic sign",
+        "an electronic street parking meter"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-learning-english",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "She works every weekend",
+        "She feels stressed about time",
+        "She enjoys meeting friends and relaxing"
+      ],
+      "to": [
+        "She works at the office every weekend",
+        "She feels stressed about having no time",
+        "She enjoys meeting friends and relaxing"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-free-health-screening-day",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "A public service announcement about a health screening event",
+        "A weather forecast for the weekend",
+        "A traffic update for city commuters"
+      ],
+      "to": [
+        "A public service announcement about a health screening event",
+        "A regional weather forecast for the upcoming weekend",
+        "A live traffic update for morning city commuters"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-free-health-screening-day",
+      "field": "questions",
+      "index": 1,
+      "key": "options",
+      "from": [
+        "At the Public Library",
+        "At the Central Community Center",
+        "At the City Hospital"
+      ],
+      "to": [
+        "At the Central Public Library",
+        "At the Central Community Center",
+        "At the Main City Hospital"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-museum-guided-tour",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "To book a guided tour in advance",
+        "To complain about museum exhibits",
+        "To find out museum opening hours and ticket prices"
+      ],
+      "to": [
+        "To book a private guided tour in advance",
+        "To complain about closed museum exhibits",
+        "To find out museum opening hours and ticket prices"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-museum-guided-tour",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "you can look around by yourself without the guide",
+        "you must walk very quickly",
+        "the tour will be very long"
+      ],
+      "to": [
+        "you can look around by yourself without the guide",
+        "you must walk very quickly through every gallery",
+        "the guided museum tour will be very long today"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-office-kitchen-rules",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "Planning a lunch break",
+        "Discussing weekend plans",
+        "Cleaning responsibilities in the office kitchen"
+      ],
+      "to": [
+        "Planning a longer team lunch break",
+        "Discussing their upcoming weekend plans",
+        "Cleaning responsibilities in the office kitchen"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-office-kitchen-rules",
+      "field": "questions",
+      "index": 1,
+      "key": "options",
+      "from": [
+        "A used coffee filter on the counter",
+        "A dirty plate in the sink",
+        "Food crumbs on the floor"
+      ],
+      "to": [
+        "A used coffee filter on the counter",
+        "A dirty dinner plate in the sink",
+        "Dry food crumbs across the floor"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-office-kitchen-rules",
+      "field": "questions",
+      "index": 2,
+      "key": "options",
+      "from": [
+        "Firing the cleaner",
+        "A rota or schedule for cleaning duties",
+        "Buying a new kitchen"
+      ],
+      "to": [
+        "Firing the regular evening office cleaner",
+        "A rota or schedule for cleaning duties",
+        "Buying a brand new office kitchen table"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-introduction-to-cryptocurrency",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "The tutor is dismissive of student questions",
+        "The tutor presents the information in a simple, step-by-step manner",
+        "The tutor seems confused by the technology"
+      ],
+      "to": [
+        "The tutor is dismissive of basic student questions",
+        "The tutor presents the information in a simple, step-by-step manner",
+        "The tutor seems confused by how the new technology works"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-train-time",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "To find a taxi",
+        "To find out the next train time to the city centre",
+        "To buy a train ticket"
+      ],
+      "to": [
+        "To find a taxi waiting outside the main station",
+        "To find out the next train time to the city centre",
+        "To buy a discounted return train ticket online"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-train-time",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "It goes to the airport",
+        "It goes directly to the city centre",
+        "It stops at every station"
+      ],
+      "to": [
+        "It goes straight to the airport",
+        "It goes directly to the city centre",
+        "It stops at every small station"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-train-time",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "Very fast",
+        "On time",
+        "Without stopping at other stations first"
+      ],
+      "to": [
+        "Moving very fast down the track",
+        "Arriving on time at the platform",
+        "Without stopping at other stations first"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-the-water-cycle-explained",
+      "field": "questions",
+      "index": 1,
+      "key": "options",
+      "from": [
+        "Wind blows water into the air",
+        "Plants release water vapor",
+        "The sun heats up water in oceans, lakes, and rivers"
+      ],
+      "to": [
+        "Strong wind blows ocean water into the sky",
+        "Green plants release warm water vapor",
+        "The sun heats up water in oceans, lakes, and rivers"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-the-water-cycle-explained",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "The size of the ocean",
+        "Whether the water droplets in clouds become heavy enough",
+        "The temperature of the ground"
+      ],
+      "to": [
+        "The total size and depth of the nearest ocean",
+        "Whether the water droplets in clouds become heavy enough",
+        "The average surface temperature of the dry ground"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-radio-interview-with-a-film-director",
+      "field": "questions",
+      "index": 0,
+      "key": "options",
+      "from": [
+        "The director's inspiration and working method",
+        "The film's plot summary",
+        "The film's box office expectations"
+      ],
+      "to": [
+        "The director's inspiration and working method",
+        "The new film's complete plot summary",
+        "The film's opening box office expectations"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-radio-interview-with-a-film-director",
+      "field": "questions",
+      "index": 1,
+      "key": "options",
+      "from": [
+        "He watches other films for ideas",
+        "He keeps a notebook and notices everyday things",
+        "He reads many novels"
+      ],
+      "to": [
+        "He watches other classic films for fresh ideas",
+        "He keeps a notebook and notices everyday things",
+        "He reads many historical novels each month"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-radio-interview-with-a-film-director",
+      "field": "questions",
+      "index": 4,
+      "key": "options",
+      "from": [
+        "He records meetings",
+        "He writes down ideas as they come to him",
+        "He writes film reviews"
+      ],
+      "to": [
+        "He records all production team meetings",
+        "He writes down ideas as they come to him",
+        "He writes short film reviews for magazines"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-neighbourhood-watch-meeting",
+      "field": "questions",
+      "index": 1,
+      "key": "options",
+      "from": [
+        "Visit and give each home a free security check",
+        "Install security cameras",
+        "Arrest the burglars",
+        "Close the back gardens"
+      ],
+      "to": [
+        "Visit and give each home a free security check",
+        "Install new street security cameras on poles",
+        "Arrest the local burglars in the neighbourhood",
+        "Lock and close all the shared back gardens"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-neighbourhood-watch-meeting",
+      "field": "questions",
+      "index": 2,
+      "key": "options",
+      "from": [
+        "Because the police asked for it",
+        "To advertise the next meeting",
+        "Because David likes posters",
+        "To reach residents who do not use WhatsApp"
+      ],
+      "to": [
+        "Because the local police officers asked for it",
+        "To advertise the date of the next town meeting",
+        "Because David likes designing colourful posters",
+        "To reach residents who do not use WhatsApp"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    },
+    {
+      "kind": "listening",
+      "id": "ls-neighbourhood-watch-meeting",
+      "field": "questions",
+      "index": 3,
+      "key": "options",
+      "from": [
+        "Take their photographs",
+        "Call the police on them",
+        "Make them go away because they are afraid",
+        "Invite them to come closer"
+      ],
+      "to": [
+        "Take clear photographs of their faces",
+        "Call the local police station about them",
+        "Make them go away because they are afraid",
+        "Invite them to come closer to the house"
+      ],
+      "reason": "Rebalance distractor lengths so the correct answer is not given away by length (Wave 1 answer_length_cue remediation)."
+    }
+  ]
+}

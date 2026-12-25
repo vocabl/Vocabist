@@ -386,7 +386,7 @@ def run_import(db_factory, a, actor: str) -> dict:
 CORRECTIONS_FILE = HERE.parent / "content_library" / "v2" / "corrections" / "track-b-2026-12-15.json"
 # the only fields a correction may change; never status, provenance, reviewer, id or identity text
 CORRECTABLE = {"drills": {"stress", "tip", "pattern", "sound"}, "listening": {"questions"}}
-QUESTION_KEYS = {"type"}
+QUESTION_KEYS = {"type", "options"}
 CORRECT_SOURCE = "prod-content-v2-correct"
 
 
