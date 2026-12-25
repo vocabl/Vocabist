@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { homeRecommendation, pathProgressLabel, RECOMMENDATION_ICON, recommendationTone, type HomeNext } from '@/src/utils/paths';
 import { View, Pressable } from 'react-native';
+import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/src/theme';
@@ -12,7 +13,10 @@ import { ListRow } from '@/src/components/ListRow';
 import { Screen } from '@/src/components/Screen';
 import { SectionHeader } from '@/src/components/SectionHeader';
 import { Skeleton } from '@/src/components/Skeleton';
+import { ContinueCard } from '@/src/components/learning/ContinueCard';
 import { DailyGoalCard } from '@/src/components/learning/DailyGoalCard';
+import { HomeActionBento, HomeBentoCard } from '@/src/components/learning/HomeActionBento';
+import { StreakPill } from '@/src/components/learning/StreakPill';
 import { WeeklyActivity, type ActivityDay } from '@/src/components/learning/WeeklyActivity';
 import { CollectionTile, type Collection } from '@/src/components/learning/CollectionTile';
 import { useAuth } from '@/src/auth/AuthContext';
@@ -50,6 +54,8 @@ type Exam = { slug: string; name: string; word_count: number; active?: boolean }
 
 /** Home shows a small Discover selection; the full catalogue is in Discover. */
 const HOME_TOPICS = 5;
+const HOME_TOPIC_WIDTH = 164;
+const HOME_TOPIC_GAP = 12;
 
 function greeting(d = new Date()) {
   const h = d.getHours();
@@ -73,11 +79,13 @@ const isNetwork = (e: unknown) => e instanceof ApiError && e.network;
 export default function Home() {
   const styles = useStyles();
   const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
   const router = useRouter();
   const { user } = useAuth();
   const go = (href: string) => router.push(href as Href);
   const { fmt, t, needsRegionalSetup } = usePreferences();
   const todayLabel = () => fmt.longDate(new Date());
+  const enter = (step: number) => (reducedMotion ? undefined : FadeInDown.duration(280).delay(step * 45));
   // Existing users: a light, dismissible check of country / English / time zone.
   const [setupDismissed, setSetupDismissed] = useState(true);
   useEffect(() => {
@@ -144,24 +152,33 @@ export default function Home() {
   const s = summaryQ.data;
   const m = missionQ.data;
   const plan = planQ.data;
+  const streakCount = s?.totals.streak ?? m?.streak ?? 0;
+  const goalComplete = !!s && goalProgress(s).complete;
   const firstName = (user?.name || '').trim().split(/\s+/)[0];
   const topics = (topicsQ.data?.topics ?? []).filter((t) => t.word_count > 0).sort((a, b) => b.word_count - a.word_count);
 
   const header = (
     <View style={styles.header}>
-      <View style={{ flex: 1 }}>
-        <AppText variant="caption" color={colors.muted}>{todayLabel()}</AppText>
-        <AppText variant="title" accessibilityRole="header" numberOfLines={2} style={{ marginTop: 2 }} testID="home-greeting">
+      <View style={styles.headerCopy}>
+        <View style={styles.metaRow}>
+          <AppText variant="overline" color={colors.muted} style={styles.dateLabel} numberOfLines={1}>
+            {todayLabel()}
+          </AppText>
+          <StreakPill streak={streakCount} pulse={goalComplete} />
+        </View>
+        <AppText variant="display" accessibilityRole="header" numberOfLines={2} style={styles.greeting} testID="home-greeting">
           {firstName ? `${greeting()}, ${firstName}` : greeting()}
         </AppText>
       </View>
-      <Avatar
-        name={user?.name}
-        picture={user?.picture}
-        onPress={() => router.push(tabHref('profile'))}
-        testID="home-avatar"
-        accessibilityLabel="Open your profile"
-      />
+      <View style={styles.avatarRing}>
+        <Avatar
+          name={user?.name}
+          picture={user?.picture}
+          onPress={() => router.push(tabHref('profile'))}
+          testID="home-avatar"
+          accessibilityLabel="Open your profile"
+        />
+      </View>
     </View>
   );
 
@@ -304,63 +321,79 @@ export default function Home() {
 
       {/* C. Continue learning: the single most relevant continuation */}
       {continuation ? (
-        <View style={styles.section} testID="home-continue">
+        <Animated.View entering={enter(1)} style={styles.section} testID="home-continue">
           <SectionHeader title="Continue learning" />
           {cont?.kind === 'server' ? (
-            <ListRow
+            <ContinueCard
               testID="resume-session-card"
               icon="play"
+              tone="brand"
+              eyebrow="Active session"
               title={resumeTitle(cont.session)}
               subtitle={continueSubtitle(cont.session)}
+              progress={{ done: cont.session.answered_count, total: cont.session.total }}
+              actionLabel="Resume"
               accessibilityHint="Continues at your next unanswered question"
               onPress={() => go(continueHref(cont.session))}
             />
           ) : cont?.kind === 'device' ? (
-            <ListRow
+            <ContinueCard
               testID="resume-session-card"
               icon="play"
+              tone="brand"
+              eyebrow="Saved on this device"
               title={resumeTitle(cont.resume)}
-              subtitle={`${cont.resume.answered} of ${cont.resume.total} answered · ${timeAgo(cont.resume.updatedAt)} · saved on this device`}
+              subtitle={`${cont.resume.answered} of ${cont.resume.total} answered · ${timeAgo(cont.resume.updatedAt)}`}
+              progress={{ done: cont.resume.answered, total: cont.resume.total }}
+              actionLabel="Resume"
               accessibilityHint="Continues at your next unanswered question"
               onPress={() => go(resumeHref(cont.resume))}
             />
           ) : continuation.kind === 'path' && path?.next_activity ? (
-            <ListRow
+            <ContinueCard
               testID="home-path-next"
               icon="map-marker-path"
+              tone="brand"
               eyebrow={path.title}
               title={`Next: ${path.next_activity.title}`}
               subtitle={pathProgressLabel(path)}
+              progress={path.progress.total > 0 ? { done: path.progress.done, total: path.progress.total } : null}
+              actionLabel="Continue"
               onPress={() => go(continuation.href)}
             />
           ) : m?.continue_word ? (
-            <ListRow
+            <ContinueCard
               testID="continue-word-card"
               icon="book-open-variant"
+              tone="accent"
               eyebrow="Last word you studied"
               title={m.continue_word.headword}
               subtitle={m.continue_word.simple_definition}
               onPress={() => go(continuation.href)}
             />
           ) : null}
-        </View>
+        </Animated.View>
       ) : null}
 
-      {/* D. Reviews due */}
-      {s && !isNew ? (
-        <View style={styles.section}>
-          <SectionHeader title="Reviews waiting" />
-          {s.reviews.due > 0 ? (
-            <ListRow
+      {/* D & E. Reviews waiting and one recommended activity */}
+      {(() => {
+        const hasReviewsDue = !!(s && !isNew && s.reviews.due > 0);
+        const reviewsNode = s && !isNew ? (
+          hasReviewsDue ? (
+            <HomeBentoCard
               testID="reviews-due-card"
               icon={s.reviews.overdue > 0 ? 'clock-alert-outline' : 'clock-outline'}
               tone={s.reviews.overdue > 0 ? 'warning' : 'brand'}
-              title={`${s.reviews.due} ${s.reviews.due === 1 ? 'word is' : 'words are'} ready to review`}
+              emphasized={s.reviews.overdue > 0}
+              eyebrow={s.reviews.overdue > 0 ? 'Overdue' : 'Reviews waiting'}
+              metric={String(s.reviews.due)}
+              title={s.reviews.due === 1 ? 'word ready to review' : 'words ready to review'}
               subtitle={
                 s.reviews.overdue > 0
                   ? `${s.reviews.overdue} overdue. Reviewing these first helps them stick.`
                   : 'A quick review now keeps them fresh.'
               }
+              actionLabel="Review now"
               onPress={() => go('/review')}
               accessibilityHint="Opens your review"
             />
@@ -371,50 +404,82 @@ export default function Home() {
               tone="success"
               title="No reviews waiting"
               subtitle="Words you learn come back here when it's time to review them."
+              style={styles.caughtUpRow}
             />
-          )}
-        </View>
-      ) : null}
+          )
+        ) : null;
 
-      {/* E. One recommended activity: the evidence-based pick, else a reading, else a path to start */}
-      {rec ? (
-        <View style={styles.section} testID="home-recommendation">
-          <SectionHeader title="Recommended for you" />
-          <ListRow
-            testID={`home-rec-${rec.kind}`}
-            icon={RECOMMENDATION_ICON[rec.kind] as React.ComponentProps<typeof ListRow>['icon']}
-            tone={recommendationTone(rec.kind)}
-            title={rec.title}
-            subtitle={rec.reason}
-            onPress={rec.href ? () => go(rec.href!) : undefined}
-          />
-        </View>
-      ) : reading ? (
-        <View style={styles.section} testID="home-recommendation">
-          <SectionHeader title="Recommended for you" />
-          <ListRow testID="home-read-next" icon="newspaper-variant-outline" tone="neutral"
-            eyebrow="Read next" title={reading.title}
-            subtitle={`${reading.level} · ${reading.minutes} min${reading.reasons[0] ? ` · ${reading.reasons[0]}` : ''}`}
-            onPress={() => go(`/read/${reading.id}`)} />
-        </View>
-      ) : !path && s && !isNew && nextQ.data ? (
-        <View style={styles.section} testID="home-recommendation">
-          <SectionHeader title="Recommended for you" />
-          <ListRow testID="home-path-start" icon="map-marker-path" tone="neutral" title="Follow a learning path"
-            subtitle="A step-by-step plan for your goal, from the words you already know" onPress={() => go('/paths')} />
-        </View>
-      ) : null}
+        const recommendationNode = rec || reading || (!path && s && !isNew && nextQ.data) ? (
+          <>
+            {rec ? (
+              <View testID="home-recommendation" style={{ flexGrow: 1 }}>
+                <HomeBentoCard
+                  testID={`home-rec-${rec.kind}`}
+                  icon={RECOMMENDATION_ICON[rec.kind] as React.ComponentProps<typeof HomeBentoCard>['icon']}
+                  tone={recommendationTone(rec.kind) === 'warning' ? 'warning' : 'accent'}
+                  eyebrow="Recommended for you"
+                  title={rec.title}
+                  subtitle={rec.reason}
+                  actionLabel={rec.href ? 'Start' : undefined}
+                  onPress={rec.href ? () => go(rec.href!) : undefined}
+                />
+              </View>
+            ) : reading ? (
+              <View testID="home-recommendation" style={{ flexGrow: 1 }}>
+                <HomeBentoCard
+                  testID="home-read-next"
+                  icon="newspaper-variant-outline"
+                  tone="accent"
+                  eyebrow="Read next"
+                  title={reading.title}
+                  subtitle={`${reading.level} · ${reading.minutes} min${reading.reasons[0] ? ` · ${reading.reasons[0]}` : ''}`}
+                  actionLabel="Read"
+                  onPress={() => go(`/read/${reading.id}`)}
+                />
+              </View>
+            ) : !path && s && !isNew && nextQ.data ? (
+              <View testID="home-recommendation" style={{ flexGrow: 1 }}>
+                <HomeBentoCard
+                  testID="home-path-start"
+                  icon="map-marker-path"
+                  tone="accent"
+                  eyebrow="Recommended for you"
+                  title="Follow a learning path"
+                  subtitle="A step-by-step plan for your goal, from the words you already know"
+                  actionLabel="Explore paths"
+                  onPress={() => go('/paths')}
+                />
+              </View>
+            ) : null}
+          </>
+        ) : null;
+
+        if (!reviewsNode && !recommendationNode) return null;
+
+        return (
+          <Animated.View entering={enter(2)} style={styles.section}>
+            <SectionHeader
+              title={hasReviewsDue && recommendationNode ? 'Reviews & next pick' : hasReviewsDue ? 'Reviews waiting' : 'Recommended for you'}
+            />
+            <HomeActionBento
+              reviews={reviewsNode}
+              recommendation={recommendationNode}
+              sideBySide={hasReviewsDue}
+            />
+          </Animated.View>
+        );
+      })()}
 
       {/* F. A small Discover selection (levels and exams live in Discover) */}
-      <View style={styles.section}>
+      <Animated.View entering={enter(3)} style={styles.section}>
         <SectionHeader
           title="Explore vocabulary"
           action={{ label: 'See all', onPress: () => router.push(tabHref('discover')), testID: 'home-see-all-topics' }}
         />
         {topicsQ.isLoading ? (
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Skeleton width={164} height={168} rounded={20} />
-            <Skeleton width={164} height={168} rounded={20} />
+          <View style={{ flexDirection: 'row', gap: HOME_TOPIC_GAP }}>
+            <Skeleton width={HOME_TOPIC_WIDTH} height={168} rounded={20} />
+            <Skeleton width={HOME_TOPIC_WIDTH} height={168} rounded={20} />
           </View>
         ) : topicsQ.isError ? (
           <InlineNotice message="Couldn't load topics." action={{ label: 'Retry', onPress: () => topicsQ.refetch() }} />
@@ -422,21 +487,29 @@ export default function Home() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            snapToInterval={HOME_TOPIC_WIDTH + HOME_TOPIC_GAP}
+            decelerationRate="fast"
             style={styles.rail}
             contentContainerStyle={styles.railContent}
             testID="home-topics-rail"
           >
             {topics.slice(0, HOME_TOPICS).map((t) => (
-              <CollectionTile key={t.slug} item={t} onPress={() => go(`/topic/${t.slug}`)} testID={`home-topic-${t.slug}`} />
+              <CollectionTile
+                key={t.slug}
+                item={t}
+                width={HOME_TOPIC_WIDTH}
+                onPress={() => go(`/topic/${t.slug}`)}
+                testID={`home-topic-${t.slug}`}
+              />
             ))}
           </ScrollView>
         ) : (
           <AppText variant="caption" color={colors.muted}>New topics are on the way.</AppText>
         )}
-      </View>
+      </Animated.View>
 
       {/* G. This week (details in Progress) */}
-      <View style={styles.section}>
+      <Animated.View entering={enter(4)} style={styles.section}>
         <SectionHeader
           title="Your progress"
           action={isNew ? undefined : { label: 'See all', onPress: () => go('/progress'), testID: 'home-progress-details' }}
@@ -471,14 +544,47 @@ export default function Home() {
             ]}
           />
         )}
-      </View>
+      </Animated.View>
     </Screen>
   );
 }
 
 const useStyles = makeStyles((t) => ({
-  header: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, marginBottom: t.spacing.xl },
-  section: { marginTop: t.layout.sectionGap },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing.md,
+    marginBottom: t.spacing.xl,
+  },
+  headerCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: t.spacing.sm,
+  },
+  dateLabel: {
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  greeting: {
+    marginTop: 4,
+  },
+  avatarRing: {
+    borderRadius: t.radius.pill,
+    borderWidth: 1.5,
+    borderColor: t.colors.border,
+    padding: 2,
+    flexShrink: 0,
+  },
+  section: { marginTop: t.spacing.xl },
+  caughtUpRow: {
+    backgroundColor: t.colors.successSoft,
+    borderColor: t.colors.success,
+  },
   rail: { marginHorizontal: -t.layout.screenPadding },
-  railContent: { paddingHorizontal: t.layout.screenPadding, gap: t.spacing.md },
+  railContent: { paddingHorizontal: t.layout.screenPadding, gap: HOME_TOPIC_GAP, paddingBottom: 4 },
 }));

@@ -4,10 +4,11 @@ import { makeStyles, useTheme, type Theme } from '@/src/theme';
 import { AppText } from './AppText';
 import { Icon } from './Icon';
 
-export type Tone = 'brand' | 'warning' | 'error' | 'success' | 'neutral';
+export type Tone = 'brand' | 'accent' | 'warning' | 'error' | 'success' | 'neutral';
 
 export function toneColors(colors: Theme['colors'], tone: Tone) {
   switch (tone) {
+    case 'accent': return { bg: colors.warningSoft, fg: colors.accent };
     case 'warning': return { bg: colors.warningSoft, fg: colors.warning };
     case 'error': return { bg: colors.errorSoft, fg: colors.error };
     case 'success': return { bg: colors.successSoft, fg: colors.success };

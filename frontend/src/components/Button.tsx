@@ -1,12 +1,12 @@
 import React from 'react';
-import { Pressable, ActivityIndicator, View, ViewStyle } from 'react-native';
+import { Pressable, ActivityIndicator, View, ViewStyle, Platform } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import { Platform } from 'react-native';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from './AppText';
 import { Icon } from './Icon';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Variant = 'primary' | 'secondary' | 'accent' | 'ghost' | 'danger';
 
 type Props = {
   label: string;
@@ -18,80 +18,108 @@ type Props = {
   style?: ViewStyle;
   testID?: string;
   size?: 'md' | 'lg';
+  haptic?: boolean;
   /** Screen-reader label; defaults to the visible label. */
   accessibilityLabel?: string;
 };
 
+const SPRING_CONFIG = { damping: 18, stiffness: 320, mass: 0.6 };
+
 export function Button({
-  label, onPress, variant = 'primary', loading, disabled, icon, style, testID, size = 'lg', accessibilityLabel,
+  label, onPress, variant = 'primary', loading, disabled, icon, style, testID, size = 'lg', haptic = true, accessibilityLabel,
 }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
+  const scale = useSharedValue(1);
   const isDisabled = disabled || loading;
 
   const bg: Record<Variant, string> = {
     primary: colors.brand,
     secondary: colors.brandTertiary,
+    accent: colors.accent,
     ghost: 'transparent',
     danger: colors.error,
   };
   const fg: Record<Variant, string> = {
     primary: colors.onBrand,
     secondary: colors.onBrandTertiary,
+    accent: colors.onAccent,
     ghost: colors.brand,
     danger: colors.onError,
   };
 
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePressIn = () => {
+    if (isDisabled || reducedMotion) return;
+    scale.set(withSpring(0.975, SPRING_CONFIG));
+  };
+
+  const handlePressOut = () => {
+    if (reducedMotion) return;
+    scale.set(withSpring(1, SPRING_CONFIG));
+  };
+
   const handlePress = () => {
     if (isDisabled) return;
-    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    if (haptic && Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     onPress?.();
   };
 
   return (
-    <Pressable
-      testID={testID}
-      onPress={handlePress}
-      disabled={isDisabled}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
-      style={({ pressed }) => [
-        styles.base,
-        size === 'md' && styles.md,
-        { backgroundColor: bg[variant] },
-        variant === 'ghost' && styles.ghostBorder,
-        pressed && !isDisabled && styles.pressed,
-        isDisabled && styles.disabled,
-        style,
-      ]}
-    >
-      {loading ? (
-        <ActivityIndicator color={fg[variant]} />
-      ) : (
-        <View style={styles.row}>
-          {icon ? <Icon name={icon} size={20} color={fg[variant]} /> : null}
-          <AppText weight="medium" size={16} color={fg[variant]}>
-            {label}
-          </AppText>
-        </View>
-      )}
-    </Pressable>
+    <Animated.View style={[animStyle, style]}>
+      <Pressable
+        testID={testID}
+        onPress={handlePress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        disabled={isDisabled}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
+        style={({ pressed }) => [
+          styles.base,
+          size === 'md' && styles.md,
+          { backgroundColor: bg[variant] },
+          (variant === 'primary' || variant === 'accent') && styles.elevated,
+          variant === 'ghost' && styles.ghostBorder,
+          pressed && !isDisabled && styles.pressed,
+          isDisabled && styles.disabled,
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator color={fg[variant]} />
+        ) : (
+          <View style={styles.row}>
+            {icon ? <Icon name={icon} size={20} color={fg[variant]} /> : null}
+            <AppText weight="medium" size={16} color={fg[variant]} style={styles.label}>
+              {label}
+            </AppText>
+          </View>
+        )}
+      </Pressable>
+    </Animated.View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
   base: {
-    height: 56,
+    minHeight: 56,
     borderRadius: t.radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: t.spacing.xl,
+    paddingVertical: t.spacing.sm,
     flexDirection: 'row',
   },
-  md: { height: 46, borderRadius: t.radius.sm, paddingHorizontal: t.spacing.lg },
+  md: { minHeight: 46, borderRadius: t.radius.sm, paddingHorizontal: t.spacing.lg, paddingVertical: 6 },
+  elevated: { ...t.shadow.sm },
   ghostBorder: { borderWidth: 1, borderColor: t.colors.borderStrong },
-  row: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.99 }] },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: t.spacing.sm },
+  label: { textAlign: 'center', flexShrink: 1 },
+  pressed: { opacity: 0.9 },
   disabled: { opacity: 0.45 },
 }));

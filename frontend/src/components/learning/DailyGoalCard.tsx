@@ -3,7 +3,8 @@ import { View, Pressable } from 'react-native';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 import { Button } from '../Button';
-import { ProgressBar } from '../ProgressBar';
+import { Icon } from '../Icon';
+import { ProgressRing } from '../ProgressRing';
 import { goalA11yLabel, goalLabel, type GoalSummary } from '@/src/utils/dailyGoal';
 import { DayMetrics } from './DayMetrics';
 
@@ -53,34 +54,81 @@ export function DailyGoalCard({
 }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const ratio = target > 0 ? Math.max(0, Math.min(1, done / target)) : 0;
+  const pct = Math.round(ratio * 100);
   const complete = target > 0 && done >= target;
   const next = nextText !== undefined ? nextText : remainingLine(remaining);
-  return (
-    <View style={styles.card} testID={testID}>
-      <AppText variant="overline" color={colors.brand}>Daily goal · words practised</AppText>
-      <View style={styles.titleRow}>
-        <AppText variant="title" accessibilityRole="header">
-          {complete ? completeTitle : goalLabel({ done, target })}
-        </AppText>
-      </View>
-      <ProgressBar
-        value={target ? done / target : 0}
-        accessibilityLabel={goalA11yLabel({ done, target })}
-        style={{ marginTop: 12 }}
-        testID="daily-goal-progress"
-      />
-      {note ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }} testID="daily-goal-note">{note}</AppText> : null}
 
-      <View style={{ marginTop: 14 }}>
+  return (
+    <View style={[styles.card, complete && styles.cardComplete]} testID={testID}>
+      <View style={styles.heroRow}>
+        <View style={styles.heroCopy}>
+          <AppText
+            variant="overline"
+            color={complete ? colors.success : colors.accent}
+            style={styles.overline}
+          >
+            Daily goal · words practised
+          </AppText>
+          <AppText variant="title" accessibilityRole="header" style={styles.title}>
+            {complete ? completeTitle : goalLabel({ done, target })}
+          </AppText>
+          {note ? (
+            <AppText variant="caption" color={colors.muted} style={styles.note} testID="daily-goal-note">
+              {note}
+            </AppText>
+          ) : null}
+        </View>
+        <ProgressRing
+          size={78}
+          strokeWidth={8}
+          progress={ratio}
+          color={complete ? colors.success : colors.brand}
+          track={colors.track}
+          animated
+          accessibilityLabel={goalA11yLabel({ done, target })}
+          testID="daily-goal-progress"
+          centerNode={
+            complete ? (
+              <Icon name="check-bold" size={26} color={colors.success} />
+            ) : (
+              <AppText variant="heading" color={colors.brand} numberOfLines={1} adjustsFontSizeToFit>
+                {pct}%
+              </AppText>
+            )
+          }
+        />
+      </View>
+
+      <View style={styles.metricsTray}>
         <DayMetrics today={today} explain />
       </View>
 
-      {next ? <AppText variant="caption" color={colors.onSurfaceTertiary} style={{ marginTop: 16 }} testID="daily-goal-next">{next}</AppText> : null}
+      {next ? (
+        <View style={styles.infoRow}>
+          <Icon name="compass-outline" size={16} color={complete ? colors.success : colors.accent} />
+          <AppText variant="caption" color={colors.onSurfaceTertiary} style={styles.infoText} testID="daily-goal-next">
+            {next}
+          </AppText>
+        </View>
+      ) : null}
       {streakText ? (
-        <AppText variant="caption" color={colors.muted} style={{ marginTop: 4 }} testID="daily-goal-streak">{streakText}</AppText>
+        <View style={styles.streakRow}>
+          <Icon name="fire" size={15} color={colors.accent} />
+          <AppText variant="caption" color={colors.muted} style={styles.infoText} testID="daily-goal-streak">
+            {streakText}
+          </AppText>
+        </View>
       ) : null}
 
-      <Button label={primaryAction.label} onPress={primaryAction.onPress} testID={primaryAction.testID} style={{ marginTop: 12 }} />
+      <Button
+        label={primaryAction.label}
+        onPress={primaryAction.onPress}
+        variant={complete ? 'accent' : 'primary'}
+        icon={complete ? 'lightning-bolt' : 'play'}
+        testID={primaryAction.testID}
+        style={styles.primaryBtn}
+      />
       {secondaryAction ? (
         <Pressable
           onPress={secondaryAction.onPress}
@@ -102,8 +150,59 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border,
     padding: t.spacing.xl,
-    ...t.shadow.sm,
+    ...t.shadow.md,
   },
-  titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: t.spacing.sm, marginTop: 6, flexWrap: 'wrap' },
-  secondary: { minHeight: t.layout.minTouch, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  cardComplete: {
+    borderColor: t.colors.success,
+  },
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing.lg,
+  },
+  heroCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  overline: {
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  title: {
+    marginTop: 4,
+  },
+  note: {
+    marginTop: 6,
+  },
+  metricsTray: {
+    marginTop: t.spacing.lg,
+    backgroundColor: t.colors.surfaceTertiary,
+    borderRadius: t.radius.md,
+    paddingHorizontal: t.spacing.md,
+    paddingVertical: t.spacing.sm,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: t.spacing.sm,
+    marginTop: t.spacing.lg,
+  },
+  streakRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: t.spacing.sm,
+    marginTop: 4,
+  },
+  infoText: {
+    flex: 1,
+  },
+  primaryBtn: {
+    marginTop: t.spacing.md,
+  },
+  secondary: {
+    minHeight: t.layout.minTouch,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
 }));

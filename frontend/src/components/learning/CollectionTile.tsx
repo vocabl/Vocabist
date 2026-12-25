@@ -1,5 +1,7 @@
 import React from 'react';
-import { Pressable, StyleProp, ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleProp, View, ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 import { IconTile } from '../ListRow';
@@ -19,43 +21,81 @@ type Props = {
   testID?: string;
 };
 
+const SPRING_CONFIG = { damping: 18, stiffness: 320, mass: 0.6 };
+
 /** Preview of a vocabulary collection (topic): icon, name, short description, size and progress. */
 export function CollectionTile({ item, onPress, width, practised, style, testID }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
+  const scale = useSharedValue(1);
   const started = typeof practised === 'number' && practised > 0 && item.word_count > 0;
   const countLine = started
     ? `${Math.min(practised!, item.word_count)} of ${item.word_count} practised`
     : `${item.word_count} ${item.word_count === 1 ? 'word' : 'words'}`;
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePress = () => {
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    onPress();
+  };
+
   return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${item.name}, ${countLine}`}
-      style={({ pressed }) => [styles.tile, width ? { width } : null, style, pressed && styles.pressed]}
-    >
-      <IconTile name={(item.icon || 'book-open-variant') as React.ComponentProps<typeof Icon>['name']} size={40} />
-      <AppText variant="bodyStrong" numberOfLines={2} style={{ marginTop: 12 }}>{item.name}</AppText>
-      {item.description ? (
-        <AppText variant="caption" color={colors.muted} numberOfLines={2} style={{ marginTop: 2 }}>{item.description}</AppText>
-      ) : null}
-      <AppText variant="overline" color={colors.onSurfaceTertiary} style={{ marginTop: 'auto', paddingTop: 10 }}>
-        {countLine}
-      </AppText>
-      {started ? <ProgressBar value={practised! / item.word_count} height={4} style={{ marginTop: 6 }} /> : null}
-    </Pressable>
+    <Animated.View style={[width ? { width } : null, animStyle, style]}>
+      <Pressable
+        testID={testID}
+        onPress={handlePress}
+        onPressIn={() => {
+          if (!reducedMotion) scale.set(withSpring(0.97, SPRING_CONFIG));
+        }}
+        onPressOut={() => {
+          if (!reducedMotion) scale.set(withSpring(1, SPRING_CONFIG));
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.name}, ${countLine}`}
+        style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+      >
+        <View style={styles.topRow}>
+          <IconTile name={(item.icon || 'book-open-variant') as React.ComponentProps<typeof Icon>['name']} size={40} />
+          <Icon name="chevron-right" size={18} color={colors.muted} />
+        </View>
+        <AppText variant="bodyStrong" numberOfLines={2} style={{ marginTop: 12 }}>{item.name}</AppText>
+        {item.description ? (
+          <AppText variant="caption" color={colors.muted} numberOfLines={2} style={{ marginTop: 2 }}>{item.description}</AppText>
+        ) : null}
+        <View style={styles.footer}>
+          <AppText variant="overline" color={colors.onSurfaceTertiary}>
+            {countLine}
+          </AppText>
+          {started ? (
+            <ProgressBar
+              value={practised! / item.word_count}
+              height={4}
+              color={colors.accent}
+              style={{ marginTop: 6 }}
+            />
+          ) : null}
+        </View>
+      </Pressable>
+    </Animated.View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
   tile: {
+    flexGrow: 1,
     minHeight: 168,
     backgroundColor: t.colors.surfaceSecondary,
     borderRadius: t.radius.lg,
     borderWidth: 1,
     borderColor: t.colors.border,
     padding: t.spacing.lg,
+    ...t.shadow.sm,
   },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  footer: { marginTop: 'auto', paddingTop: 10 },
   pressed: { backgroundColor: t.colors.surfaceTertiary },
 }));
