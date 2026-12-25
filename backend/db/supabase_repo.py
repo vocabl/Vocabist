@@ -1432,17 +1432,67 @@ class SupabaseRepository(DatabaseRepository):
         r = await sb.table("tts_cache").select("audio").eq(
             "key", key
         ).maybe_single().execute()
-        if r is None:
+        if r is None or not r.data:
             return None
         return _pg_to_bytes(r.data.get("audio"))
 
-    async def insert_tts_cache(self, key: str, audio: bytes) -> None:
+    async def get_tts_meta(self, key: str) -> Optional[Dict[str, Any]]:
         sb = await self._client()
-        await sb.table("tts_cache").insert({
+        r = await sb.table("tts_cache").select("*").eq(
+            "key", key
+        ).maybe_single().execute()
+        if r is None or not r.data:
+            return None
+        row = dict(r.data)
+        row["audio"] = _pg_to_bytes(row.get("audio"))
+        return row
+
+    async def insert_tts_cache(
+        self,
+        key: str,
+        audio: Optional[bytes],
+        *,
+        object_key: Optional[str] = None,
+        fmt: Optional[str] = None,
+        voice: Optional[str] = None,
+        byte_size: Optional[int] = None,
+        sha256: Optional[str] = None,
+    ) -> None:
+        sb = await self._client()
+        row: Dict[str, Any] = {
             "key": key,
-            "audio": _bytes_to_pg(audio),
+            "audio": _bytes_to_pg(audio) if audio is not None else None,
             "created_at": _now().isoformat(),
-        }).execute()
+        }
+        if object_key is not None:
+            row["object_key"] = object_key
+            row["format"] = fmt or "mp3"
+            row["voice"] = voice
+            row["byte_size"] = byte_size
+            row["sha256"] = sha256
+        await sb.table("tts_cache").insert(row).execute()
+
+    async def update_tts_cache_r2(
+        self,
+        key: str,
+        object_key: str,
+        fmt: str,
+        voice: str,
+        byte_size: int,
+        sha256: str,
+        clear_audio: bool = False,
+    ) -> None:
+        sb = await self._client()
+        updates: Dict[str, Any] = {
+            "object_key": object_key,
+            "format": fmt,
+            "voice": voice,
+            "byte_size": byte_size,
+            "sha256": sha256,
+        }
+        if clear_audio:
+            updates["audio"] = None
+        await sb.table("tts_cache").update(updates).eq("key", key).execute()
 
     # ------------------------------------------------------------------ #
     # PROFILE PHOTOS (proposed migration 025)

@@ -588,7 +588,34 @@ class DatabaseRepository:
         """Return raw audio bytes, or None if not cached."""
         raise NotImplementedError
 
-    async def insert_tts_cache(self, key: str, audio: bytes) -> None:
+    async def get_tts_meta(self, key: str) -> Optional[Dict[str, Any]]:
+        """Return {key, audio, object_key, format, voice, byte_size, sha256} or None."""
+        audio = await self.get_tts_audio(key)
+        return {"key": key, "audio": audio, "object_key": None, "format": "wav"} if audio else None
+
+    async def insert_tts_cache(
+        self,
+        key: str,
+        audio: Optional[bytes],
+        *,
+        object_key: Optional[str] = None,
+        fmt: Optional[str] = None,
+        voice: Optional[str] = None,
+        byte_size: Optional[int] = None,
+        sha256: Optional[str] = None,
+    ) -> None:
+        raise NotImplementedError
+
+    async def update_tts_cache_r2(
+        self,
+        key: str,
+        object_key: str,
+        fmt: str,
+        voice: str,
+        byte_size: int,
+        sha256: str,
+        clear_audio: bool = False,
+    ) -> None:
         raise NotImplementedError
 
     # Profile photos (proposed migration 025, user_avatars). One row per account, read and

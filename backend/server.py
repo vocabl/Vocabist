@@ -2841,34 +2841,86 @@ def normalize_tts_url(url: Optional[str]) -> Optional[str]:
 async def make_tts(text: str) -> str:
     """Generate (or reuse) cached speech for text; return its /api/tts key.
 
-    Audio comes from the AI Gateway's speech_synthesis route (NVIDIA Magpie TTS,
-    usage-tracked). Only verified, non-silent WAV audio is ever cached; on failure
-    this raises and nothing is stored.
+    When Cloudflare R2 is configured, WAV audio is transcoded to compressed MP3/Opus,
+    uploaded to R2 with SHA-256 checksum & existence verification, and only metadata is
+    stored in PostgreSQL (orphan objects are cleaned up on DB failure). When R2 is not
+    configured, falls back to storing WAV bytes in PostgreSQL tts_cache.
     """
     from ai.gateway import gateway as ai_gateway
-    from ai.audio import is_wav
+    from ai.audio import is_wav, sha256_hex, transcode_wav_async
+    from ai import r2_storage
     clean = clean_for_tts(text)
     key = tts_cache_key(clean)
     if not await repo.tts_cache_exists(key):
         res = await ai_gateway.run_speech(clean, voice=TTS_VOICE)
-        audio = res.data or b""
-        if not is_wav(audio):
+        wav_audio = res.data or b""
+        if not is_wav(wav_audio):
             raise ValueError("speech provider returned no playable audio")
-        await repo.insert_tts_cache(key, audio)
+        if r2_storage.is_configured():
+            target_fmt = (os.environ.get("TTS_AUDIO_FORMAT") or "mp3").strip().lower()
+            if target_fmt not in ("mp3", "opus"):
+                target_fmt = "mp3"
+            compressed = await transcode_wav_async(wav_audio, fmt=target_fmt)
+            digest = sha256_hex(compressed)
+            obj_key = r2_storage.object_key_for(key, fmt=target_fmt, voice=TTS_VOICE)
+            ctype = "audio/mpeg" if target_fmt == "mp3" else "audio/ogg"
+            existing = await r2_storage.head_object(obj_key)
+            if not existing or existing.get("sha256") != digest:
+                await r2_storage.put_object(obj_key, compressed, ctype, sha256_hex=digest)
+                verified = await r2_storage.head_object(obj_key)
+                if not verified:
+                    raise RuntimeError("R2 object verification failed after upload")
+            try:
+                await repo.insert_tts_cache(
+                    key,
+                    None,
+                    object_key=obj_key,
+                    fmt=target_fmt,
+                    voice=TTS_VOICE,
+                    byte_size=len(compressed),
+                    sha256=digest,
+                )
+            except Exception:
+                await r2_storage.delete_object(obj_key)
+                raise
+        else:
+            await repo.insert_tts_cache(key, wav_audio)
     return key
 
 
 @api.get("/tts/{key}.{ext}")
 async def serve_tts(key: str, ext: str):
-    from ai.audio import audio_media_type
-    if ext not in ("mp3", "wav") or not re.fullmatch(r"[0-9a-f]{64}", key):
+    from fastapi.responses import RedirectResponse
+    from ai.audio import audio_media_type, sha256_hex
+    from ai import r2_storage
+    if ext not in ("mp3", "wav", "ogg", "opus") or not re.fullmatch(r"[0-9a-f]{64}", key):
         raise HTTPException(status_code=404, detail="Not found")
-    audio = await repo.get_tts_audio(key)
-    media = audio_media_type(audio) if audio else None
-    if not media:
-        raise HTTPException(status_code=404, detail="Not found")
-    return Response(content=audio, media_type=media,
-                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
+    meta = await repo.get_tts_meta(key) if hasattr(repo, "get_tts_meta") else None
+    audio = (meta or {}).get("audio")
+    if not audio and meta is None:
+        audio = await repo.get_tts_audio(key)
+    if audio:
+        media = audio_media_type(audio)
+        if not media:
+            raise HTTPException(status_code=404, detail="Not found")
+        return Response(content=audio, media_type=media,
+                        headers={"Cache-Control": "public, max-age=31536000, immutable"})
+    obj_key = (meta or {}).get("object_key")
+    if obj_key and r2_storage.is_configured():
+        pub = r2_storage.public_url(obj_key)
+        if pub:
+            return RedirectResponse(url=pub, status_code=307,
+                                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
+        fetched = await r2_storage.get_object(obj_key)
+        if fetched:
+            expected_sha = (meta or {}).get("sha256")
+            if expected_sha and sha256_hex(fetched) != expected_sha:
+                raise HTTPException(status_code=502, detail="Audio integrity check failed")
+            media = audio_media_type(fetched)
+            if media:
+                return Response(content=fetched, media_type=media,
+                                headers={"Cache-Control": "public, max-age=31536000, immutable"})
+    raise HTTPException(status_code=404, detail="Not found")
 
 
 @api.get("/words/{word_id}/example-audio")
