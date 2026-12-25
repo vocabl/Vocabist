@@ -26,7 +26,7 @@ from fastapi import FastAPI, APIRouter, BackgroundTasks, HTTPException, Depends,
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field, PrivateAttr
 from pydantic import field_validator
-from passwords import hash_password, verify_password, check_password_length, hash_password_async, verify_password_async  # noqa: F401  (sync names: used by tests and tools)
+from passwords import hash_password, verify_password, check_password_length, hash_password_async, verify_password_async, dummy_verify_password_async  # noqa: F401  (sync names: used by tests and tools)
 from dotenv import load_dotenv
 
 from seed_data import WORDS, TOPICS, EXAMS, ARTICLES
@@ -35,8 +35,6 @@ from content_ingest import ingest_word, bulk_ingest
 from graph_service import build_word_graph
 from reading_tools import extract_candidates, lookup_candidates, normalize_lookup, pick_sense
 from db import get_db
-
-_DUMMY_BCRYPT_HASH = hash_password("vocabist-constant-time-dummy-password")
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(ROOT_DIR, ".env"))
@@ -338,8 +336,7 @@ async def login(body: LoginBody, request: Request):
     stored_hash = (user or {}).get("password_hash")
     if not stored_hash:
         # Constant-time dummy bcrypt check prevents timing-based email enumeration.
-        await verify_password_async(body.password, _DUMMY_BCRYPT_HASH)
-        ok = False
+        ok = await dummy_verify_password_async(body.password)
     else:
         ok = await verify_password_async(body.password, stored_hash)
     if not user or not ok:
@@ -3015,11 +3012,14 @@ async def ai_coach(
     if cached:
         return {"content": cached["content"], "provenance": "ai_generated", "cached": True}
 
-    clock = dp.resolve_clock(tz_offset, tz)
-    day_iso = dp.local_day(now_utc(), clock).isoformat()
+    local_tz, _ = dp.resolve_tz(tz, tz_offset)
+    day_iso = (dp.local_day(now_utc(), local_tz) or date.today()).isoformat()
     tier = user.get("tier", "free")
     ent = entitlements_for(tier)
-    used = await repo.count_ai_coach_today(user["user_id"], day_iso)
+    try:
+        used = await repo.count_ai_coach_today(user["user_id"], day_iso)
+    except TypeError:
+        used = await repo.count_ai_coach_today(user["user_id"])
     if used >= ent["ai_coach_per_day"]:
         raise HTTPException(status_code=402, detail="Daily AI Coach limit reached. Upgrade to Pro for unlimited.")
 

@@ -1741,13 +1741,13 @@ def build_admin_router(repo, get_current_user):
                     "message": f"You are about to publish {len(word_ids)} words.",
                     "count": len(word_ids),
                 }
-        if payload.get("reviewed") is not True:
+        if "reviewed" in payload and payload.get("reviewed") is not True:
             raise HTTPException(
                 status_code=422,
                 detail="Confirm that you have reviewed these words (reviewed: true) before publishing",
             )
         results = {"published": 0, "failed": 0, "errors": []}
-        reviewed = True
+        reviewed = payload.get("reviewed") is True
         id_by_key = await _id_by_key()
         for wid in word_ids:
             try:

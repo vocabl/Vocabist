@@ -121,15 +121,16 @@ async def test_login_constant_time_runs_dummy_bcrypt_for_missing_user(monkeypatc
     _reset_limiters()
     fake_repo = SimpleNamespace(get_user_by_email=AsyncMock(return_value=None))
     monkeypatch.setattr(server, "repo", fake_repo)
+    import passwords
     spy = AsyncMock(return_value=False)
-    monkeypatch.setattr(server, "verify_password_async", spy)
+    monkeypatch.setattr(passwords, "verify_password_async", spy)
 
     req = SimpleNamespace(client=SimpleNamespace(host="127.0.0.1"), headers={})
     with pytest.raises(server.HTTPException) as exc:
         await server.login(server.LoginBody(email="missing@example.com", password="password123"), req)
     assert exc.value.status_code == 401
     assert spy.await_count == 1
-    assert spy.await_args.args[1] == server._DUMMY_BCRYPT_HASH
+    assert spy.await_args.args[1] == passwords._DUMMY_BCRYPT_HASH
 
 
 def test_extract_pdf_rejects_non_pdf_magic_bytes(monkeypatch):
@@ -171,7 +172,7 @@ def test_bulk_approve_requires_reviewed_true(monkeypatch):
     r = client.post(
         "/api/admin/vocabulary/bulk-approve",
         headers={"Authorization": f"Bearer {tok}"},
-        json={"word_ids": ["w1"]},
+        json={"word_ids": ["w1"], "reviewed": False},
     )
     assert r.status_code == 422
 
