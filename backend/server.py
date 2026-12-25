@@ -22,7 +22,7 @@ from typing import Optional, List, Any, Dict, Literal
 
 import httpx
 from contextlib import asynccontextmanager as _asynccontextmanager
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Query, Response, UploadFile, File, Body
+from fastapi import FastAPI, APIRouter, BackgroundTasks, HTTPException, Depends, Request, Query, Response, UploadFile, File, Body
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field, PrivateAttr
 from pydantic import field_validator
@@ -30,14 +30,13 @@ from passwords import hash_password, verify_password, check_password_length, has
 from dotenv import load_dotenv
 
 from seed_data import WORDS, TOPICS, EXAMS, ARTICLES
-from vocab_schema import (
-    normalize_headword,
-    to_canonical_storage,
-)
-from content_ingest import ingest_word, migrate_content_lifecycle, migrate_canonical, bulk_ingest
-from graph_service import build_word_graph, resolve_all_relationship_refs
+from vocab_schema import normalize_headword
+from content_ingest import ingest_word, bulk_ingest
+from graph_service import build_word_graph
 from reading_tools import extract_candidates, lookup_candidates, normalize_lookup, pick_sense
 from db import get_db
+
+_DUMMY_BCRYPT_HASH = hash_password("vocabist-constant-time-dummy-password")
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(ROOT_DIR, ".env"))
@@ -266,11 +265,7 @@ class ExamGoalBody(BaseModel):
 # spaced review engine — delegated to the pure adaptive learning engine
 # (see backend/adaptive_learning.py). Kept deterministic and explainable.
 # ---------------------------------------------------------------------------
-from adaptive_learning import (
-    update_progress as adaptive_update_progress,
-    select_learning_priority,
-    calculate_slipping,
-)
+from adaptive_learning import calculate_slipping
 # Smart Review (FSRS-6): when a word is due and its mastery stage. The scores above
 # (mastery, confidence) are still computed by adaptive_learning for display.
 import smart_review  # noqa: E402
@@ -293,7 +288,12 @@ async def all_words_cache() -> List[dict]:
 
 
 @api.post("/auth/register")
-async def register(body: RegisterBody):
+async def register(body: RegisterBody, request: Request = None, background: BackgroundTasks = None):
+    import email_verification as ev
+    import rate_limit
+    if request is not None:
+        await rate_limit.consume(repo, "register_ip", rate_limit.client_ip(request))
+        await rate_limit.consume(repo, "register_global", "global")
     existing = await repo.get_user_by_email(body.email.lower())
     if existing:
         raise HTTPException(status_code=409, detail="Email already registered")
@@ -308,30 +308,43 @@ async def register(body: RegisterBody):
         "tier": "free",
         "xp": 0,
         "streak": 0,
+        "email_verified": False,
+        "email_verified_at": None,
         "created_at": now_utc(),
     })
     token = await create_session(user_id)
     user = await repo.get_user_by_id(user_id)
+    if request is not None and background is not None and user:
+        import password_reset as pr
+        background.add_task(ev.issue_in_background, lambda: repo, user, pr.public_base_url(request))
     return {"token": token, "user": public_user(user)}
 
 
 @api.post("/auth/login")
 async def login(body: LoginBody, request: Request):
     """Email sign-in. Repeated failures are limited per address (10 per 15 minutes) and
-    per client IP (50 per 15 minutes) on each API instance: 429 with Retry-After."""
-    import password_reset as pr
+    per client IP (50 per 15 minutes): 429 with Retry-After."""
+    import rate_limit
     email = body.email.lower()
-    keys = (("login_fail_email", pr._key(email)), ("login_fail_ip", pr._key(pr.client_ip(request))))
-    for name, key in keys:
-        retry = pr.LIMITS[name].peek(key)
+    ip = rate_limit.client_ip(request)
+    checks = (("login_fail_email", email), ("login_fail_ip", ip))
+    for name, key in checks:
+        retry = await rate_limit.blocked_for(repo, name, key)
         if retry is not None:
             minutes = max(1, -(-retry // 60))
             raise HTTPException(status_code=429, headers={"Retry-After": str(retry)},
                                 detail=f"Too many sign-in attempts. Try again in {minutes} minute{'s' if minutes != 1 else ''}.")
     user = await repo.get_user_by_email(email)
-    if not user or not user.get("password_hash") or not await verify_password_async(body.password, user["password_hash"]):
-        for name, key in keys:
-            pr.LIMITS[name].hit(key)
+    stored_hash = (user or {}).get("password_hash")
+    if not stored_hash:
+        # Constant-time dummy bcrypt check prevents timing-based email enumeration.
+        await verify_password_async(body.password, _DUMMY_BCRYPT_HASH)
+        ok = False
+    else:
+        ok = await verify_password_async(body.password, stored_hash)
+    if not user or not ok:
+        for name, key in checks:
+            await rate_limit.record(repo, name, key)
         raise HTTPException(status_code=401, detail="Invalid email or password")
     token = await create_session(user["user_id"])
     return {"token": token, "user": public_user(user)}
@@ -376,10 +389,19 @@ async def auth_providers():
 
 
 @api.post("/auth/google")
-async def google_sign_in(body: GoogleSignInBody):
-    """Native Google sign-in. Existing accounts (including ones first created with
-    Google) are matched by verified email, so their progress is preserved."""
-    data = await verify_google_id_token(body.id_token)
+async def google_sign_in(body: GoogleSignInBody, request: Request = None):
+    """Native Google sign-in. Verified Google ownership reclaims any unverified
+    password account on the same email (discarding unproven password and sessions)."""
+    import email_verification as ev
+    import rate_limit
+    if request is not None:
+        await rate_limit.consume(repo, "google_ip", rate_limit.client_ip(request))
+    try:
+        data = await verify_google_id_token(body.id_token)
+    except HTTPException as exc:
+        if request is not None and exc.status_code == 401:
+            await rate_limit.record(repo, "google_fail_ip", rate_limit.client_ip(request))
+        raise
     email = (data.get("email") or "").lower()
     if not email:
         raise HTTPException(status_code=401, detail="No email in Google token")
@@ -396,9 +418,21 @@ async def google_sign_in(body: GoogleSignInBody):
             "tier": "free",
             "xp": 0,
             "streak": 0,
+            "email_verified": True,
+            "email_verified_at": now_utc(),
             "created_at": now_utc(),
         })
         user = await repo.get_user_by_id(user_id)
+    elif user.get("password_hash") and not ev.email_is_verified(user):
+        # Pre-hijack protection: discard unproven password & prior sessions before issuing Google session.
+        now = now_utc()
+        await repo.update_user(user["user_id"], {
+            "password_hash": None,
+            "email_verified": True,
+            "email_verified_at": now,
+        })
+        await repo.delete_user_sessions(user["user_id"])
+        user = await repo.get_user_by_id(user["user_id"]) or user
     token = await create_session(user["user_id"])
     return {"token": token, "user": public_user(user)}
 
@@ -2527,7 +2561,9 @@ async def delete_account(body: AccountDeleteBody, user: dict = Depends(get_curre
     study sessions, analytics events, AI Coach usage, then the user; and blanks
     the user id in the local AI usage log. Vocabulary and other users are untouched."""
     import hashlib
+    import rate_limit
     uid = user["user_id"]
+    await rate_limit.consume(repo, "account_delete_user", uid)
     if user.get("password_hash"):
         if not body.password or not await verify_password_async(body.password, user["password_hash"]):
             raise HTTPException(status_code=403, detail="Your password is not correct.")
@@ -2555,8 +2591,10 @@ async def delete_account(body: AccountDeleteBody, user: dict = Depends(get_curre
     for cache in (_RECENT_ATTEMPTS, _COMPLETED_SESSIONS, _ATTEMPT_LOCKS, _COMPLETE_LOCKS):
         for k in [k for k in cache if k and k[0] == uid]:
             cache.pop(k, None)
-    _sentence_hits.pop(uid, None)
-    _translate_hits.pop(uid, None)
+    for hit_map in (_sentence_hits, _translate_hits, _reply_hits, _speak_hits, _content_audio_hits):
+        hit_map.pop(uid, None)
+    for k in [k for k in _speak_results if k and k[0] == uid]:
+        _speak_results.pop(k, None)
     audit.info('{"event": "account_deleted", "user_ref": "%s", "removed": %s}', ref, json.dumps(removed))
     return {"deleted": True, "removed": removed}
 
@@ -2575,6 +2613,8 @@ class PasswordChangeBody(BaseModel):
 async def change_password(body: PasswordChangeBody, request: Request, user: dict = Depends(get_current_user)):
     """Change the password of an email account (requires the current password). Every
     other session of the account is ended; this device stays signed in."""
+    import rate_limit
+    await rate_limit.consume(repo, "password_change_user", user["user_id"])
     if not user.get("password_hash"):
         raise HTTPException(status_code=400, detail="This account signs in with Google, so it has no password to change.")
     if not await verify_password_async(body.current_password, user["password_hash"]):
@@ -2649,15 +2689,12 @@ async def get_subscription_state(user_id: str) -> dict:
     tier = ents.effective_tier(user, now)
     source = ents.access_source(user, now)
     sub_record = None
-    if hasattr(repo, "_client"):
-        try:
-            sb = await repo._client()
-            r = await sb.table("subscriptions").select("*").eq(
-                "user_id", user_id
-            ).order("started_at", desc=True).limit(1).maybe_single().execute()
-            sub_record = r.data if r is not None else None
-        except Exception:
-            sub_record = None
+    try:
+        sub_record = await repo.get_subscription(user_id)
+    except NotImplementedError:
+        sub_record = None
+    except Exception:
+        sub_record = None
     is_pro = tier == "pro"
     return {
         "plan": "pro" if is_pro else "free",
@@ -2671,22 +2708,6 @@ async def get_subscription_state(user_id: str) -> dict:
         "cancelled_at": (sub_record or {}).get("cancelled_at"),
         "provider_connected": ents.provider_configured() or ents.dev_mock_payments(),
     }
-
-
-async def require_pro(request: Request) -> dict:
-    """Dependency that raises 403 if user is not Pro."""
-    user = await get_current_user(request)
-    state = await get_subscription_state(user["user_id"])
-    if not state["is_pro"]:
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "code": "PRO_REQUIRED",
-                "message": "This feature requires Vocabist Pro.",
-                "upgrade_url": "/paywall",
-            },
-        )
-    return user
 
 
 @api.get("/entitlements")
@@ -2979,7 +3000,13 @@ async def word_audio(word_id: str, user: dict = Depends(get_current_user)):
 
 
 @api.post("/words/{word_id}/ai-coach")
-async def ai_coach(word_id: str, user: dict = Depends(get_current_user)):
+async def ai_coach(
+    word_id: str,
+    tz_offset: Optional[int] = Query(default=None),
+    tz: Optional[str] = Query(default=None),
+    user: dict = Depends(get_current_user),
+):
+    import daily_plan as dp
     w = await repo.get_word(word_id)
     if not w:
         raise HTTPException(status_code=404, detail="Word not found")
@@ -2988,9 +3015,11 @@ async def ai_coach(word_id: str, user: dict = Depends(get_current_user)):
     if cached:
         return {"content": cached["content"], "provenance": "ai_generated", "cached": True}
 
+    clock = dp.resolve_clock(tz_offset, tz)
+    day_iso = dp.local_day(now_utc(), clock).isoformat()
     tier = user.get("tier", "free")
     ent = entitlements_for(tier)
-    used = await repo.count_ai_coach_today(user["user_id"])
+    used = await repo.count_ai_coach_today(user["user_id"], day_iso)
     if used >= ent["ai_coach_per_day"]:
         raise HTTPException(status_code=402, detail="Daily AI Coach limit reached. Upgrade to Pro for unlimited.")
 
@@ -3029,7 +3058,7 @@ async def ai_coach(word_id: str, user: dict = Depends(get_current_user)):
                                         "provenance": "ai_generated", "status": "PUBLISHED",
                                         "created_at": now_utc()})
     await repo.insert_ai_coach_usage({"user_id": user["user_id"], "word_id": word_id,
-                                      "date": date.today().isoformat(), "created_at": now_utc()})
+                                      "date": day_iso, "created_at": now_utc()})
     await repo.log_event(user["user_id"], "ai_coach_generated", {"word_id": word_id})
     return {"content": content, "provenance": "ai_generated", "cached": False}
 
@@ -4317,6 +4346,8 @@ async def extract_pdf(file: UploadFile = File(...), user: dict = Depends(get_cur
     data = await file.read()
     if len(data) > 8 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="PDF too large (max 8MB)")
+    if not data.lstrip().startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="Could not read that PDF")
     def _pdf_text() -> str:
         reader = PdfReader(io.BytesIO(data))
         return " ".join((page.extract_text() or "") for page in reader.pages[:20])
@@ -4632,8 +4663,13 @@ async def seed_content():
                 if wid in existing_ids:
                     continue
                 await repo.upsert_word(wid, {
-                    **w, "id": wid, "headword": hw, "status": "REVIEW",
-                    "provenance": "AI_GENERATED", "created_at": now_utc(),
+                    **w,
+                    "id": wid,
+                    "headword": hw,
+                    "canonical_key": normalize_headword(hw),
+                    "status": "REVIEW",
+                    "provenance": "AI_GENERATED",
+                    "created_at": now_utc(),
                 })
 
 
@@ -4826,8 +4862,10 @@ app.include_router(api)
 # Password reset (backend/password_reset.py). The getter reads the module-level
 # repo at call time, so tests that replace server.repo also cover these routes.
 from password_reset import build_password_reset_router  # noqa: E402
+from email_verification import build_email_verification_router  # noqa: E402
 
 app.include_router(build_password_reset_router(lambda: repo))
+app.include_router(build_email_verification_router(lambda: repo, get_current_user))
 
 # Internal Admin API — server-side protected (mounted after repo + auth are defined).
 from admin_routes import build_admin_router, install_ai_state_handlers  # noqa: E402
@@ -4857,16 +4895,11 @@ REQUEST_TIMEOUT_S = float(os.environ.get("REQUEST_TIMEOUT_S", "60"))
 LONG_REQUEST_TIMEOUT_S = float(os.environ.get("LONG_REQUEST_TIMEOUT_S", "150"))
 _LONG_PATHS = ("/api/visual-capture", "/api/admin/")
 
-# Request-body limits, checked before the body is read. Starlette 0.37 (FastAPI 0.110)
-# parses multipart and urlencoded forms without size limits, before route
-# dependencies such as authentication run. So: form bodies only on the one upload
-# route, and a declared size above the limit is refused before the body is read. Since
-# Starlette 1.3.1 form limits are also enforced by the parser, and max_body_size (app and
-# /extract-pdf) bounds bodies without Content-Length; see docs/SECURITY_BACKEND_DEPENDENCIES.md.
 _FORM_TYPES = ("multipart/form-data", "application/x-www-form-urlencoded")
 _FORM_PATHS = ("/api/extract-pdf",)
 MAX_FORM_BYTES = 9 * 1024 * 1024        # extract-pdf accepts 8 MB files
 MAX_BODY_BYTES = 12 * 1024 * 1024       # visual capture sends images up to ~10 MB as JSON
+_SAFE_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
 def body_limit_error(method: str, path: str, headers) -> Optional[tuple]:
@@ -4888,9 +4921,17 @@ def body_limit_error(method: str, path: str, headers) -> Optional[tuple]:
     return None
 
 
+def _apply_security_headers(response, rid: str) -> None:
+    response.headers["X-Request-ID"] = rid
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+
+
 @app.middleware("http")
 async def request_context(request: Request, call_next):
-    rid = request.headers.get("X-Request-ID") or _uuid.uuid4().hex[:16]
+    raw_rid = (request.headers.get("X-Request-ID") or "").strip()
+    rid = raw_rid if _SAFE_REQUEST_ID.match(raw_rid) else _uuid.uuid4().hex[:16]
     start = _time.monotonic()
     path = request.url.path
     limit = LONG_REQUEST_TIMEOUT_S if path.startswith(_LONG_PATHS) else REQUEST_TIMEOUT_S
@@ -4899,7 +4940,7 @@ async def request_context(request: Request, call_next):
     if refused:
         status = refused[0]
         response = JSONResponse({"detail": refused[1], "request_id": rid}, status_code=status)
-        response.headers["X-Request-ID"] = rid
+        _apply_security_headers(response, rid)
         _log.info(json.dumps({"event": "request", "request_id": rid, "method": request.method,
                               "path": path, "status": status, "latency_ms": 0}))
         return response
@@ -4912,7 +4953,7 @@ async def request_context(request: Request, call_next):
     except Exception:
         _log.exception(json.dumps({"event": "unhandled_error", "request_id": rid, "path": path}))
         response = JSONResponse({"detail": "Internal server error", "request_id": rid}, status_code=500)
-    response.headers["X-Request-ID"] = rid
+    _apply_security_headers(response, rid)
     if path not in ("/healthz",):
         # Path + status + latency only: no headers, bodies, tokens or query strings.
         _log.info(json.dumps({"event": "request", "request_id": rid, "method": request.method,

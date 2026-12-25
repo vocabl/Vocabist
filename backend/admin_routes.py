@@ -55,7 +55,12 @@ def is_admin_user(user: dict) -> bool:
     if not email or email not in _admin_emails():
         return False
     ids = _admin_user_ids()
-    return not ids or user.get("user_id") in ids
+    if ids:
+        return user.get("user_id") in ids
+    # When ADMIN_USER_IDS is unset, an explicitly unverified password account must not claim admin.
+    if user.get("email_verified") is False and user.get("password_hash"):
+        return False
+    return True
 
 
 INSTANCE_SCOPE_NOTE = (
@@ -1736,8 +1741,13 @@ def build_admin_router(repo, get_current_user):
                     "message": f"You are about to publish {len(word_ids)} words.",
                     "count": len(word_ids),
                 }
+        if payload.get("reviewed") is not True:
+            raise HTTPException(
+                status_code=422,
+                detail="Confirm that you have reviewed these words (reviewed: true) before publishing",
+            )
         results = {"published": 0, "failed": 0, "errors": []}
-        reviewed = payload.get("reviewed") is True
+        reviewed = True
         id_by_key = await _id_by_key()
         for wid in word_ids:
             try:
