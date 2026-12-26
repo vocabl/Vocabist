@@ -552,7 +552,23 @@ class DatabaseRepository:
         """Analytics events of one type (props, created_at) at or after `since`."""
         raise NotImplementedError
 
-    async def count_ai_coach_today(self, user_id: str) -> int:
+    async def count_ai_coach_today(self, user_id: str, day_iso: Optional[str] = None) -> int:
+        raise NotImplementedError
+
+    # ---- email verification & shared rate limits (migration 031) ----
+    async def create_email_verification(self, doc: Dict[str, Any]) -> None:
+        raise NotImplementedError
+
+    async def consume_email_verification(self, token_hash: str, now: Any) -> Optional[Dict[str, Any]]:
+        raise NotImplementedError
+
+    async def invalidate_email_verifications(self, user_id: str, now: Any) -> None:
+        raise NotImplementedError
+
+    async def rate_limit_hit(self, key: str, limit: int, window_s: int, cost: int = 1) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    async def get_subscription(self, user_id: str) -> Optional[Dict[str, Any]]:
         raise NotImplementedError
 
     # Every table/collection holding data that belongs to one user. The user row

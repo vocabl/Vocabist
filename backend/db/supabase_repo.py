@@ -396,6 +396,46 @@ class SupabaseRepository(DatabaseRepository):
             .execute()
         )
 
+    # ---- email verification & shared rate limits (migration 031) ----
+    async def create_email_verification(self, doc: Dict[str, Any]) -> None:
+        sb = await self._client()
+        await sb.table("email_verification_tokens").insert(_serialize_doc(doc)).execute()
+
+    async def consume_email_verification(self, token_hash: str, now: Any) -> Optional[Dict[str, Any]]:
+        sb = await self._client()
+        ts = now.isoformat() if hasattr(now, "isoformat") else str(now)
+        r = await (
+            sb.table("email_verification_tokens")
+            .update({"used_at": ts})
+            .eq("token_hash", token_hash)
+            .is_("used_at", "null")
+            .gt("expires_at", ts)
+            .execute()
+        )
+        rows = (r.data if r is not None else None) or []
+        return _normalize_doc(rows[0]) if rows else None
+
+    async def invalidate_email_verifications(self, user_id: str, now: Any) -> None:
+        sb = await self._client()
+        ts = now.isoformat() if hasattr(now, "isoformat") else str(now)
+        await (
+            sb.table("email_verification_tokens")
+            .update({"used_at": ts})
+            .eq("user_id", user_id)
+            .is_("used_at", "null")
+            .execute()
+        )
+
+    async def rate_limit_hit(self, key: str, limit: int, window_s: int, cost: int = 1) -> Dict[str, Any]:
+        sb = await self._client()
+        r = await sb.rpc("rate_limit_hit", {
+            "p_key": key,
+            "p_limit": int(limit),
+            "p_window_s": int(window_s),
+            "p_cost": int(cost),
+        }).execute()
+        return dict(r.data or {}) if isinstance(r.data, dict) else {}
+
     # ------------------------------------------------------------------ #
     # PROFILE
     # ------------------------------------------------------------------ #
@@ -1385,8 +1425,8 @@ class SupabaseRepository(DatabaseRepository):
             removed[table] = len(r.data or [])
         return removed
 
-    async def count_ai_coach_today(self, user_id: str) -> int:
-        today = _date.today().isoformat()
+    async def count_ai_coach_today(self, user_id: str, day_iso: Optional[str] = None) -> int:
+        today = day_iso or _date.today().isoformat()
         sb = await self._client()
         r = await sb.table("ai_coach_usage").select(
             "id", count="exact"
@@ -1549,6 +1589,19 @@ class SupabaseRepository(DatabaseRepository):
             {"status": "cancelled"}
         ).eq("user_id", user_id).execute()
 
+    async def get_subscription(self, user_id: str) -> Optional[Dict[str, Any]]:
+        sb = await self._client()
+        r = await (
+            sb.table("subscriptions")
+            .select("*")
+            .eq("user_id", user_id)
+            .order("started_at", desc=True)
+            .limit(1)
+            .maybe_single()
+            .execute()
+        )
+        return _normalize_doc(r.data if r is not None else None)
+
     # ------------------------------------------------------------------ #
     # SEED / STARTUP
     # ------------------------------------------------------------------ #
@@ -1632,7 +1685,7 @@ class SupabaseRepository(DatabaseRepository):
         if content_collection:                      # migration 030 (words_collection_status index)
             q = q.eq("content_collection", content_collection)
         if search:
-            q = q.ilike("headword", f"%{search}%")
+            q = q.ilike("headword", f"%{escape_like(search)}%")
         end = offset + limit - 1
         r = await q.order("created_at", desc=True).range(offset, end).execute()
         return (r.count or 0), _normalize_docs(r.data or [])

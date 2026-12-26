@@ -151,6 +151,8 @@ LIMITS = {
 def reset_rate_limits() -> None:
     for limiter in LIMITS.values():
         limiter.reset()
+    import rate_limit
+    rate_limit.reset_local()
 
 
 def _enforce(name: str, key: str) -> None:
@@ -165,8 +167,8 @@ def _enforce(name: str, key: str) -> None:
 
 
 def client_ip(request: Request) -> str:
-    # uvicorn runs with --proxy-headers, so this is the address Render forwarded.
-    return (request.client.host if request.client else None) or "unknown"
+    import rate_limit
+    return rate_limit.client_ip(request)
 
 
 # ---------------------------------------------------------------------------
@@ -317,7 +319,11 @@ async def complete_reset(repo: Any, token: str, new_password: str) -> str:
     user = await repo.get_user_by_id(user_id)
     if not user:
         raise HTTPException(status_code=400, detail=INVALID_TOKEN_MESSAGE)
-    await repo.update_user(user_id, {"password_hash": await hash_password_async(new_password)})
+    await repo.update_user(user_id, {
+        "password_hash": await hash_password_async(new_password),
+        "email_verified": True,
+        "email_verified_at": now,
+    })
     # Whoever had the old password may hold a session: sign out everywhere.
     await repo.delete_user_sessions(user_id)
     await repo.invalidate_password_resets(user_id, now)
