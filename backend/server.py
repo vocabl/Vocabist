@@ -293,7 +293,9 @@ async def all_words_cache() -> List[dict]:
 
 
 @api.post("/auth/register")
-async def register(body: RegisterBody):
+async def register(body: RegisterBody, request: Request):
+    import password_reset as pr
+    pr._enforce("register_ip", pr.client_ip(request))
     existing = await repo.get_user_by_email(body.email.lower())
     if existing:
         raise HTTPException(status_code=409, detail="Email already registered")
@@ -376,9 +378,11 @@ async def auth_providers():
 
 
 @api.post("/auth/google")
-async def google_sign_in(body: GoogleSignInBody):
+async def google_sign_in(body: GoogleSignInBody, request: Request):
     """Native Google sign-in. Existing accounts (including ones first created with
     Google) are matched by verified email, so their progress is preserved."""
+    import password_reset as pr
+    pr._enforce("google_auth_ip", pr.client_ip(request))
     data = await verify_google_id_token(body.id_token)
     email = (data.get("email") or "").lower()
     if not email:
@@ -1924,8 +1928,8 @@ async def _complete_session_atomic(body: SessionCompleteBody, user: dict, uid: s
 
     result: Dict[str, Any] = {"summary": summary}
     if body.tz_offset is None and body.tz is None:
-        # Older apps: server date, any recorded session counts (unchanged rule).
-        day, counted = date.today(), True
+        # Older apps: UTC server date, any recorded session counts (unchanged rule).
+        day, counted = now.date(), True
     else:
         tz = await body_clock(user, body)
         try:
@@ -4235,8 +4239,19 @@ async def ensure_word(headword: str) -> Optional[str]:
     return outcome.get("id")
 
 
+IMPORT_WORD_LIMIT = {"free": 30, "pro": 200}
+_import_hits: dict = {}
+
+
 @api.post("/words/import")
 async def import_word(body: ImportBody, user: dict = Depends(get_current_user)):
+    uid = user["user_id"]
+    now = _time.monotonic()
+    hits = [t for t in _import_hits.get(uid, []) if now - t < 3600]
+    if len(hits) >= IMPORT_WORD_LIMIT.get(user.get("tier", "free"), IMPORT_WORD_LIMIT["free"]):
+        record_hits(_import_hits, uid, hits, _HITS_MAX_USERS, now)
+        raise HTTPException(status_code=429, detail="Hourly word import limit reached. Try again later.")
+    record_hits(_import_hits, uid, hits + [now], _HITS_MAX_USERS, now)
     wid = await ensure_word(body.headword)
     if not wid:
         raise HTTPException(status_code=404, detail="No definition found for that word")
@@ -4432,6 +4447,10 @@ class VisualImportBody(BaseModel):
     words: List[CapturedWord] = Field(min_length=1, max_length=50)
 
 
+VISUAL_CAPTURE_LIMIT = {"free": 15, "pro": 120}
+_visual_hits: dict = {}
+
+
 @api.post("/visual-capture/extract")
 async def visual_capture_extract(
     body: VisualExtractBody,
@@ -4448,6 +4467,13 @@ async def visual_capture_extract(
     from ai.tasks.multimodal import extract_from_image, apply_semantic_hints
     from ai.errors import AIError as _AIError
 
+    uid = user["user_id"]
+    now = _time.monotonic()
+    hits = [t for t in _visual_hits.get(uid, []) if now - t < 3600]
+    if len(hits) >= VISUAL_CAPTURE_LIMIT.get(user.get("tier", "free"), VISUAL_CAPTURE_LIMIT["free"]):
+        record_hits(_visual_hits, uid, hits, _HITS_MAX_USERS, now)
+        raise HTTPException(status_code=429, detail="Hourly photo scan limit reached. Try again later.")
+
     image = body.image.strip()
     if not image.startswith("data:image"):
         raise HTTPException(status_code=400, detail="Image must be a data URL (data:image/...)")
@@ -4461,6 +4487,8 @@ async def visual_capture_extract(
     if not os.environ.get("NVIDIA_API_KEY"):
         # same honest state as /capabilities (visual_capture_ai: false); no provider call
         raise HTTPException(status_code=503, detail="Reading words from photos is not available: AI is not configured")
+
+    record_hits(_visual_hits, uid, hits + [now], _HITS_MAX_USERS, now)
 
     try:
         out = await extract_from_image(

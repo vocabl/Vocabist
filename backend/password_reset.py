@@ -145,6 +145,9 @@ LIMITS = {
     # count, so a student who signs in correctly is never slowed down.
     "login_fail_email": SlidingWindowLimiter(10, 15 * 60),
     "login_fail_ip": SlidingWindowLimiter(50, 15 * 60),
+    # Registration and Google sign-in: per client IP to bound bcrypt CPU and spam.
+    "register_ip": SlidingWindowLimiter(20, 60 * 60),
+    "google_auth_ip": SlidingWindowLimiter(30, 15 * 60),
 }
 
 
