@@ -2,7 +2,39 @@
 
 export type ReviewFilters = {
   search?: string; cefr?: string; part_of_speech?: string; provenance?: string; entry_type?: string; quality?: string;
+  /** Track B word collection (words.content_collection, filtered in the database). */
+  collection?: string;
 };
+
+/** Track B word collections ('' = every word awaiting review). */
+export const COLLECTIONS = ['', 'real_world_english', 'idioms_expressions', 'phrasal_verbs'];
+export const COLLECTION_LABELS: Record<string, string> = {
+  '': 'All', real_world_english: 'Real-world English', idioms_expressions: 'Idioms and expressions', phrasal_verbs: 'Phrasal verbs',
+};
+export const REVIEW_PAGE = 50;
+
+/** A reject, archive or reopen needs a reason of at least 3 characters (the server refuses shorter ones). */
+export function reasonReady(reason: string | undefined): boolean {
+  return (reason ?? '').trim().length >= 3;
+}
+
+/**
+ * Text for a failed review action. A 409 means another reviewer changed the item (or it was rejected
+ * and must be reopened first): the server's sentence is kept and the reviewer is told to reload.
+ */
+export function reviewErrorText(status: number | undefined, message: string | undefined, fallback = 'Failed'): string {
+  const text = message && message.trim() ? message.trim() : fallback;
+  if (status === 409) return `${text} The list was reloaded: check the item again before acting.`;
+  return text;
+}
+
+/** One line per audit row, newest first as the server sends them. */
+export function auditLine(a: { created_at?: string; action: string; from_status?: string | null; to_status?: string | null;
+  actor?: string; reason?: string | null }): string {
+  const when = (a.created_at ?? '').replace('T', ' ').slice(0, 16);
+  const move = a.from_status || a.to_status ? ` ${a.from_status ?? '–'} → ${a.to_status ?? '–'}` : '';
+  return `${when} ${a.action}${move}${a.actor ? ` by ${a.actor}` : ''}${a.reason ? ` · ${a.reason}` : ''}`.trim();
+}
 
 /** Content types (words.entry_type) and the quality codes most worth filtering by. */
 export const ENTRY_TYPES = ['', 'word', 'phrasal_verb', 'idiom', 'expression'];
@@ -31,9 +63,10 @@ export function importSummary(r: { created?: string[]; exists?: string[]; reject
   return `${parts.join(', ')}. Nothing was published.`;
 }
 
-export function reviewQuery(f: ReviewFilters, limit = 50): string {
+export function reviewQuery(f: ReviewFilters, limit = REVIEW_PAGE, offset = 0): string {
   const p = [`limit=${limit}`];
-  for (const k of ['search', 'cefr', 'part_of_speech', 'provenance', 'entry_type', 'quality'] as const) {
+  if (offset > 0) p.push(`offset=${Math.floor(offset)}`);
+  for (const k of ['search', 'cefr', 'part_of_speech', 'provenance', 'entry_type', 'quality', 'collection'] as const) {
     const v = f[k]?.trim();
     if (v) p.push(`${k}=${encodeURIComponent(v)}`);
   }

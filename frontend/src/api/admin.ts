@@ -159,11 +159,15 @@ export type AdminComparison = {
   reviewed_by?: string | null; reviewed_at?: string | null; quality: { blocking: string[]; warnings: string[] };
 };
 
+export type AuditRow = { id: number; action: string; actor: string; from_status?: string | null; to_status?: string | null;
+  reason?: string | null; created_at?: string; details?: Record<string, unknown> | null };
+
 export type ReviewWord = {
   id: string; headword: string; cefr?: string; part_of_speech?: string;
   simple_definition?: string; example?: string; synonyms?: string[]; antonyms?: string[];
   word_family?: string[]; mnemonic?: string; common_mistakes?: string;
-  provenance?: string; status?: string;
+  provenance?: string; status?: string; content_collection?: string | null; entry_type?: string | null;
+  phonetic_us?: string | null; phonetic_uk?: string | null; topic?: string | null;
   collocations?: string[]; grammar_patterns?: string[]; register?: string | null; domains?: string[];
   /** Automated quality summary from the review list (codes only). */
   quality?: { blocking: string[]; warnings: string[] };
@@ -212,8 +216,13 @@ export const adminApi = {
   cancelJob: (id: string) => api<Job>(`/admin/ai/jobs/${id}/cancel`, { method: 'POST' }),
   /** Continue a PARTIAL/FAILED job for its remaining words (same id and settings). */
   resumeJob: (id: string) => api<Job>(`/admin/ai/jobs/${id}/resume`, { method: 'POST' }),
-  reviewQueue: (f: string | ReviewFilters = '') =>
-    api<{ total: number; words: ReviewWord[]; scanned?: number; scan_complete?: boolean }>(`/admin/vocabulary/review?${reviewQuery(typeof f === 'string' ? { search: f } : f)}`),
+  reviewQueue: (f: string | ReviewFilters = '', offset = 0) =>
+    api<{ total: number; words: ReviewWord[]; scanned?: number; scan_complete?: boolean }>(
+      `/admin/vocabulary/review?${reviewQuery(typeof f === 'string' ? { search: f } : f, undefined, offset)}`),
+  /** Audit history of one word (newest first, at most 50 rows). */
+  wordAudit: (id: string) => api<{ word_id: string; available: boolean; entries: AuditRow[] }>(`/admin/vocabulary/${encodeURIComponent(id)}/audit`),
+  /** ARCHIVED -> REVIEW with a reason (audited); the word then needs a fresh review. */
+  reopen: (id: string, reason: string) => api(`/admin/vocabulary/${encodeURIComponent(id)}/reopen`, { method: 'POST', body: { reason } }),
   /** Edit content fields (server allows only EDITABLE_WORD_FIELDS); audited. */
   editWord: (id: string, changes: Partial<ReviewWord>) =>
     api<{ word: ReviewWord; changed: string[] }>(`/admin/vocabulary/${id}`, { method: 'PATCH', body: changes }),
@@ -279,7 +288,8 @@ export const adminApi = {
     api<{ field: string; value: any; model: string; word: ReviewWord }>(`/admin/vocabulary/${id}/regenerate`, { method: 'POST', body: { field, model } }),
   approve: (id: string) => api(`/admin/vocabulary/${id}/approve`, { method: 'POST' }),
   publish: (id: string) => api(`/admin/vocabulary/${id}/publish`, { method: 'POST' }),
-  reject: (id: string, reason?: string) => api(`/admin/vocabulary/${id}/reject`, { method: 'POST', body: { reason } }),
+  /** The server requires a reason of at least 3 characters (kept in the audit log). */
+  reject: (id: string, reason: string) => api(`/admin/vocabulary/${id}/reject`, { method: 'POST', body: { reason } }),
   translate: (text: string, target_language: string, model?: string) =>
     api<{ translation: string; model_key: string }>('/admin/ai/translate', { method: 'POST', body: { text, target_language, model } }),
   // Bulk operations
@@ -309,6 +319,8 @@ export const adminApi = {
     api(`/admin/content/${kind}/${encodeURIComponent(id)}/publish`, { method: 'POST', body: { reviewed } }),
   contentV2Reject: (kind: ContentV2Kind, id: string, reason: string) =>
     api(`/admin/content/${kind}/${encodeURIComponent(id)}/reject`, { method: 'POST', body: { reason } }),
+  contentV2Reopen: (kind: ContentV2Kind, id: string, reason: string) =>
+    api(`/admin/content/${kind}/${encodeURIComponent(id)}/reopen`, { method: 'POST', body: { reason } }),
   contentV2Bulk: (kind: ContentV2Kind, body: { ids: string[]; action: 'publish' | 'reject'; confirm: number; reason?: string; reviewed?: boolean }) =>
     api<ContentV2Bulk>(`/admin/content/${kind}/bulk-status`, { method: 'POST', body, timeoutMs: 120000 }),
 };
@@ -317,7 +329,7 @@ export type { ContentV2Kind, ContentV2Query };
 export type ContentV2Item = {
   id: string; title: string; level: string; group: string | null; collection: string | null; status: LibraryStatus;
   edition: string; flags: string[]; precheck?: string | null; reviewed_by?: string | null; reviewed_at?: string | null;
-  edited_since_import?: boolean; audio: { stored: boolean; generated_on_demand: boolean };
+  edited_since_import?: boolean; stored_differs?: boolean; audio: { stored: boolean; generated_on_demand: boolean };
   meta: { sub?: string; model?: string; provider?: string; generated_at?: string; prompt_version?: string;
     dataset_version?: string; run_id?: string; content_hash?: string };
 };
@@ -330,8 +342,10 @@ export type ContentV2List = {
 export type ContentV2Detail = {
   item: ContentV2Item; draft: Record<string, any> | null; stored: Record<string, any> | null;
   learner_preview: Record<string, any> | null;
-  readiness: { ready: boolean; blocking: { code: string; message: string }[]; warnings: unknown[] };
-  audit: { id: number; action: string; actor: string; to_status?: string; reason?: string; created_at?: string }[] | null;
+  readiness: { ready: boolean; blocking: { code: string; message: string }[]; warnings: { code: string; message?: string }[] };
+  /** Words only: the structural checks the publish route runs (broken related-word references and so on). */
+  validation?: { valid: boolean; errors: { code: string; message?: string }[]; warnings: { code: string; message?: string }[] } | null;
+  audit: AuditRow[] | null;
 };
 export type ContentV2Bulk = { kind: ContentV2Kind; action: string; changed: string[]; skipped: { id: string; status: string }[];
   blocked: { id: string; blocking: string[] }[]; conflict: string[]; not_found: string[] };

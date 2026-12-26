@@ -237,6 +237,7 @@ def public_summary(kind: str, plan: dict, live: dict | None, source: str) -> dic
            "dataset_manifest_sha256": _manifest_sha(), "records": plan["records"], "classification": plan["counts"],
            "by_category": plan["by_category"], "missing_required_fields": plan["missing_fields"],
            "invalid_by_reason": _count(r.split(":")[0] for i in plan["items"] if i["action"] == "invalid" for r in i["reason"][:1]),
+           "skip_existing_by_reason": skip_reasons(plan),
            "classified_exactly_once": len(plan["items"]) == plan["records"]}
     if live is not None:
         out["safety"] = {"write_probe_refused": bool(live.get("write_refused")),
@@ -244,6 +245,17 @@ def public_summary(kind: str, plan: dict, live: dict | None, source: str) -> dic
                          "rls_all_rows_visible": bool((live.get("visibility") or {}).get("sees_all"))}
         out["schema_problems"] = P.schema_problems_for(kind, live)
         out["stored_rows"] = len(live.get("rows") or [])
+    return out
+
+
+def skip_reasons(plan: dict) -> dict:
+    """skip_existing split by why: the same id already holds other content, or the same headword/identity is
+    stored under another id. Both are left untouched; the import never overwrites."""
+    out = {"same_id_content_differs": 0, "same_identity_other_id": 0}
+    for i in plan["items"]:
+        if i["action"] == "skip_existing":
+            same_id = (i.get("reason") or [""])[0] == "same id"
+            out["same_id_content_differs" if same_id else "same_identity_other_id"] += 1
     return out
 
 
@@ -274,6 +286,10 @@ def markdown(s: dict) -> str:
     lines.append(f"- Classification: `{s['classification']}`")
     for c, v in s["by_category"].items():
         lines.append(f"  - {c}: `{v}`")
+    if s.get("skip_existing_by_reason"):
+        r = s["skip_existing_by_reason"]
+        lines.append(f"- Skipped, already stored with different content: same id {r.get('same_id_content_differs', 0)}, "
+                     f"same headword under another id {r.get('same_identity_other_id', 0)} (never overwritten)")
     lines.append(f"- Invalid by reason: {s['invalid_by_reason'] or 'none'}; missing required fields: {s['missing_required_fields'] or 'none'}")
     if "verification" in s:
         lines.append(f"- Verification: `{s['verification']}`")
@@ -665,6 +681,66 @@ def audit_rows(kind: str, plan_rows: dict, stored: dict) -> dict:
     return out
 
 
+def reconcile_sql(kind: str, ids) -> str:
+    """Read-only: which dataset ids carry this import's audit row (and how many), and which stored rows were
+    updated after insert. Ids never leave the tool; reconcile() turns them into counts."""
+    table, subject = P.TABLE[kind], P.SUBJECT[kind]
+    ds = _ids_literal(ids)
+    return f"""WITH ds AS (SELECT unnest({ds}) AS id),
+  a AS (SELECT ds.id, count(*) AS n FROM public.content_audit_log l JOIN ds ON l.word_id = '{subject}' || ds.id
+        WHERE l.action = 'import' AND l.details->>'source' = '{SOURCE}' GROUP BY ds.id)
+SELECT json_build_object(
+  'import_audited', (SELECT coalesce(json_object_agg(id, n), '{{}}') FROM a),
+  'updated_after_insert', (SELECT coalesce(json_agg(x.id), '[]') FROM public.{table} x JOIN ds USING (id)
+                           WHERE x.updated_at > x.created_at + interval '1 second'))"""
+
+
+RECONCILE_KEYS = ("inserted_by_import", "same_id_conflict_content_differs", "same_id_identical_not_audited",
+                  "same_headword_other_id", "missing", "invalid_in_dataset")
+
+
+def reconcile(kind: str, plan_rows: dict, stored: dict, info: dict, other_id_keys: set, invalid: int) -> dict:
+    """Every dataset record in exactly one category (counts only):
+      inserted_by_import              stored under its id with this import's audit row
+      same_id_conflict_content_differs  stored under its id, no import audit row, content differs from the dataset
+                                      (an earlier record with the same id, which the import never overwrites)
+      same_id_identical_not_audited   stored under its id, no import audit row, content equals the dataset
+      same_headword_other_id          (words) not under its id; its headword is stored under another id
+      missing                         not stored at all (a failed or not yet run import)
+      invalid_in_dataset              rejected by the dataset validators, never written
+    plus: updated after insert (split by category), audit anomalies (several import rows for one id; an import
+    row whose record is not stored), and whether the categories add up to the dataset."""
+    audited = {str(k): int(v) for k, v in (info.get("import_audited") or {}).items()}
+    updated = set(str(x) for x in info.get("updated_after_insert") or [])
+    fixed = corrected_rows(kind, plan_rows)
+    cat: dict = {}
+    for i, row in plan_rows.items():
+        if i in stored and i in audited:
+            cat[i] = "inserted_by_import"
+        elif i in stored:
+            same = P.written_hash(kind, stored[i]) in (P.written_hash(kind, row), P.written_hash(kind, fixed[i]))
+            cat[i] = "same_id_identical_not_audited" if same else "same_id_conflict_content_differs"
+        elif kind == "words" and row.get("canonical_key") in other_id_keys:
+            cat[i] = "same_headword_other_id"
+        else:
+            cat[i] = "missing"
+    counts = {k: 0 for k in RECONCILE_KEYS}
+    for c in cat.values():
+        counts[c] += 1
+    counts["invalid_in_dataset"] = invalid
+    upd = {"inserted_by_import": 0, "pre_existing_same_id": 0}
+    for i in updated:
+        if cat.get(i) == "inserted_by_import":
+            upd["inserted_by_import"] += 1
+        elif cat.get(i, "").startswith("same_id"):
+            upd["pre_existing_same_id"] += 1
+    return {"records": counts,
+            "accounted": sum(counts.values()) == len(plan_rows) + invalid,
+            "updated_after_insert": upd,
+            "audit_anomalies": {"ids_with_several_import_rows": sum(1 for n in audited.values() if n > 1),
+                                "import_rows_without_stored_record": sum(1 for i in audited if i not in stored)}}
+
+
 def run_audit(db_factory, a) -> dict:
     """Read-only check of what an import left in production: counts, status, provenance, review state,
     stored-as-written, required fields, JSON shape, references, audit history and (words) the records the
@@ -687,6 +763,7 @@ def run_audit(db_factory, a) -> dict:
                                    if i not in stored and by_key.get(row.get("canonical_key")) not in (None, i)})
         agg = ro._json_query(db, audit_sql(a.kind, list(plan_rows), []) if a.kind != "words" else
                              audit_sql(a.kind, list(plan_rows), skipped_keys))
+        info = ro._json_query(db, reconcile_sql(a.kind, list(plan_rows)))
     finally:
         db.close()
     report = {"kind": a.kind, "table": P.TABLE[a.kind], "dataset_version": DATASET_VERSION, "project_fingerprint_prefix": fp,
@@ -696,6 +773,8 @@ def run_audit(db_factory, a) -> dict:
                          "every_query_read_only": True, "rls_all_rows_visible": bool((live.get("visibility") or {}).get("sees_all"))}}
     if a.kind == "words":
         report["skipped_identity_keys"] = len(skipped_keys)
+    report["reconciliation"] = reconcile(a.kind, plan_rows, stored, info or {}, set(skipped_keys),
+                                         intended["counts"].get("invalid", 0))
     report["result"] = "audit_ok"
     return report
 
@@ -706,6 +785,23 @@ def audit_markdown(s: dict) -> str:
         return "\n".join(lines + [f"**STOP: {s['stopped']}** (read-only; nothing was written)"]) + "\n"
     lines += [f"- Result: `{s['result']}` (read-only); project fingerprint prefix `{s['project_fingerprint_prefix']}`; TLS verify-full",
               f"- Safety: `{s['safety']}`", f"- Dataset records: {s['dataset_records']}"]
+    rec = s.get("reconciliation")
+    if rec:
+        r = rec["records"]
+        lines += ["", "**Reconciliation** (every dataset record in exactly one row; "
+                  f"{'adds up' if rec['accounted'] else 'DOES NOT add up'})", "",
+                  "| Category | Records |", "|---|---|",
+                  f"| Inserted by this import (import audit row present) | {r['inserted_by_import']} |",
+                  f"| Same id already stored with different content: skipped, not overwritten | {r['same_id_conflict_content_differs']} |",
+                  f"| Same id already stored with identical content, no import audit row | {r['same_id_identical_not_audited']} |",
+                  f"| Same headword stored under another id: skipped | {r['same_headword_other_id']} |",
+                  f"| Missing (not stored) | {r['missing']} |",
+                  f"| Invalid in the dataset (never written) | {r['invalid_in_dataset']} |", "",
+                  f"- Updated after insert: imported {rec['updated_after_insert']['inserted_by_import']}, "
+                  f"pre-existing same-id rows {rec['updated_after_insert']['pre_existing_same_id']}",
+                  f"- Audit anomalies: `{rec['audit_anomalies']}`",
+                  "- Note: `present` counts every dataset id found in the table, whoever wrote it; "
+                  "`skipped` below covers only same-headword records stored under another id.", ""]
     for k, v in s["audit"].items():
         lines.append(f"- {k}: `{v}`")
     for k, v in s["content"].items():
