@@ -115,6 +115,25 @@ def phase_base():
     lc = C(lt2)
     at = login(ADMIN, register=True)
     ac = C(at)
+    check("unverified admin rejected (403)", ac.get("/admin/ai/budgets").status_code == 403)
+    check("normal user cannot obtain admin privileges (403)", lc.get("/admin/ai/budgets").status_code == 403)
+    env_path = os.path.join(WORK, "env")
+    service_jwt = ""
+    if os.path.exists(env_path):
+        for line in open(env_path, encoding="utf-8"):
+            if line.startswith("E2E_SERVICE_JWT="):
+                service_jwt = line.split("=", 1)[1].strip()
+    if service_jwt:
+        pgrst = os.environ.get("E2E_POSTGREST_URL", "http://127.0.0.1:54321/rest/v1")
+        vr = httpx.patch(
+            f"{pgrst}/users",
+            params={"email": f"eq.{ADMIN['email']}"},
+            headers={"Authorization": f"Bearer {service_jwt}", "apikey": service_jwt, "Content-Type": "application/json"},
+            json={"email_verified": True},
+            timeout=10.0,
+        )
+        check("e2e admin verified in disposable stack", vr.status_code in (200, 204), vr.text[:200])
+    check("verified admin access succeeds", ac.get("/admin/me").json().get("is_admin") is True)
     ac.post("/onboarding", {"reason": "work", "level": "C1", "daily_minutes": 10})
 
     # --- H-1 durable AI state through the real PostgREST (migration 029 applied by e2e-stack.sh)
