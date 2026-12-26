@@ -2871,14 +2871,14 @@ async def make_tts(text: str) -> str:
     key = tts_cache_key(clean)
     if not await repo.tts_cache_exists(key):
         res = await ai_gateway.run_speech(clean, voice=TTS_VOICE)
-        wav_audio = res.data or b""
-        if not is_wav(wav_audio):
+        audio = res.data or b""
+        if not is_wav(audio):
             raise ValueError("speech provider returned no playable audio")
         if r2_storage.is_configured():
             target_fmt = (os.environ.get("TTS_AUDIO_FORMAT") or "mp3").strip().lower()
             if target_fmt not in ("mp3", "opus"):
                 target_fmt = "mp3"
-            compressed = await transcode_wav_async(wav_audio, fmt=target_fmt)
+            compressed = await transcode_wav_async(audio, fmt=target_fmt)
             digest = sha256_hex(compressed)
             obj_key = r2_storage.object_key_for(key, fmt=target_fmt, voice=TTS_VOICE)
             ctype = "audio/mpeg" if target_fmt == "mp3" else "audio/ogg"
@@ -2902,7 +2902,7 @@ async def make_tts(text: str) -> str:
                 await r2_storage.delete_object(obj_key)
                 raise
         else:
-            await repo.insert_tts_cache(key, wav_audio)
+            await repo.insert_tts_cache(key, audio)
     return key
 
 

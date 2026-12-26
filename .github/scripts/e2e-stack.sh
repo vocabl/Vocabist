@@ -80,7 +80,7 @@ SQL
       psql "$PGURL" -v ON_ERROR_STOP=1 -q -f "$f" >/dev/null
     done
     # applied in production through the guarded stages m027 / m029; the API needs them (job store, AI state)
-    for f in 027_ai_generation_jobs.sql 029_ai_operational_state.sql; do
+    for f in 027_ai_generation_jobs.sql 029_ai_operational_state.sql 031_security_and_email_verification.sql 032_tts_cache_r2.sql; do
       log "migration proposed/$f"
       psql "$PGURL" -v ON_ERROR_STOP=1 -q -f "$ROOT/backend/migrations/proposed/$f" >/dev/null
     done
