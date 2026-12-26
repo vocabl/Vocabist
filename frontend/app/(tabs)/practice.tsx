@@ -40,7 +40,7 @@ type Summary = GoalSummary;
 
 export default function Practice() {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const router = useRouter();
   const { user } = useAuth();
   const go = (href: string) => router.push(href as Href);
@@ -72,6 +72,8 @@ export default function Practice() {
   const sm = summaryQ.data;
   const topics = (topicsQ.data?.topics ?? []).filter((t) => t.word_count > 0).sort((a, b) => b.word_count - a.word_count);
   const refresh = () => { overviewQ.refetch(); summaryQ.refetch(); topicsQ.refetch(); activeQ.refetch(); loadResume(user?.user_id).then(setResume); };
+  const heroFg = scheme === 'dark' ? colors.onSurface : colors.onBrand;
+  const heroSub = scheme === 'dark' ? colors.muted : 'rgba(248,244,234,0.74)';
 
   return (
     <Screen testID="practice-screen" refreshing={overviewQ.isRefetching} onRefresh={refresh}>
@@ -84,20 +86,33 @@ export default function Practice() {
         <InlineNotice message="Couldn't load your practice overview." action={{ label: 'Retry', onPress: refresh }} />
       ) : (
         <View style={styles.daily} testID="practice-daily">
-          <AppText variant="overline" color={colors.brand}>Today</AppText>
+          <AppText variant="overline" color={colors.accent}>Today&apos;s Focus</AppText>
           {sm ? (
             <>
-              <AppText variant="heading" style={{ marginTop: 4 }}>
+              <AppText variant="title" color={heroFg} style={{ marginTop: 4 }}>
                 {goalProgress(sm).complete ? "Today's goal is done" : goalLabel(goalProgress(sm))}
               </AppText>
-              <ProgressBar value={goalProgress(sm).fraction} style={{ marginTop: 10 }}
-                accessibilityLabel={goalA11yLabel(goalProgress(sm))} />
-              <View style={{ marginTop: 12 }}><DayMetrics today={sm.today} testID="practice-day-metrics" /></View>
+              <ProgressBar
+                value={goalProgress(sm).fraction}
+                color={goalProgress(sm).complete ? colors.success : colors.accent}
+                trackColor="rgba(248,244,234,0.18)"
+                style={{ marginTop: 10 }}
+                accessibilityLabel={goalA11yLabel(goalProgress(sm))}
+              />
+              <View style={styles.dailyTray}>
+                <DayMetrics today={sm.today} testID="practice-day-metrics" />
+              </View>
             </>
           ) : null}
           <View style={styles.dailyStats}>
-            <DailyStat value={ov.new_available} label="new words ready" />
-            <DailyStat value={ov.reviews.due} label={ov.reviews.due === 1 ? 'review due' : 'reviews due'} warn={ov.reviews.overdue > 0} />
+            <View style={{ flex: 1 }}>
+              <AppText variant="heading" color={heroFg}>{ov.new_available}</AppText>
+              <AppText variant="caption" color={heroSub}>new words ready</AppText>
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppText variant="heading" color={ov.reviews.overdue > 0 ? colors.accent : heroFg}>{ov.reviews.due}</AppText>
+              <AppText variant="caption" color={heroSub}>{ov.reviews.due === 1 ? 'review due' : 'reviews due'}</AppText>
+            </View>
           </View>
         </View>
       )}
@@ -264,16 +279,6 @@ export default function Practice() {
   );
 }
 
-function DailyStat({ value, label, warn }: { value: number; label: string; warn?: boolean }) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ flex: 1 }}>
-      <AppText variant="heading" color={warn ? colors.onWarningSoft : colors.onSurface}>{value}</AppText>
-      <AppText variant="caption" color={colors.muted}>{label}</AppText>
-    </View>
-  );
-}
-
 const MODE_SPRING = { damping: 18, stiffness: 320, mass: 0.6 };
 
 function ModeCard({ icon, tone = 'brand', title, text, meta, onPress, disabled, testID }: {
@@ -330,7 +335,19 @@ function ModeCard({ icon, tone = 'brand', title, text, meta, onPress, disabled, 
 const useStyles = makeStyles((t) => ({
   section: { marginTop: t.layout.sectionGap },
   list: { gap: t.spacing.md },
-  daily: { backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, padding: t.spacing.lg, ...t.shadow.sm },
+  daily: {
+    backgroundColor: t.scheme === 'dark' ? t.colors.surfaceSecondary : t.colors.brand,
+    borderRadius: t.radius.lg,
+    padding: t.spacing.xl,
+    ...t.shadow.md,
+  },
+  dailyTray: {
+    marginTop: t.spacing.md,
+    backgroundColor: t.colors.surfaceSecondary,
+    borderRadius: t.radius.md,
+    paddingHorizontal: t.spacing.md,
+    paddingVertical: t.spacing.xs,
+  },
   dailyStats: { flexDirection: 'row', marginTop: t.spacing.lg, gap: t.spacing.md },
   mode: {
     flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, padding: t.spacing.lg,

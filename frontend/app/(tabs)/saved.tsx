@@ -6,7 +6,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
-import { ScreenHeader } from '@/src/components/Screen';
 import { Skeleton } from '@/src/components/Skeleton';
 import { WordRow, WordRowItem } from '@/src/components/WordRow';
 import { EmptyState } from '@/src/components/EmptyState';
@@ -18,7 +17,7 @@ type SavedResponse = { words: WordRowItem[] };
 
 export default function Saved() {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const qc = useQueryClient();
@@ -42,10 +41,22 @@ export default function Saved() {
     }
   };
 
+  const heroBg = scheme === 'dark' ? colors.surfaceSecondary : colors.brand;
+  const heroFg = scheme === 'dark' ? colors.onSurface : colors.onBrand;
+  const heroSub = scheme === 'dark' ? colors.muted : 'rgba(248,244,234,0.74)';
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
-      <View style={styles.topBar}>
-        <ScreenHeader title="Saved" subtitle="Words you've kept to revisit." />
+    <View style={styles.container}>
+      <View style={[styles.navyHeader, { backgroundColor: heroBg, paddingTop: insets.top + 14 }]}>
+        <View style={styles.topBar}>
+          <AppText variant="overline" color={colors.accent}>Personal Library</AppText>
+          <AppText variant="display" color={heroFg} accessibilityRole="header" style={{ marginTop: 2 }}>Saved</AppText>
+          <AppText variant="body" color={heroSub} style={{ marginTop: 2 }}>
+            {items.length > 0
+              ? `${items.length} ${items.length === 1 ? 'word' : 'words'} kept to revisit`
+              : "Words you've kept to revisit."}
+          </AppText>
+        </View>
       </View>
 
       <FlatList
@@ -54,21 +65,12 @@ export default function Saved() {
         style={styles.listView}
         contentContainerStyle={[
           styles.list,
-          { paddingBottom: items.length > 0 ? 96 : 24 },
+          { paddingTop: 18, paddingBottom: items.length > 0 ? 96 : 24 },
         ]}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={q.isRefetching} onRefresh={() => q.refetch()} tintColor={colors.brand} />
-        }
-        ListHeaderComponent={
-          items.length > 0 ? (
-            <View style={styles.intro}>
-              <AppText size={14} color={colors.muted}>
-                {items.length} word{items.length === 1 ? '' : 's'} saved · tap a word to open it
-              </AppText>
-            </View>
-          ) : null
         }
         renderItem={({ item }) => (
           <WordRow
@@ -111,6 +113,7 @@ export default function Saved() {
         <View style={[styles.cta, { paddingBottom: 12 }]}>
           <Button
             testID="saved-practice-button"
+            variant="accent"
             label={`Practise saved · ${items.length}`}
             icon="play"
             onPress={() => router.push('/session?source=saved')}
@@ -123,6 +126,12 @@ export default function Saved() {
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.surface },
+  navyHeader: {
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    paddingBottom: t.spacing.lg,
+    ...t.shadow.md,
+  },
   topBar: {
     paddingHorizontal: t.layout.screenPadding, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center',
   },
@@ -130,7 +139,6 @@ const useStyles = makeStyles((t) => ({
   list: {
     paddingHorizontal: t.layout.screenPadding, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center',
   },
-  intro: { paddingBottom: t.spacing.lg },
   cta: {
     position: 'absolute', left: 0, right: 0, bottom: 0,
     paddingHorizontal: t.layout.screenPadding, paddingTop: t.spacing.md,

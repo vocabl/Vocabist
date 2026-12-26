@@ -13,6 +13,7 @@ type Props = {
   days: ActivityDay[];
   stats: Stat[];
   caption?: string;
+  variant?: 'card' | 'editorial';
   testID?: string;
 };
 
@@ -52,13 +53,13 @@ function ActivityBar({
 
   useEffect(() => {
     if (reducedMotion) {
-      height.value = targetHeight;
+      height.set(targetHeight);
       return;
     }
-    height.value = withDelay(
+    height.set(withDelay(
       index * 40,
       withTiming(targetHeight, { duration: 480, easing: Easing.out(Easing.cubic) }),
-    );
+    ));
   }, [targetHeight, index, reducedMotion, height]);
 
   const animStyle = useAnimatedStyle(() => ({
@@ -82,7 +83,7 @@ function ActivityBar({
 }
 
 /** Seven bars (answers per day, today last in gold) with tappable detail and a short row of real stats. */
-export function WeeklyActivity({ days, stats, caption, testID }: Props) {
+export function WeeklyActivity({ days, stats, caption, variant = 'card', testID }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const reducedMotion = !!useReducedMotion();
@@ -104,7 +105,7 @@ export function WeeklyActivity({ days, stats, caption, testID }: Props) {
   };
 
   return (
-    <View style={styles.card} testID={testID}>
+    <View style={variant === 'editorial' ? styles.editorial : styles.card} testID={testID}>
       {activeCaption ? (
         <View style={styles.captionRow} accessibilityLiveRegion="polite">
           <AppText
@@ -186,6 +187,9 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border,
     padding: t.spacing.lg,
     ...t.shadow.sm,
+  },
+  editorial: {
+    paddingTop: t.spacing.sm,
   },
   captionRow: {
     flexDirection: 'row',

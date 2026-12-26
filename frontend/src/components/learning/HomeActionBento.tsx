@@ -12,6 +12,7 @@ type IconName = React.ComponentProps<typeof Icon>['name'];
 export type BentoCardProps = {
   icon: IconName;
   tone?: Tone;
+  surface?: 'default' | 'gold' | 'sand';
   eyebrow?: string;
   title: string;
   subtitle?: string;
@@ -25,15 +26,16 @@ export type BentoCardProps = {
 };
 
 const SPRING_CONFIG = { damping: 18, stiffness: 320, mass: 0.6 };
-/** Minimum available content width required to render two bento cards side-by-side. */
-const SIDE_BY_SIDE_MIN_WIDTH = 340;
+/** Minimum available content width required to render two bento cards side-by-side (supports 360dp phones). */
+const SIDE_BY_SIDE_MIN_WIDTH = 300;
 
 /**
- * Distinct activity card for Home 2.0's Reviews & Recommended bento section.
+ * Distinct activity card for Home 3.0's Focus Next section.
  */
 export function HomeBentoCard({
   icon,
   tone = 'brand',
+  surface = 'default',
   eyebrow,
   title,
   subtitle,
@@ -53,15 +55,29 @@ export function HomeBentoCard({
     transform: [{ scale: scale.value }],
   }));
 
-  const cardSurface = emphasized ? styles.emphasizedCard : styles.card;
+  const cardSurface = emphasized || surface === 'gold'
+    ? styles.goldCard
+    : surface === 'sand'
+    ? styles.sandCard
+    : styles.card;
+  const warmText = emphasized || surface === 'gold';
+
   const content = (
     <>
       <View style={styles.cardTop}>
-        <IconTile name={icon} tone={tone} size={38} />
+        {surface === 'default' && !emphasized ? (
+          <IconTile name={icon} tone={tone} size={36} />
+        ) : (
+          <Icon
+            name={icon}
+            size={22}
+            color={warmText ? colors.onWarningSoft : colors.brand}
+          />
+        )}
         {metric ? (
           <AppText
-            variant="title"
-            color={emphasized ? colors.onWarningSoft : colors.onSurface}
+            variant="display"
+            color={warmText ? colors.onWarningSoft : colors.onSurface}
             numberOfLines={1}
             style={styles.metric}
           >
@@ -75,27 +91,27 @@ export function HomeBentoCard({
         {eyebrow ? (
           <AppText
             variant="overline"
-            color={emphasized ? colors.onWarningSoft : tone === 'accent' ? colors.onWarningSoft : colors.muted}
+            color={warmText ? colors.onWarningSoft : colors.muted}
             numberOfLines={1}
           >
             {eyebrow}
           </AppText>
         ) : null}
-        <AppText variant="bodyStrong" numberOfLines={3} style={{ marginTop: eyebrow ? 2 : 0 }}>
+        <AppText variant="bodyStrong" color={warmText ? colors.onWarningSoft : colors.onSurface} numberOfLines={3} style={{ marginTop: eyebrow ? 3 : 0 }}>
           {title}
         </AppText>
         {subtitle ? (
-          <AppText variant="caption" color={emphasized ? colors.onWarningSoft : colors.muted} numberOfLines={3} style={{ marginTop: 3 }}>
+          <AppText variant="caption" color={warmText ? colors.onWarningSoft : colors.muted} numberOfLines={2} style={{ marginTop: 3 }}>
             {subtitle}
           </AppText>
         ) : null}
       </View>
       {actionLabel && onPress ? (
         <View style={styles.cardFooter}>
-          <AppText variant="label" color={emphasized ? colors.onWarningSoft : colors.brand} numberOfLines={1}>
+          <AppText variant="label" color={warmText ? colors.onWarningSoft : colors.brand} numberOfLines={1}>
             {actionLabel}
           </AppText>
-          <Icon name="chevron-right" size={16} color={emphasized ? colors.onWarningSoft : colors.brand} />
+          <Icon name="chevron-right" size={16} color={warmText ? colors.onWarningSoft : colors.brand} />
         </View>
       ) : null}
     </>
@@ -189,7 +205,7 @@ const useStyles = makeStyles((t) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    gap: t.spacing.md,
+    gap: t.spacing.sm,
   },
   stack: {
     gap: t.spacing.md,
@@ -203,18 +219,20 @@ const useStyles = makeStyles((t) => ({
   },
   base: {
     borderRadius: t.radius.lg,
-    borderWidth: 1,
     padding: t.spacing.lg,
     gap: t.spacing.sm,
-    ...t.shadow.sm,
   },
   card: {
     backgroundColor: t.colors.surfaceSecondary,
+    borderWidth: 1,
     borderColor: t.colors.border,
+    ...t.shadow.sm,
   },
-  emphasizedCard: {
+  goldCard: {
     backgroundColor: t.colors.warningSoft,
-    borderColor: t.colors.accent,
+  },
+  sandCard: {
+    backgroundColor: t.colors.surfaceTertiary,
   },
   cardTop: {
     flexDirection: 'row',

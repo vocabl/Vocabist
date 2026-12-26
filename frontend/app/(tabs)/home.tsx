@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { homeRecommendation, pathProgressLabel, RECOMMENDATION_ICON, recommendationTone, type HomeNext } from '@/src/utils/paths';
-import { View, Pressable } from 'react-native';
+import { View, Pressable, RefreshControl } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
@@ -18,7 +19,7 @@ import { DailyGoalCard } from '@/src/components/learning/DailyGoalCard';
 import { HomeActionBento, HomeBentoCard } from '@/src/components/learning/HomeActionBento';
 import { StreakPill } from '@/src/components/learning/StreakPill';
 import { WeeklyActivity, type ActivityDay } from '@/src/components/learning/WeeklyActivity';
-import { CollectionTile, type Collection } from '@/src/components/learning/CollectionTile';
+import { CollectionTile, type Collection, type CollectionSurface } from '@/src/components/learning/CollectionTile';
 import { useAuth } from '@/src/auth/AuthContext';
 import { api, ApiError } from '@/src/api/client';
 import { tabHref } from '@/src/navigation';
@@ -54,8 +55,9 @@ type Exam = { slug: string; name: string; word_count: number; active?: boolean }
 
 /** Home shows a small Discover selection; the full catalogue is in Discover. */
 const HOME_TOPICS = 5;
-const HOME_TOPIC_WIDTH = 164;
-const HOME_TOPIC_GAP = 12;
+const HOME_TOPIC_WIDTH = 148;
+const HOME_TOPIC_GAP = 10;
+const TOPIC_SURFACES: readonly CollectionSurface[] = ['navy', 'sand', 'gold', 'sand', 'navy'];
 
 function greeting(d = new Date()) {
   const h = d.getHours();
@@ -78,8 +80,9 @@ const isNetwork = (e: unknown) => e instanceof ApiError && e.network;
 
 export default function Home() {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const reducedMotion = useReducedMotion();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
   const go = (href: string) => router.push(href as Href);
@@ -157,18 +160,21 @@ export default function Home() {
   const firstName = (user?.name || '').trim().split(/\s+/)[0];
   const topics = (topicsQ.data?.topics ?? []).filter((t) => t.word_count > 0).sort((a, b) => b.word_count - a.word_count);
 
-  const header = (
+  const heroFg = scheme === 'dark' ? colors.onSurface : colors.onBrand;
+  const heroMuted = scheme === 'dark' ? colors.muted : 'rgba(248,244,234,0.72)';
+
+  const heroHeader = (
     <View style={styles.header}>
       <View style={styles.headerCopy}>
-        <View style={styles.metaRow}>
-          <AppText variant="overline" color={colors.muted} style={styles.dateLabel} numberOfLines={1}>
-            {todayLabel()}
-          </AppText>
-          <StreakPill streak={streakCount} pulse={goalComplete} />
-        </View>
-        <AppText variant="display" accessibilityRole="header" numberOfLines={2} style={styles.greeting} testID="home-greeting">
+        <AppText variant="overline" color={heroMuted} style={styles.dateLabel} numberOfLines={1}>
+          {todayLabel()}
+        </AppText>
+        <AppText variant="display" color={heroFg} accessibilityRole="header" numberOfLines={2} style={styles.greeting} testID="home-greeting">
           {firstName ? `${greeting()}, ${firstName}` : greeting()}
         </AppText>
+        <View style={{ marginTop: 8 }}>
+          <StreakPill streak={streakCount} pulse={goalComplete} />
+        </View>
       </View>
       <View style={styles.avatarRing}>
         <Avatar
@@ -188,7 +194,21 @@ export default function Home() {
     const offline = isNetwork(summaryQ.error) || isNetwork(missionQ.error);
     return (
       <Screen refreshing={refreshing} onRefresh={onRefresh} testID="home-screen">
-        {header}
+        <View style={styles.offlineHeader}>
+          <View style={styles.headerCopy}>
+            <AppText variant="overline" color={colors.muted}>{todayLabel()}</AppText>
+            <AppText variant="display" accessibilityRole="header" numberOfLines={2} testID="home-greeting">
+              {firstName ? `${greeting()}, ${firstName}` : greeting()}
+            </AppText>
+          </View>
+          <Avatar
+            name={user?.name}
+            picture={user?.picture}
+            onPress={() => router.push(tabHref('profile'))}
+            testID="home-avatar"
+            accessibilityLabel="Open your profile"
+          />
+        </View>
         <EmptyState
           testID="home-offline"
           icon={offline ? 'wifi-off' : 'alert-circle-outline'}
@@ -242,66 +262,84 @@ export default function Home() {
   };
 
   return (
-    <Screen refreshing={refreshing} onRefresh={onRefresh} testID="home-screen">
-      {header}
+    <ScrollView
+      testID="home-screen"
+      style={styles.root}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.brand]} />
+      }
+    >
+      {/* Full-bleed Midnight Navy Editorial Hero (Concept A) */}
+      <View style={[styles.navyHero, { paddingTop: insets.top + 14 }]}>
+        <View style={styles.heroInner}>
+          {heroHeader}
 
-      {/* B. Daily learning */}
-      {planQ.isLoading || summaryQ.isLoading ? (
-        <Skeleton height={300} rounded={20} />
-      ) : plan && s ? (
-        (() => {
-          const action = primaryPlanAction(plan);
-          const g = goalProgress(s);
-          return (
+          {/* B. Daily learning */}
+          {planQ.isLoading || summaryQ.isLoading ? (
+            <Skeleton height={300} rounded={20} />
+          ) : plan && s ? (
+            (() => {
+              const action = primaryPlanAction(plan);
+              const g = goalProgress(s);
+              return (
+                <DailyGoalCard
+                  hero
+                  testID="today-mission-card"
+                  done={g.done}
+                  target={g.target}
+                  note={goalNote(g, s)}
+                  today={s.today}
+                  remaining={null}
+                  nextText={planNote(plan) ?? nextLine(plan)}
+                  streakText={streakLine(plan)}
+                  primaryAction={action.href
+                    ? { label: action.label, onPress: () => go(action.href!), testID: 'start-plan-button' }
+                    : { label: 'Practise more words', onPress: () => router.push(tabHref('practice')), testID: 'practise-more-button' }}
+                  secondaryAction={{ label: "See today's plan", onPress: () => go('/plan'), testID: 'see-plan-button' }}
+                />
+              );
+            })()
+          ) : summaryQ.isLoading || (missionQ.isLoading && !s) ? (
+            <Skeleton height={300} rounded={20} />
+          ) : s ? (
             <DailyGoalCard
+              hero
               testID="today-mission-card"
-              done={g.done}
-              target={g.target}
-              note={goalNote(g, s)}
+              done={goal!.done}
+              target={goal!.target}
+              note={goalNote(goal!, s)}
               today={s.today}
-              remaining={null}
-              nextText={planNote(plan) ?? nextLine(plan)}
-              streakText={streakLine(plan)}
-              primaryAction={action.href
-                ? { label: action.label, onPress: () => go(action.href!), testID: 'start-plan-button' }
-                : { label: 'Practise more words', onPress: () => router.push(tabHref('practice')), testID: 'practise-more-button' }}
-              secondaryAction={{ label: "See today's plan", onPress: () => go('/plan'), testID: 'see-plan-button' }}
+              remaining={m ? { reviews: m.review_count, newWords: m.new_count, minutes: m.estimated_minutes } : null}
+              primaryAction={primary}
+              secondaryAction={secondary}
             />
-          );
-        })()
-      ) : summaryQ.isLoading || (missionQ.isLoading && !s) ? (
-        <Skeleton height={300} rounded={20} />
-      ) : s ? (
-        <DailyGoalCard
-          testID="today-mission-card"
-          done={goal!.done}
-          target={goal!.target}
-          note={goalNote(goal!, s)}
-          today={s.today}
-          remaining={m ? { reviews: m.review_count, newWords: m.new_count, minutes: m.estimated_minutes } : null}
-          primaryAction={primary}
-          secondaryAction={secondary}
-        />
-      ) : (
-        // Summary failed but the plan is available: still let the student start.
-        <View style={{ gap: 12 }}>
-          <InlineNotice
-            testID="summary-error"
-            message={isNetwork(summaryQ.error) ? "Can't load today's progress while offline." : "Couldn't load today's progress."}
-            action={{ label: 'Retry', onPress: () => summaryQ.refetch() }}
-          />
-          {m ? (
-            <ListRow
-              testID="today-mission-card"
-              icon="play-circle-outline"
-              eyebrow="Your daily learning"
-              title={missionLeft > 0 ? `${missionLeft} words in today's plan` : "Nothing left in today's plan"}
-              subtitle={missionLeft > 0 ? `${m.review_count} to review · ${m.new_count} new` : 'Practise or explore new words'}
-              onPress={primary.onPress}
-            />
-          ) : null}
+          ) : (
+            // Summary failed but the plan is available: still let the student start.
+            <View style={{ gap: 12 }}>
+              <InlineNotice
+                testID="summary-error"
+                message={isNetwork(summaryQ.error) ? "Can't load today's progress while offline." : "Couldn't load today's progress."}
+                action={{ label: 'Retry', onPress: () => summaryQ.refetch() }}
+              />
+              {m ? (
+                <ListRow
+                  testID="today-mission-card"
+                  icon="play-circle-outline"
+                  eyebrow="Your daily learning"
+                  title={missionLeft > 0 ? `${missionLeft} words in today's plan` : "Nothing left in today's plan"}
+                  subtitle={missionLeft > 0 ? `${m.review_count} to review · ${m.new_count} new` : 'Practise or explore new words'}
+                  onPress={primary.onPress}
+                />
+              ) : null}
+            </View>
+          )}
         </View>
-      )}
+      </View>
+
+      <View style={styles.body}>
 
       {needsRegionalSetup && !setupDismissed ? (
         <View style={styles.section} testID="regional-setup-card">
@@ -384,16 +422,17 @@ export default function Home() {
               testID="reviews-due-card"
               icon={s.reviews.overdue > 0 ? 'clock-alert-outline' : 'clock-outline'}
               tone={s.reviews.overdue > 0 ? 'warning' : 'brand'}
+              surface="gold"
               emphasized={s.reviews.overdue > 0}
-              eyebrow={s.reviews.overdue > 0 ? 'Overdue' : 'Reviews waiting'}
+              eyebrow={s.reviews.overdue > 0 ? 'Overdue' : 'Reviews due'}
               metric={String(s.reviews.due)}
-              title={s.reviews.due === 1 ? 'word ready to review' : 'words ready to review'}
+              title={s.reviews.due === 1 ? 'word ready' : 'words ready'}
               subtitle={
                 s.reviews.overdue > 0
-                  ? `${s.reviews.overdue} overdue. Reviewing these first helps them stick.`
-                  : 'A quick review now keeps them fresh.'
+                  ? `${s.reviews.overdue} overdue`
+                  : 'Keep them fresh'
               }
-              actionLabel="Review now"
+              actionLabel="Review"
               onPress={() => go('/review')}
               accessibilityHint="Opens your review"
             />
@@ -417,7 +456,8 @@ export default function Home() {
                   testID={`home-rec-${rec.kind}`}
                   icon={RECOMMENDATION_ICON[rec.kind] as React.ComponentProps<typeof HomeBentoCard>['icon']}
                   tone={recommendationTone(rec.kind) === 'warning' ? 'warning' : 'accent'}
-                  eyebrow="Recommended for you"
+                  surface="sand"
+                  eyebrow="Recommended"
                   title={rec.title}
                   subtitle={rec.reason}
                   actionLabel={rec.href ? 'Start' : undefined}
@@ -430,9 +470,10 @@ export default function Home() {
                   testID="home-read-next"
                   icon="newspaper-variant-outline"
                   tone="accent"
+                  surface="sand"
                   eyebrow="Read next"
                   title={reading.title}
-                  subtitle={`${reading.level} · ${reading.minutes} min${reading.reasons[0] ? ` · ${reading.reasons[0]}` : ''}`}
+                  subtitle={`${reading.level} · ${reading.minutes} min`}
                   actionLabel="Read"
                   onPress={() => go(`/read/${reading.id}`)}
                 />
@@ -443,10 +484,11 @@ export default function Home() {
                   testID="home-path-start"
                   icon="map-marker-path"
                   tone="accent"
-                  eyebrow="Recommended for you"
+                  surface="sand"
+                  eyebrow="Recommended"
                   title="Follow a learning path"
-                  subtitle="A step-by-step plan for your goal, from the words you already know"
-                  actionLabel="Explore paths"
+                  subtitle="Step-by-step for your goal"
+                  actionLabel="Paths"
                   onPress={() => go('/paths')}
                 />
               </View>
@@ -459,7 +501,7 @@ export default function Home() {
         return (
           <Animated.View entering={enter(2)} style={styles.section}>
             <SectionHeader
-              title={hasReviewsDue && recommendationNode ? 'Reviews & next pick' : hasReviewsDue ? 'Reviews waiting' : 'Recommended for you'}
+              title={hasReviewsDue && recommendationNode ? 'Focus next' : hasReviewsDue ? 'Reviews waiting' : 'Recommended for you'}
             />
             <HomeActionBento
               reviews={reviewsNode}
@@ -478,8 +520,8 @@ export default function Home() {
         />
         {topicsQ.isLoading ? (
           <View style={{ flexDirection: 'row', gap: HOME_TOPIC_GAP }}>
-            <Skeleton width={HOME_TOPIC_WIDTH} height={168} rounded={20} />
-            <Skeleton width={HOME_TOPIC_WIDTH} height={168} rounded={20} />
+            <Skeleton width={HOME_TOPIC_WIDTH} height={152} rounded={20} />
+            <Skeleton width={HOME_TOPIC_WIDTH} height={152} rounded={20} />
           </View>
         ) : topicsQ.isError ? (
           <InlineNotice message="Couldn't load topics." action={{ label: 'Retry', onPress: () => topicsQ.refetch() }} />
@@ -493,11 +535,12 @@ export default function Home() {
             contentContainerStyle={styles.railContent}
             testID="home-topics-rail"
           >
-            {topics.slice(0, HOME_TOPICS).map((t) => (
+            {topics.slice(0, HOME_TOPICS).map((t, idx) => (
               <CollectionTile
                 key={t.slug}
                 item={t}
                 width={HOME_TOPIC_WIDTH}
+                surface={TOPIC_SURFACES[idx % TOPIC_SURFACES.length]}
                 onPress={() => go(`/topic/${t.slug}`)}
                 testID={`home-topic-${t.slug}`}
               />
@@ -509,7 +552,7 @@ export default function Home() {
       </Animated.View>
 
       {/* G. This week (details in Progress) */}
-      <Animated.View entering={enter(4)} style={styles.section}>
+      <Animated.View entering={enter(4)} style={[styles.section, styles.weekDivider]}>
         <SectionHeader
           title="Your progress"
           action={isNew ? undefined : { label: 'See all', onPress: () => go('/progress'), testID: 'home-progress-details' }}
@@ -535,6 +578,7 @@ export default function Home() {
         ) : (
           <WeeklyActivity
             testID="weekly-activity"
+            variant="editorial"
             days={s.week.days}
             caption={`Active ${s.week.active_days} of the last 7 days${s.totals.streak > 1 ? ` · ${s.totals.streak}-day streak` : ''}`}
             stats={[
@@ -545,30 +589,57 @@ export default function Home() {
           />
         )}
       </Animated.View>
-    </Screen>
+      </View>
+    </ScrollView>
   );
 }
 
 const useStyles = makeStyles((t) => ({
-  header: {
+  root: {
+    flex: 1,
+    backgroundColor: t.colors.surface,
+  },
+  scrollContent: {
+    paddingBottom: t.spacing.xxl,
+  },
+  navyHero: {
+    backgroundColor: t.scheme === 'dark' ? t.colors.surfaceSecondary : t.colors.brand,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    paddingBottom: t.spacing.xl,
+    paddingHorizontal: t.layout.screenPadding,
+    ...t.shadow.md,
+  },
+  heroInner: {
+    width: '100%',
+    maxWidth: t.layout.maxContentWidth,
+    alignSelf: 'center',
+  },
+  body: {
+    paddingHorizontal: t.layout.screenPadding,
+    width: '100%',
+    maxWidth: t.layout.maxContentWidth,
+    alignSelf: 'center',
+  },
+  offlineHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing.md,
     marginBottom: t.spacing.xl,
   },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: t.spacing.md,
+    marginBottom: t.spacing.lg,
+  },
   headerCopy: {
     flex: 1,
     minWidth: 0,
   },
-  metaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: t.spacing.sm,
-  },
   dateLabel: {
     textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    letterSpacing: 0.6,
   },
   greeting: {
     marginTop: 4,
@@ -576,11 +647,16 @@ const useStyles = makeStyles((t) => ({
   avatarRing: {
     borderRadius: t.radius.pill,
     borderWidth: 1.5,
-    borderColor: t.colors.border,
+    borderColor: t.colors.accent,
     padding: 2,
     flexShrink: 0,
   },
   section: { marginTop: t.spacing.xl },
+  weekDivider: {
+    borderTopWidth: 1,
+    borderTopColor: t.colors.divider,
+    paddingTop: t.spacing.lg,
+  },
   caughtUpRow: {
     backgroundColor: t.colors.successSoft,
     borderColor: t.colors.success,

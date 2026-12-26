@@ -40,7 +40,7 @@ type Summary = GoalSummary & {
  */
 export default function Profile() {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const router = useRouter();
   const { user } = useAuth();
   const ent = useEntitlement();
@@ -61,6 +61,8 @@ export default function Profile() {
   const level = isCefrLevel(storedLevel) ? storedLevel : null;
   const planName = ent.isPro ? 'Vocabist Pro' : 'Vocabist Free';
   const destinations = settingsDestinations({ planLine: planName, supportEmail: legal.supportEmail, appearanceLine: appearanceLabel(prefs.appearance) });
+  const heroFg = scheme === 'dark' ? colors.onSurface : colors.onBrand;
+  const heroSub = scheme === 'dark' ? colors.muted : 'rgba(248,244,234,0.74)';
 
   return (
     <Screen testID="profile-screen" refreshing={profQ.isRefetching || sumQ.isRefetching}
@@ -82,30 +84,33 @@ export default function Profile() {
         </View>
       </View>
 
-      {/* Learning overview: level, streak, words learned, today's goal, plan */}
+      {/* Learning overview: Midnight Navy learner dashboard */}
       <View style={styles.card} testID="profile-overview">
         {profQ.isLoading || sumQ.isLoading ? (
           <Skeleton height={150} rounded={12} />
         ) : (
           <>
             <View style={styles.stats}>
-              <Stat value={level ?? '–'} label={level ? 'level' : 'level not set'} a11y={level ? `Level ${level}, ${LEVEL_NAMES[level]}` : 'Level not set'} testID="profile-level" />
-              <Stat value={s ? String(s.totals.streak) : '–'} label="day streak" accent={!!s && s.totals.streak > 0} testID="profile-streak" />
-              <Stat value={s ? String(s.totals.words_learned) : '–'} label="words learned in total" testID="profile-words-learned" />
+              <Stat value={level ?? '–'} label={level ? 'level' : 'level not set'} fg={heroFg} sub={heroSub}
+                a11y={level ? `Level ${level}, ${LEVEL_NAMES[level]}` : 'Level not set'} testID="profile-level" />
+              <Stat value={s ? String(s.totals.streak) : '–'} label="day streak" fg={s && s.totals.streak > 0 ? colors.accent : heroFg} sub={heroSub}
+                testID="profile-streak" />
+              <Stat value={s ? String(s.totals.words_learned) : '–'} label="words learned in total" fg={heroFg} sub={heroSub}
+                testID="profile-words-learned" />
             </View>
             {goal ? (
-              <View style={styles.divider} testID="profile-today">
+              <View style={styles.innerTray} testID="profile-today">
                 <AppText variant="bodyStrong">{goal.complete ? "Today's goal is done" : goalLabel(goal)}</AppText>
-                <ProgressBar value={goal.fraction} color={goal.complete ? colors.success : colors.brand} style={{ marginTop: 8 }} accessibilityLabel={goalA11yLabel(goal)} />
+                <ProgressBar value={goal.fraction} color={goal.complete ? colors.success : colors.accent} style={{ marginTop: 8 }} accessibilityLabel={goalA11yLabel(goal)} />
                 <View style={{ marginTop: 10 }}><DayMetrics today={s!.today} testID="profile-day-metrics" /></View>
               </View>
             ) : sumQ.isError ? (
               <InlineNotice style={{ marginTop: 12 }} message="Progress is unavailable right now." action={{ label: 'Retry', onPress: () => sumQ.refetch() }} />
             ) : null}
-            <View style={styles.divider} testID="profile-plan">
-              <AppText variant="bodyStrong">{planName}</AppText>
-              {ent.limits ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>{freePlanLine(ent.limits)}</AppText> : null}
-              {ent.isPro && ent.data?.source === 'mock' ? <AppText variant="caption" color={colors.muted}>Preview subscription (no payment taken).</AppText> : null}
+            <View style={styles.planRow} testID="profile-plan">
+              <AppText variant="bodyStrong" color={heroFg}>{planName}</AppText>
+              {ent.limits ? <AppText variant="caption" color={heroSub} style={{ marginTop: 2 }}>{freePlanLine(ent.limits)}</AppText> : null}
+              {ent.isPro && ent.data?.source === 'mock' ? <AppText variant="caption" color={heroSub}>Preview subscription (no payment taken).</AppText> : null}
             </View>
           </>
         )}
@@ -132,12 +137,11 @@ export default function Profile() {
   );
 }
 
-function Stat({ value, label, a11y, accent, testID }: { value: string; label: string; a11y?: string; accent?: boolean; testID?: string }) {
-  const { colors } = useTheme();
+function Stat({ value, label, a11y, fg, sub, testID }: { value: string; label: string; a11y?: string; fg: string; sub: string; testID?: string }) {
   return (
     <View style={{ flex: 1 }} testID={testID} accessible accessibilityLabel={a11y ?? `${value} ${label}`}>
-      <AppText variant="heading" color={accent ? colors.accent : colors.onSurface}>{value}</AppText>
-      <AppText variant="caption" color={colors.muted}>{label}</AppText>
+      <AppText variant="title" color={fg}>{value}</AppText>
+      <AppText variant="caption" color={sub}>{label}</AppText>
     </View>
   );
 }
@@ -147,16 +151,29 @@ const useStyles = makeStyles((t) => ({
   avatarRing: {
     borderRadius: t.radius.pill,
     borderWidth: 1.5,
-    borderColor: t.colors.border,
+    borderColor: t.colors.accent,
     padding: 2,
     flexShrink: 0,
   },
   section: { marginTop: t.layout.sectionGap },
   card: {
-    marginTop: t.spacing.xl, backgroundColor: t.colors.surfaceSecondary, borderWidth: 1, borderColor: t.colors.border,
-    borderRadius: t.radius.lg, padding: t.spacing.lg,
-    ...t.shadow.sm,
+    marginTop: t.spacing.xl,
+    backgroundColor: t.scheme === 'dark' ? t.colors.surfaceSecondary : t.colors.brand,
+    borderRadius: t.radius.lg,
+    padding: t.spacing.xl,
+    ...t.shadow.md,
   },
   stats: { flexDirection: 'row', gap: t.spacing.md },
-  divider: { borderTopWidth: 1, borderTopColor: t.colors.divider, marginTop: t.spacing.lg, paddingTop: t.spacing.md },
+  innerTray: {
+    marginTop: t.spacing.lg,
+    backgroundColor: t.colors.surfaceSecondary,
+    borderRadius: t.radius.md,
+    padding: t.spacing.md,
+  },
+  planRow: {
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(248,244,234,0.14)',
+    marginTop: t.spacing.lg,
+    paddingTop: t.spacing.md,
+  },
 }));

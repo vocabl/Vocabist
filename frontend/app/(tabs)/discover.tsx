@@ -61,7 +61,7 @@ function levelFromParam(v: string | string[] | undefined): string | undefined {
 
 export default function Discover() {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const qc = useQueryClient();
@@ -216,13 +216,17 @@ export default function Discover() {
     ? `${total} ${total === 1 ? 'word' : 'words'}${includesMeaning ? ', including words with a similar meaning' : ''}`
     : `${levelCount ?? total} published ${(levelCount ?? total) === 1 ? 'word' : 'words'}`;
 
+  const heroBg = scheme === 'dark' ? colors.surfaceSecondary : colors.brand;
+  const heroFg = scheme === 'dark' ? colors.onSurface : colors.onBrand;
+  const heroSub = scheme === 'dark' ? colors.muted : 'rgba(248,244,234,0.75)';
+
   // ---- header (fixed) -----------------------------------------------------
   const header = (
-    <View style={styles.headerWrap}>
+    <View style={[styles.headerWrap, { backgroundColor: heroBg, paddingTop: insets.top + 14 }]}>
       <View style={styles.headerInner}>
-        <AppText variant="display" accessibilityRole="header">Discover</AppText>
+        <AppText variant="display" color={heroFg} accessibilityRole="header">Discover</AppText>
         {!filtering ? (
-          <AppText variant="body" color={colors.muted} style={{ marginTop: 2 }}>Find your next word to learn</AppText>
+          <AppText variant="body" color={heroSub} style={{ marginTop: 2 }}>Find your next word to learn</AppText>
         ) : null}
         <SearchField
           testID="search-input"
@@ -232,7 +236,7 @@ export default function Discover() {
           onClear={() => { setSearch(''); setDebounced(''); }}
           placeholder="Search a word or its meaning"
           accessibilityLabel="Search vocabulary"
-          style={{ marginTop: 16 }}
+          style={{ marginTop: 14 }}
         />
         {filtering ? (
           <ScrollView
@@ -264,7 +268,7 @@ export default function Discover() {
   if (filtering) {
     const offline = resultsError instanceof ApiError && resultsError.network;
     return (
-      <View style={[styles.container, { paddingTop: insets.top + 16 }]} testID="discover-screen">
+      <View style={styles.container} testID="discover-screen">
         {header}
         <FlatList
           data={results}
@@ -355,7 +359,7 @@ export default function Discover() {
   const offlineAll = allFailed && overviewQ.error instanceof ApiError && overviewQ.error.network;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 16 }]} testID="discover-screen">
+    <View style={styles.container} testID="discover-screen">
       {header}
       <ScrollView
         style={{ flex: 1 }}
@@ -444,10 +448,11 @@ export default function Discover() {
                 <AppText variant="caption" color={colors.muted}>Topics will appear here once vocabulary is published.</AppText>
               ) : (
                 <View style={styles.grid} testID="topic-grid">
-                  {topics.map((t) => (
+                  {topics.map((t, idx) => (
                     <CollectionTile
                       key={t.slug}
                       item={t}
+                      surface={(['navy', 'sand', 'gold', 'sand'] as const)[idx % 4]}
                       practised={ov?.topic_progress[t.slug]?.practised}
                       onPress={() => go(`/topic/${t.slug}`)}
                       style={styles.gridItem}
@@ -572,7 +577,12 @@ export default function Discover() {
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.surface },
-  headerWrap: { borderBottomWidth: 1, borderBottomColor: t.colors.divider, paddingBottom: t.spacing.md },
+  headerWrap: {
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    paddingBottom: t.spacing.lg,
+    ...t.shadow.md,
+  },
   headerInner: { paddingHorizontal: t.layout.screenPadding, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center' },
   filterRail: { marginTop: t.spacing.md, marginHorizontal: -t.layout.screenPadding },
   filterRow: { gap: t.spacing.sm, paddingHorizontal: t.layout.screenPadding },
