@@ -56,7 +56,7 @@ async def test_google_oauth_rejects_unverified_email_and_wrong_audience(monkeypa
 
     monkeypatch.setattr(server, "verify_google_id_token", _fake_unverified)
     with pytest.raises(server.HTTPException) as exc:
-        await server.google_sign_in(server.GoogleSignInBody(id_token="sample-invalid"), _make_req())
+        await server.google_sign_in(server.GoogleSignInBody(id_token="x" * 24), _make_req())
     assert exc.value.status_code == 401
 
 
@@ -93,13 +93,13 @@ async def test_google_oauth_preserves_verified_password_account_but_reclaims_unv
 
     # Case A: Verified password account — password_hash and prior sessions are NOT wiped.
     monkeypatch.setattr(server, "verify_google_id_token", AsyncMock(return_value={"email": "verified@example.com", "email_verified": True}))
-    await server.google_sign_in(server.GoogleSignInBody(id_token="sample-verified"), _make_req())
+    await server.google_sign_in(server.GoogleSignInBody(id_token="x" * 24), _make_req())
     assert updates == []
     assert revoked == []
 
     # Case B: Unverified password account — pre-hijack mitigated (password_hash cleared + sessions revoked).
     monkeypatch.setattr(server, "verify_google_id_token", AsyncMock(return_value={"email": "unverified@example.com", "email_verified": True}))
-    await server.google_sign_in(server.GoogleSignInBody(id_token="sample-unverified"), _make_req())
+    await server.google_sign_in(server.GoogleSignInBody(id_token="x" * 24), _make_req())
     assert len(updates) == 1 and updates[0][0] == "u-unver" and updates[0][1]["password_hash"] is None
     assert revoked == ["u-unver"]
 

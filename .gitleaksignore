@@ -49,3 +49,10 @@ c9bb202dbdb2f6fe2bf2a00f750912d31200643a:backend/tests/test_ai_state_backend.py:
 # "human_review/key.json" in the similarity-floor study manifest (commit dd3a733 only; the file was renamed to
 # unblinding.json in e38e6af). Reviewed in docs/ai/SIMILARITY_FLOOR_RECALIBRATION.md, section 12.
 dd3a73306e81c0ee378bb3dde26e05623a7c227e:backend/benchmarks/similarity_floor/results/MANIFEST.json:generic-api-key:19
+
+# Reviewed false positives (not secrets): synthetic OAuth id_token literals ("tok-invalid-1234567890",
+# "tok-verified-1234567890", "tok-unverified-1234567890") in unit test backend/tests/test_m0_security_deep.py,
+# committed on fix/m0-stabilisation (3368ce81) and replaced in the current tree with zero-entropy "x" * 24.
+3368ce81308e99c65f79fb2d4b8582563a3425c4:backend/tests/test_m0_security_deep.py:generic-api-key:59
+3368ce81308e99c65f79fb2d4b8582563a3425c4:backend/tests/test_m0_security_deep.py:generic-api-key:96
+3368ce81308e99c65f79fb2d4b8582563a3425c4:backend/tests/test_m0_security_deep.py:generic-api-key:102
