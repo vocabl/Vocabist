@@ -20,9 +20,18 @@ const HEADER_IMG = 'https://images.unsplash.com/photo-1661264083807-5e6a54fb12da
 
 type ExamDetailData = {
   exam: { slug: string; name: string; full_name: string; description: string };
-  metadata?: { support_tier: string; verification_status: string; provenance: string; authority?: string; target_cefr?: string[] };
+  metadata?: { support_tier: string; verification_status: string; provenance: string; authority?: string; target_cefr?: string[]; vocabulary_kind?: string };
   words: any[]; total_words: number; mastered: number; learning: number;
   days_left: number | null; is_active: boolean; target_score: number | null; words_per_day: number | null; locked?: boolean;
+  coverage?: null | {
+    coverage_label: string;
+    syllabus_sources_total: number;
+    syllabus_sources_approved: number;
+    sources_needing_reverification: number;
+    verified_historical_questions: number;
+    approved_vocabulary: number;
+    pending_review_count: number;
+  };
   readiness?: null | {
     fsrs_authoritative: boolean;
     readiness_status: string;
@@ -87,7 +96,7 @@ export default function ExamDetail() {
                 <AppText size={13} color={colors.muted} numberOfLines={2} style={{ marginTop: 2 }}>{d.exam.full_name}</AppText>
                 {d.metadata ? (
                   <AppText size={11} color={colors.muted} style={{ marginTop: 3 }} testID="exam-support-tier">
-                    {`${d.metadata.support_tier.replace(/_/g, ' ')} · ${d.metadata.verification_status} · not an official syllabus list`}
+                    {`${d.metadata.support_tier.replace(/_/g, ' ')} · ${d.metadata.verification_status}${d.metadata.vocabulary_kind === 'technical_terminology' ? ' · technical terminology' : ''} · not an official syllabus list`}
                   </AppText>
                 ) : null}
               </View>
@@ -113,6 +122,18 @@ export default function ExamDetail() {
               <View style={styles.track}><View style={[styles.fill, { width: `${pct}%` }]} /></View>
               <AppText size={13} color={colors.muted} style={{ marginTop: 8 }}>{d.mastered} of {d.total_words} words mastered</AppText>
             </View>
+
+            {d.coverage ? (
+              <View style={styles.progressCard} testID="exam-coverage-card">
+                <View style={styles.progressHead}>
+                  <AppText weight="medium" size={15}>Source coverage</AppText>
+                  <AppText size={12} color={colors.muted}>{d.coverage.coverage_label.replace(/_/g, ' ')}</AppText>
+                </View>
+                <AppText size={12} color={colors.muted}>
+                  {`Sources: ${d.coverage.syllabus_sources_approved}/${d.coverage.syllabus_sources_total} approved · Verified PYQs: ${d.coverage.verified_historical_questions} · Pending review: ${d.coverage.pending_review_count}`}
+                </AppText>
+              </View>
+            ) : null}
 
             {d.readiness ? (
               <View style={styles.progressCard} testID="exam-readiness-card">

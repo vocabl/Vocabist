@@ -1849,4 +1849,40 @@ def build_admin_router(repo, get_current_user):
                 results["failed"] += 1
         return results
 
+    # -----------------------------------------------------------------------
+    # M1.5 Verified Indian Exam Content & Syllabus Review (admin-only)
+    # -----------------------------------------------------------------------
+    @router.get("/exams/sources")
+    async def admin_exam_sources(exam_slug: Optional[str] = None, admin: dict = Depends(get_current_admin)):
+        import indian_exam_content as _iec
+        sources = _iec.get_sources_for_exam(exam_slug) if exam_slug else list(_iec.OFFICIAL_SOURCE_REGISTRY)
+        return {
+            "total": len(sources),
+            "sources": [{**s, "freshness": _iec.check_source_freshness(s)} for s in sources],
+        }
+
+    @router.post("/exams/content/validate")
+    async def admin_exam_content_validate(body: Dict[str, Any] = Body(...), admin: dict = Depends(get_current_admin)):
+        import indian_exam_content as _iec
+        records = body.get("records")
+        if not isinstance(records, list):
+            raise HTTPException(status_code=422, detail="'records' must be a list")
+        existing = set(body.get("existing_fingerprints") or [])
+        return _iec.ingest_exam_content_batch(records, existing_fingerprints=existing)
+
+    @router.post("/exams/content/review")
+    async def admin_exam_content_review(body: Dict[str, Any] = Body(...), admin: dict = Depends(get_current_admin)):
+        import indian_exam_content as _iec
+        item = body.get("item")
+        to_status = body.get("to_status")
+        reason = str(body.get("reason") or "")
+        if not isinstance(item, dict) or not isinstance(to_status, str):
+            raise HTTPException(status_code=422, detail="'item' (dict) and 'to_status' (str) are required")
+        result = _iec.transition_review_status(
+            item, to_status, reviewer_id=admin["user_id"], reason=reason,
+        )
+        if not result["ok"]:
+            raise HTTPException(status_code=400, detail=result["error"])
+        return result
+
     return router
