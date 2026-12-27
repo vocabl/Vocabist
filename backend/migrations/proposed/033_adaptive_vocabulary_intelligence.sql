@@ -98,6 +98,8 @@ ALTER TABLE public.learner_remediation_history ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.learner_error_events FROM anon, authenticated;
 REVOKE ALL ON public.learner_confusion_pairs FROM anon, authenticated;
 REVOKE ALL ON public.learner_remediation_history FROM anon, authenticated;
+REVOKE ALL ON SEQUENCE public.learner_error_events_id_seq FROM anon, authenticated;
+REVOKE ALL ON SEQUENCE public.learner_remediation_history_id_seq FROM anon, authenticated;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.learner_error_events TO service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.learner_confusion_pairs TO service_role;

@@ -33,4 +33,24 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'Missing words FK on learner_error_events';
     END IF;
+
+    FOREACH tbl IN ARRAY ARRAY[
+        'learner_error_events_id_seq',
+        'learner_remediation_history_id_seq'
+    ] LOOP
+        IF has_sequence_privilege('anon', 'public.' || tbl, 'USAGE')
+           OR has_sequence_privilege('anon', 'public.' || tbl, 'SELECT')
+           OR has_sequence_privilege('anon', 'public.' || tbl, 'UPDATE') THEN
+            RAISE EXCEPTION 'anon must not have sequence privileges on %', tbl;
+        END IF;
+        IF has_sequence_privilege('authenticated', 'public.' || tbl, 'USAGE')
+           OR has_sequence_privilege('authenticated', 'public.' || tbl, 'SELECT')
+           OR has_sequence_privilege('authenticated', 'public.' || tbl, 'UPDATE') THEN
+            RAISE EXCEPTION 'authenticated must not have sequence privileges on %', tbl;
+        END IF;
+        IF NOT has_sequence_privilege('service_role', 'public.' || tbl, 'USAGE')
+           OR NOT has_sequence_privilege('service_role', 'public.' || tbl, 'SELECT') THEN
+            RAISE EXCEPTION 'service_role must have USAGE, SELECT on %', tbl;
+        END IF;
+    END LOOP;
 END $$;

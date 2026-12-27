@@ -346,4 +346,3 @@ def test_http_adaptive_auth_validation_and_two_user_isolation(monkeypatch):
     assert client.get("/api/adaptive/confusion-pairs?limit=500", headers=h_a).status_code == 422
     future_ts = (now + timedelta(days=5)).isoformat().replace("+00:00", "Z")
     assert client.get(f"/api/adaptive/effectiveness?started_at={future_ts}", headers=h_a).status_code == 422
-
