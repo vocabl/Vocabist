@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "dataset": "m1_gold_eval_300",
+  "human_review_status": "pending_owner_review",
+  "total_entries": 300,
+  "thresholds": {
+    "word_validation_pass_rate_target": 95.0,
+    "question_integrity_pass_rate_target": 95.0,
+    "tutor_grounding_pass_rate_target": 95.0
+  },
+  "results": {
+    "words_passed": 120,
+    "word_pass_rate_pct": 40.0,
+    "word_issues": {
+      "missing_pronunciation": 180
+    },
+    "avg_word_dna_completeness_pct": 50.4,
+    "questions_passed": 272,
+    "question_pass_rate_pct": 90.7,
+    "question_issues": {
+      "answer_length_cue": 28
+    },
+    "tutor_grounding_passed": 300,
+    "tutor_grounding_pass_rate_pct": 100.0
+  },
+  "gate_summary": {
+    "word_validation_meets_95pct": false,
+    "question_integrity_meets_95pct": false,
+    "tutor_grounding_meets_95pct": true,
+    "human_review_complete": false
+  }
+}

@@ -53,7 +53,8 @@ type Overview = {
   memory_insights?: MemoryInsights;
   skills?: Skills | null;
   reading?: Reading | null;
-  /** M1.0 milestones & XP from /progress/overview. */
+  /** M1.0 milestones, XP & authoritative FSRS mastery stages from /progress/overview. */
+  mastery_stages?: Record<'SEEN' | 'LEARNING' | 'RECALLING' | 'MASTERED', number>;
   xp?: number;
   achievements?: { key: string; title: string; desc: string; goal: number; value: number; unlocked: boolean; progress: number }[];
 };
@@ -307,7 +308,22 @@ export default function ProgressScreen() {
         </View>
       ) : null}
 
-      {/* E2. Milestones & Achievements (M1.0) */}
+      {/* E2. Authoritative FSRS Mastery Stages (M1.0) */}
+      {o.mastery_stages ? (
+        <View style={styles.section} testID="progress-mastery-stages">
+          <SectionHeader title="Mastery stages" subtitle="Derived directly from FSRS-6 review history" />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {(['SEEN', 'LEARNING', 'RECALLING', 'MASTERED'] as const).map((st) => (
+              <View key={st} style={{ flex: 1, padding: 10, borderRadius: 12, backgroundColor: colors.surfaceSecondary, alignItems: 'center', gap: 2 }}>
+                <AppText variant="heading">{o.mastery_stages![st]}</AppText>
+                <AppText variant="caption" color={colors.muted}>{st}</AppText>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {/* E3. Milestones & Achievements (M1.0) */}
       {o.achievements && o.achievements.length > 0 ? (
         <View style={styles.section} testID="progress-achievements">
           <SectionHeader

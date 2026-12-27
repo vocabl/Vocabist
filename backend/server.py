@@ -600,6 +600,7 @@ async def word_detail(word_id: str, user: dict = Depends(get_current_user)):
             # M1.0 structured, provenance-tagged Word DNA profile
             "word_dna": build_word_dna(
                 w, graph=graph, exams=exams, comparisons=comparisons, examples=examples, family=family,
+                progress=prog, saved=bool(saved),
             )}
 
 
@@ -630,6 +631,8 @@ async def word_dna_detail(word_id: str, user: dict = Depends(get_current_user)):
         comparisons=_expr.comparisons_for(w.get("headword"), await _published_comparisons()),
         examples=word_examples(w),
         family=resolve_family(fam, fam_found),
+        progress=prog,
+        saved=bool(saved),
     )
 
 
@@ -2460,7 +2463,13 @@ async def progress_overview(
         # recognition / recall / context / listening accuracy over the same window
         "skills": pi.skill_accuracy(window_events) if events is not None else None,
         "reading": reading,
-        # M1.0 milestones & XP (already computed server-side)
+        # M1.0 milestones, XP & authoritative FSRS mastery stages
+        "mastery_stages": {
+            "SEEN": sum(1 for p in progresses if smart_review.derive_status(p, now) == "SEEN"),
+            "LEARNING": sum(1 for p in progresses if smart_review.derive_status(p, now) == "LEARNING"),
+            "RECALLING": sum(1 for p in progresses if smart_review.derive_status(p, now) == "RECALLING"),
+            "MASTERED": sum(1 for p in progresses if smart_review.derive_status(p, now) == "MASTERED"),
+        },
         "xp": int(prof.get("xp", 0) or 0),
         "achievements": compute_achievements(counts["learned"], counts["mastered"], prof.get("streak", 0)),
     }

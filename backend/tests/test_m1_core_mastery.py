@@ -139,3 +139,71 @@ async def test_word_dna_endpoint_and_progress_achievements(monkeypatch):
     assert by_key["first_word"]["unlocked"] is True
     assert by_key["streak_7"]["unlocked"] is True
     assert by_key["words_100"]["unlocked"] is False
+
+
+def test_word_dna_field_provenance_validation_and_8_stage_path():
+    word = {
+        "id": "w_prog",
+        "headword": "concise",
+        "part_of_speech": "adjective",
+        "cefr": "B2",
+        "phonetic": "/kənˈsaɪs/",
+        "simple_definition": "Giving information clearly in few words.",
+        "example": "Keep your summary concise.",
+        "usage_notes": "Positive tone compared to curt.",
+        "status": "PUBLISHED",
+        "provenance": {"source": "curated"},
+    }
+    prog = {
+        "status": "RECALLING",
+        "mastery_score": 68,
+        "srs_stability": 12.5,
+        "srs_difficulty": 4.2,
+        "srs_state": "review",
+        "skills": {"recognition": 3, "recall": 2, "context": 2, "listening": 1},
+    }
+    dna = build_word_dna(word, progress=prog, saved=True)
+    assert dna["validation"]["ok"] is True
+    assert dna["validation"]["publish_allowed"] is True
+    assert dna["provenance"]["fields"]["meaning"]["verification_status"] == "verified"
+    assert dna["provenance"]["fields"]["etymology"]["verification_status"] == "missing"
+    assert dna["learner_context"]["saved"] is True
+    assert dna["learner_context"]["status"] == "RECALLING"
+    assert dna["layers"]["identity"]["syllables"] == 2
+    assert dna["layers"]["identity"]["stress"] == "marked_in_ipa"
+    assert len(dna["learning_stages"]) == 8
+    by_stage = {s["key"]: s["state"] for s in dna["learning_stages"]}
+    assert by_stage["recognition"] == "done"
+    assert by_stage["recall"] == "done"
+    assert by_stage["long_term_retention"] == "ready"
+
+    ai_bad = {**word, "provenance": {"source": "ai_generated"}, "etymology": "From Latin concidere."}
+    dna_bad = build_word_dna(ai_bad)
+    assert dna_bad["validation"]["publish_allowed"] is False
+    assert "unverified_etymology_claim" in dna_bad["validation"]["issues"]
+    assert dna_bad["provenance"]["fields"]["etymology"]["verification_status"] == "blocked_unverified"
+
+
+def test_m1_300_word_gold_eval_dataset_and_measured_results():
+    import json
+    from pathlib import Path
+    from tools import run_m1_eval
+
+    dataset_path = Path(__file__).resolve().parent.parent / "benchmarks" / "m1_gold_eval_300.json"
+    results_path = Path(__file__).resolve().parent.parent / "benchmarks" / "m1_gold_eval_300_results.json"
+    assert dataset_path.exists()
+    assert results_path.exists()
+
+    ds = json.loads(dataset_path.read_text(encoding="utf-8"))
+    assert ds["total_entries"] == 300
+    assert ds["human_review_status"] == "pending_owner_review"
+    assert len(ds["entries"]) == 300
+    assert len(ds["questions"]) == 300
+    assert len(ds["tutor_grounding_cases"]) == 300
+
+    res = run_m1_eval.run_evaluation(ds)
+    assert res["total_entries"] == 300
+    assert res["gate_summary"]["human_review_complete"] is False
+    assert res["results"]["word_pass_rate_pct"] >= 40.0
+    assert res["results"]["tutor_grounding_pass_rate_pct"] == 100.0
+

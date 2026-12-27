@@ -62,7 +62,9 @@ type Detail = {
   word_dna?: {
     version: number;
     provenance: { source: string; status: string; etymology_status: string };
+    validation?: { ok: boolean; publish_allowed: boolean; issues: string[] };
     completeness: { score: number; populated: number; total: number; missing: string[] };
+    learning_stages?: { key: string; label: string; state: 'done' | 'ready' | 'locked'; action: string }[];
   };
 };
 type Coach = { explanation: string; example: string; mnemonic: string };
@@ -298,7 +300,7 @@ function WordLesson({ id }: { id: string }) {
             </View>
           ) : null}
           {d?.word_dna ? (
-            <View style={{ marginTop: 12, gap: 4 }} testID="word-dna-summary">
+            <View style={{ marginTop: 12, gap: 6 }} testID="word-dna-summary">
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <AppText variant="caption" color={colors.muted}>
                   {`Word DNA · ${d.word_dna.completeness.populated}/${d.word_dna.completeness.total} layers (${d.word_dna.provenance.source})`}
@@ -308,6 +310,36 @@ function WordLesson({ id }: { id: string }) {
                 </AppText>
               </View>
               <ProgressBar value={d.word_dna.completeness.score / 100} height={4} color={colors.brand} />
+              {d.word_dna.provenance.etymology_status === 'blocked_unverified' ? (
+                <AppText variant="caption" color={colors.muted} testID="word-dna-etymology-status">
+                  Etymology: pending verified source
+                </AppText>
+              ) : null}
+              {d.word_dna.learning_stages && d.word_dna.learning_stages.length > 0 ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }} testID="word-learning-path">
+                  {d.word_dna.learning_stages.map((st) => (
+                    <Pressable
+                      key={st.key}
+                      onPress={st.action === 'practice' || st.action === 'review' ? startPractice : undefined}
+                      accessibilityRole={st.action === 'practice' || st.action === 'review' ? 'button' : 'text'}
+                      accessibilityLabel={`${st.label}: ${st.state}`}
+                      testID={`word-stage-${st.key}`}
+                      style={{
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                        borderRadius: 999,
+                        backgroundColor: st.state === 'done' ? colors.surfaceTertiary : colors.surfaceSecondary,
+                        borderWidth: 1,
+                        borderColor: st.state === 'done' ? colors.success : (st.state === 'ready' ? colors.brand : colors.border),
+                      }}
+                    >
+                      <AppText variant="caption" color={st.state === 'done' ? colors.success : (st.state === 'ready' ? colors.onSurface : colors.muted)}>
+                        {`${st.state === 'done' ? '✓ ' : ''}${st.label}`}
+                      </AppText>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
             </View>
           ) : null}
         </View>
