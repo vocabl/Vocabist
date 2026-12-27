@@ -63,6 +63,7 @@ type Overview = {
     confusion_pairs: { word_a_id: string; word_b_id: string; word_a: string; word_b: string; frequency: number; improving: boolean | null; href: string; reason: string }[];
     weakest_skills: { skill: string; answered: number; accuracy: number | null; evidence_level: string; status: string }[];
     weak_words_count: number;
+    weak_words?: { word_id: string; headword: string; recent_misses: number; is_overdue: boolean; reasons: string[] }[];
     recommendations: { kind: string; title: string; reason: string; href: string | null; priority_reason?: string }[];
     insufficient_data: boolean;
     response_time: { slow_correct_hesitations: number; slow_incorrect: number; timing_missing: number };
@@ -382,6 +383,27 @@ export default function ProgressScreen() {
                 <AppText variant="caption" color={colors.muted} testID="progress-adaptive-fluency">
                   {`Accuracy looks strong. ${o.adaptive_summary.response_time.slow_correct_hesitations} slower correct recalls noted — hesitation is not a knowledge failure.`}
                 </AppText>
+              ) : null}
+              {o.adaptive_summary.weak_words && o.adaptive_summary.weak_words.length > 0 ? (
+                <View style={{ gap: 6 }} testID="progress-adaptive-weak-words">
+                  <AppText variant="label">Words to reinforce</AppText>
+                  {o.adaptive_summary.weak_words.map((w) => (
+                    <Pressable
+                      key={w.word_id}
+                      onPress={() => go(`/word/${w.word_id}`)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open ${w.headword} word details`}
+                      style={({ pressed }) => [styles.wordRow, { borderRadius: 12, backgroundColor: colors.surfaceSecondary }, pressed && { opacity: 0.8 }]}
+                      testID={`adaptive-weak-word-${w.word_id}`}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <AppText variant="bodyStrong">{w.headword}</AppText>
+                        <AppText variant="caption" color={colors.muted}>{w.reasons.join(' · ')}</AppText>
+                      </View>
+                      <Icon name="chevron-right" size={18} color={colors.muted} />
+                    </Pressable>
+                  ))}
+                </View>
               ) : null}
               {o.adaptive_summary.confusion_pairs.length > 0 ? (
                 <View style={{ gap: 6 }} testID="progress-adaptive-confusions">

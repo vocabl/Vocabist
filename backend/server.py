@@ -589,6 +589,22 @@ async def word_detail(word_id: str, user: dict = Depends(get_current_user)):
     examples = word_examples(w)
     family = resolve_family(fam, fam_found)
     comparisons = _expr.comparisons_for(w.get("headword"), await _published_comparisons())
+    adaptive_context = None
+    try:
+        import adaptive_intelligence as _ai
+        _now = now_utc()
+        _events = await repo.get_answer_events_since(user["user_id"], _now - timedelta(days=30))
+        _word_map = {word_id: w}
+        for _rel in (graph or {}).values():
+            if isinstance(_rel, list):
+                for _item in _rel:
+                    if isinstance(_item, dict) and isinstance(_item.get("id"), str):
+                        _word_map.setdefault(_item["id"], _item)
+        adaptive_context = _ai.build_word_adaptive_context(
+            word_id, w, prog, _events or [], _word_map, _now,
+        )
+    except Exception as _e:
+        logging.getLogger("vocabist").warning("word detail: adaptive context unavailable: %s", type(_e).__name__)
     return {"word": word_public(w), "graph": graph, "exams": exams,
             "regional": english_variants.regional_info(w.get("headword")),
             "saved": bool(saved), "progress": prog,
@@ -601,7 +617,9 @@ async def word_detail(word_id: str, user: dict = Depends(get_current_user)):
             "word_dna": build_word_dna(
                 w, graph=graph, exams=exams, comparisons=comparisons, examples=examples, family=family,
                 progress=prog, saved=bool(saved),
-            )}
+            ),
+            # M1.3 unified FSRS-authoritative adaptive context for this word
+            "adaptive_context": adaptive_context}
 
 
 @api.get("/words/{word_id}/dna")
@@ -2482,6 +2500,7 @@ async def progress_overview(
                 "confusion_pairs": _adp["confusion_pairs"][:5],
                 "weakest_skills": _adp["weakness_model"]["weakest_skills"],
                 "weak_words_count": len(_adp["weakness_model"]["weak_words"]),
+                "weak_words": _adp["weakness_model"]["weak_words"][:3],
                 "recommendations": _adp["recommendations"][:5],
                 "insufficient_data": _adp["weakness_model"]["insufficient_data"],
                 "response_time": _adp["error_summary"]["response_time"],
