@@ -92,6 +92,11 @@ type Detail = {
       href: string;
     };
   };
+  /** M1.4 provenance-tagged exam relevance context. */
+  exam_context?: {
+    has_verified_tags: boolean;
+    exams: { exam_slug: string; exam_name: string; relevance_score: number; provenance: string; verification_status: string }[];
+  };
 };
 type Coach = { explanation: string; example: string; mnemonic: string };
 
@@ -417,6 +422,30 @@ function WordLesson({ id }: { id: string }) {
                   <Icon name="chevron-right" size={18} color={colors.brand} />
                 </Pressable>
               ) : null}
+            </View>
+          ) : null}
+          {d?.exam_context && d.exam_context.exams.length > 0 ? (
+            <View style={{ marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }} testID="word-exam-context">
+              {d.exam_context.exams.map((ex) => (
+                <Pressable
+                  key={ex.exam_slug}
+                  onPress={() => router.push(`/exam/${ex.exam_slug}` as any)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${ex.exam_name} exam relevance (${ex.verification_status})`}
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 999,
+                    backgroundColor: colors.surfaceSecondary,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                  }}
+                >
+                  <AppText variant="caption" color={colors.muted}>
+                    {`${ex.exam_name} · ${ex.verification_status === 'verified' ? 'verified' : ex.verification_status}`}
+                  </AppText>
+                </Pressable>
+              ))}
             </View>
           ) : null}
         </View>

@@ -605,6 +605,7 @@ async def word_detail(word_id: str, user: dict = Depends(get_current_user)):
         )
     except Exception as _e:
         logging.getLogger("vocabist").warning("word detail: adaptive context unavailable: %s", type(_e).__name__)
+    import exam_intelligence as _ei
     return {"word": word_public(w), "graph": graph, "exams": exams,
             "regional": english_variants.regional_info(w.get("headword")),
             "saved": bool(saved), "progress": prog,
@@ -619,7 +620,9 @@ async def word_detail(word_id: str, user: dict = Depends(get_current_user)):
                 progress=prog, saved=bool(saved),
             ),
             # M1.3 unified FSRS-authoritative adaptive context for this word
-            "adaptive_context": adaptive_context}
+            "adaptive_context": adaptive_context,
+            # M1.4 provenance-tagged exam relevance context
+            "exam_context": _ei.word_exam_context(w)}
 
 
 @api.get("/words/{word_id}/dna")
@@ -725,11 +728,13 @@ async def get_topics(user: dict = Depends(get_current_user)):
 
 @api.get("/exams")
 async def get_exams(user: dict = Depends(get_current_user)):
+    import exam_intelligence as _ei
     exams = await repo.get_exams()
     prof = await get_or_create_profile(user["user_id"])
     for e in exams:
         e["word_count"] = await repo.count_words_by_exam(e["slug"])
         e["active"] = prof.get("exam_slug") == e["slug"]
+        e["metadata"] = _ei.get_exam_metadata(e["slug"], e, word_count=e["word_count"])
     return {"exams": exams, "active_exam": prof.get("exam_slug"), "exam_date": prof.get("exam_date"),
             "target_score": prof.get("target_score")}
 
@@ -759,13 +764,23 @@ async def discover_overview(user: dict = Depends(get_current_user)):
     return out
 
 
+async def _load_exam_events_safe(user_id: str, now: datetime) -> Optional[list]:
+    try:
+        return await repo.get_answer_events_since(user_id, now - timedelta(days=30))
+    except Exception as _e:
+        logging.getLogger("vocabist").warning("exam intelligence: events unavailable: %s", type(_e).__name__)
+        return None
+
+
 @api.get("/exams/{slug}")
 async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
+    import exam_intelligence as _ei
     exam = await repo.get_exam_by_slug(slug)
     if not exam:
         raise HTTPException(status_code=404, detail="Exam not found")
     words = await repo.find_published_words_by_exam(slug)
-    prog = {p["word_id"]: p for p in await repo.get_all_progress(user["user_id"])}
+    all_prog = await repo.get_all_progress(user["user_id"])
+    prog = {p["word_id"]: p for p in all_prog}
     mastered = sum(1 for w in words if prog.get(w["id"], {}).get("status") == "MASTERED")
     learning = sum(1 for w in words if prog.get(w["id"], {}).get("status") in ("LEARNING", "RECALLING", "SEEN"))
     prof = await get_or_create_profile(user["user_id"])
@@ -778,8 +793,22 @@ async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
             days_left = None
     for w in words:
         w["status"] = prog.get(w["id"], {}).get("status", "NEW")
+    now = now_utc()
+    events = await _load_exam_events_safe(user["user_id"], now)
+    readiness = None
+    pathway = None
+    study_plan = None
+    if events is not None:
+        readiness = _ei.compute_exam_readiness(slug, words, all_prog, events, now)
+        pathway = _ei.build_exam_pathway(slug, words, all_prog, events, now, daily_minutes=prof.get("daily_minutes", 10))
+        study_plan = _ei.build_exam_study_plan(
+            slug, len(words), readiness["coverage"]["encountered"], readiness["retention"]["due_words"],
+            daily_minutes=prof.get("daily_minutes", 10),
+            exam_date=prof.get("exam_date") if prof.get("exam_slug") == slug else None,
+        )
     return {
         "exam": exam,
+        "metadata": _ei.get_exam_metadata(slug, exam, word_count=len(words)),
         "words": words,
         "total_words": len(words),
         "mastered": mastered,
@@ -789,6 +818,97 @@ async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
         "target_score": prof.get("target_score") if prof.get("exam_slug") == slug else None,
         "words_per_day": max(5, round(prof.get("daily_minutes", 10) * 1.2)) if prof.get("exam_slug") == slug else None,
         "locked": slug in entitlements_for(user.get("tier"))["locked_exams"],
+        "readiness": readiness,
+        "pathway": pathway,
+        "study_plan": study_plan,
+    }
+
+
+@api.get("/exams/{slug}/readiness")
+async def exam_readiness(slug: str, user: dict = Depends(get_current_user)):
+    """Transparent, FSRS-authoritative exam vocabulary readiness breakdown (M1.4)."""
+    import exam_intelligence as _ei
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    words = await repo.find_published_words_by_exam(slug)
+    all_prog = await repo.get_all_progress(user["user_id"])
+    now = now_utc()
+    events = await _load_exam_events_safe(user["user_id"], now) or []
+    return _ei.compute_exam_readiness(slug, words, all_prog, events, now)
+
+
+@api.get("/exams/{slug}/assessment")
+async def exam_assessment(
+    slug: str,
+    limit: int = Query(default=5, ge=1, le=20),
+    user: dict = Depends(get_current_user),
+):
+    """Deterministic exam-style practice questions generated from published Word DNA.
+
+    Always labelled `is_official_pyq=False`. Never exposes answer keys.
+    """
+    import exam_intelligence as _ei
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    if slug in entitlements_for(user.get("tier"))["locked_exams"]:
+        raise HTTPException(status_code=403, detail="This exam requires Pro access")
+    words = await repo.find_published_words_by_exam(slug)
+    return _ei.build_exam_assessment(slug, words, limit=limit, include_answers=False)
+
+
+class ExamAssessmentSubmitBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    item_id: str = Field(..., min_length=3, max_length=128)
+    selected_index: int = Field(..., ge=0, le=9)
+    attempt_id: str = Field(..., min_length=3, max_length=128)
+    response_ms: Optional[int] = Field(default=None, ge=0, le=600_000)
+
+
+@api.post("/exams/{slug}/assessment/submit")
+async def exam_assessment_submit(
+    slug: str,
+    body: ExamAssessmentSubmitBody,
+    user: dict = Depends(get_current_user),
+):
+    """Grade one exam practice item server-side against authoritative Word DNA.
+
+    Does NOT directly mutate FSRS review intervals or MASTERED status.
+    """
+    import exam_intelligence as _ei
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    if slug in entitlements_for(user.get("tier"))["locked_exams"]:
+        raise HTTPException(status_code=403, detail="This exam requires Pro access")
+    words = await repo.find_published_words_by_exam(slug)
+    built = _ei.build_exam_assessment(slug, words, limit=20, include_answers=True)
+    item = next((i for i in built["items"] if i["item_id"] == body.item_id), None)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Assessment item not found")
+    if body.selected_index >= len(item["options"]):
+        raise HTTPException(status_code=422, detail="selected_index out of range")
+    correct = body.selected_index == item["answer_index"]
+    await repo.log_event(user["user_id"], "answer_submitted", {
+        "attempt_id": body.attempt_id,
+        "word_id": item["word_id"],
+        "exam_slug": slug,
+        "item_id": item["item_id"],
+        "mode": "multiple_choice",
+        "question_type": item["format"],
+        "correct": correct,
+        "response_ms": body.response_ms,
+        "is_official_pyq": False,
+    })
+    return {
+        "item_id": item["item_id"],
+        "word_id": item["word_id"],
+        "correct": correct,
+        "answer_index": item["answer_index"],
+        "explanation": item["explanation"],
+        "is_official_pyq": False,
+        "fsrs_authoritative": True,
     }
 
 # ---------------------------------------------------------------------------
