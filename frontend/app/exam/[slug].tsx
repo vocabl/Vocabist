@@ -20,8 +20,22 @@ const HEADER_IMG = 'https://images.unsplash.com/photo-1661264083807-5e6a54fb12da
 
 type ExamDetailData = {
   exam: { slug: string; name: string; full_name: string; description: string };
+  metadata?: { support_tier: string; verification_status: string; provenance: string; authority?: string; target_cefr?: string[] };
   words: any[]; total_words: number; mastered: number; learning: number;
   days_left: number | null; is_active: boolean; target_score: number | null; words_per_day: number | null; locked?: boolean;
+  readiness?: null | {
+    fsrs_authoritative: boolean;
+    readiness_status: string;
+    readiness_formula: string;
+    coverage: { total_words: number; encountered: number; learning: number; mastered: number; remaining: number; coverage_pct: number; mastery_pct: number };
+    retention: { due_words: number; overdue_words: number; mastered_words: number };
+    assessment_performance: { attempts_in_window: number; accuracy_pct: number | null; evidence_status: string };
+    adaptive_remediation: { weak_words_count: number; confusion_pairs: any[]; weakest_skills: any[] };
+    limitations: string[];
+  };
+  pathway?: null | {
+    steps: { kind: string; category: string; title: string; reason: string; href: string }[];
+  };
 };
 
 export default function ExamDetail() {
@@ -71,6 +85,11 @@ export default function ExamDetail() {
               <View style={{ flex: 1 }}>
                 <AppText variant="display" accessibilityRole="header">{d.exam.name}</AppText>
                 <AppText size={13} color={colors.muted} numberOfLines={2} style={{ marginTop: 2 }}>{d.exam.full_name}</AppText>
+                {d.metadata ? (
+                  <AppText size={11} color={colors.muted} style={{ marginTop: 3 }} testID="exam-support-tier">
+                    {`${d.metadata.support_tier.replace(/_/g, ' ')} · ${d.metadata.verification_status} · not an official syllabus list`}
+                  </AppText>
+                ) : null}
               </View>
             </View>
 
@@ -94,6 +113,43 @@ export default function ExamDetail() {
               <View style={styles.track}><View style={[styles.fill, { width: `${pct}%` }]} /></View>
               <AppText size={13} color={colors.muted} style={{ marginTop: 8 }}>{d.mastered} of {d.total_words} words mastered</AppText>
             </View>
+
+            {d.readiness ? (
+              <View style={styles.progressCard} testID="exam-readiness-card">
+                <View style={styles.progressHead}>
+                  <AppText weight="medium" size={15}>Readiness snapshot</AppText>
+                  <AppText size={12} color={colors.muted}>{d.readiness.readiness_status.replace(/_/g, ' ')}</AppText>
+                </View>
+                <AppText size={13} color={colors.muted}>
+                  {`Coverage: ${d.readiness.coverage.encountered}/${d.readiness.coverage.total_words} (${d.readiness.coverage.coverage_pct}%) · Due reviews: ${d.readiness.retention.due_words} · Weak words: ${d.readiness.adaptive_remediation.weak_words_count}`}
+                </AppText>
+                <AppText size={12} color={colors.muted} style={{ marginTop: 4 }}>
+                  {d.readiness.assessment_performance.evidence_status === 'sufficient'
+                    ? `Observed accuracy: ${d.readiness.assessment_performance.accuracy_pct}% across ${d.readiness.assessment_performance.attempts_in_window} attempts`
+                    : 'Observed accuracy: complete at least 5 practice answers to estimate'}
+                </AppText>
+              </View>
+            ) : null}
+
+            {d.pathway && d.pathway.steps.length > 0 && !d.locked ? (
+              <View style={{ gap: 8, marginTop: 4 }} testID="exam-pathway">
+                <AppText weight="medium" size={16}>Recommended pathway</AppText>
+                {d.pathway.steps.slice(0, 3).map((step) => (
+                  <Pressable
+                    key={step.kind}
+                    onPress={() => router.push(step.href as any)}
+                    style={styles.wordRow}
+                    testID={`exam-pathway-${step.kind}`}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <AppText weight="medium" size={14}>{`${step.category === 'scheduled_review' ? 'Scheduled review' : 'Adaptive practice'}: ${step.title}`}</AppText>
+                      <AppText size={12} color={colors.muted} style={{ marginTop: 2 }}>{step.reason}</AppText>
+                    </View>
+                    <Icon name="chevron-right" size={18} color={colors.brand} />
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
 
             {!d.is_active ? (
               <Button label="Set as my exam goal" icon="target" variant="secondary" onPress={setActive} style={{ marginTop: 16 }} testID="set-exam-goal-button" />
