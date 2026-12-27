@@ -978,3 +978,99 @@ def build_adaptive_insights(
         "recommendations": recommendations,
         "effectiveness": effectiveness,
     }
+
+
+def build_word_adaptive_context(
+    word_id: str,
+    word_doc: Dict[str, Any],
+    progress: Optional[Dict[str, Any]],
+    events: Iterable[Dict[str, Any]],
+    words: Dict[str, Dict[str, Any]],
+    now: datetime,
+) -> Dict[str, Any]:
+    """Build unified, FSRS-authoritative adaptive context for one word detail view.
+
+    Strictly reuses `detect_confusion_pairs` and `build_weakness_model` as the
+    single source of truth. Never modifies FSRS state or fabricates weakness
+    when evidence is insufficient.
+    """
+    now_aware = _aware(now) or datetime.now(timezone.utc)
+    prog_dict = progress if isinstance(progress, dict) else None
+    word_map = dict(words) if isinstance(words, dict) else {}
+    if isinstance(word_id, str) and word_id and isinstance(word_doc, dict):
+        word_map.setdefault(word_id, word_doc)
+
+    # Filter events to this word (plus any confusion pairs referencing it)
+    ev_list = [e for e in events if isinstance(e, dict)]
+    word_events = [
+        e for e in ev_list
+        if _safe_props(e).get("word_id") == word_id or _safe_props(e).get("confused_with") == word_id
+    ]
+    prog_list = [prog_dict] if prog_dict else []
+
+    due = _aware(prog_dict.get("next_review_at")) if prog_dict else None
+    is_due = bool(due and due <= now_aware)
+    is_overdue = bool(due and now_aware - due >= sr.OVERDUE_AFTER)
+    review_status = {
+        "status": (prog_dict or {}).get("status") or "NEW",
+        "is_due": is_due,
+        "is_overdue": is_overdue,
+        "next_review_at": due.isoformat() if due else None,
+        "srs_stability": (prog_dict or {}).get("srs_stability"),
+    }
+
+    confusion_pairs = detect_confusion_pairs(word_events, word_map, now=now_aware)
+    model = build_weakness_model(prog_list, word_events, word_map, now_aware)
+    weak_entry = next((w for w in model["weak_words"] if w["word_id"] == word_id), None)
+    word_attempts = sum(
+        1
+        for e in _dedupe_safe(word_events)
+        if _safe_props(e).get("word_id") == word_id
+        and _parse_correct(_safe_props(e).get("correct")) is not None
+        and (ts := _aware(e.get("created_at"))) is not None
+        and (now_aware - timedelta(days=pi.WINDOW_DAYS)) <= ts <= now_aware
+    )
+    evidence_level = _evidence_level(word_attempts, MIN_MODE_ATTEMPTS)
+
+    recommended_action: Optional[Dict[str, Any]] = None
+    if is_due:
+        recommended_action = {
+            "kind": "review",
+            "category": "scheduled_review",
+            "title": "Complete scheduled FSRS review",
+            "reason": "This word is due for review according to your FSRS-6 schedule.",
+            "mode": "mixed_adaptive",
+            "href": f"/session?source=list&ref={word_id}&mode=mixed_adaptive",
+        }
+    elif confusion_pairs:
+        top = confusion_pairs[0]
+        recommended_action = {
+            "kind": "confusion_remediation",
+            "category": "supplementary_practice",
+            "title": f"Distinguish “{top['word_a']}” vs “{top['word_b']}”",
+            "reason": top["reason"],
+            "mode": top["mode"],
+            "href": top["href"],
+        }
+    elif weak_entry:
+        recommended_action = {
+            "kind": "weak_word_remediation",
+            "category": "supplementary_practice",
+            "title": "Reinforce this word",
+            "reason": "; ".join(weak_entry["reasons"]) or "Recent practice shows repeated mistakes.",
+            "mode": "mixed_adaptive",
+            "href": f"/session?source=list&ref={word_id}&mode=mixed_adaptive",
+        }
+
+    return {
+        "fsrs_authoritative": True,
+        "word_id": word_id,
+        "review_status": review_status,
+        "is_weak": weak_entry is not None,
+        "weakness_reasons": weak_entry["reasons"] if weak_entry else [],
+        "evidence_level": evidence_level,
+        "attempts_in_window": word_attempts,
+        "insufficient_data": evidence_level == "insufficient",
+        "confusion_pairs": confusion_pairs,
+        "recommended_action": recommended_action,
+    }

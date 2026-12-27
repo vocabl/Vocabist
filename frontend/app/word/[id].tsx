@@ -66,6 +66,32 @@ type Detail = {
     completeness: { score: number; populated: number; total: number; missing: string[] };
     learning_stages?: { key: string; label: string; state: 'done' | 'ready' | 'locked'; action: string }[];
   };
+  /** M1.3 unified FSRS-authoritative adaptive context for this word. */
+  adaptive_context?: null | {
+    fsrs_authoritative: boolean;
+    word_id: string;
+    review_status: {
+      status: string;
+      is_due: boolean;
+      is_overdue: boolean;
+      next_review_at: string | null;
+      srs_stability?: number | null;
+    };
+    is_weak: boolean;
+    weakness_reasons: string[];
+    evidence_level: string;
+    attempts_in_window: number;
+    insufficient_data: boolean;
+    confusion_pairs: { word_a_id: string; word_b_id: string; word_a: string; word_b: string; frequency: number; href: string; reason: string }[];
+    recommended_action: null | {
+      kind: string;
+      category: 'scheduled_review' | 'supplementary_practice';
+      title: string;
+      reason: string;
+      mode: string;
+      href: string;
+    };
+  };
 };
 type Coach = { explanation: string; example: string; mnemonic: string };
 
@@ -339,6 +365,57 @@ function WordLesson({ id }: { id: string }) {
                     </Pressable>
                   ))}
                 </View>
+              ) : null}
+            </View>
+          ) : null}
+          {d?.adaptive_context ? (
+            <View
+              style={{
+                marginTop: 12,
+                gap: 6,
+                padding: 10,
+                borderRadius: 12,
+                backgroundColor: colors.surfaceSecondary,
+              }}
+              testID="word-adaptive-context"
+            >
+              <AppText variant="caption" color={colors.muted}>
+                {d.adaptive_context.review_status.is_due
+                  ? (d.adaptive_context.review_status.is_overdue
+                    ? 'FSRS-6 review status: Overdue for scheduled review'
+                    : 'FSRS-6 review status: Due for scheduled review')
+                  : (d.adaptive_context.review_status.next_review_at
+                    ? `FSRS-6 review status: Scheduled (${d.adaptive_context.review_status.status})`
+                    : `FSRS-6 review status: ${d.adaptive_context.review_status.status}`)}
+              </AppText>
+              {d.adaptive_context.is_weak ? (
+                <AppText variant="caption" color={colors.onSurface} testID="word-adaptive-weakness">
+                  {`Needs reinforcement (${d.adaptive_context.evidence_level} evidence): ${d.adaptive_context.weakness_reasons.join(' · ')}`}
+                </AppText>
+              ) : null}
+              {d.adaptive_context.confusion_pairs.length > 0 ? (
+                <AppText variant="caption" color={colors.onSurface} testID="word-adaptive-confusion">
+                  {d.adaptive_context.confusion_pairs[0].reason}
+                </AppText>
+              ) : null}
+              {d.adaptive_context.recommended_action ? (
+                <Pressable
+                  onPress={() => router.push(d.adaptive_context!.recommended_action!.href as any)}
+                  accessibilityRole="button"
+                  accessibilityLabel={d.adaptive_context.recommended_action.title}
+                  testID="word-adaptive-action"
+                  style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 }, pressed && { opacity: 0.75 }]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <AppText variant="bodyStrong" color={colors.brand}>
+                      {`${d.adaptive_context.recommended_action.category === 'scheduled_review' ? 'Scheduled review' : 'Adaptive practice'}: ${d.adaptive_context.recommended_action.title}`}
+                    </AppText>
+                    <AppText variant="caption" color={colors.muted}>
+                      {d.adaptive_context.recommended_action.reason}
+                    </AppText>
+                  </View>
+                  <Icon name="chevron-right" size={18} color={colors.brand} />
+                </Pressable>
               ) : null}
             </View>
           ) : null}
