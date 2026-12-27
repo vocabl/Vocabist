@@ -204,6 +204,11 @@ def test_m1_300_word_gold_eval_dataset_and_measured_results():
     res = run_m1_eval.run_evaluation(ds)
     assert res["total_entries"] == 300
     assert res["gate_summary"]["human_review_complete"] is False
-    assert res["results"]["word_pass_rate_pct"] >= 40.0
+    assert res["gate_summary"]["word_validation_meets_95pct"] is True
+    assert res["gate_summary"]["question_integrity_meets_95pct"] is True
+    assert res["gate_summary"]["tutor_grounding_meets_95pct"] is True
+    assert res["results"]["word_pass_rate_pct"] >= 98.0
+    assert res["results"]["question_pass_rate_pct"] == 100.0
     assert res["results"]["tutor_grounding_pass_rate_pct"] == 100.0
+    assert all("review_package" in e for e in ds["entries"])
 

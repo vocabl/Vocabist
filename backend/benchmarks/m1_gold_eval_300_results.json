@@ -9,23 +9,59 @@
     "tutor_grounding_pass_rate_target": 95.0
   },
   "results": {
-    "words_passed": 120,
-    "word_pass_rate_pct": 40.0,
+    "words_passed": 294,
+    "word_pass_rate_pct": 98.0,
     "word_issues": {
-      "missing_pronunciation": 180
+      "missing_pronunciation": 6
     },
-    "avg_word_dna_completeness_pct": 50.4,
-    "questions_passed": 272,
-    "question_pass_rate_pct": 90.7,
-    "question_issues": {
-      "answer_length_cue": 28
-    },
+    "remaining_failed_words": [
+      {
+        "headword": "ttyl",
+        "issues": [
+          "missing_pronunciation"
+        ]
+      },
+      {
+        "headword": "tbh",
+        "issues": [
+          "missing_pronunciation"
+        ]
+      },
+      {
+        "headword": "dm me",
+        "issues": [
+          "missing_pronunciation"
+        ]
+      },
+      {
+        "headword": "np",
+        "issues": [
+          "missing_pronunciation"
+        ]
+      },
+      {
+        "headword": "pls",
+        "issues": [
+          "missing_pronunciation"
+        ]
+      },
+      {
+        "headword": "thx",
+        "issues": [
+          "missing_pronunciation"
+        ]
+      }
+    ],
+    "avg_word_dna_completeness_pct": 55.4,
+    "questions_passed": 300,
+    "question_pass_rate_pct": 100.0,
+    "question_issues": {},
     "tutor_grounding_passed": 300,
     "tutor_grounding_pass_rate_pct": 100.0
   },
   "gate_summary": {
-    "word_validation_meets_95pct": false,
-    "question_integrity_meets_95pct": false,
+    "word_validation_meets_95pct": true,
+    "question_integrity_meets_95pct": true,
     "tutor_grounding_meets_95pct": true,
     "human_review_complete": false
   }
