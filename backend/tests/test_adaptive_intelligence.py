@@ -187,3 +187,163 @@ async def test_adaptive_endpoints_user_scoped_and_validated(monkeypatch):
     with pytest.raises(server.HTTPException) as exc:
         await server.adaptive_effectiveness(started_at="not-a-date", user=user)
     assert exc.value.status_code == 422
+
+
+def test_strict_boolean_correctness_rejects_strings_and_non_bools():
+    bad_events = [
+        _ev("b1", "w_lucid", "multiple_choice", "false", days_ago=1),
+        _ev("b2", "w_lucid", "multiple_choice", "true", days_ago=1),
+        _ev("b3", "w_lucid", "multiple_choice", None, days_ago=1),
+        _ev("b4", "w_lucid", "multiple_choice", 1, days_ago=1),
+        _ev("b5", "w_lucid", "multiple_choice", 0, days_ago=1),
+        _ev("b6", "w_lucid", "multiple_choice", [], days_ago=1),
+        _ev("ok1", "w_lucid", "multiple_choice", False, days_ago=1),
+    ]
+    report = ai.classify_learner_events(bad_events)
+    assert report["total_attempts"] == 1
+    assert report["skipped_invalid_attempts"] == 6
+    assert ai.classify_error_categories(correct="false", mode="multiple_choice") == []
+
+
+def test_malformed_word_dna_relations_handled_safely():
+    weird_words = {
+        "w_a": {"id": "w_a", "headword": "alpha", "relations": {"confusing_words": ["beta", 123, None, {"ref": ""}, {"headword": "Beta"}]}},
+        "w_b": {"id": "w_b", "headword": "beta", "relations": "not-a-dict"},
+    }
+    events = [
+        _ev("m1", "w_a", "multiple_choice", False, confused_with="w_b", days_ago=2),
+        _ev("m2", "w_a", "fill_blank", False, confused_with="w_b", days_ago=1),
+    ]
+    pairs = ai.detect_confusion_pairs(events, weird_words)
+    assert len(pairs) == 1
+    assert pairs[0]["verified_relation"] is True
+
+
+def test_timestamps_response_times_and_generators():
+    # Missing, malformed, naive, and future timestamps
+    events = [
+        {"created_at": None, "props": {"attempt_id": "t1", "word_id": "w_lucid", "mode": "multiple_choice", "correct": False}},
+        {"created_at": "not-a-ts", "props": {"attempt_id": "t2", "word_id": "w_lucid", "mode": "multiple_choice", "correct": False}},
+        {"created_at": (NOW + timedelta(days=5)).isoformat(), "props": {"attempt_id": "t3", "word_id": "w_lucid", "mode": "multiple_choice", "correct": False}},
+        {"created_at": (NOW - timedelta(days=1)).replace(tzinfo=None).isoformat(), "props": {"attempt_id": "t4", "word_id": "w_lucid", "mode": "multiple_choice", "correct": True}},
+    ]
+    model = ai.build_weakness_model([], events, WORDS, NOW)
+    assert model["undated_events_skipped"] == 2
+    assert model["skills"][0]["answered"] == 1  # only naive->UTC valid past event counted
+
+    # Invalid / extreme response_ms
+    for bad_ms in (-10, True, False, float("nan"), float("inf"), "abc", 999_999_999):
+        r = ai.analyze_response_time(bad_ms, "multiple_choice", True)
+        assert r["status"] == "timing_invalid"
+        assert r["is_slow"] is False
+        assert r["response_ms"] is None
+
+    # Future & malformed remediation timestamps
+    assert ai.measure_remediation_effectiveness(events, NOW + timedelta(days=2), now=NOW)["evidence_status"] == "future_remediation_timestamp"
+    assert ai.measure_remediation_effectiveness(events, "bad-date", now=NOW)["evidence_status"] == "invalid_remediation_timestamp"
+
+    # One-pass generators work cleanly across multiple passes
+    gen_events = (_ev(f"g{i}", "w_affect", "multiple_choice", False, confused_with="w_effect", days_ago=1) for i in range(3))
+    gen_progs = ({"word_id": "w_affect", "times_seen": 3, "status": "LEARNING", "recent_results": [0, 0, 0]} for _ in range(1))
+    recs = ai.prioritise_adaptive_practice(gen_progs, gen_events, WORDS, NOW)
+    assert any(r["kind"] == "confusion_remediation" for r in recs)
+
+
+def test_all_nine_skills_have_supported_remediation_targets():
+    assert set(ai.SKILL_KEYS) == set(ai.SKILL_REMEDIATION_MAP.keys())
+    for sk, (mode, title, reason, target_kind) in ai.SKILL_REMEDIATION_MAP.items():
+        assert mode and title and reason
+        assert target_kind in ("list", "word_page")
+
+
+def test_http_adaptive_auth_validation_and_two_user_isolation(monkeypatch):
+    from fastapi.testclient import TestClient
+    import server
+    import session_tokens
+
+    now = datetime.now(timezone.utc)
+    tok_a = "tok-user-a-valid-00000000000000000000"
+    tok_b = "tok-user-b-valid-00000000000000000000"
+    tok_exp = "tok-expired-000000000000000000000000"
+
+    sessions = {
+        session_tokens.hash_token(tok_a): {"user_id": "user_00000000000a", "expires_at": now + timedelta(days=1)},
+        session_tokens.hash_token(tok_b): {"user_id": "user_00000000000b", "expires_at": now + timedelta(days=1)},
+        session_tokens.hash_token(tok_exp): {"user_id": "user_00000000000a", "expires_at": now - timedelta(hours=1)},
+    }
+    users = {
+        "user_00000000000a": {"user_id": "user_00000000000a", "email": "a@example.com", "tier": "free"},
+        "user_00000000000b": {"user_id": "user_00000000000b", "email": "b@example.com", "tier": "free"},
+    }
+    seen_progress_uids = []
+    seen_event_uids = []
+
+    async def _get_session(token_hash):
+        return sessions.get(token_hash)
+
+    async def _get_user(uid):
+        return users.get(uid)
+
+    async def _get_progress(uid):
+        seen_progress_uids.append(uid)
+        if uid == "user_00000000000a":
+            return [{"word_id": "w_affect", "times_seen": 4, "status": "LEARNING", "recent_results": [0, 0, 1], "next_review_at": (now - timedelta(days=2)).isoformat()}]
+        return []
+
+    async def _get_events(uid, since):
+        seen_event_uids.append(uid)
+        if uid == "user_00000000000a":
+            return [
+                _ev("ea1", "w_affect", "multiple_choice", False, confused_with="w_effect", days_ago=2),
+                _ev("ea2", "w_affect", "fill_blank", False, confused_with="w_effect", days_ago=1),
+            ]
+        return []
+
+    monkeypatch.setattr(server.repo, "get_session", _get_session)
+    monkeypatch.setattr(server.repo, "get_user_by_id", _get_user)
+    monkeypatch.setattr(server.repo, "get_all_progress", _get_progress)
+    monkeypatch.setattr(server.repo, "get_answer_events_since", _get_events)
+    monkeypatch.setattr(server, "all_words_cache", AsyncMock(return_value=list(WORDS.values())))
+
+    client = TestClient(server.app)
+
+    # 1. Unauthenticated requests rejected with 401 on every adaptive endpoint
+    for method, path in [
+        ("GET", "/api/adaptive/insights"),
+        ("GET", "/api/adaptive/confusion-pairs"),
+        ("GET", "/api/adaptive/weak-words"),
+        ("GET", "/api/adaptive/remediation"),
+        ("POST", "/api/adaptive/session/start"),
+        ("GET", "/api/adaptive/effectiveness"),
+    ]:
+        resp = client.request(method, path, json={} if method == "POST" else None)
+        assert resp.status_code == 401, (method, path, resp.status_code)
+
+    # 2. Invalid and expired tokens rejected with 401
+    assert client.get("/api/adaptive/insights", headers={"Authorization": "Bearer invalid-token"}).status_code == 401
+    assert client.get("/api/adaptive/insights", headers={"Authorization": f"Bearer {tok_exp}"}).status_code == 401
+
+    # 3. User A sees own confusion pair & weak words; User B sees empty isolated state
+    h_a = {"Authorization": f"Bearer {tok_a}"}
+    h_b = {"Authorization": f"Bearer {tok_b}"}
+    r_a = client.get("/api/adaptive/confusion-pairs", headers=h_a)
+    r_b = client.get("/api/adaptive/confusion-pairs", headers=h_b)
+    assert r_a.status_code == 200 and r_a.json()["total"] == 1
+    assert r_b.status_code == 200 and r_b.json()["total"] == 0
+    assert client.get("/api/adaptive/weak-words", headers=h_b).json()["weak_words"] == []
+    assert "user_00000000000a" in seen_progress_uids and "user_00000000000b" in seen_progress_uids
+    assert "user_00000000000a" in seen_event_uids and "user_00000000000b" in seen_event_uids
+
+    # 4. Cannot override user_id in request body (extra="forbid" -> 422)
+    assert client.post("/api/adaptive/session/start", headers=h_b, json={"user_id": "user_00000000000a"}).status_code == 422
+
+    # 5. Unknown requested remediation kind returns 404 (no silent fallback)
+    assert client.post("/api/adaptive/session/start", headers=h_a, json={"kind": "does_not_exist"}).status_code == 404
+
+    # 6. Strict query parameter validation -> 422
+    assert client.get("/api/adaptive/insights?minutes=1", headers=h_a).status_code == 422
+    assert client.get("/api/adaptive/confusion-pairs?offset=-1", headers=h_a).status_code == 422
+    assert client.get("/api/adaptive/confusion-pairs?limit=500", headers=h_a).status_code == 422
+    future_ts = (now + timedelta(days=5)).isoformat().replace("+00:00", "Z")
+    assert client.get(f"/api/adaptive/effectiveness?started_at={future_ts}", headers=h_a).status_code == 422
+

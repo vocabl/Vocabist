@@ -12,6 +12,7 @@ FSRS-6 remains the sole authority for review scheduling and MASTERED promotion.
 """
 from __future__ import annotations
 
+import math
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
@@ -27,6 +28,7 @@ MIN_MODE_ATTEMPTS = 3                                 # 3+ attempts for mode-lev
 MIN_REMEDIATION_ATTEMPTS = 3                          # 3+ pre and 3+ post attempts before claiming improvement
 REPEATED_MISTAKE_MIN = 2                              # 2+ misses in last 3 answers
 EFFECTIVENESS_WINDOW_DAYS = 7                         # 7-day post-remediation window
+MAX_VALID_RESPONSE_MS = 600_000                       # 10 minutes; larger values are treated as invalid/idle timing
 
 # Mode-specific response-time multipliers relative to smart_review.SLOW_ANSWER_MS (25_000 ms)
 MODE_TIME_MULTIPLIER: Dict[str, float] = {
@@ -66,18 +68,120 @@ SKILL_KEYS = (
     "listening",
 )
 
+# Supported remediation targets for all 9 skills (uses existing modes/routes only)
+SKILL_REMEDIATION_MAP: Dict[str, Tuple[str, str, str, str]] = {
+    # skill: (mode, title, reason, target_kind)
+    "recognition": ("multiple_choice", "Recognition remediation", "Your basic word recognition needs more practice.", "list"),
+    "recall": ("definition_recall", "Recall remediation", "Your meaning recall needs more practice.", "list"),
+    "context": ("fill_blank", "Context remediation", "Your contextual usage needs more practice.", "list"),
+    "nuance": ("confusing_words", "Nuance distinction", "Distinguishing similar words needs more practice.", "list"),
+    "sentence_construction": ("sentence_usage", "Sentence construction practice", "Building natural sentences needs more practice.", "list"),
+    "independent_usage": ("sentence_usage", "Independent usage practice", "Using words independently in your own sentences needs more practice.", "word_page"),
+    "spelling": ("spelling", "Spelling remediation", "Your spelling accuracy needs more practice.", "list"),
+    "collocations": ("collocation", "Collocation remediation", "Your collocation choices need more practice.", "list"),
+    "listening": ("listening_choice", "Listening remediation", "Your listening recognition needs more practice.", "list"),
+}
+
 
 def _aware(v: Any) -> Optional[datetime]:
-    if v is None:
+    """Parse a datetime or ISO-8601 string into timezone-aware UTC datetime, or None."""
+    if v is None or isinstance(v, (bool, int, float)):
         return None
     if isinstance(v, str):
+        raw = v.strip()
+        if not raw:
+            return None
         try:
-            v = datetime.fromisoformat(v.replace("Z", "+00:00"))
+            v = datetime.fromisoformat(raw.replace("Z", "+00:00"))
         except ValueError:
             return None
     if not isinstance(v, datetime):
         return None
     return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
+
+
+def _parse_correct(value: Any) -> Optional[bool]:
+    """Strictly validate correctness as an actual boolean (never truthy strings like 'false')."""
+    if isinstance(value, bool):
+        return value
+    return None
+
+
+def _safe_props(ev: Any) -> Dict[str, Any]:
+    if not isinstance(ev, dict):
+        return {}
+    p = ev.get("props")
+    return p if isinstance(p, dict) else {}
+
+
+def _safe_recent_results(value: Any) -> List[int]:
+    if not isinstance(value, list):
+        return []
+    out: List[int] = []
+    for x in value:
+        if isinstance(x, bool):
+            out.append(1 if x else 0)
+        elif isinstance(x, int) and x in (0, 1):
+            out.append(x)
+    return out
+
+
+def _safe_positive_int(value: Any, default: int, *, minimum: int = 1, maximum: int = 1000) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return default
+    if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
+        return default
+    n = int(value)
+    return max(minimum, min(maximum, n))
+
+
+def _extract_confusing_refs(word_doc: Any) -> Set[str]:
+    """Safely extract lowercase ref/headword strings from dict- or string-form Word DNA relations."""
+    if not isinstance(word_doc, dict):
+        return set()
+    rel = word_doc.get("relations")
+    if not isinstance(rel, dict):
+        return set()
+    raw = rel.get("confusing_words")
+    if not isinstance(raw, list):
+        return set()
+    refs: Set[str] = set()
+    for item in raw:
+        if isinstance(item, dict):
+            ref = item.get("ref")
+            hw = item.get("headword")
+            if isinstance(ref, str) and ref.strip():
+                refs.add(ref.strip().lower())
+            if isinstance(hw, str) and hw.strip():
+                refs.add(hw.strip().lower())
+        elif isinstance(item, str) and item.strip():
+            refs.add(item.strip().lower())
+    return refs
+
+
+def _valid_response_ms(value: Any) -> Optional[int]:
+    """Return validated response_ms in [0, MAX_VALID_RESPONSE_MS], else None."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, float):
+        if math.isnan(value) or math.isinf(value):
+            return None
+        ms = int(round(value))
+    elif isinstance(value, int):
+        ms = value
+    elif isinstance(value, str):
+        try:
+            f = float(value.strip())
+        except ValueError:
+            return None
+        if math.isnan(f) or math.isinf(f):
+            return None
+        ms = int(round(f))
+    else:
+        return None
+    if ms < 0 or ms > MAX_VALID_RESPONSE_MS:
+        return None
+    return ms
 
 
 def _evidence_level(attempts: int, min_sufficient: int = MIN_SKILL_ATTEMPTS) -> str:
@@ -95,15 +199,12 @@ def slow_threshold_ms(mode: Optional[str]) -> int:
 
 def analyze_response_time(response_ms: Optional[Any], mode: Optional[str], correct: bool) -> Dict[str, Any]:
     """Classify response timing without treating slow correct answers as knowledge failures."""
-    if response_ms is None:
-        return {"status": "timing_missing", "is_slow": False, "threshold_ms": slow_threshold_ms(mode), "response_ms": None}
-    try:
-        ms = int(response_ms)
-    except (TypeError, ValueError):
-        return {"status": "timing_missing", "is_slow": False, "threshold_ms": slow_threshold_ms(mode), "response_ms": None}
-    if ms < 0:
-        return {"status": "timing_missing", "is_slow": False, "threshold_ms": slow_threshold_ms(mode), "response_ms": None}
     threshold = slow_threshold_ms(mode)
+    if response_ms is None:
+        return {"status": "timing_missing", "is_slow": False, "threshold_ms": threshold, "response_ms": None}
+    ms = _valid_response_ms(response_ms)
+    if ms is None:
+        return {"status": "timing_invalid", "is_slow": False, "threshold_ms": threshold, "response_ms": None}
     is_slow = ms > threshold
     if not is_slow:
         status = "normal_correct" if correct else "normal_incorrect"
@@ -122,16 +223,19 @@ def classify_error_categories(
     question_type: Optional[str] = None,
 ) -> List[str]:
     """Deterministically classify one practice attempt into ERROR_CATEGORIES."""
+    parsed_correct = _parse_correct(correct)
+    if parsed_correct is None:
+        return []
     m = str(mode or question_type or "").lower()
     cats: List[str] = []
-    timing = analyze_response_time(response_ms, m, correct)
+    timing = analyze_response_time(response_ms, m, parsed_correct)
 
-    if correct:
+    if parsed_correct:
         if timing["is_slow"]:
             cats.append("slow_uncertain_response")
         return cats
 
-    if confused_with:
+    if isinstance(confused_with, str) and confused_with.strip():
         cats.append("confusable_word_substitution")
     if m == "collocation":
         cats.append("collocation_mistake")
@@ -155,11 +259,17 @@ def classify_error_categories(
     if timing["is_slow"]:
         cats.append("slow_uncertain_response")
 
-    tail = list(recent_results or [])[-3:]
+    tail = _safe_recent_results(recent_results)[-3:]
     if tail.count(0) >= REPEATED_MISTAKE_MIN:
         cats.append("repeated_mistake")
 
     return cats
+
+
+def _dedupe_safe(events: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Materialise and deduplicate dict events safely (supports one-pass generators)."""
+    raw_list = [e for e in events if isinstance(e, dict) and isinstance(e.get("props"), dict)]
+    return pi.dedupe_answers(raw_list)
 
 
 def classify_learner_events(
@@ -168,19 +278,26 @@ def classify_learner_events(
 ) -> Dict[str, Any]:
     """Classify deduplicated answer_submitted events into structured error diagnostics."""
     p_map = progress_by_word or {}
-    deduped = pi.dedupe_answers(events)
+    deduped = _dedupe_safe(events)
     category_counts: Counter[str] = Counter()
     classified: List[Dict[str, Any]] = []
     slow_correct = 0
     slow_incorrect = 0
     timing_missing = 0
+    timing_invalid = 0
+    skipped_invalid_correct = 0
+    valid_attempts = 0
 
     for ev in deduped:
-        props = ev.get("props") or {}
+        props = _safe_props(ev)
         wid = props.get("word_id")
-        if not wid:
+        if not isinstance(wid, str) or not wid.strip():
             continue
-        correct = bool(props.get("correct"))
+        correct = _parse_correct(props.get("correct"))
+        if correct is None:
+            skipped_invalid_correct += 1
+            continue
+        valid_attempts += 1
         mode = props.get("mode")
         confused_with = props.get("confused_with")
         response_ms = props.get("response_ms")
@@ -188,6 +305,8 @@ def classify_learner_events(
         timing = analyze_response_time(response_ms, mode, correct)
         if timing["status"] == "timing_missing":
             timing_missing += 1
+        elif timing["status"] == "timing_invalid":
+            timing_invalid += 1
         elif timing["status"] == "slow_correct_hesitation":
             slow_correct += 1
         elif timing["status"] == "slow_incorrect":
@@ -196,7 +315,7 @@ def classify_learner_events(
         cats = classify_error_categories(
             correct=correct,
             mode=mode,
-            confused_with=confused_with,
+            confused_with=confused_with if isinstance(confused_with, str) else None,
             response_ms=response_ms,
             recent_results=prog.get("recent_results"),
             question_type=props.get("question_type"),
@@ -211,7 +330,7 @@ def classify_learner_events(
                 "correct": correct,
                 "error_categories": cats,
                 "primary_category": cats[0],
-                "confused_with": confused_with,
+                "confused_with": confused_with if isinstance(confused_with, str) else None,
                 "response_ms": timing["response_ms"],
                 "timing_status": timing["status"],
                 "created_at": ev.get("created_at"),
@@ -219,14 +338,17 @@ def classify_learner_events(
             })
 
     return {
-        "total_attempts": len(deduped),
+        "total_attempts": valid_attempts,
+        "skipped_invalid_attempts": skipped_invalid_correct,
         "error_events": classified,
         "category_counts": dict(category_counts),
         "response_time": {
             "threshold_base_ms": sr.SLOW_ANSWER_MS,
+            "max_valid_ms": MAX_VALID_RESPONSE_MS,
             "slow_correct_hesitations": slow_correct,
             "slow_incorrect": slow_incorrect,
             "timing_missing": timing_missing,
+            "timing_invalid": timing_invalid,
         },
     }
 
@@ -242,46 +364,54 @@ def detect_confusion_pairs(
     Requires at least `min_occurrences` (default 2) wrong answers selecting the
     confused word. Never infers a confusion pair from a single isolated mistake.
     """
-    deduped = pi.dedupe_answers(events)
+    threshold = _safe_positive_int(min_occurrences, CONFUSION_MIN_OCCURRENCES, minimum=2, maximum=50)
+    deduped = _dedupe_safe(events)
     buckets: Dict[Tuple[str, str], List[Dict[str, Any]]] = defaultdict(list)
 
     for ev in deduped:
-        props = ev.get("props") or {}
+        props = _safe_props(ev)
         a, b = props.get("word_id"), props.get("confused_with")
-        if not a or not b or a == b:
+        if not isinstance(a, str) or not isinstance(b, str) or not a or not b or a == b:
             continue
         if a not in words or b not in words:
             continue
-        key = tuple(sorted((str(a), str(b))))
+        if _parse_correct(props.get("correct")) is None:
+            continue
+        key = tuple(sorted((a, b)))
         buckets[key].append(ev)
 
     pairs: List[Dict[str, Any]] = []
     for (a, b), rows in buckets.items():
-        wrong_rows = [r for r in rows if not bool((r.get("props") or {}).get("correct"))]
-        if len(wrong_rows) < min_occurrences:
+        wrong_rows = [r for r in rows if _parse_correct(_safe_props(r).get("correct")) is False]
+        if len(wrong_rows) < threshold:
             continue
-        modes = sorted({str((r.get("props") or {}).get("mode") or "unknown") for r in wrong_rows})
-        # Check if recent half improved vs earlier half (requires at least 2 later attempts)
-        sorted_all = sorted(rows, key=lambda r: _aware(r.get("created_at")) or datetime.min.replace(tzinfo=timezone.utc))
+        modes = sorted({str(_safe_props(r).get("mode") or "unknown") for r in wrong_rows})
+        dated_rows = [(ts, r) for r in rows if (ts := _aware(r.get("created_at"))) is not None]
+        dated_rows.sort(key=lambda pair: pair[0])
+        sorted_all = [r for _, r in dated_rows]
+
         mid = len(sorted_all) // 2
         improving: Optional[bool] = None
         if len(sorted_all) >= 4 and mid > 0:
-            early_err = sum(1 for r in sorted_all[:mid] if not bool((r.get("props") or {}).get("correct"))) / len(sorted_all[:mid])
-            late_err = sum(1 for r in sorted_all[mid:] if not bool((r.get("props") or {}).get("correct"))) / len(sorted_all[mid:])
+            early_err = sum(1 for r in sorted_all[:mid] if _parse_correct(_safe_props(r).get("correct")) is False) / len(sorted_all[:mid])
+            late_err = sum(1 for r in sorted_all[mid:] if _parse_correct(_safe_props(r).get("correct")) is False) / len(sorted_all[mid:])
             improving = late_err < early_err
 
-        # Reuse Word DNA / relations to indicate verified relationship without inventing one
-        rel_a = (words[a].get("relations") or {}) if isinstance(words[a].get("relations"), dict) else {}
-        conf_a = {str(x.get("ref") or x.get("headword") or x).lower() for x in (rel_a.get("confusing_words") or []) if x}
-        hw_b = str(words[b].get("headword") or "").lower()
-        verified_relation = (b.lower() in conf_a) or (hw_b in conf_a)
+        # Reuse Word DNA / relations safely (supports both dict-form and string-form entries)
+        conf_a = _extract_confusing_refs(words.get(a))
+        conf_b = _extract_confusing_refs(words.get(b))
+        hw_a = str((words.get(a) or {}).get("headword") or "").strip().lower()
+        hw_b = str((words.get(b) or {}).get("headword") or "").strip().lower()
+        verified_relation = (b.lower() in conf_a) or (hw_b in conf_a) or (a.lower() in conf_b) or (hw_a in conf_b)
 
         last_seen = sorted_all[-1].get("created_at") if sorted_all else None
+        word_a_name = (words.get(a) or {}).get("headword") or a
+        word_b_name = (words.get(b) or {}).get("headword") or b
         pairs.append({
             "word_a_id": a,
             "word_b_id": b,
-            "word_a": words[a].get("headword") or a,
-            "word_b": words[b].get("headword") or b,
+            "word_a": word_a_name,
+            "word_b": word_b_name,
             "frequency": len(wrong_rows),
             "total_interactions": len(rows),
             "modes": modes,
@@ -291,7 +421,7 @@ def detect_confusion_pairs(
             "last_confused_at": last_seen,
             "href": f"/session?source=list&ref={a},{b}&mode=multiple_choice",
             "mode": "multiple_choice",
-            "reason": f"You confused “{words[a].get('headword', a)}” and “{words[b].get('headword', b)}” {len(wrong_rows)} times.",
+            "reason": f"You confused “{word_a_name}” and “{word_b_name}” {len(wrong_rows)} times.",
         })
 
     pairs.sort(key=lambda p: (-p["frequency"], not p["cross_mode"], p["word_a"]))
@@ -332,18 +462,30 @@ def build_weakness_model(
       - general_progress
     Never collapses the entire learner profile into one arbitrary score.
     """
-    deduped = pi.dedupe_answers(events)
+    now_aware = _aware(now) or datetime.now(timezone.utc)
+    prog_list_all = [p for p in progresses if isinstance(p, dict)]
+    deduped = _dedupe_safe(events)
     skill_stats: Dict[str, Dict[str, int]] = {k: {"answered": 0, "correct": 0, "slow_correct": 0} for k in SKILL_KEYS}
     mode_stats: Dict[str, Dict[str, int]] = defaultdict(lambda: {"answered": 0, "correct": 0})
-    recent_cutoff = now - timedelta(days=pi.WINDOW_DAYS)
+    recent_cutoff = now_aware - timedelta(days=pi.WINDOW_DAYS)
+    undated_skipped = 0
+    invalid_skipped = 0
+    counted_events = 0
 
     for ev in deduped:
         ts = _aware(ev.get("created_at"))
-        if ts and ts < recent_cutoff:
+        # Do NOT count undated, malformed, or future events as current evidence
+        if ts is None or ts < recent_cutoff or ts > now_aware:
+            if ts is None:
+                undated_skipped += 1
             continue
-        props = ev.get("props") or {}
+        props = _safe_props(ev)
+        correct = _parse_correct(props.get("correct"))
+        if correct is None:
+            invalid_skipped += 1
+            continue
+        counted_events += 1
         mode = str(props.get("mode") or "unknown").lower()
-        correct = bool(props.get("correct"))
         sk = _skill_for_mode(mode)
         skill_stats[sk]["answered"] += 1
         mode_stats[mode]["answered"] += 1
@@ -353,9 +495,13 @@ def build_weakness_model(
             if analyze_response_time(props.get("response_ms"), mode, True)["is_slow"]:
                 skill_stats[sk]["slow_correct"] += 1
 
-    # Also track independent_usage from sentence_usage/context hits in progresses
-    prog_list = [p for p in progresses if p.get("word_id") in words and int(p.get("times_seen") or 0) > 0]
-    ctx_words = sum(1 for p in prog_list if int((p.get("skills") or {}).get("context") or 0) > 0)
+    # Also track independent_usage from context hits in progresses
+    prog_list = [p for p in prog_list_all if p.get("word_id") in words and _safe_positive_int(p.get("times_seen"), 0, minimum=0) > 0]
+    ctx_words = sum(
+        1
+        for p in prog_list
+        if isinstance(p.get("skills"), dict) and _safe_positive_int((p.get("skills") or {}).get("context"), 0, minimum=0) > 0
+    )
     if prog_list:
         skill_stats["independent_usage"]["answered"] = len(prog_list)
         skill_stats["independent_usage"]["correct"] = ctx_words
@@ -397,10 +543,10 @@ def build_weakness_model(
     word_weakness: List[Dict[str, Any]] = []
     for p in prog_list:
         wid = p["word_id"]
-        recent = list(p.get("recent_results") or [])[-3:]
+        recent = _safe_recent_results(p.get("recent_results"))[-3:]
         misses = recent.count(0)
         due = _aware(p.get("next_review_at"))
-        is_overdue = bool(due and now - due >= sr.OVERDUE_AFTER)
+        is_overdue = bool(due and now_aware - due >= sr.OVERDUE_AFTER)
         if p.get("status") != "MASTERED" and (misses >= REPEATED_MISTAKE_MIN or is_overdue):
             reasons = []
             if misses >= REPEATED_MISTAKE_MIN:
@@ -409,24 +555,26 @@ def build_weakness_model(
                 reasons.append("Review is overdue")
             word_weakness.append({
                 "word_id": wid,
-                "headword": words[wid].get("headword") or wid,
+                "headword": (words.get(wid) or {}).get("headword") or wid,
                 "status": p.get("status"),
                 "recent_misses": misses,
                 "is_overdue": is_overdue,
                 "mastery_score": p.get("mastery_score"),
-                "evidence_level": _evidence_level(int(p.get("times_seen") or 0), MIN_MODE_ATTEMPTS),
+                "evidence_level": _evidence_level(_safe_positive_int(p.get("times_seen"), 0, minimum=0), MIN_MODE_ATTEMPTS),
                 "reasons": reasons,
             })
     word_weakness.sort(key=lambda w: (-w["recent_misses"], not w["is_overdue"], w["headword"]))
 
     return {
         "window_days": pi.WINDOW_DAYS,
-        "general_progress": pi.vocabulary_counts(prog_list, now),
+        "general_progress": pi.vocabulary_counts(prog_list, now_aware),
         "skills": skills_out,
         "modes": modes_out,
         "weak_words": word_weakness,
         "weakest_skills": [s for s in skills_out if s["status"] == "weak"],
-        "insufficient_data": len(deduped) < MIN_SKILL_ATTEMPTS,
+        "insufficient_data": counted_events < MIN_SKILL_ATTEMPTS,
+        "undated_events_skipped": undated_skipped,
+        "invalid_events_skipped": invalid_skipped,
     }
 
 
@@ -442,11 +590,19 @@ def prioritise_adaptive_practice(
 ) -> List[Dict[str, Any]]:
     """Deterministic `mixed_adaptive` prioritisation with transparent reasons.
 
+    Materialises iterables so generators work safely across multiple passes.
     Never modifies FSRS intervals or MASTERED promotion.
     """
-    pairs = confusion_pairs if confusion_pairs is not None else detect_confusion_pairs(events, words)
-    model = weakness_model if weakness_model is not None else build_weakness_model(progresses, events, words, now)
-    base_recs = pr.recommendations(progresses, events, words, now, minutes=minutes)
+    now_aware = _aware(now) or datetime.now(timezone.utc)
+    prog_list = [p for p in progresses if isinstance(p, dict)]
+    ev_list = [e for e in events if isinstance(e, dict)]
+    safe_minutes = _safe_positive_int(minutes, 10, minimum=3, maximum=60)
+
+    pairs = confusion_pairs if confusion_pairs is not None else detect_confusion_pairs(ev_list, words)
+    model = weakness_model if weakness_model is not None else build_weakness_model(prog_list, ev_list, words, now_aware)
+    # Filter events to valid booleans before passing to legacy practice_recommendations
+    clean_events = [e for e in ev_list if _parse_correct(_safe_props(e).get("correct")) is not None]
+    base_recs = pr.recommendations(prog_list, clean_events, words, now_aware, minutes=safe_minutes)
 
     recs: List[Dict[str, Any]] = []
     seen_kinds: Set[str] = set()
@@ -497,33 +653,31 @@ def prioritise_adaptive_practice(
         })
         seen_kinds.add("struggling")
 
-    # 4. Weak skill-specific remediation
+    # 4. Weak skill-specific remediation (covers all 9 SKILL_KEYS using supported modes/routes)
     for sk in model.get("weakest_skills") or []:
-        mode_map = {
-            "recall": ("definition_recall", "Recall remediation", "Your meaning recall needs more practice."),
-            "context": ("fill_blank", "Context remediation", "Your contextual usage needs more practice."),
-            "collocations": ("collocation", "Collocation remediation", "Your collocation choices need more practice."),
-            "spelling": ("spelling", "Spelling remediation", "Your spelling accuracy needs more practice."),
-            "nuance": ("confusing_words", "Nuance distinction", "Distinguishing similar words needs more practice."),
-            "listening": ("listening_choice", "Listening remediation", "Your listening recognition needs more practice."),
-        }
-        if sk["skill"] in mode_map:
-            mode, title, reason = mode_map[sk["skill"]]
-            target_ids = [w["word_id"] for w in weak_words[:4]] or [p["word_id"] for p in list(progresses)[:4] if p.get("word_id") in words]
-            if target_ids:
-                recs.append({
-                    "kind": f"skill_{sk['skill']}",
-                    "priority": 3,
-                    "title": title,
-                    "reason": f"{reason} ({sk['accuracy']}% across {sk['answered']} attempts)",
-                    "word_ids": target_ids,
-                    "words": [{"id": i, "headword": words[i].get("headword") or i} for i in target_ids if i in words],
-                    "href": f"/session?source=list&ref={','.join(target_ids)}&mode={mode}",
-                    "mode": mode,
-                    "estimated_minutes": max(2, len(target_ids)),
-                    "evidence": {"skill": sk["skill"], "accuracy": sk["accuracy"], "answered": sk["answered"]},
-                    "priority_reason": f"Sufficient evidence shows weakness in {sk['skill']}.",
-                })
+        spec = SKILL_REMEDIATION_MAP.get(sk["skill"])
+        if not spec:
+            continue
+        mode, title, reason, target_kind = spec
+        target_ids = [w["word_id"] for w in weak_words[:4]] or [
+            p["word_id"] for p in prog_list[:4] if p.get("word_id") in words
+        ]
+        if not target_ids:
+            continue
+        href = f"/word/{target_ids[0]}" if target_kind == "word_page" else f"/session?source=list&ref={','.join(target_ids)}&mode={mode}"
+        recs.append({
+            "kind": f"skill_{sk['skill']}",
+            "priority": 3,
+            "title": title,
+            "reason": f"{reason} ({sk['accuracy']}% across {sk['answered']} attempts)",
+            "word_ids": target_ids,
+            "words": [{"id": i, "headword": (words.get(i) or {}).get("headword") or i} for i in target_ids if i in words],
+            "href": href,
+            "mode": mode,
+            "estimated_minutes": max(2, len(target_ids)),
+            "evidence": {"skill": sk["skill"], "accuracy": sk["accuracy"], "answered": sk["answered"]},
+            "priority_reason": f"Sufficient evidence shows weakness in {sk['skill']}.",
+        })
 
     # 5. Carry over non-duplicated existing recommendations (recall_gap, context_gap, path, etc.)
     for r in base_recs:
@@ -538,17 +692,22 @@ def measure_remediation_effectiveness(
     events: Iterable[Dict[str, Any]],
     remediation_started_at: Optional[datetime],
     *,
+    now: Optional[datetime] = None,
     target_word_ids: Optional[Set[str]] = None,
     min_attempts: int = MIN_REMEDIATION_ATTEMPTS,
 ) -> Dict[str, Any]:
     """Compare learner performance before and after remediation.
 
+    Handles missing, malformed, and future remediation timestamps explicitly.
+    Skips undated events rather than assigning them to the post-remediation window.
     Explicitly marks evidence_status="insufficient_data" when pre/post attempt
     counts are below `min_attempts`. Never equates correlation with proven causation.
     """
-    deduped = pi.dedupe_answers(events)
+    now_aware = _aware(now) or datetime.now(timezone.utc)
+    threshold = _safe_positive_int(min_attempts, MIN_REMEDIATION_ATTEMPTS, minimum=1, maximum=100)
+    deduped = _dedupe_safe(events)
     if target_word_ids:
-        deduped = [e for e in deduped if (e.get("props") or {}).get("word_id") in target_word_ids]
+        deduped = [e for e in deduped if _safe_props(e).get("word_id") in target_word_ids]
 
     if not remediation_started_at:
         return {
@@ -563,26 +722,60 @@ def measure_remediation_effectiveness(
         }
 
     cutoff = _aware(remediation_started_at)
-    window_end = cutoff + timedelta(days=EFFECTIVENESS_WINDOW_DAYS)
-    pre = [e for e in deduped if (_aware(e.get("created_at")) or cutoff) < cutoff]
-    post = [e for e in deduped if cutoff <= (_aware(e.get("created_at")) or cutoff) <= window_end]
+    if cutoff is None:
+        return {
+            "evidence_status": "invalid_remediation_timestamp",
+            "pre_attempts": 0,
+            "post_attempts": 0,
+            "pre_accuracy": None,
+            "post_accuracy": None,
+            "delta_accuracy_pct": None,
+            "outcome": "insufficient_data",
+            "note": "Remediation timestamp is invalid and cannot be compared.",
+        }
+    if cutoff > now_aware:
+        return {
+            "evidence_status": "future_remediation_timestamp",
+            "pre_attempts": 0,
+            "post_attempts": 0,
+            "pre_accuracy": None,
+            "post_accuracy": None,
+            "delta_accuracy_pct": None,
+            "outcome": "insufficient_data",
+            "note": "Remediation start time is in the future; post-remediation evidence cannot exist yet.",
+        }
+
+    pre_start = cutoff - timedelta(days=pi.WINDOW_DAYS)
+    window_end = min(cutoff + timedelta(days=EFFECTIVENESS_WINDOW_DAYS), now_aware)
+    pre: List[Dict[str, Any]] = []
+    post: List[Dict[str, Any]] = []
+    for e in deduped:
+        ts = _aware(e.get("created_at"))
+        if ts is None or _parse_correct(_safe_props(e).get("correct")) is None:
+            continue
+        if pre_start <= ts < cutoff:
+            pre.append(e)
+        elif cutoff <= ts <= window_end:
+            post.append(e)
 
     def _stats(rows: List[Dict[str, Any]]) -> Tuple[Optional[int], Optional[int]]:
         if not rows:
             return None, None
-        acc = round(100 * sum(1 for r in rows if bool((r.get("props") or {}).get("correct"))) / len(rows))
-        times = [
-            int((r.get("props") or {})["response_ms"])
-            for r in rows
-            if bool((r.get("props") or {}).get("correct")) and isinstance((r.get("props") or {}).get("response_ms"), (int, float))
-        ]
+        acc = round(100 * sum(1 for r in rows if _parse_correct(_safe_props(r).get("correct")) is True) / len(rows))
+        times: List[int] = []
+        for r in rows:
+            props = _safe_props(r)
+            if _parse_correct(props.get("correct")) is True:
+                ms = _valid_response_ms(props.get("response_ms"))
+                if ms is not None:
+                    times.append(ms)
         avg_ms = round(sum(times) / len(times)) if times else None
         return acc, avg_ms
 
     pre_acc, pre_ms = _stats(pre)
     post_acc, post_ms = _stats(post)
 
-    if len(pre) < min_attempts or len(post) < min_attempts:
+    if len(pre) < threshold or len(post) < threshold:
         return {
             "evidence_status": "insufficient_data",
             "pre_attempts": len(pre),
@@ -593,7 +786,7 @@ def measure_remediation_effectiveness(
             "pre_avg_recall_ms": pre_ms,
             "post_avg_recall_ms": post_ms,
             "outcome": "insufficient_data",
-            "note": f"Needs at least {min_attempts} pre and {min_attempts} post attempts to assess improvement.",
+            "note": f"Needs at least {threshold} pre and {threshold} post attempts to assess improvement.",
         }
 
     delta = (post_acc or 0) - (pre_acc or 0)
@@ -623,28 +816,30 @@ def build_adaptive_insights(
     minutes: int = 10,
 ) -> Dict[str, Any]:
     """Assemble the complete Adaptive Vocabulary Intelligence payload for one learner."""
-    prog_list = list(progresses)
-    ev_list = list(events)
-    p_by_word = {p["word_id"]: p for p in prog_list if p.get("word_id")}
+    now_aware = _aware(now) or datetime.now(timezone.utc)
+    prog_list = [p for p in progresses if isinstance(p, dict)]
+    ev_list = [e for e in events if isinstance(e, dict)]
+    p_by_word = {p["word_id"]: p for p in prog_list if isinstance(p.get("word_id"), str)}
 
     error_report = classify_learner_events(ev_list, p_by_word)
     confusion_pairs = detect_confusion_pairs(ev_list, words)
-    weakness_model = build_weakness_model(prog_list, ev_list, words, now)
+    weakness_model = build_weakness_model(prog_list, ev_list, words, now_aware)
     recommendations = prioritise_adaptive_practice(
         prog_list,
         ev_list,
         words,
-        now,
+        now_aware,
         confusion_pairs=confusion_pairs,
         weakness_model=weakness_model,
         minutes=minutes,
     )
-    effectiveness = measure_remediation_effectiveness(ev_list, remediation_started_at)
+    effectiveness = measure_remediation_effectiveness(ev_list, remediation_started_at, now=now_aware)
 
     return {
         "fsrs_authoritative": True,
         "error_summary": {
             "total_attempts": error_report["total_attempts"],
+            "skipped_invalid_attempts": error_report["skipped_invalid_attempts"],
             "category_counts": error_report["category_counts"],
             "response_time": error_report["response_time"],
         },

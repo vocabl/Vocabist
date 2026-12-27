@@ -24,7 +24,7 @@ import httpx
 from contextlib import asynccontextmanager as _asynccontextmanager
 from fastapi import FastAPI, APIRouter, BackgroundTasks, HTTPException, Depends, Request, Query, Response, UploadFile, File, Body
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, EmailStr, Field, PrivateAttr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, PrivateAttr
 from pydantic import field_validator
 from passwords import hash_password, verify_password, check_password_length, hash_password_async, verify_password_async, dummy_verify_password_async  # noqa: F401  (sync names: used by tests and tools)
 from dotenv import load_dotenv
@@ -2519,24 +2519,24 @@ async def _load_adaptive_payload(user_id: str, *, minutes: int = 10, remediation
 
 
 @api.get("/adaptive/insights")
-async def adaptive_insights(minutes: int = 10, user: dict = Depends(get_current_user)):
+async def adaptive_insights(
+    minutes: int = Query(default=10, ge=3, le=60),
+    user: dict = Depends(get_current_user),
+):
     """Complete deterministic Adaptive Vocabulary Intelligence payload for the signed-in learner."""
-    clamped = max(3, min(60, int(minutes)))
-    return await _load_adaptive_payload(user["user_id"], minutes=clamped)
+    return await _load_adaptive_payload(user["user_id"], minutes=minutes)
 
 
 @api.get("/adaptive/confusion-pairs")
 async def adaptive_confusion_pairs(
-    offset: int = 0,
-    limit: int = 20,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
     user: dict = Depends(get_current_user),
 ):
     """Paginated confusion pairs detected from repeated substitution history."""
-    off = max(0, int(offset))
-    lim = max(1, min(100, int(limit)))
     data = await _load_adaptive_payload(user["user_id"])
     pairs = data["confusion_pairs"]
-    return {"total": len(pairs), "offset": off, "limit": lim, "pairs": pairs[off:off + lim]}
+    return {"total": len(pairs), "offset": offset, "limit": limit, "pairs": pairs[offset:offset + limit]}
 
 
 @api.get("/adaptive/weak-words")
@@ -2551,10 +2551,12 @@ async def adaptive_weak_words(user: dict = Depends(get_current_user)):
 
 
 @api.get("/adaptive/remediation")
-async def adaptive_remediation(minutes: int = 10, user: dict = Depends(get_current_user)):
+async def adaptive_remediation(
+    minutes: int = Query(default=10, ge=3, le=60),
+    user: dict = Depends(get_current_user),
+):
     """Personalised remediation plan pointing directly to working /session practice flows."""
-    clamped = max(3, min(60, int(minutes)))
-    data = await _load_adaptive_payload(user["user_id"], minutes=clamped)
+    data = await _load_adaptive_payload(user["user_id"], minutes=minutes)
     return {
         "fsrs_authoritative": True,
         "recommendations": data["recommendations"],
@@ -2562,20 +2564,29 @@ async def adaptive_remediation(minutes: int = 10, user: dict = Depends(get_curre
 
 
 class AdaptiveSessionBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     minutes: int = Field(default=10, ge=3, le=60)
-    kind: Optional[str] = Field(default=None, max_length=64)
+    kind: Optional[str] = Field(default=None, min_length=1, max_length=64)
 
 
 @api.post("/adaptive/session/start")
 async def adaptive_session_start(body: AdaptiveSessionBody, user: dict = Depends(get_current_user)):
-    """Select the highest-priority deterministic mixed_adaptive practice session."""
+    """Select the highest-priority deterministic mixed_adaptive practice session.
+
+    When `kind` is explicitly provided, it must match an available recommendation
+    for the signed-in learner; otherwise 404 is returned (no silent fallback).
+    """
     data = await _load_adaptive_payload(user["user_id"], minutes=body.minutes)
     recs = data["recommendations"]
-    chosen = None
-    if body.kind:
+    if body.kind is not None:
         chosen = next((r for r in recs if r.get("kind") == body.kind), None)
-    if chosen is None and recs:
-        chosen = recs[0]
+        if chosen is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Requested remediation kind '{body.kind}' is not currently available",
+            )
+    else:
+        chosen = recs[0] if recs else None
     if chosen is None:
         return {
             "fsrs_authoritative": True,
@@ -2604,11 +2615,18 @@ async def adaptive_effectiveness(
 ):
     """Measure pre/post remediation effectiveness over a 7-day window."""
     dt = None
-    if started_at:
+    if started_at is not None:
+        raw = started_at.strip()
+        if not raw:
+            raise HTTPException(status_code=422, detail="Invalid started_at ISO timestamp")
         try:
-            dt = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
+            dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
         except ValueError:
             raise HTTPException(status_code=422, detail="Invalid started_at ISO timestamp")
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        if dt > now_utc():
+            raise HTTPException(status_code=422, detail="started_at cannot be in the future")
     data = await _load_adaptive_payload(user["user_id"], remediation_started_at=dt)
     return data["effectiveness"]
 
