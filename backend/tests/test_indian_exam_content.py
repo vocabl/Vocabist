@@ -86,8 +86,9 @@ def test_http_exam_sources_coverage_and_admin_guards(monkeypatch):
     assert r_src.json()["sources"][0]["source_url"] == "https://ssc.gov.in/"
     r_cov = client.get("/api/exams/upsc/coverage", headers={"Authorization": f"Bearer {tok_user}"})
     assert r_cov.status_code == 200
-    assert r_cov.json()["coverage_label"] == "under_research"
+    assert r_cov.json()["coverage_label"] == "awaiting_review"
     assert r_cov.json()["verified_historical_questions"] == 0
+    assert r_cov.json()["approved_vocabulary"] == 0
 
     # Unknown exam returns 404
     assert client.get("/api/exams/unknown_xyz/sources", headers={"Authorization": f"Bearer {tok_user}"}).status_code == 404

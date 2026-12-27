@@ -461,6 +461,9 @@ def get_sources_for_exam(exam_slug: str) -> List[Dict[str, Any]]:
     return [dict(s) for s in OFFICIAL_SOURCE_REGISTRY if s["exam_slug"] == slug]
 
 
+EXAMS_WITHOUT_ENGLISH_SECTION = frozenset({"ssc_je", "scientific_assistant"})
+
+
 def compute_exam_coverage(
     exam_slug: str,
     *,
@@ -472,20 +475,50 @@ def compute_exam_coverage(
     """Honest, denominator-backed coverage summary for an examination."""
     slug = str(exam_slug or "").strip().lower()
     srcs = sources if sources is not None else get_sources_for_exam(slug)
+    pop_srcs = get_populated_sources_for_exam(slug)
     items = content_items or []
+    syllabus = get_syllabus_for_exam(slug)
     freshness = [check_source_freshness(s, now=now) for s in srcs]
     stale_count = sum(1 for f in freshness if f["needs_reverification"])
 
     approved_pyqs = sum(1 for i in items if i.get("record_kind") == "pyq" and i.get("review_status") == "approved")
-    approved_vocab = sum(1 for i in items if i.get("record_kind") == "vocab" and i.get("review_status") == "approved")
-    approved_tech = sum(1 for i in items if i.get("vocabulary_kind") == "technical_terminology" and i.get("review_status") == "approved")
+    approved_vocab = sum(
+        1 for i in items
+        if i.get("record_kind") == "vocab"
+        and i.get("vocabulary_kind") != "technical_terminology"
+        and i.get("review_status") == "approved"
+    )
+    approved_tech = sum(
+        1 for i in items
+        if i.get("vocabulary_kind") == "technical_terminology"
+        and i.get("review_status") == "approved"
+    )
     pending_review = sum(1 for i in items if i.get("review_status") == "pending_review")
     research_items = sum(1 for i in items if i.get("review_status") == "research")
+    needs_correction = sum(1 for i in items if i.get("review_status") == "needs_correction")
+    rejected_count = sum(1 for i in items if i.get("review_status") == "rejected")
+    archived_count = sum(1 for i in items if i.get("review_status") == "archived")
     approved_sources = sum(1 for s in srcs if s.get("verification_status") == "approved")
 
-    if approved_sources > 0 and (approved_pyqs > 0 or approved_vocab > 0):
+    explicit_topics = sum(1 for t in syllabus if t.get("topic_origin") == "explicit_syllabus")
+    editorial_topics = sum(1 for t in syllabus if t.get("topic_origin") == "editorial_classification")
+    inferred_topics = sum(1 for t in syllabus if t.get("topic_origin") == "inferred_relevance")
+
+    missing_areas: List[str] = []
+    if approved_sources == 0:
+        missing_areas.append("official_source_approval")
+    if approved_pyqs == 0:
+        missing_areas.append("verified_historical_questions")
+    if slug not in EXAMS_WITHOUT_ENGLISH_SECTION and approved_vocab == 0:
+        missing_areas.append("approved_general_vocabulary")
+    if slug in {"rspcb_jee", "rpsc_ae_chemical", "ssc_je", "scientific_assistant"} and approved_tech == 0:
+        missing_areas.append("approved_technical_terminology")
+    if any(not s.get("downloaded_and_inspected") for s in pop_srcs):
+        missing_areas.append("primary_official_pdf_download")
+
+    if approved_sources > 0 and (approved_pyqs > 0 or approved_vocab > 0 or approved_tech > 0):
         label = "verified" if pending_review == 0 else "partially_verified"
-    elif published_word_count > 0 or approved_vocab > 0:
+    elif published_word_count > 0 or approved_vocab > 0 or approved_tech > 0:
         label = "partially_verified"
     elif pending_review > 0:
         label = "awaiting_review"
@@ -497,14 +530,134 @@ def compute_exam_coverage(
     return {
         "exam_slug": slug,
         "coverage_label": label,
+        "has_english_section": slug not in EXAMS_WITHOUT_ENGLISH_SECTION,
         "syllabus_sources_total": len(srcs),
         "syllabus_sources_approved": approved_sources,
+        "official_syllabus_documents_acquired": sum(1 for s in pop_srcs if s.get("downloaded_and_inspected") and s.get("source_type") == "official_syllabus"),
+        "source_documents_total": len(pop_srcs),
+        "syllabus_topics_extracted": len(syllabus),
+        "explicit_syllabus_topics": explicit_topics,
+        "editorial_syllabus_topics": editorial_topics,
+        "inferred_syllabus_topics": inferred_topics,
         "sources_needing_reverification": stale_count,
         "verified_historical_questions": approved_pyqs,
         "approved_vocabulary": approved_vocab,
         "approved_technical_terminology": approved_tech,
+        "curated_practice_questions": sum(1 for i in items if i.get("record_kind") == "practice" and i.get("source_type") == "editorial_practice" and i.get("review_status") == "approved"),
+        "ai_generated_practice_questions": sum(1 for i in items if i.get("source_type") == "ai_generated_practice" and i.get("review_status") == "approved"),
         "published_word_dna_count": int(max(0, published_word_count)),
         "pending_review_count": pending_review,
         "research_count": research_items,
+        "needs_correction_count": needs_correction,
+        "rejected_count": rejected_count,
+        "archived_count": archived_count,
+        "missing_content_areas": missing_areas,
         "note": "Counts reflect actual verified records only; unverified research leads are never counted as verified coverage.",
     }
+
+
+_POPULATED_CACHE: Optional[Dict[str, Any]] = None
+
+
+def reset_dataset_cache() -> None:
+    """Clear the cached populated dataset (for tests)."""
+    global _POPULATED_CACHE
+    _POPULATED_CACHE = None
+
+
+def load_populated_dataset() -> Dict[str, Any]:
+    """Load the versioned Indian exam content dataset (read-only, cached)."""
+    global _POPULATED_CACHE
+    if _POPULATED_CACHE is not None:
+        return _POPULATED_CACHE
+    import json
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "indian_exam_content_v1.json")
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            _POPULATED_CACHE = json.load(fh)
+    except Exception:
+        _POPULATED_CACHE = {"sources": [], "syllabus_topics": [], "vocabulary_items": [], "practice_questions": []}
+    return _POPULATED_CACHE
+
+
+def get_populated_sources_for_exam(exam_slug: Optional[str] = None) -> List[Dict[str, Any]]:
+    data = load_populated_dataset()
+    srcs = list(data.get("sources") or [])
+    if exam_slug is not None:
+        slug = str(exam_slug).strip().lower()
+        srcs = [s for s in srcs if s.get("exam_slug") == slug]
+    return [dict(s) for s in srcs]
+
+
+def get_syllabus_for_exam(exam_slug: str) -> List[Dict[str, Any]]:
+    slug = str(exam_slug or "").strip().lower()
+    data = load_populated_dataset()
+    return [dict(t) for t in (data.get("syllabus_topics") or []) if t.get("exam_slug") == slug]
+
+
+def get_all_populated_items(exam_slug: Optional[str] = None) -> List[Dict[str, Any]]:
+    data = load_populated_dataset()
+    combined = list(data.get("vocabulary_items") or []) + list(data.get("practice_questions") or [])
+    if exam_slug is not None:
+        slug = str(exam_slug).strip().lower()
+        combined = [i for i in combined if i.get("exam_slug") == slug]
+    return [dict(i) for i in combined]
+
+
+def get_review_queue(exam_slug: Optional[str] = None, status: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Return items awaiting editorial review with full provenance (admin-only consumer)."""
+    items = get_all_populated_items(exam_slug)
+    if status:
+        st = str(status).strip().lower()
+        items = [i for i in items if str(i.get("review_status") or "").lower() == st]
+    else:
+        items = [i for i in items if str(i.get("review_status") or "").lower() in ("research", "pending_review", "needs_correction")]
+    return items
+
+
+def get_review_queue_summary(exam_slug: Optional[str] = None) -> Dict[str, Any]:
+    """Return counts of populated items grouped by review_status and exam_slug."""
+    items = get_all_populated_items(exam_slug)
+    by_status: Dict[str, int] = {}
+    by_exam: Dict[str, int] = {}
+    for item in items:
+        st = str(item.get("review_status") or "research").lower()
+        ex = str(item.get("exam_slug") or "unknown").lower()
+        by_status[st] = by_status.get(st, 0) + 1
+        by_exam[ex] = by_exam.get(ex, 0) + 1
+    return {"total": len(items), "by_status": by_status, "by_exam": by_exam}
+
+
+def get_learner_exam_content(exam_slug: str) -> Dict[str, Any]:
+    """Strictly return ONLY human-approved content to learners.
+
+    Never exposes `research`, `pending_review`, `rejected`, `needs_correction`,
+    or `archived` records as verified learner content.
+    """
+    slug = str(exam_slug or "").strip().lower()
+    items = get_all_populated_items(slug)
+    approved = [i for i in items if str(i.get("review_status") or "").lower() == "approved"]
+    return {
+        "exam_slug": slug,
+        "has_english_section": slug not in EXAMS_WITHOUT_ENGLISH_SECTION,
+        "approved_vocabulary": [
+            i for i in approved
+            if i.get("record_kind") == "vocab" and i.get("vocabulary_kind") != "technical_terminology"
+        ],
+        "approved_technical_terminology": [
+            i for i in approved
+            if i.get("record_kind") == "vocab" and i.get("vocabulary_kind") == "technical_terminology"
+        ],
+        "approved_questions": [
+            {k: v for k, v in i.items() if k != "answer_index"}
+            for i in approved
+            if i.get("record_kind") in ("pyq", "practice")
+        ],
+        "pending_review_count": sum(1 for i in items if i.get("review_status") == "pending_review"),
+        "research_count": sum(1 for i in items if i.get("review_status") == "research"),
+        "candidate_vocabulary_count": sum(1 for i in items if i.get("record_kind") == "vocab"),
+        "candidate_questions_count": sum(1 for i in items if i.get("record_kind") in ("pyq", "practice")),
+        "note": "Only human-approved records appear in learner-facing verified datasets.",
+    }
+
