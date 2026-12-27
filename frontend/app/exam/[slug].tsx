@@ -18,6 +18,35 @@ import { purchaseOffer } from '@/src/utils/plans';
 
 const HEADER_IMG = 'https://images.unsplash.com/photo-1661264083807-5e6a54fb12da?crop=entropy&cs=srgb&fm=jpg&w=900&q=80';
 
+type SyllabusTopic = {
+  subject: string; section: string; topic: string; subtopic?: string;
+  topic_origin: string; year: number; source_id: string; review_status: string;
+};
+type ExamSourceDoc = {
+  source_id: string; title: string; publisher: string; year?: number;
+  source_url: string; source_type: string; license_status: string;
+  verification_status: string; downloaded_and_inspected?: boolean;
+};
+type ApprovedVocabItem = {
+  word_id: string; term: string; pos?: string; definition: string;
+  vocabulary_kind?: string; section?: string; source_type?: string;
+};
+type ApprovedQuestionItem = {
+  word_id?: string; section?: string; prompt: string; options?: string[];
+  source_type?: string; is_official_pyq?: boolean;
+};
+type ExamContentData = {
+  exam_slug: string;
+  has_english_section?: boolean;
+  approved_vocabulary: ApprovedVocabItem[];
+  approved_technical_terminology?: ApprovedVocabItem[];
+  approved_questions: ApprovedQuestionItem[];
+  pending_review_count: number;
+  research_count: number;
+  candidate_vocabulary_count?: number;
+  candidate_questions_count?: number;
+};
+
 type ExamDetailData = {
   exam: { slug: string; name: string; full_name: string; description: string };
   metadata?: { support_tier: string; verification_status: string; provenance: string; authority?: string; target_cefr?: string[]; vocabulary_kind?: string };
@@ -25,13 +54,17 @@ type ExamDetailData = {
   days_left: number | null; is_active: boolean; target_score: number | null; words_per_day: number | null; locked?: boolean;
   coverage?: null | {
     coverage_label: string;
+    has_english_section?: boolean;
     syllabus_sources_total: number;
     syllabus_sources_approved: number;
+    official_syllabus_documents_acquired?: number;
     syllabus_topics_extracted?: number;
     sources_needing_reverification: number;
     verified_historical_questions: number;
     approved_vocabulary: number;
+    approved_technical_terminology?: number;
     pending_review_count: number;
+    research_count?: number;
   };
   readiness?: null | {
     fsrs_authoritative: boolean;
@@ -59,6 +92,21 @@ export default function ExamDetail() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
 
   const q = useQuery({ queryKey: ['exam', slug], queryFn: () => api<ExamDetailData>(`/exams/${slug}`) });
+  const syllabusQ = useQuery({
+    queryKey: ['exam', slug, 'syllabus'],
+    queryFn: () => api<{ exam_slug: string; total_topics: number; topics: SyllabusTopic[] }>(`/exams/${slug}/syllabus`),
+    enabled: Boolean(slug),
+  });
+  const sourcesQ = useQuery({
+    queryKey: ['exam', slug, 'sources'],
+    queryFn: () => api<{ exam_slug: string; sources: ExamSourceDoc[]; documents?: ExamSourceDoc[] }>(`/exams/${slug}/sources`),
+    enabled: Boolean(slug),
+  });
+  const contentQ = useQuery({
+    queryKey: ['exam', slug, 'content'],
+    queryFn: () => api<ExamContentData>(`/exams/${slug}/content`),
+    enabled: Boolean(slug),
+  });
   const d = q.data;
 
   const setActive = async () => {
@@ -131,8 +179,93 @@ export default function ExamDetail() {
                   <AppText size={12} color={colors.muted}>{d.coverage.coverage_label.replace(/_/g, ' ')}</AppText>
                 </View>
                 <AppText size={12} color={colors.muted}>
-                  {`Sources: ${d.coverage.syllabus_sources_approved}/${d.coverage.syllabus_sources_total} approved · Verified PYQs: ${d.coverage.verified_historical_questions} · Pending review: ${d.coverage.pending_review_count}`}
+                  {`Sources: ${d.coverage.syllabus_sources_approved}/${d.coverage.syllabus_sources_total} approved · Docs inspected: ${d.coverage.official_syllabus_documents_acquired ?? 0} · Syllabus topics: ${d.coverage.syllabus_topics_extracted ?? 0}`}
                 </AppText>
+                <AppText size={12} color={colors.muted} style={{ marginTop: 4 }}>
+                  {`Verified PYQs: ${d.coverage.verified_historical_questions} · Approved vocab: ${d.coverage.approved_vocabulary} · Technical terms: ${d.coverage.approved_technical_terminology ?? 0} · Pending review: ${d.coverage.pending_review_count}`}
+                </AppText>
+                {d.coverage.has_english_section === false ? (
+                  <AppText size={11} color={colors.warning} style={{ marginTop: 6 }} testID="exam-no-english-note">
+                    This examination does not list a standalone English Language section. Technical terminology is kept separate from general English.
+                  </AppText>
+                ) : null}
+              </View>
+            ) : null}
+
+            {syllabusQ.data && syllabusQ.data.topics.length > 0 ? (
+              <View style={{ gap: 8, marginTop: 4 }} testID="exam-syllabus-section">
+                <AppText weight="medium" size={16}>Syllabus topics ({syllabusQ.data.total_topics})</AppText>
+                {syllabusQ.data.topics.map((t, idx) => (
+                  <View key={`${t.source_id}-${idx}`} style={styles.wordRow}>
+                    <View style={{ flex: 1 }}>
+                      <AppText weight="medium" size={14}>{t.topic}</AppText>
+                      <AppText size={12} color={colors.muted} style={{ marginTop: 2 }}>
+                        {`${t.subject} · ${t.section} · ${t.year}`}
+                      </AppText>
+                      <AppText size={11} color={colors.muted} style={{ marginTop: 2 }}>
+                        {`${t.topic_origin.replace(/_/g, ' ')} · ${t.review_status.replace(/_/g, ' ')}`}
+                      </AppText>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
+            {contentQ.data ? (
+              <View style={styles.progressCard} testID="exam-verified-content-card">
+                <View style={styles.progressHead}>
+                  <AppText weight="medium" size={15}>Verified exam content</AppText>
+                  <AppText size={12} color={colors.muted}>approved only</AppText>
+                </View>
+                {contentQ.data.approved_vocabulary.length === 0
+                  && (contentQ.data.approved_technical_terminology?.length ?? 0) === 0
+                  && contentQ.data.approved_questions.length === 0 ? (
+                  <AppText size={12} color={colors.muted}>
+                    {`No items have completed human editorial approval yet. ${contentQ.data.pending_review_count} candidate item(s) pending review · ${contentQ.data.research_count} in research.`}
+                  </AppText>
+                ) : (
+                  <View style={{ gap: 8 }}>
+                    {contentQ.data.approved_vocabulary.map((v) => (
+                      <View key={v.word_id}>
+                        <AppText weight="medium" size={14}>{v.term}</AppText>
+                        <AppText size={12} color={colors.muted}>{v.definition}</AppText>
+                      </View>
+                    ))}
+                    {(contentQ.data.approved_technical_terminology ?? []).map((v) => (
+                      <View key={v.word_id}>
+                        <AppText weight="medium" size={14}>{`${v.term} (technical)`}</AppText>
+                        <AppText size={12} color={colors.muted}>{v.definition}</AppText>
+                      </View>
+                    ))}
+                    {contentQ.data.approved_questions.map((pq, i) => (
+                      <View key={i}>
+                        <AppText weight="medium" size={13}>{pq.prompt}</AppText>
+                        <AppText size={11} color={colors.muted}>
+                          {pq.is_official_pyq ? 'Verified official PYQ' : `${(pq.source_type ?? 'editorial_practice').replace(/_/g, ' ')}`}
+                        </AppText>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </View>
+            ) : null}
+
+            {sourcesQ.data && (sourcesQ.data.documents?.length ?? sourcesQ.data.sources.length) > 0 ? (
+              <View style={{ gap: 8, marginTop: 4 }} testID="exam-sources-section">
+                <AppText weight="medium" size={16}>Source provenance</AppText>
+                {(sourcesQ.data.documents && sourcesQ.data.documents.length > 0 ? sourcesQ.data.documents : sourcesQ.data.sources).map((src) => (
+                  <View key={src.source_id} style={styles.wordRow}>
+                    <View style={{ flex: 1 }}>
+                      <AppText weight="medium" size={13}>{src.title}</AppText>
+                      <AppText size={11} color={colors.muted} style={{ marginTop: 2 }}>
+                        {`${src.publisher}${src.year ? ` · ${src.year}` : ''}`}
+                      </AppText>
+                      <AppText size={11} color={colors.muted} style={{ marginTop: 2 }}>
+                        {`${src.downloaded_and_inspected ? 'inspected' : 'portal reference'} · ${src.verification_status.replace(/_/g, ' ')} · ${src.license_status.replace(/_/g, ' ')}`}
+                      </AppText>
+                    </View>
+                  </View>
+                ))}
               </View>
             ) : null}
 

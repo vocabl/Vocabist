@@ -1893,6 +1893,21 @@ def build_admin_router(repo, get_current_user):
     ):
         import indian_exam_content as _iec
         queue = _iec.get_review_queue(exam_slug=exam_slug, status=status)
-        return {"total": len(queue), "items": queue}
+        summary = _iec.get_review_queue_summary(exam_slug=exam_slug)
+        return {"total": len(queue), "summary": summary, "items": queue}
+
+    @router.get("/exams/coverage")
+    async def admin_exam_coverage_all(admin: dict = Depends(get_current_admin)):
+        import indian_exam_content as _iec
+        slugs = sorted(_iec.OFFICIAL_DOMAINS.keys())
+        reports = [
+            _iec.compute_exam_coverage(slug, content_items=_iec.get_all_populated_items(slug))
+            for slug in slugs
+        ]
+        return {
+            "total_exams": len(reports),
+            "review_summary": _iec.get_review_queue_summary(),
+            "exams": reports,
+        }
 
     return router

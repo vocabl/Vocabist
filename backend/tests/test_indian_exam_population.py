@@ -54,25 +54,46 @@ def test_http_syllabus_approved_only_content_and_admin_review_queue(monkeypatch)
     # Learner sees structured SSC CGL syllabus topics with explicit origin
     r_syl = client.get("/api/exams/ssc_cgl/syllabus", headers=h_u)
     assert r_syl.status_code == 200
-    assert r_syl.json()["total_topics"] == 10
+    assert r_syl.json()["total_topics"] == 15
     assert all(t["topic_origin"] == "explicit_syllabus" for t in r_syl.json()["topics"])
+
+    # Sources endpoint exposes both official portal registry and inspected documents
+    r_src = client.get("/api/exams/upsc/sources", headers=h_u)
+    assert r_src.status_code == 200
+    assert len(r_src.json()["documents"]) >= 2
+    assert any(d.get("sha256") and d.get("downloaded_and_inspected") for d in r_src.json()["documents"])
 
     # Learner content endpoint STRICTLY excludes pending_review / research items
     r_cnt = client.get("/api/exams/ssc_cgl/content", headers=h_u)
     assert r_cnt.status_code == 200
     assert r_cnt.json()["approved_vocabulary"] == []
+    assert r_cnt.json()["approved_technical_terminology"] == []
     assert r_cnt.json()["approved_questions"] == []
-    assert r_cnt.json()["pending_review_count"] >= 3
+    assert r_cnt.json()["pending_review_count"] >= 20
+    assert r_cnt.json()["has_english_section"] is True
+
+    # SSC JE & Scientific Assistant honestly report no English section
+    r_je = client.get("/api/exams/ssc_je/content", headers=h_u)
+    assert r_je.status_code == 200 and r_je.json()["has_english_section"] is False
+    r_sa = client.get("/api/exams/scientific_assistant/content", headers=h_u)
+    assert r_sa.status_code == 200 and r_sa.json()["has_english_section"] is False
 
     # Coverage reports real syllabus_topics_extracted and zero fabricated approved counts
     r_cov = client.get("/api/exams/ssc_cgl/coverage", headers=h_u)
     assert r_cov.status_code == 200
-    assert r_cov.json()["syllabus_topics_extracted"] == 10
+    assert r_cov.json()["syllabus_topics_extracted"] == 15
     assert r_cov.json()["verified_historical_questions"] == 0
+    assert r_cov.json()["approved_vocabulary"] == 0
 
-    # Normal user blocked from admin review queue; verified admin allowed
+    # Normal user blocked from admin review queue & coverage; verified admin allowed
     assert client.get("/api/admin/exams/review-queue", headers=h_u).status_code == 403
+    assert client.get("/api/admin/exams/coverage", headers=h_u).status_code == 403
     r_q = client.get("/api/admin/exams/review-queue", headers=h_a)
     assert r_q.status_code == 200
-    assert r_q.json()["total"] == 16
+    assert r_q.json()["total"] == len(iec.get_all_populated_items())
+    assert r_q.json()["summary"]["by_status"]["pending_review"] == len(iec.get_all_populated_items())
     assert iec.get_review_queue(exam_slug="rspcb_jee")
+
+    r_acov = client.get("/api/admin/exams/coverage", headers=h_a)
+    assert r_acov.status_code == 200
+    assert r_acov.json()["total_exams"] == len(iec.OFFICIAL_DOMAINS)

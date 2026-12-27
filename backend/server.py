@@ -838,12 +838,17 @@ async def exam_sources(slug: str, user: dict = Depends(get_current_user)):
     if not exam and slug not in _iec.OFFICIAL_DOMAINS:
         raise HTTPException(status_code=404, detail="Exam not found")
     sources = _iec.get_sources_for_exam(slug)
+    documents = _iec.get_populated_sources_for_exam(slug)
     now = now_utc()
     enriched = [
         {**s, "freshness": _iec.check_source_freshness(s, now=now)}
         for s in sources
     ]
-    return {"exam_slug": slug, "sources": enriched}
+    enriched_docs = [
+        {**d, "freshness": _iec.check_source_freshness(d, now=now)}
+        for d in documents
+    ]
+    return {"exam_slug": slug, "sources": enriched, "documents": enriched_docs}
 
 
 @api.get("/exams/{slug}/coverage")
