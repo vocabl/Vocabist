@@ -499,12 +499,85 @@ def compute_exam_coverage(
         "coverage_label": label,
         "syllabus_sources_total": len(srcs),
         "syllabus_sources_approved": approved_sources,
+        "official_syllabus_documents_acquired": sum(1 for s in srcs if s.get("source_type") == "official_syllabus"),
+        "syllabus_topics_extracted": len(get_syllabus_for_exam(slug)),
         "sources_needing_reverification": stale_count,
         "verified_historical_questions": approved_pyqs,
         "approved_vocabulary": approved_vocab,
         "approved_technical_terminology": approved_tech,
+        "curated_practice_questions": sum(1 for i in items if i.get("record_kind") == "practice" and i.get("source_type") == "editorial_practice" and i.get("review_status") == "approved"),
+        "ai_generated_practice_questions": sum(1 for i in items if i.get("source_type") == "ai_generated_practice" and i.get("review_status") == "approved"),
         "published_word_dna_count": int(max(0, published_word_count)),
         "pending_review_count": pending_review,
         "research_count": research_items,
+        "rejected_count": sum(1 for i in items if i.get("review_status") == "rejected"),
         "note": "Counts reflect actual verified records only; unverified research leads are never counted as verified coverage.",
+    }
+
+
+_POPULATED_CACHE: Optional[Dict[str, Any]] = None
+
+
+def load_populated_dataset() -> Dict[str, Any]:
+    """Load the versioned Indian exam content dataset (read-only, cached)."""
+    global _POPULATED_CACHE
+    if _POPULATED_CACHE is not None:
+        return _POPULATED_CACHE
+    import json
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "indian_exam_content_v1.json")
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            _POPULATED_CACHE = json.load(fh)
+    except Exception:
+        _POPULATED_CACHE = {"sources": [], "syllabus_topics": [], "vocabulary_items": [], "practice_questions": []}
+    return _POPULATED_CACHE
+
+
+def get_syllabus_for_exam(exam_slug: str) -> List[Dict[str, Any]]:
+    slug = str(exam_slug or "").strip().lower()
+    data = load_populated_dataset()
+    return [dict(t) for t in (data.get("syllabus_topics") or []) if t.get("exam_slug") == slug]
+
+
+def get_all_populated_items(exam_slug: Optional[str] = None) -> List[Dict[str, Any]]:
+    data = load_populated_dataset()
+    combined = list(data.get("vocabulary_items") or []) + list(data.get("practice_questions") or [])
+    if exam_slug is not None:
+        slug = str(exam_slug).strip().lower()
+        combined = [i for i in combined if i.get("exam_slug") == slug]
+    return [dict(i) for i in combined]
+
+
+def get_review_queue(exam_slug: Optional[str] = None, status: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Return items awaiting editorial review with full provenance (admin-only consumer)."""
+    items = get_all_populated_items(exam_slug)
+    if status:
+        st = str(status).strip().lower()
+        items = [i for i in items if str(i.get("review_status") or "").lower() == st]
+    else:
+        items = [i for i in items if str(i.get("review_status") or "").lower() in ("research", "pending_review", "needs_correction")]
+    return items
+
+
+def get_learner_exam_content(exam_slug: str) -> Dict[str, Any]:
+    """Strictly return ONLY human-approved content to learners.
+
+    Never exposes `research`, `pending_review`, `rejected`, `needs_correction`,
+    or `archived` records as verified learner content.
+    """
+    slug = str(exam_slug or "").strip().lower()
+    items = get_all_populated_items(slug)
+    approved = [i for i in items if str(i.get("review_status") or "").lower() == "approved"]
+    return {
+        "exam_slug": slug,
+        "approved_vocabulary": [i for i in approved if i.get("record_kind") == "vocab"],
+        "approved_questions": [
+            {k: v for k, v in i.items() if k != "answer_index"}
+            for i in approved
+            if i.get("record_kind") in ("pyq", "practice")
+        ],
+        "pending_review_count": sum(1 for i in items if i.get("review_status") == "pending_review"),
+        "research_count": sum(1 for i in items if i.get("review_status") == "research"),
+        "note": "Only human-approved records appear in learner-facing verified datasets.",
     }

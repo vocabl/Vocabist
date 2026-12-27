@@ -27,6 +27,7 @@ type ExamDetailData = {
     coverage_label: string;
     syllabus_sources_total: number;
     syllabus_sources_approved: number;
+    syllabus_topics_extracted?: number;
     sources_needing_reverification: number;
     verified_historical_questions: number;
     approved_vocabulary: number;

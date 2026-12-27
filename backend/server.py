@@ -827,7 +827,7 @@ async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
 
 def _load_exam_coverage(slug: str, published_word_count: int) -> dict:
     import indian_exam_content as _iec
-    return _iec.compute_exam_coverage(slug, published_word_count=published_word_count)
+    return _iec.compute_exam_coverage(slug, content_items=_iec.get_all_populated_items(slug), published_word_count=published_word_count)
 
 
 @api.get("/exams/{slug}/sources")
@@ -848,13 +848,39 @@ async def exam_sources(slug: str, user: dict = Depends(get_current_user)):
 
 @api.get("/exams/{slug}/coverage")
 async def exam_coverage(slug: str, user: dict = Depends(get_current_user)):
-    """Honest, denominator-backed verification and coverage summary for an exam (M1.5)."""
+    """Honest, denominator-backed verification and coverage summary for an exam (M1.5/M1.6)."""
     import indian_exam_content as _iec
     exam = await repo.get_exam_by_slug(slug)
     if not exam and slug not in _iec.OFFICIAL_DOMAINS:
         raise HTTPException(status_code=404, detail="Exam not found")
     words = await repo.find_published_words_by_exam(slug) if exam else []
-    return _iec.compute_exam_coverage(slug, published_word_count=len(words), now=now_utc())
+    items = _iec.get_all_populated_items(slug)
+    return _iec.compute_exam_coverage(slug, content_items=items, published_word_count=len(words), now=now_utc())
+
+
+@api.get("/exams/{slug}/syllabus")
+async def exam_syllabus(slug: str, user: dict = Depends(get_current_user)):
+    """Structured examination syllabus topics with explicit topic_origin and review_status (M1.6)."""
+    import indian_exam_content as _iec
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam and slug not in _iec.OFFICIAL_DOMAINS:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    topics = _iec.get_syllabus_for_exam(slug)
+    return {
+        "exam_slug": slug,
+        "total_topics": len(topics),
+        "topics": topics,
+    }
+
+
+@api.get("/exams/{slug}/content")
+async def exam_content(slug: str, user: dict = Depends(get_current_user)):
+    """Learner-facing verified exam content — STRICTLY approved items only (M1.6)."""
+    import indian_exam_content as _iec
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam and slug not in _iec.OFFICIAL_DOMAINS:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    return _iec.get_learner_exam_content(slug)
 
 
 @api.get("/exams/{slug}/readiness")

@@ -1885,4 +1885,14 @@ def build_admin_router(repo, get_current_user):
             raise HTTPException(status_code=400, detail=result["error"])
         return result
 
+    @router.get("/exams/review-queue")
+    async def admin_exam_review_queue(
+        exam_slug: Optional[str] = None,
+        status: Optional[str] = None,
+        admin: dict = Depends(get_current_admin),
+    ):
+        import indian_exam_content as _iec
+        queue = _iec.get_review_queue(exam_slug=exam_slug, status=status)
+        return {"total": len(queue), "items": queue}
+
     return router
