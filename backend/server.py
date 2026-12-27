@@ -821,7 +821,40 @@ async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
         "readiness": readiness,
         "pathway": pathway,
         "study_plan": study_plan,
+        "coverage": _load_exam_coverage(slug, len(words)),
     }
+
+
+def _load_exam_coverage(slug: str, published_word_count: int) -> dict:
+    import indian_exam_content as _iec
+    return _iec.compute_exam_coverage(slug, published_word_count=published_word_count)
+
+
+@api.get("/exams/{slug}/sources")
+async def exam_sources(slug: str, user: dict = Depends(get_current_user)):
+    """Official issuing-authority source registry for an examination (M1.5)."""
+    import indian_exam_content as _iec
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam and slug not in _iec.OFFICIAL_DOMAINS:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    sources = _iec.get_sources_for_exam(slug)
+    now = now_utc()
+    enriched = [
+        {**s, "freshness": _iec.check_source_freshness(s, now=now)}
+        for s in sources
+    ]
+    return {"exam_slug": slug, "sources": enriched}
+
+
+@api.get("/exams/{slug}/coverage")
+async def exam_coverage(slug: str, user: dict = Depends(get_current_user)):
+    """Honest, denominator-backed verification and coverage summary for an exam (M1.5)."""
+    import indian_exam_content as _iec
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam and slug not in _iec.OFFICIAL_DOMAINS:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    words = await repo.find_published_words_by_exam(slug) if exam else []
+    return _iec.compute_exam_coverage(slug, published_word_count=len(words), now=now_utc())
 
 
 @api.get("/exams/{slug}/readiness")
