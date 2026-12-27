@@ -341,9 +341,32 @@ export default function ProgressScreen() {
             subtitle="Deterministic priorities based on your practice history · FSRS-6 schedules reviews"
           />
           {o.adaptive_summary.insufficient_data ? (
-            <AppText variant="body" color={colors.muted} testID="progress-adaptive-empty">
-              Complete a few more practice answers to unlock personalised skill and confusion insights.
-            </AppText>
+            <View style={{ gap: 10 }}>
+              <AppText variant="body" color={colors.muted} testID="progress-adaptive-empty">
+                Complete a few more practice answers to unlock personalised skill and confusion insights.
+              </AppText>
+              {o.adaptive_summary.recommendations.length > 0 ? (
+                <View style={{ gap: 6 }} testID="progress-adaptive-recs">
+                  <AppText variant="label">Suggested next step</AppText>
+                  {o.adaptive_summary.recommendations.slice(0, 2).map((rec) => (
+                    <Pressable
+                      key={rec.kind}
+                      onPress={() => rec.href && go(rec.href)}
+                      accessibilityRole="button"
+                      accessibilityLabel={rec.title}
+                      style={({ pressed }) => [styles.wordRow, { borderRadius: 12, backgroundColor: colors.surfaceSecondary }, pressed && { opacity: 0.8 }]}
+                      testID={`adaptive-rec-${rec.kind}`}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <AppText variant="bodyStrong">{rec.title}</AppText>
+                        <AppText variant="caption" color={colors.muted}>{rec.reason}</AppText>
+                      </View>
+                      <Icon name="chevron-right" size={18} color={colors.brand} />
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+            </View>
           ) : (
             <View style={{ gap: 12 }}>
               {o.adaptive_summary.weakest_skills.length > 0 ? (
@@ -351,10 +374,14 @@ export default function ProgressScreen() {
                   <AppText variant="label">Skills to strengthen</AppText>
                   {o.adaptive_summary.weakest_skills.map((sk) => (
                     <AppText key={sk.skill} variant="caption" color={colors.muted}>
-                      {`${sk.skill.replace(/_/g, ' ')}: ${sk.accuracy ?? 0}% across ${sk.answered} attempts`}
+                      {`${sk.skill.replace(/_/g, ' ')}: ${sk.accuracy ?? 0}% across ${sk.answered} attempts (${sk.evidence_level} evidence)`}
                     </AppText>
                   ))}
                 </View>
+              ) : o.adaptive_summary.response_time.slow_correct_hesitations > 0 ? (
+                <AppText variant="caption" color={colors.muted} testID="progress-adaptive-fluency">
+                  {`Accuracy looks strong. ${o.adaptive_summary.response_time.slow_correct_hesitations} slower correct recalls noted — hesitation is not a knowledge failure.`}
+                </AppText>
               ) : null}
               {o.adaptive_summary.confusion_pairs.length > 0 ? (
                 <View style={{ gap: 6 }} testID="progress-adaptive-confusions">
@@ -394,6 +421,9 @@ export default function ProgressScreen() {
                       <View style={{ flex: 1 }}>
                         <AppText variant="bodyStrong">{rec.title}</AppText>
                         <AppText variant="caption" color={colors.muted}>{rec.reason}</AppText>
+                        {rec.priority_reason ? (
+                          <AppText variant="caption" color={colors.muted}>{rec.priority_reason}</AppText>
+                        ) : null}
                       </View>
                       <Icon name="chevron-right" size={18} color={colors.brand} />
                     </Pressable>
