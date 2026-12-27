@@ -10,6 +10,7 @@ import { Button } from '@/src/components/Button';
 import { EmptyState } from '@/src/components/EmptyState';
 import { Icon } from '@/src/components/Icon';
 import { InlineNotice } from '@/src/components/InlineNotice';
+import { ProgressBar } from '@/src/components/ProgressBar';
 import { Screen } from '@/src/components/Screen';
 import { SectionHeader } from '@/src/components/SectionHeader';
 import { Skeleton } from '@/src/components/Skeleton';
@@ -52,6 +53,9 @@ type Overview = {
   memory_insights?: MemoryInsights;
   skills?: Skills | null;
   reading?: Reading | null;
+  /** M1.0 milestones & XP from /progress/overview. */
+  xp?: number;
+  achievements?: { key: string; title: string; desc: string; goal: number; value: number; unlocked: boolean; progress: number }[];
 };
 
 const STAGE_LABELS: [keyof NonNullable<Overview['memory']>['stages'], string][] = [
@@ -267,6 +271,20 @@ export default function ProgressScreen() {
           <AppText variant="caption" color={colors.muted} style={{ marginTop: 10 }} testID="progress-memory-mastered">
             {`${o.memory.mastered_now} mastered now${o.memory.mastered_ever > o.memory.mastered_now ? ` · ${o.memory.mastered_ever} mastered at some point` : ''} · ${o.memory.upcoming.reduce((a, b) => a + b, 0)} reviews in the next 7 days`}
           </AppText>
+          {o.memory.upcoming.length > 0 ? (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 48, marginTop: 10 }} testID="progress-memory-forecast">
+              {o.memory.upcoming.slice(0, 7).map((count, i) => {
+                const max = Math.max(1, ...o.memory!.upcoming.slice(0, 7));
+                const h = count > 0 ? Math.max(8, Math.round((count / max) * 32)) : 4;
+                return (
+                  <View key={i} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+                    <View style={{ width: '100%', height: h, borderRadius: 4, backgroundColor: count > 0 ? colors.brand : colors.surfaceTertiary }} />
+                    <AppText variant="caption" color={colors.muted}>{count}</AppText>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
           {memoryInsightLines(o.memory_insights).length ? (
             <View style={{ gap: 8, marginTop: 12 }} testID="progress-memory-insights">
               {memoryInsightLines(o.memory_insights).map((l) => (
@@ -286,6 +304,35 @@ export default function ProgressScreen() {
               ))}
             </View>
           ) : null}
+        </View>
+      ) : null}
+
+      {/* E2. Milestones & Achievements (M1.0) */}
+      {o.achievements && o.achievements.length > 0 ? (
+        <View style={styles.section} testID="progress-achievements">
+          <SectionHeader
+            title="Milestones"
+            subtitle={o.xp != null ? `${o.xp} XP earned from scored practice` : 'Learning milestones based on verified progress'}
+          />
+          <View style={{ gap: 10 }}>
+            {o.achievements.map((a) => (
+              <View key={a.key} style={{ gap: 4 }} testID={`achievement-${a.key}`}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                    <Icon name={a.unlocked ? 'check-circle' : 'circle'} size={18} color={a.unlocked ? colors.success : colors.muted} />
+                    <View style={{ flex: 1 }}>
+                      <AppText variant="bodyStrong">{a.title}</AppText>
+                      <AppText variant="caption" color={colors.muted}>{a.desc}</AppText>
+                    </View>
+                  </View>
+                  <AppText variant="caption" color={a.unlocked ? colors.success : colors.muted}>
+                    {a.unlocked ? 'Unlocked' : `${Math.min(a.value, a.goal)}/${a.goal}`}
+                  </AppText>
+                </View>
+                <ProgressBar value={a.progress / 100} height={4} color={a.unlocked ? colors.success : colors.brand} />
+              </View>
+            ))}
+          </View>
         </View>
       ) : null}
 

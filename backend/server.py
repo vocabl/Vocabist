@@ -585,14 +585,52 @@ async def word_detail(word_id: str, user: dict = Depends(get_current_user)):
     await repo.log_event(user["user_id"], "word_viewed", {"word_id": word_id})
     import english_variants
     import expressions as _expr
+    from word_dna import build_word_dna
+    examples = word_examples(w)
+    family = resolve_family(fam, fam_found)
+    comparisons = _expr.comparisons_for(w.get("headword"), await _published_comparisons())
     return {"word": word_public(w), "graph": graph, "exams": exams,
             "regional": english_variants.regional_info(w.get("headword")),
             "saved": bool(saved), "progress": prog,
             # additive, read-only presentation fields
-            "examples": word_examples(w), "family": resolve_family(fam, fam_found),
+            "examples": examples, "family": family,
             # phrasal verbs / expressions (migration 023) and confused-word comparisons
             "phrasal_grammar": _expr.phrasal_summary(w),
-            "comparisons": _expr.comparisons_for(w.get("headword"), await _published_comparisons())}
+            "comparisons": comparisons,
+            # M1.0 structured, provenance-tagged Word DNA profile
+            "word_dna": build_word_dna(
+                w, graph=graph, exams=exams, comparisons=comparisons, examples=examples, family=family,
+            )}
+
+
+@api.get("/words/{word_id}/dna")
+async def word_dna_detail(word_id: str, user: dict = Depends(get_current_user)):
+    """Structured Word DNA profile with completeness and provenance metadata (M1.0)."""
+    w = await repo.get_word(word_id)
+    if not w:
+        raise HTTPException(status_code=404, detail="Word not found")
+    saved = await repo.find_saved_word(user["user_id"], word_id)
+    prog = await repo.get_word_progress(user["user_id"], word_id)
+    if (w.get("status") or "PUBLISHED") != "PUBLISHED" and not (saved or prog):
+        raise HTTPException(status_code=404, detail="Word not found")
+    from word_lesson import family_headwords, resolve_family, word_examples
+    from word_dna import build_word_dna
+    import expressions as _expr
+    graph = await build_word_graph(repo, w)
+    exams = await repo.find_exams_by_slugs(w.get("exam_relevance") or [])
+    fam = family_headwords(w)
+    try:
+        fam_found = await repo.find_words_by_headwords(fam + [h.lower() for h in fam]) if fam else []
+    except Exception:
+        fam_found = []
+    return build_word_dna(
+        w,
+        graph=graph,
+        exams=exams,
+        comparisons=_expr.comparisons_for(w.get("headword"), await _published_comparisons()),
+        examples=word_examples(w),
+        family=resolve_family(fam, fam_found),
+    )
 
 
 @api.get("/words/{word_id}/connections")
@@ -2422,6 +2460,9 @@ async def progress_overview(
         # recognition / recall / context / listening accuracy over the same window
         "skills": pi.skill_accuracy(window_events) if events is not None else None,
         "reading": reading,
+        # M1.0 milestones & XP (already computed server-side)
+        "xp": int(prof.get("xp", 0) or 0),
+        "achievements": compute_achievements(counts["learned"], counts["mastered"], prof.get("streak", 0)),
     }
     if left_known:
         out["new_words_left"] = left

@@ -58,6 +58,12 @@ type Detail = {
   family?: WordRef[];
   phrasal_grammar?: string | null;
   comparisons?: { id: string; title: string; headwords: string[] }[];
+  /** M1.0 structured, provenance-tagged Word DNA profile. */
+  word_dna?: {
+    version: number;
+    provenance: { source: string; status: string; etymology_status: string };
+    completeness: { score: number; populated: number; total: number; missing: string[] };
+  };
 };
 type Coach = { explanation: string; example: string; mnemonic: string };
 
@@ -289,6 +295,19 @@ function WordLesson({ id }: { id: string }) {
                 <AppText variant="caption" color={colors.muted}>{mastery}% mastery</AppText>
               </View>
               <ProgressBar value={mastery / 100} height={6} color={status.toUpperCase() === 'MASTERED' ? colors.success : colors.brand} />
+            </View>
+          ) : null}
+          {d?.word_dna ? (
+            <View style={{ marginTop: 12, gap: 4 }} testID="word-dna-summary">
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <AppText variant="caption" color={colors.muted}>
+                  {`Word DNA · ${d.word_dna.completeness.populated}/${d.word_dna.completeness.total} layers (${d.word_dna.provenance.source})`}
+                </AppText>
+                <AppText variant="caption" color={colors.brand}>
+                  {`${d.word_dna.completeness.score}%`}
+                </AppText>
+              </View>
+              <ProgressBar value={d.word_dna.completeness.score / 100} height={4} color={colors.brand} />
             </View>
           ) : null}
         </View>
