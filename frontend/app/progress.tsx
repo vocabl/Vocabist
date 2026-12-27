@@ -57,6 +57,16 @@ type Overview = {
   mastery_stages?: Record<'SEEN' | 'LEARNING' | 'RECALLING' | 'MASTERED', number>;
   xp?: number;
   achievements?: { key: string; title: string; desc: string; goal: number; value: number; unlocked: boolean; progress: number }[];
+  /** M1.1 Adaptive Vocabulary Intelligence summary (FSRS-authoritative). */
+  adaptive_summary?: null | {
+    fsrs_authoritative: boolean;
+    confusion_pairs: { word_a_id: string; word_b_id: string; word_a: string; word_b: string; frequency: number; improving: boolean | null; href: string; reason: string }[];
+    weakest_skills: { skill: string; answered: number; accuracy: number | null; evidence_level: string; status: string }[];
+    weak_words_count: number;
+    recommendations: { kind: string; title: string; reason: string; href: string | null; priority_reason?: string }[];
+    insufficient_data: boolean;
+    response_time: { slow_correct_hesitations: number; slow_incorrect: number; timing_missing: number };
+  };
 };
 
 const STAGE_LABELS: [keyof NonNullable<Overview['memory']>['stages'], string][] = [
@@ -320,6 +330,78 @@ export default function ProgressScreen() {
               </View>
             ))}
           </View>
+        </View>
+      ) : null}
+
+      {/* E2b. Adaptive Vocabulary Intelligence (M1.1) */}
+      {o.adaptive_summary ? (
+        <View style={styles.section} testID="progress-adaptive">
+          <SectionHeader
+            title="Adaptive learning"
+            subtitle="Deterministic priorities based on your practice history · FSRS-6 schedules reviews"
+          />
+          {o.adaptive_summary.insufficient_data ? (
+            <AppText variant="body" color={colors.muted} testID="progress-adaptive-empty">
+              Complete a few more practice answers to unlock personalised skill and confusion insights.
+            </AppText>
+          ) : (
+            <View style={{ gap: 12 }}>
+              {o.adaptive_summary.weakest_skills.length > 0 ? (
+                <View style={{ gap: 4 }} testID="progress-adaptive-skills">
+                  <AppText variant="label">Skills to strengthen</AppText>
+                  {o.adaptive_summary.weakest_skills.map((sk) => (
+                    <AppText key={sk.skill} variant="caption" color={colors.muted}>
+                      {`${sk.skill.replace(/_/g, ' ')}: ${sk.accuracy ?? 0}% across ${sk.answered} attempts`}
+                    </AppText>
+                  ))}
+                </View>
+              ) : null}
+              {o.adaptive_summary.confusion_pairs.length > 0 ? (
+                <View style={{ gap: 6 }} testID="progress-adaptive-confusions">
+                  <AppText variant="label">Often confused words</AppText>
+                  {o.adaptive_summary.confusion_pairs.map((p) => (
+                    <Pressable
+                      key={`${p.word_a_id}-${p.word_b_id}`}
+                      onPress={() => go(p.href)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Practise distinguishing ${p.word_a} and ${p.word_b}`}
+                      style={({ pressed }) => [styles.wordRow, { borderRadius: 12, backgroundColor: colors.surfaceSecondary }, pressed && { opacity: 0.8 }]}
+                      testID={`adaptive-confusion-${p.word_a_id}-${p.word_b_id}`}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <AppText variant="bodyStrong">{`${p.word_a} vs ${p.word_b}`}</AppText>
+                        <AppText variant="caption" color={colors.muted}>
+                          {`${p.reason}${p.improving === true ? ' · Improving' : ''}`}
+                        </AppText>
+                      </View>
+                      <Icon name="chevron-right" size={18} color={colors.muted} />
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+              {o.adaptive_summary.recommendations.length > 0 ? (
+                <View style={{ gap: 6 }} testID="progress-adaptive-recs">
+                  <AppText variant="label">Recommended next practice</AppText>
+                  {o.adaptive_summary.recommendations.slice(0, 3).map((rec) => (
+                    <Pressable
+                      key={rec.kind}
+                      onPress={() => rec.href && go(rec.href)}
+                      accessibilityRole="button"
+                      accessibilityLabel={rec.title}
+                      style={({ pressed }) => [styles.wordRow, { borderRadius: 12, backgroundColor: colors.surfaceSecondary }, pressed && { opacity: 0.8 }]}
+                      testID={`adaptive-rec-${rec.kind}`}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <AppText variant="bodyStrong">{rec.title}</AppText>
+                        <AppText variant="caption" color={colors.muted}>{rec.reason}</AppText>
+                      </View>
+                      <Icon name="chevron-right" size={18} color={colors.brand} />
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          )}
         </View>
       ) : null}
 

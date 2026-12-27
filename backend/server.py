@@ -2473,9 +2473,144 @@ async def progress_overview(
         "xp": int(prof.get("xp", 0) or 0),
         "achievements": compute_achievements(counts["learned"], counts["mastered"], prof.get("streak", 0)),
     }
+    try:
+        import adaptive_intelligence as _ai
+        if events is not None:
+            _adp = _ai.build_adaptive_insights(progresses, events, by_id, now)
+            out["adaptive_summary"] = {
+                "fsrs_authoritative": True,
+                "confusion_pairs": _adp["confusion_pairs"][:5],
+                "weakest_skills": _adp["weakness_model"]["weakest_skills"],
+                "weak_words_count": len(_adp["weakness_model"]["weak_words"]),
+                "recommendations": _adp["recommendations"][:5],
+                "insufficient_data": _adp["weakness_model"]["insufficient_data"],
+                "response_time": _adp["error_summary"]["response_time"],
+            }
+        else:
+            out["adaptive_summary"] = None
+    except Exception as _e:
+        logging.getLogger("vocabist").warning("progress overview: adaptive summary unavailable: %s", type(_e).__name__)
+        out["adaptive_summary"] = None
     if left_known:
         out["new_words_left"] = left
     return out
+
+
+# ---------------------------------------------------------------------------
+# Adaptive Vocabulary Intelligence APIs (M1.1 — deterministic, FSRS-authoritative)
+# ---------------------------------------------------------------------------
+
+async def _load_adaptive_payload(user_id: str, *, minutes: int = 10, remediation_started_at: Optional[datetime] = None) -> dict:
+    import adaptive_intelligence as _ai
+    now = now_utc()
+    since = now - timedelta(days=30)
+    progresses = await repo.get_all_progress(user_id)
+    published = await all_words_cache()
+    by_id = {w["id"]: w for w in published}
+    events = await repo.get_answer_events_since(user_id, since)
+    return _ai.build_adaptive_insights(
+        progresses,
+        events,
+        by_id,
+        now,
+        remediation_started_at=remediation_started_at,
+        minutes=minutes,
+    )
+
+
+@api.get("/adaptive/insights")
+async def adaptive_insights(minutes: int = 10, user: dict = Depends(get_current_user)):
+    """Complete deterministic Adaptive Vocabulary Intelligence payload for the signed-in learner."""
+    clamped = max(3, min(60, int(minutes)))
+    return await _load_adaptive_payload(user["user_id"], minutes=clamped)
+
+
+@api.get("/adaptive/confusion-pairs")
+async def adaptive_confusion_pairs(
+    offset: int = 0,
+    limit: int = 20,
+    user: dict = Depends(get_current_user),
+):
+    """Paginated confusion pairs detected from repeated substitution history."""
+    off = max(0, int(offset))
+    lim = max(1, min(100, int(limit)))
+    data = await _load_adaptive_payload(user["user_id"])
+    pairs = data["confusion_pairs"]
+    return {"total": len(pairs), "offset": off, "limit": lim, "pairs": pairs[off:off + lim]}
+
+
+@api.get("/adaptive/weak-words")
+async def adaptive_weak_words(user: dict = Depends(get_current_user)):
+    """Weak words with transparent reasons and evidence sufficiency."""
+    data = await _load_adaptive_payload(user["user_id"])
+    return {
+        "fsrs_authoritative": True,
+        "weak_words": data["weakness_model"]["weak_words"],
+        "insufficient_data": data["weakness_model"]["insufficient_data"],
+    }
+
+
+@api.get("/adaptive/remediation")
+async def adaptive_remediation(minutes: int = 10, user: dict = Depends(get_current_user)):
+    """Personalised remediation plan pointing directly to working /session practice flows."""
+    clamped = max(3, min(60, int(minutes)))
+    data = await _load_adaptive_payload(user["user_id"], minutes=clamped)
+    return {
+        "fsrs_authoritative": True,
+        "recommendations": data["recommendations"],
+    }
+
+
+class AdaptiveSessionBody(BaseModel):
+    minutes: int = Field(default=10, ge=3, le=60)
+    kind: Optional[str] = Field(default=None, max_length=64)
+
+
+@api.post("/adaptive/session/start")
+async def adaptive_session_start(body: AdaptiveSessionBody, user: dict = Depends(get_current_user)):
+    """Select the highest-priority deterministic mixed_adaptive practice session."""
+    data = await _load_adaptive_payload(user["user_id"], minutes=body.minutes)
+    recs = data["recommendations"]
+    chosen = None
+    if body.kind:
+        chosen = next((r for r in recs if r.get("kind") == body.kind), None)
+    if chosen is None and recs:
+        chosen = recs[0]
+    if chosen is None:
+        return {
+            "fsrs_authoritative": True,
+            "kind": "review",
+            "mode": "mixed_adaptive",
+            "word_ids": [],
+            "href": "/session?source=smart",
+            "reason": "No targeted weakness found yet; continue with Smart Review.",
+        }
+    return {
+        "fsrs_authoritative": True,
+        "kind": chosen["kind"],
+        "title": chosen["title"],
+        "mode": chosen.get("mode") or "mixed_adaptive",
+        "word_ids": chosen.get("word_ids") or [],
+        "href": chosen.get("href") or "/session?source=smart",
+        "reason": chosen.get("reason"),
+        "priority_reason": chosen.get("priority_reason"),
+    }
+
+
+@api.get("/adaptive/effectiveness")
+async def adaptive_effectiveness(
+    started_at: Optional[str] = None,
+    user: dict = Depends(get_current_user),
+):
+    """Measure pre/post remediation effectiveness over a 7-day window."""
+    dt = None
+    if started_at:
+        try:
+            dt = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Invalid started_at ISO timestamp")
+    data = await _load_adaptive_payload(user["user_id"], remediation_started_at=dt)
+    return data["effectiveness"]
 
 
 DAILY_MINUTE_CHOICES = (5, 10, 15, 20, 30)
