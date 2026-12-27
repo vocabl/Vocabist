@@ -2463,12 +2463,12 @@ async def progress_overview(
         # recognition / recall / context / listening accuracy over the same window
         "skills": pi.skill_accuracy(window_events) if events is not None else None,
         "reading": reading,
-        # M1.0 milestones, XP & authoritative FSRS mastery stages
+        # M1.0 milestones, XP & authoritative FSRS mastery stages (persisted by smart_review.review_update)
         "mastery_stages": {
-            "SEEN": sum(1 for p in progresses if smart_review.derive_status(p, now) == "SEEN"),
-            "LEARNING": sum(1 for p in progresses if smart_review.derive_status(p, now) == "LEARNING"),
-            "RECALLING": sum(1 for p in progresses if smart_review.derive_status(p, now) == "RECALLING"),
-            "MASTERED": sum(1 for p in progresses if smart_review.derive_status(p, now) == "MASTERED"),
+            "SEEN": sum(1 for p in progresses if str(p.get("status") or "SEEN").upper() == "SEEN"),
+            "LEARNING": sum(1 for p in progresses if str(p.get("status") or "").upper() == "LEARNING"),
+            "RECALLING": sum(1 for p in progresses if str(p.get("status") or "").upper() == "RECALLING"),
+            "MASTERED": sum(1 for p in progresses if str(p.get("status") or "").upper() == "MASTERED"),
         },
         "xp": int(prof.get("xp", 0) or 0),
         "achievements": compute_achievements(counts["learned"], counts["mastered"], prof.get("streak", 0)),
