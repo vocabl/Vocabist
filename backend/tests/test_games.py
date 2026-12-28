@@ -17,10 +17,13 @@ import games  # noqa: E402
 
 
 def test_registry_and_future_backlog():
-    expected = {"match_cards", "memory_cards", "speed_blitz", "word_builder", "crossword", "gravity_challenge"}
+    expected = {
+        "match_cards", "memory_cards", "speed_blitz", "word_builder",
+        "crossword", "gravity_challenge", "rapid_fire", "guess_the_image", "daily_treasure_hunt",
+    }
     assert set(games.GAME_REGISTRY.keys()) == expected
     backlog_ids = {b["id"] for b in games.FUTURE_GAME_BACKLOG}
-    for future_id in ("rapid_fire", "guess_the_image", "ai_escape_room", "daily_treasure_hunt", "diagram_labeling", "timeline_builder", "map_challenge", "sudoku_logic", "raman_quest"):
+    for future_id in ("ai_escape_room", "diagram_labeling", "timeline_builder", "map_challenge", "sudoku_logic", "raman_quest"):
         assert future_id in backlog_ids
     rq = next(b for b in games.FUTURE_GAME_BACKLOG if b["id"] == "raman_quest")
     assert rq["status"] == "proposed_requires_product_confirmation"
@@ -110,10 +113,10 @@ def test_http_games_lifecycle_anti_cheat_isolation_and_adaptive_events(monkeypat
     # Invalid game id rejected
     assert client.post("/api/games/sessions", headers=h_a, json={"game_id": "nonexistent"}).status_code == 422
 
-    # Hub returns 6 games + featured + daily challenge + backlog
+    # Hub returns 9 games + featured + daily challenge + backlog
     hub = client.get("/api/games/hub", headers=h_a)
     assert hub.status_code == 200
-    assert len(hub.json()["games"]) == 6
+    assert len(hub.json()["games"]) == 9
     assert hub.json()["daily_challenge"]["game_id"] in games.GAME_REGISTRY
 
     # Create Match Cards session for User A

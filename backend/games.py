@@ -190,16 +190,92 @@ GAME_REGISTRY: Dict[str, Dict[str, Any]] = {
             "difficulty_multiplier": {"easy": 1.0, "medium": 1.25, "hard": 1.5},
         },
     },
+    "rapid_fire": {
+        "id": "rapid_fire",
+        "name": "Rapid Fire",
+        "tagline": "Meaning, synonym & context blitz",
+        "description": "Fast-paced timed rounds mixing meaning-to-word, synonym/antonym recognition, and contextual vocabulary prompts.",
+        "category": "Fluency",
+        "icon": "fire",
+        "accent_token": "accent",
+        "difficulty_levels": list(DIFFICULTIES),
+        "question_types": ["meaning_to_word", "synonym_antonym", "contextual_mcq"],
+        "availability": "available",
+        "estimated_minutes": 2,
+        "config": {
+            "questions_by_difficulty": {"easy": 8, "medium": 10, "hard": 12},
+            "seconds_per_question": {"easy": 12, "medium": 9, "hard": 7},
+            "supports_relaxed_mode": True,
+            "supports_hints": False,
+        },
+        "scoring": {
+            "correct_base": 110,
+            "streak_bonus": 30,
+            "wrong_penalty": 0,
+            "time_bonus_max": 60,
+            "difficulty_multiplier": {"easy": 1.0, "medium": 1.25, "hard": 1.5},
+        },
+    },
+    "guess_the_image": {
+        "id": "guess_the_image",
+        "name": "Guess the Image",
+        "tagline": "Identify words from visual & context clues",
+        "description": "Match vocabulary words to verified visual cues with honest fallback clues when licensed imagery is unavailable.",
+        "category": "Visual",
+        "icon": "image-search-outline",
+        "accent_token": "brand",
+        "difficulty_levels": list(DIFFICULTIES),
+        "question_types": ["image_to_word"],
+        "availability": "available",
+        "estimated_minutes": 3,
+        "config": {
+            "questions_by_difficulty": {"easy": 6, "medium": 8, "hard": 10},
+            "supports_hints": True,
+            "image_fallback_mode": "verified_clue_icon_fallback",
+        },
+        "scoring": {
+            "correct_base": 115,
+            "streak_bonus": 20,
+            "wrong_penalty": 0,
+            "hint_penalty": 20,
+            "time_bonus_max": 50,
+            "difficulty_multiplier": {"easy": 1.0, "medium": 1.25, "hard": 1.5},
+        },
+    },
+    "daily_treasure_hunt": {
+        "id": "daily_treasure_hunt",
+        "name": "Daily Treasure Hunt",
+        "tagline": "Daily clue-based word discovery",
+        "description": "Uncover today's vocabulary words using progressive meaning, synonym, and contextual usage clues.",
+        "category": "Daily",
+        "icon": "treasure-chest-outline",
+        "accent_token": "accent",
+        "difficulty_levels": list(DIFFICULTIES),
+        "question_types": ["clue_discovery"],
+        "availability": "available",
+        "estimated_minutes": 3,
+        "config": {
+            "words_by_difficulty": {"easy": 3, "medium": 4, "hard": 5},
+            "max_hints_per_word": 3,
+            "supports_hints": True,
+            "timezone_aware_daily_seed": True,
+        },
+        "scoring": {
+            "correct_base": 140,
+            "streak_bonus": 25,
+            "wrong_penalty": 10,
+            "hint_penalty": 20,
+            "time_bonus_max": 60,
+            "difficulty_multiplier": {"easy": 1.0, "medium": 1.25, "hard": 1.5},
+        },
+    },
 }
 
-GAME_CATEGORIES = ("All", "Recognition", "Recall", "Fluency", "Spelling", "Deep Practice")
+GAME_CATEGORIES = ("All", "Recognition", "Recall", "Fluency", "Spelling", "Deep Practice", "Visual", "Daily")
 
 # Explicitly preserved future roadmap (NOT implemented in this assignment).
 FUTURE_GAME_BACKLOG: List[Dict[str, Any]] = [
-    {"id": "rapid_fire", "name": "Rapid Fire", "status": "backlog", "category": "Fluency"},
-    {"id": "guess_the_image", "name": "Guess the Image", "status": "backlog", "category": "Visual"},
     {"id": "ai_escape_room", "name": "AI Escape Room", "status": "backlog", "category": "Adventure"},
-    {"id": "daily_treasure_hunt", "name": "Daily Treasure Hunt", "status": "backlog", "category": "Daily"},
     {"id": "diagram_labeling", "name": "Diagram Labeling", "status": "backlog", "category": "Visual"},
     {"id": "timeline_builder", "name": "Timeline Builder", "status": "backlog", "category": "Context"},
     {"id": "map_challenge", "name": "Map Challenge", "status": "backlog", "category": "Context"},
@@ -719,6 +795,110 @@ def generate_game_payload(
             answer_key,
         )
 
+    if game_id == "rapid_fire":
+        n = spec["config"]["questions_by_difficulty"][diff]
+        sec = spec["config"]["seconds_per_question"][diff]
+        chosen = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, rng=rng)
+        rounds = []
+        answer_key = {"items": {}}
+        for idx, w in enumerate(chosen):
+            item_id = f"rf_{idx}_{w['id']}"
+            mode = ["meaning_to_word", "synonym_antonym", "contextual_mcq"][idx % 3]
+            if mode == "synonym_antonym" and w["synonyms"]:
+                prompt = f"Which word is closest in meaning to \"{w['synonyms'][0]}\"?"
+            elif mode == "contextual_mcq" and w.get("example"):
+                prompt = _mask_word_in_text(w["example"], w["headword"])
+            else:
+                mode = "meaning_to_word"
+                prompt = _mask_word_in_text(w["definition"], w["headword"])
+            # Pick 3 distractor headwords
+            other_heads = [d["headword"] for d in distractor_pool if d["headword"].lower() != w["headword"].lower()]
+            rng.shuffle(other_heads)
+            options = [w["headword"]] + other_heads[:3]
+            rng.shuffle(options)
+            correct_index = options.index(w["headword"])
+            rounds.append({
+                "item_id": item_id,
+                "word_id": w["id"],
+                "mode": mode,
+                "prompt": prompt,
+                "options": options,
+                "seconds_limit": None if relaxed else sec,
+            })
+            answer_key["items"][item_id] = {
+                "word_id": w["id"],
+                "headword": w["headword"],
+                "correct_index": correct_index,
+                "correct_text": w["headword"],
+            }
+        return ({"total_items": len(rounds), "relaxed": bool(relaxed), "seconds_per_question": None if relaxed else sec, "rounds": rounds}, answer_key)
+
+    if game_id == "guess_the_image":
+        n = spec["config"]["questions_by_difficulty"][diff]
+        chosen = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, rng=rng)
+        cards = []
+        answer_key = {"items": {}}
+        for idx, w in enumerate(chosen):
+            item_id = f"gi_{idx}_{w['id']}"
+            other_heads = [d["headword"] for d in distractor_pool if d["headword"].lower() != w["headword"].lower()]
+            rng.shuffle(other_heads)
+            options = [w["headword"]] + other_heads[:3]
+            rng.shuffle(options)
+            correct_index = options.index(w["headword"])
+            img_url = w.get("image_url") if isinstance(w, dict) else None
+            # Never fabricate image URLs or unverified licensing attributions.
+            has_verified_image = bool(img_url and str(img_url).startswith("https://"))
+            clue = _mask_word_in_text(w["definition"], w["headword"])
+            cards.append({
+                "item_id": item_id,
+                "word_id": w["id"],
+                "image_url": img_url if has_verified_image else None,
+                "image_status": "verified_asset" if has_verified_image else "unavailable_fallback",
+                "visual_cue_icon": "book-open-page-variant-outline",
+                "contextual_clue": clue,
+                "part_of_speech": w.get("part_of_speech") or "",
+                "options": options,
+                "hint": f"Starts with '{w['headword'][0].upper()}' ({len(w['headword'])} letters).",
+            })
+            answer_key["items"][item_id] = {
+                "word_id": w["id"],
+                "headword": w["headword"],
+                "correct_index": correct_index,
+                "correct_text": f"{w['headword']} — {w['definition']}",
+            }
+        return ({"total_items": len(cards), "image_fallback_mode": "verified_clue_icon_fallback", "cards": cards}, answer_key)
+
+    if game_id == "daily_treasure_hunt":
+        n = spec["config"]["words_by_difficulty"][diff]
+        day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        daily_seed = seed if seed is not None else int(day_key.replace("-", ""))
+        daily_rng = random.Random(daily_seed)
+        chosen = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, rng=daily_rng)
+        treasures = []
+        answer_key = {"items": {}}
+        for idx, w in enumerate(chosen):
+            hw = w["headword"]
+            item_id = f"th_{day_key}_{idx}_{w['id']}"
+            syn_hint = f"Synonym: {w['synonyms'][0]}" if w["synonyms"] else f"Starts with '{hw[0].upper()}'"
+            ex_hint = _mask_word_in_text(w["example"], hw) if w.get("example") else f"Length: {len(hw)} letters"
+            treasures.append({
+                "item_id": item_id,
+                "word_id": w["id"],
+                "clue": _mask_word_in_text(w["definition"], hw),
+                "letter_count": len(re.sub(r"[^A-Za-z]", "", hw)),
+                "hints": [
+                    f"Part of speech: {w.get('part_of_speech') or 'vocabulary word'} · {len(hw)} letters",
+                    syn_hint,
+                    ex_hint,
+                ],
+            })
+            answer_key["items"][item_id] = {
+                "word_id": w["id"],
+                "headword": hw,
+                "answer": re.sub(r"[^A-Za-z]", "", hw).upper(),
+            }
+        return ({"total_items": len(treasures), "daily_key_utc": day_key, "treasures": treasures}, answer_key)
+
     # gravity_challenge
     n = spec["config"]["words_by_difficulty"][diff]
     lives = spec["config"]["lives_by_difficulty"][diff]
@@ -876,11 +1056,11 @@ class GameStore:
             # answer is the partner pair_id
             correct = str(answer or "").strip() == str(meta["match_pair_id"] if gid == "match_cards" else item_id)
             expected_display = meta["headword"]
-        elif gid in ("speed_blitz", "gravity_challenge"):
+        elif gid in ("speed_blitz", "gravity_challenge", "rapid_fire", "guess_the_image"):
             if isinstance(answer, int) and not isinstance(answer, bool):
                 correct = answer == int(meta["correct_index"])
             expected_display = meta["correct_text"]
-        elif gid in ("word_builder", "crossword"):
+        elif gid in ("word_builder", "crossword", "daily_treasure_hunt"):
             cleaned = re.sub(r"[^A-Za-z]", "", str(answer or "")).upper()
             correct = cleaned == str(meta["answer"]).upper()
             expected_display = meta["answer"]

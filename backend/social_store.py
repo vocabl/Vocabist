@@ -25,6 +25,7 @@ log = logging.getLogger("vocabist.social")
 ALLOWED_GAMES = frozenset({
     "match_cards", "memory_cards", "speed_blitz",
     "word_builder", "crossword", "gravity_challenge",
+    "rapid_fire", "guess_the_image", "daily_treasure_hunt",
 })
 ALLOWED_POST_TYPES = frozenset({
     "word_of_the_day", "word_meaning_question", "confusing_word_comparison",

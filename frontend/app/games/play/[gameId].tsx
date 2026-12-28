@@ -24,6 +24,9 @@ import { SpeedBlitzGame } from '@/src/components/games/SpeedBlitzGame';
 import { WordBuilderGame } from '@/src/components/games/WordBuilderGame';
 import { CrosswordGame } from '@/src/components/games/CrosswordGame';
 import { GravityChallengeGame } from '@/src/components/games/GravityChallengeGame';
+import { RapidFireGame } from '@/src/components/games/RapidFireGame';
+import { GuessTheImageGame } from '@/src/components/games/GuessTheImageGame';
+import { DailyTreasureHuntGame } from '@/src/components/games/DailyTreasureHuntGame';
 
 export default function PlayGameScreen() {
   const styles = useStyles();
@@ -289,6 +292,28 @@ export default function PlayGameScreen() {
             paused={paused}
             onAttempt={handleAttempt}
             onHint={handleHint}
+            onAllSolved={handleComplete}
+          />
+        ) : gameId === 'rapid_fire' ? (
+          <RapidFireGame
+            rounds={p.rounds ?? []}
+            paused={paused}
+            onAttempt={handleAttempt}
+            onAllSolved={handleComplete}
+          />
+        ) : gameId === 'guess_the_image' ? (
+          <GuessTheImageGame
+            cards={p.cards ?? []}
+            paused={paused}
+            onAttempt={handleAttempt}
+            onAllSolved={handleComplete}
+          />
+        ) : gameId === 'daily_treasure_hunt' ? (
+          <DailyTreasureHuntGame
+            treasures={p.treasures ?? []}
+            dailyKeyUtc={p.daily_key_utc}
+            paused={paused}
+            onAttempt={handleAttempt}
             onAllSolved={handleComplete}
           />
         ) : (

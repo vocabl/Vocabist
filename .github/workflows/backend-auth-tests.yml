@@ -204,6 +204,7 @@ jobs:
           tests/test_social_learning.py
           tests/test_social_security_hardening.py
           tests/test_social_final_readiness.py
+          tests/test_games_expansion.py
 
   postgres17:
     # Track B on the production major (Supabase runs PostgreSQL 17): migration 030, the encrypted
@@ -319,6 +320,12 @@ jobs:
           psql "$G" -v ON_ERROR_STOP=1 -f migrations/proposed/041_social_learning_communities_rollback.sql
           psql "$G" -v ON_ERROR_STOP=1 -f migrations/proposed/041_social_learning_communities.sql
           psql "$G" -v ON_ERROR_STOP=1 -f migrations/verify/041_functional_check.sql
+          # Proposed Migration 042 (9-game CHECK constraints expansion)
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/proposed/042_games_expansion.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/verify/042_functional_check.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/proposed/042_games_expansion_rollback.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/proposed/042_games_expansion.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/verify/042_functional_check.sql
           psql "postgresql://vocabist@localhost:5432/postgres" -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS vocabist_games_ci;"
 
   postgres:
