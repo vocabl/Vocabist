@@ -5397,6 +5397,31 @@ async def raman_chat(body: Dict[str, Any] = Body(...), user: dict = Depends(get_
         "has_word_progress": prog_doc is not None,
         "fsrs_status": (prog_doc or {}).get("status") if prog_doc else None,
     }
+    collection_id = str(body.get("collection_id") or "").strip() or None
+    entry_id = str(body.get("entry_id") or "").strip() or None
+    if collection_id or entry_id:
+        try:
+            import personal_vocab as _pv
+            pv_repo = _get_personal_vocab_repo()
+            if entry_id:
+                p_entry = await pv_repo.get_entry(uid, entry_id)
+                if p_entry:
+                    note = _pv.sanitize_note_for_prompt(p_entry.get("personal_notes"))
+                    if note:
+                        learner_ctx["personal_note_untrusted"] = note
+                    if p_entry.get("mnemonic"):
+                        learner_ctx["personal_mnemonic_untrusted"] = _pv.sanitize_note_for_prompt(p_entry.get("mnemonic"), 200)
+            if collection_id:
+                p_col = await pv_repo.get_collection(uid, collection_id)
+                if p_col:
+                    items = await pv_repo.list_collection_items(uid, collection_id)
+                    all_entries = await pv_repo.list_entries(uid)
+                    e_map = {e["id"]: e for e in all_entries}
+                    words_in_col = [e_map[i["entry_id"]]["headword"] for i in items[:15] if i["entry_id"] in e_map]
+                    learner_ctx["personal_collection_name"] = _pv.sanitize_note_for_prompt(p_col.get("name"), 80)
+                    learner_ctx["personal_collection_words"] = words_in_col
+        except Exception:
+            pass
 
     result = await _raman.generate_raman_turn(
         user_id=uid,
@@ -5790,6 +5815,25 @@ async def games_replay_session(session_id: str, user: dict = Depends(get_current
     except RuntimeError:
         raise HTTPException(status_code=429, detail="Rate limit exceeded for games. Please wait a moment.")
 
+
+_pv_repo_cache: Dict[str, Any] = {"repo_id": None, "instance": None}
+
+
+def _get_personal_vocab_repo():
+    import personal_vocab as _pv
+    if _pv_repo_cache["instance"] is None or _pv_repo_cache["repo_id"] != id(repo):
+        _pv_repo_cache["instance"] = _pv.resolve_personal_vocab_repository(repo)
+        _pv_repo_cache["repo_id"] = id(repo)
+    return _pv_repo_cache["instance"]
+
+
+from personal_vocab_routes import build_personal_vocab_router  # noqa: E402
+api.include_router(build_personal_vocab_router(
+    get_current_user=get_current_user,
+    get_repo=lambda: repo,
+    get_pv_repo=_get_personal_vocab_repo,
+    get_games_repo=_get_games_repo,
+))
 
 app.include_router(api)
 

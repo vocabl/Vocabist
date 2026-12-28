@@ -31,8 +31,9 @@ export default function PlayGameScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const qc = useQueryClient();
-  const params = useLocalSearchParams<{ gameId: string; difficulty?: string; relaxed?: string }>();
+  const params = useLocalSearchParams<{ gameId: string; difficulty?: string; relaxed?: string; collection_id?: string }>();
   const gameId = String(params.gameId || 'match_cards') as GameId;
+  const collectionId = params.collection_id ? String(params.collection_id) : '';
   const initialDiff = (['easy', 'medium', 'hard'].includes(String(params.difficulty)) ? params.difficulty : 'medium') as Difficulty;
   const [relaxed, setRelaxed] = useState(params.relaxed === '1');
 
@@ -57,24 +58,30 @@ export default function PlayGameScreen() {
     setResolved(0);
     completingRef.current = false;
     try {
-      const s = await api<ActiveSession>('/games/sessions', {
+      const endpoint = collectionId ? `/library/collections/${collectionId}/game` : '/games/sessions';
+      const s = await api<ActiveSession>(endpoint, {
         method: 'POST',
         body: { game_id: gameId, difficulty: diff, relaxed: useRelaxed },
       });
       setSession(s);
       sessionStartRef.current = Date.now();
     } catch {
-      setErrorMsg('Could not start this game session. Please check your connection and retry.');
+      setErrorMsg(
+        collectionId
+          ? 'This collection does not have enough eligible canonical words for this game yet.'
+          : 'Could not start this game session. Please check your connection and retry.',
+      );
     } finally {
       setLoading(false);
     }
-  }, [gameId, initialDiff, relaxed]);
+  }, [gameId, initialDiff, relaxed, collectionId]);
 
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const s = await api<ActiveSession>('/games/sessions', {
+        const endpoint = collectionId ? `/library/collections/${collectionId}/game` : '/games/sessions';
+        const s = await api<ActiveSession>(endpoint, {
           method: 'POST',
           body: { game_id: gameId, difficulty: initialDiff, relaxed },
         });
@@ -83,7 +90,11 @@ export default function PlayGameScreen() {
         sessionStartRef.current = Date.now();
       } catch {
         if (!active) return;
-        setErrorMsg('Could not start this game session. Please check your connection and retry.');
+        setErrorMsg(
+          collectionId
+            ? 'This collection does not have enough eligible canonical words for this game yet.'
+            : 'Could not start this game session. Please check your connection and retry.',
+        );
       } finally {
         if (active) setLoading(false);
       }

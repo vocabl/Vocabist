@@ -72,7 +72,14 @@ export default function RamanScreen() {
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
-  const params = useLocalSearchParams<{ word_id?: string; word?: string; mode?: string; exam_slug?: string }>();
+  const params = useLocalSearchParams<{
+    word_id?: string;
+    word?: string;
+    mode?: string;
+    exam_slug?: string;
+    entry_id?: string;
+    collection_id?: string;
+  }>();
 
   const [mode, setMode] = useState<string>(params.mode || 'conversation');
   const [convId, setConvId] = useState<string | null>(null);
@@ -117,6 +124,8 @@ export default function RamanScreen() {
           mode: activeMode,
           word_id: params.word_id || undefined,
           exam_slug: examOverride ?? (params.exam_slug || undefined),
+          entry_id: params.entry_id || undefined,
+          collection_id: params.collection_id || undefined,
         },
       });
       setConvId(res.conversation_id);
