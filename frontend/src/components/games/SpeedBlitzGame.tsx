@@ -38,44 +38,23 @@ export function SpeedBlitzGame({
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
   const current = questions[index];
   const [timeLeft, setTimeLeft] = useState<number>(current?.time_limit_s ?? 12);
-  const qStart = useRef(Date.now());
+  const qStart = useRef(0);
   const nextTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const submitRef = useRef<(optionIdx: number, isTimeout?: boolean) => Promise<void>>(async () => {});
 
   useEffect(() => {
+    qStart.current = Date.now();
     return () => {
       if (nextTimer.current) clearTimeout(nextTimer.current);
     };
   }, []);
 
-  useEffect(() => {
-    if (!current) return;
-    setTimeLeft(current.time_limit_s ?? 12);
-    setPicked(null);
-    setFeedback(null);
-    qStart.current = Date.now();
-  }, [index, current?.item_id]);
-
-  useEffect(() => {
-    if (relaxed || paused || busy || !current || !current.time_limit_s) return;
-    const id = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(id);
-          submit(-1, true);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, relaxed, paused, busy, current?.item_id]);
-
   const submit = async (optionIdx: number, isTimeout = false) => {
     if (!current || busy || paused) return;
     setBusy(true);
     setPicked(optionIdx);
-    const elapsed = Math.max(0, Date.now() - qStart.current);
+    const nowMs = Date.now();
+    const elapsed = Math.max(0, nowMs - (qStart.current || nowMs));
     try {
       const res = await onAttempt(current.item_id, optionIdx, elapsed);
       if (Platform.OS !== 'web') {
@@ -94,7 +73,12 @@ export function SpeedBlitzGame({
         if (index + 1 >= questions.length) {
           onAllSolved();
         } else {
+          const nextQ = questions[index + 1];
           setIndex((i) => i + 1);
+          setTimeLeft(nextQ?.time_limit_s ?? 12);
+          setPicked(null);
+          setFeedback(null);
+          qStart.current = Date.now();
         }
         setBusy(false);
       }, 900);
@@ -102,6 +86,25 @@ export function SpeedBlitzGame({
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    submitRef.current = submit;
+  });
+
+  useEffect(() => {
+    if (relaxed || paused || busy || !current || !current.time_limit_s) return;
+    const id = setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(id);
+          submitRef.current(-1, true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [index, relaxed, paused, busy, current]);
 
   if (!current) return null;
   const timeFrac = current.time_limit_s ? Math.max(0, timeLeft / current.time_limit_s) : 1;

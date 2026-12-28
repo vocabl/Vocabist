@@ -32,7 +32,11 @@ export function MatchCardsGame({
   const [matched, setMatched] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error' | 'info'; message: string } | null>(null);
-  const turnStart = useRef(Date.now());
+  const turnStart = useRef(0);
+
+  React.useEffect(() => {
+    turnStart.current = Date.now();
+  }, []);
 
   const tryMatch = async (wPairId: string, dPairId: string) => {
     if (busy || paused) return;

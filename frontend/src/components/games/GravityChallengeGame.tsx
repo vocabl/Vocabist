@@ -38,50 +38,27 @@ export function GravityChallengeGame({
   const [reduceMotion, setReduceMotion] = useState(false);
   const [progressPct, setProgressPct] = useState(0);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
-  const dropY = useRef(new Animated.Value(0)).current;
+  const [dropY] = useState(() => new Animated.Value(0));
   const elapsedRef = useRef(0);
-  const waveStart = useRef(Date.now());
+  const waveStart = useRef(0);
   const nextTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const answerRef = useRef<(optionIdx: number, landed?: boolean) => Promise<void>>(async () => {});
 
   const current = waves[index];
 
   useEffect(() => {
+    waveStart.current = Date.now();
     AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
     return () => {
       if (nextTimer.current) clearTimeout(nextTimer.current);
     };
   }, []);
 
-  useEffect(() => {
-    elapsedRef.current = 0;
-    setProgressPct(0);
-    dropY.setValue(0);
-    waveStart.current = Date.now();
-  }, [index, current?.item_id, dropY]);
-
-  useEffect(() => {
-    if (!current || paused || busy) return;
-    const tickMs = 80;
-    const id = setInterval(() => {
-      elapsedRef.current += tickMs;
-      const frac = Math.min(1, elapsedRef.current / current.fall_duration_ms);
-      setProgressPct(frac);
-      if (!reduceMotion) {
-        dropY.setValue(frac * (ARENA_HEIGHT - 54));
-      }
-      if (frac >= 1) {
-        clearInterval(id);
-        answer(-1, true);
-      }
-    }, tickMs);
-    return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, paused, busy, reduceMotion, current?.item_id]);
-
   const answer = async (optionIdx: number, landed = false) => {
     if (!current || busy || paused) return;
     setBusy(true);
-    const respMs = Math.max(0, Date.now() - waveStart.current);
+    const nowMs = Date.now();
+    const respMs = Math.max(0, nowMs - (waveStart.current || nowMs));
     try {
       const res = await onAttempt(current.item_id, optionIdx, respMs);
       if (Platform.OS !== 'web') {
@@ -102,6 +79,11 @@ export function GravityChallengeGame({
         if (nextLives <= 0 || index + 1 >= waves.length) {
           onAllSolved();
         } else {
+          elapsedRef.current = 0;
+          dropY.setValue(0);
+          waveStart.current = Date.now();
+          setProgressPct(0);
+          setFeedback(null);
           setIndex((i) => i + 1);
         }
         setBusy(false);
@@ -110,6 +92,28 @@ export function GravityChallengeGame({
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    answerRef.current = answer;
+  });
+
+  useEffect(() => {
+    if (!current || paused || busy) return;
+    const tickMs = 80;
+    const id = setInterval(() => {
+      elapsedRef.current += tickMs;
+      const frac = Math.min(1, elapsedRef.current / current.fall_duration_ms);
+      setProgressPct(frac);
+      if (!reduceMotion) {
+        dropY.setValue(frac * (ARENA_HEIGHT - 54));
+      }
+      if (frac >= 1) {
+        clearInterval(id);
+        answerRef.current(-1, true);
+      }
+    }, tickMs);
+    return () => clearInterval(id);
+  }, [index, paused, busy, reduceMotion, current, dropY]);
 
   if (!current) return null;
 

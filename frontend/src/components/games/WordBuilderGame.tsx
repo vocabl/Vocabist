@@ -37,8 +37,15 @@ export function WordBuilderGame({
   const [pickedIds, setPickedIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error' | 'info'; message: string } | null>(null);
-  const startRef = useRef(Date.now());
+  const startRef = useRef(0);
   const nextTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(() => {
+    startRef.current = Date.now();
+    return () => {
+      if (nextTimer.current) clearTimeout(nextTimer.current);
+    };
+  }, []);
 
   const current = items[index];
   if (!current) return null;

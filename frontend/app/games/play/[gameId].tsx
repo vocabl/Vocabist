@@ -44,7 +44,7 @@ export default function PlayGameScreen() {
   const [resolved, setResolved] = useState(0);
   const [paused, setPaused] = useState(false);
   const [summary, setSummary] = useState<GameSessionSummary | null>(null);
-  const sessionStartRef = useRef(Date.now());
+  const sessionStartRef = useRef(0);
   const completingRef = useRef(false);
 
   const startNewSession = useCallback(async (diff: Difficulty = initialDiff, useRelaxed: boolean = relaxed) => {
@@ -71,8 +71,29 @@ export default function PlayGameScreen() {
   }, [gameId, initialDiff, relaxed]);
 
   useEffect(() => {
-    startNewSession();
-  }, [startNewSession]);
+    let active = true;
+    (async () => {
+      try {
+        const s = await api<ActiveSession>('/games/sessions', {
+          method: 'POST',
+          body: { game_id: gameId, difficulty: initialDiff, relaxed },
+        });
+        if (!active) return;
+        setSession(s);
+        sessionStartRef.current = Date.now();
+      } catch {
+        if (!active) return;
+        setErrorMsg('Could not start this game session. Please check your connection and retry.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+    // Run once for initial mount / gameId switch; user toggles call startNewSession directly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameId]);
 
   // Auto-pause when the app moves to background
   useEffect(() => {
@@ -86,9 +107,10 @@ export default function PlayGameScreen() {
 
   const handleAttempt = async (itemId: string, answer: any, responseMs: number): Promise<AttemptResult> => {
     if (!session) throw new Error('No active session');
+    const idemKey = `${session.id}:${itemId}:${String(answer)}`;
     const res = await api<AttemptResult>(`/games/sessions/${session.id}/attempt`, {
       method: 'POST',
-      body: { item_id: itemId, answer, response_ms: responseMs },
+      body: { item_id: itemId, answer, response_ms: responseMs, idempotency_key: idemKey },
     });
     setScore(res.score);
     setStreak(res.current_streak);

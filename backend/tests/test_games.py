@@ -90,6 +90,8 @@ def test_http_games_lifecycle_anti_cheat_isolation_and_adaptive_events(monkeypat
     async def _log(uid, etype, payload):
         events.append((uid, etype, payload))
 
+    monkeypatch.setenv("GAMES_PERSISTENCE_BACKEND", "memory")
+    server._games_repo_cache["instance"] = None
     monkeypatch.setattr(server.repo, "get_session", lambda h: AsyncMock(return_value=sessions.get(h))())
     monkeypatch.setattr(server.repo, "get_user_by_id", lambda uid: AsyncMock(return_value=users.get(uid))())
     monkeypatch.setattr(server.repo, "find_published_words", AsyncMock(return_value=[]))

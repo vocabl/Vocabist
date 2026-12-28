@@ -1,56 +1,38 @@
-# Vocabist — Games & Interactive Learning Ecosystem
+# Vocabist — Games & Interactive Learning Ecosystem (Hardened)
 
-Branch: `feat/vocabist-games-learning` (base: `feat/raman-ai-learning-companion` at `0429f5947a4e98dc90dabcd331144af9f43edc36`).
+- **Games branch (PR #24, untouched):** `feat/vocabist-games-learning` (`495543889010d2caed246632f9a51a442cd4207c`)
+- **Hardening branch:** `fix/games-persistence-hardening`
 
-## Overview
-A mobile-first Games Hub integrated into Vocabist's navigation (`Practice → Games`, `/games`) with **six fully playable vocabulary games** sharing a single registry, word-selection pipeline, authoritative server-side scoring engine, adaptive signal logging, and Vocabist design tokens (Midnight Navy, Warm Ivory, Muted Gold, Cormorant Garamond, DM Sans).
+## Persistent Repository Architecture (`backend/games_repo.py`)
+- **`SupabaseGameRepository`** is the production/staging default (no silent fallback to in-memory storage). If Supabase is unavailable or a write fails, APIs return **HTTP `503`** (`GamePersistenceError`) instead of falsely reporting durable persistence.
+- **`InMemoryGameRepository`** is an explicit test/local-dev adapter activated only when `GAMES_PERSISTENCE_BACKEND=memory` is explicitly set.
+- **Multi-worker & restart safety:**
+  - Full client `payload` and server-only `answer_key` are persisted in `public.game_sessions` (Migration 038). Any worker can load, resume, validate, or complete a session after a backend restart.
+  - `answer_key` is strictly stripped from all public API responses.
+  - **Optimistic concurrency control (`version`):** Updates require `.eq("version", cur_ver)`, retrying once on conflict and returning **HTTP `409`** (`GameConflictError`) if contended.
+  - **Idempotency keys (`idempotency_key`):** Duplicate retries on `POST /api/games/sessions/{id}/attempt` return the persisted `response_payload` (`idempotent_replay: true`) without re-scoring or logging duplicate adaptive events. Enforced by unique partial index `game_attempts_session_idempotency_uidx`.
+  - **Session expiration (`expires_at`):** Default 24-hour TTL; expired sessions reject attempts and resumes cleanly.
+  - **Replay lineage (`replayed_from_session_id`):** Links replayed sessions to their source session without duplicating previous records.
+  - **Bounded pagination:** `GET /api/games/history?limit=&offset=` caps page size at 100; stats use a bounded 200-session window.
 
-## Six Playable Games
-1. **Match Cards (`match_cards`)** — Shuffled word ↔ definition pairs (synonym mode at Hard), unambiguous 1-to-1 matching, hints, immediate feedback.
-2. **Memory Cards (`memory_cards`)** — Face-down pair matching across compact mobile grids (4/6/8 pairs) with anti-exploit `max_open_cards = 2` lock, reduced-motion respect, and hints.
-3. **Speed Blitz (`speed_blitz`)** — Single-word recognition with configurable countdown timer, timeout handling, streaks, and an untimed **Relaxed** toggle.
-4. **Word Builder (`word_builder`)** — Construct target words from shuffled letter tiles with undo/clear, hints, and length progression by difficulty.
-5. **Crossword (`crossword`)** — Real intersection-based crossword generator (`build_crossword_grid`) with strict grid validation (no collisions, no duplicates, no unintended touching words) and controlled fallback retry.
-6. **Gravity Challenge (`gravity_challenge`)** — Real falling-word game loop with gradual speed ramp, lives, pause/resume, timer cleanup, and reduced-motion fallback.
+## Database Schema (Proposed Migrations 037 + 038)
+- `037_vocabist_games.sql` — untouched (preserves PR #24 evidence). Creates `game_sessions`, `game_attempts`, `game_daily_challenges` with RLS (`service_role` only; `anon`/`authenticated` revoked).
+- `038_games_persistence_hardening.sql` — additive extension adding:
+  - `game_sessions`: `current_streak`, `completed_item_ids` (jsonb array CHECK), `payload` (jsonb object CHECK), `answer_key` (jsonb object CHECK), `version` (`>= 1`), `replayed_from_session_id` (FK ON DELETE SET NULL), `expires_at`.
+  - `game_attempts`: `idempotency_key`, `response_payload` (jsonb object CHECK), unique partial index `game_attempts_session_idempotency_uidx`.
+  - Index `game_sessions_user_status_completed_idx` for stats/history queries.
+- Both validated live on disposable `postgres:17` (**PostgreSQL 17.12**), including optimistic locking, duplicate `idempotency_key` rejection, JSONB CHECKs, replay FK `ON DELETE SET NULL`, transactional `anon`/`authenticated` blocks, `service_role` reads, cascade delete, rollback (`038` → `037`), and reinstall.
+- **Neither migration has been applied to staging or production.**
 
-## Shared Architecture & Learning Intelligence
-- **Backend engine:** `backend/games.py` (`GAME_REGISTRY`, `FUTURE_GAME_BACKLOG`, `select_eligible_words`, `recommend_difficulty`, `build_crossword_grid`, `GameStore`).
-- **Word selection:** Uses canonical Word DNA (`public.words`, validated `backend/word_bank.json` fallback when DB is empty). Prioritizes due/weak words from learner progress. Pending-review M1.6 Indian exam content is never auto-approved.
-- **Adaptive difficulty:** Uses multi-session accuracy & hint history (`recommend_difficulty`); never jumps from a single error.
-- **FSRS-6 authority:** Games **never** modify FSRS intervals or promote a word to `MASTERED` (`fsrs_mastery_modified: false`). Validated answers emit `game_attempt_answered` and `game_session_completed` via `repo.log_event`.
-- **XP RPC dependency:** The historical owner-only `public.increment_user_xp` SQL issue (see migration 031) remains unresolved. Games do **not** invent or modify it; summaries honestly report `xp_awarded: 0` and `xp_status: "deferred_owner_rpc_pending"`.
+## Session Lifecycle & Resume Rules
+- `active` ↔ `paused` (resumable across workers/restarts until `expires_at`).
+- `completed` (idempotent summary return; no further attempts).
+- `abandoned` (terminal; must start a new session or replay).
+- Expired sessions (`expires_at < now()` while not finished) must be restarted via a new session.
 
-## API Endpoints (all authenticated, user-scoped)
-- `GET /api/games/registry` — 6 playable games + future backlog
-- `GET /api/games/hub` — featured game of the day, daily challenge, categories, recent sessions, stats, backlog
-- `GET /api/games/stats` — personal bests, accuracy trend, favourite game, areas needing improvement, recommended difficulty
-- `GET /api/games/history` — authenticated user's own session history
-- `POST /api/games/sessions` — create server-validated session (rate limited 20/min)
-- `GET /api/games/sessions/{session_id}` — owner-only (404 for other users)
-- `POST /api/games/sessions/{session_id}/attempt` — authoritative server-side validation, duplicate rejection, adaptive event
-- `POST /api/games/sessions/{session_id}/hint` — tracked hint with score penalty
-- `POST /api/games/sessions/{session_id}/state` — `pause` / `resume` / `abandon`
-- `POST /api/games/sessions/{session_id}/complete` — server-computed summary (ignores client-submitted scores)
-- `POST /api/games/sessions/{session_id}/replay` — fresh session matching previous game & difficulty
+## FSRS-6 & XP Integrity
+- **FSRS-6 sole authority:** Games never modify FSRS intervals or promote words to `MASTERED` (`fsrs_mastery_modified: false`). Validated answers emit `game_attempt_answered` and `game_session_completed` via `repo.log_event`.
+- **XP RPC dependency:** The historical owner-only `public.increment_user_xp` SQL issue (migration 031) remains unresolved. Games do **not** invent or modify it; summaries honestly report `xp_awarded: 0`, `xp_status: "deferred_owner_rpc_pending"`.
 
-## Proposed Migration 037 — Live PostgreSQL 17.12 Validation
-- Files: `037_vocabist_games.sql`, `037_vocabist_games_rollback.sql`, `verify/037_functional_check.sql`.
-- Validated live on a fresh disposable `postgres:17` container (**PostgreSQL 17.12**) after `001`–`003` and proposed `036`: clean install, functional check, idempotency, CHECK constraints (`game_id`, `completed_at`, `accuracy`), transactional `anon`/`authenticated` privilege blocks, `service_role` read, cascade delete, rollback, and reinstall.
-- **Remains proposed and unapplied in staging/production.**
-
-## Future Game Backlog (preserved, not implemented)
-- Rapid Fire (`rapid_fire`)
-- Guess the Image (`guess_the_image`)
-- AI Escape Room (`ai_escape_room`)
-- Daily Treasure Hunt (`daily_treasure_hunt`)
-- Diagram Labeling (`diagram_labeling`)
-- Timeline Builder (`timeline_builder`)
-- Map Challenge (`map_challenge`)
-- Sudoku-style Logic (`sudoku_logic`)
-- **Raman Quest** (`raman_quest`) — marked `proposed_requires_product_confirmation` (not formally approved).
-
-## Known Limitations
-- `public.increment_user_xp` remains an owner-controlled production RPC dependency.
-- Live DB persistence uses `GameStore` in-memory until proposed Migration 037 is approved and wired to Supabase repositories.
-- Full offline sync queue for games is outside the existing architecture; network errors show retryable states cleanly.
-- `frontend/node_modules` is not preinstalled in this VM; TypeScript (`tsc --noEmit`) and ESLint run in CI.
+## Offline Limitations
+- Vocabist does not have a dedicated offline game sync queue. When offline or during a DB outage (`503`), the UI surfaces retryable error states rather than claiming server persistence. Attempt requests carry `idempotency_key` so retries after transient disconnects are safe against duplicate scoring.
