@@ -5855,6 +5855,26 @@ api.include_router(build_offline_sync_router(
     get_games_repo=_get_games_repo,
 ))
 
+_social_repo_cache: Dict[str, Any] = {"repo_id": None, "instance": None}
+
+
+def _get_social_repo():
+    import social_store as _ss
+    if _social_repo_cache["instance"] is None or _social_repo_cache["repo_id"] != id(repo):
+        _social_repo_cache["instance"] = _ss.resolve_social_repository(repo)
+        _social_repo_cache["repo_id"] = id(repo)
+    return _social_repo_cache["instance"]
+
+
+from admin_routes import is_admin_user as _social_is_admin_user  # noqa: E402
+from social_routes import build_social_router  # noqa: E402
+api.include_router(build_social_router(
+    get_current_user=get_current_user,
+    get_social_repo=_get_social_repo,
+    get_pv_repo=_get_personal_vocab_repo,
+    is_admin_user=_social_is_admin_user,
+))
+
 app.include_router(api)
 
 # Password reset (backend/password_reset.py). The getter reads the module-level

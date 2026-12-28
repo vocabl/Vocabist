@@ -110,6 +110,8 @@ export default function Profile() {
       </View>
       <ListRow testID="profile-progress" icon="chart-line" title="Your progress"
         subtitle="Words learned, recall, levels and topics" onPress={() => go('/progress')} style={{ marginTop: 14 }} />
+      <ListRow testID="profile-social" icon="account-group-outline" title="Community & Social"
+        subtitle="Study groups, shared decks, challenges and friends" onPress={() => go('/social')} style={{ marginTop: 10 }} />
 
       {/* Settings: one destination per kind of setting */}
       <View style={styles.section} testID="profile-settings">

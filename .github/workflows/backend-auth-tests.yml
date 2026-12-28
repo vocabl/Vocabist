@@ -73,7 +73,7 @@ jobs:
         run: pip install -r requirements.txt -r requirements-legacy-mongo.txt -c constraints.txt pytest==9.1.1 pytest-asyncio==1.5.0 fsrs==6.3.4 pyyaml==6.0.3
 
       - name: Compile check
-        run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py content_listing.py library_quality.py library_import_plan.py tools/library_import.py tools/library_write.py content_batches/*.py content_pipeline/*.py tools/content_generate.py content_v2.py content_v2_plan.py admin_content_v2.py tools/content_v2_import.py tools/content_backup.py tools/content_v2_qa.py tools/track_b_qa_sample.py tools/audio_benchmark.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py answer_leak.py tools/answer_leak_audit.py content_ingest.py vocab_schema.py vocab_generation.py generation_job_store.py ai/jobs.py ai/health.py ai/budget.py ai/monitor.py ai/state_backend.py ai/diagnostics.py ai/deployment.py ai/policy.py ai/pricing.py ai/benchmark_summary.py tools/ai_benchmark_summary.py tools/word_key_repair.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py knowledge_graph.py learning_paths.py scenarios.py scenario_content.py practice_recommendations.py reading_intelligence.py expressions.py expression_content.py ai/speech_assessment.py tools/content_audit.py reading_tools.py content_audit_rules.py content_corrections.py tools/phase5_audit.py tools/apply_content_corrections.py tools/classify_migrations.py tools/prod_migrate.py tools/ai_settings_capture.py tools/ai_model_compat_probe.py ai/tasks/rerank.py tools/retrieval_quality_experiment.py tests/e2e/prod_smoke.py db/*.py tools/vocab_generation_validation.py tools/nvidia_rate_limit_probe.py indian_exam_content.py raman.py games.py games_repo.py personal_vocab.py personal_vocab_routes.py offline_sync.py offline_sync_routes.py
+        run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py content_listing.py library_quality.py library_import_plan.py tools/library_import.py tools/library_write.py content_batches/*.py content_pipeline/*.py tools/content_generate.py content_v2.py content_v2_plan.py admin_content_v2.py tools/content_v2_import.py tools/content_backup.py tools/content_v2_qa.py tools/track_b_qa_sample.py tools/audio_benchmark.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py answer_leak.py tools/answer_leak_audit.py content_ingest.py vocab_schema.py vocab_generation.py generation_job_store.py ai/jobs.py ai/health.py ai/budget.py ai/monitor.py ai/state_backend.py ai/diagnostics.py ai/deployment.py ai/policy.py ai/pricing.py ai/benchmark_summary.py tools/ai_benchmark_summary.py tools/word_key_repair.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py knowledge_graph.py learning_paths.py scenarios.py scenario_content.py practice_recommendations.py reading_intelligence.py expressions.py expression_content.py ai/speech_assessment.py tools/content_audit.py reading_tools.py content_audit_rules.py content_corrections.py tools/phase5_audit.py tools/apply_content_corrections.py tools/classify_migrations.py tools/prod_migrate.py tools/ai_settings_capture.py tools/ai_model_compat_probe.py ai/tasks/rerank.py tools/retrieval_quality_experiment.py tests/e2e/prod_smoke.py db/*.py tools/vocab_generation_validation.py tools/nvidia_rate_limit_probe.py indian_exam_content.py raman.py games.py games_repo.py personal_vocab.py personal_vocab_routes.py offline_sync.py offline_sync_routes.py social_store.py social_routes.py
 
       - name: Tests
         env:
@@ -201,6 +201,7 @@ jobs:
           tests/test_personal_vocab_security.py
           tests/test_offline_sync.py
           tests/test_offline_fsrs_reconciliation.py
+          tests/test_social_learning.py
 
   postgres17:
     # Track B on the production major (Supabase runs PostgreSQL 17): migration 030, the encrypted
@@ -309,6 +310,13 @@ jobs:
           psql "$G" -v ON_ERROR_STOP=1 -f migrations/proposed/040_offline_learning_sync_rollback.sql
           psql "$G" -v ON_ERROR_STOP=1 -f migrations/proposed/040_offline_learning_sync.sql
           psql "$G" -v ON_ERROR_STOP=1 -f migrations/verify/040_functional_check.sql
+          # Proposed Migration 041 (Social Learning, Communities & Collaborative Vocabulary)
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/proposed/041_social_learning_communities.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/verify/041_functional_check.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/proposed/041_social_learning_communities.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/proposed/041_social_learning_communities_rollback.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/proposed/041_social_learning_communities.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/verify/041_functional_check.sql
           psql "postgresql://vocabist@localhost:5432/postgres" -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS vocabist_games_ci;"
 
   postgres:
