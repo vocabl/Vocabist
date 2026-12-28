@@ -56,3 +56,9 @@ dd3a73306e81c0ee378bb3dde26e05623a7c227e:backend/benchmarks/similarity_floor/res
 3368ce81308e99c65f79fb2d4b8582563a3425c4:backend/tests/test_m0_security_deep.py:generic-api-key:59
 3368ce81308e99c65f79fb2d4b8582563a3425c4:backend/tests/test_m0_security_deep.py:generic-api-key:96
 3368ce81308e99c65f79fb2d4b8582563a3425c4:backend/tests/test_m0_security_deep.py:generic-api-key:102
+
+# Reviewed false positive (not a secret): synthetic test idempotency_key literal
+# ("idem_col_resurrect_1") in backend/tests/test_offline_sync.py, committed on
+# feat/offline-learning-sync (341227b) and replaced in the current tree on
+# fix/offline-learning-reliability with "col-arch-check-1".
+341227b774a397e5012e225296031fa090121560:backend/tests/test_offline_sync.py:generic-api-key:174
