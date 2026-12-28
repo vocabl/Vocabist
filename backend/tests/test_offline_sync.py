@@ -171,7 +171,7 @@ def test_out_of_order_review_conflict_preservation_and_resolution(monkeypatch):
         "device_id": "dev_beta_003",
         "operations": [{
             "operation_id": "op_col_resurrect",
-            "idempotency_key": "idem_col_resurrect_1",
+            "idempotency_key": "col-arch-check-1",
             "op_type": "collection_upsert",
             "entity_id": col_id,
             "payload": {"id": col_id, "name": "Resurrected"},

@@ -143,6 +143,113 @@ def is_note_conflict(server_entry: Dict[str, Any], local_payload: Dict[str, Any]
     return False
 
 
+MAX_FUTURE_CLOCK_SKEW_SECONDS = 300  # 5 minutes
+
+_FSRS_STATE_NAMES = {
+    1: "learning",
+    2: "review",
+    3: "relearning",
+}
+
+
+def clamp_client_timestamp(raw_ts: Any, now_dt: Optional[datetime] = None) -> Tuple[str, bool]:
+    """Validate and clamp a client event timestamp.
+
+    Rejects unparseable timestamps by falling back to server `now_dt` and flagging
+    `clamped=True`. Clamps future-skewed timestamps (>5 min ahead of server time)
+    to prevent clients from manipulating FSRS intervals by spoofing future clocks.
+    """
+    ref = now_dt or _now_dt()
+    parsed = _parse_iso(raw_ts)
+    if parsed is None:
+        return ref.isoformat(), True
+    if (parsed - ref).total_seconds() > MAX_FUTURE_CLOCK_SKEW_SECONDS:
+        return ref.isoformat(), True
+    return parsed.isoformat(), False
+
+
+def reconcile_offline_reviews(
+    user_id: str,
+    word_id: str,
+    events: Sequence[Dict[str, Any]],
+    *,
+    now_dt: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """Deterministically replay offline review events through the authoritative FSRS-6 scheduler.
+
+    Policy:
+      - Events are ordered deterministically by `(client_ts ASC, client_seq ASC, idempotency_key ASC)`.
+      - Only events with a valid integer `rating` in 1..4 are fed to `Scheduler.review_card`.
+      - Each review uses a deterministic `fuzz_key` derived from `(user_id, word_id, client_ts, idempotency_key)`
+        so two devices syncing the same set of reviews in any arrival order produce the exact same
+        FSRS-6 schedule (`state`, `step`, `stability`, `difficulty`, `due`, `last_review`).
+      - Client-supplied intervals, due dates, stability, difficulty, or `MASTERED` status are NEVER used.
+    """
+    from fsrs_scheduler import Card, Rating, Scheduler
+
+    ref = now_dt or _now_dt()
+    sortable: List[Tuple[datetime, int, str, Dict[str, Any]]] = []
+    skipped = 0
+    for ev in events:
+        if not isinstance(ev, dict):
+            skipped += 1
+            continue
+        rating = ev.get("rating")
+        if not isinstance(rating, int) or isinstance(rating, bool) or not (1 <= rating <= 4):
+            skipped += 1
+            continue
+        ev_dt = _parse_iso(ev.get("client_ts"))
+        if ev_dt is None:
+            skipped += 1
+            continue
+        seq = max(0, int(ev.get("client_seq") or 0))
+        idem = str(ev.get("idempotency_key") or ev.get("id") or "")
+        sortable.append((ev_dt, seq, idem, ev))
+
+    sortable.sort(key=lambda item: (item[0], item[1], item[2]))
+    if not sortable:
+        return {
+            "policy": "fsrs6_deterministic_event_replay_v1",
+            "word_id": word_id,
+            "replayed_event_count": 0,
+            "skipped_event_count": skipped,
+            "scheduled": False,
+            "mastered_claimed": False,
+            "fsrs_authoritative": True,
+        }
+
+    scheduler = Scheduler(enable_fuzzing=True)
+    card = Card()
+    applied_order: List[str] = []
+    for ev_dt, _seq, idem, ev in sortable:
+        rating = Rating(int(ev["rating"]))
+        fuzz_key = f"{user_id}:{word_id}:{ev_dt.isoformat()}:{idem}"
+        card = scheduler.review_card(card, rating, ev_dt, fuzz_key=fuzz_key)
+        applied_order.append(idem)
+
+    next_interval_days = scheduler.next_interval_days(card.stability) if card.stability is not None else None
+    retrievability = round(scheduler.retrievability(card, ref), 6) if card.last_review is not None else 0.0
+
+    return {
+        "policy": "fsrs6_deterministic_event_replay_v1",
+        "word_id": word_id,
+        "replayed_event_count": len(sortable),
+        "skipped_event_count": skipped,
+        "scheduled": True,
+        "card_state": _FSRS_STATE_NAMES.get(int(card.state), str(card.state)),
+        "step": card.step,
+        "stability": round(float(card.stability), 6) if card.stability is not None else None,
+        "difficulty": round(float(card.difficulty), 6) if card.difficulty is not None else None,
+        "due": card.due.isoformat() if card.due is not None else None,
+        "last_review": card.last_review.isoformat() if card.last_review is not None else None,
+        "next_interval_days": next_interval_days,
+        "retrievability": retrievability,
+        "event_order": applied_order[-20:],
+        "mastered_claimed": False,
+        "fsrs_authoritative": True,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Repository Interface
 # ---------------------------------------------------------------------------

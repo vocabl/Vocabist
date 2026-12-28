@@ -199,6 +199,8 @@ jobs:
           tests/test_games_persistence.py
           tests/test_personal_vocab.py
           tests/test_personal_vocab_security.py
+          tests/test_offline_sync.py
+          tests/test_offline_fsrs_reconciliation.py
 
   postgres17:
     # Track B on the production major (Supabase runs PostgreSQL 17): migration 030, the encrypted

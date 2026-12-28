@@ -55,8 +55,35 @@ export type OfflinePack = {
   word_count: number;
   size_bytes: number;
   integrity_hash: string;
+  local_checksum?: string;
   downloaded_at: string;
   words: OfflineWordRecord[];
+};
+
+export type OfflineGameSessionStatus =
+  | 'active'
+  | 'paused'
+  | 'interrupted'
+  | 'completed'
+  | 'abandoned';
+
+export type OfflineGameSession = {
+  session_id: string;
+  game_id: string;
+  user_id: string;
+  status: OfflineGameSessionStatus;
+  difficulty: string;
+  started_at: string;
+  updated_at: string;
+  completed_at?: string | null;
+  current_index: number;
+  total_items: number;
+  correct_count: number;
+  incorrect_count: number;
+  elapsed_ms: number;
+  state_snapshot: Record<string, unknown>;
+  synced: boolean;
+  idempotency_key: string;
 };
 
 export type OutboxOperation = {
