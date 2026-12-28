@@ -20,6 +20,11 @@ def build_social_router(
     is_admin_user: Callable,
 ) -> APIRouter:
     router = APIRouter(prefix="/social", tags=["social-communities"])
+    _limiter = ss.SocialRateLimiter()
+
+    def _check_rate(bucket: str, uid: str, limit: int = 30, window_seconds: int = 60) -> None:
+        if not _limiter.allow(bucket, uid, limit=limit, window_seconds=window_seconds):
+            raise HTTPException(status_code=429, detail=f"Rate limit exceeded for {bucket}. Please wait.")
 
     def _srepo() -> ss.BaseSocialRepository:
         try:
@@ -327,6 +332,7 @@ def build_social_router(
     @router.post("/feed")
     async def social_post_activity(body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
         uid = user["user_id"]
+        _check_rate("feed_post", uid, limit=20, window_seconds=60)
         srepo = _srepo()
         atype = str(body.get("activity_type") or "resource_shared").strip().lower()
         if atype not in ss.ALLOWED_ACTIVITY_TYPES:
@@ -337,17 +343,25 @@ def build_social_router(
         vis = str(body.get("visibility") or "public")
         if vis not in ("public", "followers", "community", "private"):
             vis = "public"
+        comm_id = body.get("community_id")
         try:
+            if comm_id:
+                comm = await srepo.get_community(str(comm_id))
+                if not comm or comm.get("is_archived"):
+                    raise HTTPException(status_code=404, detail="Community not found.")
+                await _require_community_role(srepo, str(comm_id), uid, "member")
             prof = await srepo.get_profile(uid)
             if prof and not prof.get("show_activity", True) and vis != "private":
                 vis = "private"
             rec = await srepo.create_activity({
                 "id": ss.new_id("act"), "actor_id": uid,
-                "community_id": body.get("community_id"),
+                "community_id": str(comm_id) if comm_id else None,
                 "activity_type": atype, "visibility": vis,
                 "summary": summary, "payload": {},
             })
             return {"activity": rec}
+        except HTTPException:
+            raise
         except Exception as exc:
             _handle_err(exc)
 
@@ -361,17 +375,29 @@ def build_social_router(
         uid = user["user_id"]
         srepo = _srepo()
         try:
+            if community_id:
+                comm = await srepo.get_community(community_id)
+                if not comm or comm.get("is_archived"):
+                    raise HTTPException(status_code=404, detail="Community not found.")
+                if comm.get("visibility") == "private":
+                    await _require_community_role(srepo, community_id, uid, "member")
             following = set(await srepo.list_following(uid))
             blocks = set(await srepo.list_blocks(uid))
             mutes = set(await srepo.list_mutes(uid))
+            user_comm_ids = {c["id"] for c in await srepo.list_user_communities(uid)}
             rows = await srepo.list_activities(limit=100)
             out: List[Dict[str, Any]] = []
             for r in rows:
                 actor = r["actor_id"]
                 if actor != uid and (actor in blocks or actor in mutes or await srepo.is_blocked_either_way(uid, actor)):
                     continue
-                if community_id and r.get("community_id") != community_id:
+                r_cid = r.get("community_id")
+                if community_id and r_cid != community_id:
                     continue
+                if r_cid and r_cid not in user_comm_ids:
+                    r_comm = await srepo.get_community(str(r_cid))
+                    if not r_comm or r_comm.get("is_archived") or r_comm.get("visibility") == "private" or r.get("visibility") == "community":
+                        continue
                 if scope == "following" and actor != uid and actor not in following:
                     continue
                 if r.get("visibility") == "private" and actor != uid:
@@ -384,6 +410,8 @@ def build_social_router(
                 if len(out) >= limit:
                     break
             return {"scope": scope, "items": out}
+        except HTTPException:
+            raise
         except Exception as exc:
             _handle_err(exc)
 
@@ -541,6 +569,7 @@ def build_social_router(
     @router.post("/communities/{cid}/join")
     async def social_join_community(cid: str, user: dict = Depends(get_current_user)):
         uid = user["user_id"]
+        _check_rate("community_join", uid, limit=20, window_seconds=60)
         srepo = _srepo()
         try:
             comm = await srepo.get_community(cid)
@@ -549,8 +578,12 @@ def build_social_router(
             cur = await srepo.get_member(cid, uid)
             if cur and cur.get("status") == "banned":
                 raise HTTPException(status_code=403, detail="You are banned from this community.")
+            if cur and cur.get("status") == "active":
+                return {"membership": cur, "already_member": True}
+            if cur and cur.get("status") == "pending":
+                return {"membership": cur, "pending": True}
             target_status = "pending" if (comm.get("visibility") == "private" or comm.get("join_policy") == "approval") else "active"
-            mem = await srepo.upsert_member({"id": ss.new_id("mem"), "community_id": cid, "user_id": uid, "role": "member", "status": target_status})
+            mem = await srepo.upsert_member({"id": cur["id"] if cur else ss.new_id("mem"), "community_id": cid, "user_id": uid, "role": "member", "status": target_status})
             if target_status == "active":
                 await srepo.award_achievement(uid, "first_community")
             return {"membership": mem}
@@ -724,16 +757,26 @@ def build_social_router(
         ]
         srepo = _srepo()
         try:
+            source_cid = body.get("source_collection_id")
+            if source_cid:
+                src = await get_pv_repo().get_collection(uid, str(source_cid))
+                if not src:
+                    raise HTTPException(status_code=403, detail="Source personal collection not owned by caller.")
+            comm_id = body.get("community_id")
+            if comm_id:
+                await _require_community_role(srepo, str(comm_id), uid, "member")
             col = await srepo.create_shared_collection({
                 "id": ss.new_id("scol"), "owner_id": uid,
-                "source_collection_id": body.get("source_collection_id"),
-                "community_id": body.get("community_id"),
+                "source_collection_id": str(source_cid) if source_cid else None,
+                "community_id": str(comm_id) if comm_id else None,
                 "title": title, "description": ss.clean_text(body.get("description", ""), 600),
                 "visibility": vis, "word_items": safe_items,
             })
             await srepo.upsert_collaborator({"id": ss.new_id("clb"), "collection_id": col["id"], "user_id": uid, "role": "owner", "subscribed": True})
             await srepo.award_achievement(uid, "first_collection_shared")
             return {"collection": col}
+        except HTTPException:
+            raise
         except Exception as exc:
             _handle_err(exc)
 
@@ -743,9 +786,15 @@ def build_social_router(
         srepo = _srepo()
         try:
             rows = await srepo.list_shared_collections(limit=50)
+            user_comm_ids = {c["id"] for c in await srepo.list_user_communities(uid)}
             out = []
             for c in rows:
-                if c["owner_id"] == uid or c["visibility"] == "public":
+                owner = c["owner_id"]
+                if owner != uid and await srepo.is_blocked_either_way(uid, owner):
+                    continue
+                if owner == uid or c["visibility"] == "public":
+                    out.append(c)
+                elif c["visibility"] == "community" and c.get("community_id") in user_comm_ids:
                     out.append(c)
                 elif await srepo.get_collaborator(c["id"], uid):
                     out.append(c)
@@ -756,6 +805,7 @@ def build_social_router(
     @router.post("/collections/{cid}/collaborators")
     async def social_invite_collaborator(cid: str, body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
         uid = user["user_id"]
+        _check_rate("collection_invite", uid, limit=30, window_seconds=60)
         target_uid = str(body.get("user_id") or "").strip()
         role = str(body.get("role") or "viewer").strip().lower()
         if not target_uid or role not in ("editor", "contributor", "viewer"):
@@ -765,6 +815,8 @@ def build_social_router(
             col = await srepo.get_shared_collection(cid)
             if not col:
                 raise HTTPException(status_code=404, detail="Shared collection not found.")
+            if await srepo.is_blocked_either_way(uid, target_uid):
+                raise HTTPException(status_code=403, detail="Cannot invite blocked user.")
             actor = await srepo.get_collaborator(cid, uid)
             if not actor or actor["role"] not in ("owner", "editor"):
                 raise HTTPException(status_code=403, detail="Only owners or editors can invite collaborators.")
@@ -775,6 +827,26 @@ def build_social_router(
                 "entity_type": "shared_collection", "entity_id": cid,
             })
             return {"collaborator": clb}
+        except HTTPException:
+            raise
+        except Exception as exc:
+            _handle_err(exc)
+
+    @router.delete("/collections/{cid}/collaborators/{target_uid}")
+    async def social_revoke_collaborator(cid: str, target_uid: str, user: dict = Depends(get_current_user)):
+        uid = user["user_id"]
+        srepo = _srepo()
+        try:
+            col = await srepo.get_shared_collection(cid)
+            if not col:
+                raise HTTPException(status_code=404, detail="Shared collection not found.")
+            if target_uid == col["owner_id"]:
+                raise HTTPException(status_code=422, detail="Cannot remove the collection owner.")
+            actor = await srepo.get_collaborator(cid, uid)
+            if uid != target_uid and (not actor or actor["role"] not in ("owner", "editor")):
+                raise HTTPException(status_code=403, detail="Only owners, editors, or the collaborator may revoke access.")
+            removed = await srepo.remove_collaborator(cid, target_uid)
+            return {"revoked": removed, "collection_id": cid, "user_id": target_uid}
         except HTTPException:
             raise
         except Exception as exc:
@@ -849,9 +921,51 @@ def build_social_router(
 
     @router.get("/communities/{cid}/packs")
     async def social_list_packs(cid: str, user: dict = Depends(get_current_user)):
+        uid = user["user_id"]
         srepo = _srepo()
         try:
+            comm = await srepo.get_community(cid)
+            if not comm or comm.get("is_archived"):
+                raise HTTPException(status_code=404, detail="Community not found.")
+            mem = await srepo.get_member(cid, uid)
+            if mem and mem.get("status") == "banned":
+                raise HTTPException(status_code=403, detail="You are banned from this community.")
+            if comm.get("visibility") == "private":
+                await _require_community_role(srepo, cid, uid, "member")
             return {"packs": await srepo.list_packs(community_id=cid)}
+        except HTTPException:
+            raise
+        except Exception as exc:
+            _handle_err(exc)
+
+    @router.get("/communities/{cid}/packs/{pack_id}/access")
+    async def social_check_pack_access(cid: str, pack_id: str, user: dict = Depends(get_current_user)):
+        """Offline pack revocation check executed on reconnect.
+
+        Does NOT claim remote erasure while offline; tells the client whether the pack
+        remains authorized for updates/new downloads or must be invalidated on reconnect.
+        """
+        uid = user["user_id"]
+        srepo = _srepo()
+        try:
+            comm = await srepo.get_community(cid)
+            pack = await srepo.get_pack(pack_id)
+            if not comm or not pack or pack.get("community_id") != cid:
+                return {"authorized": False, "reason": "not_found", "invalidate_cached": True}
+            if comm.get("is_archived"):
+                return {"authorized": False, "reason": "community_archived", "invalidate_cached": comm.get("visibility") == "private"}
+            mem = await srepo.get_member(cid, uid)
+            if mem and mem.get("status") == "banned":
+                return {"authorized": False, "reason": "member_banned", "invalidate_cached": True}
+            if comm.get("visibility") == "private" and (not mem or mem.get("status") != "active"):
+                return {"authorized": False, "reason": "membership_revoked", "invalidate_cached": True}
+            return {
+                "authorized": True,
+                "reason": "ok",
+                "invalidate_cached": False,
+                "pack_version": pack.get("version", 1),
+                "review_status": pack.get("review_status"),
+            }
         except Exception as exc:
             _handle_err(exc)
 
@@ -860,6 +974,7 @@ def build_social_router(
     # ------------------------------------------------------------------
     @router.post("/challenges")
     async def social_create_challenge(body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
+        _check_rate("challenge_create", user["user_id"], limit=10, window_seconds=60)
         game_id = str(body.get("game_id") or "").strip().lower()
         if game_id not in ss.ALLOWED_GAMES:
             raise HTTPException(status_code=422, detail="game_id must be one of the 6 supported Vocabist games.")
@@ -872,32 +987,62 @@ def build_social_router(
         ends_at = str(body.get("ends_at") or "2099-12-31T23:59:59+00:00")
         srepo = _srepo()
         try:
+            comm_id = body.get("community_id")
+            if comm_id:
+                comm = await srepo.get_community(str(comm_id))
+                if not comm or comm.get("is_archived"):
+                    raise HTTPException(status_code=404, detail="Community not found.")
+                await _require_community_role(srepo, str(comm_id), user["user_id"], "member")
             ch = await srepo.create_challenge({
                 "id": ss.new_id("chl"), "title": title, "game_id": game_id,
-                "challenge_format": fmt, "community_id": body.get("community_id"),
+                "challenge_format": fmt, "community_id": str(comm_id) if comm_id else None,
                 "word_ids": ss.clean_str_list(body.get("word_ids", []), max_items=50, max_len=64),
                 "starts_at": ss.now_iso(), "ends_at": ends_at, "created_by": user["user_id"],
             })
             return {"challenge": ch}
+        except HTTPException:
+            raise
         except Exception as exc:
             _handle_err(exc)
 
     @router.get("/challenges")
     async def social_list_challenges(user: dict = Depends(get_current_user)):
+        uid = user["user_id"]
         srepo = _srepo()
         try:
-            return {"challenges": await srepo.list_challenges(limit=50)}
+            rows = await srepo.list_challenges(limit=50)
+            user_comm_ids = {c["id"] for c in await srepo.list_user_communities(uid)}
+            out = []
+            for ch in rows:
+                cid = ch.get("community_id")
+                if cid and cid not in user_comm_ids:
+                    comm = await srepo.get_community(str(cid))
+                    if comm and comm.get("visibility") == "private":
+                        continue
+                out.append(ch)
+            return {"challenges": out}
         except Exception as exc:
             _handle_err(exc)
 
     @router.post("/challenges/{chid}/join")
     async def social_join_challenge(chid: str, user: dict = Depends(get_current_user)):
         uid = user["user_id"]
+        _check_rate("challenge_join", uid, limit=30, window_seconds=60)
         srepo = _srepo()
         try:
             ch = await srepo.get_challenge(chid)
             if not ch:
                 raise HTTPException(status_code=404, detail="Challenge not found.")
+            if ch.get("status") != "active":
+                raise HTTPException(status_code=409, detail="Challenge is not active.")
+            ends_dt = ss.parse_iso_dt(ch.get("ends_at"))
+            now_dt = ss.parse_iso_dt(ss.now_iso())
+            if ends_dt and now_dt and now_dt > ends_dt:
+                raise HTTPException(status_code=409, detail="Challenge has ended.")
+            if ch.get("community_id"):
+                comm = await srepo.get_community(str(ch["community_id"]))
+                if comm and comm.get("visibility") == "private":
+                    await _require_community_role(srepo, str(ch["community_id"]), uid, "member")
             part = await srepo.join_challenge({"id": ss.new_id("cpa"), "challenge_id": chid, "user_id": uid, "community_id": ch.get("community_id")})
             await srepo.award_achievement(uid, "challenge_participant")
             return {"participant": part}
@@ -909,27 +1054,45 @@ def build_social_router(
     @router.post("/challenges/{chid}/results")
     async def social_submit_challenge_result(chid: str, body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
         uid = user["user_id"]
+        _check_rate("challenge_submit", uid, limit=30, window_seconds=60)
         idem = ss.clean_text(body.get("idempotency_key"), 160)
         if len(idem) < 8:
             raise HTTPException(status_code=422, detail="idempotency_key (8+ chars) is required.")
         correct = body.get("correct_count")
         total = body.get("total_count")
         dur = body.get("duration_ms", 0)
-        if not isinstance(correct, int) or not isinstance(total, int) or total <= 0 or correct < 0 or correct > total:
-            raise HTTPException(status_code=422, detail="Invalid correct_count/total_count.")
+        if (
+            isinstance(correct, bool) or isinstance(total, bool) or isinstance(dur, bool)
+            or not isinstance(correct, int) or not isinstance(total, int)
+            or not isinstance(dur, int) or dur < 0
+            or total <= 0 or correct < 0 or correct > total
+        ):
+            raise HTTPException(status_code=422, detail="Invalid correct_count/total_count/duration_ms.")
         srepo = _srepo()
         try:
             ch = await srepo.get_challenge(chid)
             if not ch:
                 raise HTTPException(status_code=404, detail="Challenge not found.")
+            if ch.get("status") != "active":
+                raise HTTPException(status_code=409, detail="Challenge is not active.")
+            ends_dt = ss.parse_iso_dt(ch.get("ends_at"))
+            now_dt = ss.parse_iso_dt(ss.now_iso())
+            if ends_dt and now_dt and now_dt > ends_dt:
+                raise HTTPException(status_code=409, detail="Challenge has ended.")
+            if not await srepo.is_challenge_participant(chid, uid):
+                raise HTTPException(status_code=403, detail="Join the challenge before submitting results.")
+            if ch.get("community_id"):
+                comm = await srepo.get_community(str(ch["community_id"]))
+                if comm and comm.get("visibility") == "private":
+                    await _require_community_role(srepo, str(ch["community_id"]), uid, "member")
             dup = await srepo.find_challenge_result_by_key(chid, uid, idem)
             if dup:
                 return {"result": dup, "duplicate": True, "xp_status": "deferred_owner_rpc_pending"}
             # Never trust client-submitted score or XP!
-            score = ss.compute_server_challenge_score(correct, total, max(0, int(dur) if isinstance(dur, int) else 0))
+            score = ss.compute_server_challenge_score(correct, total, dur)
             rec = await srepo.record_challenge_result({
                 "id": ss.new_id("crs"), "challenge_id": chid, "user_id": uid, "idempotency_key": idem,
-                "correct_count": correct, "total_count": total, "duration_ms": max(0, int(dur) if isinstance(dur, int) else 0),
+                "correct_count": correct, "total_count": total, "duration_ms": dur,
                 "server_score": score, "xp_status": "deferred_owner_rpc_pending",
             })
             return {"result": rec, "duplicate": False, "client_score_ignored": True, "fsrs_modified": False, "xp_status": "deferred_owner_rpc_pending"}
@@ -1036,6 +1199,7 @@ def build_social_router(
     @router.post("/messages/{recipient_id}")
     async def social_send_dm(recipient_id: str, body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
         uid = user["user_id"]
+        _check_rate("dm_send", uid, limit=30, window_seconds=60)
         if recipient_id == uid:
             raise HTTPException(status_code=422, detail="Cannot message yourself.")
         text = ss.clean_text(body.get("body"), 1000)
@@ -1079,6 +1243,8 @@ def build_social_router(
     # ------------------------------------------------------------------
     @router.post("/reports")
     async def social_create_report(body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
+        uid = user["user_id"]
+        _check_rate("report_create", uid, limit=15, window_seconds=60)
         target_type = str(body.get("target_type") or "").strip().lower()
         target_id = ss.clean_text(body.get("target_id"), 120)
         reason = str(body.get("reason") or "").strip().lower()
@@ -1086,12 +1252,18 @@ def build_social_router(
             raise HTTPException(status_code=422, detail="Invalid report target_type, target_id, or reason.")
         srepo = _srepo()
         try:
+            existing = await srepo.list_reports(status="pending", limit=100)
+            for er in existing:
+                if er.get("reporter_id") == uid and er.get("target_type") == target_type and er.get("target_id") == target_id:
+                    raise HTTPException(status_code=409, detail="You already have a pending report for this item.")
             rep = await srepo.create_report({
-                "id": ss.new_id("rpt"), "reporter_id": user["user_id"],
+                "id": ss.new_id("rpt"), "reporter_id": uid,
                 "target_type": target_type, "target_id": target_id,
                 "reason": reason, "context": ss.clean_text(body.get("context", ""), 1000),
             })
             return {"report": rep}
+        except HTTPException:
+            raise
         except Exception as exc:
             _handle_err(exc)
 
