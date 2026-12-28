@@ -208,6 +208,15 @@ export default function PersonalVocabularyHome() {
             <ScreenHeader title="My Library" subtitle="Collect, organise, revise, and master vocabulary." />
           </View>
           <Pressable
+            onPress={() => router.push('/offline' as Href)}
+            style={styles.importBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Offline packs and sync"
+            testID="library-offline-button"
+          >
+            <Icon name="cloud-download-outline" size={18} color={colors.brand} />
+          </Pressable>
+          <Pressable
             onPress={() => router.push('/library/import' as Href)}
             style={styles.importBtn}
             accessibilityRole="button"

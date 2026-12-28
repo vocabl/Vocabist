@@ -5835,6 +5835,26 @@ api.include_router(build_personal_vocab_router(
     get_games_repo=_get_games_repo,
 ))
 
+_sync_repo_cache: Dict[str, Any] = {"repo_id": None, "instance": None}
+
+
+def _get_sync_repo():
+    import offline_sync as _osync
+    if _sync_repo_cache["instance"] is None or _sync_repo_cache["repo_id"] != id(repo):
+        _sync_repo_cache["instance"] = _osync.resolve_sync_repository(repo)
+        _sync_repo_cache["repo_id"] = id(repo)
+    return _sync_repo_cache["instance"]
+
+
+from offline_sync_routes import build_offline_sync_router  # noqa: E402
+api.include_router(build_offline_sync_router(
+    get_current_user=get_current_user,
+    get_repo=lambda: repo,
+    get_sync_repo=_get_sync_repo,
+    get_pv_repo=_get_personal_vocab_repo,
+    get_games_repo=_get_games_repo,
+))
+
 app.include_router(api)
 
 # Password reset (backend/password_reset.py). The getter reads the module-level
