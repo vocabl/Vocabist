@@ -2,14 +2,19 @@
 from __future__ import annotations
 
 import logging
+import re
+import time
+from collections import defaultdict, deque
 from typing import Any, Callable, Dict, List, Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import PlainTextResponse
 
 import personal_vocab as pv
 
 log = logging.getLogger("vocabist.personal_vocab.api")
+
+_SHARE_HITS: Dict[str, Any] = defaultdict(deque)
 
 
 def build_personal_vocab_router(
@@ -502,7 +507,12 @@ def build_personal_vocab_router(
         if "color" in body:
             updates["color"] = pv._clean_text(body.get("color"), 24) or "#B8974B"
         if "is_archived" in body:
-            updates["is_archived"] = bool(body.get("is_archived"))
+            archiving = bool(body.get("is_archived"))
+            updates["is_archived"] = archiving
+            if archiving:
+                updates["is_private"] = True
+                updates["share_token"] = None
+                updates["share_include_notes"] = False
         if "kind" in body:
             kind = str(body.get("kind")).strip().lower()
             if kind in pv.ALLOWED_COLLECTION_KINDS:
@@ -617,10 +627,30 @@ def build_personal_vocab_router(
         return {"reordered": True}
 
     # --- Controlled Read-Only Sharing ---
+    _share_token_re = re.compile(r"^pv_[A-Za-z0-9_-]{16,64}$")
+
+    def _check_share_rate(bucket: str, limit: int = 30, window_s: int = 60) -> bool:
+        now_ts = time.monotonic()
+        q = _SHARE_HITS[bucket]
+        while q and now_ts - q[0] > window_s:
+            q.popleft()
+        if len(q) >= limit:
+            return False
+        q.append(now_ts)
+        return True
+
     @router.post("/collections/{cid}/share")
     async def library_enable_share(cid: str, body: Dict[str, Any] = Body(default={}), user: dict = Depends(get_current_user)):
         uid = user["user_id"]
         pv_repo = get_pv_repo()
+        try:
+            existing = await pv_repo.get_collection(uid, cid)
+        except pv.PersonalVocabPersistenceError as exc:
+            raise HTTPException(status_code=503, detail=str(exc))
+        if not existing:
+            raise HTTPException(status_code=404, detail="Collection not found")
+        if existing.get("is_archived"):
+            raise HTTPException(status_code=422, detail="Restore archived collection before sharing")
         include_notes = bool((body or {}).get("include_notes", False))
         token = pv.new_share_token()
         try:
@@ -652,7 +682,14 @@ def build_personal_vocab_router(
         return {"shared": False}
 
     @router.get("/shared/{token}")
-    async def library_view_shared(token: str):
+    async def library_view_shared(token: str, request: Request, response: Response):
+        client_ip = (request.client.host if request.client else "unknown")
+        if not _check_share_rate(f"ip:{client_ip}"):
+            raise HTTPException(status_code=429, detail="Rate limit exceeded for shared links. Please wait a moment.")
+        if not _share_token_re.match(token or ""):
+            raise HTTPException(status_code=404, detail="Shared collection not found or revoked")
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+        response.headers["Cache-Control"] = "no-store"
         pv_repo = get_pv_repo()
         try:
             col = await pv_repo.get_collection_by_share_token(token)
