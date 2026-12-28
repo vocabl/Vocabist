@@ -1,0 +1,27 @@
+-- Rollback for proposed Migration 041 (Social Learning, Communities & Collaborative Vocabulary).
+DROP TABLE IF EXISTS public.social_moderation_audit CASCADE;
+DROP TABLE IF EXISTS public.social_reports CASCADE;
+DROP TABLE IF EXISTS public.social_direct_messages CASCADE;
+DROP TABLE IF EXISTS public.social_mentorships CASCADE;
+DROP TABLE IF EXISTS public.social_achievements CASCADE;
+DROP TABLE IF EXISTS public.social_notifications CASCADE;
+DROP TABLE IF EXISTS public.social_challenge_results CASCADE;
+DROP TABLE IF EXISTS public.social_challenge_participants CASCADE;
+DROP TABLE IF EXISTS public.social_challenges CASCADE;
+DROP TABLE IF EXISTS public.community_packs CASCADE;
+DROP TABLE IF EXISTS public.shared_collection_collaborators CASCADE;
+DROP TABLE IF EXISTS public.shared_collections CASCADE;
+DROP TABLE IF EXISTS public.community_replies CASCADE;
+DROP TABLE IF EXISTS public.community_discussions CASCADE;
+DROP TABLE IF EXISTS public.community_spaces CASCADE;
+DROP TABLE IF EXISTS public.community_invites CASCADE;
+DROP TABLE IF EXISTS public.community_members CASCADE;
+DROP TABLE IF EXISTS public.communities CASCADE;
+DROP TABLE IF EXISTS public.social_activity_comments CASCADE;
+DROP TABLE IF EXISTS public.social_activity_reactions CASCADE;
+DROP TABLE IF EXISTS public.social_activities CASCADE;
+DROP TABLE IF EXISTS public.social_mutes CASCADE;
+DROP TABLE IF EXISTS public.social_blocks CASCADE;
+DROP TABLE IF EXISTS public.social_connections CASCADE;
+DROP TABLE IF EXISTS public.social_follows CASCADE;
+DROP TABLE IF EXISTS public.social_profiles CASCADE;

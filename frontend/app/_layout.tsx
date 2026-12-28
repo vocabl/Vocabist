@@ -239,6 +239,7 @@ function RootNav({ fontsReady }: { fontsReady: boolean }) {
         <Stack.Screen name="library/word/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="library/import" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="offline" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="social/index" options={{ animation: 'slide_from_right' }} />
       </Stack>
       {status === 'booting' || !fontsReady ? <Loading /> : null}
       {status === 'unreachable' ? <ConnectionError onRetry={retry} /> : null}
