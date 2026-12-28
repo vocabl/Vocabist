@@ -9,6 +9,10 @@ on:
     paths:
       - frontend/**
       - .github/workflows/frontend-checks.yml
+  pull_request:
+    paths:
+      - frontend/**
+      - .github/workflows/frontend-checks.yml
 
 permissions:
   contents: read

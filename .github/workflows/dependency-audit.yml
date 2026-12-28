@@ -11,6 +11,14 @@ on:
     branches: [main]
     paths:
       - backend/requirements.txt
+      - backend/constraints.txt
+      - frontend/package.json
+      - frontend/package-lock.json
+      - .github/workflows/dependency-audit.yml
+  pull_request:
+    paths:
+      - backend/requirements.txt
+      - backend/constraints.txt
       - frontend/package.json
       - frontend/package-lock.json
       - .github/workflows/dependency-audit.yml
