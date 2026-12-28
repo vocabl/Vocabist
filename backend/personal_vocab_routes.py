@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import logging
 import re
-import time
-from collections import defaultdict, deque
 from typing import Any, Callable, Dict, List, Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
@@ -13,8 +11,6 @@ from fastapi.responses import PlainTextResponse
 import personal_vocab as pv
 
 log = logging.getLogger("vocabist.personal_vocab.api")
-
-_SHARE_HITS: Dict[str, Any] = defaultdict(deque)
 
 
 def build_personal_vocab_router(
@@ -629,16 +625,6 @@ def build_personal_vocab_router(
     # --- Controlled Read-Only Sharing ---
     _share_token_re = re.compile(r"^pv_[A-Za-z0-9_-]{16,64}$")
 
-    def _check_share_rate(bucket: str, limit: int = 30, window_s: int = 60) -> bool:
-        now_ts = time.monotonic()
-        q = _SHARE_HITS[bucket]
-        while q and now_ts - q[0] > window_s:
-            q.popleft()
-        if len(q) >= limit:
-            return False
-        q.append(now_ts)
-        return True
-
     @router.post("/collections/{cid}/share")
     async def library_enable_share(cid: str, body: Dict[str, Any] = Body(default={}), user: dict = Depends(get_current_user)):
         uid = user["user_id"]
@@ -683,23 +669,30 @@ def build_personal_vocab_router(
 
     @router.get("/shared/{token}")
     async def library_view_shared(token: str, request: Request, response: Response):
-        client_ip = (request.client.host if request.client else "unknown")
-        if not _check_share_rate(f"ip:{client_ip}"):
-            raise HTTPException(status_code=429, detail="Rate limit exceeded for shared links. Please wait a moment.")
+        import rate_limit
+        sec_headers = {"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store"}
+        response.headers.update(sec_headers)
+        try:
+            await rate_limit.consume(
+                get_repo(),
+                "library_share_ip",
+                rate_limit.client_ip(request),
+                message="Rate limit exceeded for shared links. Please wait a moment.",
+            )
+        except HTTPException as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail, headers={**(exc.headers or {}), **sec_headers})
         if not _share_token_re.match(token or ""):
-            raise HTTPException(status_code=404, detail="Shared collection not found or revoked")
-        response.headers["X-Robots-Tag"] = "noindex, nofollow"
-        response.headers["Cache-Control"] = "no-store"
+            raise HTTPException(status_code=404, detail="Shared collection not found or revoked", headers=sec_headers)
         pv_repo = get_pv_repo()
         try:
             col = await pv_repo.get_collection_by_share_token(token)
             if not col:
-                raise HTTPException(status_code=404, detail="Shared collection not found or revoked")
+                raise HTTPException(status_code=404, detail="Shared collection not found or revoked", headers=sec_headers)
             owner_uid = col["user_id"]
             c_items = await pv_repo.list_collection_items(owner_uid, col["id"])
             entries = await pv_repo.list_entries(owner_uid)
         except pv.PersonalVocabPersistenceError as exc:
-            raise HTTPException(status_code=503, detail=str(exc))
+            raise HTTPException(status_code=503, detail=str(exc), headers=sec_headers)
         e_map = {e["id"]: e for e in entries}
         include_notes = bool(col.get("share_include_notes", False))
         words_out = []
@@ -882,14 +875,21 @@ def build_personal_vocab_router(
         if not job_id:
             raise HTTPException(status_code=422, detail="job_id is required")
         try:
-            job = await pv_repo.get_import_job(uid, job_id)
+            claimed = await pv_repo.claim_import_job(uid, job_id)
         except pv.PersonalVocabPersistenceError as exc:
             raise HTTPException(status_code=503, detail=str(exc))
-        if not job:
-            raise HTTPException(status_code=404, detail="Import job not found")
-        if job.get("status") == "confirmed":
-            return {"job_id": job_id, "already_confirmed": True, "imported_count": job.get("imported_count", 0)}
+        if not claimed:
+            try:
+                job = await pv_repo.get_import_job(uid, job_id)
+            except pv.PersonalVocabPersistenceError as exc:
+                raise HTTPException(status_code=503, detail=str(exc))
+            if not job:
+                raise HTTPException(status_code=404, detail="Import job not found")
+            if job.get("status") == "confirmed":
+                return {"job_id": job_id, "already_confirmed": True, "imported_count": job.get("imported_count", 0)}
+            raise HTTPException(status_code=409, detail=f"Import job cannot be confirmed (status={job.get('status')})")
 
+        job = claimed
         candidates = list((job.get("summary") or {}).get("candidates") or [])
         allow_set = {pv.normalize_key(str(k)) for k in selected_keys} if isinstance(selected_keys, list) else None
         now = pv._now_iso()
@@ -944,6 +944,13 @@ def build_personal_vocab_router(
                     })
                     col_pos += 1
             except pv.PersonalVocabPersistenceError as exc:
+                try:
+                    await pv_repo.update_import_job(uid, job_id, {
+                        "status": "failed",
+                        "imported_count": imported,
+                    })
+                except pv.PersonalVocabPersistenceError:
+                    pass
                 raise HTTPException(status_code=503, detail=str(exc))
 
         if col_ok and collection_id and imported > 0:

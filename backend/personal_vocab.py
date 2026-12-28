@@ -598,6 +598,7 @@ class BasePersonalVocabRepository:
 
     async def create_import_job(self, row: Dict[str, Any]) -> Dict[str, Any]: raise NotImplementedError
     async def get_import_job(self, uid: str, job_id: str) -> Optional[Dict[str, Any]]: raise NotImplementedError
+    async def claim_import_job(self, uid: str, job_id: str) -> Optional[Dict[str, Any]]: raise NotImplementedError
     async def update_import_job(self, uid: str, job_id: str, updates: Dict[str, Any]) -> Optional[Dict[str, Any]]: raise NotImplementedError
 
 
@@ -750,6 +751,14 @@ class InMemoryPersonalVocabRepository(BasePersonalVocabRepository):
     async def get_import_job(self, uid: str, job_id: str) -> Optional[Dict[str, Any]]:
         r = self.import_jobs.get(job_id)
         return dict(r) if r and r["user_id"] == uid else None
+
+    async def claim_import_job(self, uid: str, job_id: str) -> Optional[Dict[str, Any]]:
+        r = self.import_jobs.get(job_id)
+        if not r or r["user_id"] != uid or r.get("status") != "previewed":
+            return None
+        r["status"] = "confirmed"
+        r["confirmed_at"] = _now_iso()
+        return dict(r)
 
     async def update_import_job(self, uid: str, job_id: str, updates: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         r = self.import_jobs.get(job_id)
@@ -912,6 +921,19 @@ class SupabasePersonalVocabRepository(BasePersonalVocabRepository):
     async def get_import_job(self, uid: str, job_id: str) -> Optional[Dict[str, Any]]:
         sb = await self._sb()
         data = await self._exec("get_import_job", lambda: sb.table("personal_import_jobs").select("*").eq("user_id", uid).eq("id", job_id).limit(1).execute())
+        return data[0] if data else None
+
+    async def claim_import_job(self, uid: str, job_id: str) -> Optional[Dict[str, Any]]:
+        sb = await self._sb()
+        data = await self._exec(
+            "claim_import_job",
+            lambda: sb.table("personal_import_jobs")
+            .update({"status": "confirmed", "confirmed_at": _now_iso()})
+            .eq("user_id", uid)
+            .eq("id", job_id)
+            .eq("status", "previewed")
+            .execute(),
+        )
         return data[0] if data else None
 
     async def update_import_job(self, uid: str, job_id: str, updates: Dict[str, Any]) -> Optional[Dict[str, Any]]:

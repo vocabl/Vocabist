@@ -123,6 +123,7 @@ POLICIES: Dict[str, Dict[str, Tuple[int, int]]] = {
     "confirm_ip": {"*": (10, 15 * MINUTE)},
     "password_change_user": {"*": (10, 15 * MINUTE)},
     "account_delete_user": {"*": (5, 15 * MINUTE)},
+    "library_share_ip": {"*": (30, MINUTE)},
 }
 
 

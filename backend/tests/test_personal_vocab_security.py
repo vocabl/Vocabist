@@ -109,11 +109,46 @@ def test_sharing_security_headers_archive_revoke_and_rate_limit(monkeypatch):
     assert client.get(f"/api/library/shared/{tok}").status_code == 404
     assert client.post(f"/api/library/collections/{cid}/share", headers=ha).status_code == 422
 
-    # Rate limit triggers 429 after 30 hits in window
-    import personal_vocab_routes as pvr
-    statuses = [client.get("/api/library/shared/pv_aaaaaaaaaaaaaaaaaaaa").status_code for _ in range(32)]
-    assert 429 in statuses
-    pvr._SHARE_HITS.clear()
+    # Rate limit triggers 429 after 30 hits in window, with Retry-After + noindex/no-store
+    import rate_limit
+    rate_limit.reset_local()
+    r404 = client.get("/api/library/shared/pv_aaaaaaaaaaaaaaaaaaaa")
+    assert r404.status_code == 404
+    assert r404.headers.get("x-robots-tag") == "noindex, nofollow"
+    assert r404.headers.get("cache-control") == "no-store"
+    responses = [client.get("/api/library/shared/pv_aaaaaaaaaaaaaaaaaaaa") for _ in range(31)]
+    r429 = next((r for r in responses if r.status_code == 429), None)
+    assert r429 is not None
+    assert r429.headers.get("x-robots-tag") == "noindex, nofollow"
+    assert r429.headers.get("cache-control") == "no-store"
+    assert r429.headers.get("retry-after")
+    rate_limit.reset_local()
+
+
+def test_atomic_concurrent_import_claim(monkeypatch):
+    import asyncio
+    import personal_vocab as pv
+
+    repo = pv.InMemoryPersonalVocabRepository()
+    job = {
+        "id": "pvj_conc_1",
+        "user_id": "u_c",
+        "source_type": "text",
+        "status": "previewed",
+        "summary": {"candidates": []},
+    }
+
+    async def _run():
+        await repo.create_import_job(job)
+        c1, c2 = await asyncio.gather(
+            repo.claim_import_job("u_c", "pvj_conc_1"),
+            repo.claim_import_job("u_c", "pvj_conc_1"),
+        )
+        return [x for x in (c1, c2) if x is not None]
+
+    winners = asyncio.run(_run())
+    assert len(winners) == 1
+    assert winners[0]["status"] == "confirmed"
 
 
 def test_raman_note_fencing_and_injection_drop():
