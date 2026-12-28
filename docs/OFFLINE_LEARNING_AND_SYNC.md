@@ -37,3 +37,24 @@ sequenceDiagram
 - **XP RPC dependency:** `public.increment_user_xp` (Migration 031) remains untouched; sync acks report `xp_status: "deferred_owner_rpc_pending"`.
 - **Revoked devices:** Revocation immediately blocks `/push`, `/pull`, and automatic re-registration (`403`).
 - **Residual local storage limitation:** Uses partitioned `AsyncStorage` (no new native SQLite/encryption package added); passwords/tokens remain solely in secure auth storage.
+
+## Reliability Hardening (`fix/offline-learning-reliability`)
+
+### Authoritative FSRS-6 Offline Review Reconciliation
+- Policy: `fsrs6_deterministic_event_replay_v1` (`backend/offline_sync.py:reconcile_offline_reviews`, wired into `POST /api/sync/push` for `op_type == "review_event"`).
+- Events for `(user_id, word_id)` are deterministically sorted by `(client_ts ASC, client_seq ASC, idempotency_key ASC)` and replayed through `fsrs_scheduler.Scheduler(enable_fuzzing=True).review_card(...)` with a caller-derived deterministic `fuzz_key = f"{user_id}:{word_id}:{client_ts}:{idempotency_key}"`.
+- Because replay is deterministic and commutative across arrival orders, two devices reviewing the same word offline converge to the exact same `card_state`, `stability`, `difficulty`, `due`, and `next_interval_days` regardless of sync order.
+- Client timestamps more than `300s` in the future (or unparseable) are clamped to server time (`clock_skew_clamped: true`).
+- Invalid ratings (outside `1..4` or boolean), negative/non-numeric `response_ms`/`client_seq`, and missing `word_id` are rejected cleanly without crashing.
+- The reconciliation audit record is stored in `sync_operations.ack_payload["fsrs_reconciliation"]` and returned on both initial and duplicate acks — keeping proposed Migration 040 schema constraints unchanged (`offline_review_events.reconciliation_status` stays within `'accepted' | 'deferred_out_of_order' | 'duplicate'`).
+
+### Download Integrity, Game Session Recovery & Sync Cursor
+- `OfflineDatabase.savePackAtomic` verifies `local_checksum` when provided, rejects mismatched/corrupted updates while preserving the last known-good pack, and tracks/cleans `pack_tmp_*` staging keys in `finally` plus `cleanupStagingPacks(userId)`.
+- Offline game sessions for all 6 games (`match_cards`, `memory_cards`, `speed_blitz`, `word_builder`, `crossword`, `gravity_challenge`) persist per `user_id` with explicit statuses (`active`, `paused`, `interrupted`, `completed`, `abandoned`). `markActiveGameSessionsInterrupted(userId)` flags interrupted sessions on relaunch; `clearCachedPacksOnly` preserves pending outbox operations and interrupted game sessions.
+- `SyncCoordinator.syncNow` enforces monotonic cursor progression (`Math.max(cursor, pullRes.next_cursor)`) and leaves cursor untouched on push failure.
+
+### Local Storage Evaluation: Partitioned AsyncStorage vs. Expo SQLite
+- **Decision:** Retain partitioned `AsyncStorage` (`vocabist_offline_v1:{user_id}:{bucket}`) for this milestone rather than adding `expo-sqlite`.
+- **Rationale:** Adding a new native dependency (`expo-sqlite`) requires updating `package-lock.json` and rebuilding native iOS/Android binaries (not buildable/verifiable in this Linux CI environment). With strict per-user key partitioning, atomic staging-and-verify pack writes, checksum verification, staging cleanup, and bounded outbox batches, reliability guarantees are satisfied without introducing native build risk.
+- **Honest limitations:** Non-credential offline data is **not** encrypted at rest (auth tokens remain in secure storage), and very large multi-thousand-word libraries would eventually benefit from migrating the local index to `expo-sqlite` once native EAS/Xcode/Android build verification is part of CI.
+

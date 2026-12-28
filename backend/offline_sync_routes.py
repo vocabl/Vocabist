@@ -252,13 +252,18 @@ def build_offline_sync_router(
             try:
                 existing = await srepo.find_operation_by_key(uid, idem_key)
                 if existing:
-                    acks.append({
+                    ex_ack = existing.get("ack_payload") if isinstance(existing.get("ack_payload"), dict) else {}
+                    dup_ack: Dict[str, Any] = {
                         "operation_id": op_id,
                         "idempotency_key": idem_key,
                         "status": "duplicate",
                         "server_seq": existing.get("server_seq"),
                         "ignored_fields": ignored_fields,
-                    })
+                        "fsrs_authoritative": True,
+                    }
+                    if "fsrs_reconciliation" in ex_ack:
+                        dup_ack["fsrs_reconciliation"] = ex_ack["fsrs_reconciliation"]
+                    acks.append(dup_ack)
                     continue
 
                 ack_status = "applied"
@@ -267,37 +272,77 @@ def build_offline_sync_router(
 
                 if op_type == "review_event":
                     wid = str(clean_payload.get("word_id") or "").strip()
+                    raw_rating = clean_payload.get("rating")
+                    raw_resp_ms = clean_payload.get("response_ms")
+                    raw_seq = clean_payload.get("client_seq")
                     if not wid:
                         ack_status = "rejected"
                         ack_detail["error"] = "missing_word_id"
+                    elif raw_rating is not None and (isinstance(raw_rating, bool) or not isinstance(raw_rating, int) or not (1 <= raw_rating <= 4)):
+                        ack_status = "rejected"
+                        ack_detail["error"] = "invalid_rating"
                     else:
-                        rev_existing = await srepo.find_review_event_by_key(uid, idem_key)
-                        if rev_existing:
-                            ack_status = "duplicate"
+                        numeric_ok = True
+                        safe_resp_ms = 0
+                        safe_seq = 0
+                        try:
+                            if raw_resp_ms is not None:
+                                if isinstance(raw_resp_ms, bool):
+                                    raise ValueError("bool")
+                                safe_resp_ms = int(raw_resp_ms)
+                                if safe_resp_ms < 0:
+                                    raise ValueError("negative")
+                            if raw_seq is not None:
+                                if isinstance(raw_seq, bool):
+                                    raise ValueError("bool")
+                                safe_seq = int(raw_seq)
+                                if safe_seq < 0:
+                                    raise ValueError("negative")
+                        except (TypeError, ValueError):
+                            numeric_ok = False
+                        if not numeric_ok:
+                            ack_status = "rejected"
+                            ack_detail["error"] = "invalid_numeric_field"
                         else:
-                            client_ts = str(clean_payload.get("client_ts") or op.get("client_ts") or osync._now_iso())
-                            prior = await srepo.list_review_events_for_word(uid, wid)
-                            out_of_order = bool(prior and str(client_ts) < str(prior[-1].get("client_ts") or ""))
-                            rating = clean_payload.get("rating")
-                            safe_rating = int(rating) if isinstance(rating, int) and 1 <= rating <= 4 else None
-                            await srepo.record_review_event({
-                                "id": osync.new_sync_id("ore"),
-                                "user_id": uid,
-                                "word_id": wid,
-                                "device_id": device_id,
-                                "session_id": str(clean_payload.get("session_id") or "")[:80] or None,
-                                "event_type": str(clean_payload.get("event_type") or "review") if clean_payload.get("event_type") in ("review", "practice_answer", "mistake") else "review",
-                                "rating": safe_rating,
-                                "correct": clean_payload.get("correct") if isinstance(clean_payload.get("correct"), bool) else None,
-                                "response_ms": max(0, int(clean_payload.get("response_ms") or 0)),
-                                "client_seq": max(0, int(clean_payload.get("client_seq") or 0)),
-                                "client_ts": client_ts,
-                                "idempotency_key": idem_key,
-                                "reconciliation_status": "deferred_out_of_order" if out_of_order else "accepted",
-                            })
-                            entity_id = wid
-                            ack_detail["reconciliation_status"] = "deferred_out_of_order" if out_of_order else "accepted"
-                            ack_detail["xp_status"] = "deferred_owner_rpc_pending"
+                            rev_existing = await srepo.find_review_event_by_key(uid, idem_key)
+                            if rev_existing:
+                                ack_status = "duplicate"
+                                ledger = await srepo.list_review_events_for_word(uid, wid)
+                                ack_detail["fsrs_reconciliation"] = osync.reconcile_offline_reviews(uid, wid, ledger)
+                            else:
+                                raw_ts = clean_payload.get("client_ts") or op.get("client_ts")
+                                client_ts, clock_clamped = osync.clamp_client_timestamp(raw_ts)
+                                prior = await srepo.list_review_events_for_word(uid, wid)
+                                out_of_order = bool(prior and str(client_ts) < str(prior[-1].get("client_ts") or ""))
+                                safe_rating = int(raw_rating) if raw_rating is not None else None
+                                event_type = str(clean_payload.get("event_type") or "review")
+                                if event_type not in ("review", "practice_answer", "mistake"):
+                                    event_type = "review"
+                                ev_rec = await srepo.record_review_event({
+                                    "id": osync.new_sync_id("ore"),
+                                    "user_id": uid,
+                                    "word_id": wid,
+                                    "device_id": device_id,
+                                    "session_id": str(clean_payload.get("session_id") or "")[:80] or None,
+                                    "event_type": event_type,
+                                    "rating": safe_rating,
+                                    "correct": clean_payload.get("correct") if isinstance(clean_payload.get("correct"), bool) else None,
+                                    "response_ms": safe_resp_ms,
+                                    "client_seq": safe_seq,
+                                    "client_ts": client_ts,
+                                    "idempotency_key": idem_key,
+                                    "reconciliation_status": "deferred_out_of_order" if out_of_order else "accepted",
+                                })
+                                ledger = await srepo.list_review_events_for_word(uid, wid)
+                                if not any(r.get("idempotency_key") == idem_key for r in ledger):
+                                    ledger = [*ledger, ev_rec]
+                                reconciliation = osync.reconcile_offline_reviews(uid, wid, ledger)
+                                entity_id = wid
+                                ack_detail["reconciliation_status"] = "deferred_out_of_order" if out_of_order else "accepted"
+                                ack_detail["clock_skew_clamped"] = clock_clamped
+                                ack_detail["out_of_order_replayed"] = out_of_order
+                                ack_detail["fsrs_reconciliation"] = reconciliation
+                                ack_detail["xp_status"] = "deferred_owner_rpc_pending"
 
                 elif op_type == "game_attempt":
                     # Never trust client-submitted scores or XP; record idempotent evidence.

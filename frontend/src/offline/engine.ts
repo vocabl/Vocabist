@@ -80,17 +80,50 @@ export class OfflineDatabase {
       throw new Error('Invalid offline pack payload');
     }
     const stagingKey = userKey(userId, `pack_tmp_${pack.pack_id}`);
-    await this.storage.setItem(stagingKey, JSON.stringify(pack));
-    const verified = await readJson<OfflinePack | null>(this.storage, stagingKey, null);
-    if (!verified || verified.word_count !== pack.words.length) {
+    await this.trackStagingKey(userId, stagingKey);
+    try {
+      await this.storage.setItem(stagingKey, JSON.stringify(pack));
+      const verified = await readJson<OfflinePack | null>(this.storage, stagingKey, null);
+      if (!verified || verified.word_count !== pack.words.length) {
+        throw new Error('Offline pack integrity verification failed');
+      }
+      if (verified.local_checksum && computeLocalChecksum(verified.words) !== verified.local_checksum) {
+        throw new Error('Offline pack checksum mismatch');
+      }
+      const existing = await this.listPacks(userId);
+      const next = [...existing.filter((p) => p.pack_id !== pack.pack_id), verified];
+      await this.storage.setItem(userKey(userId, 'packs'), JSON.stringify(next));
+      return verified;
+    } finally {
       await this.storage.removeItem(stagingKey);
-      throw new Error('Offline pack integrity verification failed');
+      await this.untrackStagingKey(userId, stagingKey);
     }
-    const existing = await this.listPacks(userId);
-    const next = [...existing.filter((p) => p.pack_id !== pack.pack_id), verified];
-    await this.storage.setItem(userKey(userId, 'packs'), JSON.stringify(next));
-    await this.storage.removeItem(stagingKey);
-    return verified;
+  }
+
+  private async trackStagingKey(userId: string, key: string): Promise<void> {
+    const keys = await readJson<string[]>(this.storage, userKey(userId, 'staging_keys'), []);
+    if (!keys.includes(key)) {
+      keys.push(key);
+      await this.storage.setItem(userKey(userId, 'staging_keys'), JSON.stringify(keys));
+    }
+  }
+
+  private async untrackStagingKey(userId: string, key: string): Promise<void> {
+    const keys = await readJson<string[]>(this.storage, userKey(userId, 'staging_keys'), []);
+    const next = keys.filter((k) => k !== key);
+    if (next.length !== keys.length) {
+      await this.storage.setItem(userKey(userId, 'staging_keys'), JSON.stringify(next));
+    }
+  }
+
+  /** Remove orphaned staging keys left by interrupted downloads or process termination. */
+  async cleanupStagingPacks(userId: string): Promise<number> {
+    const keys = await readJson<string[]>(this.storage, userKey(userId, 'staging_keys'), []);
+    for (const k of keys) {
+      await this.storage.removeItem(k);
+    }
+    await this.storage.removeItem(userKey(userId, 'staging_keys'));
+    return keys.length;
   }
 
   markPackActive(packId: string): void {
@@ -120,6 +153,62 @@ export class OfflineDatabase {
       }
     }
     return Array.from(byId.values());
+  }
+
+  // --- Offline Game Session Persistence & Recovery (all 6 games) ---
+  async listOfflineGameSessions(userId: string): Promise<import('./types.ts').OfflineGameSession[]> {
+    return readJson<import('./types.ts').OfflineGameSession[]>(
+      this.storage,
+      userKey(userId, 'game_sessions'),
+      [],
+    );
+  }
+
+  async loadOfflineGameSession(
+    userId: string,
+    gameId: string,
+  ): Promise<import('./types.ts').OfflineGameSession | null> {
+    const sessions = await this.listOfflineGameSessions(userId);
+    return sessions.find((s) => s.game_id === gameId && s.user_id === userId) ?? null;
+  }
+
+  async saveOfflineGameSession(
+    userId: string,
+    session: import('./types.ts').OfflineGameSession,
+  ): Promise<import('./types.ts').OfflineGameSession> {
+    if (session.user_id !== userId) {
+      throw new Error('Cannot persist game session for a different user');
+    }
+    const sessions = await this.listOfflineGameSessions(userId);
+    const next = [
+      ...sessions.filter((s) => s.game_id !== session.game_id),
+      { ...session, updated_at: new Date().toISOString() },
+    ];
+    await this.storage.setItem(userKey(userId, 'game_sessions'), JSON.stringify(next));
+    return next[next.length - 1];
+  }
+
+  /** On app relaunch, convert any still-'active' sessions into 'interrupted' for honest recovery UI. */
+  async markActiveGameSessionsInterrupted(userId: string): Promise<number> {
+    const sessions = await this.listOfflineGameSessions(userId);
+    let changed = 0;
+    for (const s of sessions) {
+      if (s.user_id === userId && s.status === 'active') {
+        s.status = 'interrupted';
+        s.updated_at = new Date().toISOString();
+        changed += 1;
+      }
+    }
+    if (changed > 0) {
+      await this.storage.setItem(userKey(userId, 'game_sessions'), JSON.stringify(sessions));
+    }
+    return changed;
+  }
+
+  async clearOfflineGameSession(userId: string, gameId: string): Promise<void> {
+    const sessions = await this.listOfflineGameSessions(userId);
+    const next = sessions.filter((s) => s.game_id !== gameId);
+    await this.storage.setItem(userKey(userId, 'game_sessions'), JSON.stringify(next));
   }
 
   // --- Durable Operation Outbox ---
@@ -354,11 +443,12 @@ export class SyncCoordinator {
         }
       }
 
-      // Incremental cursor pull
+      // Incremental cursor pull (never regress cursor on stale response)
       const { cursor } = await this.db.getCursor(params.userId);
       const pullRes = await params.transport.pull({ device_id: params.deviceId, cursor, limit: SYNC_BATCH_SIZE });
       pulled = pullRes.operations.length;
-      await this.db.setCursor(params.userId, pullRes.next_cursor, pullRes.server_time);
+      const nextCursor = Math.max(cursor, Number(pullRes.next_cursor || 0));
+      await this.db.setCursor(params.userId, nextCursor, pullRes.server_time);
 
       const summary = await this.db.getSummary(params.userId);
       if (summary.open_conflicts > 0 || summary.failed_ops > 0) {
