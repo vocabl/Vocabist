@@ -95,8 +95,58 @@ class SocialPersistenceError(RuntimeError):
     """Raised when durable social storage is unavailable or fails."""
 
 
+import time
+from collections import OrderedDict, deque
+
+
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def parse_iso_dt(raw: Any) -> Optional[datetime]:
+    if isinstance(raw, datetime):
+        return raw if raw.tzinfo else raw.replace(tzinfo=timezone.utc)
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+class SocialRateLimiter:
+    """Bounded process-local sliding-window rate limiter for social endpoints.
+
+    Note: In multi-worker deployments each worker enforces its own window;
+    `max_keys` bounds memory under high-cardinality abuse.
+    """
+
+    def __init__(self, max_keys: int = 10_000) -> None:
+        self._max_keys = max(100, int(max_keys))
+        self._hits: "OrderedDict[str, deque[float]]" = OrderedDict()
+
+    def allow(self, bucket: str, actor_id: str, *, limit: int, window_seconds: int = 60, now: Optional[float] = None) -> bool:
+        ts = time.monotonic() if now is None else now
+        key = f"{bucket}:{actor_id}"
+        cutoff = ts - window_seconds
+        dq = self._hits.get(key)
+        if dq is None:
+            if len(self._hits) >= self._max_keys:
+                self._hits.popitem(last=False)
+            dq = deque()
+            self._hits[key] = dq
+        else:
+            self._hits.move_to_end(key)
+        while dq and dq[0] <= cutoff:
+            dq.popleft()
+        if len(dq) >= limit:
+            return False
+        dq.append(ts)
+        return True
+
+    def clear(self) -> None:
+        self._hits.clear()
 
 
 def new_id(prefix: str) -> str:
@@ -293,6 +343,7 @@ class BaseSocialRepository:
     async def upsert_collaborator(self, row: Dict[str, Any]) -> Dict[str, Any]: raise NotImplementedError
     async def get_collaborator(self, cid: str, user_id: str) -> Optional[Dict[str, Any]]: raise NotImplementedError
     async def list_collaborators(self, cid: str) -> List[Dict[str, Any]]: raise NotImplementedError
+    async def remove_collaborator(self, cid: str, user_id: str) -> bool: raise NotImplementedError
 
     async def create_pack(self, row: Dict[str, Any]) -> Dict[str, Any]: raise NotImplementedError
     async def get_pack(self, pack_id: str) -> Optional[Dict[str, Any]]: raise NotImplementedError
@@ -634,6 +685,9 @@ class InMemorySocialRepository(BaseSocialRepository):
     async def list_collaborators(self, cid: str) -> List[Dict[str, Any]]:
         return [dict(c) for (col, _), c in self.collaborators.items() if col == cid]
 
+    async def remove_collaborator(self, cid: str, user_id: str) -> bool:
+        return self.collaborators.pop((cid, user_id), None) is not None
+
     async def create_pack(self, row: Dict[str, Any]) -> Dict[str, Any]:
         rec = {**row, "version": 1, "created_at": now_iso(), "updated_at": now_iso()}
         self.packs[rec["id"]] = rec
@@ -857,6 +911,8 @@ class SupabaseSocialRepository(BaseSocialRepository):
         d = await self._exec("add_block", lambda: sb.table("social_blocks").upsert(row, on_conflict="blocker_id,blocked_id").execute())
         await self._exec("rm_flw1", lambda: sb.table("social_follows").delete().eq("follower_id", blocker_id).eq("followee_id", blocked_id).execute())
         await self._exec("rm_flw2", lambda: sb.table("social_follows").delete().eq("follower_id", blocked_id).eq("followee_id", blocker_id).execute())
+        await self._exec("rm_con1", lambda: sb.table("social_connections").delete().eq("requester_id", blocker_id).eq("addressee_id", blocked_id).execute())
+        await self._exec("rm_con2", lambda: sb.table("social_connections").delete().eq("requester_id", blocked_id).eq("addressee_id", blocker_id).execute())
         return d[0] if d else row
 
     async def remove_block(self, blocker_id: str, blocked_id: str) -> bool:
@@ -1101,6 +1157,11 @@ class SupabaseSocialRepository(BaseSocialRepository):
     async def list_collaborators(self, cid: str) -> List[Dict[str, Any]]:
         sb = await self._sb()
         return list(await self._exec("list_collab", lambda: sb.table("shared_collection_collaborators").select("*").eq("collection_id", cid).execute()) or [])
+
+    async def remove_collaborator(self, cid: str, user_id: str) -> bool:
+        sb = await self._sb()
+        d = await self._exec("rm_collab", lambda: sb.table("shared_collection_collaborators").delete().eq("collection_id", cid).eq("user_id", user_id).execute())
+        return bool(d)
 
     async def create_pack(self, row: Dict[str, Any]) -> Dict[str, Any]:
         sb = await self._sb()

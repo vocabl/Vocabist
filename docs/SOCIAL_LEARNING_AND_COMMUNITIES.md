@@ -39,3 +39,13 @@
 - `public.increment_user_xp` (Migration 031) remains untouched/deferred.
 - Proposed Migration 041 has not been applied to staging or production.
 - Upstream `react-native-svg@15.15.4` npm audit (`css-what` / `domutils`) remains unchanged and documented.
+
+## Security & Privacy Hardening (`fix/social-learning-security-hardening`)
+1. **Private community pack access & offline revocation:** `GET /api/social/communities/{cid}/packs` now enforces active membership for private communities and rejects banned users (`403`). Added `GET /api/social/communities/{cid}/packs/{pack_id}/access` so offline clients check authorization on reconnect (`authorized`, `reason`, `invalidate_cached`). Does not claim remote erasure while offline.
+2. **Community role-overwrite prevention:** `POST /api/social/communities/{cid}/join` returns existing active/pending membership without overwriting `owner`/`admin`/`moderator` roles to `member`.
+3. **Feed privacy enforcement:** Posting with `community_id` requires active community membership; discovery/community feeds hide private-community and `visibility="community"` items from non-members.
+4. **Shared collection ownership & revocation:** `POST /api/social/collections` verifies ownership of `source_collection_id` via the personal vocabulary repo (`403` on IDOR). Added `DELETE /api/social/collections/{cid}/collaborators/{target_uid}` for immediate collaborator revocation (owner protected). Blocked owners' collections are filtered out.
+5. **Challenge integrity:** `POST /api/social/challenges/{chid}/results` now requires `is_challenge_participant` (`403`), rejects expired/inactive challenges (`409`), checks private-community membership, and rejects boolean integers (`422`).
+6. **Supabase block parity:** `SupabaseSocialRepository.add_block` now deletes `social_connections` rows in both directions alongside `social_follows`, matching `InMemorySocialRepository`.
+7. **Abuse protection:** Bounded LRU sliding-window `SocialRateLimiter` (`max_keys=10_000`) applied to feed posts, joins, collection invites, challenges, DMs, and reports. Duplicate pending reports from the same reporter on the same target are rejected (`409`). Note: limiter is process-local per worker.
+
