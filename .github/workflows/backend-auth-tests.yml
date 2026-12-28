@@ -203,6 +203,7 @@ jobs:
           tests/test_offline_fsrs_reconciliation.py
           tests/test_social_learning.py
           tests/test_social_security_hardening.py
+          tests/test_social_final_readiness.py
 
   postgres17:
     # Track B on the production major (Supabase runs PostgreSQL 17): migration 030, the encrypted

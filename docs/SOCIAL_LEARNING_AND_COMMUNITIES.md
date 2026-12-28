@@ -49,3 +49,27 @@
 6. **Supabase block parity:** `SupabaseSocialRepository.add_block` now deletes `social_connections` rows in both directions alongside `social_follows`, matching `InMemorySocialRepository`.
 7. **Abuse protection:** Bounded LRU sliding-window `SocialRateLimiter` (`max_keys=10_000`) applied to feed posts, joins, collection invites, challenges, DMs, and reports. Duplicate pending reports from the same reporter on the same target are rejected (`409`). Note: limiter is process-local per worker.
 
+## Final Security Verification (`fix/social-ecosystem-final-readiness`)
+- **Shared rate limiting (`backend/rate_limit.py` + Migration 031 `public.rate_limit_hit`):** Added `social_*` policies wired via `get_rate_limit_repo=lambda: repo` in `backend/server.py`. Returns HTTP `429` with `Retry-After` header. Falls back to bounded local LRU (`SocialRateLimiter`) only when Migration 031 is unavailable or DB is unreachable. Does NOT modify `public.increment_user_xp`.
+- **Additional guards verified:**
+  - `POST /api/social/feed/{id}/react` and `/comments`: enforce `private`/`followers` visibility and private-community membership.
+  - `GET /api/social/communities/{cid}/discussions` and `POST /api/social/discussions/{did}/replies`: enforce archived check and bidirectional block filtering.
+  - `POST /api/social/moderation/reports/{id}/resolve`: rejects re-resolving already-`dismissed`/`actioned` reports (`409`).
+  - `GET /api/social/discover`: filters blocked collection owners and private-community challenges, and enforces `social_discover` rate limit.
+
+### Community RBAC Permission Matrix
+| Operation | Owner | Admin | Moderator | Active Member | Pending/Banned | Non-Member | Unauth |
+|---|---|---|---|---|---|---|---|
+| View public community | Yes | Yes | Yes | Yes | Banned: No (packs) | Yes | 401 |
+| View private community / packs | Yes | Yes | Yes | Yes | 403 | 403 | 401 |
+| Create discussion / post in community | Yes | Yes | Yes | Yes | 403 | 403 | 401 |
+| Pin / lock / remove discussion | Yes | Yes | Yes | 403 | 403 | 403 | 401 |
+| Create space | Yes | Yes | Yes | 403 | 403 | 403 | 401 |
+| Change member role (lower than self) | Yes | Yes | Yes | 403 | 403 | 403 | 401 |
+| Demote / ban owner | Blocked (422) | 403 | 403 | 403 | 403 | 403 | 401 |
+| Platform-wide moderation queue | 403 (unless platform admin) | 403 | 403 | 403 | 403 | 403 | 401 |
+
+### Direct Messaging Disclosure
+- `e2ee: false` is returned explicitly on DM send and list responses. Messages are protected by authentication, participant scoping, bidirectional block checks, `allow_messages` privacy, and rate limiting — **not** end-to-end encryption.
+
+

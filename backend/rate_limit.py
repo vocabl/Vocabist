@@ -124,6 +124,20 @@ POLICIES: Dict[str, Dict[str, Tuple[int, int]]] = {
     "password_change_user": {"*": (10, 15 * MINUTE)},
     "account_delete_user": {"*": (5, 15 * MINUTE)},
     "library_share_ip": {"*": (30, MINUTE)},
+    "social_follow": {"*": (40, MINUTE)},
+    "social_connection_request": {"*": (25, MINUTE)},
+    "social_feed_post": {"*": (20, MINUTE)},
+    "social_community_create": {"*": (5, HOUR)},
+    "social_community_join": {"*": (20, MINUTE)},
+    "social_discussion_create": {"*": (15, MINUTE)},
+    "social_reply_create": {"*": (30, MINUTE)},
+    "social_collection_invite": {"*": (30, MINUTE)},
+    "social_challenge_create": {"*": (10, MINUTE)},
+    "social_challenge_join": {"*": (30, MINUTE)},
+    "social_challenge_submit": {"*": (30, MINUTE)},
+    "social_dm_send": {"*": (30, MINUTE)},
+    "social_report_create": {"*": (15, MINUTE)},
+    "social_discover": {"*": (60, MINUTE)},
 }
 
 

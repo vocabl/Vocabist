@@ -5873,6 +5873,7 @@ api.include_router(build_social_router(
     get_social_repo=_get_social_repo,
     get_pv_repo=_get_personal_vocab_repo,
     is_admin_user=_social_is_admin_user,
+    get_rate_limit_repo=lambda: repo,
 ))
 
 app.include_router(api)
