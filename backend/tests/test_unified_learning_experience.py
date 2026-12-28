@@ -134,9 +134,13 @@ def _make_harness(monkeypatch, *, user_progress=None, user_events=None, event_er
     monkeypatch.setattr(server.repo, "find_words_by_headwords", AsyncMock(return_value=list(WORDS.values())))
     monkeypatch.setattr(server.repo, "log_event", AsyncMock(return_value=None))
     monkeypatch.setattr(server.repo, "get_profile", AsyncMock(return_value={"level": "B2", "xp": 120, "streak": 3, "longest_streak": 5}))
+    monkeypatch.setattr(server.repo, "get_topics", AsyncMock(return_value=[]))
     monkeypatch.setattr(server, "all_words_cache", AsyncMock(return_value=list(WORDS.values())))
     monkeypatch.setattr(server, "_published_comparisons", AsyncMock(return_value=[]))
     monkeypatch.setattr(server, "build_word_graph", AsyncMock(return_value={"synonyms": [], "antonyms": [], "related": [], "confusing_words": [WORDS["w_effect"]]}))
+    monkeypatch.setattr(server, "weak_word_ids", AsyncMock(return_value=[]))
+    monkeypatch.setattr(server, "new_words_left", AsyncMock(return_value=10))
+    monkeypatch.setattr(server, "select_mission_words", AsyncMock(return_value={"new_count": 0}))
 
     return TestClient(server.app), {"Authorization": f"Bearer {tok_a}"}, {"Authorization": f"Bearer {tok_b}"}, now
 
