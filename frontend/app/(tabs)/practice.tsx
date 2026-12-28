@@ -81,6 +81,13 @@ export default function Practice() {
         onPress={() => go('/raman')}
         testID="practice-open-raman"
       />
+      <ListRow
+        icon="puzzle-outline"
+        title="Games"
+        subtitle="6 playable games · Match, Memory, Blitz, Builder, Crossword & Gravity"
+        onPress={() => go('/games')}
+        testID="practice-open-games"
+      />
 
       {/* B. Daily learning */}
       {overviewQ.isLoading || summaryQ.isLoading ? (

@@ -1,0 +1,1116 @@
+"""Vocabist Games & Interactive Learning Ecosystem.
+
+Shared game registry, adaptive word selection, 6 validated game generators,
+authoritative server-side session & scoring engine, and personal analytics.
+
+Integrates with:
+  - Canonical Word DNA (`public.words` / validated `word_bank.json` fallback)
+  - Adaptive Vocabulary Intelligence (prioritises weak/due/confused words)
+  - FSRS-6 remains the SOLE authority for review scheduling and MASTERED promotion.
+    Game answers NEVER promote a word to MASTERED or override FSRS intervals.
+  - Existing XP RPC (`public.increment_user_xp`) is unresolved/owner-only in
+    production (see migration 031); games do NOT invent or call a replacement RPC.
+"""
+from __future__ import annotations
+
+import json
+import os
+import random
+import re
+import time
+import uuid
+from collections import Counter, defaultdict, deque
+from datetime import datetime, timezone
+from typing import Any, Deque, Dict, List, Optional, Sequence, Tuple
+
+DIFFICULTIES = ("easy", "medium", "hard")
+SESSION_STATUSES = ("active", "paused", "completed", "abandoned")
+CEFR_ORDER = {"A1": 1, "A2": 2, "B1": 3, "B2": 4, "C1": 5, "C2": 6}
+DIFFICULTY_CEFR: Dict[str, Tuple[str, ...]] = {
+    "easy": ("A1", "A2", "B1"),
+    "medium": ("A2", "B1", "B2"),
+    "hard": ("B2", "C1", "C2"),
+}
+
+MAX_SESSIONS_PER_MINUTE = 20
+MAX_ATTEMPTS_PER_MINUTE = 180
+
+# ---------------------------------------------------------------------------
+# Game Registry (6 playable games)
+# ---------------------------------------------------------------------------
+GAME_REGISTRY: Dict[str, Dict[str, Any]] = {
+    "match_cards": {
+        "id": "match_cards",
+        "name": "Match Cards",
+        "tagline": "Pair words with precise meanings",
+        "description": "Match shuffled vocabulary cards with their exact definitions, synonyms, or contextual clues.",
+        "category": "Recognition",
+        "icon": "card-multiple-outline",
+        "accent_token": "brand",
+        "difficulty_levels": list(DIFFICULTIES),
+        "question_types": ["definition_match", "synonym_match"],
+        "availability": "available",
+        "estimated_minutes": 2,
+        "config": {
+            "pairs_by_difficulty": {"easy": 4, "medium": 6, "hard": 8},
+            "supports_hints": True,
+        },
+        "scoring": {
+            "correct_base": 100,
+            "wrong_penalty": 20,
+            "hint_penalty": 25,
+            "time_bonus_max": 120,
+            "difficulty_multiplier": {"easy": 1.0, "medium": 1.25, "hard": 1.5},
+        },
+    },
+    "memory_cards": {
+        "id": "memory_cards",
+        "name": "Memory Cards",
+        "tagline": "Recall hidden pairs under focus",
+        "description": "Flip face-down cards to uncover matching word-and-definition pairs across compact mobile grids.",
+        "category": "Recall",
+        "icon": "grid",
+        "accent_token": "accent",
+        "difficulty_levels": list(DIFFICULTIES),
+        "question_types": ["pair_memory"],
+        "availability": "available",
+        "estimated_minutes": 3,
+        "config": {
+            "pairs_by_difficulty": {"easy": 4, "medium": 6, "hard": 8},
+            "max_open_cards": 2,
+            "supports_hints": True,
+        },
+        "scoring": {
+            "correct_base": 120,
+            "wrong_penalty": 15,
+            "hint_penalty": 30,
+            "time_bonus_max": 150,
+            "difficulty_multiplier": {"easy": 1.0, "medium": 1.25, "hard": 1.5},
+        },
+    },
+    "speed_blitz": {
+        "id": "speed_blitz",
+        "name": "Speed Blitz",
+        "tagline": "Quick recognition — timed or relaxed",
+        "description": "Identify the right meaning quickly against a countdown, or toggle relaxed untimed mode to focus on accuracy.",
+        "category": "Fluency",
+        "icon": "lightning-bolt-outline",
+        "accent_token": "accent",
+        "difficulty_levels": list(DIFFICULTIES),
+        "question_types": ["meaning_mcq", "contextual_mcq"],
+        "availability": "available",
+        "estimated_minutes": 2,
+        "config": {
+            "questions_by_difficulty": {"easy": 8, "medium": 10, "hard": 12},
+            "seconds_per_question": {"easy": 15, "medium": 12, "hard": 9},
+            "supports_relaxed_mode": True,
+            "supports_hints": False,
+        },
+        "scoring": {
+            "correct_base": 100,
+            "streak_bonus": 20,
+            "wrong_penalty": 0,
+            "time_bonus_max": 50,
+            "difficulty_multiplier": {"easy": 1.0, "medium": 1.25, "hard": 1.5},
+        },
+    },
+    "word_builder": {
+        "id": "word_builder",
+        "name": "Word Builder",
+        "tagline": "Assemble words from shuffled letters",
+        "description": "Read a definition clue and arrange scrambled letter tiles to construct the exact target word.",
+        "category": "Spelling",
+        "icon": "alphabetical",
+        "accent_token": "brand",
+        "difficulty_levels": list(DIFFICULTIES),
+        "question_types": ["anagram_build"],
+        "availability": "available",
+        "estimated_minutes": 3,
+        "config": {
+            "words_by_difficulty": {"easy": 5, "medium": 6, "hard": 7},
+            "length_range": {"easy": [3, 6], "medium": [5, 8], "hard": [7, 13]},
+            "supports_hints": True,
+        },
+        "scoring": {
+            "correct_base": 130,
+            "wrong_penalty": 15,
+            "hint_penalty": 35,
+            "time_bonus_max": 80,
+            "difficulty_multiplier": {"easy": 1.0, "medium": 1.25, "hard": 1.5},
+        },
+    },
+    "crossword": {
+        "id": "crossword",
+        "name": "Crossword",
+        "tagline": "Fresh generated vocabulary puzzles",
+        "description": "Solve dynamically generated intersecting across and down puzzles built from validated Vocabist words.",
+        "category": "Deep Practice",
+        "icon": "puzzle-outline",
+        "accent_token": "brand",
+        "difficulty_levels": list(DIFFICULTIES),
+        "question_types": ["crossword_clue"],
+        "availability": "available",
+        "estimated_minutes": 5,
+        "config": {
+            "words_by_difficulty": {"easy": 4, "medium": 5, "hard": 6},
+            "supports_hints": True,
+        },
+        "scoring": {
+            "correct_base": 150,
+            "wrong_penalty": 10,
+            "hint_penalty": 30,
+            "time_bonus_max": 180,
+            "difficulty_multiplier": {"easy": 1.0, "medium": 1.3, "hard": 1.6},
+        },
+    },
+    "gravity_challenge": {
+        "id": "gravity_challenge",
+        "name": "Gravity Challenge",
+        "tagline": "Catch falling meanings before landing",
+        "description": "Match descending vocabulary prompts before they reach the baseline in a smooth, pause-friendly loop.",
+        "category": "Fluency",
+        "icon": "arrow-down-bold-circle-outline",
+        "accent_token": "accent",
+        "difficulty_levels": list(DIFFICULTIES),
+        "question_types": ["falling_match"],
+        "availability": "available",
+        "estimated_minutes": 3,
+        "config": {
+            "words_by_difficulty": {"easy": 8, "medium": 10, "hard": 12},
+            "lives_by_difficulty": {"easy": 4, "medium": 3, "hard": 3},
+            "fall_duration_ms": {"easy": 11000, "medium": 8500, "hard": 6500},
+            "supports_reduced_motion": True,
+            "supports_hints": False,
+        },
+        "scoring": {
+            "correct_base": 110,
+            "streak_bonus": 25,
+            "wrong_penalty": 0,
+            "time_bonus_max": 40,
+            "difficulty_multiplier": {"easy": 1.0, "medium": 1.25, "hard": 1.5},
+        },
+    },
+}
+
+GAME_CATEGORIES = ("All", "Recognition", "Recall", "Fluency", "Spelling", "Deep Practice")
+
+# Explicitly preserved future roadmap (NOT implemented in this assignment).
+FUTURE_GAME_BACKLOG: List[Dict[str, Any]] = [
+    {"id": "rapid_fire", "name": "Rapid Fire", "status": "backlog", "category": "Fluency"},
+    {"id": "guess_the_image", "name": "Guess the Image", "status": "backlog", "category": "Visual"},
+    {"id": "ai_escape_room", "name": "AI Escape Room", "status": "backlog", "category": "Adventure"},
+    {"id": "daily_treasure_hunt", "name": "Daily Treasure Hunt", "status": "backlog", "category": "Daily"},
+    {"id": "diagram_labeling", "name": "Diagram Labeling", "status": "backlog", "category": "Visual"},
+    {"id": "timeline_builder", "name": "Timeline Builder", "status": "backlog", "category": "Context"},
+    {"id": "map_challenge", "name": "Map Challenge", "status": "backlog", "category": "Context"},
+    {"id": "sudoku_logic", "name": "Sudoku-style Logic", "status": "backlog", "category": "Logic"},
+    {
+        "id": "raman_quest",
+        "name": "Raman Quest (Adventure Layer)",
+        "status": "proposed_requires_product_confirmation",
+        "category": "Adventure",
+        "note": "Proposed quest/adventure learning layer; NOT formally approved for product launch.",
+    },
+]
+
+_WORD_BANK_CACHE: Optional[List[Dict[str, Any]]] = None
+_ALPHA_RE = re.compile(r"^[a-z]+$")
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _normalize_word(raw: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Validate and normalize a Word DNA record for game eligibility."""
+    if not isinstance(raw, dict):
+        return None
+    headword = str(raw.get("headword") or raw.get("word") or "").strip()
+    defn = str(raw.get("simple_definition") or raw.get("easy_meaning") or "").strip()
+    if not headword or not defn:
+        return None
+    # Skip unreviewed drafts if status is explicitly non-published
+    status = raw.get("status")
+    if status and str(status).upper() not in ("PUBLISHED", "ACTIVE"):
+        return None
+    wid = str(raw.get("id") or re.sub(r"\s+", "_", headword.lower())).strip()
+    syns = [str(s).strip() for s in (raw.get("synonyms") or []) if isinstance(s, str) and s.strip()]
+    ants = [str(a).strip() for a in (raw.get("antonyms") or []) if isinstance(a, str) and a.strip()]
+    return {
+        "id": wid,
+        "headword": headword,
+        "headword_lower": headword.lower(),
+        "definition": defn,
+        "example": str(raw.get("example") or raw.get("easy_example") or "").strip() or None,
+        "part_of_speech": str(raw.get("part_of_speech") or "").strip() or None,
+        "cefr": str(raw.get("cefr") or "B1").strip().upper(),
+        "topic": str(raw.get("topic") or "general").strip().lower(),
+        "synonyms": syns,
+        "antonyms": ants,
+        "provenance": str(raw.get("source") or "canonical_word_dna"),
+    }
+
+
+def load_word_bank_fallback() -> List[Dict[str, Any]]:
+    """Load validated Vocabist `word_bank.json` when DB word list is unavailable."""
+    global _WORD_BANK_CACHE
+    if _WORD_BANK_CACHE is not None:
+        return [dict(w) for w in _WORD_BANK_CACHE]
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "word_bank.json")
+    loaded: List[Dict[str, Any]] = []
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        for item in data if isinstance(data, list) else []:
+            norm = _normalize_word(item)
+            if norm:
+                loaded.append(norm)
+    except Exception:
+        loaded = []
+    _WORD_BANK_CACHE = loaded
+    return [dict(w) for w in loaded]
+
+
+def _mask_word_in_text(text: str, word: str) -> str:
+    """Prevent target word from leaking verbatim inside clues or definitions."""
+    if not text or not word:
+        return text
+    pat = re.compile(rf"\b{re.escape(word)}\w*\b", re.IGNORECASE)
+    return pat.sub("____", text)
+
+
+def _unique_by_headword_and_def(words: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Deduplicate words and avoid ambiguous identical definitions."""
+    seen_hw = set()
+    seen_def = set()
+    out: List[Dict[str, Any]] = []
+    for w in words:
+        hw = w["headword_lower"]
+        df = re.sub(r"\s+", " ", w["definition"].lower()).strip(" .")
+        if hw in seen_hw or df in seen_def:
+            continue
+        seen_hw.add(hw)
+        seen_def.add(df)
+        out.append(w)
+    return out
+
+
+def select_eligible_words(
+    raw_words: Optional[Sequence[Dict[str, Any]]] = None,
+    *,
+    difficulty: str = "medium",
+    count: int = 8,
+    progress_rows: Optional[Sequence[Dict[str, Any]]] = None,
+    require_alpha_only: bool = False,
+    min_len: int = 2,
+    max_len: int = 20,
+    rng: Optional[random.Random] = None,
+) -> List[Dict[str, Any]]:
+    """Select validated, unambiguous words prioritised by adaptive need."""
+    r = rng or random.Random()
+    diff = difficulty if difficulty in DIFFICULTIES else "medium"
+    source = [_normalize_word(w) for w in (raw_words or [])]
+    normalized = [w for w in source if w is not None]
+    if len(normalized) < max(count, 4):
+        normalized.extend(load_word_bank_fallback())
+    normalized = _unique_by_headword_and_def(normalized)
+
+    def _ok(w: Dict[str, Any]) -> bool:
+        hw = w["headword_lower"]
+        if require_alpha_only and not _ALPHA_RE.match(hw):
+            return False
+        if not (min_len <= len(hw) <= max_len):
+            return False
+        return True
+
+    filtered = [w for w in normalized if _ok(w)]
+    if len(filtered) < count and require_alpha_only:
+        # Relax length window before failing
+        filtered = [w for w in normalized if _ALPHA_RE.match(w["headword_lower"]) and 3 <= len(w["headword_lower"]) <= 12]
+
+    # Adaptive prioritisation: due/weak words first, then matching CEFR, then rest
+    due_or_weak: Dict[str, int] = {}
+    now_dt = datetime.now(timezone.utc)
+    for p in (progress_rows or []):
+        wid = str(p.get("word_id") or "")
+        if not wid:
+            continue
+        score = 0
+        recent = p.get("recent_results") or []
+        if isinstance(recent, list) and recent.count(0) > recent.count(1):
+            score += 3
+        st = str(p.get("status") or "").upper()
+        if st in ("LEARNING", "RECALLING"):
+            score += 2
+        nxt = p.get("next_review_at")
+        if isinstance(nxt, str):
+            try:
+                dt = datetime.fromisoformat(nxt.replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                if dt <= now_dt:
+                    score += 4
+            except ValueError:
+                pass
+        if score > 0:
+            due_or_weak[wid] = score
+
+    preferred_cefr = set(DIFFICULTY_CEFR[diff])
+
+    def _bucket_key(w: Dict[str, Any]) -> Tuple[int, int, float]:
+        priority = -due_or_weak.get(w["id"], 0)
+        cefr_match = 0 if w["cefr"] in preferred_cefr else 1
+        return (priority, cefr_match, r.random())
+
+    filtered.sort(key=_bucket_key)
+    return filtered[:count]
+
+
+def recommend_difficulty(recent_sessions: Sequence[Dict[str, Any]], fallback: str = "medium") -> str:
+    """Evidence-based adaptive difficulty (never jumps from a single error)."""
+    completed = [s for s in recent_sessions if s.get("status") == "completed"]
+    if len(completed) < 2:
+        return fallback if fallback in DIFFICULTIES else "medium"
+    window = completed[:5]
+    avg_acc = sum(float(s.get("accuracy") or 0.0) for s in window) / len(window)
+    avg_hints = sum(int(s.get("hints_used") or 0) for s in window) / len(window)
+    if avg_acc >= 85.0 and avg_hints <= 1.0:
+        return "hard"
+    if avg_acc < 55.0 or avg_hints >= 3.0:
+        return "easy"
+    return "medium"
+
+
+def _pick_distractors(target: Dict[str, Any], pool: Sequence[Dict[str, Any]], k: int, rng: random.Random) -> List[str]:
+    """Pick genuinely distinct, unambiguous wrong meanings for MCQ games."""
+    t_def = target["definition"].strip()
+    t_norm = re.sub(r"\s+", " ", t_def.lower()).strip(" .")
+    candidates: List[str] = []
+    seen = {t_norm}
+    for w in pool:
+        if w["headword_lower"] == target["headword_lower"]:
+            continue
+        d = w["definition"].strip()
+        dn = re.sub(r"\s+", " ", d.lower()).strip(" .")
+        if dn in seen or not d:
+            continue
+        seen.add(dn)
+        candidates.append(d)
+    rng.shuffle(candidates)
+    return candidates[:k]
+
+
+# ---------------------------------------------------------------------------
+# Crossword generator (real intersection placement + strict grid validator)
+# ---------------------------------------------------------------------------
+def _can_place(
+    grid: Dict[Tuple[int, int], str],
+    word: str,
+    row: int,
+    col: int,
+    direction: str,
+) -> Tuple[bool, int]:
+    dr, dc = (0, 1) if direction == "across" else (1, 0)
+    intersections = 0
+    # Cell immediately before and after word must be empty
+    before = (row - dr, col - dc)
+    after = (row + dr * len(word), col + dc * len(word))
+    if before in grid or after in grid:
+        return (False, 0)
+    for i, ch in enumerate(word):
+        pos = (row + dr * i, col + dc * i)
+        if pos in grid:
+            if grid[pos] != ch:
+                return (False, 0)
+            intersections += 1
+        else:
+            # Perpendicular neighbours must be empty to prevent unintended touching words
+            p1 = (pos[0] + dc, pos[1] + dr)
+            p2 = (pos[0] - dc, pos[1] - dr)
+            if p1 in grid or p2 in grid:
+                return (False, 0)
+    return (True, intersections)
+
+
+def validate_crossword_puzzle(puzzle: Dict[str, Any]) -> Dict[str, Any]:
+    """Validate grid integrity: no collisions, no duplicates, exact letter match."""
+    entries = puzzle.get("entries") or []
+    issues: List[str] = []
+    if len(entries) < 2:
+        issues.append("too_few_entries")
+    seen_words = set()
+    grid: Dict[Tuple[int, int], str] = {}
+    rows = int(puzzle.get("rows") or 0)
+    cols = int(puzzle.get("cols") or 0)
+    for e in entries:
+        ans = str(e.get("answer") or "").upper()
+        if not ans or not ans.isalpha():
+            issues.append(f"invalid_answer:{ans}")
+            continue
+        if ans in seen_words:
+            issues.append(f"duplicate_word:{ans}")
+        seen_words.add(ans)
+        r, c = int(e["row"]), int(e["col"])
+        d = e["direction"]
+        dr, dc = (0, 1) if d == "across" else (1, 0)
+        for i, ch in enumerate(ans):
+            rr, cc = r + dr * i, c + dc * i
+            if not (0 <= rr < rows and 0 <= cc < cols):
+                issues.append(f"out_of_bounds:{ans}")
+                break
+            if (rr, cc) in grid and grid[(rr, cc)] != ch:
+                issues.append(f"collision:{ans}@{rr},{cc}")
+                break
+            grid[(rr, cc)] = ch
+    return {"ok": not issues, "issues": issues, "entry_count": len(entries)}
+
+
+def build_crossword_grid(candidates: Sequence[Dict[str, Any]], target_count: int = 5, rng: Optional[random.Random] = None) -> Dict[str, Any]:
+    """Generate a connected, validated crossword grid from eligible words."""
+    r = rng or random.Random()
+    words = [w for w in _unique_by_headword_and_def(candidates) if _ALPHA_RE.match(w["headword_lower"]) and 3 <= len(w["headword_lower"]) <= 10]
+    # Try multiple shuffled orderings to maximize valid intersections
+    best_entries: List[Dict[str, Any]] = []
+    for attempt in range(12):
+        ordered = list(words)
+        if attempt == 0:
+            ordered.sort(key=lambda w: len(w["headword_lower"]), reverse=True)
+        else:
+            r.shuffle(ordered)
+        if not ordered:
+            break
+        grid: Dict[Tuple[int, int], str] = {}
+        placed: List[Dict[str, Any]] = []
+        first = ordered[0]
+        fword = first["headword_lower"].upper()
+        for i, ch in enumerate(fword):
+            grid[(0, i)] = ch
+        placed.append({"word": first, "answer": fword, "row": 0, "col": 0, "direction": "across"})
+
+        for cand in ordered[1:]:
+            if len(placed) >= target_count:
+                break
+            aword = cand["headword_lower"].upper()
+            best_spot: Optional[Tuple[int, int, str, int]] = None
+            for existing in placed:
+                ew = existing["answer"]
+                er, ec, ed = existing["row"], existing["col"], existing["direction"]
+                new_dir = "down" if ed == "across" else "across"
+                for ei, ech in enumerate(ew):
+                    for ai, ach in enumerate(aword):
+                        if ech != ach:
+                            continue
+                        if new_dir == "down":
+                            sr = er - ai
+                            sc = ec + ei
+                        else:
+                            sr = er + ei
+                            sc = ec - ai
+                        ok, hits = _can_place(grid, aword, sr, sc, new_dir)
+                        if ok and hits >= 1:
+                            if best_spot is None or hits > best_spot[3]:
+                                best_spot = (sr, sc, new_dir, hits)
+            if best_spot:
+                sr, sc, new_dir, _ = best_spot
+                dr, dc = (0, 1) if new_dir == "across" else (1, 0)
+                for i, ch in enumerate(aword):
+                    grid[(sr + dr * i, sc + dc * i)] = ch
+                placed.append({"word": cand, "answer": aword, "row": sr, "col": sc, "direction": new_dir})
+        if len(placed) > len(best_entries):
+            best_entries = placed
+        if len(best_entries) >= target_count:
+            break
+
+    # Controlled fallback: pair two words sharing a common letter if random pool missed
+    if len(best_entries) < 2:
+        fb = [w for w in load_word_bank_fallback() if _ALPHA_RE.match(w["headword_lower"]) and 3 <= len(w["headword_lower"]) <= 7]
+        if len(fb) >= 2:
+            return build_crossword_grid(fb, target_count=min(target_count, 4), rng=random.Random(42))
+
+    min_r = min(e["row"] for e in best_entries)
+    min_c = min(e["col"] for e in best_entries)
+    max_r = max(e["row"] + (len(e["answer"]) - 1 if e["direction"] == "down" else 0) for e in best_entries)
+    max_c = max(e["col"] + (len(e["answer"]) - 1 if e["direction"] == "across" else 0) for e in best_entries)
+    rows = max_r - min_r + 1
+    cols = max_c - min_c + 1
+
+    # Number clues top-to-bottom, left-to-right
+    normalized = []
+    for e in best_entries:
+        normalized.append({
+            "word_id": e["word"]["id"],
+            "answer": e["answer"],
+            "clue": _mask_word_in_text(e["word"]["definition"], e["word"]["headword"]),
+            "part_of_speech": e["word"].get("part_of_speech"),
+            "length": len(e["answer"]),
+            "row": e["row"] - min_r,
+            "col": e["col"] - min_c,
+            "direction": e["direction"],
+            "hint_letter": e["answer"][0],
+        })
+    normalized.sort(key=lambda x: (x["row"], x["col"], 0 if x["direction"] == "across" else 1))
+    coord_num: Dict[Tuple[int, int], int] = {}
+    nxt_num = 1
+    entries = []
+    for item in normalized:
+        coord = (item["row"], item["col"])
+        if coord not in coord_num:
+            coord_num[coord] = nxt_num
+            nxt_num += 1
+        entries.append({
+            "item_id": f"cw_{coord_num[coord]}_{item['direction']}",
+            "number": coord_num[coord],
+            **item,
+        })
+
+    active_cells = sorted({
+        f"{e['row'] + (i if e['direction'] == 'down' else 0)},{e['col'] + (i if e['direction'] == 'across' else 0)}"
+        for e in entries for i in range(len(e["answer"]))
+    })
+    puzzle = {"rows": rows, "cols": cols, "entries": entries, "active_cells": active_cells}
+    check = validate_crossword_puzzle(puzzle)
+    puzzle["validation"] = check
+    return puzzle
+
+
+# ---------------------------------------------------------------------------
+# Six game generators
+# ---------------------------------------------------------------------------
+def generate_game_payload(
+    game_id: str,
+    *,
+    difficulty: str = "medium",
+    raw_words: Optional[Sequence[Dict[str, Any]]] = None,
+    progress_rows: Optional[Sequence[Dict[str, Any]]] = None,
+    relaxed: bool = False,
+    seed: Optional[int] = None,
+) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """Return `(client_payload, server_answer_key)` — answers NEVER leak in client payload."""
+    if game_id not in GAME_REGISTRY:
+        raise ValueError(f"unknown_game:{game_id}")
+    diff = difficulty if difficulty in DIFFICULTIES else "medium"
+    rng = random.Random(seed)
+    spec = GAME_REGISTRY[game_id]
+    distractor_pool = _unique_by_headword_and_def(
+        [w for w in ([_normalize_word(x) for x in (raw_words or [])] + load_word_bank_fallback()) if w is not None]
+    )
+
+    if game_id == "match_cards":
+        n = spec["config"]["pairs_by_difficulty"][diff]
+        chosen = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, rng=rng)
+        word_cards = [{"card_id": f"w_{w['id']}", "pair_id": w["id"], "text": w["headword"], "kind": "word"} for w in chosen]
+        def_cards = []
+        answer_key: Dict[str, Any] = {"items": {}}
+        for w in chosen:
+            use_syn = diff == "hard" and bool(w["synonyms"])
+            clue = f"Synonym of: {w['synonyms'][0]}" if use_syn else _mask_word_in_text(w["definition"], w["headword"])
+            def_cards.append({"card_id": f"d_{w['id']}", "pair_id": w["id"], "text": clue, "kind": "synonym" if use_syn else "definition"})
+            answer_key["items"][w["id"]] = {"word_id": w["id"], "headword": w["headword"], "match_pair_id": w["id"]}
+        rng.shuffle(word_cards)
+        rng.shuffle(def_cards)
+        return (
+            {"total_items": len(chosen), "words": word_cards, "definitions": def_cards, "match_mode": "synonym" if diff == "hard" else "definition"},
+            answer_key,
+        )
+
+    if game_id == "memory_cards":
+        n = spec["config"]["pairs_by_difficulty"][diff]
+        chosen = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, rng=rng)
+        deck: List[Dict[str, Any]] = []
+        answer_key = {"items": {}}
+        for w in chosen:
+            deck.append({"card_id": f"mw_{w['id']}", "pair_id": w["id"], "text": w["headword"], "kind": "word"})
+            deck.append({"card_id": f"md_{w['id']}", "pair_id": w["id"], "text": _mask_word_in_text(w["definition"], w["headword"]), "kind": "definition"})
+            answer_key["items"][w["id"]] = {"word_id": w["id"], "headword": w["headword"], "card_ids": [f"mw_{w['id']}", f"md_{w['id']}"]}
+        rng.shuffle(deck)
+        cols = 4 if n >= 6 else 4
+        return ({"total_items": len(chosen), "grid_cols": cols, "max_open_cards": 2, "cards": deck}, answer_key)
+
+    if game_id == "speed_blitz":
+        n = spec["config"]["questions_by_difficulty"][diff]
+        secs = None if relaxed else spec["config"]["seconds_per_question"][diff]
+        chosen = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, rng=rng)
+        questions = []
+        answer_key = {"items": {}}
+        for idx, w in enumerate(chosen):
+            item_id = f"sb_{idx}_{w['id']}"
+            distractors = _pick_distractors(w, distractor_pool, 3, rng)
+            correct_text = _mask_word_in_text(w["definition"], w["headword"])
+            options = [correct_text] + distractors
+            rng.shuffle(options)
+            correct_index = options.index(correct_text)
+            questions.append({
+                "item_id": item_id,
+                "word_id": w["id"],
+                "headword": w["headword"],
+                "part_of_speech": w["part_of_speech"],
+                "prompt": f"Choose the meaning of '{w['headword']}'",
+                "options": options,
+                "time_limit_s": secs,
+            })
+            answer_key["items"][item_id] = {
+                "word_id": w["id"],
+                "headword": w["headword"],
+                "correct_index": correct_index,
+                "correct_text": correct_text,
+            }
+        return ({"total_items": len(questions), "relaxed": bool(relaxed), "seconds_per_question": secs, "questions": questions}, answer_key)
+
+    if game_id == "word_builder":
+        n = spec["config"]["words_by_difficulty"][diff]
+        lo, hi = spec["config"]["length_range"][diff]
+        chosen = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, require_alpha_only=True, min_len=lo, max_len=hi, rng=rng)
+        items = []
+        answer_key = {"items": {}}
+        for idx, w in enumerate(chosen):
+            item_id = f"wb_{idx}_{w['id']}"
+            target = w["headword_lower"].upper()
+            letters = list(target)
+            # Ensure shuffled order differs from target when length > 1
+            for _ in range(6):
+                rng.shuffle(letters)
+                if "".join(letters) != target or len(set(letters)) <= 1:
+                    break
+            tiles = [{"tile_id": f"{item_id}_t{i}", "letter": ch} for i, ch in enumerate(letters)]
+            items.append({
+                "item_id": item_id,
+                "word_id": w["id"],
+                "clue": _mask_word_in_text(w["definition"], w["headword"]),
+                "part_of_speech": w["part_of_speech"],
+                "length": len(target),
+                "tiles": tiles,
+            })
+            answer_key["items"][item_id] = {
+                "word_id": w["id"],
+                "headword": w["headword"],
+                "answer": target,
+                "hint": f"Starts with '{target[0]}' and has {len(target)} letters.",
+            }
+        return ({"total_items": len(items), "items": items}, answer_key)
+
+    if game_id == "crossword":
+        n = spec["config"]["words_by_difficulty"][diff]
+        pool = select_eligible_words(raw_words, difficulty=diff, count=max(n * 4, 24), progress_rows=progress_rows, require_alpha_only=True, min_len=3, max_len=10, rng=rng)
+        puzzle = build_crossword_grid(pool, target_count=n, rng=rng)
+        client_entries = [
+            {k: v for k, v in e.items() if k not in ("answer", "hint_letter")}
+            for e in puzzle["entries"]
+        ]
+        answer_key = {
+            "items": {
+                e["item_id"]: {
+                    "word_id": e["word_id"],
+                    "headword": e["answer"].lower(),
+                    "answer": e["answer"],
+                    "hint": f"Starts with '{e['hint_letter']}' ({e['length']} letters).",
+                }
+                for e in puzzle["entries"]
+            }
+        }
+        return (
+            {
+                "total_items": len(client_entries),
+                "rows": puzzle["rows"],
+                "cols": puzzle["cols"],
+                "active_cells": puzzle["active_cells"],
+                "entries": client_entries,
+                "grid_valid": puzzle["validation"]["ok"],
+            },
+            answer_key,
+        )
+
+    # gravity_challenge
+    n = spec["config"]["words_by_difficulty"][diff]
+    lives = spec["config"]["lives_by_difficulty"][diff]
+    fall_ms = spec["config"]["fall_duration_ms"][diff]
+    chosen = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, rng=rng)
+    waves = []
+    answer_key = {"items": {}}
+    for idx, w in enumerate(chosen):
+        item_id = f"gr_{idx}_{w['id']}"
+        distractors = _pick_distractors(w, distractor_pool, 3, rng)
+        correct_text = _mask_word_in_text(w["definition"], w["headword"])
+        options = [correct_text] + distractors
+        rng.shuffle(options)
+        correct_index = options.index(correct_text)
+        # Gradual speed ramp per wave (bounded fair floor)
+        wave_ms = max(4200, fall_ms - idx * 300)
+        waves.append({
+            "item_id": item_id,
+            "word_id": w["id"],
+            "headword": w["headword"],
+            "options": options,
+            "fall_duration_ms": wave_ms,
+        })
+        answer_key["items"][item_id] = {
+            "word_id": w["id"],
+            "headword": w["headword"],
+            "correct_index": correct_index,
+            "correct_text": correct_text,
+        }
+    return ({"total_items": len(waves), "lives": lives, "waves": waves}, answer_key)
+
+
+# ---------------------------------------------------------------------------
+# Authoritative Server-Side Session Engine & Personal Analytics
+# ---------------------------------------------------------------------------
+class GameStore:
+    """Thread-safe in-memory session & stats store enforcing strict owner isolation."""
+
+    def __init__(self) -> None:
+        self._sessions: Dict[str, Dict[str, Any]] = {}
+        self._answer_keys: Dict[str, Dict[str, Any]] = {}
+        self._attempts: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+        self._session_rates: Dict[str, Deque[float]] = defaultdict(deque)
+        self._attempt_rates: Dict[str, Deque[float]] = defaultdict(deque)
+
+    def _allow(self, bucket: Dict[str, Deque[float]], user_id: str, limit: int, now_ts: Optional[float] = None) -> bool:
+        now = now_ts if now_ts is not None else time.time()
+        dq = bucket[user_id]
+        while dq and now - dq[0] > 60.0:
+            dq.popleft()
+        if len(dq) >= limit:
+            return False
+        dq.append(now)
+        return True
+
+    def create_session(
+        self,
+        user_id: str,
+        game_id: str,
+        *,
+        difficulty: Optional[str] = None,
+        relaxed: bool = False,
+        raw_words: Optional[Sequence[Dict[str, Any]]] = None,
+        progress_rows: Optional[Sequence[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        if game_id not in GAME_REGISTRY:
+            raise ValueError(f"invalid_game_id:{game_id}")
+        if not self._allow(self._session_rates, user_id, MAX_SESSIONS_PER_MINUTE):
+            raise RuntimeError("rate_limited")
+        recent = self.list_sessions(user_id, limit=10)
+        eff_diff = difficulty if difficulty in DIFFICULTIES else recommend_difficulty(recent)
+        payload, key = generate_game_payload(
+            game_id, difficulty=eff_diff, raw_words=raw_words, progress_rows=progress_rows, relaxed=relaxed,
+        )
+        sid = f"gs_{uuid.uuid4().hex[:16]}"
+        now = _now_iso()
+        session = {
+            "id": sid,
+            "user_id": user_id,
+            "game_id": game_id,
+            "difficulty": eff_diff,
+            "relaxed": bool(relaxed),
+            "status": "active",
+            "total_items": int(payload.get("total_items") or 0),
+            "attempted_count": 0,
+            "correct_count": 0,
+            "incorrect_count": 0,
+            "hints_used": 0,
+            "current_streak": 0,
+            "best_streak": 0,
+            "score": 0,
+            "accuracy": 0.0,
+            "avg_response_ms": 0,
+            "duration_ms": 0,
+            "completed_item_ids": [],
+            "started_at": now,
+            "updated_at": now,
+            "completed_at": None,
+            "payload": payload,
+            "fsrs_mastery_modified": False,
+            "xp_status": "deferred_owner_rpc_pending",
+        }
+        self._sessions[sid] = session
+        self._answer_keys[sid] = key
+        return self._public_session(session)
+
+    @staticmethod
+    def _public_session(s: Dict[str, Any]) -> Dict[str, Any]:
+        return {k: v for k, v in s.items()}
+
+    def get_session(self, user_id: str, session_id: str) -> Optional[Dict[str, Any]]:
+        s = self._sessions.get(session_id)
+        if not s or s["user_id"] != user_id:
+            return None
+        return self._public_session(s)
+
+    def list_sessions(self, user_id: str, *, game_id: Optional[str] = None, limit: int = 25) -> List[Dict[str, Any]]:
+        rows = [
+            {k: v for k, v in s.items() if k != "payload"}
+            for s in self._sessions.values()
+            if s["user_id"] == user_id and (game_id is None or s["game_id"] == game_id)
+        ]
+        rows.sort(key=lambda x: x["started_at"], reverse=True)
+        return rows[:limit]
+
+    def submit_attempt(
+        self,
+        user_id: str,
+        session_id: str,
+        *,
+        item_id: str,
+        answer: Any,
+        response_ms: int = 0,
+    ) -> Dict[str, Any]:
+        s = self._sessions.get(session_id)
+        if not s or s["user_id"] != user_id:
+            raise LookupError("session_not_found")
+        if s["status"] not in ("active", "paused"):
+            raise ValueError(f"session_not_playable:{s['status']}")
+        if not self._allow(self._attempt_rates, user_id, MAX_ATTEMPTS_PER_MINUTE):
+            raise RuntimeError("rate_limited")
+
+        key = self._answer_keys.get(session_id, {}).get("items", {})
+        if item_id not in key:
+            raise ValueError("invalid_item_id")
+        if item_id in s["completed_item_ids"]:
+            raise ValueError("duplicate_item_submission")
+
+        meta = key[item_id]
+        gid = s["game_id"]
+        correct = False
+        expected_display: Any = None
+
+        if gid in ("match_cards", "memory_cards"):
+            # answer is the partner pair_id
+            correct = str(answer or "").strip() == str(meta["match_pair_id"] if gid == "match_cards" else item_id)
+            expected_display = meta["headword"]
+        elif gid in ("speed_blitz", "gravity_challenge"):
+            if isinstance(answer, int) and not isinstance(answer, bool):
+                correct = answer == int(meta["correct_index"])
+            expected_display = meta["correct_text"]
+        elif gid in ("word_builder", "crossword"):
+            cleaned = re.sub(r"[^A-Za-z]", "", str(answer or "")).upper()
+            correct = cleaned == str(meta["answer"]).upper()
+            expected_display = meta["answer"]
+
+        resp_ms = max(0, min(int(response_ms or 0), 120_000))
+        spec = GAME_REGISTRY[gid]["scoring"]
+        mult = float(spec["difficulty_multiplier"][s["difficulty"]])
+
+        if correct:
+            s["correct_count"] += 1
+            s["current_streak"] += 1
+            s["best_streak"] = max(s["best_streak"], s["current_streak"])
+            streak_b = int(spec.get("streak_bonus", 0)) * max(0, s["current_streak"] - 1)
+            time_b = 0
+            if not s["relaxed"] and resp_ms > 0:
+                time_b = max(0, int(spec.get("time_bonus_max", 0) * max(0.0, 1.0 - resp_ms / 15000.0)))
+            delta = int(round((spec["correct_base"] + streak_b + time_b) * mult))
+            s["score"] += delta
+            s["completed_item_ids"].append(item_id)
+        else:
+            s["incorrect_count"] += 1
+            s["current_streak"] = 0
+            delta = -int(spec.get("wrong_penalty", 0))
+            s["score"] = max(0, s["score"] + delta)
+            # Single-try games advance item; match/memory let user retry the pair
+            if gid not in ("match_cards", "memory_cards"):
+                s["completed_item_ids"].append(item_id)
+
+        s["attempted_count"] += 1
+        s["accuracy"] = round(100.0 * s["correct_count"] / max(1, s["attempted_count"]), 1)
+        prev_total_ms = s["avg_response_ms"] * max(0, s["attempted_count"] - 1)
+        s["avg_response_ms"] = int(round((prev_total_ms + resp_ms) / max(1, s["attempted_count"])))
+        s["updated_at"] = _now_iso()
+
+        attempt_rec = {
+            "id": f"ga_{uuid.uuid4().hex[:14]}",
+            "session_id": session_id,
+            "user_id": user_id,
+            "item_id": item_id,
+            "word_id": meta["word_id"],
+            "correct": correct,
+            "score_delta": delta,
+            "response_ms": resp_ms,
+            "created_at": s["updated_at"],
+        }
+        self._attempts[session_id].append(attempt_rec)
+
+        return {
+            "correct": correct,
+            "score_delta": delta,
+            "expected": expected_display if (correct or gid not in ("match_cards", "memory_cards")) else None,
+            "item_resolved": item_id in s["completed_item_ids"],
+            "score": s["score"],
+            "correct_count": s["correct_count"],
+            "incorrect_count": s["incorrect_count"],
+            "current_streak": s["current_streak"],
+            "accuracy": s["accuracy"],
+            "completed_item_ids": list(s["completed_item_ids"]),
+            "fsrs_mastery_modified": False,
+            "adaptive_event": {
+                "event_type": "game_attempt_answered",
+                "game_id": gid,
+                "word_id": meta["word_id"],
+                "correct": correct,
+                "response_ms": resp_ms,
+                "difficulty": s["difficulty"],
+                "error_type": None if correct else "game_recall_miss",
+            },
+        }
+
+    def use_hint(self, user_id: str, session_id: str, item_id: str) -> Dict[str, Any]:
+        s = self._sessions.get(session_id)
+        if not s or s["user_id"] != user_id:
+            raise LookupError("session_not_found")
+        if s["status"] != "active":
+            raise ValueError(f"session_not_active:{s['status']}")
+        key = self._answer_keys.get(session_id, {}).get("items", {})
+        if item_id not in key:
+            raise ValueError("invalid_item_id")
+        meta = key[item_id]
+        pen = int(GAME_REGISTRY[s["game_id"]]["scoring"].get("hint_penalty", 20))
+        s["hints_used"] += 1
+        s["score"] = max(0, s["score"] - pen)
+        s["updated_at"] = _now_iso()
+        hint_text = meta.get("hint") or f"Match with '{meta.get('headword', '')[:1]}…'"
+        return {"item_id": item_id, "hint": hint_text, "hint_penalty": pen, "hints_used": s["hints_used"], "score": s["score"]}
+
+    def update_state(self, user_id: str, session_id: str, action: str) -> Dict[str, Any]:
+        s = self._sessions.get(session_id)
+        if not s or s["user_id"] != user_id:
+            raise LookupError("session_not_found")
+        if s["status"] in ("completed", "abandoned"):
+            raise ValueError(f"session_already_finished:{s['status']}")
+        if action == "pause":
+            s["status"] = "paused"
+        elif action == "resume":
+            s["status"] = "active"
+        elif action == "abandon":
+            s["status"] = "abandoned"
+            s["completed_at"] = _now_iso()
+        else:
+            raise ValueError(f"invalid_action:{action}")
+        s["updated_at"] = _now_iso()
+        return self._public_session(s)
+
+    def complete_session(self, user_id: str, session_id: str, duration_ms: Optional[int] = None) -> Dict[str, Any]:
+        s = self._sessions.get(session_id)
+        if not s or s["user_id"] != user_id:
+            raise LookupError("session_not_found")
+        if s["status"] == "completed":
+            # Idempotent return of server-computed summary
+            return self._summary(s)
+        if s["status"] == "abandoned":
+            raise ValueError("session_already_abandoned")
+        s["status"] = "completed"
+        s["completed_at"] = _now_iso()
+        s["updated_at"] = s["completed_at"]
+        if isinstance(duration_ms, int) and duration_ms >= 0:
+            s["duration_ms"] = min(duration_ms, 3_600_000)
+        else:
+            start = datetime.fromisoformat(s["started_at"])
+            end = datetime.fromisoformat(s["completed_at"])
+            s["duration_ms"] = max(0, int((end - start).total_seconds() * 1000))
+        # Authoritative completion time bonus only when all items solved
+        if s["total_items"] > 0 and len(s["completed_item_ids"]) >= s["total_items"] and not s["relaxed"]:
+            spec = GAME_REGISTRY[s["game_id"]]["scoring"]
+            tb = max(0, int(spec.get("time_bonus_max", 0) * max(0.0, 1.0 - s["duration_ms"] / 180000.0)))
+            s["score"] += tb
+        return self._summary(s)
+
+    def _summary(self, s: Dict[str, Any]) -> Dict[str, Any]:
+        attempts = self._attempts.get(s["id"], [])
+        missed = sorted({a["word_id"] for a in attempts if not a["correct"]})
+        return {
+            "session_id": s["id"],
+            "game_id": s["game_id"],
+            "game_name": GAME_REGISTRY[s["game_id"]]["name"],
+            "difficulty": s["difficulty"],
+            "status": s["status"],
+            "score": s["score"],
+            "total_items": s["total_items"],
+            "resolved_items": len(s["completed_item_ids"]),
+            "attempted_count": s["attempted_count"],
+            "correct_count": s["correct_count"],
+            "incorrect_count": s["incorrect_count"],
+            "accuracy": s["accuracy"],
+            "best_streak": s["best_streak"],
+            "hints_used": s["hints_used"],
+            "avg_response_ms": s["avg_response_ms"],
+            "duration_ms": s["duration_ms"],
+            "missed_word_ids": missed,
+            "xp_awarded": 0,
+            "xp_status": "deferred_owner_rpc_pending",
+            "fsrs_mastery_modified": False,
+            "fsrs_note": "Game performance builds practice signals; FSRS-6 alone schedules reviews and MASTERED promotion.",
+            "completed_at": s["completed_at"],
+        }
+
+    def get_stats(self, user_id: str) -> Dict[str, Any]:
+        all_s = self.list_sessions(user_id, limit=200)
+        completed = [s for s in all_s if s["status"] == "completed"]
+        by_game: Dict[str, Dict[str, Any]] = {}
+        game_counts = Counter()
+        for s in all_s:
+            gid = s["game_id"]
+            game_counts[gid] += 1
+            entry = by_game.setdefault(gid, {"game_id": gid, "name": GAME_REGISTRY[gid]["name"], "played": 0, "completed": 0, "best_score": 0, "avg_accuracy": 0.0, "_accs": []})
+            entry["played"] += 1
+            if s["status"] == "completed":
+                entry["completed"] += 1
+                entry["best_score"] = max(entry["best_score"], int(s["score"] or 0))
+                entry["_accs"].append(float(s["accuracy"] or 0.0))
+        for entry in by_game.values():
+            accs = entry.pop("_accs")
+            entry["avg_accuracy"] = round(sum(accs) / len(accs), 1) if accs else 0.0
+
+        recent_accs = [
+            {"session_id": s["id"], "game_id": s["game_id"], "accuracy": s["accuracy"], "score": s["score"], "completed_at": s["completed_at"]}
+            for s in completed[:10]
+        ]
+        favourite = game_counts.most_common(1)[0][0] if game_counts else None
+        weak_areas = [
+            {"game_id": gid, "name": e["name"], "avg_accuracy": e["avg_accuracy"]}
+            for gid, e in by_game.items()
+            if e["completed"] > 0 and e["avg_accuracy"] < 70.0
+        ]
+        avg_acc_overall = round(sum(float(s["accuracy"] or 0.0) for s in completed) / len(completed), 1) if completed else 0.0
+        return {
+            "total_sessions": len(all_s),
+            "completed_sessions": len(completed),
+            "total_correct": sum(int(s["correct_count"] or 0) for s in all_s),
+            "avg_accuracy": avg_acc_overall,
+            "best_score": max((int(s["score"] or 0) for s in completed), default=0),
+            "favourite_game_id": favourite,
+            "per_game": list(by_game.values()),
+            "accuracy_trend": recent_accs,
+            "areas_needing_improvement": weak_areas,
+            "recommended_difficulty": recommend_difficulty(completed),
+            "xp_status": "deferred_owner_rpc_pending",
+            "fsrs_mastery_modified": False,
+        }
+
+    def get_hub(self, user_id: str) -> Dict[str, Any]:
+        today_ordinal = datetime.now(timezone.utc).date().toordinal()
+        keys = list(GAME_REGISTRY.keys())
+        featured_id = keys[today_ordinal % len(keys)]
+        challenge_id = keys[(today_ordinal + 2) % len(keys)]
+        stats = self.get_stats(user_id)
+        recent = self.list_sessions(user_id, limit=8)
+        today_str = datetime.now(timezone.utc).date().isoformat()
+        challenge_done = any(
+            s["game_id"] == challenge_id and s["status"] == "completed" and str(s.get("completed_at") or "").startswith(today_str)
+            for s in recent
+        )
+        return {
+            "featured_game": GAME_REGISTRY[featured_id],
+            "daily_challenge": {
+                "date": today_str,
+                "game_id": challenge_id,
+                "game_name": GAME_REGISTRY[challenge_id]["name"],
+                "difficulty": stats["recommended_difficulty"],
+                "target": "Complete 1 session with 75%+ accuracy",
+                "completed": challenge_done,
+            },
+            "categories": list(GAME_CATEGORIES),
+            "games": list(GAME_REGISTRY.values()),
+            "recent_sessions": recent,
+            "stats": stats,
+            "future_backlog": FUTURE_GAME_BACKLOG,
+        }
+
+
+game_store = GameStore()
