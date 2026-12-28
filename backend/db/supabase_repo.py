@@ -1333,6 +1333,24 @@ class SupabaseRepository(DatabaseRepository):
             {"p_user_id": user_id, "p_amount": amount},
         ).execute()
 
+    async def award_xp_idempotent(
+        self, user_id: str, amount: int, attempt_id: Optional[str]
+    ) -> Dict[str, Any]:
+        if not attempt_id:
+            await self.increment_user_xp(user_id, amount)
+            return {"ok": True, "xp_awarded": amount, "xp_gain": amount, "duplicate": False}
+        sb = await self._client()
+        r = await sb.rpc(
+            "award_xp_idempotent",
+            {"p_attempt_id": attempt_id, "p_user_id": user_id, "p_amount": amount},
+        ).execute()
+        data = r.data if r is not None else None
+        if isinstance(data, list):
+            data = data[0] if data else None
+        if not isinstance(data, dict) or not data.get("ok"):
+            raise RuntimeError("award_xp_idempotent returned no valid decision")
+        return data
+
     # ------------------------------------------------------------------ #
     # DOMAIN: PRACTICE SESSION COMPLETION
     # ------------------------------------------------------------------ #
