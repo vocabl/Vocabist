@@ -71,6 +71,11 @@
     "decode-uri-component": "$decode-uri-component",
     "@expo/fingerprint": {
       "minimatch": "11.0.10"
+    },
+    "react-native-svg": {
+      "css-select": "7.0.0",
+      "css-what": "8.1.0",
+      "domutils": "4.1.2"
     }
   }
 }
