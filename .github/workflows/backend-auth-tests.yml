@@ -37,6 +37,14 @@ on:
       - .github/scripts/nvidia_stub.py
       - apps/admin-web/lib/server/**
       - apps/admin-web/tests/integration/**
+  pull_request:
+    paths:
+      - backend/**
+      - .github/workflows/backend-auth-tests.yml
+      - .github/scripts/e2e-stack.sh
+      - .github/scripts/nvidia_stub.py
+      - apps/admin-web/lib/server/**
+      - apps/admin-web/tests/integration/**
 
 permissions:
   contents: read
@@ -65,7 +73,7 @@ jobs:
         run: pip install -r requirements.txt -r requirements-legacy-mongo.txt -c constraints.txt pytest==9.1.1 fsrs==6.3.4 pyyaml==6.0.3
 
       - name: Compile check
-        run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py content_listing.py library_quality.py library_import_plan.py tools/library_import.py tools/library_write.py content_batches/*.py content_pipeline/*.py tools/content_generate.py content_v2.py content_v2_plan.py admin_content_v2.py tools/content_v2_import.py tools/content_backup.py tools/content_v2_qa.py tools/track_b_qa_sample.py tools/audio_benchmark.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py answer_leak.py tools/answer_leak_audit.py content_ingest.py vocab_schema.py vocab_generation.py generation_job_store.py ai/jobs.py ai/health.py ai/budget.py ai/monitor.py ai/state_backend.py ai/diagnostics.py ai/deployment.py ai/policy.py ai/pricing.py ai/benchmark_summary.py tools/ai_benchmark_summary.py tools/word_key_repair.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py knowledge_graph.py learning_paths.py scenarios.py scenario_content.py practice_recommendations.py reading_intelligence.py expressions.py expression_content.py ai/speech_assessment.py tools/content_audit.py reading_tools.py content_audit_rules.py content_corrections.py tools/phase5_audit.py tools/apply_content_corrections.py tools/classify_migrations.py tools/prod_migrate.py tools/ai_settings_capture.py tools/ai_model_compat_probe.py ai/tasks/rerank.py tools/retrieval_quality_experiment.py tests/e2e/prod_smoke.py db/*.py tools/vocab_generation_validation.py tools/nvidia_rate_limit_probe.py
+        run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py content_listing.py library_quality.py library_import_plan.py tools/library_import.py tools/library_write.py content_batches/*.py content_pipeline/*.py tools/content_generate.py content_v2.py content_v2_plan.py admin_content_v2.py tools/content_v2_import.py tools/content_backup.py tools/content_v2_qa.py tools/track_b_qa_sample.py tools/audio_benchmark.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py answer_leak.py tools/answer_leak_audit.py content_ingest.py vocab_schema.py vocab_generation.py generation_job_store.py ai/jobs.py ai/health.py ai/budget.py ai/monitor.py ai/state_backend.py ai/diagnostics.py ai/deployment.py ai/policy.py ai/pricing.py ai/benchmark_summary.py tools/ai_benchmark_summary.py tools/word_key_repair.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py knowledge_graph.py learning_paths.py scenarios.py scenario_content.py practice_recommendations.py reading_intelligence.py expressions.py expression_content.py ai/speech_assessment.py tools/content_audit.py reading_tools.py content_audit_rules.py content_corrections.py tools/phase5_audit.py tools/apply_content_corrections.py tools/classify_migrations.py tools/prod_migrate.py tools/ai_settings_capture.py tools/ai_model_compat_probe.py ai/tasks/rerank.py tools/retrieval_quality_experiment.py tests/e2e/prod_smoke.py db/*.py tools/vocab_generation_validation.py tools/nvidia_rate_limit_probe.py indian_exam_content.py raman.py games.py games_repo.py
 
       - name: Tests
         env:
@@ -180,6 +188,15 @@ jobs:
           tests/test_workflow_paths.py
           tests/test_supabase_in_chunks.py
           tests/test_pg17_client_install.py
+          tests/test_adaptive_intelligence.py
+          tests/test_adaptive_quality.py
+          tests/test_unified_learning_experience.py
+          tests/test_exam_vocabulary_intelligence.py
+          tests/test_indian_exam_content.py
+          tests/test_indian_exam_population.py
+          tests/test_raman.py
+          tests/test_games.py
+          tests/test_games_persistence.py
 
   postgres17:
     # Track B on the production major (Supabase runs PostgreSQL 17): migration 030, the encrypted
@@ -248,6 +265,33 @@ jobs:
           pg_dump --version | grep -q ' 17\.'
       - name: Migration 030, backup format 2, the content import and the v2 dry-run job on PostgreSQL 17
         run: python -m pytest -q -rs tests/test_content_backup.py tests/test_content_v2_import.py tests/test_pg_v2_dryrun_workflow.py tests/test_pg_ai_routing_audit.py
+      - name: Proposed Games migrations 037 and 038 (install, verify, idempotency, rollback, reinstall)
+        run: |
+          psql "postgresql://vocabist@localhost:5432/postgres" -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS vocabist_games_ci;" -c "CREATE DATABASE vocabist_games_ci;"
+          G="postgresql://vocabist@localhost:5432/vocabist_games_ci"
+          psql "$G" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role NOLOGIN; END IF;
+          END $$;
+          SQL
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/001_create_reference_tables.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/002_create_word_tables.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/003_create_user_tables.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/proposed/037_vocabist_games.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/proposed/038_games_persistence_hardening.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/verify/037_functional_check.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/verify/038_functional_check.sql
+          # Idempotent re-apply
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/proposed/038_games_persistence_hardening.sql
+          # Rollback 038 -> 037, verify 037 remains healthy, reinstall 038 and re-verify
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/proposed/038_games_persistence_hardening_rollback.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/verify/037_functional_check.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/proposed/038_games_persistence_hardening.sql
+          psql "$G" -v ON_ERROR_STOP=1 -f migrations/verify/038_functional_check.sql
+          psql "postgresql://vocabist@localhost:5432/postgres" -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS vocabist_games_ci;"
 
   postgres:
     runs-on: ubuntu-24.04
