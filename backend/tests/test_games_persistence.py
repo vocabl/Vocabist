@@ -206,6 +206,8 @@ def test_db_outage_returns_503_and_never_falls_back_to_memory(monkeypatch):
     monkeypatch.delenv("GAMES_PERSISTENCE_BACKEND", raising=False)
     monkeypatch.setattr(server.repo, "get_session", lambda h: AsyncMock(return_value=sessions.get(h))())
     monkeypatch.setattr(server.repo, "get_user_by_id", lambda uid: AsyncMock(return_value=users.get(uid))())
+    monkeypatch.setattr(server.repo, "get_all_progress", AsyncMock(return_value=[]))
+    monkeypatch.setattr(server, "all_words_cache", AsyncMock(return_value=[]))
     monkeypatch.setattr(server.repo, "_client", _fail_client)
     server._games_repo_cache["instance"] = None
 
