@@ -45,7 +45,11 @@ export function CrosswordGame({
   const [solved, setSolved] = useState<Record<string, string>>({});
   const [attempted, setAttempted] = useState<Set<string>>(() => new Set());
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error' | 'info'; message: string } | null>(null);
-  const startRef = useRef(Date.now());
+  const startRef = useRef(0);
+
+  React.useEffect(() => {
+    startRef.current = Date.now();
+  }, []);
 
   const activeSet = useMemo(() => new Set(activeCells), [activeCells]);
   const selected = entries.find((e) => e.item_id === selectedId) ?? entries[0];
@@ -185,7 +189,7 @@ export function CrosswordGame({
             />
             <Button
               label="Check"
-              size="sm"
+              size="md"
               onPress={checkAnswer}
               disabled={!draft.trim() || paused || attempted.has(selected.item_id)}
               testID="crossword-submit"

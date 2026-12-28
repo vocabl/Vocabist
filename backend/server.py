@@ -5525,8 +5525,19 @@ async def raman_mistake_explain(body: Dict[str, Any] = Body(...), user: dict = D
 
 
 # ---------------------------------------------------------------------------
-# Vocabist Games & Interactive Learning Ecosystem (authoritative server engine)
+# Vocabist Games & Interactive Learning Ecosystem (Supabase-backed repository)
 # ---------------------------------------------------------------------------
+_games_repo_cache: Dict[str, Any] = {"repo_id": None, "instance": None}
+
+
+def _get_games_repo():
+    import games_repo as _gr
+    if _games_repo_cache["instance"] is None or _games_repo_cache["repo_id"] != id(repo):
+        _games_repo_cache["instance"] = _gr.resolve_game_repository(repo)
+        _games_repo_cache["repo_id"] = id(repo)
+    return _games_repo_cache["instance"]
+
+
 @api.get("/games/registry")
 async def games_registry(user: dict = Depends(get_current_user)):
     """Return all playable games plus the preserved future game roadmap."""
@@ -5540,33 +5551,52 @@ async def games_registry(user: dict = Depends(get_current_user)):
 
 @api.get("/games/hub")
 async def games_hub(user: dict = Depends(get_current_user)):
-    """Return personalised Games Hub (featured game, daily challenge, stats, history)."""
-    import games as _games
-    return _games.game_store.get_hub(user["user_id"])
+    """Return personalised Games Hub from persistent repository."""
+    import games_repo as _gr
+    try:
+        return await _get_games_repo().get_hub(user["user_id"])
+    except _gr.GamePersistenceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
 
 
 @api.get("/games/stats")
 async def games_stats(user: dict = Depends(get_current_user)):
     """Return personal game statistics and adaptive difficulty recommendation."""
-    import games as _games
-    return _games.game_store.get_stats(user["user_id"])
+    import games_repo as _gr
+    try:
+        return await _get_games_repo().get_stats(user["user_id"])
+    except _gr.GamePersistenceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
 
 
 @api.get("/games/history")
-async def games_history(game_id: Optional[str] = None, limit: int = 25, user: dict = Depends(get_current_user)):
-    """List only the authenticated learner's own game sessions."""
+async def games_history(
+    game_id: Optional[str] = None,
+    limit: int = 25,
+    offset: int = 0,
+    user: dict = Depends(get_current_user),
+):
+    """List only the authenticated learner's own persisted game sessions."""
     import games as _games
+    import games_repo as _gr
     safe_limit = max(1, min(int(limit or 25), 100))
+    safe_offset = max(0, int(offset or 0))
     if game_id and game_id not in _games.GAME_REGISTRY:
         raise HTTPException(status_code=422, detail="Invalid game_id")
-    sessions = _games.game_store.list_sessions(user["user_id"], game_id=game_id, limit=safe_limit)
-    return {"total": len(sessions), "sessions": sessions}
+    try:
+        sessions = await _get_games_repo().list_sessions(
+            user["user_id"], game_id=game_id, limit=safe_limit, offset=safe_offset,
+        )
+        return {"total": len(sessions), "limit": safe_limit, "offset": safe_offset, "sessions": sessions}
+    except _gr.GamePersistenceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
 
 
 @api.post("/games/sessions")
 async def games_create_session(body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
-    """Create a validated, server-scored game session from eligible Vocabist vocabulary."""
+    """Create a validated, persisted, server-scored game session."""
     import games as _games
+    import games_repo as _gr
     game_id = str(body.get("game_id") or "").strip().lower()
     if game_id not in _games.GAME_REGISTRY:
         raise HTTPException(status_code=422, detail="Invalid game_id")
@@ -5590,7 +5620,7 @@ async def games_create_session(body: Dict[str, Any] = Body(...), user: dict = De
         progress_rows = []
 
     try:
-        return _games.game_store.create_session(
+        return await _get_games_repo().create_session(
             uid,
             game_id,
             difficulty=difficulty,
@@ -5598,6 +5628,8 @@ async def games_create_session(body: Dict[str, Any] = Body(...), user: dict = De
             raw_words=raw_words,
             progress_rows=progress_rows,
         )
+    except _gr.GamePersistenceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
     except RuntimeError:
         raise HTTPException(status_code=429, detail="Rate limit exceeded for games. Please wait a moment.")
     except ValueError as exc:
@@ -5606,9 +5638,12 @@ async def games_create_session(body: Dict[str, Any] = Body(...), user: dict = De
 
 @api.get("/games/sessions/{session_id}")
 async def games_get_session(session_id: str, user: dict = Depends(get_current_user)):
-    """Return a single game session (strict owner isolation)."""
-    import games as _games
-    s = _games.game_store.get_session(user["user_id"], session_id)
+    """Return a single persisted game session (strict owner isolation; answer_key stripped)."""
+    import games_repo as _gr
+    try:
+        s = await _get_games_repo().get_session(user["user_id"], session_id)
+    except _gr.GamePersistenceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
     if not s:
         raise HTTPException(status_code=404, detail="Game session not found")
     return s
@@ -5616,8 +5651,8 @@ async def games_get_session(session_id: str, user: dict = Depends(get_current_us
 
 @api.post("/games/sessions/{session_id}/attempt")
 async def games_submit_attempt(session_id: str, body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
-    """Validate a game answer server-side, prevent duplicates/cheats, and log adaptive signal."""
-    import games as _games
+    """Validate a game answer server-side with optimistic concurrency & idempotency support."""
+    import games_repo as _gr
     item_id = str(body.get("item_id") or "").strip()
     if not item_id:
         raise HTTPException(status_code=422, detail="'item_id' is required")
@@ -5628,40 +5663,53 @@ async def games_submit_attempt(session_id: str, body: Dict[str, Any] = Body(...)
         response_ms = int(raw_ms)
     except (TypeError, ValueError):
         raise HTTPException(status_code=422, detail="'response_ms' must be an integer")
+    idem_key = str(body.get("idempotency_key") or "").strip() or None
+    if idem_key and len(idem_key) > 128:
+        raise HTTPException(status_code=422, detail="'idempotency_key' too long")
 
     try:
-        res = _games.game_store.submit_attempt(
+        res = await _get_games_repo().submit_attempt(
             user["user_id"],
             session_id,
             item_id=item_id,
             answer=body.get("answer"),
             response_ms=response_ms,
+            idempotency_key=idem_key,
         )
     except LookupError:
         raise HTTPException(status_code=404, detail="Game session not found")
+    except _gr.GameConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except _gr.GamePersistenceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
     except RuntimeError:
         raise HTTPException(status_code=429, detail="Too many attempts. Please slow down.")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-    try:
-        await repo.log_event(user["user_id"], "game_attempt_answered", res["adaptive_event"])
-    except Exception:
-        pass
+    if not res.get("idempotent_replay"):
+        try:
+            await repo.log_event(user["user_id"], "game_attempt_answered", res["adaptive_event"])
+        except Exception:
+            pass
     return res
 
 
 @api.post("/games/sessions/{session_id}/hint")
 async def games_use_hint(session_id: str, body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
     """Request a tracked hint for a specific item inside the learner's own session."""
-    import games as _games
+    import games_repo as _gr
     item_id = str(body.get("item_id") or "").strip()
     if not item_id:
         raise HTTPException(status_code=422, detail="'item_id' is required")
     try:
-        return _games.game_store.use_hint(user["user_id"], session_id, item_id)
+        return await _get_games_repo().use_hint(user["user_id"], session_id, item_id)
     except LookupError:
         raise HTTPException(status_code=404, detail="Game session not found")
+    except _gr.GameConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except _gr.GamePersistenceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -5669,14 +5717,18 @@ async def games_use_hint(session_id: str, body: Dict[str, Any] = Body(...), user
 @api.post("/games/sessions/{session_id}/state")
 async def games_update_state(session_id: str, body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
     """Pause, resume, or abandon an active game session."""
-    import games as _games
+    import games_repo as _gr
     action = str(body.get("action") or "").strip().lower()
     if action not in ("pause", "resume", "abandon"):
         raise HTTPException(status_code=422, detail="'action' must be pause, resume, or abandon")
     try:
-        return _games.game_store.update_state(user["user_id"], session_id, action)
+        return await _get_games_repo().update_state(user["user_id"], session_id, action)
     except LookupError:
         raise HTTPException(status_code=404, detail="Game session not found")
+    except _gr.GameConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except _gr.GamePersistenceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -5684,13 +5736,17 @@ async def games_update_state(session_id: str, body: Dict[str, Any] = Body(...), 
 @api.post("/games/sessions/{session_id}/complete")
 async def games_complete_session(session_id: str, body: Dict[str, Any] = Body(default={}), user: dict = Depends(get_current_user)):
     """Finalize a session using authoritative server-side scoring (client score ignored)."""
-    import games as _games
+    import games_repo as _gr
     dur = body.get("duration_ms") if isinstance(body, dict) else None
     duration_ms = int(dur) if isinstance(dur, int) and not isinstance(dur, bool) and dur >= 0 else None
     try:
-        summary = _games.game_store.complete_session(user["user_id"], session_id, duration_ms=duration_ms)
+        summary = await _get_games_repo().complete_session(user["user_id"], session_id, duration_ms=duration_ms)
     except LookupError:
         raise HTTPException(status_code=404, detail="Game session not found")
+    except _gr.GameConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except _gr.GamePersistenceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -5711,11 +5767,8 @@ async def games_complete_session(session_id: str, body: Dict[str, Any] = Body(de
 
 @api.post("/games/sessions/{session_id}/replay")
 async def games_replay_session(session_id: str, user: dict = Depends(get_current_user)):
-    """Start a fresh session with the same game and difficulty as a previous owned session."""
-    import games as _games
-    prev = _games.game_store.get_session(user["user_id"], session_id)
-    if not prev:
-        raise HTTPException(status_code=404, detail="Game session not found")
+    """Start a fresh session with lineage linking to the previous owned session."""
+    import games_repo as _gr
     raw_words: List[Dict[str, Any]] = []
     progress_rows: List[Dict[str, Any]] = []
     try:
@@ -5727,14 +5780,13 @@ async def games_replay_session(session_id: str, user: dict = Depends(get_current
     except Exception:
         progress_rows = []
     try:
-        return _games.game_store.create_session(
-            user["user_id"],
-            prev["game_id"],
-            difficulty=prev["difficulty"],
-            relaxed=prev.get("relaxed", False),
-            raw_words=raw_words,
-            progress_rows=progress_rows,
+        return await _get_games_repo().replay_session(
+            user["user_id"], session_id, raw_words=raw_words, progress_rows=progress_rows,
         )
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Game session not found")
+    except _gr.GamePersistenceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
     except RuntimeError:
         raise HTTPException(status_code=429, detail="Rate limit exceeded for games. Please wait a moment.")
 

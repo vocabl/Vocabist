@@ -32,16 +32,50 @@ export function MemoryCardsGame({
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error' | 'info'; message: string } | null>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
   const flipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const turnStart = useRef(Date.now());
+  const turnStart = useRef(0);
 
   useEffect(() => {
+    turnStart.current = Date.now();
     AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
     return () => {
       if (flipTimer.current) clearTimeout(flipTimer.current);
     };
   }, []);
 
-  const reveal = async (card: MemCard) => {
+  const checkPair = async (firstCard: MemCard, card: MemCard, clickedAt: number) => {
+    try {
+      const elapsed = turnStart.current > 0 ? Math.max(0, clickedAt - turnStart.current) : 0;
+      const res = await onAttempt(firstCard.pair_id, card.pair_id, elapsed);
+      if (Platform.OS !== 'web') {
+        Haptics.notificationAsync(
+          res.correct ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
+        ).catch(() => {});
+      }
+
+      if (res.correct) {
+        const nextMatched = new Set(matched);
+        nextMatched.add(firstCard.pair_id);
+        setMatched(nextMatched);
+        setOpenIds([]);
+        setLocked(false);
+        turnStart.current = clickedAt;
+        setFeedback({ tone: 'success', message: `Pair found! +${res.score_delta} pts` });
+        if (nextMatched.size >= totalPairs) onAllSolved();
+      } else {
+        setFeedback({ tone: 'error', message: 'Not a pair — remember those positions.' });
+        flipTimer.current = setTimeout(() => {
+          setOpenIds([]);
+          setLocked(false);
+          turnStart.current = Date.now();
+        }, reduceMotion ? 350 : 750);
+      }
+    } catch {
+      setOpenIds([]);
+      setLocked(false);
+    }
+  };
+
+  const reveal = (card: MemCard, clickedAt: number) => {
     if (paused) return;
     if (!canRevealMemoryCard(openIds, matched, card.card_id, card.pair_id, locked, 2)) return;
 
@@ -57,31 +91,7 @@ export function MemoryCardsGame({
       return;
     }
 
-    const elapsed = Math.max(0, Date.now() - turnStart.current);
-    const res = await onAttempt(firstCard.pair_id, card.pair_id, elapsed);
-    if (Platform.OS !== 'web') {
-      Haptics.notificationAsync(
-        res.correct ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
-      ).catch(() => {});
-    }
-
-    if (res.correct) {
-      const nextMatched = new Set(matched);
-      nextMatched.add(firstCard.pair_id);
-      setMatched(nextMatched);
-      setOpenIds([]);
-      setLocked(false);
-      setFeedback({ tone: 'success', message: `Pair found! +${res.score_delta} pts` });
-      turnStart.current = Date.now();
-      if (nextMatched.size >= totalPairs) onAllSolved();
-    } else {
-      setFeedback({ tone: 'error', message: 'Not a pair — remember those positions.' });
-      flipTimer.current = setTimeout(() => {
-        setOpenIds([]);
-        setLocked(false);
-        turnStart.current = Date.now();
-      }, reduceMotion ? 350 : 750);
-    }
+    void checkPair(firstCard, card, clickedAt);
   };
 
   const askHint = async () => {
@@ -112,7 +122,7 @@ export function MemoryCardsGame({
           return (
             <Pressable
               key={card.card_id}
-              onPress={() => reveal(card)}
+              onPress={() => reveal(card, Date.now())}
               disabled={isMatched || locked || paused}
               accessibilityRole="button"
               accessibilityLabel={isOpen ? card.text : 'Face-down vocabulary card'}

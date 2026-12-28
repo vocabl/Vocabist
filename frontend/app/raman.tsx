@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -77,11 +77,14 @@ export default function RamanScreen() {
   const [mode, setMode] = useState<string>(params.mode || 'conversation');
   const [convId, setConvId] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(
+    () => (params.word ? `Explain the word "${params.word}" with examples and common mistakes.` : ''),
+  );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [exerciseState, setExerciseState] = useState<Record<string, ExerciseResult>>({});
+  const tmpSeqRef = useRef(0);
 
   const modesQ = useQuery({
     queryKey: ['raman', 'modes'],
@@ -94,12 +97,6 @@ export default function RamanScreen() {
     queryFn: () => api<{ total: number; conversations: ConvSummary[] }>('/raman/conversations'),
   });
 
-  useEffect(() => {
-    if (params.word && messages.length === 0 && !convId) {
-      setInput(`Explain the word "${params.word}" with examples and common mistakes.`);
-    }
-  }, [params.word, messages.length, convId]);
-
   const sendMessage = async (textOverride?: string, modeOverride?: string, examOverride?: string) => {
     const text = (textOverride ?? input).trim();
     if (!text || sending) return;
@@ -107,7 +104,9 @@ export default function RamanScreen() {
     setErrorMsg(null);
     setSending(true);
     setInput('');
-    const optimisticId = `tmp_${Date.now()}`;
+    tmpSeqRef.current += 1;
+    const optimisticId = `tmp_${tmpSeqRef.current}`;
+    const assistantFallbackId = `asst_${tmpSeqRef.current}`;
     setMessages((prev) => [...prev, { id: optimisticId, role: 'user', content: text }]);
     try {
       const res = await api<any>('/raman/chat', {
@@ -125,7 +124,7 @@ export default function RamanScreen() {
         ...prev.filter((m) => m.id !== optimisticId),
         { id: res.user_message?.id || optimisticId, role: 'user', content: text },
         {
-          id: res.assistant_message?.id || `asst_${Date.now()}`,
+          id: res.assistant_message?.id || assistantFallbackId,
           role: 'assistant',
           content: res.reply,
           provenance_label: res.provenance_label,
