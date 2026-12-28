@@ -54,5 +54,44 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: npm audit (production dependencies, high and critical)
-        run: npm audit --omit=dev --audit-level=high
+      - name: npm audit (production dependencies, high/critical + scoped DEP-01 check)
+        working-directory: .
+        run: |
+          set -euo pipefail
+          (cd frontend && npm audit --omit=dev --json > /tmp/npm-audit.json) || true
+          python3 - <<'PY'
+          import datetime, json, pathlib, re, sys
+
+          # Scoped 90-day DEP-01 exception (see docs/DEP-01_WAIVER.md), expires 2027-03-28.
+          EXPIRY = datetime.date(2027, 3, 28)
+          DEP01_ALLOWED = {"react-native-svg", "css-select", "css-what", "domutils"}
+
+          # Fail immediately if selector-parsing SVG APIs are ever imported.
+          for root in (pathlib.Path("frontend/src"), pathlib.Path("frontend/app")):
+              if not root.exists():
+                  continue
+              for p in root.rglob("*"):
+                  if p.suffix in {".ts", ".tsx", ".js", ".jsx"}:
+                      txt = p.read_text(encoding="utf-8", errors="ignore")
+                      if re.search(r"\b(SvgXml|SvgCss|SvgUri)\b", txt):
+                          print(f"::error::DEP-01 reachability guard triggered: {p} references SvgXml/SvgCss/SvgUri")
+                          sys.exit(1)
+
+          report = json.loads(pathlib.Path("/tmp/npm-audit.json").read_text(encoding="utf-8"))
+          vulns = report.get("vulnerabilities", {})
+          today = datetime.date.today()
+          unwaived = []
+          for name, info in vulns.items():
+              sev = info.get("severity", "info")
+              if sev in ("high", "critical"):
+                  if name in DEP01_ALLOWED and today < EXPIRY:
+                      continue
+                  unwaived.append((name, sev))
+
+          if unwaived:
+              print(f"::error::Unwaived high/critical npm vulnerabilities: {unwaived}")
+              sys.exit(1)
+
+          dep01_present = sorted(k for k in vulns if k in DEP01_ALLOWED)
+          print(f"npm audit OK (unwaived high/critical: 0; scoped DEP-01 waiver active until {EXPIRY}: {dep01_present})")
+          PY

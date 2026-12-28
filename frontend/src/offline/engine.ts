@@ -503,6 +503,9 @@ export const OFFLINE_GAME_MIN_WORDS: Record<string, number> = {
   word_builder: 3,
   crossword: 3,
   gravity_challenge: 4,
+  rapid_fire: 4,
+  guess_the_image: 4,
+  daily_treasure_hunt: 3,
 };
 
 export function checkOfflineGameEligibility(words: OfflineWordRecord[], gameId: string): {

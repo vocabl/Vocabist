@@ -108,7 +108,7 @@ def _check_answer(game_id: str, item_id: str, meta: Dict[str, Any], answer: Any)
     if game_id in ("match_cards", "memory_cards"):
         expected_id = str(meta["match_pair_id"] if game_id == "match_cards" else item_id)
         return (str(answer or "").strip() == expected_id, meta["headword"])
-    if game_id in ("speed_blitz", "gravity_challenge"):
+    if game_id in ("speed_blitz", "gravity_challenge", "rapid_fire", "guess_the_image"):
         ok = isinstance(answer, int) and not isinstance(answer, bool) and answer == int(meta["correct_index"])
         return (ok, meta["correct_text"])
     cleaned = re.sub(r"[^A-Za-z]", "", str(answer or "")).upper()

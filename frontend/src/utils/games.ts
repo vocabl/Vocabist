@@ -6,7 +6,10 @@ export type GameId =
   | 'speed_blitz'
   | 'word_builder'
   | 'crossword'
-  | 'gravity_challenge';
+  | 'gravity_challenge'
+  | 'rapid_fire'
+  | 'guess_the_image'
+  | 'daily_treasure_hunt';
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
@@ -171,4 +174,7 @@ export const GAME_LABELS: Record<GameId, string> = {
   word_builder: 'Word Builder',
   crossword: 'Crossword',
   gravity_challenge: 'Gravity Challenge',
+  rapid_fire: 'Rapid Fire',
+  guess_the_image: 'Guess the Image',
+  daily_treasure_hunt: 'Daily Treasure Hunt',
 };
