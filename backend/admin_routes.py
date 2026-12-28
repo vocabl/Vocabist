@@ -1910,4 +1910,9 @@ def build_admin_router(repo, get_current_user):
             "exams": reports,
         }
 
+    @router.get("/raman/feedback")
+    async def admin_raman_feedback(admin: dict = Depends(get_current_admin)):
+        import raman as _raman
+        return _raman.raman_store.list_feedback_summary()
+
     return router

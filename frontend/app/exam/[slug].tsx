@@ -309,6 +309,14 @@ export default function ExamDetail() {
             {!d.is_active ? (
               <Button label="Set as my exam goal" icon="target" variant="secondary" onPress={setActive} style={{ marginTop: 16 }} testID="set-exam-goal-button" />
             ) : null}
+            <Button
+              label="Study with Raman"
+              icon="book-education-outline"
+              variant="secondary"
+              onPress={() => router.push(`/raman?exam_slug=${encodeURIComponent(String(slug))}&mode=exam_prep` as any)}
+              style={{ marginTop: 8 }}
+              testID="exam-open-raman-button"
+            />
 
             <AppText weight="medium" size={16} style={styles.section}>Vocabulary ({d.total_words})</AppText>
             <View style={{ gap: 10 }}>

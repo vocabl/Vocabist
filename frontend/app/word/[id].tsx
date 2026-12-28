@@ -663,6 +663,16 @@ function WordLesson({ id }: { id: string }) {
           <Icon name="microphone-outline" size={18} color={colors.brand} />
           <AppText variant="label" color={colors.brand}>Practise saying it</AppText>
         </Pressable>
+        <Pressable
+          onPress={() => go(`/raman?word_id=${encodeURIComponent(w.id)}&word=${encodeURIComponent(w.headword)}&mode=learning`)}
+          accessibilityRole="button"
+          accessibilityLabel={`Ask Raman about ${w.headword}`}
+          style={styles.textAction}
+          testID="ask-raman-word"
+        >
+          <Icon name="book-education-outline" size={18} color={colors.accent} />
+          <AppText variant="label" color={colors.brand}>Ask Raman about this word</AppText>
+        </Pressable>
         <Pressable onPress={() => go(`/connections/${encodeURIComponent(w.id)}`)} accessibilityRole="button"
           accessibilityLabel={`Explore words connected to ${w.headword}`} style={styles.textAction} testID="explore-connections">
           <Icon name="graph-outline" size={18} color={colors.brand} />

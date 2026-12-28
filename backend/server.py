@@ -5315,6 +5315,215 @@ async def startup():
     await seed_content()
 
 
+# ---------------------------------------------------------------------------
+# Raman AI Learning Companion (grounded, user-scoped, existing AI Gateway)
+# ---------------------------------------------------------------------------
+@api.get("/raman/modes")
+async def raman_modes(user: dict = Depends(get_current_user)):
+    """Return Raman's 7 distinct learning modes."""
+    import raman as _raman
+    return {"modes": _raman.list_modes_metadata()}
+
+
+@api.get("/raman/confusion-pairs")
+async def raman_confusion_pairs(user: dict = Depends(get_current_user)):
+    """Return verified classic confusion pairs for the Word Difference Coach."""
+    import raman as _raman
+    return {
+        "pairs": [
+            {k: v for k, v in p.items() if k != "exercise"}
+            for p in _raman.CLASSIC_CONFUSION_PAIRS.values()
+        ]
+    }
+
+
+@api.post("/raman/chat")
+async def raman_chat(body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
+    """Send a grounded tutoring turn to Raman using the existing AI Gateway."""
+    import raman as _raman
+    from ai.gateway import gateway as ai_gateway
+
+    uid = user["user_id"]
+    if not _raman.raman_store.check_rate_limit(uid):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded for Raman. Please wait a moment.")
+
+    message = str(body.get("message") or "").strip()
+    if not message:
+        raise HTTPException(status_code=422, detail="'message' is required")
+    if len(message) > _raman.MAX_MESSAGE_CHARS:
+        raise HTTPException(status_code=422, detail=f"'message' exceeds {_raman.MAX_MESSAGE_CHARS} characters")
+
+    mode = str(body.get("mode") or _raman.DEFAULT_MODE).strip().lower()
+    if mode not in _raman.RAMAN_MODES:
+        raise HTTPException(status_code=422, detail=f"Invalid mode '{mode}'")
+
+    conv_id = body.get("conversation_id")
+    word_id = body.get("word_id") or None
+    exam_slug = body.get("exam_slug") or None
+
+    if conv_id:
+        conv = _raman.raman_store.get_conversation(uid, str(conv_id))
+        if not conv:
+            raise HTTPException(status_code=404, detail="Conversation not found")
+        word_id = word_id or conv.get("word_id")
+        exam_slug = exam_slug or conv.get("exam_slug")
+    else:
+        title = (message[:60] + "…") if len(message) > 60 else message
+        conv = _raman.raman_store.create_conversation(
+            uid, title=title, mode=mode, word_id=word_id, exam_slug=exam_slug,
+        )
+        conv_id = conv["id"]
+
+    history = _raman.raman_store.get_messages(uid, conv_id) or []
+
+    # Retrieve canonical Word DNA and learner progress (best-effort, never invents)
+    word_doc = None
+    prog_doc = None
+    if word_id:
+        try:
+            word_doc = await repo.get_word(str(word_id))
+        except Exception:
+            word_doc = None
+        try:
+            all_prog = await repo.get_all_progress(uid)
+            prog_doc = next((p for p in (all_prog or []) if p.get("word_id") == str(word_id)), None)
+        except Exception:
+            prog_doc = None
+
+    # Minimal, non-sensitive learner context (never sends email/tokens/secrets)
+    learner_ctx: Dict[str, Any] = {
+        "mode": mode,
+        "exam_goal": exam_slug,
+        "has_word_progress": prog_doc is not None,
+        "fsrs_status": (prog_doc or {}).get("status") if prog_doc else None,
+    }
+
+    result = await _raman.generate_raman_turn(
+        user_id=uid,
+        user_message=message,
+        mode=mode,
+        history=history,
+        word=word_doc,
+        progress=prog_doc,
+        exam_slug=exam_slug,
+        learner_context=learner_ctx,
+        mistake_context=body.get("mistake_context") if isinstance(body.get("mistake_context"), dict) else None,
+        ai_gateway=ai_gateway,
+    )
+
+    user_msg = _raman.raman_store.append_message(uid, conv_id, role="user", content=message, metadata={"mode": mode})
+    asst_msg = _raman.raman_store.append_message(
+        uid,
+        conv_id,
+        role="assistant",
+        content=result["reply"],
+        metadata={
+            "source": result["source"],
+            "model_key": result.get("model_key"),
+            "provenance_label": result.get("provenance_label"),
+            "blocked_by_guard": result.get("blocked_by_guard", False),
+        },
+    )
+
+    return {
+        "conversation_id": conv_id,
+        "user_message": user_msg,
+        "assistant_message": asst_msg,
+        **result,
+    }
+
+
+@api.get("/raman/conversations")
+async def raman_list_conversations(user: dict = Depends(get_current_user)):
+    """List only the authenticated learner's own Raman conversations."""
+    import raman as _raman
+    convs = _raman.raman_store.list_conversations(user["user_id"])
+    return {"total": len(convs), "conversations": convs}
+
+
+@api.get("/raman/conversations/{conv_id}")
+async def raman_get_conversation(conv_id: str, user: dict = Depends(get_current_user)):
+    """Fetch a single Raman conversation and messages (strict owner isolation)."""
+    import raman as _raman
+    conv = _raman.raman_store.get_conversation(user["user_id"], conv_id)
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    msgs = _raman.raman_store.get_messages(user["user_id"], conv_id) or []
+    return {"conversation": conv, "messages": msgs}
+
+
+@api.delete("/raman/conversations/{conv_id}")
+async def raman_delete_conversation(conv_id: str, user: dict = Depends(get_current_user)):
+    """Delete a learner's own Raman conversation (strict owner isolation)."""
+    import raman as _raman
+    ok = _raman.raman_store.delete_conversation(user["user_id"], conv_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return {"deleted": True, "conversation_id": conv_id}
+
+
+@api.post("/raman/conversations/{conv_id}/feedback")
+async def raman_feedback(conv_id: str, body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
+    """Record learner quality feedback on a Raman message."""
+    import raman as _raman
+    rating = str(body.get("rating") or "").strip().lower()
+    if rating not in ("helpful", "not_helpful"):
+        raise HTTPException(status_code=422, detail="'rating' must be 'helpful' or 'not_helpful'")
+    message_id = str(body.get("message_id") or "").strip()
+    if not message_id:
+        raise HTTPException(status_code=422, detail="'message_id' is required")
+    entry = _raman.raman_store.record_feedback(
+        user["user_id"], conv_id, message_id, rating, str(body.get("comment") or ""),
+    )
+    if not entry:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return {"ok": True, "feedback": entry}
+
+
+@api.post("/raman/exercise/answer")
+async def raman_exercise_answer(body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
+    """Validate an interactive Raman exercise answer and log adaptive evidence (never mutates FSRS MASTERED)."""
+    import raman as _raman
+    exercise = body.get("exercise")
+    selected_index = body.get("selected_index")
+    if not isinstance(exercise, dict) or not isinstance(selected_index, int):
+        raise HTTPException(status_code=422, detail="'exercise' (dict) and 'selected_index' (int) are required")
+    result = _raman.validate_exercise_answer(exercise, selected_index)
+    try:
+        await repo.log_event(user["user_id"], "raman_exercise_answered", result["adaptive_event"])
+    except Exception:
+        pass
+    return result
+
+
+@api.post("/raman/mistake-explain")
+async def raman_mistake_explain(body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
+    """Explain why an answer was incorrect using Word DNA and Adaptive Intelligence evidence."""
+    import raman as _raman
+    from ai.gateway import gateway as ai_gateway
+    word_id = body.get("word_id")
+    word_doc = None
+    if word_id:
+        try:
+            word_doc = await repo.get_word(str(word_id))
+        except Exception:
+            word_doc = None
+    mistake_ctx = {
+        "why_incorrect": str(body.get("selected_answer") or "").strip() and f"'{body.get('selected_answer')}' does not match the target sense.",
+        "why_correct": str(body.get("correct_answer") or "").strip() and f"'{body.get('correct_answer')}' best fits the meaning and context.",
+        "weak_skill": body.get("weak_skill"),
+    }
+    msg = f"Explain why '{body.get('selected_answer')}' was wrong and '{body.get('correct_answer')}' is right."
+    return await _raman.generate_raman_turn(
+        user_id=user["user_id"],
+        user_message=msg,
+        mode="revision",
+        word=word_doc,
+        mistake_context=mistake_ctx,
+        ai_gateway=ai_gateway,
+    )
+
+
 app.include_router(api)
 
 # Password reset (backend/password_reset.py). The getter reads the module-level
