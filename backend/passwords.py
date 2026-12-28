@@ -77,3 +77,12 @@ async def hash_password_async(password: str) -> str:
 async def verify_password_async(password: Optional[str], hashed: Optional[str]) -> bool:
     import asyncio
     return await asyncio.to_thread(verify_password, password, hashed)
+
+
+_DUMMY_BCRYPT_HASH = hash_password("vocabist-constant-time-dummy-password")
+
+
+async def dummy_verify_password_async(password: Optional[str]) -> bool:
+    await verify_password_async(password, _DUMMY_BCRYPT_HASH)
+    return False
+

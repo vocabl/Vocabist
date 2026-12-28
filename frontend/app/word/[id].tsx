@@ -58,6 +58,45 @@ type Detail = {
   family?: WordRef[];
   phrasal_grammar?: string | null;
   comparisons?: { id: string; title: string; headwords: string[] }[];
+  /** M1.0 structured, provenance-tagged Word DNA profile. */
+  word_dna?: {
+    version: number;
+    provenance: { source: string; status: string; etymology_status: string };
+    validation?: { ok: boolean; publish_allowed: boolean; issues: string[] };
+    completeness: { score: number; populated: number; total: number; missing: string[] };
+    learning_stages?: { key: string; label: string; state: 'done' | 'ready' | 'locked'; action: string }[];
+  };
+  /** M1.3 unified FSRS-authoritative adaptive context for this word. */
+  adaptive_context?: null | {
+    fsrs_authoritative: boolean;
+    word_id: string;
+    review_status: {
+      status: string;
+      is_due: boolean;
+      is_overdue: boolean;
+      next_review_at: string | null;
+      srs_stability?: number | null;
+    };
+    is_weak: boolean;
+    weakness_reasons: string[];
+    evidence_level: string;
+    attempts_in_window: number;
+    insufficient_data: boolean;
+    confusion_pairs: { word_a_id: string; word_b_id: string; word_a: string; word_b: string; frequency: number; href: string; reason: string }[];
+    recommended_action: null | {
+      kind: string;
+      category: 'scheduled_review' | 'supplementary_practice';
+      title: string;
+      reason: string;
+      mode: string;
+      href: string;
+    };
+  };
+  /** M1.4 provenance-tagged exam relevance context. */
+  exam_context?: {
+    has_verified_tags: boolean;
+    exams: { exam_slug: string; exam_name: string; relevance_score: number; provenance: string; verification_status: string }[];
+  };
 };
 type Coach = { explanation: string; example: string; mnemonic: string };
 
@@ -291,6 +330,124 @@ function WordLesson({ id }: { id: string }) {
               <ProgressBar value={mastery / 100} height={6} color={status.toUpperCase() === 'MASTERED' ? colors.success : colors.brand} />
             </View>
           ) : null}
+          {d?.word_dna ? (
+            <View style={{ marginTop: 12, gap: 6 }} testID="word-dna-summary">
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <AppText variant="caption" color={colors.muted}>
+                  {`Word DNA · ${d.word_dna.completeness.populated}/${d.word_dna.completeness.total} layers (${d.word_dna.provenance.source})`}
+                </AppText>
+                <AppText variant="caption" color={colors.brand}>
+                  {`${d.word_dna.completeness.score}%`}
+                </AppText>
+              </View>
+              <ProgressBar value={d.word_dna.completeness.score / 100} height={4} color={colors.brand} />
+              {d.word_dna.provenance.etymology_status === 'blocked_unverified' ? (
+                <AppText variant="caption" color={colors.muted} testID="word-dna-etymology-status">
+                  Etymology: pending verified source
+                </AppText>
+              ) : null}
+              {d.word_dna.learning_stages && d.word_dna.learning_stages.length > 0 ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }} testID="word-learning-path">
+                  {d.word_dna.learning_stages.map((st) => (
+                    <Pressable
+                      key={st.key}
+                      onPress={st.action === 'practice' || st.action === 'review' ? startPractice : undefined}
+                      accessibilityRole={st.action === 'practice' || st.action === 'review' ? 'button' : 'text'}
+                      accessibilityLabel={`${st.label}: ${st.state}`}
+                      testID={`word-stage-${st.key}`}
+                      style={{
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                        borderRadius: 999,
+                        backgroundColor: st.state === 'done' ? colors.surfaceTertiary : colors.surfaceSecondary,
+                        borderWidth: 1,
+                        borderColor: st.state === 'done' ? colors.success : (st.state === 'ready' ? colors.brand : colors.border),
+                      }}
+                    >
+                      <AppText variant="caption" color={st.state === 'done' ? colors.success : (st.state === 'ready' ? colors.onSurface : colors.muted)}>
+                        {`${st.state === 'done' ? '✓ ' : ''}${st.label}`}
+                      </AppText>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+          {d?.adaptive_context ? (
+            <View
+              style={{
+                marginTop: 12,
+                gap: 6,
+                padding: 10,
+                borderRadius: 12,
+                backgroundColor: colors.surfaceSecondary,
+              }}
+              testID="word-adaptive-context"
+            >
+              <AppText variant="caption" color={colors.muted}>
+                {d.adaptive_context.review_status.is_due
+                  ? (d.adaptive_context.review_status.is_overdue
+                    ? 'FSRS-6 review status: Overdue for scheduled review'
+                    : 'FSRS-6 review status: Due for scheduled review')
+                  : (d.adaptive_context.review_status.next_review_at
+                    ? `FSRS-6 review status: Scheduled (${d.adaptive_context.review_status.status})`
+                    : `FSRS-6 review status: ${d.adaptive_context.review_status.status}`)}
+              </AppText>
+              {d.adaptive_context.is_weak ? (
+                <AppText variant="caption" color={colors.onSurface} testID="word-adaptive-weakness">
+                  {`Needs reinforcement (${d.adaptive_context.evidence_level} evidence): ${d.adaptive_context.weakness_reasons.join(' · ')}`}
+                </AppText>
+              ) : null}
+              {d.adaptive_context.confusion_pairs.length > 0 ? (
+                <AppText variant="caption" color={colors.onSurface} testID="word-adaptive-confusion">
+                  {d.adaptive_context.confusion_pairs[0].reason}
+                </AppText>
+              ) : null}
+              {d.adaptive_context.recommended_action ? (
+                <Pressable
+                  onPress={() => router.push(d.adaptive_context!.recommended_action!.href as any)}
+                  accessibilityRole="button"
+                  accessibilityLabel={d.adaptive_context.recommended_action.title}
+                  testID="word-adaptive-action"
+                  style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 }, pressed && { opacity: 0.75 }]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <AppText variant="bodyStrong" color={colors.brand}>
+                      {`${d.adaptive_context.recommended_action.category === 'scheduled_review' ? 'Scheduled review' : 'Adaptive practice'}: ${d.adaptive_context.recommended_action.title}`}
+                    </AppText>
+                    <AppText variant="caption" color={colors.muted}>
+                      {d.adaptive_context.recommended_action.reason}
+                    </AppText>
+                  </View>
+                  <Icon name="chevron-right" size={18} color={colors.brand} />
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+          {d?.exam_context && d.exam_context.exams.length > 0 ? (
+            <View style={{ marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }} testID="word-exam-context">
+              {d.exam_context.exams.map((ex) => (
+                <Pressable
+                  key={ex.exam_slug}
+                  onPress={() => router.push(`/exam/${ex.exam_slug}` as any)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${ex.exam_name} exam relevance (${ex.verification_status})`}
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 999,
+                    backgroundColor: colors.surfaceSecondary,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                  }}
+                >
+                  <AppText variant="caption" color={colors.muted}>
+                    {`${ex.exam_name} · ${ex.verification_status === 'verified' ? 'verified' : ex.verification_status}`}
+                  </AppText>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
         </View>
 
         {/* B. Meaning */}
@@ -505,6 +662,16 @@ function WordLesson({ id }: { id: string }) {
           accessibilityLabel={`Practise saying ${w.headword}`} style={styles.textAction} testID="practise-speaking">
           <Icon name="microphone-outline" size={18} color={colors.brand} />
           <AppText variant="label" color={colors.brand}>Practise saying it</AppText>
+        </Pressable>
+        <Pressable
+          onPress={() => go(`/raman?word_id=${encodeURIComponent(w.id)}&word=${encodeURIComponent(w.headword)}&mode=learning`)}
+          accessibilityRole="button"
+          accessibilityLabel={`Ask Raman about ${w.headword}`}
+          style={styles.textAction}
+          testID="ask-raman-word"
+        >
+          <Icon name="book-education-outline" size={18} color={colors.accent} />
+          <AppText variant="label" color={colors.brand}>Ask Raman about this word</AppText>
         </Pressable>
         <Pressable onPress={() => go(`/connections/${encodeURIComponent(w.id)}`)} accessibilityRole="button"
           accessibilityLabel={`Explore words connected to ${w.headword}`} style={styles.textAction} testID="explore-connections">

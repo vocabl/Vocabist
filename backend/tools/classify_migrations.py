@@ -323,6 +323,9 @@ def _check_column(live: Live, key: str, want: tuple[str, bool]) -> tuple[str, st
     have = live.columns.get(key)
     if have is None:
         return MISSING, ""
+    # Migration 032 intentionally drops NOT NULL on tts_cache.audio when adding tts_cache.object_key for R2 storage.
+    if key == "tts_cache.audio" and "tts_cache.object_key" in live.columns and have == ("bytea", False):
+        return OK, ""
     if have[0] != want[0] or have[1] != want[1]:
         return DIFFERENT, f"expected {want[0]}{' NOT NULL' if want[1] else ''}, found {have[0]}{' NOT NULL' if have[1] else ''}"
     return OK, ""

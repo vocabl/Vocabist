@@ -10,6 +10,7 @@ import { Button } from '@/src/components/Button';
 import { EmptyState } from '@/src/components/EmptyState';
 import { Icon } from '@/src/components/Icon';
 import { InlineNotice } from '@/src/components/InlineNotice';
+import { ProgressBar } from '@/src/components/ProgressBar';
 import { Screen } from '@/src/components/Screen';
 import { SectionHeader } from '@/src/components/SectionHeader';
 import { Skeleton } from '@/src/components/Skeleton';
@@ -52,6 +53,21 @@ type Overview = {
   memory_insights?: MemoryInsights;
   skills?: Skills | null;
   reading?: Reading | null;
+  /** M1.0 milestones, XP & authoritative FSRS mastery stages from /progress/overview. */
+  mastery_stages?: Record<'SEEN' | 'LEARNING' | 'RECALLING' | 'MASTERED', number>;
+  xp?: number;
+  achievements?: { key: string; title: string; desc: string; goal: number; value: number; unlocked: boolean; progress: number }[];
+  /** M1.1 Adaptive Vocabulary Intelligence summary (FSRS-authoritative). */
+  adaptive_summary?: null | {
+    fsrs_authoritative: boolean;
+    confusion_pairs: { word_a_id: string; word_b_id: string; word_a: string; word_b: string; frequency: number; improving: boolean | null; href: string; reason: string }[];
+    weakest_skills: { skill: string; answered: number; accuracy: number | null; evidence_level: string; status: string }[];
+    weak_words_count: number;
+    weak_words?: { word_id: string; headword: string; recent_misses: number; is_overdue: boolean; reasons: string[] }[];
+    recommendations: { kind: string; title: string; reason: string; href: string | null; priority_reason?: string }[];
+    insufficient_data: boolean;
+    response_time: { slow_correct_hesitations: number; slow_incorrect: number; timing_missing: number };
+  };
 };
 
 const STAGE_LABELS: [keyof NonNullable<Overview['memory']>['stages'], string][] = [
@@ -267,6 +283,20 @@ export default function ProgressScreen() {
           <AppText variant="caption" color={colors.muted} style={{ marginTop: 10 }} testID="progress-memory-mastered">
             {`${o.memory.mastered_now} mastered now${o.memory.mastered_ever > o.memory.mastered_now ? ` · ${o.memory.mastered_ever} mastered at some point` : ''} · ${o.memory.upcoming.reduce((a, b) => a + b, 0)} reviews in the next 7 days`}
           </AppText>
+          {o.memory.upcoming.length > 0 ? (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 48, marginTop: 10 }} testID="progress-memory-forecast">
+              {o.memory.upcoming.slice(0, 7).map((count, i) => {
+                const max = Math.max(1, ...o.memory!.upcoming.slice(0, 7));
+                const h = count > 0 ? Math.max(8, Math.round((count / max) * 32)) : 4;
+                return (
+                  <View key={i} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+                    <View style={{ width: '100%', height: h, borderRadius: 4, backgroundColor: count > 0 ? colors.brand : colors.surfaceTertiary }} />
+                    <AppText variant="caption" color={colors.muted}>{count}</AppText>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
           {memoryInsightLines(o.memory_insights).length ? (
             <View style={{ gap: 8, marginTop: 12 }} testID="progress-memory-insights">
               {memoryInsightLines(o.memory_insights).map((l) => (
@@ -286,6 +316,173 @@ export default function ProgressScreen() {
               ))}
             </View>
           ) : null}
+        </View>
+      ) : null}
+
+      {/* E2. Authoritative FSRS Mastery Stages (M1.0) */}
+      {o.mastery_stages ? (
+        <View style={styles.section} testID="progress-mastery-stages">
+          <SectionHeader title="Mastery stages" subtitle="Derived directly from FSRS-6 review history" />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {(['SEEN', 'LEARNING', 'RECALLING', 'MASTERED'] as const).map((st) => (
+              <View key={st} style={{ flex: 1, padding: 10, borderRadius: 12, backgroundColor: colors.surfaceSecondary, alignItems: 'center', gap: 2 }}>
+                <AppText variant="heading">{o.mastery_stages![st]}</AppText>
+                <AppText variant="caption" color={colors.muted}>{st}</AppText>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {/* E2b. Adaptive Vocabulary Intelligence (M1.1) */}
+      {o.adaptive_summary ? (
+        <View style={styles.section} testID="progress-adaptive">
+          <SectionHeader
+            title="Adaptive learning"
+            subtitle="Deterministic priorities based on your practice history · FSRS-6 schedules reviews"
+          />
+          {o.adaptive_summary.insufficient_data ? (
+            <View style={{ gap: 10 }}>
+              <AppText variant="body" color={colors.muted} testID="progress-adaptive-empty">
+                Complete a few more practice answers to unlock personalised skill and confusion insights.
+              </AppText>
+              {o.adaptive_summary.recommendations.length > 0 ? (
+                <View style={{ gap: 6 }} testID="progress-adaptive-recs">
+                  <AppText variant="label">Suggested next step</AppText>
+                  {o.adaptive_summary.recommendations.slice(0, 2).map((rec) => (
+                    <Pressable
+                      key={rec.kind}
+                      onPress={() => rec.href && go(rec.href)}
+                      accessibilityRole="button"
+                      accessibilityLabel={rec.title}
+                      style={({ pressed }) => [styles.wordRow, { borderRadius: 12, backgroundColor: colors.surfaceSecondary }, pressed && { opacity: 0.8 }]}
+                      testID={`adaptive-rec-${rec.kind}`}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <AppText variant="bodyStrong">{rec.title}</AppText>
+                        <AppText variant="caption" color={colors.muted}>{rec.reason}</AppText>
+                      </View>
+                      <Icon name="chevron-right" size={18} color={colors.brand} />
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <View style={{ gap: 12 }}>
+              {o.adaptive_summary.weakest_skills.length > 0 ? (
+                <View style={{ gap: 4 }} testID="progress-adaptive-skills">
+                  <AppText variant="label">Skills to strengthen</AppText>
+                  {o.adaptive_summary.weakest_skills.map((sk) => (
+                    <AppText key={sk.skill} variant="caption" color={colors.muted}>
+                      {`${sk.skill.replace(/_/g, ' ')}: ${sk.accuracy ?? 0}% across ${sk.answered} attempts (${sk.evidence_level} evidence)`}
+                    </AppText>
+                  ))}
+                </View>
+              ) : o.adaptive_summary.response_time.slow_correct_hesitations > 0 ? (
+                <AppText variant="caption" color={colors.muted} testID="progress-adaptive-fluency">
+                  {`Accuracy looks strong. ${o.adaptive_summary.response_time.slow_correct_hesitations} slower correct recalls noted — hesitation is not a knowledge failure.`}
+                </AppText>
+              ) : null}
+              {o.adaptive_summary.weak_words && o.adaptive_summary.weak_words.length > 0 ? (
+                <View style={{ gap: 6 }} testID="progress-adaptive-weak-words">
+                  <AppText variant="label">Words to reinforce</AppText>
+                  {o.adaptive_summary.weak_words.map((w) => (
+                    <Pressable
+                      key={w.word_id}
+                      onPress={() => go(`/word/${w.word_id}`)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open ${w.headword} word details`}
+                      style={({ pressed }) => [styles.wordRow, { borderRadius: 12, backgroundColor: colors.surfaceSecondary }, pressed && { opacity: 0.8 }]}
+                      testID={`adaptive-weak-word-${w.word_id}`}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <AppText variant="bodyStrong">{w.headword}</AppText>
+                        <AppText variant="caption" color={colors.muted}>{w.reasons.join(' · ')}</AppText>
+                      </View>
+                      <Icon name="chevron-right" size={18} color={colors.muted} />
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+              {o.adaptive_summary.confusion_pairs.length > 0 ? (
+                <View style={{ gap: 6 }} testID="progress-adaptive-confusions">
+                  <AppText variant="label">Often confused words</AppText>
+                  {o.adaptive_summary.confusion_pairs.map((p) => (
+                    <Pressable
+                      key={`${p.word_a_id}-${p.word_b_id}`}
+                      onPress={() => go(p.href)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Practise distinguishing ${p.word_a} and ${p.word_b}`}
+                      style={({ pressed }) => [styles.wordRow, { borderRadius: 12, backgroundColor: colors.surfaceSecondary }, pressed && { opacity: 0.8 }]}
+                      testID={`adaptive-confusion-${p.word_a_id}-${p.word_b_id}`}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <AppText variant="bodyStrong">{`${p.word_a} vs ${p.word_b}`}</AppText>
+                        <AppText variant="caption" color={colors.muted}>
+                          {`${p.reason}${p.improving === true ? ' · Improving' : ''}`}
+                        </AppText>
+                      </View>
+                      <Icon name="chevron-right" size={18} color={colors.muted} />
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+              {o.adaptive_summary.recommendations.length > 0 ? (
+                <View style={{ gap: 6 }} testID="progress-adaptive-recs">
+                  <AppText variant="label">Recommended next practice</AppText>
+                  {o.adaptive_summary.recommendations.slice(0, 3).map((rec) => (
+                    <Pressable
+                      key={rec.kind}
+                      onPress={() => rec.href && go(rec.href)}
+                      accessibilityRole="button"
+                      accessibilityLabel={rec.title}
+                      style={({ pressed }) => [styles.wordRow, { borderRadius: 12, backgroundColor: colors.surfaceSecondary }, pressed && { opacity: 0.8 }]}
+                      testID={`adaptive-rec-${rec.kind}`}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <AppText variant="bodyStrong">{rec.title}</AppText>
+                        <AppText variant="caption" color={colors.muted}>{rec.reason}</AppText>
+                        {rec.priority_reason ? (
+                          <AppText variant="caption" color={colors.muted}>{rec.priority_reason}</AppText>
+                        ) : null}
+                      </View>
+                      <Icon name="chevron-right" size={18} color={colors.brand} />
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          )}
+        </View>
+      ) : null}
+
+      {/* E3. Milestones & Achievements (M1.0) */}
+      {o.achievements && o.achievements.length > 0 ? (
+        <View style={styles.section} testID="progress-achievements">
+          <SectionHeader
+            title="Milestones"
+            subtitle={o.xp != null ? `${o.xp} XP earned from scored practice` : 'Learning milestones based on verified progress'}
+          />
+          <View style={{ gap: 10 }}>
+            {o.achievements.map((a) => (
+              <View key={a.key} style={{ gap: 4 }} testID={`achievement-${a.key}`}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                    <Icon name={a.unlocked ? 'check-circle' : 'circle'} size={18} color={a.unlocked ? colors.success : colors.muted} />
+                    <View style={{ flex: 1 }}>
+                      <AppText variant="bodyStrong">{a.title}</AppText>
+                      <AppText variant="caption" color={colors.muted}>{a.desc}</AppText>
+                    </View>
+                  </View>
+                  <AppText variant="caption" color={a.unlocked ? colors.success : colors.muted}>
+                    {a.unlocked ? 'Unlocked' : `${Math.min(a.value, a.goal)}/${a.goal}`}
+                  </AppText>
+                </View>
+                <ProgressBar value={a.progress / 100} height={4} color={a.unlocked ? colors.success : colors.brand} />
+              </View>
+            ))}
+          </View>
         </View>
       ) : null}
 

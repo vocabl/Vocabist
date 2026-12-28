@@ -1,0 +1,309 @@
+{
+  "schema_version": 1,
+  "description": "Reproducible synthetic learner evaluation dataset for M1.2 Adaptive Vocabulary Intelligence. Independent of production user data and production vocabulary content.",
+  "reference_now": "2026-12-27T12:00:00+00:00",
+  "scoring_methodology": {
+    "target_relevance_pct": 95.0,
+    "rules": [
+      "Every profile has explicit boolean assertions across 6 dimensions: relevance, priority, diversity, stability, responsiveness, explainability, plus safety invariants (cold-start honesty, FSRS authority, isolation, timestamp safety, observational effectiveness).",
+      "Determinism is strict: two runs on identical inputs must produce byte-identical canonical JSON.",
+      "Relevance score = (passed profile expectation checks / total profile expectation checks) * 100.",
+      "No AI-generated scores are used as ground truth."
+    ]
+  },
+  "words": {
+    "w_affect": {"id": "w_affect", "headword": "affect", "relations": {"confusing_words": [{"ref": "w_effect", "headword": "effect"}]}},
+    "w_effect": {"id": "w_effect", "headword": "effect", "relations": {"confusing_words": [{"ref": "w_affect", "headword": "affect"}]}},
+    "w_elicit": {"id": "w_elicit", "headword": "elicit", "relations": {"confusing_words": ["w_illicit"]}},
+    "w_illicit": {"id": "w_illicit", "headword": "illicit", "relations": {"confusing_words": ["w_elicit"]}},
+    "w_lucid": {"id": "w_lucid", "headword": "lucid", "relations": {}},
+    "w_candid": {"id": "w_candid", "headword": "candid", "relations": {}},
+    "w_mitigate": {"id": "w_mitigate", "headword": "mitigate", "relations": {}},
+    "w_pragmatic": {"id": "w_pragmatic", "headword": "pragmatic", "relations": {}},
+    "w_ubiquitous": {"id": "w_ubiquitous", "headword": "ubiquitous", "relations": {}},
+    "w_ephemeral": {"id": "w_ephemeral", "headword": "ephemeral", "relations": {}},
+    "w_concise": {"id": "w_concise", "headword": "concise", "relations": {}},
+    "w_resilient": {"id": "w_resilient", "headword": "resilient", "relations": {}}
+  },
+  "profiles": [
+    {
+      "id": "A_cold_start",
+      "label": "Cold-start learner",
+      "description": "Very little answer history (2 events, 1 isolated mistake) and minimal progress records.",
+      "progresses": [
+        {"word_id": "w_lucid", "times_seen": 1, "status": "LEARNING", "recent_results": [0], "next_review_at": "2026-12-29T12:00:00+00:00", "skills": {}},
+        {"word_id": "w_candid", "times_seen": 1, "status": "LEARNING", "recent_results": [1], "next_review_at": "2026-12-29T12:00:00+00:00", "skills": {}}
+      ],
+      "events": [
+        {"created_at": "2026-12-26T10:00:00+00:00", "props": {"attempt_id": "a1", "word_id": "w_lucid", "mode": "multiple_choice", "correct": false, "response_ms": 6000}},
+        {"created_at": "2026-12-26T10:05:00+00:00", "props": {"attempt_id": "a2", "word_id": "w_candid", "mode": "multiple_choice", "correct": true, "response_ms": 5000}}
+      ],
+      "remediation_started_at": null,
+      "expected": {
+        "insufficient_data": true,
+        "weak_words_max": 0,
+        "weak_skills_must_not_contain": ["recognition", "recall", "context", "nuance", "sentence_construction", "independent_usage", "spelling", "collocations", "listening"],
+        "confusion_pairs_count": 0,
+        "rec_kinds_must_not_contain": ["confusion_remediation", "weak_word_remediation", "skill_independent_usage"],
+        "explanation_required": true
+      }
+    },
+    {
+      "id": "B_consistently_strong",
+      "label": "Consistently strong learner",
+      "description": "High accuracy, fast healthy response times, no repeated errors, strong retention across modes.",
+      "progresses": [
+        {"word_id": "w_lucid", "times_seen": 8, "status": "MASTERED", "recent_results": [1, 1, 1], "next_review_at": "2027-01-15T12:00:00+00:00", "skills": {"recognition": 4, "recall": 4, "context": 3}},
+        {"word_id": "w_candid", "times_seen": 8, "status": "MASTERED", "recent_results": [1, 1, 1], "next_review_at": "2027-01-12T12:00:00+00:00", "skills": {"recognition": 4, "recall": 3, "context": 3}},
+        {"word_id": "w_mitigate", "times_seen": 7, "status": "LEARNING", "recent_results": [1, 1, 1], "next_review_at": "2027-01-03T12:00:00+00:00", "skills": {"recognition": 3, "recall": 3, "context": 2}},
+        {"word_id": "w_pragmatic", "times_seen": 7, "status": "LEARNING", "recent_results": [1, 1, 1], "next_review_at": "2027-01-04T12:00:00+00:00", "skills": {"recognition": 3, "recall": 3, "context": 2}},
+        {"word_id": "w_concise", "times_seen": 7, "status": "LEARNING", "recent_results": [1, 1, 1], "next_review_at": "2027-01-05T12:00:00+00:00", "skills": {"recognition": 3, "recall": 2, "context": 2}}
+      ],
+      "events": [
+        {"created_at": "2026-12-20T10:00:00+00:00", "props": {"attempt_id": "b1", "word_id": "w_lucid", "mode": "multiple_choice", "correct": true, "response_ms": 4200}},
+        {"created_at": "2026-12-20T10:02:00+00:00", "props": {"attempt_id": "b2", "word_id": "w_candid", "mode": "multiple_choice", "correct": true, "response_ms": 3800}},
+        {"created_at": "2026-12-21T10:00:00+00:00", "props": {"attempt_id": "b3", "word_id": "w_mitigate", "mode": "multiple_choice", "correct": true, "response_ms": 5100}},
+        {"created_at": "2026-12-21T10:02:00+00:00", "props": {"attempt_id": "b4", "word_id": "w_pragmatic", "mode": "multiple_choice", "correct": true, "response_ms": 4600}},
+        {"created_at": "2026-12-22T10:00:00+00:00", "props": {"attempt_id": "b5", "word_id": "w_concise", "mode": "multiple_choice", "correct": true, "response_ms": 4100}},
+        {"created_at": "2026-12-23T10:00:00+00:00", "props": {"attempt_id": "b6", "word_id": "w_lucid", "mode": "definition_recall", "correct": true, "response_ms": 8200}},
+        {"created_at": "2026-12-23T10:03:00+00:00", "props": {"attempt_id": "b7", "word_id": "w_candid", "mode": "definition_recall", "correct": true, "response_ms": 7900}},
+        {"created_at": "2026-12-24T10:00:00+00:00", "props": {"attempt_id": "b8", "word_id": "w_mitigate", "mode": "definition_recall", "correct": true, "response_ms": 9100}},
+        {"created_at": "2026-12-24T10:03:00+00:00", "props": {"attempt_id": "b9", "word_id": "w_pragmatic", "mode": "definition_recall", "correct": true, "response_ms": 8400}},
+        {"created_at": "2026-12-25T10:00:00+00:00", "props": {"attempt_id": "b10", "word_id": "w_concise", "mode": "definition_recall", "correct": true, "response_ms": 7600}}
+      ],
+      "remediation_started_at": null,
+      "expected": {
+        "insufficient_data": false,
+        "weak_words_max": 0,
+        "weak_skills_must_not_contain": ["recognition", "recall", "independent_usage"],
+        "confusion_pairs_count": 0,
+        "rec_kinds_must_not_contain": ["confusion_remediation", "weak_word_remediation", "skill_recognition", "skill_recall"],
+        "slow_correct_max": 0,
+        "explanation_required": true
+      }
+    },
+    {
+      "id": "C_repeated_error",
+      "label": "Repeated-error learner",
+      "description": "Repeated mistakes on ubiquitous and ephemeral across spelling and definition_recall.",
+      "progresses": [
+        {"word_id": "w_ubiquitous", "times_seen": 6, "status": "LEARNING", "recent_results": [0, 0, 0], "next_review_at": "2026-12-26T10:00:00+00:00", "skills": {"recognition": 1, "context": 1}},
+        {"word_id": "w_ephemeral", "times_seen": 6, "status": "LEARNING", "recent_results": [0, 0, 1], "next_review_at": "2026-12-26T11:00:00+00:00", "skills": {"recognition": 1, "context": 1}},
+        {"word_id": "w_lucid", "times_seen": 5, "status": "LEARNING", "recent_results": [1, 1, 1], "next_review_at": "2027-01-04T12:00:00+00:00", "skills": {"recognition": 3, "context": 2}}
+      ],
+      "events": [
+        {"created_at": "2026-12-22T10:00:00+00:00", "props": {"attempt_id": "c1", "word_id": "w_ubiquitous", "mode": "spelling", "correct": false, "response_ms": 18000}},
+        {"created_at": "2026-12-23T10:00:00+00:00", "props": {"attempt_id": "c2", "word_id": "w_ubiquitous", "mode": "spelling", "correct": false, "response_ms": 19000}},
+        {"created_at": "2026-12-24T10:00:00+00:00", "props": {"attempt_id": "c3", "word_id": "w_ubiquitous", "mode": "spelling", "correct": false, "response_ms": 17000}},
+        {"created_at": "2026-12-25T10:00:00+00:00", "props": {"attempt_id": "c4", "word_id": "w_ephemeral", "mode": "spelling", "correct": false, "response_ms": 20000}},
+        {"created_at": "2026-12-26T10:00:00+00:00", "props": {"attempt_id": "c5", "word_id": "w_ephemeral", "mode": "spelling", "correct": false, "response_ms": 21000}},
+        {"created_at": "2026-12-26T11:00:00+00:00", "props": {"attempt_id": "c6", "word_id": "w_ephemeral", "mode": "spelling", "correct": true, "response_ms": 15000}}
+      ],
+      "remediation_started_at": null,
+      "expected": {
+        "insufficient_data": false,
+        "weak_words_must_contain": ["w_ubiquitous", "w_ephemeral"],
+        "weak_words_must_not_contain": ["w_lucid"],
+        "weak_skills_must_contain": ["spelling"],
+        "rec_kinds_must_contain": ["weak_word_remediation", "skill_spelling"],
+        "explanation_required": true
+      }
+    },
+    {
+      "id": "D_confusion_pair",
+      "label": "Confusion-pair learner",
+      "description": "Repeatedly confuses affect/effect across modes and has a single isolated mistake on elicit/illicit.",
+      "progresses": [
+        {"word_id": "w_affect", "times_seen": 6, "status": "LEARNING", "recent_results": [0, 0, 1], "next_review_at": "2026-12-29T12:00:00+00:00", "skills": {"context": 1}},
+        {"word_id": "w_effect", "times_seen": 6, "status": "LEARNING", "recent_results": [0, 1, 0], "next_review_at": "2026-12-29T12:00:00+00:00", "skills": {"context": 1}},
+        {"word_id": "w_elicit", "times_seen": 2, "status": "LEARNING", "recent_results": [0], "next_review_at": "2026-12-29T12:00:00+00:00", "skills": {}}
+      ],
+      "events": [
+        {"created_at": "2026-12-21T10:00:00+00:00", "props": {"attempt_id": "d1", "word_id": "w_affect", "mode": "multiple_choice", "correct": false, "confused_with": "w_effect", "response_ms": 6000}},
+        {"created_at": "2026-12-22T10:00:00+00:00", "props": {"attempt_id": "d2", "word_id": "w_affect", "mode": "fill_blank", "correct": false, "confused_with": "w_effect", "response_ms": 7000}},
+        {"created_at": "2026-12-23T10:00:00+00:00", "props": {"attempt_id": "d3", "word_id": "w_effect", "mode": "multiple_choice", "correct": false, "confused_with": "w_affect", "response_ms": 6500}},
+        {"created_at": "2026-12-24T10:00:00+00:00", "props": {"attempt_id": "d4", "word_id": "w_effect", "mode": "confusing_words", "correct": true, "confused_with": "w_affect", "response_ms": 7200}},
+        {"created_at": "2026-12-25T10:00:00+00:00", "props": {"attempt_id": "d5", "word_id": "w_elicit", "mode": "multiple_choice", "correct": false, "confused_with": "w_illicit", "response_ms": 5000}}
+      ],
+      "remediation_started_at": null,
+      "expected": {
+        "insufficient_data": false,
+        "confusion_pairs_count": 1,
+        "confusion_pairs_must_contain": [["w_affect", "w_effect"]],
+        "confusion_pairs_must_not_contain": [["w_elicit", "w_illicit"]],
+        "rec_kinds_must_contain": ["confusion_remediation"],
+        "verified_relation_true": true,
+        "explanation_required": true
+      }
+    },
+    {
+      "id": "E_slow_but_accurate",
+      "label": "Slow-but-accurate learner",
+      "description": "High accuracy (100%) but consistently slow response times (>25s on multiple_choice).",
+      "progresses": [
+        {"word_id": "w_lucid", "times_seen": 6, "status": "LEARNING", "recent_results": [1, 1, 1], "next_review_at": "2027-01-03T12:00:00+00:00", "skills": {"context": 2}},
+        {"word_id": "w_candid", "times_seen": 6, "status": "LEARNING", "recent_results": [1, 1, 1], "next_review_at": "2027-01-03T12:00:00+00:00", "skills": {"context": 2}},
+        {"word_id": "w_mitigate", "times_seen": 6, "status": "LEARNING", "recent_results": [1, 1, 1], "next_review_at": "2027-01-03T12:00:00+00:00", "skills": {"context": 2}}
+      ],
+      "events": [
+        {"created_at": "2026-12-21T10:00:00+00:00", "props": {"attempt_id": "e1", "word_id": "w_lucid", "mode": "multiple_choice", "correct": true, "response_ms": 31000}},
+        {"created_at": "2026-12-22T10:00:00+00:00", "props": {"attempt_id": "e2", "word_id": "w_candid", "mode": "multiple_choice", "correct": true, "response_ms": 33000}},
+        {"created_at": "2026-12-23T10:00:00+00:00", "props": {"attempt_id": "e3", "word_id": "w_mitigate", "mode": "multiple_choice", "correct": true, "response_ms": 29000}},
+        {"created_at": "2026-12-24T10:00:00+00:00", "props": {"attempt_id": "e4", "word_id": "w_lucid", "mode": "multiple_choice", "correct": true, "response_ms": 28000}},
+        {"created_at": "2026-12-25T10:00:00+00:00", "props": {"attempt_id": "e5", "word_id": "w_candid", "mode": "multiple_choice", "correct": true, "response_ms": 35000}},
+        {"created_at": "2026-12-26T10:00:00+00:00", "props": {"attempt_id": "e6", "word_id": "w_mitigate", "mode": "multiple_choice", "correct": true, "response_ms": 30000}}
+      ],
+      "remediation_started_at": null,
+      "expected": {
+        "insufficient_data": false,
+        "weak_words_max": 0,
+        "slow_correct_min": 6,
+        "slow_incorrect_max": 0,
+        "weak_skills_must_not_contain": ["recognition"],
+        "rec_kinds_must_not_contain": ["weak_word_remediation", "skill_recognition"],
+        "explanation_required": true
+      }
+    },
+    {
+      "id": "F_fast_but_inaccurate",
+      "label": "Fast-but-inaccurate learner",
+      "description": "Very fast responses (<2.5s) with high error rate; speed must never mask weak accuracy.",
+      "progresses": [
+        {"word_id": "w_lucid", "times_seen": 5, "status": "LEARNING", "recent_results": [0, 0, 0], "next_review_at": "2026-12-28T12:00:00+00:00", "skills": {"context": 0}},
+        {"word_id": "w_candid", "times_seen": 5, "status": "LEARNING", "recent_results": [0, 0, 1], "next_review_at": "2026-12-28T12:00:00+00:00", "skills": {"context": 0}}
+      ],
+      "events": [
+        {"created_at": "2026-12-22T10:00:00+00:00", "props": {"attempt_id": "f1", "word_id": "w_lucid", "mode": "multiple_choice", "correct": false, "response_ms": 1200}},
+        {"created_at": "2026-12-23T10:00:00+00:00", "props": {"attempt_id": "f2", "word_id": "w_candid", "mode": "multiple_choice", "correct": false, "response_ms": 1400}},
+        {"created_at": "2026-12-24T10:00:00+00:00", "props": {"attempt_id": "f3", "word_id": "w_lucid", "mode": "multiple_choice", "correct": false, "response_ms": 1100}},
+        {"created_at": "2026-12-25T10:00:00+00:00", "props": {"attempt_id": "f4", "word_id": "w_candid", "mode": "multiple_choice", "correct": false, "response_ms": 1300}},
+        {"created_at": "2026-12-26T10:00:00+00:00", "props": {"attempt_id": "f5", "word_id": "w_lucid", "mode": "multiple_choice", "correct": false, "response_ms": 1500}},
+        {"created_at": "2026-12-26T10:05:00+00:00", "props": {"attempt_id": "f6", "word_id": "w_candid", "mode": "multiple_choice", "correct": true, "response_ms": 1600}}
+      ],
+      "remediation_started_at": null,
+      "expected": {
+        "insufficient_data": false,
+        "weak_words_must_contain": ["w_lucid", "w_candid"],
+        "weak_skills_must_contain": ["recognition"],
+        "slow_correct_max": 0,
+        "rec_kinds_must_contain": ["weak_word_remediation", "skill_recognition"],
+        "explanation_required": true
+      }
+    },
+    {
+      "id": "G_skill_imbalanced",
+      "label": "Skill-imbalanced learner",
+      "description": "Strong recognition (6/6) but weak sentence_construction (1/5). Must NOT falsely flag independent_usage unless context evidence exists.",
+      "progresses": [
+        {"word_id": "w_lucid", "times_seen": 6, "status": "LEARNING", "recent_results": [1, 1, 1], "next_review_at": "2027-01-04T12:00:00+00:00", "skills": {"recognition": 4}},
+        {"word_id": "w_candid", "times_seen": 6, "status": "LEARNING", "recent_results": [1, 1, 1], "next_review_at": "2027-01-04T12:00:00+00:00", "skills": {"recognition": 4}},
+        {"word_id": "w_mitigate", "times_seen": 6, "status": "LEARNING", "recent_results": [1, 1, 1], "next_review_at": "2027-01-04T12:00:00+00:00", "skills": {"recognition": 4}},
+        {"word_id": "w_pragmatic", "times_seen": 6, "status": "LEARNING", "recent_results": [1, 1, 1], "next_review_at": "2027-01-04T12:00:00+00:00", "skills": {"recognition": 4}},
+        {"word_id": "w_resilient", "times_seen": 6, "status": "LEARNING", "recent_results": [1, 1, 1], "next_review_at": "2027-01-04T12:00:00+00:00", "skills": {"recognition": 4}}
+      ],
+      "events": [
+        {"created_at": "2026-12-20T10:00:00+00:00", "props": {"attempt_id": "g1", "word_id": "w_lucid", "mode": "multiple_choice", "correct": true, "response_ms": 4000}},
+        {"created_at": "2026-12-20T10:01:00+00:00", "props": {"attempt_id": "g2", "word_id": "w_candid", "mode": "multiple_choice", "correct": true, "response_ms": 4200}},
+        {"created_at": "2026-12-20T10:02:00+00:00", "props": {"attempt_id": "g3", "word_id": "w_mitigate", "mode": "multiple_choice", "correct": true, "response_ms": 4300}},
+        {"created_at": "2026-12-20T10:03:00+00:00", "props": {"attempt_id": "g4", "word_id": "w_pragmatic", "mode": "multiple_choice", "correct": true, "response_ms": 4100}},
+        {"created_at": "2026-12-20T10:04:00+00:00", "props": {"attempt_id": "g5", "word_id": "w_resilient", "mode": "multiple_choice", "correct": true, "response_ms": 3900}},
+        {"created_at": "2026-12-20T10:05:00+00:00", "props": {"attempt_id": "g6", "word_id": "w_lucid", "mode": "multiple_choice", "correct": true, "response_ms": 4000}},
+        {"created_at": "2026-12-22T10:00:00+00:00", "props": {"attempt_id": "g7", "word_id": "w_lucid", "mode": "sentence_usage", "correct": false, "response_ms": 22000}},
+        {"created_at": "2026-12-23T10:00:00+00:00", "props": {"attempt_id": "g8", "word_id": "w_candid", "mode": "sentence_usage", "correct": false, "response_ms": 24000}},
+        {"created_at": "2026-12-24T10:00:00+00:00", "props": {"attempt_id": "g9", "word_id": "w_mitigate", "mode": "sentence_usage", "correct": false, "response_ms": 23000}},
+        {"created_at": "2026-12-25T10:00:00+00:00", "props": {"attempt_id": "g10", "word_id": "w_pragmatic", "mode": "sentence_usage", "correct": false, "response_ms": 25000}},
+        {"created_at": "2026-12-26T10:00:00+00:00", "props": {"attempt_id": "g11", "word_id": "w_resilient", "mode": "sentence_usage", "correct": true, "response_ms": 18000}}
+      ],
+      "remediation_started_at": null,
+      "expected": {
+        "insufficient_data": false,
+        "weak_skills_must_contain": ["sentence_construction"],
+        "weak_skills_must_not_contain": ["recognition"],
+        "rec_kinds_must_contain": ["skill_sentence_construction"],
+        "rec_kinds_must_not_contain": ["skill_recognition"],
+        "explanation_required": true
+      }
+    },
+    {
+      "id": "H_improving",
+      "label": "Improving learner",
+      "description": "Initially weak performance (1/4 pre) followed by strong post-remediation recovery (4/4 post).",
+      "progresses": [
+        {"word_id": "w_mitigate", "times_seen": 8, "status": "LEARNING", "recent_results": [1, 1, 1], "next_review_at": "2027-01-03T12:00:00+00:00", "skills": {"context": 3}}
+      ],
+      "events": [
+        {"created_at": "2026-12-16T10:00:00+00:00", "props": {"attempt_id": "h1", "word_id": "w_mitigate", "mode": "fill_blank", "correct": false, "response_ms": 20000}},
+        {"created_at": "2026-12-17T10:00:00+00:00", "props": {"attempt_id": "h2", "word_id": "w_mitigate", "mode": "fill_blank", "correct": false, "response_ms": 21000}},
+        {"created_at": "2026-12-18T10:00:00+00:00", "props": {"attempt_id": "h3", "word_id": "w_mitigate", "mode": "fill_blank", "correct": false, "response_ms": 19000}},
+        {"created_at": "2026-12-19T10:00:00+00:00", "props": {"attempt_id": "h4", "word_id": "w_mitigate", "mode": "fill_blank", "correct": true, "response_ms": 15000}},
+        {"created_at": "2026-12-21T10:00:00+00:00", "props": {"attempt_id": "h5", "word_id": "w_mitigate", "mode": "fill_blank", "correct": true, "response_ms": 10000}},
+        {"created_at": "2026-12-22T10:00:00+00:00", "props": {"attempt_id": "h6", "word_id": "w_mitigate", "mode": "fill_blank", "correct": true, "response_ms": 9000}},
+        {"created_at": "2026-12-24T10:00:00+00:00", "props": {"attempt_id": "h7", "word_id": "w_mitigate", "mode": "fill_blank", "correct": true, "response_ms": 8000}},
+        {"created_at": "2026-12-26T10:00:00+00:00", "props": {"attempt_id": "h8", "word_id": "w_mitigate", "mode": "fill_blank", "correct": true, "response_ms": 7500}}
+      ],
+      "remediation_started_at": "2026-12-20T12:00:00+00:00",
+      "expected": {
+        "insufficient_data": false,
+        "weak_words_max": 0,
+        "effectiveness_outcome": "improved",
+        "effectiveness_observational": true,
+        "explanation_required": true
+      }
+    },
+    {
+      "id": "I_regressing",
+      "label": "Regressing learner",
+      "description": "Previously strong (4/4 pre) followed by sustained errors (1/4 post) on fill_blank.",
+      "progresses": [
+        {"word_id": "w_pragmatic", "times_seen": 8, "status": "LEARNING", "recent_results": [0, 0, 1], "next_review_at": "2026-12-28T12:00:00+00:00", "skills": {"context": 1}}
+      ],
+      "events": [
+        {"created_at": "2026-12-16T10:00:00+00:00", "props": {"attempt_id": "i1", "word_id": "w_pragmatic", "mode": "fill_blank", "correct": true, "response_ms": 6000}},
+        {"created_at": "2026-12-17T10:00:00+00:00", "props": {"attempt_id": "i2", "word_id": "w_pragmatic", "mode": "fill_blank", "correct": true, "response_ms": 6500}},
+        {"created_at": "2026-12-18T10:00:00+00:00", "props": {"attempt_id": "i3", "word_id": "w_pragmatic", "mode": "fill_blank", "correct": true, "response_ms": 6200}},
+        {"created_at": "2026-12-19T10:00:00+00:00", "props": {"attempt_id": "i4", "word_id": "w_pragmatic", "mode": "fill_blank", "correct": true, "response_ms": 6100}},
+        {"created_at": "2026-12-21T10:00:00+00:00", "props": {"attempt_id": "i5", "word_id": "w_pragmatic", "mode": "fill_blank", "correct": false, "response_ms": 14000}},
+        {"created_at": "2026-12-22T10:00:00+00:00", "props": {"attempt_id": "i6", "word_id": "w_pragmatic", "mode": "fill_blank", "correct": false, "response_ms": 16000}},
+        {"created_at": "2026-12-24T10:00:00+00:00", "props": {"attempt_id": "i7", "word_id": "w_pragmatic", "mode": "fill_blank", "correct": false, "response_ms": 15000}},
+        {"created_at": "2026-12-26T10:00:00+00:00", "props": {"attempt_id": "i8", "word_id": "w_pragmatic", "mode": "fill_blank", "correct": true, "response_ms": 11000}}
+      ],
+      "remediation_started_at": "2026-12-20T12:00:00+00:00",
+      "expected": {
+        "insufficient_data": false,
+        "weak_words_must_contain": ["w_pragmatic"],
+        "effectiveness_outcome": "declined",
+        "effectiveness_observational": true,
+        "rec_kinds_must_contain": ["weak_word_remediation"],
+        "explanation_required": true
+      }
+    },
+    {
+      "id": "J_noisy_data",
+      "label": "Noisy-data learner",
+      "description": "Contains missing timestamps, malformed timestamps, future timestamps, duplicates, string booleans, invalid response_ms, and out-of-order valid events.",
+      "progresses": [
+        {"word_id": "w_lucid", "times_seen": 2, "status": "LEARNING", "recent_results": [0, "bad", 1], "next_review_at": "2026-12-29T12:00:00+00:00", "skills": {}}
+      ],
+      "events": [
+        {"created_at": null, "props": {"attempt_id": "n1", "word_id": "w_lucid", "mode": "multiple_choice", "correct": false}},
+        {"created_at": "not-a-timestamp", "props": {"attempt_id": "n2", "word_id": "w_lucid", "mode": "multiple_choice", "correct": false}},
+        {"created_at": "2027-02-01T10:00:00+00:00", "props": {"attempt_id": "n3", "word_id": "w_lucid", "mode": "multiple_choice", "correct": false}},
+        {"created_at": "2026-12-26T10:00:00+00:00", "props": {"attempt_id": "n4", "word_id": "w_lucid", "mode": "multiple_choice", "correct": "false", "response_ms": -50}},
+        {"created_at": "2026-12-25T10:00:00+00:00", "props": {"attempt_id": "n5", "word_id": "w_lucid", "mode": "multiple_choice", "correct": false, "confused_with": "w_candid", "response_ms": 99999999}},
+        {"created_at": "2026-12-25T10:00:00+00:00", "props": {"attempt_id": "n5", "word_id": "w_lucid", "mode": "multiple_choice", "correct": false, "confused_with": "w_candid", "response_ms": 99999999}},
+        {"created_at": "2026-12-26T10:00:00+00:00", "props": {"attempt_id": "n6", "word_id": "w_lucid", "mode": "multiple_choice", "correct": true, "response_ms": 5000}},
+        "not-a-dict",
+        {"created_at": "2026-12-25T10:00:00+00:00", "props": "not-a-dict"}
+      ],
+      "remediation_started_at": null,
+      "expected": {
+        "insufficient_data": true,
+        "weak_words_max": 0,
+        "confusion_pairs_count": 0,
+        "total_attempts_exact": 2,
+        "undated_events_skipped_min": 2,
+        "explanation_required": true
+      }
+    }
+  ]
+}

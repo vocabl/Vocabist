@@ -16,6 +16,9 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request
 
+# Refusal for publishing a rejected (archived) item: it returns to the queue only through an audited reopen.
+ARCHIVED_NOT_PUBLISHABLE = "This item was rejected (archived). Reopen it for review before it can be published."
+
 from ai import registry, router as ai_router, usage as ai_usage, state_store, jobs
 from ai import budget as ai_budget, health as ai_health, benchmark_summary as ai_benchmark
 from ai import monitor as ai_monitor, deployment as ai_deployment, state_backend as ai_state
@@ -55,7 +58,12 @@ def is_admin_user(user: dict) -> bool:
     if not email or email not in _admin_emails():
         return False
     ids = _admin_user_ids()
-    return not ids or user.get("user_id") in ids
+    if ids:
+        return user.get("user_id") in ids
+    # When ADMIN_USER_IDS is unset, an explicitly unverified password account must not claim admin.
+    if user.get("email_verified") is False and user.get("password_hash"):
+        return False
+    return True
 
 
 INSTANCE_SCOPE_NOTE = (
@@ -736,6 +744,14 @@ def build_admin_router(repo, get_current_user):
             r = publish_readiness(w, known_headwords=known)
             w["quality"] = {"blocking": [x["code"] for x in r["blocking"]],
                             "warnings": [x["code"] for x in r["warnings"]]}
+        if search and not post and offset == 0 and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,99}", search.strip()):
+            hit = await repo.get_word(search.strip())
+            if hit and hit.get("status") == "REVIEW" and all(w.get("id") != hit["id"] for w in words) \
+                    and (not collection or hit.get("content_collection") == collection):
+                r = publish_readiness(hit, known_headwords=known)
+                hit["quality"] = {"blocking": [x["code"] for x in r["blocking"]], "warnings": [x["code"] for x in r["warnings"]]}
+                words = [hit] + words
+                total += 1
         if post:
             scanned = len(words)
             words = [w for w in words
@@ -802,6 +818,12 @@ def build_admin_router(repo, get_current_user):
         if st not in ("changed", "unchanged"):
             raise HTTPException(status_code=503, detail="The status could not be changed. Please try again.")
         return r
+
+    def _required_reason(reason: Any) -> str:
+        text = str(reason or "").strip()[:500]
+        if len(text) < 3:
+            raise HTTPException(status_code=422, detail="A reason (at least 3 characters) is required; it is kept in the audit log")
+        return text
 
     def _publish_details(check: Dict[str, Any], reviewed: bool) -> Dict[str, Any]:
         return {"reviewed": reviewed,
@@ -1555,6 +1577,9 @@ def build_admin_router(repo, get_current_user):
         w = await repo.get_word(word_id)
         if not w:
             raise HTTPException(status_code=404, detail="Word not found")
+        if w.get("status") == "ARCHIVED":
+            # a rejected word never becomes publishable silently: reopen it for review first (audited)
+            raise HTTPException(status_code=409, detail=ARCHIVED_NOT_PUBLISHABLE)
         check = await _publish_check(word_id, w, reviewed)
         if not check["ok"]:
             raise HTTPException(status_code=400, detail={"message": "This word is not ready to publish",
@@ -1578,15 +1603,38 @@ def build_admin_router(repo, get_current_user):
         AI-generated content; {"reason": "..."} is kept in the audit log."""
         return await _publish_one(word_id, admin, body)
 
+    async def _archive_word(word_id: str, admin: dict, reason: str, action: str) -> Dict[str, Any]:
+        w = await repo.get_word(word_id)
+        if not w:
+            raise HTTPException(status_code=404, detail="Word not found")
+        # expected = the status the reviewer acted on: a concurrent publish or edit is a 409, not overwritten
+        r = await _change_status(word_id, "ARCHIVED", admin, reason, {"action": action, "from": w.get("status")},
+                                 expected=w.get("status"))
+        return {"word": await repo.get_word(word_id), "status": "ARCHIVED", "reason": reason,
+                "changed": r["status"] == "changed"}
+
     @router.post("/vocabulary/{word_id}/reject")
     async def reject(word_id: str, body: RejectBody, admin: dict = Depends(get_current_admin)):
-        await _change_status(word_id, "ARCHIVED", admin, body.reason, {"action": "reject"})
-        return {"word": await repo.get_word(word_id), "status": "ARCHIVED", "reason": body.reason}
+        """Reject (archive) a word. A reason of at least 3 characters is required and kept in the audit log."""
+        return await _archive_word(word_id, admin, _required_reason(body.reason), "reject")
 
     @router.post("/vocabulary/{word_id}/archive")
-    async def archive(word_id: str, admin: dict = Depends(get_current_admin)):
-        await _change_status(word_id, "ARCHIVED", admin, None, {"action": "archive"})
-        return {"word": await repo.get_word(word_id), "status": "ARCHIVED"}
+    async def archive(word_id: str, body: Optional[RejectBody] = Body(default=None), admin: dict = Depends(get_current_admin)):
+        """Archive (for a published word: remove it from learners). Same reason rule as reject."""
+        return await _archive_word(word_id, admin, _required_reason(body.reason if body else None), "archive")
+
+    @router.post("/vocabulary/{word_id}/reopen")
+    async def reopen(word_id: str, body: RejectBody, admin: dict = Depends(get_current_admin)):
+        """Return an archived (rejected) word to REVIEW, with a reason. The only way back towards publishing:
+        the word then needs a fresh review and passes the full publish gate again."""
+        reason = _required_reason(body.reason)
+        w = await repo.get_word(word_id)
+        if not w:
+            raise HTTPException(status_code=404, detail="Word not found")
+        if w.get("status") != "ARCHIVED":
+            raise HTTPException(status_code=409, detail="Only an archived (rejected) word can be reopened for review")
+        await _change_status(word_id, "REVIEW", admin, reason, {"action": "reopen"}, expected="ARCHIVED")
+        return {"word": await repo.get_word(word_id), "status": "REVIEW", "reason": reason}
 
     # ------------------------------------------------------------------ #
     # AI SERVICES — translation / embedding / multimodal (admin-controlled)
@@ -1736,6 +1784,11 @@ def build_admin_router(repo, get_current_user):
                     "message": f"You are about to publish {len(word_ids)} words.",
                     "count": len(word_ids),
                 }
+        if "reviewed" in payload and payload.get("reviewed") is not True:
+            raise HTTPException(
+                status_code=422,
+                detail="Confirm that you have reviewed these words (reviewed: true) before publishing",
+            )
         results = {"published": 0, "failed": 0, "errors": []}
         reviewed = payload.get("reviewed") is True
         id_by_key = await _id_by_key()
@@ -1745,6 +1798,10 @@ def build_admin_router(repo, get_current_user):
                 if not w:
                     results["failed"] += 1
                     results["errors"].append({"id": wid, "error": "Not found"})
+                    continue
+                if w.get("status") == "ARCHIVED":
+                    results["failed"] += 1
+                    results["errors"].append({"id": wid, "error": "Archived (rejected): reopen it for review first"})
                     continue
                 check = await _publish_check(wid, w, reviewed, id_by_key)
                 if not check["ok"]:
@@ -1767,14 +1824,23 @@ def build_admin_router(repo, get_current_user):
     @router.post("/vocabulary/bulk-reject")
     async def bulk_reject(payload: Dict[str, Any], admin: dict = Depends(get_current_admin)):
         word_ids = payload.get("word_ids", [])
-        reason = payload.get("reason", "Bulk rejected by admin")
         if not word_ids:
             raise HTTPException(status_code=400, detail="No word IDs provided")
-        results = {"rejected": 0, "failed": 0}
+        reason = _required_reason(payload.get("reason"))
+        # rejects words awaiting review (REVIEW / DRAFT) only: a published word is unpublished one at a time,
+        # with its own confirmation (POST /vocabulary/{id}/archive); an archived one is left as it is
+        results: Dict[str, Any] = {"rejected": 0, "failed": 0, "skipped": []}
         for wid in word_ids:
             try:
-                r = await repo.set_word_status(wid, "ARCHIVED", admin["user_id"], str(reason)[:500],
-                                               {"action": "bulk_reject"})
+                w = await repo.get_word(wid)
+                if not w:
+                    results["failed"] += 1
+                    continue
+                if w.get("status") not in ("REVIEW", "DRAFT"):
+                    results["skipped"].append({"id": wid, "status": w.get("status")})
+                    continue
+                r = await repo.set_word_status(wid, "ARCHIVED", admin["user_id"], reason,
+                                               {"action": "bulk_reject"}, w.get("status"))
                 if (r or {}).get("status") in ("changed", "unchanged"):
                     results["rejected"] += 1
                 else:
@@ -1782,5 +1848,71 @@ def build_admin_router(repo, get_current_user):
             except Exception:
                 results["failed"] += 1
         return results
+
+    # -----------------------------------------------------------------------
+    # M1.5 Verified Indian Exam Content & Syllabus Review (admin-only)
+    # -----------------------------------------------------------------------
+    @router.get("/exams/sources")
+    async def admin_exam_sources(exam_slug: Optional[str] = None, admin: dict = Depends(get_current_admin)):
+        import indian_exam_content as _iec
+        sources = _iec.get_sources_for_exam(exam_slug) if exam_slug else list(_iec.OFFICIAL_SOURCE_REGISTRY)
+        return {
+            "total": len(sources),
+            "sources": [{**s, "freshness": _iec.check_source_freshness(s)} for s in sources],
+        }
+
+    @router.post("/exams/content/validate")
+    async def admin_exam_content_validate(body: Dict[str, Any] = Body(...), admin: dict = Depends(get_current_admin)):
+        import indian_exam_content as _iec
+        records = body.get("records")
+        if not isinstance(records, list):
+            raise HTTPException(status_code=422, detail="'records' must be a list")
+        existing = set(body.get("existing_fingerprints") or [])
+        return _iec.ingest_exam_content_batch(records, existing_fingerprints=existing)
+
+    @router.post("/exams/content/review")
+    async def admin_exam_content_review(body: Dict[str, Any] = Body(...), admin: dict = Depends(get_current_admin)):
+        import indian_exam_content as _iec
+        item = body.get("item")
+        to_status = body.get("to_status")
+        reason = str(body.get("reason") or "")
+        if not isinstance(item, dict) or not isinstance(to_status, str):
+            raise HTTPException(status_code=422, detail="'item' (dict) and 'to_status' (str) are required")
+        result = _iec.transition_review_status(
+            item, to_status, reviewer_id=admin["user_id"], reason=reason,
+        )
+        if not result["ok"]:
+            raise HTTPException(status_code=400, detail=result["error"])
+        return result
+
+    @router.get("/exams/review-queue")
+    async def admin_exam_review_queue(
+        exam_slug: Optional[str] = None,
+        status: Optional[str] = None,
+        admin: dict = Depends(get_current_admin),
+    ):
+        import indian_exam_content as _iec
+        queue = _iec.get_review_queue(exam_slug=exam_slug, status=status)
+        summary = _iec.get_review_queue_summary(exam_slug=exam_slug)
+        return {"total": len(queue), "summary": summary, "items": queue}
+
+    @router.get("/exams/coverage")
+    async def admin_exam_coverage_all(admin: dict = Depends(get_current_admin)):
+        import indian_exam_content as _iec
+        slugs = sorted(_iec.OFFICIAL_DOMAINS.keys())
+        reports = [
+            _iec.compute_exam_coverage(slug, content_items=_iec.get_all_populated_items(slug))
+            for slug in slugs
+        ]
+        return {
+            "total_exams": len(reports),
+            "review_summary": _iec.get_review_queue_summary(),
+            "exams": reports,
+        }
+
+    @router.get("/raman/feedback")
+    async def admin_raman_feedback(admin: dict = Depends(get_current_admin)):
+        import raman as _raman
+        return _raman.raman_store.list_feedback_summary()
 
     return router

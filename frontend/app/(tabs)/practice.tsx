@@ -74,6 +74,14 @@ export default function Practice() {
     <Screen testID="practice-screen" refreshing={overviewQ.isRefetching} onRefresh={refresh}>
       <ScreenHeader title="Practice" subtitle="Build stronger vocabulary through practice." />
 
+      <ListRow
+        icon="book-education-outline"
+        title="Ask Raman"
+        subtitle="Grounded tutor · Word differences, sentences & exam prep"
+        onPress={() => go('/raman')}
+        testID="practice-open-raman"
+      />
+
       {/* B. Daily learning */}
       {overviewQ.isLoading || summaryQ.isLoading ? (
         <Skeleton height={150} rounded={20} />

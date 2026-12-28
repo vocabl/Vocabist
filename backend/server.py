@@ -22,20 +22,17 @@ from typing import Optional, List, Any, Dict, Literal
 
 import httpx
 from contextlib import asynccontextmanager as _asynccontextmanager
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Query, Response, UploadFile, File, Body
+from fastapi import FastAPI, APIRouter, BackgroundTasks, HTTPException, Depends, Request, Query, Response, UploadFile, File, Body
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, EmailStr, Field, PrivateAttr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, PrivateAttr
 from pydantic import field_validator
-from passwords import hash_password, verify_password, check_password_length, hash_password_async, verify_password_async  # noqa: F401  (sync names: used by tests and tools)
+from passwords import hash_password, verify_password, check_password_length, hash_password_async, verify_password_async, dummy_verify_password_async  # noqa: F401  (sync names: used by tests and tools)
 from dotenv import load_dotenv
 
 from seed_data import WORDS, TOPICS, EXAMS, ARTICLES
-from vocab_schema import (
-    normalize_headword,
-    to_canonical_storage,
-)
-from content_ingest import ingest_word, migrate_content_lifecycle, migrate_canonical, bulk_ingest
-from graph_service import build_word_graph, resolve_all_relationship_refs
+from vocab_schema import normalize_headword
+from content_ingest import ingest_word, bulk_ingest
+from graph_service import build_word_graph
 from reading_tools import extract_candidates, lookup_candidates, normalize_lookup, pick_sense
 from db import get_db
 
@@ -266,11 +263,7 @@ class ExamGoalBody(BaseModel):
 # spaced review engine — delegated to the pure adaptive learning engine
 # (see backend/adaptive_learning.py). Kept deterministic and explainable.
 # ---------------------------------------------------------------------------
-from adaptive_learning import (
-    update_progress as adaptive_update_progress,
-    select_learning_priority,
-    calculate_slipping,
-)
+from adaptive_learning import calculate_slipping
 # Smart Review (FSRS-6): when a word is due and its mastery stage. The scores above
 # (mastery, confidence) are still computed by adaptive_learning for display.
 import smart_review  # noqa: E402
@@ -293,7 +286,12 @@ async def all_words_cache() -> List[dict]:
 
 
 @api.post("/auth/register")
-async def register(body: RegisterBody):
+async def register(body: RegisterBody, request: Request = None, background: BackgroundTasks = None):
+    import email_verification as ev
+    import rate_limit
+    if request is not None:
+        await rate_limit.consume(repo, "register_ip", rate_limit.client_ip(request))
+        await rate_limit.consume(repo, "register_global", "global")
     existing = await repo.get_user_by_email(body.email.lower())
     if existing:
         raise HTTPException(status_code=409, detail="Email already registered")
@@ -308,30 +306,42 @@ async def register(body: RegisterBody):
         "tier": "free",
         "xp": 0,
         "streak": 0,
+        "email_verified": False,
+        "email_verified_at": None,
         "created_at": now_utc(),
     })
     token = await create_session(user_id)
     user = await repo.get_user_by_id(user_id)
+    if request is not None and background is not None and user:
+        import password_reset as pr
+        background.add_task(ev.issue_in_background, lambda: repo, user, pr.public_base_url(request))
     return {"token": token, "user": public_user(user)}
 
 
 @api.post("/auth/login")
 async def login(body: LoginBody, request: Request):
     """Email sign-in. Repeated failures are limited per address (10 per 15 minutes) and
-    per client IP (50 per 15 minutes) on each API instance: 429 with Retry-After."""
-    import password_reset as pr
+    per client IP (50 per 15 minutes): 429 with Retry-After."""
+    import rate_limit
     email = body.email.lower()
-    keys = (("login_fail_email", pr._key(email)), ("login_fail_ip", pr._key(pr.client_ip(request))))
-    for name, key in keys:
-        retry = pr.LIMITS[name].peek(key)
+    ip = rate_limit.client_ip(request)
+    checks = (("login_fail_email", email), ("login_fail_ip", ip))
+    for name, key in checks:
+        retry = await rate_limit.blocked_for(repo, name, key)
         if retry is not None:
             minutes = max(1, -(-retry // 60))
             raise HTTPException(status_code=429, headers={"Retry-After": str(retry)},
                                 detail=f"Too many sign-in attempts. Try again in {minutes} minute{'s' if minutes != 1 else ''}.")
     user = await repo.get_user_by_email(email)
-    if not user or not user.get("password_hash") or not await verify_password_async(body.password, user["password_hash"]):
-        for name, key in keys:
-            pr.LIMITS[name].hit(key)
+    stored_hash = (user or {}).get("password_hash")
+    if not stored_hash:
+        # Constant-time dummy bcrypt check prevents timing-based email enumeration.
+        ok = await dummy_verify_password_async(body.password)
+    else:
+        ok = await verify_password_async(body.password, stored_hash)
+    if not user or not ok:
+        for name, key in checks:
+            await rate_limit.record(repo, name, key)
         raise HTTPException(status_code=401, detail="Invalid email or password")
     token = await create_session(user["user_id"])
     return {"token": token, "user": public_user(user)}
@@ -376,10 +386,19 @@ async def auth_providers():
 
 
 @api.post("/auth/google")
-async def google_sign_in(body: GoogleSignInBody):
-    """Native Google sign-in. Existing accounts (including ones first created with
-    Google) are matched by verified email, so their progress is preserved."""
-    data = await verify_google_id_token(body.id_token)
+async def google_sign_in(body: GoogleSignInBody, request: Request = None):
+    """Native Google sign-in. Verified Google ownership reclaims any unverified
+    password account on the same email (discarding unproven password and sessions)."""
+    import email_verification as ev
+    import rate_limit
+    if request is not None:
+        await rate_limit.consume(repo, "google_ip", rate_limit.client_ip(request))
+    try:
+        data = await verify_google_id_token(body.id_token)
+    except HTTPException as exc:
+        if request is not None and exc.status_code == 401:
+            await rate_limit.record(repo, "google_fail_ip", rate_limit.client_ip(request))
+        raise
     email = (data.get("email") or "").lower()
     if not email:
         raise HTTPException(status_code=401, detail="No email in Google token")
@@ -396,9 +415,21 @@ async def google_sign_in(body: GoogleSignInBody):
             "tier": "free",
             "xp": 0,
             "streak": 0,
+            "email_verified": True,
+            "email_verified_at": now_utc(),
             "created_at": now_utc(),
         })
         user = await repo.get_user_by_id(user_id)
+    elif user.get("password_hash") and not ev.email_is_verified(user):
+        # Pre-hijack protection: discard unproven password & prior sessions before issuing Google session.
+        now = now_utc()
+        await repo.update_user(user["user_id"], {
+            "password_hash": None,
+            "email_verified": True,
+            "email_verified_at": now,
+        })
+        await repo.delete_user_sessions(user["user_id"])
+        user = await repo.get_user_by_id(user["user_id"]) or user
     token = await create_session(user["user_id"])
     return {"token": token, "user": public_user(user)}
 
@@ -554,14 +585,76 @@ async def word_detail(word_id: str, user: dict = Depends(get_current_user)):
     await repo.log_event(user["user_id"], "word_viewed", {"word_id": word_id})
     import english_variants
     import expressions as _expr
+    from word_dna import build_word_dna
+    examples = word_examples(w)
+    family = resolve_family(fam, fam_found)
+    comparisons = _expr.comparisons_for(w.get("headword"), await _published_comparisons())
+    adaptive_context = None
+    try:
+        import adaptive_intelligence as _ai
+        _now = now_utc()
+        _events = await repo.get_answer_events_since(user["user_id"], _now - timedelta(days=30))
+        _word_map = {word_id: w}
+        for _rel in (graph or {}).values():
+            if isinstance(_rel, list):
+                for _item in _rel:
+                    if isinstance(_item, dict) and isinstance(_item.get("id"), str):
+                        _word_map.setdefault(_item["id"], _item)
+        adaptive_context = _ai.build_word_adaptive_context(
+            word_id, w, prog, _events or [], _word_map, _now,
+        )
+    except Exception as _e:
+        logging.getLogger("vocabist").warning("word detail: adaptive context unavailable: %s", type(_e).__name__)
+    import exam_intelligence as _ei
     return {"word": word_public(w), "graph": graph, "exams": exams,
             "regional": english_variants.regional_info(w.get("headword")),
             "saved": bool(saved), "progress": prog,
             # additive, read-only presentation fields
-            "examples": word_examples(w), "family": resolve_family(fam, fam_found),
+            "examples": examples, "family": family,
             # phrasal verbs / expressions (migration 023) and confused-word comparisons
             "phrasal_grammar": _expr.phrasal_summary(w),
-            "comparisons": _expr.comparisons_for(w.get("headword"), await _published_comparisons())}
+            "comparisons": comparisons,
+            # M1.0 structured, provenance-tagged Word DNA profile
+            "word_dna": build_word_dna(
+                w, graph=graph, exams=exams, comparisons=comparisons, examples=examples, family=family,
+                progress=prog, saved=bool(saved),
+            ),
+            # M1.3 unified FSRS-authoritative adaptive context for this word
+            "adaptive_context": adaptive_context,
+            # M1.4 provenance-tagged exam relevance context
+            "exam_context": _ei.word_exam_context(w)}
+
+
+@api.get("/words/{word_id}/dna")
+async def word_dna_detail(word_id: str, user: dict = Depends(get_current_user)):
+    """Structured Word DNA profile with completeness and provenance metadata (M1.0)."""
+    w = await repo.get_word(word_id)
+    if not w:
+        raise HTTPException(status_code=404, detail="Word not found")
+    saved = await repo.find_saved_word(user["user_id"], word_id)
+    prog = await repo.get_word_progress(user["user_id"], word_id)
+    if (w.get("status") or "PUBLISHED") != "PUBLISHED" and not (saved or prog):
+        raise HTTPException(status_code=404, detail="Word not found")
+    from word_lesson import family_headwords, resolve_family, word_examples
+    from word_dna import build_word_dna
+    import expressions as _expr
+    graph = await build_word_graph(repo, w)
+    exams = await repo.find_exams_by_slugs(w.get("exam_relevance") or [])
+    fam = family_headwords(w)
+    try:
+        fam_found = await repo.find_words_by_headwords(fam + [h.lower() for h in fam]) if fam else []
+    except Exception:
+        fam_found = []
+    return build_word_dna(
+        w,
+        graph=graph,
+        exams=exams,
+        comparisons=_expr.comparisons_for(w.get("headword"), await _published_comparisons()),
+        examples=word_examples(w),
+        family=resolve_family(fam, fam_found),
+        progress=prog,
+        saved=bool(saved),
+    )
 
 
 @api.get("/words/{word_id}/connections")
@@ -635,11 +728,13 @@ async def get_topics(user: dict = Depends(get_current_user)):
 
 @api.get("/exams")
 async def get_exams(user: dict = Depends(get_current_user)):
+    import exam_intelligence as _ei
     exams = await repo.get_exams()
     prof = await get_or_create_profile(user["user_id"])
     for e in exams:
         e["word_count"] = await repo.count_words_by_exam(e["slug"])
         e["active"] = prof.get("exam_slug") == e["slug"]
+        e["metadata"] = _ei.get_exam_metadata(e["slug"], e, word_count=e["word_count"])
     return {"exams": exams, "active_exam": prof.get("exam_slug"), "exam_date": prof.get("exam_date"),
             "target_score": prof.get("target_score")}
 
@@ -669,13 +764,23 @@ async def discover_overview(user: dict = Depends(get_current_user)):
     return out
 
 
+async def _load_exam_events_safe(user_id: str, now: datetime) -> Optional[list]:
+    try:
+        return await repo.get_answer_events_since(user_id, now - timedelta(days=30))
+    except Exception as _e:
+        logging.getLogger("vocabist").warning("exam intelligence: events unavailable: %s", type(_e).__name__)
+        return None
+
+
 @api.get("/exams/{slug}")
 async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
+    import exam_intelligence as _ei
     exam = await repo.get_exam_by_slug(slug)
     if not exam:
         raise HTTPException(status_code=404, detail="Exam not found")
     words = await repo.find_published_words_by_exam(slug)
-    prog = {p["word_id"]: p for p in await repo.get_all_progress(user["user_id"])}
+    all_prog = await repo.get_all_progress(user["user_id"])
+    prog = {p["word_id"]: p for p in all_prog}
     mastered = sum(1 for w in words if prog.get(w["id"], {}).get("status") == "MASTERED")
     learning = sum(1 for w in words if prog.get(w["id"], {}).get("status") in ("LEARNING", "RECALLING", "SEEN"))
     prof = await get_or_create_profile(user["user_id"])
@@ -688,8 +793,22 @@ async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
             days_left = None
     for w in words:
         w["status"] = prog.get(w["id"], {}).get("status", "NEW")
+    now = now_utc()
+    events = await _load_exam_events_safe(user["user_id"], now)
+    readiness = None
+    pathway = None
+    study_plan = None
+    if events is not None:
+        readiness = _ei.compute_exam_readiness(slug, words, all_prog, events, now)
+        pathway = _ei.build_exam_pathway(slug, words, all_prog, events, now, daily_minutes=prof.get("daily_minutes", 10))
+        study_plan = _ei.build_exam_study_plan(
+            slug, len(words), readiness["coverage"]["encountered"], readiness["retention"]["due_words"],
+            daily_minutes=prof.get("daily_minutes", 10),
+            exam_date=prof.get("exam_date") if prof.get("exam_slug") == slug else None,
+        )
     return {
         "exam": exam,
+        "metadata": _ei.get_exam_metadata(slug, exam, word_count=len(words)),
         "words": words,
         "total_words": len(words),
         "mastered": mastered,
@@ -699,6 +818,161 @@ async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
         "target_score": prof.get("target_score") if prof.get("exam_slug") == slug else None,
         "words_per_day": max(5, round(prof.get("daily_minutes", 10) * 1.2)) if prof.get("exam_slug") == slug else None,
         "locked": slug in entitlements_for(user.get("tier"))["locked_exams"],
+        "readiness": readiness,
+        "pathway": pathway,
+        "study_plan": study_plan,
+        "coverage": _load_exam_coverage(slug, len(words)),
+    }
+
+
+def _load_exam_coverage(slug: str, published_word_count: int) -> dict:
+    import indian_exam_content as _iec
+    return _iec.compute_exam_coverage(slug, content_items=_iec.get_all_populated_items(slug), published_word_count=published_word_count)
+
+
+@api.get("/exams/{slug}/sources")
+async def exam_sources(slug: str, user: dict = Depends(get_current_user)):
+    """Official issuing-authority source registry for an examination (M1.5)."""
+    import indian_exam_content as _iec
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam and slug not in _iec.OFFICIAL_DOMAINS:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    sources = _iec.get_sources_for_exam(slug)
+    documents = _iec.get_populated_sources_for_exam(slug)
+    now = now_utc()
+    enriched = [
+        {**s, "freshness": _iec.check_source_freshness(s, now=now)}
+        for s in sources
+    ]
+    enriched_docs = [
+        {**d, "freshness": _iec.check_source_freshness(d, now=now)}
+        for d in documents
+    ]
+    return {"exam_slug": slug, "sources": enriched, "documents": enriched_docs}
+
+
+@api.get("/exams/{slug}/coverage")
+async def exam_coverage(slug: str, user: dict = Depends(get_current_user)):
+    """Honest, denominator-backed verification and coverage summary for an exam (M1.5/M1.6)."""
+    import indian_exam_content as _iec
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam and slug not in _iec.OFFICIAL_DOMAINS:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    words = await repo.find_published_words_by_exam(slug) if exam else []
+    items = _iec.get_all_populated_items(slug)
+    return _iec.compute_exam_coverage(slug, content_items=items, published_word_count=len(words), now=now_utc())
+
+
+@api.get("/exams/{slug}/syllabus")
+async def exam_syllabus(slug: str, user: dict = Depends(get_current_user)):
+    """Structured examination syllabus topics with explicit topic_origin and review_status (M1.6)."""
+    import indian_exam_content as _iec
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam and slug not in _iec.OFFICIAL_DOMAINS:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    topics = _iec.get_syllabus_for_exam(slug)
+    return {
+        "exam_slug": slug,
+        "total_topics": len(topics),
+        "topics": topics,
+    }
+
+
+@api.get("/exams/{slug}/content")
+async def exam_content(slug: str, user: dict = Depends(get_current_user)):
+    """Learner-facing verified exam content — STRICTLY approved items only (M1.6)."""
+    import indian_exam_content as _iec
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam and slug not in _iec.OFFICIAL_DOMAINS:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    return _iec.get_learner_exam_content(slug)
+
+
+@api.get("/exams/{slug}/readiness")
+async def exam_readiness(slug: str, user: dict = Depends(get_current_user)):
+    """Transparent, FSRS-authoritative exam vocabulary readiness breakdown (M1.4)."""
+    import exam_intelligence as _ei
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    words = await repo.find_published_words_by_exam(slug)
+    all_prog = await repo.get_all_progress(user["user_id"])
+    now = now_utc()
+    events = await _load_exam_events_safe(user["user_id"], now) or []
+    return _ei.compute_exam_readiness(slug, words, all_prog, events, now)
+
+
+@api.get("/exams/{slug}/assessment")
+async def exam_assessment(
+    slug: str,
+    limit: int = Query(default=5, ge=1, le=20),
+    user: dict = Depends(get_current_user),
+):
+    """Deterministic exam-style practice questions generated from published Word DNA.
+
+    Always labelled `is_official_pyq=False`. Never exposes answer keys.
+    """
+    import exam_intelligence as _ei
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    if slug in entitlements_for(user.get("tier"))["locked_exams"]:
+        raise HTTPException(status_code=403, detail="This exam requires Pro access")
+    words = await repo.find_published_words_by_exam(slug)
+    return _ei.build_exam_assessment(slug, words, limit=limit, include_answers=False)
+
+
+class ExamAssessmentSubmitBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    item_id: str = Field(..., min_length=3, max_length=128)
+    selected_index: int = Field(..., ge=0, le=9)
+    attempt_id: str = Field(..., min_length=3, max_length=128)
+    response_ms: Optional[int] = Field(default=None, ge=0, le=600_000)
+
+
+@api.post("/exams/{slug}/assessment/submit")
+async def exam_assessment_submit(
+    slug: str,
+    body: ExamAssessmentSubmitBody,
+    user: dict = Depends(get_current_user),
+):
+    """Grade one exam practice item server-side against authoritative Word DNA.
+
+    Does NOT directly mutate FSRS review intervals or MASTERED status.
+    """
+    import exam_intelligence as _ei
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    if slug in entitlements_for(user.get("tier"))["locked_exams"]:
+        raise HTTPException(status_code=403, detail="This exam requires Pro access")
+    words = await repo.find_published_words_by_exam(slug)
+    built = _ei.build_exam_assessment(slug, words, limit=20, include_answers=True)
+    item = next((i for i in built["items"] if i["item_id"] == body.item_id), None)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Assessment item not found")
+    if body.selected_index >= len(item["options"]):
+        raise HTTPException(status_code=422, detail="selected_index out of range")
+    correct = body.selected_index == item["answer_index"]
+    await repo.log_event(user["user_id"], "answer_submitted", {
+        "attempt_id": body.attempt_id,
+        "word_id": item["word_id"],
+        "exam_slug": slug,
+        "item_id": item["item_id"],
+        "mode": "multiple_choice",
+        "question_type": item["format"],
+        "correct": correct,
+        "response_ms": body.response_ms,
+        "is_official_pyq": False,
+    })
+    return {
+        "item_id": item["item_id"],
+        "word_id": item["word_id"],
+        "correct": correct,
+        "answer_index": item["answer_index"],
+        "explanation": item["explanation"],
+        "is_official_pyq": False,
+        "fsrs_authoritative": True,
     }
 
 # ---------------------------------------------------------------------------
@@ -2391,10 +2665,173 @@ async def progress_overview(
         # recognition / recall / context / listening accuracy over the same window
         "skills": pi.skill_accuracy(window_events) if events is not None else None,
         "reading": reading,
+        # M1.0 milestones, XP & authoritative FSRS mastery stages (persisted by smart_review.review_update)
+        "mastery_stages": {
+            "SEEN": sum(1 for p in progresses if str(p.get("status") or "SEEN").upper() == "SEEN"),
+            "LEARNING": sum(1 for p in progresses if str(p.get("status") or "").upper() == "LEARNING"),
+            "RECALLING": sum(1 for p in progresses if str(p.get("status") or "").upper() == "RECALLING"),
+            "MASTERED": sum(1 for p in progresses if str(p.get("status") or "").upper() == "MASTERED"),
+        },
+        "xp": int(prof.get("xp", 0) or 0),
+        "achievements": compute_achievements(counts["learned"], counts["mastered"], prof.get("streak", 0)),
     }
+    try:
+        import adaptive_intelligence as _ai
+        if events is not None:
+            _adp = _ai.build_adaptive_insights(progresses, events, by_id, now)
+            out["adaptive_summary"] = {
+                "fsrs_authoritative": True,
+                "confusion_pairs": _adp["confusion_pairs"][:5],
+                "weakest_skills": _adp["weakness_model"]["weakest_skills"],
+                "weak_words_count": len(_adp["weakness_model"]["weak_words"]),
+                "weak_words": _adp["weakness_model"]["weak_words"][:3],
+                "recommendations": _adp["recommendations"][:5],
+                "insufficient_data": _adp["weakness_model"]["insufficient_data"],
+                "response_time": _adp["error_summary"]["response_time"],
+            }
+        else:
+            out["adaptive_summary"] = None
+    except Exception as _e:
+        logging.getLogger("vocabist").warning("progress overview: adaptive summary unavailable: %s", type(_e).__name__)
+        out["adaptive_summary"] = None
     if left_known:
         out["new_words_left"] = left
     return out
+
+
+# ---------------------------------------------------------------------------
+# Adaptive Vocabulary Intelligence APIs (M1.1 — deterministic, FSRS-authoritative)
+# ---------------------------------------------------------------------------
+
+async def _load_adaptive_payload(user_id: str, *, minutes: int = 10, remediation_started_at: Optional[datetime] = None) -> dict:
+    import adaptive_intelligence as _ai
+    now = now_utc()
+    since = now - timedelta(days=30)
+    progresses = await repo.get_all_progress(user_id)
+    published = await all_words_cache()
+    by_id = {w["id"]: w for w in published}
+    events = await repo.get_answer_events_since(user_id, since)
+    return _ai.build_adaptive_insights(
+        progresses,
+        events,
+        by_id,
+        now,
+        remediation_started_at=remediation_started_at,
+        minutes=minutes,
+    )
+
+
+@api.get("/adaptive/insights")
+async def adaptive_insights(
+    minutes: int = Query(default=10, ge=3, le=60),
+    user: dict = Depends(get_current_user),
+):
+    """Complete deterministic Adaptive Vocabulary Intelligence payload for the signed-in learner."""
+    return await _load_adaptive_payload(user["user_id"], minutes=minutes)
+
+
+@api.get("/adaptive/confusion-pairs")
+async def adaptive_confusion_pairs(
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+    user: dict = Depends(get_current_user),
+):
+    """Paginated confusion pairs detected from repeated substitution history."""
+    data = await _load_adaptive_payload(user["user_id"])
+    pairs = data["confusion_pairs"]
+    return {"total": len(pairs), "offset": offset, "limit": limit, "pairs": pairs[offset:offset + limit]}
+
+
+@api.get("/adaptive/weak-words")
+async def adaptive_weak_words(user: dict = Depends(get_current_user)):
+    """Weak words with transparent reasons and evidence sufficiency."""
+    data = await _load_adaptive_payload(user["user_id"])
+    return {
+        "fsrs_authoritative": True,
+        "weak_words": data["weakness_model"]["weak_words"],
+        "insufficient_data": data["weakness_model"]["insufficient_data"],
+    }
+
+
+@api.get("/adaptive/remediation")
+async def adaptive_remediation(
+    minutes: int = Query(default=10, ge=3, le=60),
+    user: dict = Depends(get_current_user),
+):
+    """Personalised remediation plan pointing directly to working /session practice flows."""
+    data = await _load_adaptive_payload(user["user_id"], minutes=minutes)
+    return {
+        "fsrs_authoritative": True,
+        "recommendations": data["recommendations"],
+    }
+
+
+class AdaptiveSessionBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    minutes: int = Field(default=10, ge=3, le=60)
+    kind: Optional[str] = Field(default=None, min_length=1, max_length=64)
+
+
+@api.post("/adaptive/session/start")
+async def adaptive_session_start(body: AdaptiveSessionBody, user: dict = Depends(get_current_user)):
+    """Select the highest-priority deterministic mixed_adaptive practice session.
+
+    When `kind` is explicitly provided, it must match an available recommendation
+    for the signed-in learner; otherwise 404 is returned (no silent fallback).
+    """
+    data = await _load_adaptive_payload(user["user_id"], minutes=body.minutes)
+    recs = data["recommendations"]
+    if body.kind is not None:
+        chosen = next((r for r in recs if r.get("kind") == body.kind), None)
+        if chosen is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Requested remediation kind '{body.kind}' is not currently available",
+            )
+    else:
+        chosen = recs[0] if recs else None
+    if chosen is None:
+        return {
+            "fsrs_authoritative": True,
+            "kind": "review",
+            "mode": "mixed_adaptive",
+            "word_ids": [],
+            "href": "/session?source=smart",
+            "reason": "No targeted weakness found yet; continue with Smart Review.",
+        }
+    return {
+        "fsrs_authoritative": True,
+        "kind": chosen["kind"],
+        "title": chosen["title"],
+        "mode": chosen.get("mode") or "mixed_adaptive",
+        "word_ids": chosen.get("word_ids") or [],
+        "href": chosen.get("href") or "/session?source=smart",
+        "reason": chosen.get("reason"),
+        "priority_reason": chosen.get("priority_reason"),
+    }
+
+
+@api.get("/adaptive/effectiveness")
+async def adaptive_effectiveness(
+    started_at: Optional[str] = None,
+    user: dict = Depends(get_current_user),
+):
+    """Measure pre/post remediation effectiveness over a 7-day window."""
+    dt = None
+    if started_at is not None:
+        raw = started_at.strip()
+        if not raw:
+            raise HTTPException(status_code=422, detail="Invalid started_at ISO timestamp")
+        try:
+            dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Invalid started_at ISO timestamp")
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        if dt > now_utc():
+            raise HTTPException(status_code=422, detail="started_at cannot be in the future")
+    data = await _load_adaptive_payload(user["user_id"], remediation_started_at=dt)
+    return data["effectiveness"]
 
 
 DAILY_MINUTE_CHOICES = (5, 10, 15, 20, 30)
@@ -2527,7 +2964,9 @@ async def delete_account(body: AccountDeleteBody, user: dict = Depends(get_curre
     study sessions, analytics events, AI Coach usage, then the user; and blanks
     the user id in the local AI usage log. Vocabulary and other users are untouched."""
     import hashlib
+    import rate_limit
     uid = user["user_id"]
+    await rate_limit.consume(repo, "account_delete_user", uid)
     if user.get("password_hash"):
         if not body.password or not await verify_password_async(body.password, user["password_hash"]):
             raise HTTPException(status_code=403, detail="Your password is not correct.")
@@ -2555,8 +2994,10 @@ async def delete_account(body: AccountDeleteBody, user: dict = Depends(get_curre
     for cache in (_RECENT_ATTEMPTS, _COMPLETED_SESSIONS, _ATTEMPT_LOCKS, _COMPLETE_LOCKS):
         for k in [k for k in cache if k and k[0] == uid]:
             cache.pop(k, None)
-    _sentence_hits.pop(uid, None)
-    _translate_hits.pop(uid, None)
+    for hit_map in (_sentence_hits, _translate_hits, _reply_hits, _speak_hits, _content_audio_hits):
+        hit_map.pop(uid, None)
+    for k in [k for k in _speak_results if k and k[0] == uid]:
+        _speak_results.pop(k, None)
     audit.info('{"event": "account_deleted", "user_ref": "%s", "removed": %s}', ref, json.dumps(removed))
     return {"deleted": True, "removed": removed}
 
@@ -2575,6 +3016,8 @@ class PasswordChangeBody(BaseModel):
 async def change_password(body: PasswordChangeBody, request: Request, user: dict = Depends(get_current_user)):
     """Change the password of an email account (requires the current password). Every
     other session of the account is ended; this device stays signed in."""
+    import rate_limit
+    await rate_limit.consume(repo, "password_change_user", user["user_id"])
     if not user.get("password_hash"):
         raise HTTPException(status_code=400, detail="This account signs in with Google, so it has no password to change.")
     if not await verify_password_async(body.current_password, user["password_hash"]):
@@ -2649,15 +3092,12 @@ async def get_subscription_state(user_id: str) -> dict:
     tier = ents.effective_tier(user, now)
     source = ents.access_source(user, now)
     sub_record = None
-    if hasattr(repo, "_client"):
-        try:
-            sb = await repo._client()
-            r = await sb.table("subscriptions").select("*").eq(
-                "user_id", user_id
-            ).order("started_at", desc=True).limit(1).maybe_single().execute()
-            sub_record = r.data if r is not None else None
-        except Exception:
-            sub_record = None
+    try:
+        sub_record = await repo.get_subscription(user_id)
+    except NotImplementedError:
+        sub_record = None
+    except Exception:
+        sub_record = None
     is_pro = tier == "pro"
     return {
         "plan": "pro" if is_pro else "free",
@@ -2671,22 +3111,6 @@ async def get_subscription_state(user_id: str) -> dict:
         "cancelled_at": (sub_record or {}).get("cancelled_at"),
         "provider_connected": ents.provider_configured() or ents.dev_mock_payments(),
     }
-
-
-async def require_pro(request: Request) -> dict:
-    """Dependency that raises 403 if user is not Pro."""
-    user = await get_current_user(request)
-    state = await get_subscription_state(user["user_id"])
-    if not state["is_pro"]:
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "code": "PRO_REQUIRED",
-                "message": "This feature requires Vocabist Pro.",
-                "upgrade_url": "/paywall",
-            },
-        )
-    return user
 
 
 @api.get("/entitlements")
@@ -2841,12 +3265,14 @@ def normalize_tts_url(url: Optional[str]) -> Optional[str]:
 async def make_tts(text: str) -> str:
     """Generate (or reuse) cached speech for text; return its /api/tts key.
 
-    Audio comes from the AI Gateway's speech_synthesis route (NVIDIA Magpie TTS,
-    usage-tracked). Only verified, non-silent WAV audio is ever cached; on failure
-    this raises and nothing is stored.
+    When Cloudflare R2 is configured, WAV audio is transcoded to compressed MP3/Opus,
+    uploaded to R2 with SHA-256 checksum & existence verification, and only metadata is
+    stored in PostgreSQL (orphan objects are cleaned up on DB failure). When R2 is not
+    configured, falls back to storing WAV bytes in PostgreSQL tts_cache.
     """
     from ai.gateway import gateway as ai_gateway
-    from ai.audio import is_wav
+    from ai.audio import is_wav, sha256_hex, transcode_wav_async
+    from ai import r2_storage
     clean = clean_for_tts(text)
     key = tts_cache_key(clean)
     if not await repo.tts_cache_exists(key):
@@ -2854,21 +3280,71 @@ async def make_tts(text: str) -> str:
         audio = res.data or b""
         if not is_wav(audio):
             raise ValueError("speech provider returned no playable audio")
-        await repo.insert_tts_cache(key, audio)
+        if r2_storage.is_configured():
+            target_fmt = (os.environ.get("TTS_AUDIO_FORMAT") or "mp3").strip().lower()
+            if target_fmt not in ("mp3", "opus"):
+                target_fmt = "mp3"
+            compressed = await transcode_wav_async(audio, fmt=target_fmt)
+            digest = sha256_hex(compressed)
+            obj_key = r2_storage.object_key_for(key, fmt=target_fmt, voice=TTS_VOICE)
+            ctype = "audio/mpeg" if target_fmt == "mp3" else "audio/ogg"
+            existing = await r2_storage.head_object(obj_key)
+            if not existing or existing.get("sha256") != digest:
+                await r2_storage.put_object(obj_key, compressed, ctype, sha256_hex=digest)
+                verified = await r2_storage.head_object(obj_key)
+                if not verified:
+                    raise RuntimeError("R2 object verification failed after upload")
+            try:
+                await repo.insert_tts_cache(
+                    key,
+                    None,
+                    object_key=obj_key,
+                    fmt=target_fmt,
+                    voice=TTS_VOICE,
+                    byte_size=len(compressed),
+                    sha256=digest,
+                )
+            except Exception:
+                await r2_storage.delete_object(obj_key)
+                raise
+        else:
+            await repo.insert_tts_cache(key, audio)
     return key
 
 
 @api.get("/tts/{key}.{ext}")
 async def serve_tts(key: str, ext: str):
-    from ai.audio import audio_media_type
-    if ext not in ("mp3", "wav") or not re.fullmatch(r"[0-9a-f]{64}", key):
+    from fastapi.responses import RedirectResponse
+    from ai.audio import audio_media_type, sha256_hex
+    from ai import r2_storage
+    if ext not in ("mp3", "wav", "ogg", "opus") or not re.fullmatch(r"[0-9a-f]{64}", key):
         raise HTTPException(status_code=404, detail="Not found")
-    audio = await repo.get_tts_audio(key)
-    media = audio_media_type(audio) if audio else None
-    if not media:
-        raise HTTPException(status_code=404, detail="Not found")
-    return Response(content=audio, media_type=media,
-                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
+    meta = await repo.get_tts_meta(key) if hasattr(repo, "get_tts_meta") else None
+    audio = (meta or {}).get("audio")
+    if not audio and meta is None:
+        audio = await repo.get_tts_audio(key)
+    if audio:
+        media = audio_media_type(audio)
+        if not media:
+            raise HTTPException(status_code=404, detail="Not found")
+        return Response(content=audio, media_type=media,
+                        headers={"Cache-Control": "public, max-age=31536000, immutable"})
+    obj_key = (meta or {}).get("object_key")
+    if obj_key and r2_storage.is_configured():
+        pub = r2_storage.public_url(obj_key)
+        if pub:
+            return RedirectResponse(url=pub, status_code=307,
+                                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
+        fetched = await r2_storage.get_object(obj_key)
+        if fetched:
+            expected_sha = (meta or {}).get("sha256")
+            if expected_sha and sha256_hex(fetched) != expected_sha:
+                raise HTTPException(status_code=502, detail="Audio integrity check failed")
+            media = audio_media_type(fetched)
+            if media:
+                return Response(content=fetched, media_type=media,
+                                headers={"Cache-Control": "public, max-age=31536000, immutable"})
+    raise HTTPException(status_code=404, detail="Not found")
 
 
 @api.get("/words/{word_id}/example-audio")
@@ -2979,7 +3455,13 @@ async def word_audio(word_id: str, user: dict = Depends(get_current_user)):
 
 
 @api.post("/words/{word_id}/ai-coach")
-async def ai_coach(word_id: str, user: dict = Depends(get_current_user)):
+async def ai_coach(
+    word_id: str,
+    tz_offset: Optional[int] = Query(default=None),
+    tz: Optional[str] = Query(default=None),
+    user: dict = Depends(get_current_user),
+):
+    import daily_plan as dp
     w = await repo.get_word(word_id)
     if not w:
         raise HTTPException(status_code=404, detail="Word not found")
@@ -2988,9 +3470,14 @@ async def ai_coach(word_id: str, user: dict = Depends(get_current_user)):
     if cached:
         return {"content": cached["content"], "provenance": "ai_generated", "cached": True}
 
+    local_tz, _ = dp.resolve_tz(tz, tz_offset)
+    day_iso = (dp.local_day(now_utc(), local_tz) or date.today()).isoformat()
     tier = user.get("tier", "free")
     ent = entitlements_for(tier)
-    used = await repo.count_ai_coach_today(user["user_id"])
+    try:
+        used = await repo.count_ai_coach_today(user["user_id"], day_iso)
+    except TypeError:
+        used = await repo.count_ai_coach_today(user["user_id"])
     if used >= ent["ai_coach_per_day"]:
         raise HTTPException(status_code=402, detail="Daily AI Coach limit reached. Upgrade to Pro for unlimited.")
 
@@ -3029,7 +3516,7 @@ async def ai_coach(word_id: str, user: dict = Depends(get_current_user)):
                                         "provenance": "ai_generated", "status": "PUBLISHED",
                                         "created_at": now_utc()})
     await repo.insert_ai_coach_usage({"user_id": user["user_id"], "word_id": word_id,
-                                      "date": date.today().isoformat(), "created_at": now_utc()})
+                                      "date": day_iso, "created_at": now_utc()})
     await repo.log_event(user["user_id"], "ai_coach_generated", {"word_id": word_id})
     return {"content": content, "provenance": "ai_generated", "cached": False}
 
@@ -4317,6 +4804,8 @@ async def extract_pdf(file: UploadFile = File(...), user: dict = Depends(get_cur
     data = await file.read()
     if len(data) > 8 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="PDF too large (max 8MB)")
+    if not data.lstrip().startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="Could not read that PDF")
     def _pdf_text() -> str:
         reader = PdfReader(io.BytesIO(data))
         return " ".join((page.extract_text() or "") for page in reader.pages[:20])
@@ -4632,8 +5121,13 @@ async def seed_content():
                 if wid in existing_ids:
                     continue
                 await repo.upsert_word(wid, {
-                    **w, "id": wid, "headword": hw, "status": "REVIEW",
-                    "provenance": "AI_GENERATED", "created_at": now_utc(),
+                    **w,
+                    "id": wid,
+                    "headword": hw,
+                    "canonical_key": normalize_headword(hw),
+                    "status": "REVIEW",
+                    "provenance": "AI_GENERATED",
+                    "created_at": now_utc(),
                 })
 
 
@@ -4821,13 +5315,224 @@ async def startup():
     await seed_content()
 
 
+# ---------------------------------------------------------------------------
+# Raman AI Learning Companion (grounded, user-scoped, existing AI Gateway)
+# ---------------------------------------------------------------------------
+@api.get("/raman/modes")
+async def raman_modes(user: dict = Depends(get_current_user)):
+    """Return Raman's 7 distinct learning modes."""
+    import raman as _raman
+    return {"modes": _raman.list_modes_metadata()}
+
+
+@api.get("/raman/confusion-pairs")
+async def raman_confusion_pairs(user: dict = Depends(get_current_user)):
+    """Return verified classic confusion pairs for the Word Difference Coach."""
+    import raman as _raman
+    return {
+        "pairs": [
+            {k: v for k, v in p.items() if k != "exercise"}
+            for p in _raman.CLASSIC_CONFUSION_PAIRS.values()
+        ]
+    }
+
+
+@api.post("/raman/chat")
+async def raman_chat(body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
+    """Send a grounded tutoring turn to Raman using the existing AI Gateway."""
+    import raman as _raman
+    from ai.gateway import gateway as ai_gateway
+
+    uid = user["user_id"]
+    if not _raman.raman_store.check_rate_limit(uid):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded for Raman. Please wait a moment.")
+
+    message = str(body.get("message") or "").strip()
+    if not message:
+        raise HTTPException(status_code=422, detail="'message' is required")
+    if len(message) > _raman.MAX_MESSAGE_CHARS:
+        raise HTTPException(status_code=422, detail=f"'message' exceeds {_raman.MAX_MESSAGE_CHARS} characters")
+
+    mode = str(body.get("mode") or _raman.DEFAULT_MODE).strip().lower()
+    if mode not in _raman.RAMAN_MODES:
+        raise HTTPException(status_code=422, detail=f"Invalid mode '{mode}'")
+
+    conv_id = body.get("conversation_id")
+    word_id = body.get("word_id") or None
+    exam_slug = body.get("exam_slug") or None
+
+    if conv_id:
+        conv = _raman.raman_store.get_conversation(uid, str(conv_id))
+        if not conv:
+            raise HTTPException(status_code=404, detail="Conversation not found")
+        word_id = word_id or conv.get("word_id")
+        exam_slug = exam_slug or conv.get("exam_slug")
+    else:
+        title = (message[:60] + "…") if len(message) > 60 else message
+        conv = _raman.raman_store.create_conversation(
+            uid, title=title, mode=mode, word_id=word_id, exam_slug=exam_slug,
+        )
+        conv_id = conv["id"]
+
+    history = _raman.raman_store.get_messages(uid, conv_id) or []
+
+    # Retrieve canonical Word DNA and learner progress (best-effort, never invents)
+    word_doc = None
+    prog_doc = None
+    if word_id:
+        try:
+            word_doc = await repo.get_word(str(word_id))
+        except Exception:
+            word_doc = None
+        try:
+            all_prog = await repo.get_all_progress(uid)
+            prog_doc = next((p for p in (all_prog or []) if p.get("word_id") == str(word_id)), None)
+        except Exception:
+            prog_doc = None
+
+    # Minimal, non-sensitive learner context (never sends email/tokens/secrets)
+    learner_ctx: Dict[str, Any] = {
+        "mode": mode,
+        "exam_goal": exam_slug,
+        "has_word_progress": prog_doc is not None,
+        "fsrs_status": (prog_doc or {}).get("status") if prog_doc else None,
+    }
+
+    result = await _raman.generate_raman_turn(
+        user_id=uid,
+        user_message=message,
+        mode=mode,
+        history=history,
+        word=word_doc,
+        progress=prog_doc,
+        exam_slug=exam_slug,
+        learner_context=learner_ctx,
+        mistake_context=body.get("mistake_context") if isinstance(body.get("mistake_context"), dict) else None,
+        ai_gateway=ai_gateway,
+    )
+
+    user_msg = _raman.raman_store.append_message(uid, conv_id, role="user", content=message, metadata={"mode": mode})
+    asst_msg = _raman.raman_store.append_message(
+        uid,
+        conv_id,
+        role="assistant",
+        content=result["reply"],
+        metadata={
+            "source": result["source"],
+            "model_key": result.get("model_key"),
+            "provenance_label": result.get("provenance_label"),
+            "blocked_by_guard": result.get("blocked_by_guard", False),
+        },
+    )
+
+    return {
+        "conversation_id": conv_id,
+        "user_message": user_msg,
+        "assistant_message": asst_msg,
+        **result,
+    }
+
+
+@api.get("/raman/conversations")
+async def raman_list_conversations(user: dict = Depends(get_current_user)):
+    """List only the authenticated learner's own Raman conversations."""
+    import raman as _raman
+    convs = _raman.raman_store.list_conversations(user["user_id"])
+    return {"total": len(convs), "conversations": convs}
+
+
+@api.get("/raman/conversations/{conv_id}")
+async def raman_get_conversation(conv_id: str, user: dict = Depends(get_current_user)):
+    """Fetch a single Raman conversation and messages (strict owner isolation)."""
+    import raman as _raman
+    conv = _raman.raman_store.get_conversation(user["user_id"], conv_id)
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    msgs = _raman.raman_store.get_messages(user["user_id"], conv_id) or []
+    return {"conversation": conv, "messages": msgs}
+
+
+@api.delete("/raman/conversations/{conv_id}")
+async def raman_delete_conversation(conv_id: str, user: dict = Depends(get_current_user)):
+    """Delete a learner's own Raman conversation (strict owner isolation)."""
+    import raman as _raman
+    ok = _raman.raman_store.delete_conversation(user["user_id"], conv_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return {"deleted": True, "conversation_id": conv_id}
+
+
+@api.post("/raman/conversations/{conv_id}/feedback")
+async def raman_feedback(conv_id: str, body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
+    """Record learner quality feedback on a Raman message."""
+    import raman as _raman
+    rating = str(body.get("rating") or "").strip().lower()
+    if rating not in ("helpful", "not_helpful"):
+        raise HTTPException(status_code=422, detail="'rating' must be 'helpful' or 'not_helpful'")
+    message_id = str(body.get("message_id") or "").strip()
+    if not message_id:
+        raise HTTPException(status_code=422, detail="'message_id' is required")
+    entry = _raman.raman_store.record_feedback(
+        user["user_id"], conv_id, message_id, rating, str(body.get("comment") or ""),
+    )
+    if not entry:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return {"ok": True, "feedback": entry}
+
+
+@api.post("/raman/exercise/answer")
+async def raman_exercise_answer(body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
+    """Validate an interactive Raman exercise answer and log adaptive evidence (never mutates FSRS MASTERED)."""
+    import raman as _raman
+    exercise = body.get("exercise")
+    selected_index = body.get("selected_index")
+    if not isinstance(exercise, dict) or not isinstance(selected_index, int):
+        raise HTTPException(status_code=422, detail="'exercise' (dict) and 'selected_index' (int) are required")
+    result = _raman.validate_exercise_answer(exercise, selected_index)
+    try:
+        await repo.log_event(user["user_id"], "raman_exercise_answered", result["adaptive_event"])
+    except Exception:
+        pass
+    return result
+
+
+@api.post("/raman/mistake-explain")
+async def raman_mistake_explain(body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
+    """Explain why an answer was incorrect using Word DNA and Adaptive Intelligence evidence."""
+    import raman as _raman
+    from ai.gateway import gateway as ai_gateway
+    word_id = body.get("word_id")
+    word_doc = None
+    if word_id:
+        try:
+            word_doc = await repo.get_word(str(word_id))
+        except Exception:
+            word_doc = None
+    mistake_ctx = {
+        "why_incorrect": str(body.get("selected_answer") or "").strip() and f"'{body.get('selected_answer')}' does not match the target sense.",
+        "why_correct": str(body.get("correct_answer") or "").strip() and f"'{body.get('correct_answer')}' best fits the meaning and context.",
+        "weak_skill": body.get("weak_skill"),
+    }
+    msg = f"Explain why '{body.get('selected_answer')}' was wrong and '{body.get('correct_answer')}' is right."
+    return await _raman.generate_raman_turn(
+        user_id=user["user_id"],
+        user_message=msg,
+        mode="revision",
+        word=word_doc,
+        mistake_context=mistake_ctx,
+        ai_gateway=ai_gateway,
+    )
+
+
 app.include_router(api)
 
 # Password reset (backend/password_reset.py). The getter reads the module-level
 # repo at call time, so tests that replace server.repo also cover these routes.
 from password_reset import build_password_reset_router  # noqa: E402
+from email_verification import build_email_verification_router  # noqa: E402
 
 app.include_router(build_password_reset_router(lambda: repo))
+app.include_router(build_email_verification_router(lambda: repo, get_current_user))
 
 # Internal Admin API — server-side protected (mounted after repo + auth are defined).
 from admin_routes import build_admin_router, install_ai_state_handlers  # noqa: E402
@@ -4857,16 +5562,11 @@ REQUEST_TIMEOUT_S = float(os.environ.get("REQUEST_TIMEOUT_S", "60"))
 LONG_REQUEST_TIMEOUT_S = float(os.environ.get("LONG_REQUEST_TIMEOUT_S", "150"))
 _LONG_PATHS = ("/api/visual-capture", "/api/admin/")
 
-# Request-body limits, checked before the body is read. Starlette 0.37 (FastAPI 0.110)
-# parses multipart and urlencoded forms without size limits, before route
-# dependencies such as authentication run. So: form bodies only on the one upload
-# route, and a declared size above the limit is refused before the body is read. Since
-# Starlette 1.3.1 form limits are also enforced by the parser, and max_body_size (app and
-# /extract-pdf) bounds bodies without Content-Length; see docs/SECURITY_BACKEND_DEPENDENCIES.md.
 _FORM_TYPES = ("multipart/form-data", "application/x-www-form-urlencoded")
 _FORM_PATHS = ("/api/extract-pdf",)
 MAX_FORM_BYTES = 9 * 1024 * 1024        # extract-pdf accepts 8 MB files
 MAX_BODY_BYTES = 12 * 1024 * 1024       # visual capture sends images up to ~10 MB as JSON
+_SAFE_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
 def body_limit_error(method: str, path: str, headers) -> Optional[tuple]:
@@ -4888,9 +5588,17 @@ def body_limit_error(method: str, path: str, headers) -> Optional[tuple]:
     return None
 
 
+def _apply_security_headers(response, rid: str) -> None:
+    response.headers["X-Request-ID"] = rid
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+
+
 @app.middleware("http")
 async def request_context(request: Request, call_next):
-    rid = request.headers.get("X-Request-ID") or _uuid.uuid4().hex[:16]
+    raw_rid = (request.headers.get("X-Request-ID") or "").strip()
+    rid = raw_rid if _SAFE_REQUEST_ID.match(raw_rid) else _uuid.uuid4().hex[:16]
     start = _time.monotonic()
     path = request.url.path
     limit = LONG_REQUEST_TIMEOUT_S if path.startswith(_LONG_PATHS) else REQUEST_TIMEOUT_S
@@ -4899,7 +5607,7 @@ async def request_context(request: Request, call_next):
     if refused:
         status = refused[0]
         response = JSONResponse({"detail": refused[1], "request_id": rid}, status_code=status)
-        response.headers["X-Request-ID"] = rid
+        _apply_security_headers(response, rid)
         _log.info(json.dumps({"event": "request", "request_id": rid, "method": request.method,
                               "path": path, "status": status, "latency_ms": 0}))
         return response
@@ -4912,7 +5620,7 @@ async def request_context(request: Request, call_next):
     except Exception:
         _log.exception(json.dumps({"event": "unhandled_error", "request_id": rid, "path": path}))
         response = JSONResponse({"detail": "Internal server error", "request_id": rid}, status_code=500)
-    response.headers["X-Request-ID"] = rid
+    _apply_security_headers(response, rid)
     if path not in ("/healthz",):
         # Path + status + latency only: no headers, bodies, tokens or query strings.
         _log.info(json.dumps({"event": "request", "request_id": rid, "method": request.method,

@@ -396,6 +396,46 @@ class SupabaseRepository(DatabaseRepository):
             .execute()
         )
 
+    # ---- email verification & shared rate limits (migration 031) ----
+    async def create_email_verification(self, doc: Dict[str, Any]) -> None:
+        sb = await self._client()
+        await sb.table("email_verification_tokens").insert(_serialize_doc(doc)).execute()
+
+    async def consume_email_verification(self, token_hash: str, now: Any) -> Optional[Dict[str, Any]]:
+        sb = await self._client()
+        ts = now.isoformat() if hasattr(now, "isoformat") else str(now)
+        r = await (
+            sb.table("email_verification_tokens")
+            .update({"used_at": ts})
+            .eq("token_hash", token_hash)
+            .is_("used_at", "null")
+            .gt("expires_at", ts)
+            .execute()
+        )
+        rows = (r.data if r is not None else None) or []
+        return _normalize_doc(rows[0]) if rows else None
+
+    async def invalidate_email_verifications(self, user_id: str, now: Any) -> None:
+        sb = await self._client()
+        ts = now.isoformat() if hasattr(now, "isoformat") else str(now)
+        await (
+            sb.table("email_verification_tokens")
+            .update({"used_at": ts})
+            .eq("user_id", user_id)
+            .is_("used_at", "null")
+            .execute()
+        )
+
+    async def rate_limit_hit(self, key: str, limit: int, window_s: int, cost: int = 1) -> Dict[str, Any]:
+        sb = await self._client()
+        r = await sb.rpc("rate_limit_hit", {
+            "p_key": key,
+            "p_limit": int(limit),
+            "p_window_s": int(window_s),
+            "p_cost": int(cost),
+        }).execute()
+        return dict(r.data or {}) if isinstance(r.data, dict) else {}
+
     # ------------------------------------------------------------------ #
     # PROFILE
     # ------------------------------------------------------------------ #
@@ -1385,8 +1425,8 @@ class SupabaseRepository(DatabaseRepository):
             removed[table] = len(r.data or [])
         return removed
 
-    async def count_ai_coach_today(self, user_id: str) -> int:
-        today = _date.today().isoformat()
+    async def count_ai_coach_today(self, user_id: str, day_iso: Optional[str] = None) -> int:
+        today = day_iso or _date.today().isoformat()
         sb = await self._client()
         r = await sb.table("ai_coach_usage").select(
             "id", count="exact"
@@ -1432,17 +1472,67 @@ class SupabaseRepository(DatabaseRepository):
         r = await sb.table("tts_cache").select("audio").eq(
             "key", key
         ).maybe_single().execute()
-        if r is None:
+        if r is None or not r.data:
             return None
         return _pg_to_bytes(r.data.get("audio"))
 
-    async def insert_tts_cache(self, key: str, audio: bytes) -> None:
+    async def get_tts_meta(self, key: str) -> Optional[Dict[str, Any]]:
         sb = await self._client()
-        await sb.table("tts_cache").insert({
+        r = await sb.table("tts_cache").select("*").eq(
+            "key", key
+        ).maybe_single().execute()
+        if r is None or not r.data:
+            return None
+        row = dict(r.data)
+        row["audio"] = _pg_to_bytes(row.get("audio"))
+        return row
+
+    async def insert_tts_cache(
+        self,
+        key: str,
+        audio: Optional[bytes],
+        *,
+        object_key: Optional[str] = None,
+        fmt: Optional[str] = None,
+        voice: Optional[str] = None,
+        byte_size: Optional[int] = None,
+        sha256: Optional[str] = None,
+    ) -> None:
+        sb = await self._client()
+        row: Dict[str, Any] = {
             "key": key,
-            "audio": _bytes_to_pg(audio),
+            "audio": _bytes_to_pg(audio) if audio is not None else None,
             "created_at": _now().isoformat(),
-        }).execute()
+        }
+        if object_key is not None:
+            row["object_key"] = object_key
+            row["format"] = fmt or "mp3"
+            row["voice"] = voice
+            row["byte_size"] = byte_size
+            row["sha256"] = sha256
+        await sb.table("tts_cache").insert(row).execute()
+
+    async def update_tts_cache_r2(
+        self,
+        key: str,
+        object_key: str,
+        fmt: str,
+        voice: str,
+        byte_size: int,
+        sha256: str,
+        clear_audio: bool = False,
+    ) -> None:
+        sb = await self._client()
+        updates: Dict[str, Any] = {
+            "object_key": object_key,
+            "format": fmt,
+            "voice": voice,
+            "byte_size": byte_size,
+            "sha256": sha256,
+        }
+        if clear_audio:
+            updates["audio"] = None
+        await sb.table("tts_cache").update(updates).eq("key", key).execute()
 
     # ------------------------------------------------------------------ #
     # PROFILE PHOTOS (proposed migration 025)
@@ -1549,6 +1639,19 @@ class SupabaseRepository(DatabaseRepository):
             {"status": "cancelled"}
         ).eq("user_id", user_id).execute()
 
+    async def get_subscription(self, user_id: str) -> Optional[Dict[str, Any]]:
+        sb = await self._client()
+        r = await (
+            sb.table("subscriptions")
+            .select("*")
+            .eq("user_id", user_id)
+            .order("started_at", desc=True)
+            .limit(1)
+            .maybe_single()
+            .execute()
+        )
+        return _normalize_doc(r.data if r is not None else None)
+
     # ------------------------------------------------------------------ #
     # SEED / STARTUP
     # ------------------------------------------------------------------ #
@@ -1632,7 +1735,7 @@ class SupabaseRepository(DatabaseRepository):
         if content_collection:                      # migration 030 (words_collection_status index)
             q = q.eq("content_collection", content_collection)
         if search:
-            q = q.ilike("headword", f"%{search}%")
+            q = q.ilike("headword", f"%{escape_like(search)}%")
         end = offset + limit - 1
         r = await q.order("created_at", desc=True).range(offset, end).execute()
         return (r.count or 0), _normalize_docs(r.data or [])

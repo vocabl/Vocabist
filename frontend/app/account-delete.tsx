@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { View, Pressable, TextInput } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuery } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
@@ -10,8 +9,6 @@ import { Icon } from '@/src/components/Icon';
 import { useAuth } from '@/src/auth/AuthContext';
 import { api, ApiError } from '@/src/api/client';
 import { KeyboardAwareScrollView } from '@/src/components/Scrollable';
-
-type Providers = { email: boolean; google: boolean };
 
 /**
  * Two steps: read what will be deleted, then confirm with your password (or,
@@ -31,7 +28,6 @@ export default function AccountDelete() {
   const [error, setError] = useState<string | null>(null);
   // Google-only accounts have no password; the server tells us by rejecting a password.
   const [usesEmailConfirm, setUsesEmailConfirm] = useState(false);
-  useQuery({ queryKey: ['auth-providers'], queryFn: () => api<Providers>('/auth/providers', { auth: false }) });
 
   const del = async () => {
     setBusy(true);
