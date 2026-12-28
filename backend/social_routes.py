@@ -18,13 +18,28 @@ def build_social_router(
     get_social_repo: Callable,
     get_pv_repo: Callable,
     is_admin_user: Callable,
+    get_rate_limit_repo: Optional[Callable] = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/social", tags=["social-communities"])
     _limiter = ss.SocialRateLimiter()
 
     def _check_rate(bucket: str, uid: str, limit: int = 30, window_seconds: int = 60) -> None:
         if not _limiter.allow(bucket, uid, limit=limit, window_seconds=window_seconds):
-            raise HTTPException(status_code=429, detail=f"Rate limit exceeded for {bucket}. Please wait.")
+            raise HTTPException(
+                status_code=429,
+                detail=f"Rate limit exceeded for {bucket}. Please wait.",
+                headers={"Retry-After": str(max(1, int(window_seconds)))},
+            )
+
+    async def _rl(policy_name: str, uid: str, fallback_limit: int = 30, window_seconds: int = 60) -> None:
+        """Apply shared PostgreSQL rate_limit_hit (Migration 031) when configured, else bounded local LRU."""
+        if get_rate_limit_repo is not None:
+            import rate_limit
+            rl_repo = get_rate_limit_repo()
+            if rl_repo is not None and policy_name in rate_limit.POLICIES:
+                await rate_limit.consume(rl_repo, policy_name, uid)
+                return
+        _check_rate(policy_name, uid, limit=fallback_limit, window_seconds=window_seconds)
 
     def _srepo() -> ss.BaseSocialRepository:
         try:
@@ -428,6 +443,14 @@ def build_social_router(
                 raise HTTPException(status_code=404, detail="Activity not found.")
             if await srepo.is_blocked_either_way(uid, act["actor_id"]):
                 raise HTTPException(status_code=403, detail="Cannot react to this activity.")
+            if act.get("visibility") == "private" and act["actor_id"] != uid:
+                raise HTTPException(status_code=403, detail="Cannot react to a private activity.")
+            if act.get("visibility") == "followers" and act["actor_id"] != uid and not await srepo.is_following(uid, act["actor_id"]):
+                raise HTTPException(status_code=403, detail="Followers only.")
+            if act.get("community_id"):
+                comm = await srepo.get_community(str(act["community_id"]))
+                if comm and comm.get("visibility") == "private":
+                    await _require_community_role(srepo, str(act["community_id"]), uid, "member")
             return {"reaction": await srepo.set_reaction(activity_id, uid, reaction)}
         except HTTPException:
             raise
@@ -437,6 +460,7 @@ def build_social_router(
     @router.post("/feed/{activity_id}/comments")
     async def social_comment_activity(activity_id: str, body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
         uid = user["user_id"]
+        await _rl("social_reply_create", uid, fallback_limit=30, window_seconds=60)
         text = ss.clean_text(body.get("body"), 600)
         if not text:
             raise HTTPException(status_code=422, detail="body is required.")
@@ -447,6 +471,14 @@ def build_social_router(
                 raise HTTPException(status_code=404, detail="Activity not found.")
             if await srepo.is_blocked_either_way(uid, act["actor_id"]):
                 raise HTTPException(status_code=403, detail="Cannot comment on this activity.")
+            if act.get("visibility") == "private" and act["actor_id"] != uid:
+                raise HTTPException(status_code=403, detail="Cannot comment on a private activity.")
+            if act.get("visibility") == "followers" and act["actor_id"] != uid and not await srepo.is_following(uid, act["actor_id"]):
+                raise HTTPException(status_code=403, detail="Followers only.")
+            if act.get("community_id"):
+                comm = await srepo.get_community(str(act["community_id"]))
+                if comm and comm.get("visibility") == "private":
+                    await _require_community_role(srepo, str(act["community_id"]), uid, "member")
             cmt = await srepo.add_comment({"id": ss.new_id("cmt"), "activity_id": activity_id, "author_id": uid, "body": text})
             if act["actor_id"] != uid:
                 await srepo.create_notification({
@@ -671,17 +703,25 @@ def build_social_router(
 
     @router.get("/communities/{cid}/discussions")
     async def social_list_discussions(cid: str, post_type: Optional[str] = None, limit: int = Query(30, ge=1, le=50), user: dict = Depends(get_current_user)):
+        uid = user["user_id"]
         srepo = _srepo()
         try:
             comm = await srepo.get_community(cid)
-            if not comm:
+            if not comm or comm.get("is_archived"):
                 raise HTTPException(status_code=404, detail="Community not found.")
             if comm.get("visibility") == "private":
-                await _require_community_role(srepo, cid, user["user_id"], "member")
+                await _require_community_role(srepo, cid, uid, "member")
             rows = await srepo.list_discussions(community_id=cid, limit=100)
-            if post_type:
-                rows = [r for r in rows if r.get("post_type") == post_type]
-            return {"discussions": rows[:limit]}
+            out = []
+            for r in rows:
+                if post_type and r.get("post_type") != post_type:
+                    continue
+                if r["author_id"] != uid and await srepo.is_blocked_either_way(uid, r["author_id"]):
+                    continue
+                out.append(r)
+                if len(out) >= limit:
+                    break
+            return {"discussions": out}
         except HTTPException:
             raise
         except Exception as exc:
@@ -690,6 +730,7 @@ def build_social_router(
     @router.post("/discussions/{did}/replies")
     async def social_reply_discussion(did: str, body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
         uid = user["user_id"]
+        await _rl("social_reply_create", uid, fallback_limit=30, window_seconds=60)
         text = ss.clean_text(body.get("body"), 2000)
         if not text:
             raise HTTPException(status_code=422, detail="body is required.")
@@ -700,6 +741,8 @@ def build_social_router(
                 raise HTTPException(status_code=404, detail="Discussion not found.")
             if disc.get("is_locked"):
                 raise HTTPException(status_code=403, detail="Discussion is locked.")
+            if disc["author_id"] != uid and await srepo.is_blocked_either_way(uid, disc["author_id"]):
+                raise HTTPException(status_code=403, detail="Cannot reply to this discussion.")
             await _require_community_role(srepo, disc["community_id"], uid, "member")
             rep = await srepo.create_reply({
                 "id": ss.new_id("rep"), "discussion_id": did,
@@ -1290,6 +1333,8 @@ def build_social_router(
             rep = await srepo.get_report(report_id)
             if not rep:
                 raise HTTPException(status_code=404, detail="Report not found.")
+            if rep.get("status") in ("dismissed", "actioned"):
+                raise HTTPException(status_code=409, detail="Report has already been resolved.")
             status_map = {"dismiss": "dismissed", "remove_content": "actioned", "restrict": "actioned", "escalate": "escalated"}
             upd = await srepo.update_report(report_id, {"status": status_map[action], "assigned_to": user["user_id"], "resolution_note": note})
             if action == "remove_content":
@@ -1313,6 +1358,7 @@ def build_social_router(
     @router.get("/discover")
     async def social_discover(q: Optional[str] = None, level: Optional[str] = None, user: dict = Depends(get_current_user)):
         uid = user["user_id"]
+        await _rl("social_discover", uid, fallback_limit=60, window_seconds=60)
         ql = (q or "").strip().lower()
         srepo = _srepo()
         try:
@@ -1333,8 +1379,26 @@ def build_social_router(
                 if p.get("is_mentor"):
                     mentors.append(san)
             comms = [c for c in await srepo.list_communities(limit=50) if c.get("visibility") == "public" and (not ql or ql in c["name"].lower())]
-            cols = [c for c in await srepo.list_shared_collections(limit=50) if c.get("visibility") == "public" and (not ql or ql in c["title"].lower())]
-            chals = [c for c in await srepo.list_challenges(limit=30) if not ql or ql in c["title"].lower()]
+            cols = []
+            for c in await srepo.list_shared_collections(limit=50):
+                if c.get("visibility") != "public":
+                    continue
+                if c["owner_id"] != uid and await srepo.is_blocked_either_way(uid, c["owner_id"]):
+                    continue
+                if ql and ql not in c["title"].lower():
+                    continue
+                cols.append(c)
+            user_comm_ids = {c["id"] for c in await srepo.list_user_communities(uid)}
+            chals = []
+            for c in await srepo.list_challenges(limit=30):
+                cid = c.get("community_id")
+                if cid and cid not in user_comm_ids:
+                    comm = await srepo.get_community(str(cid))
+                    if comm and comm.get("visibility") == "private":
+                        continue
+                if ql and ql not in c["title"].lower():
+                    continue
+                chals.append(c)
             return {"learners": learners[:20], "mentors": mentors[:10], "communities": comms[:20], "collections": cols[:20], "challenges": chals[:20]}
         except Exception as exc:
             _handle_err(exc)
