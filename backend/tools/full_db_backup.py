@@ -55,20 +55,20 @@ MIGRATION_PROBES = [
     ("001_reference_tables", "SELECT to_regclass('public.topics') IS NOT NULL AND to_regclass('public.exams') IS NOT NULL"),
     ("002_word_tables", "SELECT to_regclass('public.words') IS NOT NULL"),
     ("003_user_tables", "SELECT to_regclass('public.users') IS NOT NULL AND to_regclass('public.profiles') IS NOT NULL AND to_regclass('public.user_sessions') IS NOT NULL"),
-    ("004_progress_tables", "SELECT to_regclass('public.word_progress') IS NOT NULL"),
+    ("004_progress_tables", "SELECT to_regclass('public.user_word_progress') IS NOT NULL"),
     ("006_analytics_table", "SELECT to_regclass('public.analytics_events') IS NOT NULL"),
     ("010_password_reset_tokens", "SELECT to_regclass('public.password_reset_tokens') IS NOT NULL"),
     ("013_record_answer_rpc", "SELECT to_regprocedure('public.record_answer(text,text,text,date,integer,integer,jsonb,jsonb,integer,boolean)') IS NOT NULL"),
     ("015_learning_sessions", "SELECT to_regclass('public.learning_sessions') IS NOT NULL"),
-    ("025_user_avatars", "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='avatar_url')"),
+    ("025_user_avatars", "SELECT to_regclass('public.user_avatars') IS NOT NULL"),
     ("027_ai_generation_jobs", "SELECT to_regclass('public.ai_generation_jobs') IS NOT NULL"),
-    ("029_ai_operational_state", "SELECT to_regclass('public.ai_operational_state') IS NOT NULL"),
+    ("029_ai_operational_state", "SELECT to_regclass('public.ai_settings') IS NOT NULL"),
     ("030_content_collections", "SELECT to_regclass('public.listening_exercises') IS NOT NULL"),
     ("031_security_rate_limit", "SELECT to_regprocedure('public.rate_limit_hit(text,integer,integer,integer)') IS NOT NULL"),
-    ("032_tts_cache_r2", "SELECT to_regclass('public.tts_cache_r2') IS NOT NULL"),
-    ("033_adaptive_intelligence", "SELECT to_regclass('public.adaptive_learner_profiles') IS NOT NULL"),
-    ("034_exam_intelligence", "SELECT to_regclass('public.exam_readiness_snapshots') IS NOT NULL"),
-    ("035_indian_exam_sources", "SELECT to_regclass('public.exam_content_sources') IS NOT NULL"),
+    ("032_tts_cache_r2", "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='tts_cache' AND column_name='object_key')"),
+    ("033_adaptive_intelligence", "SELECT to_regclass('public.learner_error_events') IS NOT NULL"),
+    ("034_exam_intelligence", "SELECT to_regclass('public.exam_word_links') IS NOT NULL"),
+    ("035_indian_exam_sources", "SELECT to_regclass('public.exam_sources') IS NOT NULL"),
     ("036_raman_conversations", "SELECT to_regclass('public.raman_conversations') IS NOT NULL"),
     ("037_vocabist_games", "SELECT to_regclass('public.game_sessions') IS NOT NULL"),
     ("038_games_persistence", "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='game_sessions' AND column_name='version')"),
@@ -207,9 +207,32 @@ def _inspect_db(uri: str, env: dict) -> dict:
         env,
     ) or []
 
+    non_system_schemas = _psql_json(
+        uri,
+        """
+        SELECT n.nspname AS schema,
+               count(c.oid) FILTER (WHERE c.relkind IN ('r', 'p')) AS tables
+        FROM pg_namespace n
+        LEFT JOIN pg_class c ON c.relnamespace = n.oid
+        WHERE n.nspname NOT LIKE 'pg_%' AND n.nspname <> 'information_schema'
+        GROUP BY n.nspname
+        ORDER BY n.nspname
+        """,
+        env,
+    ) or []
+
+    supabase_aux = {}
+    if _psql_scalar(uri, "SELECT to_regclass('auth.users') IS NOT NULL AND has_table_privilege('auth.users', 'SELECT');", env) == "t":
+        supabase_aux["auth_users_count"] = int(_psql_scalar(uri, "SELECT count(*) FROM auth.users;", env))
+    if _psql_scalar(uri, "SELECT to_regclass('storage.buckets') IS NOT NULL AND has_table_privilege('storage.buckets', 'SELECT') AND to_regclass('storage.objects') IS NOT NULL AND has_table_privilege('storage.objects', 'SELECT');", env) == "t":
+        supabase_aux["storage_buckets_count"] = int(_psql_scalar(uri, "SELECT count(*) FROM storage.buckets;", env))
+        supabase_aux["storage_objects_count"] = int(_psql_scalar(uri, "SELECT count(*) FROM storage.objects;", env))
+
     return {
         "server_version": server_ver,
         "database": db_name,
+        "non_system_schemas": non_system_schemas,
+        "supabase_auth_storage_counts": supabase_aux,
         "extensions": exts,
         "public_table_count": len(table_counts),
         "table_counts": table_counts,
