@@ -516,6 +516,27 @@ class DatabaseRepository:
     async def increment_user_xp(self, user_id: str, amount: int) -> None:
         raise NotImplementedError
 
+    async def award_xp_idempotent(
+        self, user_id: str, amount: int, attempt_id: Optional[str]
+    ) -> Dict[str, Any]:
+        """Award XP once per attempt_id; defaults to increment_user_xp when attempt_id is None."""
+        if not attempt_id:
+            await self.increment_user_xp(user_id, amount)
+            return {"ok": True, "xp_awarded": amount, "xp_gain": amount, "duplicate": False}
+        ledger = getattr(self, "_in_memory_xp_ledger", None)
+        if ledger is None:
+            ledger = {}
+            setattr(self, "_in_memory_xp_ledger", ledger)
+        prior = ledger.get(attempt_id)
+        if prior is not None:
+            if prior["user_id"] != user_id or prior["amount"] != amount:
+                raise ValueError("attempt_id already bound to different user or amount")
+            return {**prior["result"], "duplicate": True, "xp_gain": 0}
+        await self.increment_user_xp(user_id, amount)
+        res = {"ok": True, "attempt_id": attempt_id, "xp_awarded": amount, "xp_gain": amount, "duplicate": False}
+        ledger[attempt_id] = {"user_id": user_id, "amount": amount, "result": res}
+        return res
+
     # ------------------------------------------------------------------ #
     # DOMAIN: PRACTICE SESSION COMPLETION
     # ------------------------------------------------------------------ #

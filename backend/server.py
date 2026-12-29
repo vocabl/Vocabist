@@ -2093,11 +2093,21 @@ async def _start_new_word_atomic(uid, body, word_meta, correct, correct_answer, 
         log.warning("start_new_word: unexpected result")
         raise HTTPException(status_code=503, detail=ANSWER_NOT_SAVED_MESSAGE)
     xp_gain = 10 if correct else 2
+    dup_xp = False
     try:
-        await repo.increment_user_xp(uid, xp_gain)      # after the commit; the answer is already saved
+        if aid and hasattr(repo, "award_xp_idempotent"):
+            xp_res = await repo.award_xp_idempotent(uid, xp_gain, aid)
+            dup_xp = bool((xp_res or {}).get("duplicate"))
+        else:
+            await repo.increment_user_xp(uid, xp_gain)      # after the commit; the answer is already saved
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail="Attempt ID conflict") from e
     except Exception as e:
         log.warning("xp increment failed after a new word was saved: %s", type(e).__name__)
-    result = _answer_result(correct, correct_answer, updated, xp_gain, False)
+    result = _answer_result(correct, correct_answer, updated, 0 if dup_xp else xp_gain, False)
+    if dup_xp:
+        result["duplicate"] = True
+        result["xp_awarded"] = xp_gain
     _remember_attempt(uid, aid, result)
     return result
 
@@ -2115,7 +2125,22 @@ async def _apply_answer(uid, body, word_meta, correct, correct_answer, sid, aid,
     was_mastered = bool(prev and prev.get("status") == "MASTERED")
     await repo.upsert_word_progress(uid, body.word_id, updated_full)
     xp_gain = 10 if correct else 2
-    await repo.increment_user_xp(uid, xp_gain)
+    dup_xp = False
+    if aid and hasattr(repo, "award_xp_idempotent"):
+        try:
+            xp_res = await repo.award_xp_idempotent(uid, xp_gain, aid)
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail="Attempt ID conflict") from e
+        dup_xp = bool((xp_res or {}).get("duplicate"))
+    else:
+        await repo.increment_user_xp(uid, xp_gain)
+
+    if dup_xp:
+        result = _answer_result(correct, correct_answer, updated, 0, False)
+        result["duplicate"] = True
+        result["xp_awarded"] = xp_gain
+        _remember_attempt(uid, aid, result)
+        return result
 
     just_mastered = updated["status"] == "MASTERED" and not was_mastered
     if just_mastered:

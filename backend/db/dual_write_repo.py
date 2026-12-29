@@ -315,6 +315,20 @@ class DualWriteRepository:  # intentionally NOT inheriting DatabaseRepository
         except Exception as e:
             log.warning(f"[dw] increment_user_xp mirror failed: {e}")
 
+    async def award_xp_idempotent(
+        self, user_id: str, amount: int, attempt_id: Optional[str]
+    ) -> Dict[str, Any]:
+        if not attempt_id:
+            await self.increment_user_xp(user_id, amount)
+            return {"ok": True, "xp_awarded": amount, "xp_gain": amount, "duplicate": False}
+        res = await self._supabase.award_xp_idempotent(user_id, amount, attempt_id)
+        if not res.get("duplicate"):
+            try:
+                await self._mongo.increment_user_xp(user_id, amount)
+            except Exception as e:
+                log.warning(f"[dw] mongo XP mirror failed after durable Supabase award: {e}")
+        return res
+
     # Practice session completion
     async def complete_practice_session(
         self,
