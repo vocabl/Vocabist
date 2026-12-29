@@ -22,14 +22,30 @@ function clientIdForPlatform(): string | undefined {
 }
 
 /** Renders "Continue with Google" only when this build and the server both support it. */
-export function GoogleSignInButton() {
+export function GoogleSignInButton({ onAvailabilityChange }: { onAvailabilityChange?: (available: boolean) => void } = {}) {
   const [serverEnabled, setServerEnabled] = useState(false);
+  const hasClientId = !!clientIdForPlatform();
   useEffect(() => {
+    let alive = true;
+    if (!hasClientId) {
+      onAvailabilityChange?.(false);
+      return;
+    }
     api<{ google: boolean }>('/auth/providers', { auth: false, timeoutMs: 8000 })
-      .then((p) => setServerEnabled(!!p.google))
-      .catch(() => setServerEnabled(false));
-  }, []);
-  if (!clientIdForPlatform() || !serverEnabled) return null;
+      .then((p) => {
+        if (!alive) return;
+        const ok = !!p.google;
+        setServerEnabled(ok);
+        onAvailabilityChange?.(ok);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setServerEnabled(false);
+        onAvailabilityChange?.(false);
+      });
+    return () => { alive = false; };
+  }, [hasClientId, onAvailabilityChange]);
+  if (!hasClientId || !serverEnabled) return null;
   return <GoogleButtonInner />;
 }
 

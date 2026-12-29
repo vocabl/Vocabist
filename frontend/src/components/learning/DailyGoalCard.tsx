@@ -29,6 +29,10 @@ type Props = {
   streakText?: string | null;
   /** Title once the target is reached. */
   completeTitle?: string;
+  /** Thoughtful first-session presentation when the learner has no history yet. */
+  isNew?: boolean;
+  /** Real saved preference chips shown on the first-session card (e.g. level, variety, daily time). */
+  planTags?: string[];
 };
 
 function plural(n: number, one: string, many = `${one}s`) {
@@ -50,17 +54,19 @@ function remainingLine(r: Props['remaining']): string | null {
  */
 export function DailyGoalCard({
   done, target, today, remaining, primaryAction, secondaryAction, testID,
-  note, nextText, streakText, completeTitle = "Today's goal is done",
+  note, nextText, streakText, completeTitle = "Today's goal is done", isNew = false, planTags,
 }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const ratio = target > 0 ? Math.max(0, Math.min(1, done / target)) : 0;
   const pct = Math.round(ratio * 100);
   const complete = target > 0 && done >= target;
+  const firstSession = isNew && done === 0 && !complete;
   const next = nextText !== undefined ? nextText : remainingLine(remaining);
 
   return (
-    <View style={[styles.card, complete && styles.cardComplete]} testID={testID}>
+    <View style={[styles.card, firstSession && styles.cardFirst, complete && styles.cardComplete]} testID={testID}>
+      {firstSession ? <View style={styles.accentStripe} /> : null}
       <View style={styles.heroRow}>
         <View style={styles.heroCopy}>
           <AppText
@@ -68,7 +74,7 @@ export function DailyGoalCard({
             color={complete ? colors.success : colors.accent}
             style={styles.overline}
           >
-            Daily goal · words practised
+            {firstSession ? 'Your first session · Ready' : 'Daily goal · words practised'}
           </AppText>
           <AppText variant="title" accessibilityRole="header" style={styles.title}>
             {complete ? completeTitle : goalLabel({ done, target })}
@@ -81,7 +87,7 @@ export function DailyGoalCard({
         </View>
         <ProgressRing
           size={78}
-          strokeWidth={8}
+          strokeWidth={firstSession ? 6 : 8}
           progress={ratio}
           color={complete ? colors.success : colors.brand}
           track={colors.track}
@@ -91,6 +97,8 @@ export function DailyGoalCard({
           centerNode={
             complete ? (
               <Icon name="check-bold" size={26} color={colors.success} />
+            ) : firstSession ? (
+              <Icon name="book-open-page-variant-outline" size={26} color={colors.brand} />
             ) : (
               <AppText variant="heading" color={colors.brand} numberOfLines={1} adjustsFontSizeToFit>
                 {pct}%
@@ -100,7 +108,22 @@ export function DailyGoalCard({
         />
       </View>
 
+      {firstSession && planTags && planTags.length > 0 ? (
+        <View style={styles.tagsRow} testID="first-session-tags">
+          {planTags.map((tag) => (
+            <View key={tag} style={styles.tag}>
+              <AppText variant="caption" color={colors.onBrandTertiary}>{tag}</AppText>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
       <View style={styles.metricsTray}>
+        {firstSession ? (
+          <AppText variant="overline" color={colors.muted} style={styles.trayLabel}>
+            Starts filling as you practise
+          </AppText>
+        ) : null}
         <DayMetrics today={today} explain />
       </View>
 
@@ -150,7 +173,19 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors.border,
     padding: t.spacing.xl,
+    overflow: 'hidden',
     ...t.shadow.md,
+  },
+  cardFirst: {
+    borderColor: t.colors.borderStrong,
+  },
+  accentStripe: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
+    backgroundColor: t.colors.accent,
   },
   cardComplete: {
     borderColor: t.colors.success,
@@ -174,12 +209,30 @@ const useStyles = makeStyles((t) => ({
   note: {
     marginTop: 6,
   },
+  tagsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: t.spacing.md,
+  },
+  tag: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: t.radius.pill,
+    backgroundColor: t.colors.brandTertiary,
+  },
   metricsTray: {
     marginTop: t.spacing.lg,
     backgroundColor: t.colors.surfaceTertiary,
     borderRadius: t.radius.md,
     paddingHorizontal: t.spacing.md,
     paddingVertical: t.spacing.sm,
+  },
+  trayLabel: {
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    fontSize: 11,
+    marginBottom: 4,
   },
   infoRow: {
     flexDirection: 'row',

@@ -79,26 +79,51 @@ export default function GetStarted() {
   };
 
   const suggestion = useMemo(() => suggestedCountry(deviceLocales()), []);
+  const stageLabels: Record<(typeof STEPS)[number], string> = {
+    english: t('onb.english.title'),
+    goals: t('onb.goals.title'),
+    routine: t('onb.routine.title'),
+  };
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]} testID="get-started">
       <View style={styles.top}>
-        <Pressable onPress={back} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('common.back')} testID="onb-back">
-          <Icon name="chevron-left" size={28} color={colors.onSurface} />
+        <Pressable
+          onPress={back}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+          testID="onb-back"
+          style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.7 }]}
+        >
+          <Icon name="chevron-left" size={24} color={colors.onSurface} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <AppText variant="caption" color={colors.muted}>{t('common.stepOf', { current: step + 1, total: STEPS.length })}</AppText>
-          <ProgressBar value={(step + 1) / STEPS.length} height={4} style={{ marginTop: 6 }} />
+          <View style={styles.stepMeta}>
+            <AppText variant="label" color={colors.onSurface}>{stageLabels[current]}</AppText>
+            <AppText variant="caption" color={colors.muted}>{t('common.stepOf', { current: step + 1, total: STEPS.length })}</AppText>
+          </View>
+          <ProgressBar value={(step + 1) / STEPS.length} height={5} color={colors.brand} style={{ marginTop: 6 }} />
+          <View style={styles.segments}>
+            {STEPS.map((s, idx) => (
+              <View key={s} style={[styles.segmentDot, idx <= step && styles.segmentDotOn, idx === step && styles.segmentDotCurrent]} />
+            ))}
+          </View>
         </View>
       </View>
 
-      <ScrollView resetKey={step} contentContainerStyle={[styles.body, { paddingBottom: 24 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView resetKey={step} contentContainerStyle={[styles.body, { paddingBottom: 28 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <OnboardingStages stage={current} value={draft} onChange={change} t={t} suggestedCountry={suggestion} />
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
         {last ? (
-          <Button testID="onb-start" label={t('onb.createAccount')} onPress={finish} />
+          <>
+            <AppText variant="caption" color={colors.muted} style={styles.reassure}>
+              Free account · Your choices are saved automatically
+            </AppText>
+            <Button testID="onb-start" label={t('onb.createAccount')} icon="arrow-right" onPress={finish} />
+          </>
         ) : (
           <Button testID="onb-continue" label={t('common.continue')} onPress={next} />
         )}
@@ -114,8 +139,38 @@ export default function GetStarted() {
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.surface },
-  top: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, marginBottom: t.spacing.md },
-  body: { paddingHorizontal: t.spacing.xl, paddingTop: t.spacing.md },
-  footer: { paddingHorizontal: t.spacing.xl, paddingTop: t.spacing.md, borderTopWidth: 1, borderTopColor: t.colors.divider, backgroundColor: t.colors.surface },
-  skip: { alignItems: 'center', paddingVertical: 12 },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing.md,
+    paddingHorizontal: t.spacing.lg,
+    paddingBottom: t.spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.divider,
+  },
+  backBtn: {
+    width: t.layout.minTouch,
+    height: t.layout.minTouch,
+    borderRadius: t.radius.pill,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceSecondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.sm },
+  segments: { flexDirection: 'row', gap: 6, marginTop: 6 },
+  segmentDot: { flex: 1, height: 2, borderRadius: 1, backgroundColor: t.colors.divider },
+  segmentDotOn: { backgroundColor: t.colors.brand, opacity: 0.4 },
+  segmentDotCurrent: { backgroundColor: t.colors.accent, opacity: 1 },
+  body: { paddingHorizontal: t.layout.screenPadding, paddingTop: t.spacing.lg },
+  footer: {
+    paddingHorizontal: t.layout.screenPadding,
+    paddingTop: t.spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: t.colors.divider,
+    backgroundColor: t.colors.surface,
+  },
+  reassure: { textAlign: 'center', marginBottom: t.spacing.sm },
+  skip: { alignItems: 'center', paddingVertical: 12, minHeight: t.layout.minTouch, justifyContent: 'center' },
 }));

@@ -2,12 +2,12 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { storage } from '@/src/utils/storage';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
 import { Icon } from '@/src/components/Icon';
 import { ProgressBar } from '@/src/components/ProgressBar';
+import { storage } from '@/src/utils/storage';
 import { useAuth } from '@/src/auth/AuthContext';
 import { useToast } from '@/src/components/Toast';
 import { api, ApiError } from '@/src/api/client';
@@ -86,6 +86,11 @@ export default function Onboarding() {
 
   const stage = ONBOARDING_STAGES[step];
   const last = step === ONBOARDING_STAGES.length - 1;
+  const stageLabels: Record<(typeof ONBOARDING_STAGES)[number], string> = {
+    english: t('onb.english.title'),
+    goals: t('onb.goals.title'),
+    routine: t('onb.routine.title'),
+  };
 
   const finish = async () => {
     setSaving(true);
@@ -116,9 +121,14 @@ export default function Onboarding() {
 
   if (applyingDraft) {
     return (
-      <View style={[styles.container, { paddingTop: insets.top + 8, alignItems: 'center', justifyContent: 'center' }]} testID="onboarding-applying">
-        <ActivityIndicator color={colors.brand} />
-        <AppText variant="body" color={colors.muted} style={{ marginTop: 12 }}>Setting up your plan…</AppText>
+      <View style={[styles.container, styles.applying]} testID="onboarding-applying">
+        <View style={styles.applyingCard}>
+          <ActivityIndicator color={colors.brand} size="small" />
+          <AppText variant="editorial" style={{ marginTop: 14, textAlign: 'center' }}>Personalising your plan</AppText>
+          <AppText variant="caption" color={colors.muted} style={{ marginTop: 4, textAlign: 'center' }}>
+            Applying your preferences and preparing your first session…
+          </AppText>
+        </View>
       </View>
     );
   }
@@ -126,12 +136,27 @@ export default function Onboarding() {
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]} testID="onboarding">
       <View style={styles.top}>
-        <Pressable testID="onboarding-back" onPress={back} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('common.back')}>
-          <Icon name="chevron-left" size={28} color={colors.onSurface} />
+        <Pressable
+          testID="onboarding-back"
+          onPress={back}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+          style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.7 }]}
+        >
+          <Icon name="chevron-left" size={24} color={colors.onSurface} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <AppText variant="caption" color={colors.muted}>{t('common.stepOf', { current: step + 1, total: ONBOARDING_STAGES.length })}</AppText>
-          <ProgressBar value={(step + 1) / ONBOARDING_STAGES.length} height={4} style={{ marginTop: 6 }} />
+          <View style={styles.stepMeta}>
+            <AppText variant="label" color={colors.onSurface}>{stageLabels[stage]}</AppText>
+            <AppText variant="caption" color={colors.muted}>{t('common.stepOf', { current: step + 1, total: ONBOARDING_STAGES.length })}</AppText>
+          </View>
+          <ProgressBar value={(step + 1) / ONBOARDING_STAGES.length} height={5} color={colors.brand} style={{ marginTop: 6 }} />
+          <View style={styles.segments}>
+            {ONBOARDING_STAGES.map((s, idx) => (
+              <View key={s} style={[styles.segmentDot, idx <= step && styles.segmentDotOn, idx === step && styles.segmentDotCurrent]} />
+            ))}
+          </View>
         </View>
       </View>
 
@@ -142,7 +167,7 @@ export default function Onboarding() {
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
         {last ? (
-          <Button testID="onboarding-next" label={t('onb.startLearning')} onPress={finish} loading={saving} />
+          <Button testID="onboarding-next" label={t('onb.startLearning')} icon="arrow-right" onPress={finish} loading={saving} />
         ) : (
           <Button testID="onboarding-next" label={t('common.continue')} onPress={() => setStep((s) => s + 1)} />
         )}
@@ -158,8 +183,49 @@ export default function Onboarding() {
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.surface },
-  top: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, marginBottom: t.spacing.md },
-  body: { paddingHorizontal: t.spacing.xl, paddingTop: t.spacing.md, paddingBottom: t.spacing.xl },
-  footer: { paddingHorizontal: t.spacing.xl, paddingTop: t.spacing.md, borderTopWidth: 1, borderTopColor: t.colors.divider, backgroundColor: t.colors.surface },
-  skip: { alignItems: 'center', paddingVertical: 12 },
+  applying: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: t.spacing.xl },
+  applyingCard: {
+    alignItems: 'center',
+    paddingVertical: t.spacing.xl,
+    paddingHorizontal: t.spacing.xl,
+    borderRadius: t.radius.lg,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceSecondary,
+    width: '100%',
+    maxWidth: 340,
+  },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing.md,
+    paddingHorizontal: t.spacing.lg,
+    paddingBottom: t.spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.divider,
+  },
+  backBtn: {
+    width: t.layout.minTouch,
+    height: t.layout.minTouch,
+    borderRadius: t.radius.pill,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceSecondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.sm },
+  segments: { flexDirection: 'row', gap: 6, marginTop: 6 },
+  segmentDot: { flex: 1, height: 2, borderRadius: 1, backgroundColor: t.colors.divider },
+  segmentDotOn: { backgroundColor: t.colors.brand, opacity: 0.4 },
+  segmentDotCurrent: { backgroundColor: t.colors.accent, opacity: 1 },
+  body: { paddingHorizontal: t.layout.screenPadding, paddingTop: t.spacing.lg, paddingBottom: t.spacing.xl },
+  footer: {
+    paddingHorizontal: t.layout.screenPadding,
+    paddingTop: t.spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: t.colors.divider,
+    backgroundColor: t.colors.surface,
+  },
+  skip: { alignItems: 'center', paddingVertical: 12, minHeight: t.layout.minTouch, justifyContent: 'center' },
 }));
