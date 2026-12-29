@@ -196,11 +196,16 @@ async def test_supabase_repo_calls_award_xp_idempotent_rpc():
 
 @pytest.mark.asyncio
 async def test_supabase_repo_translates_22023_conflict_to_value_error():
-    class FakeAPIError(Exception):
-        code = "22023"
+    from postgrest.exceptions import APIError
 
+    api_err = APIError({
+        "code": "22023",
+        "message": "award_xp_idempotent: attempt_id already bound to different user or amount",
+        "details": None,
+        "hint": None,
+    })
     repo = SupabaseRepository.__new__(SupabaseRepository)
-    rpc_exec = AsyncMock(side_effect=FakeAPIError("award_xp_idempotent: attempt_id already bound to different user or amount"))
+    rpc_exec = AsyncMock(side_effect=api_err)
     fake_sb = MagicMock()
     fake_sb.rpc.return_value = SimpleNamespace(execute=rpc_exec)
     repo._client = AsyncMock(return_value=fake_sb)
