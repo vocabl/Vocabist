@@ -1,0 +1,167 @@
+name: Android signed release AAB (manual, vocabist-play-release)
+
+# Opt-in workflow for building a Google Play App Signing upload-key signed AAB.
+# INACTIVE until the owner creates the protected GitHub environment
+# `vocabist-play-release` (with required reviewer) and supplies these secrets:
+#   - ANDROID_UPLOAD_KEYSTORE_BASE64   (base64-encoded .jks / .keystore upload key)
+#   - ANDROID_UPLOAD_STORE_PASSWORD
+#   - ANDROID_UPLOAD_KEY_ALIAS
+#   - ANDROID_UPLOAD_KEY_PASSWORD
+#
+# Never runs on push or pull_request. Never publishes to Google Play.
+# Never falls back to a debug key and never prints signing credentials.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type exactly: build-signed-release-aab"
+        required: true
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-aab-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CI: "1"
+  EXPO_NO_TELEMETRY: "1"
+  EXPO_NO_DOTENV: "1"
+
+jobs:
+  validate-input:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify explicit confirmation
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "build-signed-release-aab" ]; then
+            echo "Refusing to run: confirmation must equal 'build-signed-release-aab'." >&2
+            exit 1
+          fi
+
+  build-signed-aab:
+    needs: validate-input
+    runs-on: ubuntu-24.04
+    environment: vocabist-play-release
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify signing secrets are configured (names only, never values)
+        env:
+          HAS_KS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' }}
+          HAS_SP: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD != '' }}
+          HAS_KA: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS != '' }}
+          HAS_KP: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD != '' }}
+        run: |
+          missing=0
+          [ "$HAS_KS" = "true" ] || { echo "missing secret: ANDROID_UPLOAD_KEYSTORE_BASE64" >&2; missing=1; }
+          [ "$HAS_SP" = "true" ] || { echo "missing secret: ANDROID_UPLOAD_STORE_PASSWORD" >&2; missing=1; }
+          [ "$HAS_KA" = "true" ] || { echo "missing secret: ANDROID_UPLOAD_KEY_ALIAS" >&2; missing=1; }
+          [ "$HAS_KP" = "true" ] || { echo "missing secret: ANDROID_UPLOAD_KEY_PASSWORD" >&2; missing=1; }
+          [ "$missing" -eq 0 ] || exit 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies (lockfile)
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build identifier & checks
+        run: |
+          SRC="$(git log -1 --format=%h --abbrev=7 -- . ':(exclude)docs')"
+          echo "EXPO_PUBLIC_BUILD_ID=$SRC" >> "$GITHUB_ENV"
+          echo "source commit: $SRC; run commit: ${GITHUB_SHA::7}"
+      - name: TypeScript & startup tests
+        working-directory: frontend
+        run: |
+          npm run test:startup
+          npx tsc --noEmit
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+
+      - name: Generate native Android project
+        working-directory: frontend
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Materialise upload keystore (temp path, mode 0600)
+        env:
+          KS_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          umask 077
+          printf '%s' "$KS_B64" | base64 --decode > "$RUNNER_TEMP/vocabist-upload.keystore"
+          chmod 600 "$RUNNER_TEMP/vocabist-upload.keystore"
+          echo "ANDROID_UPLOAD_KEYSTORE_PATH=$RUNNER_TEMP/vocabist-upload.keystore" >> "$GITHUB_ENV"
+
+      - name: Configure Gradle release signing (fail-closed)
+        env:
+          ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: bash .github/scripts/android-release-signing.sh frontend/android/app/build.gradle
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Build signed release AAB
+        working-directory: frontend/android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false
+          ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease --no-daemon --stacktrace
+
+      - name: Collect & verify signed AAB
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          AABS=(frontend/android/app/build/outputs/bundle/release/*.aab)
+          [ "${#AABS[@]}" -eq 1 ] || { echo "expected exactly one AAB, found: ${AABS[*]}" >&2; exit 1; }
+          cp "${AABS[0]}" dist/vocabist-release.aab
+          jarsigner -verify dist/vocabist-release.aab >/dev/null
+          SIGNER_CN="$(keytool -printcert -jarfile dist/vocabist-release.aab | awk -F'Owner: ' '/Owner:/{print $2; exit}')"
+          if printf '%s' "$SIGNER_CN" | grep -qi "Android Debug"; then
+            echo "Refusing artifact: AAB is signed with an Android Debug certificate!" >&2
+            exit 1
+          fi
+          SHA="$(sha256sum dist/vocabist-release.aab | awk '{print $1}')"
+          {
+            echo "file: dist/vocabist-release.aab"
+            echo "sha256: $SHA"
+            echo "run_commit: $GITHUB_SHA"
+            echo "build_id: $EXPO_PUBLIC_BUILD_ID"
+            echo "signer_owner: $SIGNER_CN"
+          } | tee dist/release-aab-report.txt
+
+      - name: Remove temporary upload keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/vocabist-upload.keystore"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vocabist-release-aab
+          path: |
+            dist/vocabist-release.aab
+            dist/release-aab-report.txt
+          if-no-files-found: error
+          retention-days: 30
