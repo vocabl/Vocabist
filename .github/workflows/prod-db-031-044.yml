@@ -6,20 +6,22 @@ name: Production migrations 031-044 (manual, vocabist-production-db)
 # Stages:
 #   precheck     Read-only inspection of 020 (h1: tokens), 026 (scenarios CHECK), 028,
 #                031-044 presence, increment_user_xp ACL/search_path, and users/profiles XP.
-#   apply-031-044  Applies 031..044 in order (each with ON_ERROR_STOP=1), runs verify/031..044,
-#                  and verifies users/profiles XP totals and RPC security.
-#                  Requires confirm = apply-031-044 AND a fresh backup run first.
+#   apply-xp-043-044  Applies ONLY 043 and 044 (XP RPC hardening + permanent XP ledger),
+#                     verifies 043/044 + baseline XP preservation. Requires confirm = apply-xp-043-044.
+#   apply-031-044     Applies 031..044 in order (each with ON_ERROR_STOP=1), runs verify/031..044,
+#                     and verifies users/profiles XP totals and RPC security.
+#                     Requires confirm = apply-031-044 AND a fresh backup run first.
 
 on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "precheck (read-only) | apply-031-044 (writes 031..044)"
+        description: "precheck (read-only) | apply-xp-043-044 (XP 043+044 only) | apply-031-044 (writes 031..044)"
         type: choice
-        options: [precheck, apply-031-044]
+        options: [precheck, apply-xp-043-044, apply-031-044]
         default: precheck
       confirm:
-        description: 'For apply-031-044, type exactly: apply-031-044'
+        description: 'For apply-xp-043-044 type: apply-xp-043-044 | For apply-031-044 type: apply-031-044'
         type: string
         default: ""
       apply_026:
@@ -50,6 +52,10 @@ jobs:
           STAGE: ${{ inputs.stage }}
           CONFIRM: ${{ inputs.confirm }}
         run: |
+          if [ "$STAGE" = "apply-xp-043-044" ] && [ "$CONFIRM" != "apply-xp-043-044" ]; then
+            echo "::error::apply-xp-043-044 requires confirm=apply-xp-043-044"
+            exit 1
+          fi
           if [ "$STAGE" = "apply-031-044" ] && [ "$CONFIRM" != "apply-031-044" ]; then
             echo "::error::apply-031-044 requires confirm=apply-031-044"
             exit 1
@@ -97,6 +103,57 @@ jobs:
 
           if [ "$STAGE" = "precheck" ]; then
             echo "Precheck complete (read-only)."
+            exit 0
+          fi
+
+          if [ "$STAGE" = "apply-xp-043-044" ]; then
+            echo "=== Stage apply-xp-043-044: Pre-apply identity, XP baseline & ledger/RPC check ==="
+            psql "$DB_URI" -X -v ON_ERROR_STOP=1 -c "
+            SELECT current_database() AS db, current_user AS db_user, current_setting('server_version') AS pg_version;
+            SELECT to_regclass('public.xp_award_ledger') IS NOT NULL AS has_xp_award_ledger,
+                   to_regprocedure('public.award_xp_idempotent(text,text,integer)') IS NOT NULL AS has_award_xp_idempotent;
+            SELECT p.proname, pg_get_userbyid(p.proowner) AS owner, p.prosecdef, p.proconfig, p.proacl
+            FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public' AND p.proname IN ('increment_user_xp', 'award_xp_idempotent')
+            ORDER BY p.proname;
+            "
+            BASELINE=$(psql "$DB_URI" -X -t -A -v ON_ERROR_STOP=1 -c "
+            SELECT (SELECT count(*) FROM public.users) || ',' ||
+                   (SELECT coalesce(sum(xp), 0) FROM public.users) || ',' ||
+                   (SELECT count(*) FROM public.profiles) || ',' ||
+                   (SELECT coalesce(sum(xp), 0) FROM public.profiles);
+            ")
+            echo "Pre-apply baseline (users_rows,users_xp,profiles_rows,profiles_xp)=$BASELINE"
+
+            echo "=== Applying 043 & 044 only ==="
+            psql "$DB_URI" -X -v ON_ERROR_STOP=1 -f migrations/proposed/043_harden_increment_user_xp.sql
+            psql "$DB_URI" -X -v ON_ERROR_STOP=1 -f migrations/proposed/044_durable_xp_idempotency.sql
+
+            echo "=== Verifying 043 & 044 ==="
+            psql "$DB_URI" -X -v ON_ERROR_STOP=1 -f migrations/verify/043_functional_check.sql
+            psql "$DB_URI" -X -v ON_ERROR_STOP=1 -f migrations/verify/044_functional_check.sql
+
+            echo "=== Post-apply security & baseline preservation check ==="
+            POST_BASELINE=$(psql "$DB_URI" -X -t -A -v ON_ERROR_STOP=1 -c "
+            SELECT (SELECT count(*) FROM public.users) || ',' ||
+                   (SELECT coalesce(sum(xp), 0) FROM public.users) || ',' ||
+                   (SELECT count(*) FROM public.profiles) || ',' ||
+                   (SELECT coalesce(sum(xp), 0) FROM public.profiles);
+            ")
+            echo "Post-apply baseline (users_rows,users_xp,profiles_rows,profiles_xp)=$POST_BASELINE"
+            if [ "$BASELINE" != "$POST_BASELINE" ]; then
+              echo "::error::XP baseline changed during 043/044 migration ($BASELINE -> $POST_BASELINE)"
+              exit 1
+            fi
+            psql "$DB_URI" -X -v ON_ERROR_STOP=1 -c "
+            SELECT to_regclass('public.xp_award_ledger') IS NOT NULL AS has_xp_award_ledger,
+                   (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.xp_award_ledger'::regclass) AS ledger_rls;
+            SELECT p.proname, pg_get_userbyid(p.proowner) AS owner, p.prosecdef, p.proconfig, p.proacl
+            FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public' AND p.proname IN ('increment_user_xp', 'award_xp_idempotent')
+            ORDER BY p.proname;
+            "
+            echo "Stage apply-xp-043-044 complete."
             exit 0
           fi
 
