@@ -79,8 +79,25 @@ SQL
       log "migration $(basename "$f")"
       psql "$PGURL" -v ON_ERROR_STOP=1 -q -f "$f" >/dev/null
     done
-    # applied in production through the guarded stages m027 / m029; the API needs them (job store, AI state)
-    for f in 027_ai_generation_jobs.sql 029_ai_operational_state.sql 031_security_and_email_verification.sql 032_tts_cache_r2.sql; do
+    # applied in production through the guarded stages m027 / m029 / apply-xp-043-044 / apply-031-042
+    # (030 stays omitted here because deploy-scope-check.yml tests no030 -> with030 -> rolledback)
+    for f in \
+      027_ai_generation_jobs.sql \
+      029_ai_operational_state.sql \
+      031_security_and_email_verification.sql \
+      032_tts_cache_r2.sql \
+      033_adaptive_vocabulary_intelligence.sql \
+      034_exam_vocabulary_intelligence.sql \
+      035_indian_exam_sources_and_review.sql \
+      036_raman_conversations.sql \
+      037_vocabist_games.sql \
+      038_games_persistence_hardening.sql \
+      039_personal_vocabulary_ecosystem.sql \
+      040_offline_learning_sync.sql \
+      041_social_learning_communities.sql \
+      042_games_expansion.sql \
+      043_harden_increment_user_xp.sql \
+      044_durable_xp_idempotency.sql; do
       log "migration proposed/$f"
       psql "$PGURL" -v ON_ERROR_STOP=1 -q -f "$ROOT/backend/migrations/proposed/$f" >/dev/null
     done
