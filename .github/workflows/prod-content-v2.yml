@@ -105,10 +105,10 @@ jobs:
           fi
           printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex (the full SHA-256 of the project ref)"; exit 1; }
           echo "inputs ok"
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Tools
@@ -152,10 +152,10 @@ jobs:
           fi
           printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex (the full SHA-256 of the project ref)"; exit 1; }
           echo "inputs ok"
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Tools
@@ -203,10 +203,10 @@ jobs:
           fi
           printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex (the full SHA-256 of the project ref)"; exit 1; }
           echo "inputs ok"
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Tools
@@ -279,10 +279,10 @@ jobs:
             *) echo "::error::unknown kind"; exit 1 ;;
           esac
           echo "gate inputs ok"
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: PostgreSQL 17 client tools
@@ -348,10 +348,10 @@ jobs:
           printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex"; exit 1; }
           printf '%s' "$NC" | grep -Eqx '[a-z_=0-9,]{1,120}' || { echo "::error::expected_counts has an unexpected form"; exit 1; }
           echo "inputs ok"
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Tools
@@ -402,10 +402,10 @@ jobs:
           printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex"; exit 1; }
           printf '%s' "$NC" | grep -Eqx '[0-9]{1,4}' || { echo "::error::expected_counts must be the plan's apply count"; exit 1; }
           echo "inputs ok"
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Tools

@@ -32,8 +32,8 @@ jobs:
       DB_BACKEND: mongo
       VOCABIST_ALLOW_LEGACY_DB: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
           cache: pip
@@ -54,8 +54,8 @@ jobs:
       MAX_CALLS: ${{ github.event.inputs.max_calls }}
       PYTHONUNBUFFERED: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
           cache: pip
@@ -68,7 +68,7 @@ jobs:
           if [ "$MAX_CALLS" -lt 1 ] || [ "$MAX_CALLS" -gt 40 ]; then echo "::error::max_calls must be 1-40"; exit 1; fi
           python tools/audio_benchmark.py --max-calls "$MAX_CALLS" --out-dir "$RUNNER_TEMP/audio-bench"
           cat "$RUNNER_TEMP/audio-bench/report.md" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: audio-benchmark
