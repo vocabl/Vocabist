@@ -75,17 +75,8 @@ jobs:
           # Write credentials to a 0600 temp file and strip password from URI
           TMPD=$(mktemp -d)
           trap 'rm -rf "$TMPD"' EXIT
-          python3 - <<'PY' "$TMPD/pgpass"
-          import os, sys, urllib.parse
-          u = urllib.parse.urlsplit(os.environ["VOCABIST_PROD_DB_URL"])
-          def esc(s): return s.replace("\\", "\\\\").replace(":", "\\:")
-          line = f"{esc(u.hostname)}:{u.port or 5432}:{esc(urllib.parse.unquote(u.path.lstrip('/') or 'postgres'))}:{esc(urllib.parse.unquote(u.username))}:{esc(urllib.parse.unquote(u.password))}\n"
-          with open(sys.argv[1], "w") as f:
-              f.write(line)
-          os.chmod(sys.argv[1], 0o600)
-          PY
           export PGPASSFILE="$TMPD/pgpass"
-          DB_URI=$(python3 -c 'import os, urllib.parse; u=urllib.parse.urlsplit(os.environ["VOCABIST_PROD_DB_URL"]); print(f"postgresql://{urllib.parse.unquote(u.username)}@{u.hostname}:{u.port or 5432}/{urllib.parse.unquote(u.path.lstrip(\"/\") or \"postgres\")}?sslmode=require")')
+          DB_URI=$(python3 tools/prod_db_conn.py "$TMPD/pgpass")
 
           echo "=== Read-only precheck (020, 026, 028, 031-044, XP baseline) ==="
           psql "$DB_URI" -X -v ON_ERROR_STOP=1 -c "
