@@ -8,20 +8,21 @@ name: Production migrations 031-044 (manual, vocabist-production-db)
 #                031-044 presence, increment_user_xp ACL/search_path, and users/profiles XP.
 #   apply-xp-043-044  Applies ONLY 043 and 044 (XP RPC hardening + permanent XP ledger),
 #                     verifies 043/044 + baseline XP preservation. Requires confirm = apply-xp-043-044.
-#   apply-031-044     Applies 031..044 in order (each with ON_ERROR_STOP=1), runs verify/031..044,
-#                     and verifies users/profiles XP totals and RPC security.
-#                     Requires confirm = apply-031-044 AND a fresh backup run first.
+#   apply-031-042     Applies ONLY remaining 031..042 in order (each with ON_ERROR_STOP=1 and
+#                     immediate verify/03X_functional_check.sql), asserts 043+044 remain intact
+#                     (never reapplies 043/044), and asserts users/profiles XP totals unchanged.
+#                     Requires confirm = apply-031-042 AND a fresh backup run first.
 
 on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "precheck (read-only) | apply-xp-043-044 (XP 043+044 only) | apply-031-044 (writes 031..044)"
+        description: "precheck (read-only) | apply-xp-043-044 (XP 043+044 only) | apply-031-042 (remaining 031..042)"
         type: choice
-        options: [precheck, apply-xp-043-044, apply-031-044]
+        options: [precheck, apply-xp-043-044, apply-031-042]
         default: precheck
       confirm:
-        description: 'For apply-xp-043-044 type: apply-xp-043-044 | For apply-031-044 type: apply-031-044'
+        description: 'For apply-xp-043-044 type: apply-xp-043-044 | For apply-031-042 type: apply-031-042'
         type: string
         default: ""
       apply_026:
@@ -56,8 +57,8 @@ jobs:
             echo "::error::apply-xp-043-044 requires confirm=apply-xp-043-044"
             exit 1
           fi
-          if [ "$STAGE" = "apply-031-044" ] && [ "$CONFIRM" != "apply-031-044" ]; then
-            echo "::error::apply-031-044 requires confirm=apply-031-044"
+          if [ "$STAGE" = "apply-031-042" ] && [ "$CONFIRM" != "apply-031-042" ]; then
+            echo "::error::apply-031-042 requires confirm=apply-031-042"
             exit 1
           fi
           echo "stage=$STAGE"
@@ -70,7 +71,7 @@ jobs:
         working-directory: .
         run: bash .github/scripts/install-pg17-client.sh
 
-      - name: Run precheck or apply 031-044
+      - name: Run precheck or apply migrations
         working-directory: backend
         env:
           VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
@@ -158,6 +159,30 @@ jobs:
             exit 0
           fi
 
+          # Stage apply-031-042: verify 043 & 044 are already live and never reapply them
+          echo "=== Verifying 043 & 044 are already live before applying 031-042 ==="
+          psql "$DB_URI" -X -v ON_ERROR_STOP=1 -c "
+          DO \$\$
+          BEGIN
+            IF to_regclass('public.xp_award_ledger') IS NULL
+               OR to_regprocedure('public.award_xp_idempotent(text,text,integer)') IS NULL
+               OR NOT EXISTS (
+                 SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                 WHERE n.nspname = 'public' AND p.proname = 'increment_user_xp'
+                   AND p.prosecdef AND 'search_path=pg_catalog' = ANY(p.proconfig)
+               ) THEN
+              RAISE EXCEPTION 'apply-031-042 precondition failed: 043/044 must already be live';
+            END IF;
+          END \$\$;
+          "
+          BASELINE=$(psql "$DB_URI" -X -t -A -v ON_ERROR_STOP=1 -c "
+          SELECT (SELECT count(*) FROM public.users) || ',' ||
+                 (SELECT coalesce(sum(xp), 0) FROM public.users) || ',' ||
+                 (SELECT count(*) FROM public.profiles) || ',' ||
+                 (SELECT coalesce(sum(xp), 0) FROM public.profiles);
+          ")
+          echo "Pre-apply baseline (users_rows,users_xp,profiles_rows,profiles_xp)=$BASELINE"
+
           if [ "$APPLY_026" = "true" ]; then
             echo "=== Applying 026 ==="
             psql "$DB_URI" -X -v ON_ERROR_STOP=1 --single-transaction -f migrations/proposed/026_scenario_categories.sql
@@ -167,51 +192,43 @@ jobs:
             psql "$DB_URI" -X -v ON_ERROR_STOP=1 -f migrations/proposed/028_word_key_repairs.sql
           fi
 
-          for f in \
-            migrations/proposed/031_security_and_email_verification.sql \
-            migrations/proposed/032_tts_cache_r2.sql \
-            migrations/proposed/033_adaptive_vocabulary_intelligence.sql \
-            migrations/proposed/034_exam_vocabulary_intelligence.sql \
-            migrations/proposed/035_indian_exam_sources_and_review.sql \
-            migrations/proposed/036_raman_conversations.sql \
-            migrations/proposed/037_vocabist_games.sql \
-            migrations/proposed/038_games_persistence_hardening.sql \
-            migrations/proposed/039_personal_vocabulary_ecosystem.sql \
-            migrations/proposed/040_offline_learning_sync.sql \
-            migrations/proposed/041_social_learning_communities.sql \
-            migrations/proposed/042_games_expansion.sql \
-            migrations/proposed/043_harden_increment_user_xp.sql \
-            migrations/proposed/044_durable_xp_idempotency.sql
+          for pair in \
+            "031_security_and_email_verification.sql:031_functional_check.sql" \
+            "032_tts_cache_r2.sql:032_functional_check.sql" \
+            "033_adaptive_vocabulary_intelligence.sql:033_functional_check.sql" \
+            "034_exam_vocabulary_intelligence.sql:034_functional_check.sql" \
+            "035_indian_exam_sources_and_review.sql:035_functional_check.sql" \
+            "036_raman_conversations.sql:036_functional_check.sql" \
+            "037_vocabist_games.sql:037_functional_check.sql" \
+            "038_games_persistence_hardening.sql:038_functional_check.sql" \
+            "039_personal_vocabulary_ecosystem.sql:039_functional_check.sql" \
+            "040_offline_learning_sync.sql:040_functional_check.sql" \
+            "041_social_learning_communities.sql:041_functional_check.sql" \
+            "042_games_expansion.sql:042_functional_check.sql"
           do
-            echo "=== Applying $f ==="
-            psql "$DB_URI" -X -v ON_ERROR_STOP=1 -f "$f"
+            mig="${pair%%:*}"
+            chk="${pair##*:}"
+            echo "=== Applying migrations/proposed/$mig ==="
+            psql "$DB_URI" -X -v ON_ERROR_STOP=1 -f "migrations/proposed/$mig"
+            echo "=== Verifying migrations/verify/$chk ==="
+            psql "$DB_URI" -X -v ON_ERROR_STOP=1 -f "migrations/verify/$chk"
           done
 
-          for v in \
-            migrations/verify/031_functional_check.sql \
-            migrations/verify/032_functional_check.sql \
-            migrations/verify/033_functional_check.sql \
-            migrations/verify/034_functional_check.sql \
-            migrations/verify/035_functional_check.sql \
-            migrations/verify/036_functional_check.sql \
-            migrations/verify/037_functional_check.sql \
-            migrations/verify/038_functional_check.sql \
-            migrations/verify/039_functional_check.sql \
-            migrations/verify/040_functional_check.sql \
-            migrations/verify/041_functional_check.sql \
-            migrations/verify/042_functional_check.sql \
-            migrations/verify/043_functional_check.sql \
-            migrations/verify/044_functional_check.sql
-          do
-            echo "=== Verifying $v ==="
-            psql "$DB_URI" -X -v ON_ERROR_STOP=1 -f "$v"
-          done
-
-          echo "=== Post-migration XP & RPC verification ==="
+          echo "=== Post-migration XP, 043/044 & RPC verification ==="
+          POST_BASELINE=$(psql "$DB_URI" -X -t -A -v ON_ERROR_STOP=1 -c "
+          SELECT (SELECT count(*) FROM public.users) || ',' ||
+                 (SELECT coalesce(sum(xp), 0) FROM public.users) || ',' ||
+                 (SELECT count(*) FROM public.profiles) || ',' ||
+                 (SELECT coalesce(sum(xp), 0) FROM public.profiles);
+          ")
+          echo "Post-apply baseline (users_rows,users_xp,profiles_rows,profiles_xp)=$POST_BASELINE"
+          if [ "$BASELINE" != "$POST_BASELINE" ]; then
+            echo "::error::XP baseline changed during 031-042 migration ($BASELINE -> $POST_BASELINE)"
+            exit 1
+          fi
           psql "$DB_URI" -X -v ON_ERROR_STOP=1 -c "
-          SELECT count(*) AS users_rows, coalesce(sum(xp), 0) AS users_total_xp FROM public.users;
-          SELECT count(*) AS profiles_rows, coalesce(sum(xp), 0) AS profiles_total_xp FROM public.profiles;
           SELECT p.proname, p.prosecdef, p.proconfig, p.proacl
           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-          WHERE n.nspname = 'public' AND p.proname IN ('increment_user_xp', 'award_xp_idempotent', 'rate_limit_hit');
+          WHERE n.nspname = 'public' AND p.proname IN ('increment_user_xp', 'award_xp_idempotent', 'rate_limit_hit')
+          ORDER BY p.proname;
           "
