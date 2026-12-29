@@ -44,9 +44,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: vocabist-production-db
-    defaults:
-      run:
-        working-directory: backend
     steps:
       - name: Validate inputs
         env:
@@ -64,10 +61,10 @@ jobs:
           persist-credentials: false
 
       - name: PostgreSQL 17 client tools
-        working-directory: .
         run: bash .github/scripts/install-pg17-client.sh
 
       - name: Run precheck or apply 031-044
+        working-directory: backend
         env:
           VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
           STAGE: ${{ inputs.stage }}
@@ -78,21 +75,6 @@ jobs:
           # Write credentials to a 0600 temp file and strip password from URI
           TMPD=$(mktemp -d)
           trap 'rm -rf "$TMPD"' EXIT
-          python3 - <<'PY' > "$TMPD/conn.env"
-          import os, urllib.parse
-          u = urllib.parse.urlsplit(os.environ["VOCABIST_PROD_DB_URL"])
-          host = u.hostname
-          port = u.port or 5432
-          db = urllib.parse.unquote(u.path.lstrip("/") or "postgres")
-          user = urllib.parse.unquote(u.username)
-          pw = urllib.parse.unquote(u.password)
-          def esc(s): return s.replace("\\", "\\\\").replace(":", "\\:")
-          with open(os.environ.get("PGPASS_OUT", "/dev/null"), "w") as f:
-              pass
-          print(f"DB_URI=postgresql://{user}@{host}:{port}/{db}?sslmode=require")
-          print(f"PGPASS_LINE={esc(host)}:{port}:{esc(db)}:{esc(user)}:{esc(pw)}")
-          PY
-          # Write pgpass securely
           python3 - <<'PY' "$TMPD/pgpass"
           import os, sys, urllib.parse
           u = urllib.parse.urlsplit(os.environ["VOCABIST_PROD_DB_URL"])
