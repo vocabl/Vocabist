@@ -54,15 +54,15 @@ jobs:
           --health-cmd "pg_isready -U vocabist -d vocabist_e2e"
           --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
           cache: pip
@@ -88,7 +88,7 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
@@ -99,7 +99,7 @@ jobs:
           npx expo prebuild --platform android --no-install
           bash ../.github/scripts/android-reproducible.sh android/app/build.gradle
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Build release APK (x86_64, production configuration)
         working-directory: frontend/android
@@ -135,7 +135,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Smoke and authenticated end-to-end tests on an API 34 emulator
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           E2E_WORK: ${{ github.workspace }}/e2e-work
         with:
@@ -167,7 +167,7 @@ jobs:
         if: failure()
         run: bash .github/scripts/e2e-stack.sh logs
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: emulator-smoke-evidence

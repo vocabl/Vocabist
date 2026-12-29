@@ -57,9 +57,9 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"  # same as backend/Dockerfile
           cache: pip
@@ -232,8 +232,8 @@ jobs:
       DB_BACKEND: mongo
       VOCABIST_ALLOW_LEGACY_DB: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
           cache: pip
@@ -352,9 +352,9 @@ jobs:
       VOCABIST_ALLOW_LEGACY_DB: "1"   # legacy backends are refused without this (db/__init__.py)
       VOCABIST_PG_LEGACY_FIXTURE: "1"   # tests/test_pg_upgrade_path.py: the fixture step below ran
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
           cache: pip
@@ -679,8 +679,8 @@ jobs:
     env:
       E2E_WORK: ${{ github.workspace }}/e2e-work
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
           cache: pip
@@ -693,7 +693,7 @@ jobs:
       - name: API checks without NVIDIA or Azure
         working-directory: backend
         run: python tests/e2e/api_e2e.py --phase base
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - name: Admin web BFF against this API (login, admin check, proxy, CSRF, logout; apps/admin-web)
@@ -766,7 +766,7 @@ jobs:
       - name: API log (on failure)
         if: failure()
         run: bash .github/scripts/e2e-stack.sh logs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: e2e-api-results
@@ -786,7 +786,7 @@ jobs:
         ports:
           - 27017:27017
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the API image (with the legacy MongoDB driver, for this job's stand-in database only)
         run: docker build --build-arg WITH_LEGACY_MONGO=1 -t vocabist-api:ci backend
       - name: Start it
@@ -841,7 +841,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Parse with Windows PowerShell 5.1
         shell: powershell
         run: |
