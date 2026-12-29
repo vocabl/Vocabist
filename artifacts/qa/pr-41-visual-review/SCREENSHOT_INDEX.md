@@ -55,3 +55,15 @@
 | 36 | Register (360x800 Android dark) | dark | 360x800 @2x | [screenshots/android-360x800/07-register-360x800-dark.png](screenshots/android-360x800/07-register-360x800-dark.png) | Representative compact Android viewport check. |
 | 37 | First-time Home (360x800 Android) | light | 360x800 @2x | [screenshots/android-360x800/12-home-first-time-360x800-light.png](screenshots/android-360x800/12-home-first-time-360x800-light.png) | Representative compact Android viewport check. |
 | 38 | Returning Home (360x800 Android dark) | dark | 360x800 @2x | [screenshots/android-360x800/13-home-returning-360x800-dark.png](screenshots/android-360x800/13-home-returning-360x800-dark.png) | Representative compact Android viewport check. |
+
+## Native Android API 34 Emulator Screenshots (Run 52573169793, commit `6d05a10`)
+
+These are **actual native Android release APK screenshots** captured by `.github/workflows/android-emulator-smoke.yml` on an API 34 x86_64 emulator against an isolated PostgreSQL + PostgREST + FastAPI backend (`129/129` API E2E passed, `47/47` UI E2E passed).
+
+| # | Screen / State | Capture Method | File | Notes |
+|---|---|---|---|---|
+| N1 | Welcome screen (`e2e-x86_64.apk`) | Native Android API 34 emulator | [screenshots/native-android-api34/01-welcome-native-api34-6d05a10.png](screenshots/native-android-api34/01-welcome-native-api34-6d05a10.png) | Caught compact `Aa` overlap with internal rule bar (fixed in follow-up commit). |
+| N2 | Login — default state | Native Android API 34 emulator | [screenshots/native-android-api34/02-login-default-native-api34-6d05a10.png](screenshots/native-android-api34/02-login-default-native-api34-6d05a10.png) | Verified WCAG AA disabled button contrast on native Android. |
+| N3 | Login — filled & focused | Native Android API 34 emulator | [screenshots/native-android-api34/03-login-filled-native-api34-6d05a10.png](screenshots/native-android-api34/03-login-filled-native-api34-6d05a10.png) | Caught subtle Android elevation corner artifact on filled Button (fixed in follow-up commit). |
+| N4 | Home dashboard (post-login) | Native Android API 34 emulator | [screenshots/native-android-api34/04-home-native-api34-6d05a10.png](screenshots/native-android-api34/04-home-native-api34-6d05a10.png) | Returning E2E learner, 8/12 words practised, 1-day streak. |
+| N5 | Home dashboard (after relaunch) | Native Android API 34 emulator | [screenshots/native-android-api34/05-home-relaunch-native-api34-6d05a10.png](screenshots/native-android-api34/05-home-relaunch-native-api34-6d05a10.png) | Session persistence confirmed across cold relaunch. |

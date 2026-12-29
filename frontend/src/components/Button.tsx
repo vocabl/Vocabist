@@ -118,7 +118,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
   },
   md: { minHeight: 46, borderRadius: t.radius.sm, paddingHorizontal: t.spacing.lg, paddingVertical: 6 },
-  elevated: { ...t.shadow.sm },
+  elevated: Platform.OS === 'android' ? {} : t.shadow.sm,
   ghostBorder: { borderWidth: 1, borderColor: t.colors.borderStrong },
   disabledBorder: { borderWidth: 1, borderColor: t.colors.border },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: t.spacing.sm },

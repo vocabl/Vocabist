@@ -119,7 +119,7 @@ export default function Welcome() {
                          borderWidth: 1, borderColor: C.navySoft,
                          shadowColor: C.navy, shadowOpacity: 0.18, shadowRadius: 18,
                          shadowOffset: { width: 0, height: 8 }, elevation: 4 }}>
-            <LexiconArtwork width={art.width} height={art.height} />
+            <LexiconArtwork width={art.width} height={art.height} showSpecimenRules={showPlateLabels(art.height)} />
             {showPlateLabels(art.height) ? (
               <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
                 {/* Satellite linguistic concept tags */}
@@ -166,9 +166,9 @@ export default function Welcome() {
                 </View>
               </View>
             ) : (
-              <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-                                                  alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontFamily: serif('SemiBold'), fontSize: 38, color: C.navy }}
+              <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: '25%',
+                                                  alignItems: 'center' }}>
+                <Text style={{ fontFamily: serif('SemiBold'), fontSize: 38, lineHeight: 38, color: C.navy }}
                       allowFontScaling={false}>
                   Aa
                 </Text>

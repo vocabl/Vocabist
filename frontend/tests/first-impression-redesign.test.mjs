@@ -97,7 +97,7 @@ test('welcome replaces the mountain illustration with the gradient-free Vocabist
   const welcome = src('app/(auth)/welcome.tsx');
   assert.doesNotMatch(art, /SunriseIllustration|LinearGradient|far range|rising sun/i);
   assert.match(art, /export function LexiconArtwork/);
-  assert.match(welcome, /<LexiconArtwork width=\{art\.width\} height=\{art\.height\} \/>/);
+  assert.match(welcome, /<LexiconArtwork width=\{art\.width\} height=\{art\.height\}/);
 });
 
 test('onboarding uses compact grids, grouped language card, and a live plan summary', () => {

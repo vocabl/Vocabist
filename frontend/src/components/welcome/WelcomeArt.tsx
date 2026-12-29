@@ -109,7 +109,7 @@ export function MasterIcon({ size = 24 }: IconProps) {
  * constellation curves, and a spaced-recall cadence bar rhythm at the base.
  * Paired with crisp Cormorant Garamond / DM Sans specimen typography in welcome.tsx.
  */
-export function LexiconArtwork({ width, height }: { width: number; height: number }) {
+export function LexiconArtwork({ width, height, showSpecimenRules = true }: { width: number; height: number; showSpecimenRules?: boolean }) {
   return (
     <Svg width={width} height={height} viewBox="0 0 360 280" preserveAspectRatio="xMidYMid slice">
       {/* Deep midnight navy folio ground */}
@@ -216,14 +216,23 @@ export function LexiconArtwork({ width, height }: { width: number; height: numbe
       />
 
       {/* Typographic baseline / cap-height / x-height hairline rules inside specimen card */}
-      <G stroke={C.greyDeep} strokeWidth={0.7} opacity={0.75}>
-        <Line x1={132} y1={86} x2={228} y2={86} strokeDasharray="2 3" />
-        <Line x1={132} y1={138} x2={228} y2={138} />
-      </G>
-      <Line x1={132} y1={151} x2={166} y2={151} stroke={C.gold} strokeWidth={2} strokeLinecap="round" />
-      <Line x1={132} y1={164} x2={224} y2={164} stroke={C.greyDeep} strokeWidth={2.2} strokeLinecap="round" />
-      <Line x1={132} y1={174} x2={208} y2={174} stroke={C.greyDeep} strokeWidth={2.2} strokeLinecap="round" opacity={0.75} />
-      <Line x1={132} y1={184} x2={182} y2={184} stroke={C.navyMist} strokeWidth={1.8} strokeLinecap="round" opacity={0.5} />
+      {showSpecimenRules ? (
+        <>
+          <G stroke={C.greyDeep} strokeWidth={0.7} opacity={0.75}>
+            <Line x1={132} y1={86} x2={228} y2={86} strokeDasharray="2 3" />
+            <Line x1={132} y1={138} x2={228} y2={138} />
+          </G>
+          <Line x1={132} y1={151} x2={166} y2={151} stroke={C.gold} strokeWidth={2} strokeLinecap="round" />
+          <Line x1={132} y1={164} x2={224} y2={164} stroke={C.greyDeep} strokeWidth={2.2} strokeLinecap="round" />
+          <Line x1={132} y1={174} x2={208} y2={174} stroke={C.greyDeep} strokeWidth={2.2} strokeLinecap="round" opacity={0.75} />
+          <Line x1={132} y1={184} x2={182} y2={184} stroke={C.navyMist} strokeWidth={1.8} strokeLinecap="round" opacity={0.5} />
+        </>
+      ) : (
+        <>
+          <Line x1={142} y1={166} x2={218} y2={166} stroke={C.greyDeep} strokeWidth={2} strokeLinecap="round" opacity={0.7} />
+          <Line x1={158} y1={177} x2={202} y2={177} stroke={C.gold} strokeWidth={1.8} strokeLinecap="round" opacity={0.85} />
+        </>
+      )}
 
       {/* Quiet gold diamond accent above the specimen plate */}
       <Path d="M180 35 L184 39 L180 43 L176 39 Z" fill={C.gold} />
