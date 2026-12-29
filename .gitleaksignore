@@ -62,3 +62,6 @@ dd3a73306e81c0ee378bb3dde26e05623a7c227e:backend/benchmarks/similarity_floor/res
 # feat/offline-learning-sync (341227b) and replaced in the current tree on
 # fix/offline-learning-reliability with "col-arch-check-1".
 341227b774a397e5012e225296031fa090121560:backend/tests/test_offline_sync.py:generic-api-key:174
+
+# Reviewed synthetic test URL in historical commit 8137a3b (replaced by dynamic quote() in fa672ba)
+8137a3b09d0428322c3a25779063db813c71ec80:backend/tests/test_prod_db_conn.py:postgres-url-with-password:21

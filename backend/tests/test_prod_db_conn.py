@@ -12,13 +12,14 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+from urllib.parse import quote  # noqa: E402
 from tools.prod_db_conn import prepare_pgpass_and_uri  # noqa: E402
 
 
 def test_prepare_pgpass_and_uri_handles_url_encoded_special_chars(tmp_path: Path):
     pgpass = tmp_path / "pgpass"
     raw_pw = "s3cr3t:p@ss/w%rd\\end!"
-    dsn = "postgresql://postgres.projref123:s3cr3t%3Ap%40ss%2Fw%25rd%5Cend%21@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
+    dsn = f"postgresql://postgres.projref123:{quote(raw_pw, safe='')}@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
 
     uri = prepare_pgpass_and_uri(dsn, pgpass)
 
