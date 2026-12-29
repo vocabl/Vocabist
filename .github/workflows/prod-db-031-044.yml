@@ -67,6 +67,7 @@ jobs:
           persist-credentials: false
 
       - name: PostgreSQL 17 client tools
+        working-directory: .
         run: bash .github/scripts/install-pg17-client.sh
 
       - name: Run precheck or apply 031-044
