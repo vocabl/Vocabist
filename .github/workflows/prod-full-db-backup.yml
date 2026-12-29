@@ -1,0 +1,112 @@
+name: Production full database backup (manual, READ-ONLY, encrypted)
+
+# MANUAL ONLY: no push, pull_request, or schedule trigger.
+# Creates a full, AES-256 encrypted, PostgreSQL 17 restore-verified backup of the
+# entire `public` schema (all tables including users, profiles, user_sessions,
+# word_progress, analytics_events, words, etc.) using `pg_dump --format=custom --no-owner`.
+#
+# Protected by the "vocabist-production-db" GitHub environment (required reviewer: vocabl).
+# READ-ONLY toward production: never writes, never runs migrations, never deploys.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type exactly: create-full-db-backup'
+        type: string
+        default: ""
+      expected_project_sha256:
+        description: "Optional SHA-256 (64 hex) of the production Supabase project ref"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vocabist-production-db
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: vocabist-production-db
+    services:
+      restore-target:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: restore_admin
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restore_admin"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Validate inputs
+        working-directory: .
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          FP: ${{ inputs.expected_project_sha256 }}
+        run: |
+          [ "$CONFIRM" = "create-full-db-backup" ] || { echo "::error::confirm must be create-full-db-backup"; exit 1; }
+          if [ -n "$FP" ]; then
+            printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex"; exit 1; }
+          fi
+          echo "inputs ok"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0, pinned
+        with:
+          python-version: "3.12"
+
+      - name: PostgreSQL 17 client tools
+        working-directory: .
+        run: bash .github/scripts/install-pg17-client.sh
+
+      - name: Tool versions
+        run: pg_dump --version && pg_restore --version && psql --version && gpg --version | head -1
+
+      - name: Full database backup & PG17 restore verification (READ-ONLY)
+        env:
+          VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
+          VOCABIST_BACKUP_KEY: ${{ secrets.VOCABIST_BACKUP_KEY }}
+          VOCABIST_RESTORE_ADMIN_DSN: postgresql://restore_admin@localhost:5432/postgres
+          FP: ${{ inputs.expected_project_sha256 }}
+          RUN_ID: ${{ github.run_id }}
+        run: >-
+          python tools/full_db_backup.py backup --out "$RUNNER_TEMP/full-db-backup"
+          --run-id "$RUN_ID" --expect-project-sha256 "$FP"
+
+      - name: Summary (aggregate counts & checksums only)
+        if: always()
+        working-directory: .
+        run: |
+          f="$RUNNER_TEMP/full-db-backup/summary.md"
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload ENCRYPTED full database backup
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2, pinned
+        with:
+          name: vocabist-full-db-backup-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/full-db-backup/full_backup.tar.gpg
+            ${{ runner.temp }}/full-db-backup/manifest.public.json
+            ${{ runner.temp }}/full-db-backup/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: Clean temporary plaintext files
+        if: always()
+        working-directory: .
+        run: rm -rf "$RUNNER_TEMP/full-db-backup"
