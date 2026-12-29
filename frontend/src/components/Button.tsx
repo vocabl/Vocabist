@@ -33,20 +33,21 @@ export function Button({
   const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
   const isDisabled = disabled || loading;
+  const mutedDisabled = !!disabled && !loading;
 
   const bg: Record<Variant, string> = {
-    primary: colors.brand,
-    secondary: colors.brandTertiary,
-    accent: colors.accent,
+    primary: mutedDisabled ? colors.surfaceTertiary : colors.brand,
+    secondary: mutedDisabled ? colors.surfaceTertiary : colors.brandTertiary,
+    accent: mutedDisabled ? colors.surfaceTertiary : colors.accent,
     ghost: 'transparent',
-    danger: colors.error,
+    danger: mutedDisabled ? colors.surfaceTertiary : colors.error,
   };
   const fg: Record<Variant, string> = {
-    primary: colors.onBrand,
-    secondary: colors.onBrandTertiary,
-    accent: colors.onAccent,
-    ghost: colors.brand,
-    danger: colors.onError,
+    primary: mutedDisabled ? colors.muted : colors.onBrand,
+    secondary: mutedDisabled ? colors.muted : colors.onBrandTertiary,
+    accent: mutedDisabled ? colors.muted : colors.onAccent,
+    ghost: mutedDisabled ? colors.muted : colors.brand,
+    danger: mutedDisabled ? colors.muted : colors.onError,
   };
 
   const animStyle = useAnimatedStyle(() => ({
@@ -84,10 +85,11 @@ export function Button({
           styles.base,
           size === 'md' && styles.md,
           { backgroundColor: bg[variant] },
-          (variant === 'primary' || variant === 'accent') && styles.elevated,
+          (variant === 'primary' || variant === 'accent') && !mutedDisabled && styles.elevated,
           variant === 'ghost' && styles.ghostBorder,
+          mutedDisabled && variant !== 'ghost' && styles.disabledBorder,
           pressed && !isDisabled && styles.pressed,
-          isDisabled && styles.disabled,
+          mutedDisabled && variant === 'ghost' && styles.disabledGhost,
         ]}
       >
         {loading ? (
@@ -118,8 +120,9 @@ const useStyles = makeStyles((t) => ({
   md: { minHeight: 46, borderRadius: t.radius.sm, paddingHorizontal: t.spacing.lg, paddingVertical: 6 },
   elevated: { ...t.shadow.sm },
   ghostBorder: { borderWidth: 1, borderColor: t.colors.borderStrong },
+  disabledBorder: { borderWidth: 1, borderColor: t.colors.border },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: t.spacing.sm },
   label: { textAlign: 'center', flexShrink: 1 },
   pressed: { opacity: 0.9 },
-  disabled: { opacity: 0.45 },
+  disabledGhost: { opacity: 0.6 },
 }));
