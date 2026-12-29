@@ -133,45 +133,20 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.purge_expired_xp_award_ledger(
-    p_retain_days integer DEFAULT 90
-)
-RETURNS integer
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-    v_deleted integer := 0;
-BEGIN
-    IF p_retain_days IS NULL OR p_retain_days < 7 THEN
-        RAISE EXCEPTION 'purge_expired_xp_award_ledger: p_retain_days must be >= 7'
-            USING ERRCODE = '22023';
-    END IF;
-
-    DELETE FROM public.xp_award_ledger
-     WHERE created_at < pg_catalog.now() - pg_catalog.make_interval(days => p_retain_days);
-
-    GET DIAGNOSTICS v_deleted = ROW_COUNT;
-    RETURN v_deleted;
-END;
-$$;
+-- Permanent retention: ensure no finite-retention purge function exists.
+DROP FUNCTION IF EXISTS public.purge_expired_xp_award_ledger(integer);
 
 REVOKE ALL ON FUNCTION public.award_xp_idempotent(text, text, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.purge_expired_xp_award_ledger(integer) FROM PUBLIC;
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
         REVOKE ALL ON FUNCTION public.award_xp_idempotent(text, text, integer) FROM anon;
-        REVOKE ALL ON FUNCTION public.purge_expired_xp_award_ledger(integer) FROM anon;
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
         REVOKE ALL ON FUNCTION public.award_xp_idempotent(text, text, integer) FROM authenticated;
-        REVOKE ALL ON FUNCTION public.purge_expired_xp_award_ledger(integer) FROM authenticated;
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
         GRANT EXECUTE ON FUNCTION public.award_xp_idempotent(text, text, integer) TO service_role;
-        GRANT EXECUTE ON FUNCTION public.purge_expired_xp_award_ledger(integer) TO service_role;
     END IF;
 END
 $$;

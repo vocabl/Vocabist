@@ -74,13 +74,30 @@ BEGIN
     BEGIN PERFORM public.award_xp_idempotent('att_044_1', v_u2, 10); EXCEPTION WHEN SQLSTATE '22023' THEN v_caught := true; END;
     IF NOT v_caught THEN RAISE EXCEPTION '044 check FAIL: different user not rejected'; END IF;
 
-    -- 5. Different attempt_id awards independently
+    -- 5. Old attempt (>90 days) replayed must still be blocked permanently
+    IF to_regprocedure('public.purge_expired_xp_award_ledger(integer)') IS NOT NULL THEN
+        RAISE EXCEPTION '044 check FAIL: purge_expired_xp_award_ledger must not exist';
+    END IF;
+    UPDATE public.xp_award_ledger
+       SET created_at = now() - interval '120 days'
+     WHERE attempt_id = 'att_044_1';
+    v_res2 := public.award_xp_idempotent('att_044_1', v_u1, 10);
+    IF (v_res2->>'duplicate')::boolean IS NOT TRUE OR (v_res2->>'xp_gain')::int <> 0 THEN
+        RAISE EXCEPTION '044 check FAIL: 120-day-old replay was not blocked %', v_res2;
+    END IF;
+    SELECT xp INTO v_uxp FROM public.users WHERE user_id = v_u1;
+    SELECT xp INTO v_pxp FROM public.profiles WHERE user_id = v_u1;
+    IF v_uxp <> 10 OR v_pxp <> 10 THEN
+        RAISE EXCEPTION '044 check FAIL: 120-day-old replay mutated XP (users=%, profiles=%)', v_uxp, v_pxp;
+    END IF;
+
+    -- 6. Different attempt_id awards independently
     v_res3 := public.award_xp_idempotent('att_044_2', v_u1, 2);
     IF (v_res3->>'duplicate')::boolean IS NOT FALSE OR (v_res3->>'user_xp')::int <> 12 THEN
         RAISE EXCEPTION '044 check FAIL: second distinct attempt unexpected %', v_res3;
     END IF;
 
-    -- 6. Failure (missing user) rolls back ledger row too
+    -- 7. Failure (missing user) rolls back ledger row too
     v_caught := false;
     BEGIN PERFORM public.award_xp_idempotent('att_044_missing', 'user_does_not_exist_044', 10); EXCEPTION WHEN SQLSTATE 'P0002' THEN v_caught := true; END;
     IF NOT v_caught THEN RAISE EXCEPTION '044 check FAIL: missing user not rejected'; END IF;
