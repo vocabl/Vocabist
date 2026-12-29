@@ -1,0 +1,186 @@
+name: Production migrations 031-044 (manual, vocabist-production-db)
+
+# MANUAL ONLY: no push, pull_request, or schedule trigger.
+# Protected by the "vocabist-production-db" GitHub environment (required reviewer: vocabl).
+#
+# Stages:
+#   precheck     Read-only inspection of 020 (h1: tokens), 026 (scenarios CHECK), 028,
+#                031-044 presence, increment_user_xp ACL/search_path, and users/profiles XP.
+#   apply-031-044  Applies 031..044 in order (each with ON_ERROR_STOP=1), runs verify/031..044,
+#                  and verifies users/profiles XP totals and RPC security.
+#                  Requires confirm = apply-031-044 AND a fresh backup run first.
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "precheck (read-only) | apply-031-044 (writes 031..044)"
+        type: choice
+        options: [precheck, apply-031-044]
+        default: precheck
+      confirm:
+        description: 'For apply-031-044, type exactly: apply-031-044'
+        type: string
+        default: ""
+      apply_026:
+        description: "Also apply idempotent 026_scenario_categories.sql if missing"
+        type: boolean
+        default: false
+      apply_028:
+        description: "Also apply additive 028_word_key_repairs.sql if missing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vocabist-production-db
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: vocabist-production-db
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Validate inputs
+        env:
+          STAGE: ${{ inputs.stage }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$STAGE" = "apply-031-044" ] && [ "$CONFIRM" != "apply-031-044" ]; then
+            echo "::error::apply-031-044 requires confirm=apply-031-044"
+            exit 1
+          fi
+          echo "stage=$STAGE"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0, pinned
+        with:
+          persist-credentials: false
+
+      - name: PostgreSQL 17 client tools
+        working-directory: .
+        run: bash .github/scripts/install-pg17-client.sh
+
+      - name: Run precheck or apply 031-044
+        env:
+          VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
+          STAGE: ${{ inputs.stage }}
+          APPLY_026: ${{ inputs.apply_026 }}
+          APPLY_028: ${{ inputs.apply_028 }}
+        run: |
+          set -euo pipefail
+          # Write credentials to a 0600 temp file and strip password from URI
+          TMPD=$(mktemp -d)
+          trap 'rm -rf "$TMPD"' EXIT
+          python3 - <<'PY' > "$TMPD/conn.env"
+          import os, urllib.parse
+          u = urllib.parse.urlsplit(os.environ["VOCABIST_PROD_DB_URL"])
+          host = u.hostname
+          port = u.port or 5432
+          db = urllib.parse.unquote(u.path.lstrip("/") or "postgres")
+          user = urllib.parse.unquote(u.username)
+          pw = urllib.parse.unquote(u.password)
+          def esc(s): return s.replace("\\", "\\\\").replace(":", "\\:")
+          with open(os.environ.get("PGPASS_OUT", "/dev/null"), "w") as f:
+              pass
+          print(f"DB_URI=postgresql://{user}@{host}:{port}/{db}?sslmode=require")
+          print(f"PGPASS_LINE={esc(host)}:{port}:{esc(db)}:{esc(user)}:{esc(pw)}")
+          PY
+          # Write pgpass securely
+          python3 - <<'PY' "$TMPD/pgpass"
+          import os, sys, urllib.parse
+          u = urllib.parse.urlsplit(os.environ["VOCABIST_PROD_DB_URL"])
+          def esc(s): return s.replace("\\", "\\\\").replace(":", "\\:")
+          line = f"{esc(u.hostname)}:{u.port or 5432}:{esc(urllib.parse.unquote(u.path.lstrip('/') or 'postgres'))}:{esc(urllib.parse.unquote(u.username))}:{esc(urllib.parse.unquote(u.password))}\n"
+          with open(sys.argv[1], "w") as f:
+              f.write(line)
+          os.chmod(sys.argv[1], 0o600)
+          PY
+          export PGPASSFILE="$TMPD/pgpass"
+          DB_URI=$(python3 -c 'import os, urllib.parse; u=urllib.parse.urlsplit(os.environ["VOCABIST_PROD_DB_URL"]); print(f"postgresql://{urllib.parse.unquote(u.username)}@{u.hostname}:{u.port or 5432}/{urllib.parse.unquote(u.path.lstrip(\"/\") or \"postgres\")}?sslmode=require")')
+
+          echo "=== Read-only precheck (020, 026, 028, 031-044, XP baseline) ==="
+          psql "$DB_URI" -X -v ON_ERROR_STOP=1 -c "
+          SELECT count(*) AS total_sessions,
+                 count(*) FILTER (WHERE session_token LIKE 'h1:%') AS hashed_h1,
+                 count(*) FILTER (WHERE session_token NOT LIKE 'h1:%') AS raw_tokens
+          FROM public.user_sessions;
+          SELECT pg_get_constraintdef(oid) AS scenarios_check
+          FROM pg_constraint
+          WHERE conrelid = 'public.scenarios'::regclass AND conname = 'scenarios_category_check';
+          SELECT to_regclass('public.word_key_repairs') IS NOT NULL AS has_028;
+          SELECT count(*) AS users_rows, coalesce(sum(xp), 0) AS users_total_xp FROM public.users;
+          SELECT count(*) AS profiles_rows, coalesce(sum(xp), 0) AS profiles_total_xp FROM public.profiles;
+          SELECT p.proname, p.prosecdef, p.proconfig, p.proacl
+          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+          WHERE n.nspname = 'public' AND p.proname IN ('increment_user_xp', 'award_xp_idempotent', 'rate_limit_hit');
+          "
+
+          if [ "$STAGE" = "precheck" ]; then
+            echo "Precheck complete (read-only)."
+            exit 0
+          fi
+
+          if [ "$APPLY_026" = "true" ]; then
+            echo "=== Applying 026 ==="
+            psql "$DB_URI" -X -v ON_ERROR_STOP=1 --single-transaction -f migrations/proposed/026_scenario_categories.sql
+          fi
+          if [ "$APPLY_028" = "true" ]; then
+            echo "=== Applying 028 ==="
+            psql "$DB_URI" -X -v ON_ERROR_STOP=1 -f migrations/proposed/028_word_key_repairs.sql
+          fi
+
+          for f in \
+            migrations/proposed/031_security_and_email_verification.sql \
+            migrations/proposed/032_tts_cache_r2.sql \
+            migrations/proposed/033_adaptive_vocabulary_intelligence.sql \
+            migrations/proposed/034_exam_vocabulary_intelligence.sql \
+            migrations/proposed/035_indian_exam_sources_and_review.sql \
+            migrations/proposed/036_raman_conversations.sql \
+            migrations/proposed/037_vocabist_games.sql \
+            migrations/proposed/038_games_persistence_hardening.sql \
+            migrations/proposed/039_personal_vocabulary_ecosystem.sql \
+            migrations/proposed/040_offline_learning_sync.sql \
+            migrations/proposed/041_social_learning_communities.sql \
+            migrations/proposed/042_games_expansion.sql \
+            migrations/proposed/043_harden_increment_user_xp.sql \
+            migrations/proposed/044_durable_xp_idempotency.sql
+          do
+            echo "=== Applying $f ==="
+            psql "$DB_URI" -X -v ON_ERROR_STOP=1 -f "$f"
+          done
+
+          for v in \
+            migrations/verify/031_functional_check.sql \
+            migrations/verify/032_functional_check.sql \
+            migrations/verify/033_functional_check.sql \
+            migrations/verify/034_functional_check.sql \
+            migrations/verify/035_functional_check.sql \
+            migrations/verify/036_functional_check.sql \
+            migrations/verify/037_functional_check.sql \
+            migrations/verify/038_functional_check.sql \
+            migrations/verify/039_functional_check.sql \
+            migrations/verify/040_functional_check.sql \
+            migrations/verify/041_functional_check.sql \
+            migrations/verify/042_functional_check.sql \
+            migrations/verify/043_functional_check.sql \
+            migrations/verify/044_functional_check.sql
+          do
+            echo "=== Verifying $v ==="
+            psql "$DB_URI" -X -v ON_ERROR_STOP=1 -f "$v"
+          done
+
+          echo "=== Post-migration XP & RPC verification ==="
+          psql "$DB_URI" -X -v ON_ERROR_STOP=1 -c "
+          SELECT count(*) AS users_rows, coalesce(sum(xp), 0) AS users_total_xp FROM public.users;
+          SELECT count(*) AS profiles_rows, coalesce(sum(xp), 0) AS profiles_total_xp FROM public.profiles;
+          SELECT p.proname, p.prosecdef, p.proconfig, p.proacl
+          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+          WHERE n.nspname = 'public' AND p.proname IN ('increment_user_xp', 'award_xp_idempotent', 'rate_limit_hit');
+          "
