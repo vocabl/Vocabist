@@ -37,10 +37,12 @@ export default function TabsLayout() {
           borderTopWidth: 1,
           elevation: 0,
           shadowOpacity: 0,
-          ...(Platform.OS === 'web' ? { height: 66 } : {}),
+          height: Platform.OS === 'web' ? 66 : 64,
+          paddingTop: Platform.OS === 'web' ? 0 : 4,
         },
-        tabBarItemStyle: { alignSelf: 'center', paddingTop: 4 },
-        tabBarLabelStyle: { fontFamily: fontFamily.semibold, fontSize: 11, marginTop: 2 },
+        tabBarItemStyle: { alignSelf: 'center', paddingTop: 2 },
+        tabBarIconStyle: { width: 48, height: 30, marginBottom: 2 },
+        tabBarLabelStyle: { fontFamily: fontFamily.semibold, fontSize: 11, marginTop: 1 },
         tabBarAllowFontScaling: false,
       }}
     >
@@ -54,9 +56,11 @@ export default function TabsLayout() {
             tabBarButtonTestID: `tab-${t.name}`,
             tabBarIcon: ({ focused, color }) => (
               <View style={{
-                paddingHorizontal: 14,
-                paddingVertical: 3,
-                borderRadius: 999,
+                width: 48,
+                height: 28,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 14,
                 backgroundColor: focused ? colors.brandTertiary : 'transparent',
               }}>
                 <Icon name={(focused ? t.icon : t.iconOutline) as any} size={22} color={color as string} />

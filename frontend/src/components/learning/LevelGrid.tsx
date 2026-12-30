@@ -13,7 +13,7 @@ type Props = {
   testID?: string;
 };
 
-/** Six CEFR level cards in a 3-column grid with real published word counts. */
+/** Six CEFR level cards in a 2-column grid with real published word counts. */
 export function LevelGrid({ levels, selected, onSelect, testID }: Props) {
   const styles = useStyles();
   const { colors, scheme } = useTheme();
@@ -50,10 +50,10 @@ export function LevelGrid({ levels, selected, onSelect, testID }: Props) {
                 </View>
               ) : null}
             </View>
-            <AppText variant="caption" weight="medium" numberOfLines={2} color={isSel ? colors.onBrand : colors.onSurface} style={{ marginTop: 8 }}>
+            <AppText variant="bodyStrong" size={14} numberOfLines={2} color={isSel ? colors.onBrand : colors.onSurface} style={{ marginTop: 8 }}>
               {l.name}
             </AppText>
-            <AppText variant="overline" color={isSel ? colors.onBrand : colors.muted} style={{ marginTop: 6 }}>
+            <AppText variant="overline" color={isSel ? colors.onBrand : colors.muted} style={{ marginTop: 4 }}>
               {l.word_count == null ? 'Browse words' : empty ? 'Coming soon' : `${l.word_count} words`}
             </AppText>
           </Pressable>
@@ -66,9 +66,9 @@ export function LevelGrid({ levels, selected, onSelect, testID }: Props) {
 const useStyles = makeStyles((t) => ({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm },
   card: {
-    flexBasis: '31%',
+    flexBasis: '48%',
     flexGrow: 1,
-    minHeight: 96,
+    minHeight: 88,
     backgroundColor: t.colors.surfaceSecondary,
     borderRadius: t.radius.md,
     borderWidth: 1.5,

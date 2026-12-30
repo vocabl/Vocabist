@@ -115,8 +115,8 @@ export default function Welcome() {
         style={{
           flexDirection: 'row',
           justifyContent: 'center',
-          gap: 8,
-          marginTop: sz.gapC,
+          gap: 6,
+          marginTop: tiny ? 10 : compact ? 12 : 16,
           flexWrap: 'wrap',
         }}
       >
@@ -126,15 +126,15 @@ export default function Welcome() {
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 6,
-              paddingHorizontal: 12,
-              paddingVertical: 6,
+              gap: 5,
+              paddingHorizontal: 10,
+              paddingVertical: 5,
               borderRadius: radius.pill,
               backgroundColor: p.bg,
             }}
           >
-            <Icon name={p.icon} size={15} color={p.ink} />
-            <Text style={{ fontFamily: fontFamily.semibold, fontSize: 12.5, color: p.ink }} maxFontSizeMultiplier={1.3}>
+            <Icon name={p.icon} size={14} color={p.ink} />
+            <Text style={{ fontFamily: fontFamily.semibold, fontSize: 12, color: p.ink }} maxFontSizeMultiplier={1.3}>
               {p.label}
             </Text>
           </View>
@@ -150,8 +150,8 @@ export default function Welcome() {
           flex: 1,
           minHeight: 0,
           maxHeight: 280,
-          marginTop: tiny ? 10 : compact ? 12 : 16,
-          marginBottom: tiny ? 10 : compact ? 12 : 16,
+          marginTop: tiny ? 8 : compact ? 10 : 14,
+          marginBottom: tiny ? 8 : compact ? 10 : 14,
           justifyContent: 'center',
           alignItems: 'center',
         }}

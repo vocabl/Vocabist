@@ -120,7 +120,7 @@ test('first-time dashboard integrates real preferences and explains how Vocabist
   assert.match(home, /isNew=\{isNew\}/);
   assert.match(home, /summaryQ\.isLoading \|\| \(planQ\.isLoading && !m\)/);
   assert.match(card, /testID="first-session-tags"/);
-  assert.match(card, /Your first session · Ready/);
+  assert.match(card, /First session · Ready/);
   assert.match(guide, /Learn words in context/);
   assert.match(guide, /Review at the right moment/);
   assert.match(guide, /Build steady recall/);

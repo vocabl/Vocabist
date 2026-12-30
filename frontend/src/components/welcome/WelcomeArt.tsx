@@ -14,7 +14,7 @@ export function WelcomeArtwork({ width, height }: { width: number; height: numbe
   const cefrB = cefrTones[scheme].B;
   const cefrA = cefrTones[scheme].A;
   const cefrC = cefrTones[scheme].C;
-  const compact = height < 195;
+  const compact = height < 165;
 
   const cardSurface = colors.surfaceSecondary;
   const backSurface = colors.surfaceTertiary;
@@ -39,18 +39,27 @@ export function WelcomeArtwork({ width, height }: { width: number; height: numbe
         importantForAccessibility="no-hide-descendants"
         testID="welcome-artwork"
       >
-        <Rect x={24} y={24} width={292} height={118} rx={20} fill={backSurface} stroke={border} strokeWidth={1.5} />
-        <Rect x={34} y={12} width={272} height={124} rx={20} fill={cardSurface} stroke={borderStrong} strokeWidth={1.5} />
-        <Rect x={34} y={12} width={272} height={8} rx={4} fill={brand} />
-        <Rect x={54} y={34} width={42} height={22} rx={7} fill={cefrB.bg} />
-        <SvgText x={75} y={49} fontFamily={svgFont} fontSize={11} fontWeight="700" fill={cefrB.ink} textAnchor="middle">B2</SvgText>
-        <Circle cx={274} cy={45} r={14} fill={colors.successSoft} />
-        <Path d="M268 45 L272.5 49.5 L281 40.5" stroke={success} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        <SvgText x={54} y={84} fontFamily={svgFont} fontSize={26} fontWeight="700" fill={ink}>resilient</SvgText>
-        <SvgText x={54} y={103} fontFamily={svgFont} fontSize={12} fontWeight="500" fill={muted}>/rɪˈzɪl.i.ənt/ · adjective</SvgText>
-        <Rect x={54} y={116} width={184} height={6} rx={3} fill={colors.track} />
-        <Rect x={54} y={116} width={136} height={6} rx={3} fill={brand} />
-        <Circle cx={192} cy={119} r={5} fill={accent} />
+        <G transform="rotate(-7 54 88)">
+          <Rect x={10} y={26} width={92} height={110} rx={16} fill={backSurface} stroke={border} strokeWidth={1.5} />
+          <Rect x={20} y={40} width={30} height={16} rx={5} fill={cefrA.bg} />
+          <SvgText x={35} y={52} fontFamily={svgFont} fontSize={9} fontWeight="700" fill={cefrA.ink} textAnchor="middle">B1</SvgText>
+        </G>
+        <G transform="rotate(7 286 88)">
+          <Rect x={238} y={26} width={92} height={110} rx={16} fill={backSurface} stroke={border} strokeWidth={1.5} />
+          <Rect x={290} y={40} width={30} height={16} rx={5} fill={cefrC.bg} />
+          <SvgText x={305} y={52} fontFamily={svgFont} fontSize={9} fontWeight="700" fill={cefrC.ink} textAnchor="middle">C1</SvgText>
+        </G>
+        <Rect x={48} y={10} width={244} height={134} rx={20} fill={cardSurface} stroke={borderStrong} strokeWidth={1.5} />
+        <Rect x={48} y={10} width={244} height={8} rx={4} fill={brand} />
+        <Rect x={66} y={32} width={40} height={22} rx={7} fill={cefrB.bg} />
+        <SvgText x={86} y={47} fontFamily={svgFont} fontSize={11} fontWeight="700" fill={cefrB.ink} textAnchor="middle">B2</SvgText>
+        <Circle cx={264} cy={43} r={14} fill={colors.successSoft} />
+        <Path d="M258 43 L262.5 47.5 L271 38.5" stroke={success} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <SvgText x={66} y={84} fontFamily={svgFont} fontSize={26} fontWeight="700" fill={ink}>resilient</SvgText>
+        <SvgText x={66} y={104} fontFamily={svgFont} fontSize={12} fontWeight="500" fill={muted}>/rɪˈzɪl.i.ənt/ · adjective</SvgText>
+        <Rect x={66} y={118} width={174} height={6} rx={3} fill={colors.track} />
+        <Rect x={66} y={118} width={128} height={6} rx={3} fill={brand} />
+        <Circle cx={196} cy={121} r={5} fill={accent} />
       </Svg>
     );
   }
@@ -59,7 +68,7 @@ export function WelcomeArtwork({ width, height }: { width: number; height: numbe
     <Svg
       width={width}
       height={height}
-      viewBox="0 0 340 250"
+      viewBox="0 0 340 242"
       preserveAspectRatio="xMidYMid meet"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"

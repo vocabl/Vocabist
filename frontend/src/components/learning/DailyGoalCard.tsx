@@ -88,6 +88,7 @@ export function DailyGoalCard({
           >
             <AppText
               variant="overline"
+              numberOfLines={1}
               color={
                 complete
                   ? colors.success
@@ -97,7 +98,7 @@ export function DailyGoalCard({
               }
               style={styles.overline}
             >
-              {firstSession ? 'Your first session · Ready' : "Today's daily goal"}
+              {firstSession ? 'First session · Ready' : 'Daily goal'}
             </AppText>
           </View>
           <AppText variant="title" accessibilityRole="header" style={styles.title}>
@@ -142,15 +143,6 @@ export function DailyGoalCard({
         </View>
       ) : null}
 
-      <View style={styles.metricsTray}>
-        {firstSession ? (
-          <AppText variant="overline" color={colors.muted} style={styles.trayLabel}>
-            Starts filling as you practise
-          </AppText>
-        ) : null}
-        <DayMetrics today={today} explain />
-      </View>
-
       {next ? (
         <View style={styles.infoRow}>
           <Icon name="compass-outline" size={16} color={complete ? colors.success : colors.accent} />
@@ -186,6 +178,15 @@ export function DailyGoalCard({
           <AppText variant="label" color={colors.brand}>{secondaryAction.label}</AppText>
         </Pressable>
       ) : null}
+
+      <View style={styles.metricsTray}>
+        {firstSession ? (
+          <AppText variant="overline" color={colors.muted} style={styles.trayLabel}>
+            Starts filling as you practise
+          </AppText>
+        ) : null}
+        <DayMetrics today={today} explain />
+      </View>
     </View>
   );
 }
