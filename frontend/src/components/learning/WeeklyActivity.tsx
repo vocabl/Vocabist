@@ -131,8 +131,8 @@ export function WeeklyActivity({ days, stats, caption, testID }: Props) {
             ? isToday
               ? colors.accent
               : isSelected
-              ? colors.brand
-              : colors.brandSecondary
+              ? colors.brandSecondary
+              : colors.brand
             : colors.track;
           return (
             <Pressable
@@ -182,7 +182,8 @@ const useStyles = makeStyles((t) => ({
   card: {
     backgroundColor: t.colors.surfaceSecondary,
     borderRadius: t.radius.lg,
-    borderWidth: 1,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
     borderColor: t.colors.border,
     padding: t.spacing.lg,
     ...t.shadow.sm,

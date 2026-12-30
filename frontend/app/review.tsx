@@ -235,9 +235,9 @@ export default function Review() {
                       accessibilityLabel={`${c.label} filter · ${c.count} words`}
                     >
                       <AppText
-                        weight="medium"
+                        weight="semibold"
                         size={13}
-                        color={active ? colors.onSurfaceInverse : colors.onSurfaceTertiary}
+                        color={active ? colors.onBrand : colors.onSurfaceTertiary}
                       >
                         {c.label} · {c.count}
                       </AppText>
@@ -353,23 +353,23 @@ const useStyles = makeStyles((t) => ({
 
   chipRow: { gap: t.spacing.sm, paddingRight: t.spacing.lg },
   chip: {
-    height: 36,
+    height: 38,
     paddingHorizontal: t.spacing.lg,
     borderRadius: t.radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
+    borderWidth: 1.5,
     flexShrink: 0,
   },
-  chipActive: { backgroundColor: t.colors.surfaceInverse, borderColor: t.colors.surfaceInverse },
-  chipInactive: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
+  chipActive: { backgroundColor: t.colors.brand, borderColor: t.colors.brand },
+  chipInactive: { backgroundColor: t.colors.surfaceSecondary, borderColor: t.colors.border },
 
   sectionLabel: { letterSpacing: 0.5, marginTop: t.spacing.xs },
 
   cta: {
     position: 'absolute', left: 0, right: 0, bottom: 0,
     paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.md,
-    backgroundColor: t.colors.surface,
+    backgroundColor: t.colors.surfaceSecondary,
     borderTopWidth: 1, borderTopColor: t.colors.divider,
   },
 }));

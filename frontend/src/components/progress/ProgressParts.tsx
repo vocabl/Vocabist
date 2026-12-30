@@ -47,7 +47,7 @@ export function CoverageRow({
         <AppText variant="caption" color={colors.onSurfaceTertiary}>{learned} / {available} learned</AppText>
         {onPress ? <Icon name="chevron-right" size={20} color={colors.muted} /> : null}
       </View>
-      <ProgressBar value={available ? learned / available : 0} height={6} style={{ marginTop: 8 }} />
+      <ProgressBar value={available ? learned / available : 0} height={8} style={{ marginTop: 8 }} />
       <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }}>{detail}</AppText>
     </Pressable>
   );
@@ -79,7 +79,7 @@ const useStyles = makeStyles((t) => ({
   measure: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg, paddingVertical: 12, borderTopWidth: 1, borderTopColor: t.colors.divider },
   measureValue: { minWidth: 56, textAlign: 'right' },
   coverage: {
-    backgroundColor: t.colors.surfaceSecondary, borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md,
+    backgroundColor: t.colors.surfaceSecondary, borderWidth: 1.5, borderBottomWidth: 3, borderColor: t.colors.border, borderRadius: t.radius.lg,
     paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.md,
   },
   coverageHead: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm },

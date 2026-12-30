@@ -127,11 +127,23 @@ function WordGroup({ title, icon, tone, words, onOpenWord }: {
 }
 
 const useStyles = makeStyles((t) => ({
-  stats: { flexDirection: 'row', marginTop: t.spacing.xl, marginBottom: t.spacing.sm },
-  today: { marginTop: t.spacing.xl, paddingTop: t.spacing.lg, borderTopWidth: 1, borderTopColor: t.colors.divider },
+  stats: {
+    flexDirection: 'row', marginTop: t.spacing.xl, marginBottom: t.spacing.sm,
+    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg,
+    borderWidth: 1.5, borderBottomWidth: 3, borderColor: t.colors.border,
+    paddingVertical: t.spacing.lg, paddingHorizontal: t.spacing.md, ...t.shadow.sm,
+  },
+  today: {
+    marginTop: t.spacing.xl, padding: t.spacing.lg,
+    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg,
+    borderWidth: 1.5, borderColor: t.colors.border,
+  },
   divider: { width: 1, backgroundColor: t.colors.divider, marginHorizontal: t.spacing.md },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
-  list: { borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, backgroundColor: t.colors.surfaceSecondary, overflow: 'hidden' },
+  list: {
+    borderWidth: 1.5, borderColor: t.colors.border, borderRadius: t.radius.lg,
+    backgroundColor: t.colors.surfaceSecondary, overflow: 'hidden',
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, minHeight: 56, paddingVertical: 8 },
   rowDivider: { borderTopWidth: 1, borderTopColor: t.colors.divider },
 }));

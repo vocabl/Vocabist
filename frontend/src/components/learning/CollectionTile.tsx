@@ -62,7 +62,7 @@ export function CollectionTile({ item, onPress, width, practised, style, testID 
           <IconTile name={(item.icon || 'book-open-variant') as React.ComponentProps<typeof Icon>['name']} size={40} />
           <Icon name="chevron-right" size={18} color={colors.muted} />
         </View>
-        <AppText variant="bodyStrong" numberOfLines={2} style={{ marginTop: 12 }}>{item.name}</AppText>
+        <AppText variant="heading" numberOfLines={2} style={{ marginTop: 12 }}>{item.name}</AppText>
         {item.description ? (
           <AppText variant="caption" color={colors.muted} numberOfLines={2} style={{ marginTop: 2 }}>{item.description}</AppText>
         ) : null}
@@ -73,8 +73,8 @@ export function CollectionTile({ item, onPress, width, practised, style, testID 
           {started ? (
             <ProgressBar
               value={practised! / item.word_count}
-              height={4}
-              color={colors.accent}
+              height={5}
+              color={colors.brand}
               style={{ marginTop: 6 }}
             />
           ) : null}
@@ -90,7 +90,8 @@ const useStyles = makeStyles((t) => ({
     minHeight: 168,
     backgroundColor: t.colors.surfaceSecondary,
     borderRadius: t.radius.lg,
-    borderWidth: 1,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
     borderColor: t.colors.border,
     padding: t.spacing.lg,
     ...t.shadow.sm,

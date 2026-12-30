@@ -134,12 +134,13 @@ const useStyles = makeStyles((t) => ({
     overflow: 'hidden',
     backgroundColor: t.colors.surfaceSecondary,
     borderRadius: t.radius.lg,
-    borderWidth: 1,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
     borderColor: t.colors.border,
     ...t.shadow.sm,
   },
   stripe: {
-    width: 4,
+    width: 5,
   },
   body: {
     flex: 1,

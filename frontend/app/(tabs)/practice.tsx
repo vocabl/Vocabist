@@ -311,11 +311,15 @@ function ModeCard({ icon, tone = 'brand', title, text, meta, onPress, disabled, 
 const useStyles = makeStyles((t) => ({
   section: { marginTop: t.layout.sectionGap },
   list: { gap: t.spacing.md },
-  daily: { backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, padding: t.spacing.lg, ...t.shadow.sm },
+  daily: {
+    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg,
+    borderWidth: 1.5, borderBottomWidth: 3, borderColor: t.colors.border, padding: t.spacing.lg, ...t.shadow.sm,
+  },
   dailyStats: { flexDirection: 'row', marginTop: t.spacing.lg, gap: t.spacing.md },
   mode: {
     flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, padding: t.spacing.lg,
-    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg,
+    borderWidth: 1.5, borderBottomWidth: 3, borderColor: t.colors.border, ...t.shadow.sm,
   },
   modeIcon: { width: 44, height: 44, borderRadius: t.radius.md, alignItems: 'center', justifyContent: 'center' },
   sub: { marginTop: 20, marginBottom: 10 },

@@ -589,7 +589,7 @@ const useStyles = makeStyles((t) => ({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.md },
   gridItem: { flexBasis: '46%', flexGrow: 1 },
   examCard: {
-    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1.5, borderBottomWidth: 3, borderColor: t.colors.border,
     padding: t.spacing.lg,
   },
   examTop: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },

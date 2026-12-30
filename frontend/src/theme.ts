@@ -2,119 +2,132 @@ import React, { createContext, useContext, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 
 // ============================================================================
-// Vocabist theme: light and dark. Brand: midnight navy, warm ivory, muted gold, with
-// pale blue-grey tints. Green is used only for "correct / success" states, never as brand.
-// No other hues, gradients, glows or glass. Every colour on screen comes from these tokens:
-// components read them through useTheme() / makeStyles(), so they follow the active scheme.
+// Vocabist Playful Precision design system: crisp daylight cool-slate canvas and
+// deep midnight obsidian-slate dark mode, Electric Cobalt brand action, Coral
+// Flame energetic accent, and Outfit Display + DM Sans body typography.
+// Every colour on screen comes from these tokens via useTheme() / makeStyles().
 // ============================================================================
 
 export const palette = {
-  navy: '#0B2545',
-  gold: '#D08A2B',
-  ivory: '#F8F4EA',
-  blueGrey: '#E2E8F0',
-  navySoft: '#44546D',
-  navyMist: '#8792A5',
+  cobalt: '#2246D2',
+  cobaltDeep: '#18339E',
+  coral: '#C4430B',
+  coralBright: '#FF6B2C',
+  canvas: '#F4F7FC',
+  iceTint: '#E3EBFF',
+  slateSoft: '#3F4E66',
+  slateMist: '#6B7C99',
 } as const;
 
 export const colors = {
-  surface: palette.ivory,
-  onSurface: '#14213A',
-  surfaceSecondary: '#FFFDF8',
-  onSurfaceSecondary: '#14213A',
-  surfaceTertiary: '#EFEADF',
-  onSurfaceTertiary: '#2E3B52',
-  surfaceInverse: palette.navy,
-  onSurfaceInverse: palette.ivory,
+  surface: palette.canvas,
+  onSurface: '#0F172A',
+  surfaceSecondary: '#FFFFFF',
+  onSurfaceSecondary: '#1E293B',
+  surfaceTertiary: '#E8EEF9',
+  onSurfaceTertiary: '#3F4E66',
+  surfaceInverse: '#0F172A',
+  onSurfaceInverse: '#F4F7FC',
 
-  brand: palette.navy,
+  brand: palette.cobalt,
   onBrand: '#FFFFFF',
-  brandPrimary: palette.navy,
+  brandPrimary: palette.cobalt,
   onBrandPrimary: '#FFFFFF',
-  brandSecondary: palette.navyMist,
-  onBrandSecondary: palette.navy,
-  brandTertiary: palette.blueGrey,
-  onBrandTertiary: palette.navy,
-  /** Muted gold: small accents (rules, highlights, streak), never body text on ivory. */
-  accent: palette.gold,
-  onAccent: palette.navy,
+  brandSecondary: '#D5E0FC',
+  onBrandSecondary: '#163194',
+  brandTertiary: palette.iceTint,
+  onBrandTertiary: '#1935A6',
+  /** Energetic coral flame accent for streaks, mastery cues, and badges. */
+  accent: palette.coral,
+  onAccent: '#FFFFFF',
 
-  success: '#3E7B51',
+  success: '#087A52',
   onSuccess: '#FFFFFF',
-  warning: palette.gold,
-  onWarning: palette.navy,
-  error: '#B54D4D',
+  warning: '#B84D00',
+  onWarning: '#FFFFFF',
+  error: '#CE223D',
   onError: '#FFFFFF',
-  info: palette.navy,
+  info: '#0969A8',
   onInfo: '#FFFFFF',
 
-  border: '#E5DFD1',
-  borderStrong: '#CFC8B6',
-  divider: '#EEE8DB',
-  muted: '#566175',
+  border: '#DCE4F2',
+  borderStrong: '#BCC9E0',
+  divider: '#E6ECF7',
+  muted: '#4F5E76',
 
-  // Soft tints for icon tiles and quiet status backgrounds (never large fills).
-  successSoft: '#E6EFE8',
-  warningSoft: '#F6E8D3',
-  onWarningSoft: '#6E4710',
-  errorSoft: '#F8E7E4',
-  onErrorSoft: '#8A2F2F',
-  neutralSoft: '#EFEADF',
+  // Tints for icon wells, callouts, and interactive states.
+  successSoft: '#E2F7EE',
+  warningSoft: '#FFF0E3',
+  onWarningSoft: '#853400',
+  errorSoft: '#FFE6EB',
+  onErrorSoft: '#8D1429',
+  neutralSoft: '#E8EEF9',
   /** Empty bar / track colour for progress indicators. */
-  track: '#E6E0D3',
+  track: '#DDE5F4',
 } as const;
 
 export type ColorTokens = { [K in keyof typeof colors]: string };
 
 /**
- * Dark scheme: the same identity at night. Deep midnight navy surfaces (never pure black),
- * warm ivory text, muted gold accents, pale blue-grey for interactive brand colour (navy text
- * on it). Contrast on `surface`: onSurface 15.1:1, muted 7.7:1, brand 13.4:1, accent 7.5:1, success 6.8:1,
- * error 6.9:1; navy on brand 11.8:1 (tests/appearance.test.mjs checks every text pair against 4.5:1).
+ * Dark scheme: deep midnight obsidian-slate (never pure black), crisp alabaster ink,
+ * luminous cobalt primary, and bright coral accent. Every text pair >= 4.5:1 WCAG AA.
  */
 export const darkColors: ColorTokens = {
-  surface: '#0E1A2C',
-  onSurface: '#F3EEE2',
-  surfaceSecondary: '#15233A',
-  onSurfaceSecondary: '#F3EEE2',
-  surfaceTertiary: '#1C2C46',
-  onSurfaceTertiary: '#D5D9E1',
-  surfaceInverse: palette.ivory,
-  onSurfaceInverse: palette.navy,
+  surface: '#0B1120',
+  onSurface: '#F3F6FD',
+  surfaceSecondary: '#131C31',
+  onSurfaceSecondary: '#E3EAF7',
+  surfaceTertiary: '#1B2642',
+  onSurfaceTertiary: '#BAC6DD',
+  surfaceInverse: '#F4F7FC',
+  onSurfaceInverse: '#0F172A',
 
-  brand: '#D9E2F0',
-  onBrand: palette.navy,
-  brandPrimary: '#D9E2F0',
-  onBrandPrimary: palette.navy,
-  brandSecondary: '#5B6B85',
-  onBrandSecondary: '#F3EEE2',
-  brandTertiary: '#22334F',
-  onBrandTertiary: '#D9E2F0',
-  accent: '#D9A04A',
-  onAccent: palette.navy,
+  brand: '#769BFF',
+  onBrand: '#071029',
+  brandPrimary: '#5882FF',
+  onBrandPrimary: '#060D21',
+  brandSecondary: '#273A6B',
+  onBrandSecondary: '#D8E3FF',
+  brandTertiary: '#1C2B54',
+  onBrandTertiary: '#C9D8FF',
+  accent: '#FF8747',
+  onAccent: '#1A0B02',
 
-  success: '#6FAF84',
-  onSuccess: palette.navy,
-  warning: '#D9A04A',
-  onWarning: palette.navy,
-  error: '#E58A8A',
-  onError: palette.navy,
-  info: '#D9E2F0',
-  onInfo: palette.navy,
+  success: '#34D399',
+  onSuccess: '#05261A',
+  warning: '#FFB14D',
+  onWarning: '#211202',
+  error: '#FF6B81',
+  onError: '#29060C',
+  info: '#58C9F3',
+  onInfo: '#05202E',
 
-  border: '#2A3A55',
-  borderStrong: '#3A4B68',
-  divider: '#223149',
-  muted: '#A3ADBD',
+  border: '#253354',
+  borderStrong: '#384B78',
+  divider: '#1D2945',
+  muted: '#96A5C2',
 
-  successSoft: '#1D3A2C',
-  warningSoft: '#3A2E1A',
-  onWarningSoft: '#F0C98A',
-  errorSoft: '#3D2226',
-  onErrorSoft: '#F2A7A7',
-  neutralSoft: '#1C2C46',
-  track: '#25354F',
+  successSoft: '#103227',
+  warningSoft: '#362210',
+  onWarningSoft: '#FFD59B',
+  errorSoft: '#391620',
+  onErrorSoft: '#FFC2CB',
+  neutralSoft: '#1B2642',
+  track: '#22304F',
 };
+
+export const cefrTones = {
+  light: {
+    A: { bg: '#DFF5F7', ink: '#0A5E6D', accent: '#0D94A6' },
+    B: { bg: '#E3EBFF', ink: '#1935A6', accent: '#2246D2' },
+    C: { bg: '#FFEBE0', ink: '#943404', accent: '#FF6B2C' },
+  },
+  dark: {
+    A: { bg: '#11333B', ink: '#84E6F2', accent: '#38CBE0' },
+    B: { bg: '#1C2B54', ink: '#C9D8FF', accent: '#769BFF' },
+    C: { bg: '#3A2112', ink: '#FFC2A1', accent: '#FF8747' },
+  },
+} as const;
 
 export const spacing = {
   xs: 4,
@@ -127,8 +140,8 @@ export const spacing = {
 } as const;
 
 export const radius = {
-  sm: 6,
-  md: 12,
+  sm: 8,
+  md: 14,
   lg: 20,
   pill: 999,
 } as const;
@@ -136,16 +149,15 @@ export const radius = {
 /**
  * Two families, bundled (assets/fonts, SIL OFL 1.1) and loaded before the first screen is shown
  * (app/_layout.tsx), so there is no font flash:
- *   DM Sans             every interface and learning text (regular / medium / semibold)
- *   Cormorant Garamond  the wordmark and editorial headings only (serif / serifSemibold),
- *                       through the 'brand', 'display' and 'editorial' type presets
+ *   DM Sans   every interface, control and learning body text (regular / medium / semibold)
+ *   Outfit    expressive geometric display headings and hero wordmarks (display / displayBold)
  */
 export const fontFamily = {
   regular: 'DMSans-Regular',
   medium: 'DMSans-Medium',
   semibold: 'DMSans-SemiBold',
-  serif: 'CormorantGaramond-Regular',
-  serifSemibold: 'CormorantGaramond-SemiBold',
+  display: 'Outfit-SemiBold',
+  displayBold: 'Outfit-Bold',
 } as const;
 
 /** Files for useFonts (app/_layout.tsx); the only place font files are referenced. */
@@ -153,8 +165,8 @@ export const FONT_FILES = {
   'DMSans-Regular': require('../assets/fonts/DMSans-Regular.ttf'),
   'DMSans-Medium': require('../assets/fonts/DMSans-Medium.ttf'),
   'DMSans-SemiBold': require('../assets/fonts/DMSans-SemiBold.ttf'),
-  'CormorantGaramond-Regular': require('../assets/fonts/CormorantGaramond-Regular.ttf'),
-  'CormorantGaramond-SemiBold': require('../assets/fonts/CormorantGaramond-SemiBold.ttf'),
+  'Outfit-SemiBold': require('../assets/fonts/Outfit-SemiBold.ttf'),
+  'Outfit-Bold': require('../assets/fonts/Outfit-Bold.ttf'),
 } as const;
 
 export const fontSize = {
@@ -169,24 +181,24 @@ export const fontSize = {
 
 export const shadow = {
   sm: {
-    shadowColor: '#1A1A18',
-    shadowOffset: { width: 0, height: 1 },
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
-    shadowRadius: 3,
+    shadowRadius: 6,
     elevation: 1,
   },
   md: {
-    shadowColor: '#1A1A18',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.07,
-    shadowRadius: 12,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
     elevation: 3,
   },
   lg: {
-    shadowColor: '#1A1A18',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.12,
+    shadowRadius: 28,
     elevation: 6,
   },
 } as const;
@@ -194,24 +206,20 @@ export const shadow = {
 /**
  * Type scale. Use these presets through <AppText variant="..."> instead of
  * picking sizes per screen, so every destination shares one hierarchy.
- */
-/**
- * The type scale. `family: 'serif'` presets use Cormorant Garamond, which runs small: its sizes
- * are set about 20 % larger than a sans heading of the same rank. Use serif presets for the
- * wordmark, page titles and editorial headings; keep learning content (definitions, examples,
- * questions, answers, settings) in the sans presets.
+ * Display and heading presets use Outfit geometric display typography; body,
+ * labels, definitions and controls use DM Sans.
  */
 export const typography = {
-  brand: { size: 34, lineHeight: 40, weight: 'semibold', family: 'serif' },
-  display: { size: 32, lineHeight: 38, weight: 'semibold', family: 'serif' },
-  editorial: { size: 24, lineHeight: 30, weight: 'semibold', family: 'serif' },
-  title: { size: 24, lineHeight: 30, weight: 'semibold', family: 'sans' },
-  heading: { size: 18, lineHeight: 24, weight: 'semibold', family: 'sans' },
-  bodyStrong: { size: 16, lineHeight: 22, weight: 'medium', family: 'sans' },
+  brand: { size: 32, lineHeight: 38, weight: 'bold', family: 'display' },
+  display: { size: 30, lineHeight: 36, weight: 'bold', family: 'display' },
+  editorial: { size: 24, lineHeight: 30, weight: 'semibold', family: 'display' },
+  title: { size: 22, lineHeight: 28, weight: 'semibold', family: 'display' },
+  heading: { size: 18, lineHeight: 24, weight: 'semibold', family: 'display' },
+  bodyStrong: { size: 16, lineHeight: 22, weight: 'semibold', family: 'sans' },
   body: { size: 15, lineHeight: 22, weight: 'regular', family: 'sans' },
-  label: { size: 14, lineHeight: 20, weight: 'medium', family: 'sans' },
+  label: { size: 14, lineHeight: 20, weight: 'semibold', family: 'sans' },
   caption: { size: 13, lineHeight: 18, weight: 'regular', family: 'sans' },
-  overline: { size: 12, lineHeight: 16, weight: 'medium', family: 'sans' },
+  overline: { size: 11, lineHeight: 15, weight: 'semibold', family: 'sans' },
 } as const;
 
 export type TypeVariant = keyof typeof typography;

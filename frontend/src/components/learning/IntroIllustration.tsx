@@ -1,8 +1,7 @@
 /**
  * Learn New Words intro artwork: three stacked word cards (meaning "Aa", pronunciation sound
- * wave, example quotation marks), drawn with react-native-svg in theme colours only (midnight
- * navy, muted gold, ivory surfaces and their dark-mode equivalents), so it follows dark mode and
- * needs no image files. Decorative: hidden from screen readers.
+ * wave, example quotation marks), drawn with react-native-svg in theme tokens only so it
+ * follows light/dark mode automatically and needs no image files. Decorative: hidden from screen readers.
  */
 import React from 'react';
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';

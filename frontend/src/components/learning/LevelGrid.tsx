@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Pressable } from 'react-native';
-import { makeStyles, useTheme } from '@/src/theme';
+import { cefrTones, makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 
 /** `word_count` is null when counts could not be loaded (the card still opens the list). */
@@ -16,12 +16,14 @@ type Props = {
 /** Six CEFR level cards in a 3-column grid with real published word counts. */
 export function LevelGrid({ levels, selected, onSelect, testID }: Props) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   return (
     <View style={styles.grid} testID={testID}>
       {levels.map((l) => {
         const isSel = selected === l.cefr;
         const empty = l.word_count === 0;
+        const band = l.cefr.toUpperCase()[0];
+        const tone = band === 'A' ? cefrTones[scheme].A : band === 'C' ? cefrTones[scheme].C : cefrTones[scheme].B;
         return (
           <Pressable
             key={l.cefr}
@@ -39,17 +41,19 @@ export function LevelGrid({ levels, selected, onSelect, testID }: Props) {
             ]}
           >
             <View style={styles.top}>
-              <AppText variant="heading" color={isSel ? colors.onBrand : colors.onSurface}>{l.cefr}</AppText>
+              <View style={[styles.badge, { backgroundColor: isSel ? 'rgba(255,255,255,0.2)' : tone.bg }]}>
+                <AppText variant="label" color={isSel ? colors.onBrand : tone.ink}>{l.cefr}</AppText>
+              </View>
               {l.is_student_level ? (
                 <View style={[styles.mine, isSel && { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
-                  <AppText size={10} weight="medium" color={isSel ? colors.onBrand : colors.onBrandTertiary}>YOU</AppText>
+                  <AppText size={10} weight="semibold" color={isSel ? colors.onBrand : colors.onBrandTertiary}>YOU</AppText>
                 </View>
               ) : null}
             </View>
-            <AppText variant="caption" numberOfLines={2} color={isSel ? colors.onBrand : colors.onSurfaceTertiary} style={{ marginTop: 2 }}>
+            <AppText variant="caption" weight="medium" numberOfLines={2} color={isSel ? colors.onBrand : colors.onSurface} style={{ marginTop: 8 }}>
               {l.name}
             </AppText>
-            <AppText variant="overline" color={isSel ? colors.onBrand : colors.muted} style={{ marginTop: 8 }}>
+            <AppText variant="overline" color={isSel ? colors.onBrand : colors.muted} style={{ marginTop: 6 }}>
               {l.word_count == null ? 'Browse words' : empty ? 'Coming soon' : `${l.word_count} words`}
             </AppText>
           </Pressable>
@@ -64,17 +68,19 @@ const useStyles = makeStyles((t) => ({
   card: {
     flexBasis: '31%',
     flexGrow: 1,
-    minHeight: 88,
+    minHeight: 96,
     backgroundColor: t.colors.surfaceSecondary,
     borderRadius: t.radius.md,
-    borderWidth: 1,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
     borderColor: t.colors.border,
     paddingHorizontal: t.spacing.md,
     paddingVertical: t.spacing.md,
   },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
+  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: t.radius.sm },
   mine: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: t.radius.sm, backgroundColor: t.colors.brandTertiary },
   selected: { backgroundColor: t.colors.brand, borderColor: t.colors.brand },
   empty: { opacity: 0.55 },
-  pressed: { backgroundColor: t.colors.surfaceTertiary },
+  pressed: { backgroundColor: t.colors.surfaceTertiary, transform: [{ scale: 0.985 }] },
 }));

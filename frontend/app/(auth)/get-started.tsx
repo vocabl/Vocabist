@@ -6,7 +6,6 @@ import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
 import { Icon } from '@/src/components/Icon';
-import { ProgressBar } from '@/src/components/ProgressBar';
 import { storage } from '@/src/utils/storage';
 import { resolveLocale, translate } from '@/src/i18n/core';
 import { DICTIONARIES } from '@/src/i18n/messages';
@@ -101,12 +100,18 @@ export default function GetStarted() {
         <View style={{ flex: 1 }}>
           <View style={styles.stepMeta}>
             <AppText variant="label" color={colors.onSurface}>{stageLabels[current]}</AppText>
-            <AppText variant="caption" color={colors.muted}>{t('common.stepOf', { current: step + 1, total: STEPS.length })}</AppText>
+            <AppText variant="caption" color={colors.brand} weight="semibold">{t('common.stepOf', { current: step + 1, total: STEPS.length })}</AppText>
           </View>
-          <ProgressBar value={(step + 1) / STEPS.length} height={5} color={colors.brand} style={{ marginTop: 6 }} />
           <View style={styles.segments}>
             {STEPS.map((s, idx) => (
-              <View key={s} style={[styles.segmentDot, idx <= step && styles.segmentDotOn, idx === step && styles.segmentDotCurrent]} />
+              <View
+                key={s}
+                style={[
+                  styles.segmentDot,
+                  idx < step && styles.segmentDotOn,
+                  idx === step && styles.segmentDotCurrent,
+                ]}
+              />
             ))}
           </View>
         </View>
@@ -147,29 +152,30 @@ const useStyles = makeStyles((t) => ({
     paddingBottom: t.spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: t.colors.divider,
+    backgroundColor: t.colors.surfaceSecondary,
   },
   backBtn: {
     width: t.layout.minTouch,
     height: t.layout.minTouch,
     borderRadius: t.radius.pill,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: t.colors.border,
-    backgroundColor: t.colors.surfaceSecondary,
+    backgroundColor: t.colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.sm },
-  segments: { flexDirection: 'row', gap: 6, marginTop: 6 },
-  segmentDot: { flex: 1, height: 2, borderRadius: 1, backgroundColor: t.colors.divider },
-  segmentDotOn: { backgroundColor: t.colors.brand, opacity: 0.4 },
-  segmentDotCurrent: { backgroundColor: t.colors.accent, opacity: 1 },
+  segments: { flexDirection: 'row', gap: 6, marginTop: 8 },
+  segmentDot: { flex: 1, height: 6, borderRadius: 3, backgroundColor: t.colors.track },
+  segmentDotOn: { backgroundColor: t.colors.brandSecondary },
+  segmentDotCurrent: { backgroundColor: t.colors.brand },
   body: { paddingHorizontal: t.layout.screenPadding, paddingTop: t.spacing.lg },
   footer: {
     paddingHorizontal: t.layout.screenPadding,
     paddingTop: t.spacing.md,
     borderTopWidth: 1,
     borderTopColor: t.colors.divider,
-    backgroundColor: t.colors.surface,
+    backgroundColor: t.colors.surfaceSecondary,
   },
   reassure: { textAlign: 'center', marginBottom: t.spacing.sm },
   skip: { alignItems: 'center', paddingVertical: 12, minHeight: t.layout.minTouch, justifyContent: 'center' },

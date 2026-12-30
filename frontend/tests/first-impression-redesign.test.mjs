@@ -92,12 +92,12 @@ test('register and login prevent duplicate submissions, chain focus, and gate Go
   assert.match(reg, /verify your email address/i);
 });
 
-test('welcome replaces the mountain illustration with the gradient-free Vocabist lexicon plate', () => {
+test('welcome replaces the mountain and editorial artwork with the Playful Precision WelcomeArtwork', () => {
   const art = src('src/components/welcome/WelcomeArt.tsx');
   const welcome = src('app/(auth)/welcome.tsx');
-  assert.doesNotMatch(art, /SunriseIllustration|LinearGradient|far range|rising sun/i);
-  assert.match(art, /export function LexiconArtwork/);
-  assert.match(welcome, /<LexiconArtwork width=\{art\.width\} height=\{art\.height\}/);
+  assert.doesNotMatch(art, /LexiconArtwork|SunriseIllustration|LinearGradient|far range|rising sun/i);
+  assert.match(art, /export function WelcomeArtwork/);
+  assert.match(welcome, /<WelcomeArtwork width=\{art\.width\} height=\{art\.height\}/);
 });
 
 test('onboarding uses compact grids, grouped language card, and a live plan summary', () => {

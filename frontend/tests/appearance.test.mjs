@@ -13,7 +13,16 @@ const theme = src('src/theme.ts');
 function block(name) {
   const start = theme.indexOf(`export const ${name}`);
   const body = theme.slice(start, theme.indexOf('\n}', start));
-  const palette = { navy: '#0B2545', gold: '#D08A2B', ivory: '#F8F4EA', blueGrey: '#E2E8F0', navySoft: '#44546D', navyMist: '#8792A5' };
+  const palette = {
+    cobalt: '#2246D2',
+    cobaltDeep: '#18339E',
+    coral: '#C4430B',
+    coralBright: '#FF6B2C',
+    canvas: '#F4F7FC',
+    iceTint: '#E3EBFF',
+    slateSoft: '#3F4E66',
+    slateMist: '#6B7C99',
+  };
   const out = {};
   for (const m of body.matchAll(/^\s+(\w+): (?:'(#[0-9A-Fa-f]{6})'|palette\.(\w+)),/gm)) out[m[1]] = m[2] ?? palette[m[3]];
   return out;
@@ -46,29 +55,31 @@ test('the dark palette defines every token', () => {
   assert.deepEqual(Object.keys(dark).sort(), Object.keys(light).sort());
 });
 
-test('the light palette is unchanged', () => {
+test('the Playful Precision light palette matches the design system tokens', () => {
   assert.deepEqual(
     { surface: light.surface, onSurface: light.onSurface, brand: light.brand, accent: light.accent, muted: light.muted, border: light.border, surfaceSecondary: light.surfaceSecondary },
-    { surface: '#F8F4EA', onSurface: '#14213A', brand: '#0B2545', accent: '#D08A2B', muted: '#566175', border: '#E5DFD1', surfaceSecondary: '#FFFDF8' });
+    { surface: '#F4F7FC', onSurface: '#0F172A', brand: '#2246D2', accent: '#C4430B', muted: '#4F5E76', border: '#DCE4F2', surfaceSecondary: '#FFFFFF' });
 });
 
-test('dark text is readable (WCAG AA 4.5:1) on every surface it is used on', () => {
+test('light and dark text is readable (WCAG AA 4.5:1) on every surface it is used on', () => {
   const pairs = [
     ['onSurface', 'surface'], ['onSurface', 'surfaceSecondary'], ['onSurface', 'surfaceTertiary'],
-    ['onSurfaceSecondary', 'surfaceSecondary'], ['onSurfaceTertiary', 'surfaceTertiary'],
+    ['onSurfaceSecondary', 'surfaceSecondary'], ['onSurfaceTertiary', 'surfaceSecondary'],
     ['muted', 'surface'], ['muted', 'surfaceSecondary'], ['muted', 'surfaceTertiary'],
     ['brand', 'surface'], ['brand', 'surfaceSecondary'], ['onBrand', 'brand'], ['onBrandPrimary', 'brandPrimary'],
     ['onBrandSecondary', 'brandSecondary'], ['onBrandTertiary', 'brandTertiary'], ['onSurfaceInverse', 'surfaceInverse'],
     ['onAccent', 'accent'], ['accent', 'surface'], ['onSuccess', 'success'], ['onWarning', 'warning'], ['onError', 'error'],
     ['onInfo', 'info'], ['success', 'surface'], ['error', 'surface'], ['onWarningSoft', 'warningSoft'], ['onErrorSoft', 'errorSoft'],
   ];
-  for (const [fg, bg] of pairs) {
-    const r = contrast(dark[fg], dark[bg]);
-    assert.ok(r >= 4.5, `${fg} on ${bg}: ${r.toFixed(2)}`);
+  for (const [schemeName, p] of [['light', light], ['dark', dark]]) {
+    for (const [fg, bg] of pairs) {
+      const r = contrast(p[fg], p[bg]);
+      assert.ok(r >= 4.5, `${schemeName} ${fg} on ${bg}: ${r.toFixed(2)}`);
+    }
   }
 });
 
-test('dark is midnight navy, not pure black, and nothing is violet or the old green', () => {
+test('dark is midnight slate, not pure black, and nothing is violet or the old green', () => {
   assert.ok(lum(dark.surface) > 0.005, 'surface is near black');
   for (const [k, hex] of Object.entries(dark)) {
     assert.notEqual(hex.toUpperCase(), '#000000', k);
@@ -80,7 +91,7 @@ test('dark is midnight navy, not pure black, and nothing is violet or the old gr
     assert.ok(!(h >= 255 && h <= 320), `${k} ${hex} is violet (${h.toFixed(0)}°)`);
   }
   assert.doesNotMatch(theme, /#4A7C59|#7C3AED|#8B5CF6/i);
-  // the surface reads as navy: blue is its strongest channel
+  // the surface reads as deep slate-navy: blue is its strongest channel
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(dark.surface.slice(i, i + 2), 16));
   assert.ok(b > g && g > r);
 });
@@ -122,9 +133,10 @@ test('the choice is saved and survives restart and sign-out', () => {
   for (const l of ['en', 'es', 'fr', 'de']) assert.match(src(`src/i18n/messages/${l}.ts`), /'prefs\.appearanceChoice':/, l);
 });
 
-test('the logo artwork is unchanged and keeps its ivory screen', () => {
+test('the logo artwork is unchanged inside its light housing on the themed welcome screen', () => {
   const w = src('app/(auth)/welcome.tsx');
-  assert.match(w, /<StatusBar style="dark" \/>/);
-  assert.match(w, /backgroundColor: C\.ivory/);
+  assert.match(w, /<StatusBar style=\{statusBarStyle\(scheme\)\} \/>/);
+  assert.match(w, /backgroundColor: colors\.surface/);
+  assert.match(w, /backgroundColor: '#FFFFFF'/);
   assert.match(src('src/components/BrandLogo.tsx'), /require\('\.\.\/\.\.\/assets\/brand\/vocabist-logo\.png'\)/);
 });

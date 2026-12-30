@@ -23,17 +23,18 @@ export const SearchField = forwardRef<TextInput, Props>(function SearchField(
 ) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const [focused, setFocused] = React.useState(false);
   return (
-    <View style={[styles.bar, style]}>
-      <Icon name="magnify" size={20} color={colors.muted} />
+    <View style={[styles.bar, focused && styles.barFocused, style]}>
+      <Icon name="magnify" size={20} color={focused ? colors.brand : colors.muted} />
       <TextInput
         ref={ref}
         testID={testID}
         value={value}
         onChangeText={onChangeText}
         onSubmitEditing={onSubmit}
-        onFocus={onFocus}
-        onBlur={onBlur}
+        onFocus={() => { setFocused(true); onFocus?.(); }}
+        onBlur={() => { setFocused(false); onBlur?.(); }}
         placeholder={placeholder}
         placeholderTextColor={colors.muted}
         style={styles.input}
@@ -66,11 +67,14 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.spacing.sm,
     backgroundColor: t.colors.surfaceSecondary,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: t.colors.border,
     borderRadius: t.radius.md,
     paddingLeft: t.spacing.md,
-    height: 48,
+    height: 50,
+  },
+  barFocused: {
+    borderColor: t.colors.brand,
   },
   input: { flex: 1, fontFamily: t.fontFamily.regular, fontSize: 16, color: t.colors.onSurface, height: '100%' },
   clear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

@@ -184,7 +184,7 @@ const useStyles = makeStyles((t) => ({
     width: t.layout.minTouch,
     height: t.layout.minTouch,
     borderRadius: t.radius.pill,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: t.colors.border,
     backgroundColor: t.colors.surfaceSecondary,
     alignItems: 'center',
@@ -195,7 +195,8 @@ const useStyles = makeStyles((t) => ({
   subtitle: { marginTop: 6, lineHeight: 22 },
   card: {
     borderRadius: t.radius.lg,
-    borderWidth: 1,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
     borderColor: t.colors.border,
     backgroundColor: t.colors.surfaceSecondary,
     padding: t.spacing.lg,
