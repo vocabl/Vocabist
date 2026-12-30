@@ -14,7 +14,7 @@ type Props = {
   onClose: () => void;
 };
 
-/** Close button, session title, "3 of 10" and a flat progress bar. */
+/** Close button, session title, "3 of 10" and a crisp Coral-accented progress bar. */
 export function SessionHeader({ title, index, total, modeLabel, onClose }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -35,13 +35,22 @@ export function SessionHeader({ title, index, total, modeLabel, onClose }: Props
         </Pressable>
         <View style={{ flex: 1 }}>
           <AppText variant="label" numberOfLines={1}>{title}</AppText>
-          {modeLabel ? <AppText variant="caption" color={colors.muted}>{modeLabel}</AppText> : null}
+          {modeLabel ? <AppText variant="caption" color={colors.brand}>{modeLabel}</AppText> : null}
         </View>
-        <AppText variant="caption" color={colors.muted} testID="session-counter">{total ? `${n} of ${total}` : ''}</AppText>
+        {total ? (
+          <View style={styles.counterPill}>
+            <AppText variant="caption" weight="bold" color={colors.onSurfaceSecondary} testID="session-counter">
+              {`${n} / ${total}`}
+            </AppText>
+          </View>
+        ) : (
+          <AppText variant="caption" color={colors.muted} testID="session-counter" />
+        )}
       </View>
       <ProgressBar
         value={total ? index / total : 0}
         height={10}
+        color={colors.accent}
         accessibilityLabel={`Question ${n} of ${total}`}
         style={{ marginTop: 10 }}
         testID="session-progress"
@@ -54,4 +63,8 @@ const useStyles = makeStyles((t) => ({
   wrap: { paddingBottom: t.spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm },
   close: { width: t.layout.minTouch, height: t.layout.minTouch, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
+  counterPill: {
+    paddingHorizontal: 10, paddingVertical: 4, borderRadius: t.radius.pill,
+    backgroundColor: t.colors.surfaceTertiary,
+  },
 }));

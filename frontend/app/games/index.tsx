@@ -23,7 +23,7 @@ import {
 
 export default function GamesHub() {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, stage } = useTheme();
   const router = useRouter();
   const [category, setCategory] = useState('All');
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
@@ -68,24 +68,24 @@ export default function GamesHub() {
           <Card style={styles.featuredCard} testID="games-featured-card">
             <View style={styles.featuredTop}>
               <View style={styles.featuredBadge}>
-                <Icon name="star-four-points" size={12} color={colors.onAccent} />
-                <AppText size={10} weight="semibold" color={colors.onAccent}>FEATURED TODAY</AppText>
+                <Icon name="star-four-points" size={12} color="#14181F" />
+                <AppText size={10} weight="semibold" color="#14181F">FEATURED TODAY</AppText>
               </View>
-              <AppText size={11} color={colors.onSurfaceInverse} style={{ opacity: 0.78 }}>
+              <AppText size={11} color={stage.arcadeInk} style={{ opacity: 0.86 }}>
                 {`${d.featured_game.estimated_minutes} min · ${d.featured_game.category}`}
               </AppText>
             </View>
-            <AppText variant="display" color={colors.onSurfaceInverse} style={{ marginTop: 8 }}>
+            <AppText variant="display" color={stage.arcadeInk} style={{ marginTop: 8 }}>
               {d.featured_game.name}
             </AppText>
-            <AppText size={13} color={colors.onSurfaceInverse} style={{ opacity: 0.86, marginTop: 4, lineHeight: 19 }}>
+            <AppText size={13} color={stage.arcadeInk} style={{ opacity: 0.9, marginTop: 4, lineHeight: 19 }}>
               {d.featured_game.description}
             </AppText>
             <View style={{ marginTop: 14 }}>
               <Button
                 label={`Play ${d.featured_game.name}`}
                 icon="play"
-                variant="secondary"
+                variant="inverse"
                 onPress={() => startGame(d.featured_game.id, d.stats.recommended_difficulty)}
                 testID="games-featured-play"
               />
@@ -264,43 +264,42 @@ export default function GamesHub() {
 }
 
 const useStyles = makeStyles((t) => ({
-  featuredCard: { backgroundColor: t.colors.surfaceInverse, borderColor: t.colors.brand, padding: t.spacing.xl },
+  featuredCard: { backgroundColor: t.stage.arcadeBg, borderWidth: 0, borderRadius: t.radius.lg, padding: t.spacing.xl },
   featuredTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   featuredBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: t.colors.accent, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10,
+    backgroundColor: t.stage.heroProgress, paddingHorizontal: 10, paddingVertical: 4, borderRadius: t.radius.pill,
   },
-  challengeCard: { borderColor: t.colors.accent, backgroundColor: t.colors.surfaceSecondary },
+  challengeCard: { borderWidth: 0, backgroundColor: t.colors.surfaceTertiary },
   rowBetween: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   challengeBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
-    backgroundColor: t.colors.brand, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 16,
+    backgroundColor: t.colors.accent, paddingHorizontal: 14, paddingVertical: 9, borderRadius: t.radius.pill,
   },
-  challengeDone: { backgroundColor: t.colors.successSoft, borderWidth: 1, borderColor: t.colors.success },
+  challengeDone: { backgroundColor: t.colors.successSoft },
   statsGrid: { flexDirection: 'row', gap: 10 },
   statTile: {
-    flex: 1, alignItems: 'center', backgroundColor: t.colors.surfaceSecondary,
-    borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md,
-    paddingVertical: 14, gap: 2,
+    flex: 1, alignItems: 'center', backgroundColor: t.colors.surfaceTertiary,
+    borderRadius: t.radius.lg, paddingVertical: 14, gap: 2,
   },
   diffRow: { flexDirection: 'row', gap: 8 },
   diffChip: {
-    flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 14,
-    borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surfaceSecondary,
+    flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: t.radius.pill,
+    backgroundColor: t.colors.surfaceTertiary,
   },
-  diffChipActive: { backgroundColor: t.colors.brand, borderColor: t.colors.brand },
+  diffChipActive: { backgroundColor: t.colors.brand },
   catChip: {
-    paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16,
-    borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surfaceSecondary,
+    paddingHorizontal: 14, paddingVertical: 7, borderRadius: t.radius.pill,
+    backgroundColor: t.colors.surfaceTertiary,
   },
-  catChipActive: { backgroundColor: t.colors.brand, borderColor: t.colors.brand },
+  catChipActive: { backgroundColor: t.colors.brand },
   gameCard: { padding: t.spacing.md },
   gameRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   gameIcon: {
     width: 48, height: 48, borderRadius: t.radius.md,
     backgroundColor: t.colors.brandTertiary, alignItems: 'center', justifyContent: 'center',
   },
-  gameIconAccent: { backgroundColor: t.colors.warningSoft },
+  gameIconAccent: { backgroundColor: t.stage.highlightBg },
   nameLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
   histRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: t.spacing.md },
 }));

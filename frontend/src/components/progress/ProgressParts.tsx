@@ -76,12 +76,12 @@ export function RateRow({ label, help, accuracy, correct, total, minAnswers }: {
 }
 
 const useStyles = makeStyles((t) => ({
-  measure: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg, paddingVertical: 12, borderTopWidth: 1, borderTopColor: t.colors.divider },
+  measure: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg, paddingVertical: 14, borderTopWidth: 1, borderTopColor: t.colors.divider },
   measureValue: { minWidth: 56, textAlign: 'right' },
   coverage: {
-    backgroundColor: t.colors.surfaceSecondary, borderWidth: 1.5, borderBottomWidth: 3, borderColor: t.colors.border, borderRadius: t.radius.lg,
+    backgroundColor: t.colors.surfaceTertiary, borderRadius: t.radius.lg,
     paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.md,
   },
   coverageHead: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm },
-  rate: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingVertical: 12, borderTopWidth: 1, borderTopColor: t.colors.divider },
+  rate: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingVertical: 14, borderTopWidth: 1, borderTopColor: t.colors.divider },
 }));

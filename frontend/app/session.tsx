@@ -787,7 +787,8 @@ function IntroStat({ value, label }: { value: number | string; label: string }) 
 const useStyles = makeStyles((t) => ({
   planBox: {
     marginTop: t.spacing.lg, padding: t.spacing.md, borderRadius: t.radius.md,
-    backgroundColor: t.colors.brandTertiary,
+    borderLeftWidth: 4, borderLeftColor: t.colors.accent,
+    backgroundColor: t.colors.surfaceTertiary,
   },
   container: { flex: 1, backgroundColor: t.colors.surface },
   inner: { paddingHorizontal: t.layout.screenPadding, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center' },
@@ -802,22 +803,26 @@ const useStyles = makeStyles((t) => ({
   indicators: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.lg },
   prepRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, minHeight: 28 },
   wordCard: {
-    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1.5, borderBottomWidth: 3, borderColor: t.colors.border,
-    padding: t.spacing.md, gap: 2,
+    backgroundColor: t.colors.surfaceTertiary, borderRadius: t.radius.lg,
+    borderLeftWidth: 4, borderLeftColor: t.colors.brand,
+    padding: t.spacing.lg, gap: 3,
   },
   wordHead: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm },
   wordPlay: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   prompt: { lineHeight: 32 },
-  sentence: { marginTop: 14, padding: t.spacing.lg, borderRadius: t.radius.lg, borderWidth: 1.5, borderColor: t.colors.border, backgroundColor: t.colors.surfaceSecondary },
+  sentence: {
+    marginTop: 14, padding: t.spacing.lg, borderRadius: t.radius.lg,
+    borderLeftWidth: 4, borderLeftColor: t.colors.accent, backgroundColor: t.colors.surfaceTertiary,
+  },
   input: {
-    height: 58, borderWidth: 1.5, borderColor: t.colors.borderStrong, borderRadius: t.radius.md, paddingHorizontal: t.spacing.lg,
+    height: 58, borderWidth: 1.5, borderColor: t.colors.borderStrong, borderRadius: t.radius.lg, paddingHorizontal: t.spacing.lg,
     fontSize: 20, fontFamily: t.fontFamily.medium, color: t.colors.onSurface, backgroundColor: t.colors.surfaceSecondary,
   },
   inputRight: { borderColor: t.colors.success, borderWidth: 2, backgroundColor: t.colors.successSoft },
   inputWrong: { borderColor: t.colors.error, borderWidth: 2, backgroundColor: t.colors.errorSoft },
   error: { marginTop: 16, padding: t.spacing.md, borderRadius: t.radius.md, backgroundColor: t.colors.errorSoft },
   footerWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  footer: { backgroundColor: t.colors.surfaceSecondary, borderTopWidth: 1, borderTopColor: t.colors.divider, paddingTop: t.spacing.md },
+  footer: { backgroundColor: t.colors.surface, borderTopWidth: 1, borderTopColor: t.colors.divider, paddingTop: t.spacing.md },
   footerInner: { paddingHorizontal: t.layout.screenPadding, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center' },
   skip: { minHeight: 40, alignItems: 'center', justifyContent: 'center' },
 }));

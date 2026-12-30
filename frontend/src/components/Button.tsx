@@ -6,7 +6,7 @@ import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from './AppText';
 import { Icon } from './Icon';
 
-type Variant = 'primary' | 'secondary' | 'accent' | 'ghost' | 'danger';
+type Variant = 'primary' | 'secondary' | 'accent' | 'ghost' | 'danger' | 'inverse';
 
 type Props = {
   label: string;
@@ -42,6 +42,7 @@ export function Button({
     accent: mutedDisabled ? colors.surfaceTertiary : colors.accent,
     ghost: 'transparent',
     danger: mutedDisabled ? colors.surfaceTertiary : colors.error,
+    inverse: mutedDisabled ? colors.surfaceTertiary : '#FFFFFF',
   };
   const fg: Record<Variant, string> = {
     primary: mutedDisabled ? colors.muted : colors.onBrand,
@@ -49,15 +50,18 @@ export function Button({
     accent: mutedDisabled ? colors.muted : colors.onAccent,
     ghost: mutedDisabled ? colors.muted : colors.brand,
     danger: mutedDisabled ? colors.muted : colors.onError,
+    inverse: mutedDisabled ? colors.muted : '#0B4D50',
   };
   const lipColor =
     variant === 'primary'
-      ? (scheme === 'dark' ? '#466AE0' : '#163194')
+      ? (scheme === 'dark' ? '#279B91' : '#08484A')
       : variant === 'accent'
-        ? (scheme === 'dark' ? '#D66524' : '#963005')
+        ? (scheme === 'dark' ? '#C75824' : '#8F2D04')
         : variant === 'danger'
-          ? (scheme === 'dark' ? '#D4485E' : '#9C142B')
-          : colors.borderStrong;
+          ? (scheme === 'dark' ? '#CC465B' : '#96152B')
+          : variant === 'inverse'
+            ? '#B5DCD8'
+            : colors.borderStrong;
 
   const animStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -79,7 +83,7 @@ export function Button({
     onPress?.();
   };
 
-  const hasTactileLip = !mutedDisabled && (variant === 'primary' || variant === 'accent' || variant === 'danger' || variant === 'secondary');
+  const hasTactileLip = !mutedDisabled && (variant === 'primary' || variant === 'accent' || variant === 'danger' || variant === 'secondary' || variant === 'inverse');
 
   return (
     <Animated.View style={[animStyle, style]}>
@@ -96,9 +100,9 @@ export function Button({
           styles.base,
           size === 'md' && styles.md,
           { backgroundColor: bg[variant] },
-          hasTactileLip && !pressed && { borderBottomWidth: 3, borderBottomColor: lipColor },
+          hasTactileLip && !pressed && { borderBottomWidth: 3.5, borderBottomColor: lipColor },
           variant === 'secondary' && !mutedDisabled && { borderWidth: 1, borderColor: colors.brandSecondary, borderBottomWidth: pressed ? 1 : 3, borderBottomColor: colors.borderStrong },
-          (variant === 'primary' || variant === 'accent') && !mutedDisabled && styles.elevated,
+          (variant === 'primary' || variant === 'accent' || variant === 'inverse') && !mutedDisabled && styles.elevated,
           variant === 'ghost' && styles.ghostBorder,
           mutedDisabled && variant !== 'ghost' && styles.disabledBorder,
           pressed && !isDisabled && styles.pressed,

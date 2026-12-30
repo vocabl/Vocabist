@@ -54,9 +54,9 @@ test('AppText picks the family from the preset and maps weights to bundled files
   assert.match(s, /maxFontSizeMultiplier=\{1\.6\}/);          // large system text still scales, within limits
 });
 
-test('brand palette: Playful Precision cobalt brand, no old ivory-gold or violet anywhere in the app', () => {
-  assert.match(theme, /brand: palette\.cobalt/);
-  assert.match(theme, /cobalt: '#2246D2'/);
+test('brand palette: Playful Intelligence Lagoon Teal brand, no old muted green or violet anywhere in the app', () => {
+  assert.match(theme, /brand: palette\.teal/);
+  assert.match(theme, /teal: '#0E6B6E'/);
   for (const f of [...files('app'), ...files('src')]) {
     assert.doesNotMatch(src(f), /#4A7C59|#E7F0E9|#7C3AED|#8B5CF6|violet|purple/i, f);
   }

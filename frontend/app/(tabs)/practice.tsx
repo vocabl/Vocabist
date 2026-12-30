@@ -6,7 +6,8 @@ import { DayMetrics } from '@/src/components/learning/DayMetrics';
 import { View, Pressable } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { makeStyles, useTheme } from '@/src/theme';
+import { makeStyles, stageTones, useTheme } from '@/src/theme';
+import { TactilePress } from '@/src/components/Motion';
 import { AppText } from '@/src/components/AppText';
 import { Chip } from '@/src/components/Chip';
 import { Icon } from '@/src/components/Icon';
@@ -37,7 +38,8 @@ type Summary = GoalSummary;
 
 export default function Practice() {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const stage = stageTones[scheme];
   const router = useRouter();
   const { user } = useAuth();
   const go = (href: string) => router.push(href as Href);
@@ -72,22 +74,70 @@ export default function Practice() {
 
   return (
     <Screen testID="practice-screen" refreshing={overviewQ.isRefetching} onRefresh={refresh}>
-      <ScreenHeader title="Practice" subtitle="Build stronger vocabulary through practice." />
+      <ScreenHeader title="Practice" subtitle="Choose your training mode" />
 
-      <ListRow
-        icon="book-education-outline"
-        title="Ask Raman"
-        subtitle="Grounded tutor · Word differences, sentences & exam prep"
-        onPress={() => go('/raman')}
+      {/* Colour-blocked quick-launch studio: Smart Session + Word Arcade */}
+      <View style={styles.launchGrid}>
+        <TactilePress
+          haptic
+          onPress={() => go(ov && ov.reviews.due > 0 ? '/session?source=smart' : '/session?source=new')}
+          accessibilityRole="button"
+          accessibilityLabel="Quick session"
+          containerStyle={styles.launchCell}
+          style={[styles.launchTile, { backgroundColor: stage.heroBg }]}
+        >
+          <AppText variant="overline" color={stage.heroMuted} style={styles.launchOverline}>
+            {ov && ov.reviews.due > 0 ? 'Smart Review' : 'Daily Mix'}
+          </AppText>
+          <AppText variant="heading" color={stage.heroInk} style={{ marginTop: 4 }}>
+            {ov && ov.reviews.due > 0 ? `${ov.reviews.due} due` : 'New words'}
+          </AppText>
+          <AppText variant="caption" color={stage.heroMuted} style={{ marginTop: 2 }} numberOfLines={2}>
+            {ov ? `${ov.new_available} ready · tap to start` : 'Quick recall session'}
+          </AppText>
+        </TactilePress>
+
+        <TactilePress
+          haptic
+          testID="practice-open-games"
+          onPress={() => go('/games')}
+          accessibilityRole="button"
+          accessibilityLabel="Games, 6 playable games"
+          containerStyle={styles.launchCell}
+          style={[styles.launchTile, { backgroundColor: stage.arcadeBg }]}
+        >
+          <AppText variant="overline" color={stage.arcadeInk} style={styles.launchOverline}>
+            Word Arcade
+          </AppText>
+          <AppText variant="heading" color={stage.arcadeInk} style={{ marginTop: 4 }}>
+            Games
+          </AppText>
+          <AppText variant="caption" color={stage.arcadeInk} style={{ marginTop: 2, opacity: 0.9 }} numberOfLines={2}>
+            6 playable games · Match, Blitz &amp; more
+          </AppText>
+        </TactilePress>
+      </View>
+
+      {/* Ask Raman stage strip */}
+      <TactilePress
+        haptic
         testID="practice-open-raman"
-      />
-      <ListRow
-        icon="puzzle-outline"
-        title="Games"
-        subtitle="6 playable games · Match, Memory, Blitz, Builder, Crossword & Gravity"
-        onPress={() => go('/games')}
-        testID="practice-open-games"
-      />
+        onPress={() => go('/raman')}
+        accessibilityRole="button"
+        accessibilityLabel="Ask Raman, Grounded tutor"
+        style={styles.ramanStrip}
+      >
+        <View style={[styles.ramanBadge, { backgroundColor: colors.brandTertiary }]}>
+          <Icon name="book-education-outline" size={20} color={colors.brand} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <AppText variant="bodyStrong">Ask Raman</AppText>
+          <AppText variant="caption" color={colors.muted} numberOfLines={1}>
+            Grounded tutor · Word differences, sentences &amp; exam prep
+          </AppText>
+        </View>
+        <Icon name="arrow-right" size={18} color={colors.brand} />
+      </TactilePress>
 
       {/* B. Daily learning */}
       {overviewQ.isLoading || summaryQ.isLoading ? (
@@ -309,17 +359,54 @@ function ModeCard({ icon, tone = 'brand', title, text, meta, onPress, disabled, 
 }
 
 const useStyles = makeStyles((t) => ({
+  launchGrid: {
+    flexDirection: 'row',
+    gap: t.spacing.sm,
+  },
+  launchCell: {
+    flex: 1,
+    minWidth: 0,
+  },
+  launchTile: {
+    flex: 1,
+    minHeight: 112,
+    borderRadius: t.radius.lg,
+    padding: t.spacing.lg,
+    justifyContent: 'center',
+  },
+  launchOverline: {
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
+    fontSize: 10.5,
+  },
+  ramanStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing.md,
+    marginTop: t.spacing.sm,
+    marginBottom: t.spacing.md,
+    padding: t.spacing.md,
+    borderRadius: t.radius.lg,
+    backgroundColor: t.colors.surfaceTertiary,
+  },
+  ramanBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: t.radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   section: { marginTop: t.layout.sectionGap },
-  list: { gap: t.spacing.md },
+  list: { gap: t.spacing.xs },
   daily: {
-    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg,
-    borderWidth: 1.5, borderBottomWidth: 3, borderColor: t.colors.border, padding: t.spacing.lg, ...t.shadow.sm,
+    backgroundColor: t.colors.surfaceTertiary, borderRadius: t.radius.lg,
+    padding: t.spacing.lg,
   },
   dailyStats: { flexDirection: 'row', marginTop: t.spacing.lg, gap: t.spacing.md },
   mode: {
-    flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, padding: t.spacing.lg,
-    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg,
-    borderWidth: 1.5, borderBottomWidth: 3, borderColor: t.colors.border, ...t.shadow.sm,
+    flexDirection: 'row', alignItems: 'center', gap: t.spacing.md,
+    paddingVertical: t.spacing.md, paddingHorizontal: 2,
+    borderBottomWidth: 1, borderBottomColor: t.colors.divider,
   },
   modeIcon: { width: 44, height: 44, borderRadius: t.radius.md, alignItems: 'center', justifyContent: 'center' },
   sub: { marginTop: 20, marginBottom: 10 },

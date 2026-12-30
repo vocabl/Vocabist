@@ -203,19 +203,14 @@ const useStyles = makeStyles((t) => ({
   },
   base: {
     borderRadius: t.radius.lg,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
     padding: t.spacing.lg,
     gap: t.spacing.sm,
-    ...t.shadow.sm,
   },
   card: {
-    backgroundColor: t.colors.surfaceSecondary,
-    borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceTertiary,
   },
   emphasizedCard: {
     backgroundColor: t.colors.warningSoft,
-    borderColor: t.colors.accent,
   },
   cardTop: {
     flexDirection: 'row',

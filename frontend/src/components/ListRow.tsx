@@ -40,8 +40,8 @@ type Props = {
   /** Custom trailing content; defaults to a chevron when the row is pressable. */
   trailing?: React.ReactNode;
   onPress?: () => void;
-  /** 'card' = bordered surface (default); 'plain' = row inside an existing surface. */
-  variant?: 'card' | 'plain';
+  /** 'card' = bordered surface; 'open' = unboxed hairline row; 'plain' = bare row inside a surface. */
+  variant?: 'card' | 'open' | 'plain';
   style?: StyleProp<ViewStyle>;
   testID?: string;
   accessibilityLabel?: string;
@@ -50,7 +50,7 @@ type Props = {
 
 /** One learning activity or destination: icon, title, supporting line, action. */
 export function ListRow({
-  title, subtitle, eyebrow, icon, tone = 'brand', trailing, onPress, variant = 'card', style, testID,
+  title, subtitle, eyebrow, icon, tone = 'brand', trailing, onPress, variant = 'open', style, testID,
   accessibilityLabel, accessibilityHint,
 }: Props) {
   const styles = useStyles();
@@ -66,7 +66,7 @@ export function ListRow({
       {trailing ?? (onPress ? <Icon name="chevron-right" size={22} color={colors.muted} /> : null)}
     </>
   );
-  const base = [styles.row, variant === 'card' && styles.card, style];
+  const base = [styles.row, variant === 'card' && styles.card, variant === 'open' && styles.open, style];
   if (!onPress) return <View testID={testID} style={base}>{body}</View>;
   return (
     <Pressable
@@ -83,7 +83,13 @@ export function ListRow({
 }
 
 const useStyles = makeStyles((t) => ({
-  row: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, minHeight: 64 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, minHeight: 60 },
+  open: {
+    paddingVertical: t.spacing.md,
+    paddingHorizontal: 2,
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.divider,
+  },
   card: {
     backgroundColor: t.colors.surfaceSecondary,
     borderRadius: t.radius.lg,
@@ -92,5 +98,5 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing.lg,
     paddingVertical: t.spacing.md,
   },
-  pressed: { backgroundColor: t.colors.surfaceTertiary, transform: [{ scale: 0.99 }] },
+  pressed: { backgroundColor: t.colors.surfaceTertiary, borderRadius: t.radius.md, transform: [{ scale: 0.99 }] },
 }));

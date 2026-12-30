@@ -180,13 +180,9 @@ export function WeeklyActivity({ days, stats, caption, testID }: Props) {
 
 const useStyles = makeStyles((t) => ({
   card: {
-    backgroundColor: t.colors.surfaceSecondary,
+    backgroundColor: t.colors.surfaceTertiary,
     borderRadius: t.radius.lg,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
-    borderColor: t.colors.border,
     padding: t.spacing.lg,
-    ...t.shadow.sm,
   },
   captionRow: {
     flexDirection: 'row',

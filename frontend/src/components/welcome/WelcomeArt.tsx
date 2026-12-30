@@ -1,11 +1,11 @@
 import React from 'react';
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
-import { cefrTones, useTheme } from '@/src/theme';
+import { cefrTones, stageTones, useTheme } from '@/src/theme';
 
 /**
- * Hero geometric vector visual for Welcome: tactile stacked vocabulary cards
- * showing headword, IPA phonetics, CEFR badge, and active mastery progress
- * in theme tokens only (no mountains, decorative books, or constellations).
+ * Playful Intelligence Welcome artwork: tactile stacked vocabulary studio cards
+ * highlighting CEFR levels, IPA phonetics, highlighted context phrase, and active
+ * recall progress using pure theme tokens.
  */
 export function WelcomeArtwork({ width, height }: { width: number; height: number }) {
   const { colors, scheme } = useTheme();
@@ -14,6 +14,7 @@ export function WelcomeArtwork({ width, height }: { width: number; height: numbe
   const cefrB = cefrTones[scheme].B;
   const cefrA = cefrTones[scheme].A;
   const cefrC = cefrTones[scheme].C;
+  const stage = stageTones[scheme];
   const compact = height < 165;
 
   const cardSurface = colors.surfaceSecondary;
@@ -23,7 +24,8 @@ export function WelcomeArtwork({ width, height }: { width: number; height: numbe
   const ink = colors.onSurface;
   const muted = colors.muted;
   const brand = colors.brand;
-  const accent = scheme === 'dark' ? '#FF8747' : '#FF6B2C';
+  const accent = stage.heroCtaBg;
+  const gold = stage.heroProgress;
   const success = colors.success;
 
   const svgFont = 'DM Sans, Outfit, -apple-system, BlinkMacSystemFont, sans-serif';
@@ -50,7 +52,7 @@ export function WelcomeArtwork({ width, height }: { width: number; height: numbe
           <SvgText x={305} y={52} fontFamily={svgFont} fontSize={9} fontWeight="700" fill={cefrC.ink} textAnchor="middle">C1</SvgText>
         </G>
         <Rect x={48} y={10} width={244} height={134} rx={20} fill={cardSurface} stroke={borderStrong} strokeWidth={1.5} />
-        <Rect x={48} y={10} width={244} height={8} rx={4} fill={brand} />
+        <Rect x={48} y={10} width={244} height={9} rx={4} fill={brand} />
         <Rect x={66} y={32} width={40} height={22} rx={7} fill={cefrB.bg} />
         <SvgText x={86} y={47} fontFamily={svgFont} fontSize={11} fontWeight="700" fill={cefrB.ink} textAnchor="middle">B2</SvgText>
         <Circle cx={264} cy={43} r={14} fill={colors.successSoft} />
@@ -74,6 +76,11 @@ export function WelcomeArtwork({ width, height }: { width: number; height: numbe
       importantForAccessibility="no-hide-descendants"
       testID="welcome-artwork"
     >
+      {/* Subtle geometric studio marks (intentional, clean, zero floating blobs) */}
+      <Circle cx={288} cy={22} r={5} fill={gold} />
+      <Rect x={48} y={16} width={12} height={12} rx={3} transform="rotate(15 54 22)" fill={accent} />
+      <Circle cx={276} cy={224} r={4} fill={brand} opacity={0.85} />
+
       {/* Left-tilted context card behind */}
       <G transform="rotate(-8 66 128)">
         <Rect x={4} y={44} width={136} height={156} rx={18} fill={backSurface} stroke={border} strokeWidth={1.5} />
@@ -101,42 +108,37 @@ export function WelcomeArtwork({ width, height }: { width: number; height: numbe
       </G>
 
       {/* Tactile bottom anchor shadow slab */}
-      <Rect x={52} y={30} width={236} height={194} rx={22} fill={brand} opacity={scheme === 'dark' ? 0.25 : 0.14} />
+      <Rect x={54} y={32} width={232} height={192} rx={22} fill={border} opacity={scheme === 'dark' ? 0.35 : 0.75} />
 
-      {/* Center hero vocabulary object card */}
-      <Rect x={50} y={20} width={240} height={196} rx={22} fill={cardSurface} stroke={borderStrong} strokeWidth={1.8} />
-      <Rect x={50} y={20} width={240} height={10} rx={5} fill={brand} />
+      {/* Center hero vocabulary studio card */}
+      <Rect x={50} y={24} width={240} height={192} rx={22} fill={cardSurface} stroke={borderStrong} strokeWidth={1.5} />
+      <Rect x={50} y={24} width={240} height={10} rx={5} fill={brand} />
 
-      {/* Card header tags */}
-      <Rect x={68} y={44} width={42} height={22} rx={7} fill={cefrB.bg} />
-      <SvgText x={89} y={59} fontFamily={svgFont} fontSize={11} fontWeight="700" fill={cefrB.ink} textAnchor="middle">B2</SvgText>
-      <Rect x={116} y={44} width={74} height={22} rx={7} fill={colors.surfaceTertiary} />
-      <SvgText x={153} y={59} fontFamily={svgFont} fontSize={10.5} fontWeight="600" fill={muted} textAnchor="middle">adjective</SvgText>
+      {/* CEFR + POS tags + mastered check */}
+      <Rect x={68} y={48} width={40} height={22} rx={7} fill={cefrB.bg} />
+      <SvgText x={88} y={63} fontFamily={svgFont} fontSize={11} fontWeight="700" fill={cefrB.ink} textAnchor="middle">B2</SvgText>
+      <Rect x={115} y={48} width={68} height={22} rx={7} fill={colors.surfaceTertiary} />
+      <SvgText x={149} y={63} fontFamily={svgFont} fontSize={10.5} fontWeight="500" fill={muted} textAnchor="middle">adjective</SvgText>
 
-      {/* Verified mastery badge */}
-      <Circle cx={258} cy={55} r={14} fill={colors.successSoft} />
-      <Path d="M252 55 L256.5 59.5 L265 50.5" stroke={success} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <Circle cx={256} cy={59} r={14} fill={colors.successSoft} />
+      <Path d="M250 59 L254.5 63.5 L263 54.5" stroke={success} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
 
-      {/* Headword & Phonetics */}
-      <SvgText x={68} y={98} fontFamily={svgFont} fontSize={30} fontWeight="700" fill={ink}>resilient</SvgText>
-      <SvgText x={68} y={119} fontFamily={svgFont} fontSize={12.5} fontWeight="500" fill={muted}>/rɪˈzɪl.i.ənt/</SvgText>
+      {/* Main headword & IPA */}
+      <SvgText x={68} y={102} fontFamily={svgFont} fontSize={28} fontWeight="700" fill={ink}>resilient</SvgText>
+      <SvgText x={68} y={121} fontFamily={svgFont} fontSize={12} fontWeight="500" fill={muted}>/rɪˈzɪl.i.ənt/</SvgText>
 
-      {/* Definition preview line & contextual quote bar */}
-      <Rect x={68} y={134} width={3} height={24} rx={1.5} fill={accent} />
-      <SvgText x={79} y={145} fontFamily={svgFont} fontSize={11.5} fontWeight="600" fill={ink}>Able to recover quickly</SvgText>
-      <SvgText x={79} y={159} fontFamily={svgFont} fontSize={10.5} fontWeight="400" fill={muted}>from difficulty or change</SvgText>
+      {/* Highlighted contextual meaning bar */}
+      <Rect x={68} y={136} width={3.5} height={28} rx={2} fill={accent} />
+      <Rect x={79} y={135} width={174} height={16} rx={4} fill={stage.highlightBg} />
+      <SvgText x={83} y={147} fontFamily={svgFont} fontSize={11.5} fontWeight="600" fill={stage.highlightInk}>Able to bounce back quickly</SvgText>
+      <SvgText x={79} y={163} fontFamily={svgFont} fontSize={11} fill={muted}>from difficult conditions</SvgText>
 
-      {/* Recall meter */}
-      <SvgText x={68} y={182} fontFamily={svgFont} fontSize={10} fontWeight="600" fill={muted}>RECALL STRENGTH</SvgText>
-      <SvgText x={272} y={182} fontFamily={svgFont} fontSize={10} fontWeight="700" fill={brand} textAnchor="end">ACTIVE</SvgText>
-      <Rect x={68} y={190} width={204} height={8} rx={4} fill={colors.track} />
-      <Rect x={68} y={190} width={152} height={8} rx={4} fill={brand} />
-      <Circle cx={222} cy={194} r={6} fill={accent} stroke={cardSurface} strokeWidth={2} />
-
-      {/* Geometric corner sparks */}
-      <Rect x={38} y={16} width={10} height={10} rx={3} fill={accent} transform="rotate(20 43 21)" />
-      <Circle cx={304} cy={28} r={5} fill={brand} opacity={0.85} />
-      <Circle cx={292} cy={222} r={4} fill={accent} opacity={0.85} />
+      {/* Active recall momentum track */}
+      <SvgText x={68} y={184} fontFamily={svgFont} fontSize={10} fontWeight="600" fill={muted}>RECALL STRENGTH</SvgText>
+      <SvgText x={270} y={184} fontFamily={svgFont} fontSize={10} fontWeight="700" fill={brand} textAnchor="end">ACTIVE</SvgText>
+      <Rect x={68} y={193} width={202} height={7} rx={3.5} fill={colors.track} />
+      <Rect x={68} y={193} width={150} height={7} rx={3.5} fill={brand} />
+      <Circle cx={220} cy={196.5} r={5.5} fill={accent} stroke={cardSurface} strokeWidth={1.5} />
     </Svg>
   );
 }

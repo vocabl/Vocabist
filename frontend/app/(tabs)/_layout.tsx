@@ -5,6 +5,7 @@ import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { Icon } from '@/src/components/Icon';
 import { fontFamily, useTheme } from '@/src/theme';
 import { TABS, usesNativeTabs } from '@/src/navigation';
+import { tapHaptic } from '@/src/utils/feedback';
 
 export default function TabsLayout() {
   const { colors } = useTheme();
@@ -23,6 +24,9 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      screenListeners={{
+        tabPress: () => tapHaptic(),
+      }}
       screenOptions={{
         headerShown: false,
         // Tabs stay mounted after first visit, so filters and loaded data survive switching; the
@@ -33,15 +37,15 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: {
           backgroundColor: colors.surfaceSecondary,
-          borderTopColor: colors.border,
+          borderTopColor: colors.divider,
           borderTopWidth: 1,
           elevation: 0,
           shadowOpacity: 0,
-          height: Platform.OS === 'web' ? 66 : 64,
-          paddingTop: Platform.OS === 'web' ? 0 : 4,
+          height: Platform.OS === 'web' ? 68 : 66,
+          paddingTop: Platform.OS === 'web' ? 2 : 5,
         },
         tabBarItemStyle: { alignSelf: 'center', paddingTop: 2 },
-        tabBarIconStyle: { width: 48, height: 30, marginBottom: 2 },
+        tabBarIconStyle: { width: 52, height: 32, marginBottom: 2 },
         tabBarLabelStyle: { fontFamily: fontFamily.semibold, fontSize: 11, marginTop: 1 },
         tabBarAllowFontScaling: false,
       }}
@@ -55,15 +59,31 @@ export default function TabsLayout() {
             tabBarAccessibilityLabel: t.label,
             tabBarButtonTestID: `tab-${t.name}`,
             tabBarIcon: ({ focused, color }) => (
-              <View style={{
-                width: 48,
-                height: 28,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: 14,
-                backgroundColor: focused ? colors.brandTertiary : 'transparent',
-              }}>
-                <Icon name={(focused ? t.icon : t.iconOutline) as any} size={22} color={color as string} />
+              <View style={{ width: 52, height: 32, alignItems: 'center', justifyContent: 'center' }}>
+                {focused ? (
+                  <View
+                    style={{
+                      position: 'absolute',
+                      top: -4,
+                      width: 20,
+                      height: 3,
+                      borderRadius: 2,
+                      backgroundColor: colors.accent,
+                    }}
+                  />
+                ) : null}
+                <View
+                  style={{
+                    width: 48,
+                    height: 28,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: 14,
+                    backgroundColor: focused ? colors.brandTertiary : 'transparent',
+                  }}
+                >
+                  <Icon name={(focused ? t.icon : t.iconOutline) as any} size={22} color={color as string} />
+                </View>
               </View>
             ),
           }}
