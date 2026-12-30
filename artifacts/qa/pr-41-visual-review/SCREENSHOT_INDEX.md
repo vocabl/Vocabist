@@ -11,6 +11,7 @@
 - [Light Mode Contact Sheet](contact-sheets/light-contact-sheet.png)
 - [Dark Mode Contact Sheet](contact-sheets/dark-contact-sheet.png)
 - [Compact Android 360×800 Contact Sheet](contact-sheets/android-360x800-contact-sheet.png)
+- [Native Android API 34 Contact Sheet (56e0f2d)](contact-sheets/native-android-api34-contact-sheet.png)
 - [Complete Gallery ZIP](vocabist-pr-41-visual-qa.zip)
 
 ## Screenshot Inventory
@@ -56,14 +57,14 @@
 | 37 | First-time Home (360x800 Android) | light | 360x800 @2x | [screenshots/android-360x800/12-home-first-time-360x800-light.png](screenshots/android-360x800/12-home-first-time-360x800-light.png) | Representative compact Android viewport check. |
 | 38 | Returning Home (360x800 Android dark) | dark | 360x800 @2x | [screenshots/android-360x800/13-home-returning-360x800-dark.png](screenshots/android-360x800/13-home-returning-360x800-dark.png) | Representative compact Android viewport check. |
 
-## Native Android API 34 Emulator Screenshots (Run 52573169793, commit `6d05a10`)
+## Native Android API 34 Emulator Screenshots (Run `52712770246`, commit `56e0f2dd97efbf9ed19ea6476c28591c696d0c6d`)
 
-These are **actual native Android release APK screenshots** captured by `.github/workflows/android-emulator-smoke.yml` on an API 34 x86_64 emulator against an isolated PostgreSQL + PostgREST + FastAPI backend (`129/129` API E2E passed, `47/47` UI E2E passed).
+These are **actual native Android release APK screenshots** captured by `.github/workflows/android-emulator-smoke.yml` on an API 34 `x86_64` emulator against an isolated PostgreSQL + PostgREST + FastAPI backend (`129/129` API E2E passed, `47/47` UI E2E passed). All account data shown (`e2e-learner@example.com`, user `E2E`) is synthetic throwaway CI container test data.
 
-| # | Screen / State | Capture Method | File | Notes |
-|---|---|---|---|---|
-| N1 | Welcome screen (`e2e-x86_64.apk`) | Native Android API 34 emulator | [screenshots/native-android-api34/01-welcome-native-api34-6d05a10.png](screenshots/native-android-api34/01-welcome-native-api34-6d05a10.png) | Caught compact `Aa` overlap with internal rule bar (fixed in follow-up commit). |
-| N2 | Login — default state | Native Android API 34 emulator | [screenshots/native-android-api34/02-login-default-native-api34-6d05a10.png](screenshots/native-android-api34/02-login-default-native-api34-6d05a10.png) | Verified WCAG AA disabled button contrast on native Android. |
-| N3 | Login — filled & focused | Native Android API 34 emulator | [screenshots/native-android-api34/03-login-filled-native-api34-6d05a10.png](screenshots/native-android-api34/03-login-filled-native-api34-6d05a10.png) | Caught subtle Android elevation corner artifact on filled Button (fixed in follow-up commit). |
-| N4 | Home dashboard (post-login) | Native Android API 34 emulator | [screenshots/native-android-api34/04-home-native-api34-6d05a10.png](screenshots/native-android-api34/04-home-native-api34-6d05a10.png) | Returning E2E learner, 8/12 words practised, 1-day streak. |
-| N5 | Home dashboard (after relaunch) | Native Android API 34 emulator | [screenshots/native-android-api34/05-home-relaunch-native-api34-6d05a10.png](screenshots/native-android-api34/05-home-relaunch-native-api34-6d05a10.png) | Session persistence confirmed across cold relaunch. |
+| # | Screen / State | Commit SHA | Capture Method | File | Verification Notes |
+|---|---|---|---|---|---|
+| N1 | Welcome screen (`e2e-x86_64.apk`) | `56e0f2d` | Native Android API 34 emulator | [screenshots/native-android-api34/01-welcome-native-api34-56e0f2d.png](screenshots/native-android-api34/01-welcome-native-api34-56e0f2d.png) | Compact `Aa` specimen centered cleanly above lower rules; zero overlap. |
+| N2 | Login — default state | `56e0f2d` | Native Android API 34 emulator | [screenshots/native-android-api34/02-login-default-native-api34-56e0f2d.png](screenshots/native-android-api34/02-login-default-native-api34-56e0f2d.png) | Disabled `Log in` button uses high-contrast `surfaceTertiary` / `muted` tokens. |
+| N3 | Login — filled & focused | `56e0f2d` | Native Android API 34 emulator | [screenshots/native-android-api34/03-login-filled-native-api34-56e0f2d.png](screenshots/native-android-api34/03-login-filled-native-api34-56e0f2d.png) | Filled `Log in` button renders with crisp corners and zero elevation outline artifact. |
+| N4 | Home dashboard (post-login) | `56e0f2d` | Native Android API 34 emulator | [screenshots/native-android-api34/04-home-native-api34-56e0f2d.png](screenshots/native-android-api34/04-home-native-api34-56e0f2d.png) | Clean typography, daily goal ring, streak pill, and tab bar. |
+| N5 | Home dashboard (after cold relaunch) | `56e0f2d` | Native Android API 34 emulator | [screenshots/native-android-api34/05-home-relaunch-native-api34-56e0f2d.png](screenshots/native-android-api34/05-home-relaunch-native-api34-56e0f2d.png) | Session persistence verified across full app kill & relaunch. |
