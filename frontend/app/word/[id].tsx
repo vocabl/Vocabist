@@ -6,6 +6,7 @@ import { useLocalSearchParams, useRouter, useFocusEffect, type Href } from 'expo
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/src/theme';
+import { selectHaptic } from '@/src/utils/feedback';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
 import { CefrBadge } from '@/src/components/CefrBadge';
@@ -108,7 +109,7 @@ export default function WordDetailRoute() {
 
 function WordLesson({ id }: { id: string }) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, stage } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const qc = useQueryClient();
@@ -198,6 +199,8 @@ function WordLesson({ id }: { id: string }) {
   const [contentH, setContentH] = useState<number | null>(null);
   const [scrollY, setScrollY] = useState(0);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [meaningHidden, setMeaningHidden] = useState(false);
+  const [dnaExpanded, setDnaExpanded] = useState(false);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
@@ -296,6 +299,8 @@ function WordLesson({ id }: { id: string }) {
   const hasFamily = (d?.family?.length ?? 0) > 0 || lesson.parts.length > 0;
   const natural = naturalUse(w);
 
+  const themeColors = colors;
+
   return (
     <View style={styles.container}>
       {topBar}
@@ -308,15 +313,14 @@ function WordLesson({ id }: { id: string }) {
         contentContainerStyle={[styles.body, { paddingBottom: bottomPad }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* A. Introduction */}
-        <View style={styles.heroCard} testID="word-intro">
-          <View style={styles.heroStripe} />
-          <AppText weight="bold" family="display" size={42} style={styles.headword} accessibilityRole="header" testID="word-headword">
+        {/* A. Color-Blocked Word Stage (vocabulary-first hero, zero generic white box) */}
+        <View style={[styles.heroCard, { backgroundColor: stage.wordBg, borderBottomColor: stage.wordBorder }]} testID="word-intro">
+          <AppText weight="bold" family="display" size={46} color={stage.wordInk} style={styles.headword} accessibilityRole="header" testID="word-headword">
             {w.headword}
           </AppText>
           <View style={styles.metaRow}>
-            {ipa ? <AppText variant="body" color={colors.onSurfaceTertiary}>{ipa}</AppText> : null}
-            {w.part_of_speech ? <AppText variant="body" color={colors.muted} style={{ fontStyle: 'italic' }}>{w.part_of_speech}</AppText> : null}
+            {ipa ? <AppText variant="body" color={stage.wordMuted}>{ipa}</AppText> : null}
+            {w.part_of_speech ? <AppText variant="body" color={stage.wordMuted} style={{ fontStyle: 'italic' }}>{w.part_of_speech}</AppText> : null}
             {w.cefr ? <CefrBadge level={w.cefr} /> : null}
           </View>
           <View style={{ marginTop: 16 }}>
@@ -325,7 +329,7 @@ function WordLesson({ id }: { id: string }) {
           {status && mastery !== null ? (
             <View style={styles.status} testID="word-status" accessible accessibilityLabel={`${friendlyStatus(status)}, ${mastery} percent mastery`}>
               <View style={styles.statusHead}>
-                <AppText variant="label">{friendlyStatus(status)}</AppText>
+                <AppText variant="label" color={stage.wordInk}>{friendlyStatus(status)}</AppText>
                 <AppText variant="caption" weight="semibold" color={status.toUpperCase() === 'MASTERED' ? colors.success : colors.brand}>{mastery}% mastery</AppText>
               </View>
               <ProgressBar value={mastery / 100} height={8} color={status.toUpperCase() === 'MASTERED' ? colors.success : colors.brand} />
@@ -333,21 +337,56 @@ function WordLesson({ id }: { id: string }) {
           ) : null}
         </View>
 
-        {/* B. Meaning (kept right below intro so definitions appear above the fold) */}
-        <LessonSection title="Meaning" testID="section-meaning">
-          {w.simple_definition ? <AppText size={20} style={styles.definition}>{w.simple_definition}</AppText> : null}
-          {w.easy_meaning && w.easy_meaning.toLowerCase() !== (w.simple_definition ?? '').toLowerCase() ? (
-            <AppText variant="body" color={colors.onSurfaceTertiary} style={{ marginTop: 8 }}>
-              <AppText variant="body" weight="medium" color={colors.onSurfaceTertiary}>In simple words: </AppText>
-              {w.easy_meaning}
-            </AppText>
-          ) : null}
-          {w.detailed_definition && w.detailed_definition.toLowerCase() !== (w.simple_definition ?? '').toLowerCase() ? (
-            <AppText variant="body" color={colors.muted} style={{ marginTop: 10, lineHeight: 22 }}>{w.detailed_definition}</AppText>
-          ) : null}
+        {/* B. Meaning (with optional interactive recall test) */}
+        <LessonSection title="Meaning" testID="section-meaning" style={{ borderTopWidth: 0, marginTop: 8, paddingTop: 12 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 8 }}>
+            <Pressable
+              testID="word-self-test-toggle"
+              onPress={() => { selectHaptic(); setMeaningHidden((v) => !v); }}
+              accessibilityRole="button"
+              accessibilityLabel={meaningHidden ? 'Show meaning' : 'Hide meaning to test recall'}
+              style={({ pressed }) => [styles.recallToggle, pressed && { opacity: 0.78 }]}
+            >
+              <Icon name={meaningHidden ? 'eye-outline' : 'eye-off-outline'} size={15} color={themeColors.brand} />
+              <AppText variant="caption" weight="semibold" color={themeColors.brand}>
+                {meaningHidden ? 'Show meaning' : 'Test recall'}
+              </AppText>
+            </Pressable>
+          </View>
+
+          {meaningHidden ? (
+            <Pressable
+              testID="word-meaning-reveal"
+              onPress={() => { selectHaptic(); setMeaningHidden(false); }}
+              accessibilityRole="button"
+              accessibilityLabel="Tap to reveal meaning"
+              style={({ pressed }) => [styles.revealBox, { backgroundColor: stage.wordBg }, pressed && { opacity: 0.88 }]}
+            >
+              <Icon name="gesture-tap" size={22} color={themeColors.brand} />
+              <AppText variant="bodyStrong" color={themeColors.brand} style={{ marginTop: 4 }}>
+                What does “{w.headword}” mean?
+              </AppText>
+              <AppText variant="caption" color={themeColors.muted} style={{ marginTop: 2 }}>
+                Think of the meaning, then tap here to reveal
+              </AppText>
+            </Pressable>
+          ) : (
+            <>
+              {w.simple_definition ? <AppText size={20} style={styles.definition}>{w.simple_definition}</AppText> : null}
+              {w.easy_meaning && w.easy_meaning.toLowerCase() !== (w.simple_definition ?? '').toLowerCase() ? (
+                <AppText variant="body" color={colors.onSurfaceTertiary} style={{ marginTop: 8 }}>
+                  <AppText variant="body" weight="medium" color={colors.onSurfaceTertiary}>In simple words: </AppText>
+                  {w.easy_meaning}
+                </AppText>
+              ) : null}
+              {w.detailed_definition && w.detailed_definition.toLowerCase() !== (w.simple_definition ?? '').toLowerCase() ? (
+                <AppText variant="body" color={colors.muted} style={{ marginTop: 10, lineHeight: 22 }}>{w.detailed_definition}</AppText>
+              ) : null}
+            </>
+          )}
 
           {d?.word_dna ? (
-            <View style={{ marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.divider, gap: 6 }} testID="word-dna-summary">
+            <View style={{ marginTop: 18, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.divider, gap: 8 }} testID="word-dna-summary">
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                 <AppText variant="caption" color={colors.muted} style={{ flex: 1 }}>
                   {`Word DNA · ${d.word_dna.completeness.populated}/${d.word_dna.completeness.total} layers (${d.word_dna.provenance.source})`}
@@ -363,29 +402,41 @@ function WordLesson({ id }: { id: string }) {
                 </AppText>
               ) : null}
               {d.word_dna.learning_stages && d.word_dna.learning_stages.length > 0 ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }} testID="word-learning-path">
-                  {d.word_dna.learning_stages.map((st) => (
-                    <Pressable
-                      key={st.key}
-                      onPress={st.action === 'practice' || st.action === 'review' ? startPractice : undefined}
-                      accessibilityRole={st.action === 'practice' || st.action === 'review' ? 'button' : 'text'}
-                      accessibilityLabel={`${st.label}: ${st.state}`}
-                      testID={`word-stage-${st.key}`}
-                      style={{
-                        paddingHorizontal: 10,
-                        paddingVertical: 5,
-                        borderRadius: 999,
-                        backgroundColor: st.state === 'done' ? colors.successSoft : st.state === 'ready' ? colors.brandTertiary : colors.surfaceTertiary,
-                        borderWidth: 1.5,
-                        borderColor: st.state === 'done' ? colors.success : (st.state === 'ready' ? colors.brand : colors.border),
-                      }}
-                    >
-                      <AppText variant="caption" weight="semibold" color={st.state === 'done' ? colors.success : (st.state === 'ready' ? colors.onBrandTertiary : colors.muted)}>
-                        {`${st.state === 'done' ? '✓ ' : ''}${st.label}`}
-                      </AppText>
-                    </Pressable>
-                  ))}
-                </View>
+                <>
+                  <Pressable
+                    onPress={() => { selectHaptic(); setDnaExpanded((v) => !v); }}
+                    accessibilityRole="button"
+                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}
+                  >
+                    <AppText variant="caption" weight="semibold" color={colors.brand}>
+                      {dnaExpanded ? 'Hide learning stages' : `Inspect ${d.word_dna.learning_stages.length} learning stages`}
+                    </AppText>
+                    <Icon name={dnaExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.brand} />
+                  </Pressable>
+                  {dnaExpanded ? (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 }} testID="word-learning-path">
+                      {d.word_dna.learning_stages.map((st) => (
+                        <Pressable
+                          key={st.key}
+                          onPress={st.action === 'practice' || st.action === 'review' ? startPractice : undefined}
+                          accessibilityRole={st.action === 'practice' || st.action === 'review' ? 'button' : 'text'}
+                          accessibilityLabel={`${st.label}: ${st.state}`}
+                          testID={`word-stage-${st.key}`}
+                          style={{
+                            paddingHorizontal: 10,
+                            paddingVertical: 5,
+                            borderRadius: 999,
+                            backgroundColor: st.state === 'done' ? colors.successSoft : st.state === 'ready' ? colors.brandTertiary : colors.surfaceTertiary,
+                          }}
+                        >
+                          <AppText variant="caption" weight="semibold" color={st.state === 'done' ? colors.success : (st.state === 'ready' ? colors.onBrandTertiary : colors.muted)}>
+                            {`${st.state === 'done' ? '✓ ' : ''}${st.label}`}
+                          </AppText>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null}
+                </>
               ) : null}
             </View>
           ) : null}
@@ -398,8 +449,8 @@ function WordLesson({ id }: { id: string }) {
                 padding: 12,
                 borderRadius: 14,
                 backgroundColor: colors.surfaceTertiary,
-                borderWidth: 1.5,
-                borderColor: d.adaptive_context.is_weak ? colors.warning : colors.border,
+                borderLeftWidth: 3.5,
+                borderLeftColor: d.adaptive_context.is_weak ? colors.warning : colors.brand,
               }}
               testID="word-adaptive-context"
             >
@@ -456,9 +507,7 @@ function WordLesson({ id }: { id: string }) {
                     paddingHorizontal: 10,
                     paddingVertical: 4,
                     borderRadius: 999,
-                    backgroundColor: colors.surface,
-                    borderWidth: 1.5,
-                    borderColor: colors.border,
+                    backgroundColor: colors.surfaceTertiary,
                   }}
                 >
                   <AppText variant="caption" color={colors.onSurfaceTertiary}>
@@ -551,11 +600,23 @@ function WordLesson({ id }: { id: string }) {
         {natural ? (
           <LessonSection title="Use it naturally" hint="Words it often goes with, and where it fits" testID="section-natural">
             {natural.collocations.length ? (
-              <View style={{ gap: 6 }} testID="natural-collocations">
+              <View style={{ gap: 8 }} testID="natural-collocations">
                 <AppText variant="overline" color={colors.onSurfaceTertiary}>Common word partners</AppText>
-                {natural.collocations.map((c) => (
-                  <AppText key={c} variant="body" style={{ lineHeight: 22 }}>{`• ${c}`}</AppText>
-                ))}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {natural.collocations.map((c) => (
+                    <View
+                      key={c}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        borderRadius: 999,
+                        backgroundColor: colors.surfaceTertiary,
+                      }}
+                    >
+                      <AppText variant="caption" weight="semibold" color={colors.onSurface}>{c}</AppText>
+                    </View>
+                  ))}
+                </View>
               </View>
             ) : null}
             {natural.patterns.length ? (
@@ -836,25 +897,32 @@ const useStyles = makeStyles((t) => ({
     width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center',
   },
   heroCard: {
-    backgroundColor: t.colors.surfaceSecondary,
-    borderRadius: t.radius.lg,
-    borderWidth: 1.5,
-    borderBottomWidth: 3.5,
-    borderColor: t.colors.border,
+    marginHorizontal: -t.layout.screenPadding,
+    paddingHorizontal: t.layout.screenPadding,
+    paddingTop: t.spacing.md,
+    paddingBottom: t.spacing.xl,
+    borderBottomWidth: 2,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    marginBottom: t.spacing.sm,
+  },
+  recallToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: t.radius.pill,
+    backgroundColor: t.colors.brandTertiary,
+  },
+  revealBox: {
     padding: t.spacing.xl,
-    paddingTop: t.spacing.xl + 2,
-    overflow: 'hidden',
-    ...t.shadow.md,
+    borderRadius: t.radius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: t.spacing.xs,
   },
-  heroStripe: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 5,
-    backgroundColor: t.colors.brand,
-  },
-  headword: { lineHeight: 48, letterSpacing: -0.7 },
+  headword: { lineHeight: 52, letterSpacing: -0.9 },
   metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: t.spacing.md, rowGap: 6, marginTop: 4 },
   status: { marginTop: t.spacing.lg, gap: 8, maxWidth: 360 },
   statusHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
@@ -871,12 +939,11 @@ const useStyles = makeStyles((t) => ({
   examRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm },
   examChip: {
     paddingHorizontal: t.spacing.md, minHeight: 36, justifyContent: 'center', borderRadius: t.radius.pill,
-    borderWidth: 1.5, borderColor: t.colors.border, backgroundColor: t.colors.surfaceSecondary,
+    backgroundColor: t.colors.surfaceTertiary,
   },
   practice: {
-    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg,
-    borderWidth: 1.5, borderBottomWidth: 3, borderColor: t.colors.border,
-    padding: t.spacing.lg, ...t.shadow.sm,
+    backgroundColor: t.colors.brandTertiary, borderRadius: t.radius.lg,
+    padding: t.spacing.lg,
   },
   secondaryAction: { minHeight: t.layout.minTouch, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   sticky: {

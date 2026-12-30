@@ -7,7 +7,6 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
-import { Card } from '@/src/components/Card';
 import { Icon } from '@/src/components/Icon';
 import { Skeleton } from '@/src/components/Skeleton';
 import { WordRow, WordRowItem } from '@/src/components/WordRow';
@@ -48,7 +47,7 @@ const NEAR_MASTERED_THRESHOLD = 75;
  */
 export default function Review() {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, stage } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -147,20 +146,20 @@ export default function Review() {
           <View style={{ gap: 16 }}>
             {/* Headline */}
             <Animated.View entering={FadeInDown.duration(240)}>
-              <Card style={styles.hero} testID="review-hero">
+              <View style={[styles.hero, { backgroundColor: stage.heroBg }]} testID="review-hero">
                 <View style={styles.heroHead}>
-                  <View style={styles.heroIcon}>
+                  <View style={[styles.heroIcon, { backgroundColor: stage.heroProgress }]}>
                     <Icon
                       name={totalDue > 0 ? 'clock-outline' : 'check-all'}
                       size={22}
-                      color={colors.onBrand}
+                      color="#14181F"
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <AppText size={13} weight="medium" color={colors.brand}>
+                    <AppText variant="overline" color={stage.heroProgress}>
                       {totalDue > 0 ? 'Keep the words you know' : 'All caught up'}
                     </AppText>
-                    <AppText weight="semibold" size={24} style={{ marginTop: 2 }}>
+                    <AppText family="display" weight="bold" size={26} color={stage.heroInk} style={{ marginTop: 2, lineHeight: 32 }}>
                       {loading
                         ? '…'
                         : totalDue > 0
@@ -170,18 +169,18 @@ export default function Review() {
                   </View>
                 </View>
                 {totalDue > 0 ? (
-                  <AppText size={14} color={colors.muted} style={{ marginTop: 10, lineHeight: 20 }}>
+                  <AppText size={14} color={stage.heroMuted} style={{ marginTop: 10, lineHeight: 20 }}>
                     {overdueCount > 0
                       ? `${overdueCount} overdue · a short review now protects your long-term memory.`
                       : 'A short review now will keep these words active.'}
                   </AppText>
                 ) : null}
-              </Card>
+              </View>
             </Animated.View>
 
             {/* Mastery context — real /progress values only */}
             {progressQ.data ? (
-              <Card style={styles.statCard} testID="review-mastery-summary">
+              <View style={styles.statCard} testID="review-mastery-summary">
                 <View style={styles.statGrid}>
                   <View style={styles.statCell}>
                     <Icon name="check-decagram" size={18} color={colors.success} />
@@ -210,7 +209,7 @@ export default function Review() {
                 <AppText size={12} color={colors.onSurfaceTertiary} style={{ marginTop: 10 }}>
                   Mastered means you&apos;re recalling it well right now — review keeps it that way.
                 </AppText>
-              </Card>
+              </View>
             ) : loading ? (
               <Skeleton height={120} rounded={16} />
             ) : null}
@@ -338,18 +337,17 @@ const useStyles = makeStyles((t) => ({
   backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.sm },
 
-  hero: {},
+  hero: { borderRadius: t.radius.lg, padding: t.spacing.xl },
   heroHead: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
   heroIcon: {
     width: 48, height: 48, borderRadius: t.radius.md,
-    backgroundColor: t.colors.brand,
     alignItems: 'center', justifyContent: 'center',
   },
 
-  statCard: {},
+  statCard: { borderRadius: t.radius.lg, padding: t.spacing.lg, backgroundColor: t.colors.surfaceTertiary },
   statGrid: { flexDirection: 'row', alignItems: 'center' },
   statCell: { flex: 1, alignItems: 'center' },
-  statDivider: { width: 1, height: 40, backgroundColor: t.colors.border },
+  statDivider: { width: 1, height: 40, backgroundColor: t.colors.divider },
 
   chipRow: { gap: t.spacing.sm, paddingRight: t.spacing.lg },
   chip: {
@@ -362,14 +360,14 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 0,
   },
   chipActive: { backgroundColor: t.colors.brand, borderColor: t.colors.brand },
-  chipInactive: { backgroundColor: t.colors.surfaceSecondary, borderColor: t.colors.border },
+  chipInactive: { backgroundColor: t.colors.surfaceTertiary, borderColor: 'transparent' },
 
   sectionLabel: { letterSpacing: 0.5, marginTop: t.spacing.xs },
 
   cta: {
     position: 'absolute', left: 0, right: 0, bottom: 0,
     paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.md,
-    backgroundColor: t.colors.surfaceSecondary,
+    backgroundColor: t.colors.surface,
     borderTopWidth: 1, borderTopColor: t.colors.divider,
   },
 }));

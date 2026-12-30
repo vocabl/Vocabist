@@ -29,7 +29,7 @@ const STEPS: { icon: IconName; tone: Tone; title: string; description: string }[
 ];
 
 /**
- * Calm, honest orientation card shown on a brand-new learner's dashboard before
+ * Calm, honest open editorial steps shown on a brand-new learner's dashboard before
  * any reviews or personalised recommendations exist. Contains no invented words
  * or fake progress.
  */
@@ -40,7 +40,10 @@ export function FirstSessionGuide({ testID = 'first-session-guide' }: { testID?:
   return (
     <View style={styles.list} testID={testID}>
       {STEPS.map((step, i) => (
-        <View key={step.title} style={styles.card}>
+        <View
+          key={step.title}
+          style={[styles.row, i < STEPS.length - 1 && styles.rowDivider]}
+        >
           <IconTile name={step.icon} tone={step.tone} size={42} />
           <View style={styles.copy}>
             <View style={styles.headRow}>
@@ -61,19 +64,20 @@ export function FirstSessionGuide({ testID = 'first-session-guide' }: { testID?:
 
 const useStyles = makeStyles((t) => ({
   list: {
-    gap: t.spacing.sm,
+    borderRadius: t.radius.lg,
+    backgroundColor: t.colors.surfaceTertiary,
+    paddingHorizontal: t.spacing.lg,
+    paddingVertical: t.spacing.xs,
   },
-  card: {
+  row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: t.spacing.md,
-    borderRadius: t.radius.lg,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
-    borderColor: t.colors.border,
-    backgroundColor: t.colors.surfaceSecondary,
-    padding: t.spacing.lg,
-    ...t.shadow.sm,
+    paddingVertical: t.spacing.lg,
+  },
+  rowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.divider,
   },
   headRow: {
     flexDirection: 'row',

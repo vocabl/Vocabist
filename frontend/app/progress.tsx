@@ -90,7 +90,7 @@ function niceDate(iso: string, locale?: string) {
 export default function ProgressScreen() {
   const styles = useStyles();
   const { locale } = usePreferences();
-  const { colors } = useTheme();
+  const { colors, stage } = useTheme();
   const router = useRouter();
   const go = (href: string) => router.push(href as Href);
   // Same clock as Home and the daily plan (device zone + offset), so the server resolves
@@ -170,10 +170,10 @@ export default function ProgressScreen() {
       {header}
 
       {/* I. Next step */}
-      <View style={styles.next} testID="progress-next">
-        <AppText variant="overline" color={colors.brand}>Next step</AppText>
-        <AppText variant="heading" style={{ marginTop: 4 }}>{o.next_step.title}</AppText>
-        <Button label={o.next_step.action} onPress={() => go(o.next_step.href)} size="md" style={{ marginTop: 12, alignSelf: 'flex-start' }} testID="progress-next-action" />
+      <View style={[styles.next, { backgroundColor: stage.heroBg, borderWidth: 0 }]} testID="progress-next">
+        <AppText variant="overline" color={stage.heroProgress}>Next step</AppText>
+        <AppText variant="heading" color={stage.heroInk} style={{ marginTop: 4 }}>{o.next_step.title}</AppText>
+        <Button label={o.next_step.action} variant="accent" onPress={() => go(o.next_step.href)} size="md" style={{ marginTop: 14, alignSelf: 'flex-start' }} testID="progress-next-action" />
       </View>
 
       {/* B. Vocabulary */}
@@ -582,12 +582,12 @@ const useStyles = makeStyles((t) => ({
   back: { width: t.layout.minTouch, height: t.layout.minTouch, marginLeft: -12, justifyContent: 'center', alignItems: 'center' },
   section: { marginTop: t.layout.sectionGap },
   next: {
-    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg,
-    borderWidth: 1.5, borderBottomWidth: 3, borderColor: t.colors.border, padding: t.spacing.lg, ...t.shadow.sm,
+    borderRadius: t.radius.lg,
+    padding: t.spacing.xl,
   },
   list: {
-    borderWidth: 1.5, borderColor: t.colors.border, borderRadius: t.radius.lg,
-    backgroundColor: t.colors.surfaceSecondary, overflow: 'hidden',
+    borderRadius: t.radius.lg,
+    backgroundColor: t.colors.surfaceTertiary, overflow: 'hidden',
   },
   wordRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, minHeight: 60, paddingVertical: 10 },
   sessionRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, paddingVertical: 12 },

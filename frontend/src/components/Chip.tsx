@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable } from 'react-native';
 import { makeStyles, useTheme } from '@/src/theme';
+import { selectHaptic } from '@/src/utils/feedback';
 import { AppText } from './AppText';
 
 type Props = {
@@ -17,7 +18,12 @@ export function Chip({ label, selected, onPress, testID, accessibilityLabel }: P
   return (
     <Pressable
       testID={testID}
-      onPress={onPress}
+      onPress={() => {
+        if (onPress) {
+          selectHaptic();
+          onPress();
+        }
+      }}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ selected: !!selected }}
@@ -27,7 +33,7 @@ export function Chip({ label, selected, onPress, testID, accessibilityLabel }: P
       <AppText
         weight="semibold"
         size={14}
-        color={selected ? colors.onBrand : colors.onSurfaceTertiary}
+        color={selected ? colors.onBrand : colors.onSurfaceSecondary}
       >
         {label}
       </AppText>
@@ -46,6 +52,6 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 0,
   },
   selected: { backgroundColor: t.colors.brand, borderColor: t.colors.brand },
-  unselected: { backgroundColor: t.colors.surfaceSecondary, borderColor: t.colors.border },
-  pressed: { backgroundColor: t.colors.surfaceTertiary },
+  unselected: { backgroundColor: t.colors.surfaceTertiary, borderColor: 'transparent' },
+  pressed: { backgroundColor: t.colors.border },
 }));

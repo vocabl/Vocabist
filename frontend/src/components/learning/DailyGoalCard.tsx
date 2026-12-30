@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Pressable } from 'react-native';
-import { makeStyles, useTheme } from '@/src/theme';
+import { Platform, Pressable, View } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
+import { makeStyles, stageTones, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
-import { Button } from '../Button';
 import { Icon } from '../Icon';
 import { ProgressRing } from '../ProgressRing';
 import { goalA11yLabel, goalLabel, type GoalSummary } from '@/src/utils/dailyGoal';
@@ -48,84 +49,71 @@ function remainingLine(r: Props['remaining']): string | null {
   return `Up next: ${parts.join(' and ')}${r.minutes ? ` · about ${r.minutes} min` : ''}`;
 }
 
+const SPRING_CONFIG = { damping: 18, stiffness: 320, mass: 0.6 };
+
 /**
- * Today's goal in words practised (the same number Practice and Profile show), progress
- * toward it and the main action to keep learning.
+ * Playful Intelligence Daily Learning Hero Stage:
+ * colour-blocked Lagoon Teal stage with Honey Gold momentum arc, Coral-Tangerine primary CTA,
+ * and integrated translucent day breakdown.
  */
 export function DailyGoalCard({
   done, target, today, remaining, primaryAction, secondaryAction, testID,
   note, nextText, streakText, completeTitle = "Today's goal is done", isNew = false, planTags,
 }: Props) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { scheme, colors } = useTheme();
+  const stage = stageTones[scheme];
+  const reducedMotion = useReducedMotion();
+  const scale = useSharedValue(1);
   const ratio = target > 0 ? Math.max(0, Math.min(1, done / target)) : 0;
   const pct = Math.round(ratio * 100);
   const complete = target > 0 && done >= target;
   const firstSession = isNew && done === 0 && !complete;
   const next = nextText !== undefined ? nextText : remainingLine(remaining);
 
+  const ctaAnim = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const onPrimaryPress = () => {
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    primaryAction.onPress();
+  };
+
   return (
-    <View style={[styles.card, firstSession && styles.cardFirst, complete && styles.cardComplete]} testID={testID}>
-      <View
-        style={[
-          styles.accentStripe,
-          { backgroundColor: complete ? colors.success : firstSession ? colors.accent : colors.brand },
-        ]}
-      />
+    <View style={[styles.stage, { backgroundColor: stage.heroBg }]} testID={testID}>
       <View style={styles.heroRow}>
         <View style={styles.heroCopy}>
-          <View
-            style={[
-              styles.eyebrowPill,
-              {
-                backgroundColor: complete
-                  ? colors.successSoft
-                  : firstSession
-                    ? colors.warningSoft
-                    : colors.brandTertiary,
-              },
-            ]}
-          >
-            <AppText
-              variant="overline"
-              numberOfLines={1}
-              color={
-                complete
-                  ? colors.success
-                  : firstSession
-                    ? colors.onWarningSoft
-                    : colors.onBrandTertiary
-              }
-              style={styles.overline}
-            >
-              {firstSession ? 'First session · Ready' : 'Daily goal'}
+          <View style={styles.eyebrowPill}>
+            <AppText variant="overline" numberOfLines={1} color={stage.heroInk} style={styles.overline}>
+              {firstSession ? 'First session · Ready' : complete ? 'Goal complete' : "Today's journey"}
             </AppText>
           </View>
-          <AppText variant="title" accessibilityRole="header" style={styles.title}>
+          <AppText variant="title" color={stage.heroInk} accessibilityRole="header" style={styles.title}>
             {complete ? completeTitle : goalLabel({ done, target })}
           </AppText>
           {note ? (
-            <AppText variant="caption" color={colors.muted} style={styles.note} testID="daily-goal-note">
+            <AppText variant="caption" color={stage.heroMuted} style={styles.note} testID="daily-goal-note">
               {note}
             </AppText>
           ) : null}
         </View>
         <ProgressRing
           size={84}
-          strokeWidth={firstSession ? 7 : 9}
+          strokeWidth={8}
           progress={ratio}
-          color={complete ? colors.success : colors.brand}
-          track={colors.track}
+          color={complete ? '#5CE6A0' : stage.heroProgress}
+          track={stage.heroTrack}
           animated
           accessibilityLabel={goalA11yLabel({ done, target })}
           testID="daily-goal-progress"
           centerNode={
             complete ? (
-              <Icon name="check-bold" size={28} color={colors.success} />
+              <Icon name="check-bold" size={28} color="#5CE6A0" />
             ) : firstSession ? (
-              <Icon name="book-open-page-variant-outline" size={28} color={colors.brand} />
+              <Icon name="book-open-page-variant-outline" size={28} color={stage.heroProgress} />
             ) : (
-              <AppText variant="heading" color={colors.brand} numberOfLines={1} adjustsFontSizeToFit>
+              <AppText variant="heading" color={stage.heroInk} numberOfLines={1} adjustsFontSizeToFit>
                 {pct}%
               </AppText>
             )
@@ -137,7 +125,7 @@ export function DailyGoalCard({
         <View style={styles.tagsRow} testID="first-session-tags">
           {planTags.map((tag) => (
             <View key={tag} style={styles.tag}>
-              <AppText variant="caption" weight="semibold" color={colors.onBrandTertiary}>{tag}</AppText>
+              <AppText variant="caption" weight="semibold" color={stage.heroInk}>{tag}</AppText>
             </View>
           ))}
         </View>
@@ -145,41 +133,62 @@ export function DailyGoalCard({
 
       {next ? (
         <View style={styles.infoRow}>
-          <Icon name="compass-outline" size={16} color={complete ? colors.success : colors.accent} />
-          <AppText variant="caption" color={colors.onSurfaceTertiary} style={styles.infoText} testID="daily-goal-next">
+          <Icon name="compass-outline" size={16} color={stage.heroProgress} />
+          <AppText variant="caption" color={stage.heroInk} style={styles.infoText} testID="daily-goal-next">
             {next}
           </AppText>
         </View>
       ) : null}
       {streakText ? (
         <View style={styles.streakRow}>
-          <Icon name="fire" size={15} color={colors.accent} />
-          <AppText variant="caption" color={colors.muted} style={styles.infoText} testID="daily-goal-streak">
+          <Icon name="fire" size={15} color={stage.heroProgress} />
+          <AppText variant="caption" color={stage.heroMuted} style={styles.infoText} testID="daily-goal-streak">
             {streakText}
           </AppText>
         </View>
       ) : null}
 
-      <Button
-        label={primaryAction.label}
-        onPress={primaryAction.onPress}
-        variant={complete ? 'accent' : 'primary'}
-        icon={complete ? 'lightning-bolt' : 'play'}
-        testID={primaryAction.testID}
-        style={styles.primaryBtn}
-      />
+      <Animated.View style={[styles.ctaWrap, ctaAnim]}>
+        <Pressable
+          testID={primaryAction.testID}
+          onPress={onPrimaryPress}
+          onPressIn={() => {
+            if (!reducedMotion) scale.set(withSpring(0.975, SPRING_CONFIG));
+          }}
+          onPressOut={() => {
+            if (!reducedMotion) scale.set(withSpring(1, SPRING_CONFIG));
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={primaryAction.label}
+          style={({ pressed }) => [
+            styles.ctaBtn,
+            {
+              backgroundColor: stage.heroCtaBg,
+              borderBottomWidth: pressed ? 1 : 3.5,
+              borderBottomColor: stage.heroCtaLip,
+            },
+            pressed && { transform: [{ translateY: 2 }], opacity: 0.96 },
+          ]}
+        >
+          <Icon name={complete ? 'lightning-bolt' : 'play'} size={20} color={stage.heroCtaInk} />
+          <AppText weight="semibold" size={16} color={stage.heroCtaInk}>
+            {primaryAction.label}
+          </AppText>
+        </Pressable>
+      </Animated.View>
+
       {secondaryAction ? (
         <Pressable
           onPress={secondaryAction.onPress}
           testID={secondaryAction.testID}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.secondary, pressed && { opacity: 0.65 }]}
+          style={({ pressed }) => [styles.secondary, pressed && { opacity: 0.7 }]}
         >
-          <AppText variant="label" color={colors.brand}>{secondaryAction.label}</AppText>
+          <AppText variant="label" color={stage.heroInk}>{secondaryAction.label}</AppText>
         </Pressable>
       ) : null}
 
-      <View style={styles.metricsTray}>
+      <View style={[styles.metricsTray, { backgroundColor: colors.surface }]}>
         {firstSession ? (
           <AppText variant="overline" color={colors.muted} style={styles.trayLabel}>
             Starts filling as you practise
@@ -192,30 +201,11 @@ export function DailyGoalCard({
 }
 
 const useStyles = makeStyles((t) => ({
-  card: {
-    backgroundColor: t.colors.surfaceSecondary,
+  stage: {
     borderRadius: t.radius.lg,
-    borderWidth: 1.5,
-    borderBottomWidth: 3.5,
-    borderColor: t.colors.border,
     padding: t.spacing.xl,
-    paddingTop: t.spacing.xl + 2,
     overflow: 'hidden',
     ...t.shadow.md,
-  },
-  cardFirst: {
-    borderColor: t.colors.borderStrong,
-  },
-  accentStripe: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 5,
-    backgroundColor: t.colors.brand,
-  },
-  cardComplete: {
-    borderColor: t.colors.success,
   },
   heroRow: {
     flexDirection: 'row',
@@ -231,9 +221,10 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: t.radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.16)',
   },
   overline: {
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
   title: {
@@ -252,22 +243,7 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: t.radius.pill,
-    backgroundColor: t.colors.brandTertiary,
-  },
-  metricsTray: {
-    marginTop: t.spacing.lg,
-    backgroundColor: t.colors.surfaceTertiary,
-    borderRadius: t.radius.md,
-    borderWidth: 1,
-    borderColor: t.colors.border,
-    paddingHorizontal: t.spacing.md,
-    paddingVertical: t.spacing.sm,
-  },
-  trayLabel: {
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    fontSize: 11,
-    marginBottom: 4,
+    backgroundColor: 'rgba(255,255,255,0.14)',
   },
   infoRow: {
     flexDirection: 'row',
@@ -284,13 +260,35 @@ const useStyles = makeStyles((t) => ({
   infoText: {
     flex: 1,
   },
-  primaryBtn: {
-    marginTop: t.spacing.md,
+  ctaWrap: {
+    marginTop: t.spacing.lg,
+  },
+  ctaBtn: {
+    minHeight: 54,
+    borderRadius: t.radius.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: t.spacing.sm,
+    paddingHorizontal: t.spacing.xl,
   },
   secondary: {
     minHeight: t.layout.minTouch,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 4,
+  },
+  metricsTray: {
+    marginTop: t.spacing.md,
+    backgroundColor: 'rgba(0,0,0,0.16)',
+    borderRadius: t.radius.md,
+    paddingHorizontal: t.spacing.md,
+    paddingVertical: t.spacing.sm,
+  },
+  trayLabel: {
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    fontSize: 11,
+    marginBottom: 4,
   },
 }));

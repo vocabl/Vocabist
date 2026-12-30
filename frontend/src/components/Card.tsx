@@ -35,12 +35,8 @@ export function Card({ children, style, onPress, testID, padded = true, accessib
 
 const useStyles = makeStyles((t) => ({
   card: {
-    backgroundColor: t.colors.surfaceSecondary,
+    backgroundColor: t.colors.surfaceTertiary,
     borderRadius: t.radius.lg,
-    borderWidth: 1.5,
-    borderColor: t.colors.border,
-    borderBottomWidth: 3,
-    ...t.shadow.sm,
   },
   padded: { padding: t.spacing.lg },
   pressed: { opacity: 0.94, transform: [{ scale: 0.988 }] },

@@ -87,16 +87,12 @@ export function CollectionTile({ item, onPress, width, practised, style, testID 
 const useStyles = makeStyles((t) => ({
   tile: {
     flexGrow: 1,
-    minHeight: 168,
-    backgroundColor: t.colors.surfaceSecondary,
+    minHeight: 164,
+    backgroundColor: t.colors.surfaceTertiary,
     borderRadius: t.radius.lg,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
-    borderColor: t.colors.border,
     padding: t.spacing.lg,
-    ...t.shadow.sm,
   },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   footer: { marginTop: 'auto', paddingTop: 10 },
-  pressed: { backgroundColor: t.colors.surfaceTertiary },
+  pressed: { opacity: 0.88 },
 }));

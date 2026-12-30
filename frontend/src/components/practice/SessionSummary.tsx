@@ -28,13 +28,15 @@ type Props = {
 /** End-of-session summary built from recorded answers only. */
 export function SessionSummary({ title, summary: s, localOnly, actions, onDone, onOpenWord, extra, today }: Props) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, stage } = useTheme();
   const needs = s.words.filter((w) => w.needs_review);
   const improved = s.words.filter((w) => w.improved && !w.needs_review);
   return (
     <View testID="session-summary">
-      <AppText variant="overline" color={colors.brand}>Session complete</AppText>
-      <AppText variant="title" accessibilityRole="header" style={{ marginTop: 4 }}>{title}</AppText>
+      <View style={[styles.hero, { backgroundColor: stage.heroBg }]}>
+        <AppText variant="overline" color={stage.heroProgress}>Session complete</AppText>
+        <AppText variant="display" color={stage.heroInk} accessibilityRole="header" style={{ marginTop: 4 }}>{title}</AppText>
+      </View>
 
       <View style={styles.stats}>
         <Stat value={String(s.answered)} label={s.answered === 1 ? 'answer' : 'answers'} />
@@ -127,22 +129,24 @@ function WordGroup({ title, icon, tone, words, onOpenWord }: {
 }
 
 const useStyles = makeStyles((t) => ({
+  hero: {
+    borderRadius: t.radius.lg,
+    padding: t.spacing.xl,
+  },
   stats: {
-    flexDirection: 'row', marginTop: t.spacing.xl, marginBottom: t.spacing.sm,
-    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg,
-    borderWidth: 1.5, borderBottomWidth: 3, borderColor: t.colors.border,
-    paddingVertical: t.spacing.lg, paddingHorizontal: t.spacing.md, ...t.shadow.sm,
+    flexDirection: 'row', marginTop: t.spacing.lg, marginBottom: t.spacing.sm,
+    backgroundColor: t.colors.surfaceTertiary, borderRadius: t.radius.lg,
+    paddingVertical: t.spacing.lg, paddingHorizontal: t.spacing.md,
   },
   today: {
-    marginTop: t.spacing.xl, padding: t.spacing.lg,
-    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg,
-    borderWidth: 1.5, borderColor: t.colors.border,
+    marginTop: t.spacing.lg, padding: t.spacing.lg,
+    backgroundColor: t.colors.surfaceTertiary, borderRadius: t.radius.lg,
   },
   divider: { width: 1, backgroundColor: t.colors.divider, marginHorizontal: t.spacing.md },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
   list: {
-    borderWidth: 1.5, borderColor: t.colors.border, borderRadius: t.radius.lg,
-    backgroundColor: t.colors.surfaceSecondary, overflow: 'hidden',
+    borderRadius: t.radius.lg,
+    backgroundColor: t.colors.surfaceTertiary, overflow: 'hidden',
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, minHeight: 56, paddingVertical: 8 },
   rowDivider: { borderTopWidth: 1, borderTopColor: t.colors.divider },

@@ -95,10 +95,8 @@ export function RelatedWordList({ label, items, kind, onOpen, showPartOfSpeech, 
 const useStyles = makeStyles((t) => ({
   group: { marginBottom: t.spacing.lg },
   surface: {
-    backgroundColor: t.colors.surfaceSecondary,
+    backgroundColor: t.colors.surfaceTertiary,
     borderRadius: t.radius.lg,
-    borderWidth: 1.5,
-    borderColor: t.colors.border,
     overflow: 'hidden',
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, minHeight: 56, paddingVertical: 10 },
@@ -106,8 +104,8 @@ const useStyles = makeStyles((t) => ({
   head: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, flexWrap: 'wrap' },
   inline: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm },
   word: {
-    minHeight: 40, justifyContent: 'center', paddingHorizontal: t.spacing.md, borderRadius: t.radius.sm,
-    borderBottomWidth: 1, borderBottomColor: t.colors.borderStrong,
+    minHeight: 38, justifyContent: 'center', paddingHorizontal: t.spacing.md, borderRadius: t.radius.pill,
+    backgroundColor: t.colors.surfaceTertiary,
   },
-  pressed: { backgroundColor: t.colors.surfaceTertiary },
+  pressed: { opacity: 0.8 },
 }));

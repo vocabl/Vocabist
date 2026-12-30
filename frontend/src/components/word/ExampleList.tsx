@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Pressable, ActivityIndicator } from 'react-native';
-import { makeStyles, useTheme } from '@/src/theme';
+import { makeStyles, stageTones, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 import { Icon } from '../Icon';
 import { highlightWord } from '@/src/utils/highlight';
@@ -10,10 +10,11 @@ type Props = { wordId: string; headword: string; examples: string[] };
 
 type RowState = { loading: boolean; source: PlaySource | null };
 
-/** Stored example sentences with the word highlighted and per-sentence listening. */
+/** Stored example sentences with highlighted target vocabulary and editorial left quote bar. */
 export function ExampleList({ wordId, headword, examples }: Props) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const stage = stageTones[scheme];
   const [state, setState] = useState<Record<number, RowState>>({});
 
   const play = async (i: number) => {
@@ -33,8 +34,14 @@ export function ExampleList({ wordId, headword, examples }: Props) {
               <AppText variant="body" style={styles.sentence}>
                 {highlightWord(ex, headword).map((seg, j) =>
                   seg.match ? (
-                    <AppText key={j} variant="body" weight="semibold" color={colors.onBrandTertiary} style={styles.sentence}>
-                      {seg.text}
+                    <AppText
+                      key={j}
+                      variant="body"
+                      weight="semibold"
+                      color={stage.highlightInk}
+                      style={[styles.sentence, { backgroundColor: stage.highlightBg }]}
+                    >
+                      {` ${seg.text} `}
                     </AppText>
                   ) : (
                     seg.text
@@ -53,7 +60,7 @@ export function ExampleList({ wordId, headword, examples }: Props) {
               testID={i === 0 ? 'example-listen' : `example-listen-${i}`}
               onPress={() => play(i)}
               hitSlop={6}
-              style={({ pressed }) => [styles.listen, pressed && { backgroundColor: colors.surfaceTertiary }]}
+              style={({ pressed }) => [styles.listen, pressed && { opacity: 0.8 }]}
               accessibilityRole="button"
               accessibilityLabel={`Listen to example ${i + 1}`}
               accessibilityState={{ busy: !!st?.loading }}
@@ -72,12 +79,13 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: t.spacing.sm,
-    backgroundColor: t.colors.surfaceSecondary,
-    borderRadius: t.radius.md,
-    borderWidth: 1.5,
-    borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceTertiary,
+    borderTopRightRadius: t.radius.md,
+    borderBottomRightRadius: t.radius.md,
+    borderTopLeftRadius: 4,
+    borderBottomLeftRadius: 4,
     borderLeftWidth: 4,
-    borderLeftColor: t.colors.brand,
+    borderLeftColor: t.colors.accent,
     padding: t.spacing.md,
   },
   sentence: { lineHeight: 24 },

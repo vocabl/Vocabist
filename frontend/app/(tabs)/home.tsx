@@ -20,6 +20,7 @@ import { HomeActionBento, HomeBentoCard } from '@/src/components/learning/HomeAc
 import { StreakPill } from '@/src/components/learning/StreakPill';
 import { WeeklyActivity, type ActivityDay } from '@/src/components/learning/WeeklyActivity';
 import { CollectionTile, type Collection } from '@/src/components/learning/CollectionTile';
+import { WordSpotlight, type SpotlightWord } from '@/src/components/learning/WordSpotlight';
 import { useAuth } from '@/src/auth/AuthContext';
 import { api, ApiError } from '@/src/api/client';
 import { tabHref } from '@/src/navigation';
@@ -118,6 +119,14 @@ export default function Home() {
   const examsQ = useQuery({ queryKey: ['exams'], queryFn: () => api<{ exams: Exam[] }>('/exams'), staleTime: 10 * 60_000 });
   // Learning intelligence: one recommendation from real evidence, the active path, one article.
   const nextQ = useQuery({ queryKey: ['home-next'], queryFn: () => api<HomeNext>('/home/next') });
+  const spotQ = useQuery({
+    queryKey: ['discover-overview'],
+    queryFn: () => api<{
+      suggestions?: { id: string; headword: string; simple_definition: string; cefr?: string; part_of_speech?: string; phonetic_us?: string; phonetic_uk?: string; reason?: string }[];
+      recommended?: { reason?: string; words?: { id: string; headword: string; simple_definition: string; cefr?: string; part_of_speech?: string; phonetic_us?: string; phonetic_uk?: string }[] };
+    }>('/discover/overview'),
+    staleTime: 10 * 60_000,
+  });
 
   // Unfinished session: the one stored on the server (any device) wins; the copy saved
   // on this device is only used when the server cannot be reached. Re-read on focus.
@@ -336,6 +345,44 @@ export default function Home() {
           </Pressable>
         </View>
       ) : null}
+
+      {/* Word spotlight: open, typography-led real vocabulary spotlight */}
+      {(() => {
+        const sug = spotQ.data?.suggestions?.[0];
+        const recW = spotQ.data?.recommended?.words?.[0];
+        const cw = m?.continue_word;
+        const picked: SpotlightWord | null = sug && sug.id && sug.headword
+          ? {
+              id: sug.id,
+              headword: sug.headword,
+              simple_definition: sug.simple_definition,
+              cefr: sug.cefr,
+              part_of_speech: sug.part_of_speech,
+              phonetic: prefs.english_variant === 'american' ? sug.phonetic_us : (sug.phonetic_uk ?? sug.phonetic_us),
+              reason: sug.reason || 'Word spotlight',
+            }
+          : recW && recW.id && recW.headword
+            ? {
+                id: recW.id,
+                headword: recW.headword,
+                simple_definition: recW.simple_definition,
+                cefr: recW.cefr,
+                part_of_speech: recW.part_of_speech,
+                phonetic: prefs.english_variant === 'american' ? recW.phonetic_us : (recW.phonetic_uk ?? recW.phonetic_us),
+                reason: spotQ.data?.recommended?.reason || 'Word spotlight',
+              }
+            : cw && cw.id && cw.headword
+              ? {
+                  id: cw.id,
+                  headword: cw.headword,
+                  simple_definition: cw.simple_definition,
+                  cefr: cw.cefr,
+                  reason: 'Word spotlight',
+                }
+              : null;
+        if (!picked) return null;
+        return <WordSpotlight word={picked} onPress={() => go(`/word/${picked.id}`)} />;
+      })()}
 
       {/* C. Continue learning: the single most relevant continuation */}
       {continuation ? (
@@ -609,7 +656,9 @@ const useStyles = makeStyles((t) => ({
   section: { marginTop: t.spacing.xl },
   caughtUpRow: {
     backgroundColor: t.colors.successSoft,
-    borderColor: t.colors.success,
+    borderRadius: t.radius.lg,
+    borderBottomWidth: 0,
+    paddingHorizontal: t.spacing.lg,
   },
   rail: { marginHorizontal: -t.layout.screenPadding },
   railContent: { paddingHorizontal: t.layout.screenPadding, gap: HOME_TOPIC_GAP, paddingBottom: 4 },

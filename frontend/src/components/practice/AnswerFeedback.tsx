@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View } from 'react-native';
+import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { makeStyles, useTheme } from '@/src/theme';
+import { successHaptic, warnHaptic } from '@/src/utils/feedback';
 import { AppText } from '../AppText';
 import { Icon } from '../Icon';
 import type { Question } from '@/src/utils/practiceSession';
@@ -17,14 +19,30 @@ type Props = {
 /** Concise, respectful feedback: result, the right answer, the meaning, and why a choice was wrong. */
 export function AnswerFeedback({ question: q, correct, chosen, correctAnswer, justMastered }: Props) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, stage } = useTheme();
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (correct) successHaptic();
+    else warnHaptic();
+  }, [correct]);
   const note = !correct && chosen ? q.metadata?.option_notes?.[chosen] : undefined;
   const showAnswerLine = !correct && !(q.options?.length);    // typed answers: show the right spelling
   const sentence = q.metadata?.sentence || q.example || q.card.example;
   return (
-    <View style={[styles.box, { borderColor: correct ? colors.success : colors.warning }]} testID="answer-feedback" accessibilityLiveRegion="polite">
+    <Animated.View
+      entering={reduced ? undefined : FadeInDown.duration(220)}
+      style={[
+        styles.box,
+        {
+          borderLeftColor: correct ? colors.success : colors.accent,
+          backgroundColor: correct ? colors.successSoft : stage.highlightBg,
+        },
+      ]}
+      testID="answer-feedback"
+      accessibilityLiveRegion="polite"
+    >
       <View style={styles.head}>
-        <Icon name={correct ? 'check-circle' : 'information'} size={22} color={correct ? colors.success : colors.warning} />
+        <Icon name={correct ? 'check-circle' : 'information'} size={22} color={correct ? colors.success : colors.accent} />
         <AppText variant="bodyStrong">{correct ? (justMastered ? 'Correct. You have mastered this word.' : 'Correct') : 'Not quite'}</AppText>
       </View>
       {showAnswerLine ? (
@@ -40,7 +58,7 @@ export function AnswerFeedback({ question: q, correct, chosen, correctAnswer, ju
         {sentence ? (
           <AppText variant="caption" color={colors.muted} style={{ marginTop: 6, lineHeight: 18 }}>
             {highlightWord(sentence, q.headword).map((s, i) =>
-              s.match ? <AppText key={i} variant="caption" weight="semibold" color={colors.onSurfaceTertiary}>{s.text}</AppText> : s.text,
+              s.match ? <AppText key={i} variant="caption" weight="semibold" color={colors.accent}>{s.text}</AppText> : s.text,
             )}
           </AppText>
         ) : null}
@@ -48,14 +66,15 @@ export function AnswerFeedback({ question: q, correct, chosen, correctAnswer, ju
       {!correct ? (
         <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }}>This word will come back sooner so you can practise it again.</AppText>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
   box: {
-    borderWidth: 1.5, borderLeftWidth: 5, borderRadius: t.radius.lg,
-    backgroundColor: t.colors.surfaceSecondary, padding: t.spacing.lg, ...t.shadow.sm,
+    borderLeftWidth: 5,
+    borderRadius: t.radius.lg,
+    padding: t.spacing.lg,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm },
   meaning: { marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: t.colors.divider },

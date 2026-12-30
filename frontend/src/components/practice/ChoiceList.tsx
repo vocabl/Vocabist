@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Pressable } from 'react-native';
 import { makeStyles, useTheme } from '@/src/theme';
+import { selectHaptic } from '@/src/utils/feedback';
 import { AppText } from '../AppText';
 import { Icon } from '../Icon';
 
@@ -15,10 +16,14 @@ type Props = {
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
-/** Answer options as full-width rows with a clear selected state and result colours. */
+/** Answer options as full-width rows with tactile haptic feedback, warm idle fill, and clear result states. */
 export function ChoiceList({ options, selected, onSelect, reveal, disabled }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const handleSelect = (option: string) => {
+    selectHaptic();
+    onSelect(option);
+  };
   return (
     <View style={{ gap: 10 }} accessibilityRole="radiogroup">
       {options.map((o, i) => {
@@ -30,7 +35,7 @@ export function ChoiceList({ options, selected, onSelect, reveal, disabled }: Pr
           <Pressable
             key={`${i}-${o}`}
             testID={`option-${i}`}
-            onPress={() => onSelect(o)}
+            onPress={() => handleSelect(o)}
             disabled={disabled || !!reveal}
             accessibilityRole="radio"
             accessibilityState={{ selected: isSel, disabled: disabled || !!reveal }}
@@ -66,15 +71,15 @@ const useStyles = makeStyles((t) => ({
   option: {
     flexDirection: 'row', alignItems: 'center', gap: t.spacing.md,
     minHeight: 58, paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.md,
-    borderRadius: t.radius.md, borderWidth: 1.5, borderBottomWidth: 3.5,
-    borderColor: t.colors.border, backgroundColor: t.colors.surfaceSecondary,
+    borderRadius: t.radius.lg, borderWidth: 1.5, borderBottomWidth: 3.5,
+    borderColor: 'transparent', backgroundColor: t.colors.surfaceTertiary,
   },
-  pressed: { backgroundColor: t.colors.surfaceTertiary, transform: [{ translateY: 1 }] },
+  pressed: { backgroundColor: t.colors.border, transform: [{ translateY: 1 }] },
   selected: { borderColor: t.colors.brand, borderWidth: 2, borderBottomWidth: 3.5, backgroundColor: t.colors.brandTertiary },
   right: { borderColor: t.colors.success, borderWidth: 2, borderBottomWidth: 3.5, backgroundColor: t.colors.successSoft },
   wrong: { borderColor: t.colors.error, borderWidth: 2, borderBottomWidth: 3.5, backgroundColor: t.colors.errorSoft },
   letter: {
     width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: t.colors.borderStrong,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.surfaceSecondary,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.surface,
   },
 }));

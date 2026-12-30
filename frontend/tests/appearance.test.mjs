@@ -11,18 +11,12 @@ const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const theme = src('src/theme.ts');
 
 function block(name) {
+  const palStart = theme.indexOf('export const palette');
+  const palBody = theme.slice(palStart, theme.indexOf('} as const', palStart));
+  const palette = {};
+  for (const m of palBody.matchAll(/^\s+(\w+):\s+'(#[0-9A-Fa-f]{6})'/gm)) palette[m[1]] = m[2];
   const start = theme.indexOf(`export const ${name}`);
   const body = theme.slice(start, theme.indexOf('\n}', start));
-  const palette = {
-    cobalt: '#2246D2',
-    cobaltDeep: '#18339E',
-    coral: '#C4430B',
-    coralBright: '#FF6B2C',
-    canvas: '#F4F7FC',
-    iceTint: '#E3EBFF',
-    slateSoft: '#3F4E66',
-    slateMist: '#6B7C99',
-  };
   const out = {};
   for (const m of body.matchAll(/^\s+(\w+): (?:'(#[0-9A-Fa-f]{6})'|palette\.(\w+)),/gm)) out[m[1]] = m[2] ?? palette[m[3]];
   return out;
@@ -55,10 +49,10 @@ test('the dark palette defines every token', () => {
   assert.deepEqual(Object.keys(dark).sort(), Object.keys(light).sort());
 });
 
-test('the Playful Precision light palette matches the design system tokens', () => {
+test('the Playful Intelligence light palette matches the design system tokens', () => {
   assert.deepEqual(
     { surface: light.surface, onSurface: light.onSurface, brand: light.brand, accent: light.accent, muted: light.muted, border: light.border, surfaceSecondary: light.surfaceSecondary },
-    { surface: '#F4F7FC', onSurface: '#0F172A', brand: '#2246D2', accent: '#C4430B', muted: '#4F5E76', border: '#DCE4F2', surfaceSecondary: '#FFFFFF' });
+    { surface: '#FAF8F4', onSurface: '#121923', brand: '#0E6B6E', accent: '#C4410A', muted: '#4D596B', border: '#E4DFD4', surfaceSecondary: '#FFFFFF' });
 });
 
 test('light and dark text is readable (WCAG AA 4.5:1) on every surface it is used on', () => {
@@ -99,7 +93,7 @@ test('dark is midnight slate, not pure black, and nothing is violet or the old g
 test('every screen reads colours from the theme context', () => {
   assert.match(theme, /const ThemeContext = createContext<Theme>\(lightTheme\)/);
   assert.match(theme, /export function useTheme\(\): Theme \{\s*return useContext\(ThemeContext\);/);
-  assert.match(theme, /const theme = useTheme\(\);\s*return useMemo\(\(\) => StyleSheet\.create\(factory\(theme\) as T\), \[theme\]\)/);
+  assert.match(theme, /const theme = useTheme\(\);\s*return useMemo\(\(\) => \{\s*let s = cache\.get\(theme\.scheme\);/);
   // no screen or component imports the static light colours (only the error boundary, by design)
   const files = [];
   const walk = (d) => { for (const f of readdirSync(new URL(`../${d}`, import.meta.url))) {

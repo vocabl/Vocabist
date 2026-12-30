@@ -10,11 +10,12 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, Pressable } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
-import { cefrTones, makeStyles, useTheme } from '@/src/theme';
+import { cefrTones, makeStyles, stageTones, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Chip } from '@/src/components/Chip';
 import { Icon } from '@/src/components/Icon';
 import { SearchPicker, type PickerSection } from '@/src/components/SearchPicker';
+import { selectHaptic } from '@/src/utils/feedback';
 import { appTranslationStatus, EXPLANATION_LANGUAGES, INTERFACE_LOCALES, translate, type InterfaceLocale } from '@/src/i18n/core';
 import { DICTIONARIES } from '@/src/i18n/messages';
 import type { MessageKey } from '@/src/i18n/messages/en';
@@ -24,6 +25,15 @@ import {
   type EnglishVariant, type LearningGoal, type OnboardingLevel, type OnboardingStage,
 } from '@/src/i18n/preferences';
 import { CEFR_LEVELS, LEVEL_DESCRIPTIONS, LEVEL_NAMES } from '@/src/utils/cefr';
+
+const SAMPLE_WORD: Record<string, { word: string; nuance: string }> = {
+  A1: { word: 'everyday', nuance: 'ordinary and used in daily life' },
+  A2: { word: 'curious', nuance: 'eager to learn or understand' },
+  B1: { word: 'adaptable', nuance: 'able to adjust when plans change' },
+  B2: { word: 'resilient', nuance: 'quick to bounce back from setbacks' },
+  C1: { word: 'eloquent', nuance: 'clear, vivid and persuasive in expression' },
+  C2: { word: 'nuanced', nuance: 'showing subtle shades of meaning' },
+};
 
 export type OnboardingChoices = {
   level?: OnboardingLevel | null;
@@ -68,7 +78,8 @@ export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, 
   showLanguageAndCountry?: boolean;
 }) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const stagePalette = stageTones[scheme];
   const reducedMotion = useReducedMotion();
   const [picker, setPicker] = useState<'country' | 'explanation' | 'locale' | null>(null);
   const loc = value.interface_locale;
@@ -113,6 +124,12 @@ export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, 
   const levelSummary = value.level
     ? `${value.level} · ${LEVEL_NAMES[value.level]}`
     : `B1 · ${t('onb.notSure')}`;
+  const previewLevel = value.level ?? 'B1';
+  const sample = SAMPLE_WORD[previewLevel] ?? SAMPLE_WORD.B1;
+  const update = (patch: Partial<OnboardingChoices>) => {
+    selectHaptic();
+    onChange(patch);
+  };
 
   return (
     <View>
@@ -125,6 +142,20 @@ export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, 
           />
 
           <SectionMeta label={t('onb.level')} hint={t('onb.levelHint')} />
+          <View style={[styles.sampleStrip, { backgroundColor: stagePalette.wordBg }]} testID="onb-level-sample">
+            <View style={{ flex: 1 }}>
+              <AppText variant="overline" color={colors.brand}>
+                {`EXAMPLE ${previewLevel} WORD`}
+              </AppText>
+              <AppText variant="heading" color={stagePalette.wordInk} style={{ marginTop: 2 }}>
+                {sample.word}
+              </AppText>
+              <AppText variant="caption" color={stagePalette.wordMuted}>
+                {sample.nuance}
+              </AppText>
+            </View>
+            <Icon name="star-four-points" size={20} color={colors.accent} />
+          </View>
           <View style={styles.levelGrid}>
             {CEFR_LEVELS.map((lv) => (
               <LevelTile
@@ -134,7 +165,7 @@ export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, 
                 title={LEVEL_NAMES[lv]}
                 subtitle={LEVEL_DESCRIPTIONS[lv]}
                 selected={value.level === lv}
-                onPress={() => onChange({ level: lv })}
+                onPress={() => update({ level: lv })}
               />
             ))}
           </View>
@@ -144,7 +175,7 @@ export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, 
             title={t('onb.notSure')}
             subtitle="Starts at B1 and adjusts as you practise"
             selected={value.level == null}
-            onPress={() => onChange({ level: null })}
+            onPress={() => update({ level: null })}
           />
 
           <View style={styles.blockGap}>
@@ -155,7 +186,7 @@ export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, 
                   key={v}
                   label={t(`english.${v}` as MessageKey)}
                   selected={value.english_variant === v}
-                  onPress={() => onChange({ english_variant: v as EnglishVariant })}
+                  onPress={() => update({ english_variant: v as EnglishVariant })}
                   testID={`onb-english-${v}`}
                 />
               ))}
@@ -245,7 +276,7 @@ export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, 
                   title={t(`goal.${g}` as MessageKey)}
                   selected={on}
                   fullWidth={isOddLast}
-                  onPress={() => onChange({
+                  onPress={() => update({
                     learning_goals: on
                       ? value.learning_goals.filter((x) => x !== g)
                       : [...value.learning_goals, g],
@@ -282,7 +313,7 @@ export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, 
                 subtitle={t('onb.routine.words', { count: estimatedWordsPerDay(m) })}
                 badge={m === RECOMMENDED_MINUTES ? t('daily.recommended') : undefined}
                 selected={value.daily_minutes === m}
-                onPress={() => onChange({ daily_minutes: m })}
+                onPress={() => update({ daily_minutes: m })}
               />
             ))}
           </View>
@@ -608,6 +639,15 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.surfaceTertiary,
   },
   infoNoteText: { flex: 1, lineHeight: 18 },
+  sampleStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing.md,
+    paddingHorizontal: t.spacing.lg,
+    paddingVertical: t.spacing.md,
+    borderRadius: t.radius.md,
+    marginBottom: t.spacing.md,
+  },
   levelGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -621,8 +661,8 @@ const useStyles = makeStyles((t) => ({
     padding: t.spacing.md,
     borderRadius: t.radius.md,
     borderWidth: 1.5,
-    borderColor: t.colors.border,
-    backgroundColor: t.colors.surfaceSecondary,
+    borderColor: 'transparent',
+    backgroundColor: t.colors.surfaceTertiary,
   },
   levelTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   tileOn: {
@@ -648,8 +688,8 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing.md,
     borderRadius: t.radius.md,
     borderWidth: 1.5,
-    borderColor: t.colors.border,
-    backgroundColor: t.colors.surfaceSecondary,
+    borderColor: 'transparent',
+    backgroundColor: t.colors.surfaceTertiary,
   },
   code: {
     minWidth: 36,
@@ -662,10 +702,7 @@ const useStyles = makeStyles((t) => ({
   codeOn: { backgroundColor: t.colors.brand },
   groupCard: {
     borderRadius: t.radius.lg,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
-    borderColor: t.colors.border,
-    backgroundColor: t.colors.surfaceSecondary,
+    backgroundColor: t.colors.surfaceTertiary,
     overflow: 'hidden',
   },
   groupedRow: {
@@ -709,8 +746,8 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: 10,
     borderRadius: t.radius.md,
     borderWidth: 1.5,
-    borderColor: t.colors.border,
-    backgroundColor: t.colors.surfaceSecondary,
+    borderColor: 'transparent',
+    backgroundColor: t.colors.surfaceTertiary,
   },
   goalTileFull: {
     width: '100%',
@@ -746,8 +783,8 @@ const useStyles = makeStyles((t) => ({
     padding: t.spacing.md,
     borderRadius: t.radius.md,
     borderWidth: 1.5,
-    borderColor: t.colors.border,
-    backgroundColor: t.colors.surfaceSecondary,
+    borderColor: 'transparent',
+    backgroundColor: t.colors.surfaceTertiary,
   },
   paceTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   paceDots: { flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -765,12 +802,8 @@ const useStyles = makeStyles((t) => ({
   summaryCard: {
     marginTop: t.spacing.xl,
     borderRadius: t.radius.lg,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
-    borderColor: t.colors.border,
-    backgroundColor: t.colors.surfaceSecondary,
+    backgroundColor: t.colors.brandTertiary,
     padding: t.spacing.lg,
-    ...t.shadow.sm,
   },
   summaryHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: t.spacing.md },
   summaryEyebrow: { textTransform: 'uppercase', letterSpacing: 0.6 },

@@ -132,12 +132,8 @@ const useStyles = makeStyles((t) => ({
   card: {
     flexDirection: 'row',
     overflow: 'hidden',
-    backgroundColor: t.colors.surfaceSecondary,
+    backgroundColor: t.colors.surfaceTertiary,
     borderRadius: t.radius.lg,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
-    borderColor: t.colors.border,
-    ...t.shadow.sm,
   },
   stripe: {
     width: 5,
@@ -177,6 +173,6 @@ const useStyles = makeStyles((t) => ({
     gap: t.spacing.sm,
   },
   pressed: {
-    backgroundColor: t.colors.surfaceTertiary,
+    opacity: 0.88,
   },
 }));

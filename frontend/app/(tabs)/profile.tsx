@@ -146,9 +146,8 @@ const useStyles = makeStyles((t) => ({
   identity: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg },
   section: { marginTop: t.layout.sectionGap },
   card: {
-    marginTop: t.spacing.xl, backgroundColor: t.colors.surfaceSecondary,
-    borderWidth: 1.5, borderBottomWidth: 3, borderColor: t.colors.border,
-    borderRadius: t.radius.lg, padding: t.spacing.lg, ...t.shadow.sm,
+    marginTop: t.spacing.xl, backgroundColor: t.colors.surfaceTertiary,
+    borderRadius: t.radius.lg, padding: t.spacing.lg,
   },
   stats: { flexDirection: 'row', gap: t.spacing.md },
   divider: { borderTopWidth: 1, borderTopColor: t.colors.divider, marginTop: t.spacing.lg, paddingTop: t.spacing.md },
