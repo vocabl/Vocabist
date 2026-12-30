@@ -15,6 +15,7 @@ import { SectionHeader } from '@/src/components/SectionHeader';
 import { Skeleton } from '@/src/components/Skeleton';
 import { ContinueCard } from '@/src/components/learning/ContinueCard';
 import { DailyGoalCard } from '@/src/components/learning/DailyGoalCard';
+import { FirstSessionGuide } from '@/src/components/learning/FirstSessionGuide';
 import { HomeActionBento, HomeBentoCard } from '@/src/components/learning/HomeActionBento';
 import { StreakPill } from '@/src/components/learning/StreakPill';
 import { WeeklyActivity, type ActivityDay } from '@/src/components/learning/WeeklyActivity';
@@ -27,6 +28,8 @@ import { continueHref, continueSubtitle, pickContinue, type ActiveSessionRespons
 import { sourceMeta } from '@/src/utils/practiceSession';
 import { usePreferences } from '@/src/i18n/PreferencesProvider';
 import { SETUP_DISMISSED_KEY } from '@/src/i18n/preferences';
+import type { MessageKey } from '@/src/i18n/messages/en';
+import { isCefrLevel, LEVEL_NAMES } from '@/src/utils/cefr';
 import { storage } from '@/src/utils/storage';
 import { clientClock, clockQuery, nextLine, planPath, planQueryKey, primaryPlanAction, streakLine, type DailyPlan } from '@/src/utils/dailyPlan';
 import { goalNote, goalProgress, homeSummaryKey, isStale, pickContinuation, planNote } from '@/src/utils/dailyGoal';
@@ -37,6 +40,10 @@ type Mission = {
   total_words: number; review_count: number; new_count: number; estimated_minutes: number;
   streak: number; daily_minutes: number;
   continue_word: { id: string; headword: string; simple_definition: string; cefr?: string } | null;
+};
+
+type ProfileMeta = {
+  profile: { daily_minutes?: number; level?: string | null; reason?: string | null };
 };
 
 type Summary = {
@@ -83,7 +90,7 @@ export default function Home() {
   const router = useRouter();
   const { user } = useAuth();
   const go = (href: string) => router.push(href as Href);
-  const { fmt, t, needsRegionalSetup } = usePreferences();
+  const { fmt, prefs, t, needsRegionalSetup } = usePreferences();
   const todayLabel = () => fmt.longDate(new Date());
   const enter = (step: number) => (reducedMotion ? undefined : FadeInDown.duration(280).delay(step * 45));
   // Existing users: a light, dismissible check of country / English / time zone.
@@ -102,6 +109,7 @@ export default function Home() {
   const missionQ = useQuery({ queryKey: ['mission', day], queryFn: () => api<Mission>(`/mission?${clockQuery()}`) });
   // Today's plan (stable for the day). If it can't load, the card falls back to summary + mission.
   const planQ = useQuery({ queryKey: [...planQueryKey(), day], queryFn: () => api<DailyPlan>(planPath()) });
+  const profileQ = useQuery({ queryKey: ['profile'], queryFn: () => api<ProfileMeta>('/profile'), staleTime: 5 * 60_000 });
   const topicsQ = useQuery({
     queryKey: ['topics'],
     queryFn: () => api<{ topics: Collection[] }>('/topics'),
@@ -145,7 +153,7 @@ export default function Home() {
 
   const refreshing = summaryQ.isRefetching || missionQ.isRefetching || planQ.isRefetching;
   const onRefresh = () => {
-    summaryQ.refetch(); missionQ.refetch(); planQ.refetch(); topicsQ.refetch(); examsQ.refetch(); activeQ.refetch(); nextQ.refetch();
+    summaryQ.refetch(); missionQ.refetch(); planQ.refetch(); profileQ.refetch(); topicsQ.refetch(); examsQ.refetch(); activeQ.refetch(); nextQ.refetch();
     loadResume(user?.user_id).then(setResume);
   };
 
@@ -156,6 +164,12 @@ export default function Home() {
   const goalComplete = !!s && goalProgress(s).complete;
   const firstName = (user?.name || '').trim().split(/\s+/)[0];
   const topics = (topicsQ.data?.topics ?? []).filter((t) => t.word_count > 0).sort((a, b) => b.word_count - a.word_count);
+  const savedLevel = profileQ.data?.profile?.level;
+  const dailyMins = s?.goal.daily_minutes ?? profileQ.data?.profile?.daily_minutes;
+  const firstSessionTags: string[] = [];
+  if (isCefrLevel(savedLevel)) firstSessionTags.push(`${savedLevel} · ${LEVEL_NAMES[savedLevel]}`);
+  if (prefs.english_variant) firstSessionTags.push(t(`english.${prefs.english_variant}` as MessageKey));
+  if (dailyMins) firstSessionTags.push(`${dailyMins} min/day`);
 
   const header = (
     <View style={styles.header}>
@@ -246,7 +260,7 @@ export default function Home() {
       {header}
 
       {/* B. Daily learning */}
-      {planQ.isLoading || summaryQ.isLoading ? (
+      {summaryQ.isLoading || (planQ.isLoading && !m) ? (
         <Skeleton height={300} rounded={20} />
       ) : plan && s ? (
         (() => {
@@ -262,6 +276,8 @@ export default function Home() {
               remaining={null}
               nextText={planNote(plan) ?? nextLine(plan)}
               streakText={streakLine(plan)}
+              isNew={isNew}
+              planTags={firstSessionTags}
               primaryAction={action.href
                 ? { label: action.label, onPress: () => go(action.href!), testID: 'start-plan-button' }
                 : { label: 'Practise more words', onPress: () => router.push(tabHref('practice')), testID: 'practise-more-button' }}
@@ -279,6 +295,8 @@ export default function Home() {
           note={goalNote(goal!, s)}
           today={s.today}
           remaining={m ? { reviews: m.review_count, newWords: m.new_count, minutes: m.estimated_minutes } : null}
+          isNew={isNew}
+          planTags={firstSessionTags}
           primaryAction={primary}
           secondaryAction={secondary}
         />
@@ -454,7 +472,15 @@ export default function Home() {
           </>
         ) : null;
 
-        if (!reviewsNode && !recommendationNode) return null;
+        if (!reviewsNode && !recommendationNode) {
+          if (!isNew) return null;
+          return (
+            <Animated.View entering={enter(2)} style={styles.section} testID="home-first-session-guide">
+              <SectionHeader title="How Vocabist works" />
+              <FirstSessionGuide />
+            </Animated.View>
+          );
+        }
 
         return (
           <Animated.View entering={enter(2)} style={styles.section}>

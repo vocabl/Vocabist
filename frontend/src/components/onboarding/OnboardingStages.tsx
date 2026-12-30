@@ -2,13 +2,14 @@
  * The three onboarding stages, shared by both entry points so there is one set of questions:
  *   app/(auth)/get-started.tsx  before sign-up (choices kept on the device as a draft)
  *   app/onboarding.tsx          after sign-up when no draft exists (e.g. a new Google account)
- * Stage 1 "Your English": level, English variety, explanation language, app language, country.
- * Stage 2 "Your goals": any number, optional.
- * Stage 3 "Your routine": daily time, with the estimated words a day.
+ * Stage 1 "Your English": compact 2-column level grid, English variety, grouped language & region card.
+ * Stage 2 "Your goals": balanced 2-column goal grid with icons, optional.
+ * Stage 3 "Your routine": 2x2 pace selector + live personalised plan summary card.
  * Every question has a default or is optional, so each stage can be passed in one tap.
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, Pressable } from 'react-native';
+import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Chip } from '@/src/components/Chip';
@@ -35,6 +36,26 @@ export type OnboardingChoices = {
 };
 
 type T = (k: MessageKey, p?: Record<string, string | number>) => string;
+type IconName = React.ComponentProps<typeof Icon>['name'];
+
+const GOAL_ICONS: Record<LearningGoal, IconName> = {
+  everyday: 'chat-outline',
+  academic: 'school-outline',
+  proficiency_test: 'certificate-outline',
+  professional: 'briefcase-outline',
+  speaking: 'account-voice',
+  reading: 'book-open-page-variant-outline',
+  writing: 'fountain-pen-tip',
+  study_abroad: 'airplane-takeoff',
+  career: 'trending-up',
+};
+
+const PACE_DOTS: Record<number, number> = {
+  5: 1,
+  10: 2,
+  15: 3,
+  20: 4,
+};
 
 export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, showLanguageAndCountry = true }: {
   stage: OnboardingStage;
@@ -48,8 +69,10 @@ export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, 
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
   const [picker, setPicker] = useState<'country' | 'explanation' | 'locale' | null>(null);
   const loc = value.interface_locale;
+  const enterAnim = reducedMotion ? undefined : FadeInDown.duration(220);
 
   const countrySections = useCallback((q: string): PickerSection[] => {
     const row = (c: { code: string; name: string }) => ({ key: c.code, label: c.name, sublabel: c.code, leading: flagEmoji(c.code) });
@@ -59,17 +82,26 @@ export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, 
       { title: t('country.all'), data: sortedCountries(loc).map(row) },
     ];
   }, [loc, t]);
+
   const explanationSections = useCallback((q: string): PickerSection[] => {
     const ql = q.trim().toLowerCase();
-    return [{ title: '', data: EXPLANATION_LANGUAGES
-      .filter((l) => !ql || l.englishName.toLowerCase().includes(ql) || l.nativeName.toLowerCase().includes(ql) || l.code === ql)
-      .map((l) => ({ key: l.code, label: l.nativeName, sublabel: l.englishName })) }];
+    return [{
+      title: '',
+      data: EXPLANATION_LANGUAGES
+        .filter((l) => !ql || l.englishName.toLowerCase().includes(ql) || l.nativeName.toLowerCase().includes(ql) || l.code === ql)
+        .map((l) => ({ key: l.code, label: l.nativeName, sublabel: l.englishName })),
+    }];
   }, []);
-  const localeSections = useCallback((): PickerSection[] => [{ title: '', data: INTERFACE_LOCALES.map((l) => ({
-    key: l.code, label: l.nativeName,
-    sublabel: l.code === 'en' ? l.englishName : appTranslationStatus(l.code) === 'partial'
-      ? `${l.englishName} · ${translate(DICTIONARIES, l.code, 'language.partial')}` : l.englishName,
-  })) }], []);
+
+  const localeSections = useCallback((): PickerSection[] => [{
+    title: '',
+    data: INTERFACE_LOCALES.map((l) => ({
+      key: l.code,
+      label: l.nativeName,
+      sublabel: l.code === 'en' ? l.englishName : appTranslationStatus(l.code) === 'partial'
+        ? `${l.englishName} · ${translate(DICTIONARIES, l.code, 'language.partial')}` : l.englishName,
+    })),
+  }], []);
 
   const explanationName = EXPLANATION_LANGUAGES.find((l) => l.code === value.explanation_language)?.nativeName ?? 'English';
   const localeName = useMemo(() => {
@@ -78,120 +110,338 @@ export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, 
     return appTranslationStatus(l.code) === 'partial' ? `${l.nativeName} · ${t('language.partial')}` : l.nativeName;
   }, [loc, t]);
 
+  const levelSummary = value.level
+    ? `${value.level} · ${LEVEL_NAMES[value.level]}`
+    : `B1 · ${t('onb.notSure')}`;
+
   return (
     <View>
       {stage === 'english' ? (
-        <View testID="onb-english">
-          <Title title={t('onb.english.title')} subtitle={t('onb.english.subtitle')} />
+        <Animated.View key="english" entering={enterAnim} testID="onb-english">
+          <Title
+            eyebrow="Personalise"
+            title={t('onb.english.title')}
+            subtitle={t('onb.english.subtitle')}
+          />
 
-          <AppText variant="label" style={styles.groupLabel}>{t('onb.level')}</AppText>
-          <AppText variant="caption" color={colors.muted} style={styles.groupHint}>{t('onb.levelHint')}</AppText>
-          {CEFR_LEVELS.map((lv) => (
-            <Option key={lv} testID={`onb-level-${lv}`} code={lv} title={LEVEL_NAMES[lv]} subtitle={LEVEL_DESCRIPTIONS[lv]}
-              selected={value.level === lv} onPress={() => onChange({ level: lv })} />
-          ))}
-          <Option testID="onb-level-notsure" code="?" title={t('onb.notSure')} selected={value.level == null}
-            onPress={() => onChange({ level: null })} />
-
-          <AppText variant="label" style={[styles.groupLabel, styles.gap]}>{t('onb.variety')}</AppText>
-          <View style={styles.chips}>
-            {ENGLISH_VARIANTS.map((v) => (
-              <Chip key={v} label={t(`english.${v}` as MessageKey)} selected={value.english_variant === v}
-                onPress={() => onChange({ english_variant: v as EnglishVariant })} testID={`onb-english-${v}`} />
+          <SectionMeta label={t('onb.level')} hint={t('onb.levelHint')} />
+          <View style={styles.levelGrid}>
+            {CEFR_LEVELS.map((lv) => (
+              <LevelTile
+                key={lv}
+                testID={`onb-level-${lv}`}
+                code={lv}
+                title={LEVEL_NAMES[lv]}
+                subtitle={LEVEL_DESCRIPTIONS[lv]}
+                selected={value.level === lv}
+                onPress={() => onChange({ level: lv })}
+              />
             ))}
           </View>
-          <AppText variant="caption" color={colors.muted} style={styles.hint}>{t(`english.${value.english_variant}Desc` as MessageKey)}</AppText>
+          <Option
+            testID="onb-level-notsure"
+            code="?"
+            title={t('onb.notSure')}
+            subtitle="Starts at B1 and adjusts as you practise"
+            selected={value.level == null}
+            onPress={() => onChange({ level: null })}
+          />
 
-          <AppText variant="label" style={[styles.groupLabel, styles.gap]}>{t('language.explanation')}</AppText>
-          <AppText variant="caption" color={colors.muted} style={styles.groupHint}>{t('language.explanationHint')}</AppText>
-          <Row testID="onb-explanation-open" icon="translate" title={explanationName} onPress={() => setPicker('explanation')} />
+          <View style={styles.blockGap}>
+            <SectionMeta label={t('onb.variety')} />
+            <View style={styles.chips}>
+              {ENGLISH_VARIANTS.map((v) => (
+                <Chip
+                  key={v}
+                  label={t(`english.${v}` as MessageKey)}
+                  selected={value.english_variant === v}
+                  onPress={() => onChange({ english_variant: v as EnglishVariant })}
+                  testID={`onb-english-${v}`}
+                />
+              ))}
+            </View>
+            <View style={styles.infoNote}>
+              <Icon name="information-outline" size={16} color={colors.accent} />
+              <AppText variant="caption" color={colors.onSurfaceTertiary} style={styles.infoNoteText}>
+                {t(`english.${value.english_variant}Desc` as MessageKey)}
+              </AppText>
+            </View>
+          </View>
 
-          {showLanguageAndCountry ? (
-            <>
-              <AppText variant="label" style={[styles.groupLabel, styles.gap]}>{t('language.interface')}</AppText>
-              <AppText variant="caption" color={colors.muted} style={styles.groupHint}>{t('language.interfaceHint')}</AppText>
-              <Row testID="onb-locale-open" icon="cellphone-text" title={localeName} onPress={() => setPicker('locale')} />
+          <View style={styles.blockGap}>
+            <SectionMeta label={showLanguageAndCountry ? 'Language & region' : t('language.explanation')} />
+            <View style={styles.groupCard}>
+              <GroupedRow
+                testID="onb-explanation-open"
+                icon="translate"
+                label={t('language.explanation')}
+                hint={t('language.explanationHint')}
+                value={explanationName}
+                onPress={() => setPicker('explanation')}
+              />
 
-              <AppText variant="label" style={[styles.groupLabel, styles.gap]}>{t('onb.country')}</AppText>
-              <AppText variant="caption" color={colors.muted} style={styles.groupHint}>{t('country.subtitle')}</AppText>
-              <Row testID="onb-country-open" icon={value.country_code ? undefined : 'magnify'}
-                leading={value.country_code ? flagEmoji(value.country_code) : undefined}
-                title={value.country_code ? countryName(value.country_code, loc) : t('country.search')}
-                onPress={() => setPicker('country')} />
-              {!value.country_code && suggestedCountry ? (
-                <Row testID="onb-country-suggested" leading={flagEmoji(suggestedCountry)}
-                  title={t('onb.countrySuggested', { country: countryName(suggestedCountry, loc) })}
-                  onPress={() => onChange({ country_code: suggestedCountry })} />
+              {showLanguageAndCountry ? (
+                <>
+                  <View style={styles.rowDivider} />
+                  <GroupedRow
+                    testID="onb-locale-open"
+                    icon="cellphone-text"
+                    label={t('language.interface')}
+                    hint={t('language.interfaceHint')}
+                    value={localeName}
+                    onPress={() => setPicker('locale')}
+                  />
+
+                  <View style={styles.rowDivider} />
+                  <GroupedRow
+                    testID="onb-country-open"
+                    icon={value.country_code ? undefined : 'earth'}
+                    leading={value.country_code ? flagEmoji(value.country_code) : undefined}
+                    label={t('onb.country')}
+                    hint={t('country.subtitle')}
+                    value={value.country_code ? countryName(value.country_code, loc) : t('common.notSet')}
+                    onPress={() => setPicker('country')}
+                  />
+
+                  {!value.country_code && suggestedCountry ? (
+                    <Pressable
+                      testID="onb-country-suggested"
+                      onPress={() => onChange({ country_code: suggestedCountry })}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('onb.countrySuggested', { country: countryName(suggestedCountry, loc) })}
+                      style={({ pressed }) => [styles.suggestBar, pressed && { opacity: 0.78 }]}
+                    >
+                      <AppText size={16}>{flagEmoji(suggestedCountry)}</AppText>
+                      <AppText variant="label" color={colors.brand} style={{ flex: 1 }}>
+                        {t('onb.countrySuggested', { country: countryName(suggestedCountry, loc) })}
+                      </AppText>
+                      <AppText variant="caption" color={colors.accent}>Suggested</AppText>
+                    </Pressable>
+                  ) : null}
+                </>
               ) : null}
-            </>
-          ) : null}
-        </View>
+            </View>
+          </View>
+        </Animated.View>
       ) : null}
 
       {stage === 'goals' ? (
-        <View testID="onb-goals">
-          <Title title={t('onb.goals.title')} subtitle={t('onb.goals.subtitle')} />
-          {ONBOARDING_GOAL_ORDER.map((g) => {
-            const on = value.learning_goals.includes(g);
-            return (
-              <Option key={g} testID={`onb-goal-${g}`} title={t(`goal.${g}` as MessageKey)} selected={on} multi
-                onPress={() => onChange({ learning_goals: on ? value.learning_goals.filter((x) => x !== g) : [...value.learning_goals, g] })} />
-            );
-          })}
-        </View>
+        <Animated.View key="goals" entering={enterAnim} testID="onb-goals">
+          <Title
+            eyebrow={value.learning_goals.length > 0 ? `${value.learning_goals.length} selected` : 'Optional'}
+            title={t('onb.goals.title')}
+            subtitle={t('onb.goals.subtitle')}
+          />
+
+          <View style={styles.goalGrid}>
+            {ONBOARDING_GOAL_ORDER.map((g, idx) => {
+              const on = value.learning_goals.includes(g);
+              const isOddLast = idx === ONBOARDING_GOAL_ORDER.length - 1 && ONBOARDING_GOAL_ORDER.length % 2 === 1;
+              return (
+                <GoalTile
+                  key={g}
+                  testID={`onb-goal-${g}`}
+                  icon={GOAL_ICONS[g]}
+                  title={t(`goal.${g}` as MessageKey)}
+                  selected={on}
+                  fullWidth={isOddLast}
+                  onPress={() => onChange({
+                    learning_goals: on
+                      ? value.learning_goals.filter((x) => x !== g)
+                      : [...value.learning_goals, g],
+                  })}
+                />
+              );
+            })}
+          </View>
+
+          <View style={styles.whyBox}>
+            <Icon name="compass-outline" size={16} color={colors.accent} />
+            <AppText variant="caption" color={colors.muted} style={{ flex: 1 }}>
+              Your goals help Vocabist highlight the most relevant topics and examples first.
+            </AppText>
+          </View>
+        </Animated.View>
       ) : null}
 
       {stage === 'routine' ? (
-        <View testID="onb-daily">
-          <Title title={t('onb.routine.title')} subtitle={t('daily.subtitle')} />
-          {DAILY_MINUTES.map((m) => (
-            <Option key={m} testID={`onb-daily-${m}`} title={t('daily.minutes', { count: m })}
-              subtitle={t('onb.routine.words', { count: estimatedWordsPerDay(m) })}
-              badge={m === RECOMMENDED_MINUTES ? t('daily.recommended') : undefined}
-              selected={value.daily_minutes === m} onPress={() => onChange({ daily_minutes: m })} />
-          ))}
-          <AppText variant="caption" color={colors.muted} style={styles.hint}>{t('onb.routine.note')}</AppText>
-        </View>
+        <Animated.View key="routine" entering={enterAnim} testID="onb-daily">
+          <Title
+            eyebrow="Final step"
+            title={t('onb.routine.title')}
+            subtitle={t('daily.subtitle')}
+          />
+
+          <View style={styles.paceGrid}>
+            {DAILY_MINUTES.map((m) => (
+              <PaceTile
+                key={m}
+                testID={`onb-daily-${m}`}
+                minutes={m}
+                title={t('daily.minutes', { count: m })}
+                subtitle={t('onb.routine.words', { count: estimatedWordsPerDay(m) })}
+                badge={m === RECOMMENDED_MINUTES ? t('daily.recommended') : undefined}
+                selected={value.daily_minutes === m}
+                onPress={() => onChange({ daily_minutes: m })}
+              />
+            ))}
+          </View>
+
+          <View style={styles.summaryCard} testID="onb-plan-summary">
+            <View style={styles.summaryHeader}>
+              <Icon name="bookmark-check-outline" size={18} color={colors.accent} />
+              <AppText variant="overline" color={colors.accent} style={styles.summaryEyebrow}>
+                Your starting plan
+              </AppText>
+            </View>
+            <View style={styles.summaryRows}>
+              <SummaryRow label={t('onb.level')} value={levelSummary} />
+              <View style={styles.summaryDivider} />
+              <SummaryRow label={t('onb.variety')} value={t(`english.${value.english_variant}` as MessageKey)} />
+              <View style={styles.summaryDivider} />
+              <SummaryRow label={t('language.explanation')} value={explanationName} />
+              <View style={styles.summaryDivider} />
+              <SummaryRow
+                label={t('summary.goal')}
+                value={value.learning_goals.length
+                  ? `${value.learning_goals.length} selected`
+                  : 'General vocabulary'}
+              />
+              <View style={styles.summaryDivider} />
+              <SummaryRow
+                label={t('summary.daily')}
+                value={`${t('daily.minutes', { count: value.daily_minutes })} · ~${estimatedWordsPerDay(value.daily_minutes)} words`}
+              />
+            </View>
+          </View>
+
+          <View style={styles.whyBox}>
+            <Icon name="history" size={16} color={colors.muted} />
+            <AppText variant="caption" color={colors.muted} style={{ flex: 1 }}>
+              {t('onb.routine.note')}
+            </AppText>
+          </View>
+        </Animated.View>
       ) : null}
 
-      <SearchPicker testID="country-picker" visible={picker === 'country'} title={t('country.title')}
-        placeholder={t('country.search')} emptyText={t('common.noMatches')} closeLabel={t('common.cancel')}
-        sectionsFor={countrySections} selectedKey={value.country_code}
-        onSelect={(code) => { onChange({ country_code: code }); setPicker(null); }} onClose={() => setPicker(null)} />
-      <SearchPicker testID="explanation-picker" visible={picker === 'explanation'} title={t('language.explanation')}
-        placeholder={t('common.search')} emptyText={t('common.noMatches')} closeLabel={t('common.cancel')}
-        sectionsFor={explanationSections} selectedKey={value.explanation_language}
-        onSelect={(code) => { onChange({ explanation_language: code }); setPicker(null); }} onClose={() => setPicker(null)} />
-      <SearchPicker testID="locale-picker" visible={picker === 'locale'} title={t('language.interface')}
-        placeholder={t('common.search')} emptyText={t('common.noMatches')} closeLabel={t('common.cancel')}
-        sectionsFor={localeSections} selectedKey={loc}
-        onSelect={(code) => { onChange({ interface_locale: code as InterfaceLocale }); setPicker(null); }} onClose={() => setPicker(null)} />
+      <SearchPicker
+        testID="country-picker"
+        visible={picker === 'country'}
+        title={t('country.title')}
+        placeholder={t('country.search')}
+        emptyText={t('common.noMatches')}
+        closeLabel={t('common.cancel')}
+        sectionsFor={countrySections}
+        selectedKey={value.country_code}
+        onSelect={(code) => { onChange({ country_code: code }); setPicker(null); }}
+        onClose={() => setPicker(null)}
+      />
+      <SearchPicker
+        testID="explanation-picker"
+        visible={picker === 'explanation'}
+        title={t('language.explanation')}
+        placeholder={t('common.search')}
+        emptyText={t('common.noMatches')}
+        closeLabel={t('common.cancel')}
+        sectionsFor={explanationSections}
+        selectedKey={value.explanation_language}
+        onSelect={(code) => { onChange({ explanation_language: code }); setPicker(null); }}
+        onClose={() => setPicker(null)}
+      />
+      <SearchPicker
+        testID="locale-picker"
+        visible={picker === 'locale'}
+        title={t('language.interface')}
+        placeholder={t('common.search')}
+        emptyText={t('common.noMatches')}
+        closeLabel={t('common.cancel')}
+        sectionsFor={localeSections}
+        selectedKey={loc}
+        onSelect={(code) => { onChange({ interface_locale: code as InterfaceLocale }); setPicker(null); }}
+        onClose={() => setPicker(null)}
+      />
     </View>
   );
 }
 
-function Title({ title, subtitle }: { title: string; subtitle?: string }) {
+function Title({ eyebrow, title, subtitle }: { eyebrow?: string; title: string; subtitle?: string }) {
+  const styles = useStyles();
   const { colors } = useTheme();
   return (
-    <View style={{ marginBottom: 18 }}>
+    <View style={styles.titleWrap}>
+      {eyebrow ? (
+        <View style={styles.eyebrowPill}>
+          <View style={styles.eyebrowDot} />
+          <AppText variant="overline" color={colors.onWarningSoft} style={styles.eyebrowText}>
+            {eyebrow}
+          </AppText>
+        </View>
+      ) : null}
       <AppText variant="display" accessibilityRole="header">{title}</AppText>
-      {subtitle ? <AppText variant="body" color={colors.muted} style={{ marginTop: 6 }}>{subtitle}</AppText> : null}
+      {subtitle ? (
+        <AppText variant="body" color={colors.muted} style={{ marginTop: 6 }}>{subtitle}</AppText>
+      ) : null}
     </View>
   );
 }
 
-function Option({ title, subtitle, selected, onPress, testID, code, badge, multi }: {
-  title: string; subtitle?: string; selected?: boolean; onPress: () => void; testID: string;
-  code?: string; badge?: string; multi?: boolean;
+function SectionMeta({ label, hint }: { label: string; hint?: string }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={styles.sectionMeta}>
+      <AppText variant="label" color={colors.onSurface}>{label}</AppText>
+      {hint ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>{hint}</AppText> : null}
+    </View>
+  );
+}
+
+function LevelTile({ code, title, subtitle, selected, onPress, testID }: {
+  code: string; title: string; subtitle: string; selected?: boolean; onPress: () => void; testID: string;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} testID={testID}
-      accessibilityRole={multi ? 'checkbox' : 'radio'}
-      accessibilityState={multi ? { checked: !!selected } : { selected: !!selected }}
+    <Pressable
+      onPress={onPress}
+      testID={testID}
+      accessibilityRole="radio"
+      accessibilityState={{ selected: !!selected }}
+      accessibilityLabel={[code, title, subtitle].join(', ')}
+      style={({ pressed }) => [styles.levelTile, selected && styles.tileOn, pressed && styles.tilePressed]}
+    >
+      <View style={styles.levelTop}>
+        <View style={[styles.code, selected && styles.codeOn]}>
+          <AppText variant="label" color={selected ? colors.onBrand : colors.onBrandTertiary}>{code}</AppText>
+        </View>
+        {selected ? (
+          <Icon name="check-circle" size={20} color={colors.brand} />
+        ) : (
+          <View style={styles.radioIdle} />
+        )}
+      </View>
+      <AppText variant="bodyStrong" style={{ marginTop: 8 }}>{title}</AppText>
+      <AppText variant="caption" color={colors.muted} style={{ marginTop: 3, fontSize: 12, lineHeight: 16 }}>
+        {subtitle}
+      </AppText>
+    </Pressable>
+  );
+}
+
+function Option({ title, subtitle, selected, onPress, testID, code }: {
+  title: string; subtitle?: string; selected?: boolean; onPress: () => void; testID: string; code?: string;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      testID={testID}
+      accessibilityRole="radio"
+      accessibilityState={{ selected: !!selected }}
       accessibilityLabel={[code && code !== '?' ? code : null, title, subtitle].filter(Boolean).join(', ')}
-      style={({ pressed }) => [styles.option, selected && styles.optionOn, pressed && { opacity: 0.85 }]}>
+      style={({ pressed }) => [styles.option, selected && styles.tileOn, pressed && styles.tilePressed]}
+    >
       {code ? (
         <View style={[styles.code, selected && styles.codeOn]}>
           <AppText variant="label" color={selected ? colors.onBrand : colors.onBrandTertiary}>{code}</AppText>
@@ -201,41 +451,321 @@ function Option({ title, subtitle, selected, onPress, testID, code, badge, multi
         <AppText variant="bodyStrong">{title}</AppText>
         {subtitle ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>{subtitle}</AppText> : null}
       </View>
-      {badge ? <View style={styles.badge}><AppText variant="caption" color={colors.onBrandTertiary}>{badge}</AppText></View> : null}
-      {selected ? <Icon name={multi ? 'checkbox-marked' : 'check-circle'} size={22} color={colors.brand} />
-        : multi ? <Icon name="checkbox-blank-outline" size={22} color={colors.borderStrong} /> : null}
+      {selected ? <Icon name="check-circle" size={22} color={colors.brand} /> : <View style={styles.radioIdle} />}
     </Pressable>
   );
 }
 
-function Row({ title, onPress, testID, icon, leading }: {
-  title: string; onPress: () => void; testID: string; icon?: React.ComponentProps<typeof Icon>['name']; leading?: string;
+function GoalTile({ icon, title, selected, fullWidth, onPress, testID }: {
+  icon: IconName; title: string; selected?: boolean; fullWidth?: boolean; onPress: () => void; testID: string;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} testID={testID} accessibilityRole="button" accessibilityLabel={title}
-      style={({ pressed }) => [styles.option, pressed && { opacity: 0.85 }]}>
-      {leading ? <AppText size={22}>{leading}</AppText> : icon ? <Icon name={icon} size={22} color={colors.muted} /> : null}
-      <AppText variant="bodyStrong" style={{ flex: 1 }}>{title}</AppText>
-      <Icon name="chevron-right" size={22} color={colors.muted} />
+    <Pressable
+      onPress={onPress}
+      testID={testID}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: !!selected }}
+      accessibilityLabel={title}
+      style={({ pressed }) => [
+        styles.goalTile,
+        fullWidth && styles.goalTileFull,
+        selected && styles.tileOn,
+        pressed && styles.tilePressed,
+      ]}
+    >
+      <View style={fullWidth ? styles.goalFullRow : styles.goalTop}>
+        <View style={[styles.goalIconBox, selected && styles.goalIconBoxOn]}>
+          <Icon name={icon} size={18} color={selected ? colors.onBrand : colors.brand} />
+        </View>
+        {fullWidth ? <AppText variant="bodyStrong" style={{ flex: 1 }}>{title}</AppText> : null}
+        <Icon
+          name={selected ? 'checkbox-marked' : 'checkbox-blank-outline'}
+          size={20}
+          color={selected ? colors.brand : colors.borderStrong}
+        />
+      </View>
+      {!fullWidth ? (
+        <AppText variant="label" color={colors.onSurface} style={{ marginTop: 7, lineHeight: 18 }}>
+          {title}
+        </AppText>
+      ) : null}
     </Pressable>
   );
 }
 
+function PaceTile({ minutes, title, subtitle, badge, selected, onPress, testID }: {
+  minutes: number; title: string; subtitle: string; badge?: string; selected?: boolean; onPress: () => void; testID: string;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const dots = PACE_DOTS[minutes] ?? 2;
+  return (
+    <Pressable
+      onPress={onPress}
+      testID={testID}
+      accessibilityRole="radio"
+      accessibilityState={{ selected: !!selected }}
+      accessibilityLabel={[title, subtitle, badge].filter(Boolean).join(', ')}
+      style={({ pressed }) => [styles.paceTile, selected && styles.tileOn, pressed && styles.tilePressed]}
+    >
+      <View style={styles.paceTop}>
+        <View style={styles.paceDots}>
+          {[1, 2, 3, 4].map((i) => (
+            <View
+              key={i}
+              style={[
+                styles.paceDot,
+                i <= dots && (selected ? styles.paceDotActive : styles.paceDotWarm),
+              ]}
+            />
+          ))}
+        </View>
+        {selected ? <Icon name="check-circle" size={20} color={colors.brand} /> : <View style={styles.radioIdle} />}
+      </View>
+      <AppText variant="heading" style={{ marginTop: 10 }}>{title}</AppText>
+      <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>{subtitle}</AppText>
+      {badge ? (
+        <View style={styles.badge}>
+          <AppText variant="overline" color={colors.onWarningSoft} style={{ fontSize: 11 }}>{badge}</AppText>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function GroupedRow({ label, hint, value, onPress, testID, icon, leading }: {
+  label: string; hint?: string; value: string; onPress: () => void; testID: string;
+  icon?: IconName; leading?: string;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value}`}
+      style={({ pressed }) => [styles.groupedRow, pressed && { backgroundColor: colors.surfaceTertiary }]}
+    >
+      <View style={styles.groupedIcon}>
+        {leading ? (
+          <AppText size={18}>{leading}</AppText>
+        ) : icon ? (
+          <Icon name={icon} size={18} color={colors.brand} />
+        ) : null}
+      </View>
+      <View style={{ flex: 1 }}>
+        <AppText variant="bodyStrong">{label}</AppText>
+        {hint ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 1 }}>{hint}</AppText> : null}
+        <AppText variant="label" color={colors.brand} style={{ marginTop: 4 }}>{value}</AppText>
+      </View>
+      <Icon name="chevron-right" size={20} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={styles.summaryRow}>
+      <AppText variant="caption" color={colors.muted} style={{ flex: 1 }}>{label}</AppText>
+      <AppText variant="label" color={colors.onSurface} style={{ textAlign: 'right', flexShrink: 1 }}>{value}</AppText>
+    </View>
+  );
+}
+
 const useStyles = makeStyles((t) => ({
-  groupLabel: { marginBottom: 2 },
-  groupHint: { marginBottom: t.spacing.sm },
-  gap: { marginTop: t.spacing.xl },
-  hint: { marginTop: t.spacing.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm },
-  option: {
-    flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, minHeight: t.layout.minTouch + 8,
-    paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.md, marginBottom: t.spacing.sm,
-    borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surfaceSecondary,
+  titleWrap: { marginBottom: t.spacing.lg },
+  eyebrowPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: t.radius.pill,
+    backgroundColor: t.colors.warningSoft,
+    marginBottom: 10,
   },
-  optionOn: { borderColor: t.colors.brand, backgroundColor: t.colors.brandTertiary },
-  code: { minWidth: 36, height: 28, borderRadius: t.radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.brandTertiary },
+  eyebrowDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: t.colors.accent },
+  eyebrowText: { textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 11 },
+  sectionMeta: { marginBottom: t.spacing.sm },
+  blockGap: { marginTop: t.spacing.xl },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm },
+  infoNote: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: t.spacing.sm,
+    marginTop: t.spacing.sm,
+    paddingHorizontal: t.spacing.md,
+    paddingVertical: 10,
+    borderRadius: t.radius.md,
+    backgroundColor: t.colors.surfaceTertiary,
+  },
+  infoNoteText: { flex: 1, lineHeight: 18 },
+  levelGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: t.spacing.sm,
+    marginBottom: t.spacing.sm,
+  },
+  levelTile: {
+    width: '48.4%',
+    flexGrow: 1,
+    minHeight: t.layout.minTouch + 64,
+    padding: t.spacing.md,
+    borderRadius: t.radius.md,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceSecondary,
+  },
+  levelTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  tileOn: { borderColor: t.colors.brand, borderWidth: 1.5, backgroundColor: t.colors.brandTertiary },
+  tilePressed: { opacity: 0.86 },
+  radioIdle: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    borderColor: t.colors.borderStrong,
+  },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing.md,
+    minHeight: t.layout.minTouch + 8,
+    paddingHorizontal: t.spacing.lg,
+    paddingVertical: t.spacing.md,
+    borderRadius: t.radius.md,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceSecondary,
+  },
+  code: {
+    minWidth: 34,
+    height: 26,
+    borderRadius: t.radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: t.colors.brandTertiary,
+  },
   codeOn: { backgroundColor: t.colors.brand },
-  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: t.radius.sm, backgroundColor: t.colors.brandTertiary },
+  groupCard: {
+    borderRadius: t.radius.lg,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceSecondary,
+    overflow: 'hidden',
+  },
+  groupedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing.md,
+    minHeight: t.layout.minTouch + 16,
+    paddingHorizontal: t.spacing.lg,
+    paddingVertical: t.spacing.md,
+  },
+  groupedIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: t.radius.sm,
+    backgroundColor: t.colors.brandTertiary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowDivider: { height: 1, backgroundColor: t.colors.divider, marginLeft: 66 },
+  suggestBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing.sm,
+    minHeight: t.layout.minTouch,
+    paddingHorizontal: t.spacing.lg,
+    paddingVertical: 10,
+    backgroundColor: t.colors.warningSoft,
+    borderTopWidth: 1,
+    borderTopColor: t.colors.border,
+  },
+  goalGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: t.spacing.sm,
+  },
+  goalTile: {
+    width: '48.4%',
+    flexGrow: 1,
+    minHeight: t.layout.minTouch + 32,
+    paddingHorizontal: t.spacing.md,
+    paddingVertical: 10,
+    borderRadius: t.radius.md,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceSecondary,
+  },
+  goalTileFull: {
+    width: '100%',
+    minHeight: t.layout.minTouch + 6,
+  },
+  goalTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  goalFullRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
+  goalIconBox: {
+    width: 30,
+    height: 30,
+    borderRadius: t.radius.sm,
+    backgroundColor: t.colors.brandTertiary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  goalIconBoxOn: { backgroundColor: t.colors.brand },
+  whyBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: t.spacing.sm,
+    marginTop: t.spacing.md,
+    paddingHorizontal: 4,
+  },
+  paceGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: t.spacing.sm,
+  },
+  paceTile: {
+    width: '48.4%',
+    flexGrow: 1,
+    minHeight: t.layout.minTouch + 74,
+    padding: t.spacing.md,
+    borderRadius: t.radius.md,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceSecondary,
+  },
+  paceTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  paceDots: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  paceDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: t.colors.track },
+  paceDotWarm: { backgroundColor: t.colors.accent },
+  paceDotActive: { backgroundColor: t.colors.brand },
+  badge: {
+    alignSelf: 'flex-start',
+    marginTop: t.spacing.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: t.radius.pill,
+    backgroundColor: t.colors.warningSoft,
+  },
+  summaryCard: {
+    marginTop: t.spacing.xl,
+    borderRadius: t.radius.lg,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceSecondary,
+    padding: t.spacing.lg,
+    ...t.shadow.sm,
+  },
+  summaryHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: t.spacing.md },
+  summaryEyebrow: { textTransform: 'uppercase', letterSpacing: 0.6 },
+  summaryRows: { gap: 10 },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
+  summaryDivider: { height: 1, backgroundColor: t.colors.divider },
 }));
