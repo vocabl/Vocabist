@@ -33,9 +33,13 @@ export function SessionHeader({ title, index, total, modeLabel, onClose }: Props
         >
           <Icon name="close" size={24} color={colors.onSurface} />
         </Pressable>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, alignItems: 'flex-start', gap: 2 }}>
           <AppText variant="label" numberOfLines={1}>{title}</AppText>
-          {modeLabel ? <AppText variant="caption" color={colors.brand}>{modeLabel}</AppText> : null}
+          {modeLabel ? (
+            <View style={styles.modePill}>
+              <AppText variant="caption" weight="semibold" color={colors.brand}>{modeLabel}</AppText>
+            </View>
+          ) : null}
         </View>
         {total ? (
           <View style={styles.counterPill}>
@@ -63,8 +67,12 @@ const useStyles = makeStyles((t) => ({
   wrap: { paddingBottom: t.spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm },
   close: { width: t.layout.minTouch, height: t.layout.minTouch, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
+  modePill: {
+    paddingHorizontal: 8, paddingVertical: 2, borderRadius: t.radius.pill,
+    backgroundColor: t.colors.brandTertiary,
+  },
   counterPill: {
-    paddingHorizontal: 10, paddingVertical: 4, borderRadius: t.radius.pill,
+    paddingHorizontal: 10, paddingVertical: 5, borderRadius: t.radius.pill,
     backgroundColor: t.colors.surfaceTertiary,
   },
 }));

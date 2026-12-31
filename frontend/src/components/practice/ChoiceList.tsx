@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Pressable } from 'react-native';
+import { View } from 'react-native';
 import { makeStyles, useTheme } from '@/src/theme';
 import { selectHaptic } from '@/src/utils/feedback';
 import { AppText } from '../AppText';
 import { Icon } from '../Icon';
+import { TactilePress } from '../Motion';
 
 type Props = {
   options: string[];
@@ -16,7 +17,7 @@ type Props = {
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
-/** Answer options as full-width rows with tactile haptic feedback, warm idle fill, and clear result states. */
+/** Answer options as full-width rows with spring tactile feedback, solid reveal badges, and distractor dimming. */
 export function ChoiceList({ options, selected, onSelect, reveal, disabled }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -30,37 +31,53 @@ export function ChoiceList({ options, selected, onSelect, reveal, disabled }: Pr
         const isSel = selected === o;
         const isAnswer = !!reveal && o.trim().toLowerCase() === reveal.correct.trim().toLowerCase();
         const isWrongPick = !!reveal && isSel && !reveal.chosenCorrect;
+        const isDimmed = !!reveal && !isAnswer && !isWrongPick;
         const tone = isAnswer ? 'right' : isWrongPick ? 'wrong' : isSel ? 'selected' : 'idle';
         return (
-          <Pressable
+          <TactilePress
             key={`${i}-${o}`}
             testID={`option-${i}`}
             onPress={() => handleSelect(o)}
             disabled={disabled || !!reveal}
+            scaleTo={0.985}
             accessibilityRole="radio"
             accessibilityState={{ selected: isSel, disabled: disabled || !!reveal }}
             accessibilityLabel={`${o}${isAnswer ? ', correct answer' : isWrongPick ? ', your answer, incorrect' : ''}`}
-            style={({ pressed }) => [
+            style={[
               styles.option,
               tone === 'selected' && styles.selected,
               tone === 'right' && styles.right,
               tone === 'wrong' && styles.wrong,
-              pressed && tone === 'idle' && styles.pressed,
+              isDimmed && { opacity: 0.56 },
             ]}
           >
-            <View style={[styles.letter, tone === 'selected' && { backgroundColor: colors.brand, borderColor: colors.brand }]}>
+            <View
+              style={[
+                styles.letter,
+                tone === 'selected' && { backgroundColor: colors.brand, borderColor: colors.brand },
+                tone === 'right' && { backgroundColor: colors.success, borderColor: colors.success },
+                tone === 'wrong' && { backgroundColor: colors.error, borderColor: colors.error },
+              ]}
+            >
               {tone === 'right' ? (
-                <Icon name="check" size={16} color={colors.success} />
+                <Icon name="check" size={16} color={colors.onBrand} />
               ) : tone === 'wrong' ? (
-                <Icon name="close" size={16} color={colors.error} />
+                <Icon name="close" size={16} color={colors.onBrand} />
               ) : (
-                <AppText variant="caption" weight="medium" color={tone === 'selected' ? colors.onBrand : colors.onSurfaceTertiary}>
+                <AppText variant="caption" weight="semibold" color={tone === 'selected' ? colors.onBrand : colors.onSurfaceTertiary}>
                   {LETTERS[i] ?? i + 1}
                 </AppText>
               )}
             </View>
-            <AppText variant="body" style={{ flex: 1, lineHeight: 22 }}>{o}</AppText>
-          </Pressable>
+            <AppText
+              variant="body"
+              weight={tone === 'selected' || tone === 'right' ? 'semibold' : 'regular'}
+              color={colors.onSurface}
+              style={{ flex: 1, lineHeight: 22 }}
+            >
+              {o}
+            </AppText>
+          </TactilePress>
         );
       })}
     </View>
@@ -74,7 +91,6 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radius.lg, borderWidth: 1.5, borderBottomWidth: 3.5,
     borderColor: 'transparent', backgroundColor: t.colors.surfaceTertiary,
   },
-  pressed: { backgroundColor: t.colors.border, transform: [{ translateY: 1 }] },
   selected: { borderColor: t.colors.brand, borderWidth: 2, borderBottomWidth: 3.5, backgroundColor: t.colors.brandTertiary },
   right: { borderColor: t.colors.success, borderWidth: 2, borderBottomWidth: 3.5, backgroundColor: t.colors.successSoft },
   wrong: { borderColor: t.colors.error, borderWidth: 2, borderBottomWidth: 3.5, backgroundColor: t.colors.errorSoft },

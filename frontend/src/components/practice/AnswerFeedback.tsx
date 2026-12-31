@@ -34,48 +34,74 @@ export function AnswerFeedback({ question: q, correct, chosen, correctAnswer, ju
       style={[
         styles.box,
         {
-          borderLeftColor: correct ? colors.success : colors.accent,
           backgroundColor: correct ? colors.successSoft : stage.highlightBg,
         },
       ]}
       testID="answer-feedback"
       accessibilityLiveRegion="polite"
     >
-      <View style={styles.head}>
-        <Icon name={correct ? 'check-circle' : 'information'} size={22} color={correct ? colors.success : colors.accent} />
-        <AppText variant="bodyStrong">{correct ? (justMastered ? 'Correct. You have mastered this word.' : 'Correct') : 'Not quite'}</AppText>
-      </View>
-      {showAnswerLine ? (
-        <AppText variant="body" style={{ marginTop: 8 }}>
-          The answer is <AppText variant="body" weight="semibold">{correctAnswer}</AppText>
-          {chosen ? <AppText variant="body" color={colors.muted}>{`. You wrote “${chosen}”.`}</AppText> : null}
-        </AppText>
-      ) : null}
-      {note ? <AppText variant="caption" color={colors.onSurfaceTertiary} style={{ marginTop: 8 }}>{note}</AppText> : null}
-      <View style={styles.meaning}>
-        <AppText variant="label">{q.headword}</AppText>
-        {q.explanation ? <AppText variant="body" color={colors.onSurfaceTertiary} style={{ marginTop: 2, lineHeight: 22 }}>{q.explanation}</AppText> : null}
-        {sentence ? (
-          <AppText variant="caption" color={colors.muted} style={{ marginTop: 6, lineHeight: 18 }}>
-            {highlightWord(sentence, q.headword).map((s, i) =>
-              s.match ? <AppText key={i} variant="caption" weight="semibold" color={colors.accent}>{s.text}</AppText> : s.text,
-            )}
+      <View style={[styles.bar, { backgroundColor: correct ? colors.success : colors.accent }]} />
+      <View style={{ flex: 1 }}>
+        <View style={styles.head}>
+          <Icon name={correct ? 'check-circle' : 'lightbulb-on-outline'} size={22} color={correct ? colors.success : colors.accent} />
+          <AppText variant="bodyStrong" color={colors.onSurface} style={{ flex: 1 }}>
+            {correct ? (justMastered ? 'Correct · Mastered!' : 'Correct!') : 'Not quite — here is the anchor'}
+          </AppText>
+          {justMastered ? (
+            <View style={[styles.masteredBadge, { backgroundColor: stage.streakBg }]}>
+              <Icon name="star" size={12} color={stage.streakInk} />
+              <AppText variant="caption" weight="bold" color={stage.streakInk}>Mastered</AppText>
+            </View>
+          ) : null}
+        </View>
+        {showAnswerLine ? (
+          <AppText variant="body" color={colors.onSurface} style={{ marginTop: 8 }}>
+            The answer is <AppText variant="body" weight="semibold" color={colors.onSurface}>{correctAnswer}</AppText>
+            {chosen ? <AppText variant="body" color={colors.muted}>{`. You wrote “${chosen}”.`}</AppText> : null}
+          </AppText>
+        ) : null}
+        {note ? <AppText variant="caption" color={colors.onSurfaceTertiary} style={{ marginTop: 8 }}>{note}</AppText> : null}
+        <View style={styles.meaning}>
+          <AppText variant="label" color={colors.onSurface}>{q.headword}</AppText>
+          {q.explanation ? <AppText variant="body" color={colors.onSurfaceTertiary} style={{ marginTop: 2, lineHeight: 22 }}>{q.explanation}</AppText> : null}
+          {sentence ? (
+            <AppText variant="caption" color={colors.muted} style={{ marginTop: 6, lineHeight: 19 }}>
+              {highlightWord(sentence, q.headword).map((s, i) =>
+                s.match ? <AppText key={i} variant="caption" weight="semibold" color={colors.accent}>{s.text}</AppText> : s.text,
+              )}
+            </AppText>
+          ) : null}
+        </View>
+        {!correct ? (
+          <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }}>
+            Scheduled sooner so you get another quick shot at it.
           </AppText>
         ) : null}
       </View>
-      {!correct ? (
-        <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }}>This word will come back sooner so you can practise it again.</AppText>
-      ) : null}
     </Animated.View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
   box: {
-    borderLeftWidth: 5,
+    flexDirection: 'row',
+    gap: t.spacing.md,
     borderRadius: t.radius.lg,
     padding: t.spacing.lg,
   },
+  bar: {
+    width: 4,
+    alignSelf: 'stretch',
+    borderRadius: 2,
+  },
   head: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm },
+  masteredBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: t.radius.pill,
+  },
   meaning: { marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: t.colors.divider },
 }));
