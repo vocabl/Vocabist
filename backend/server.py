@@ -1702,27 +1702,73 @@ _HITS_MAX_USERS = 10000          # hourly-limit dicts: users with a hit in the l
 _SPEAK_RESULTS_MAX = 2000
 
 
+async def _practice_recommendations_bundle(
+    uid: str, *, minutes: Optional[int], audio: bool = True, prof: Optional[Dict[str, Any]] = None,
+) -> tuple[Dict[str, Any], Optional[Dict[str, Any]]]:
+    """Compute practice recommendations once and return (response_payload, active_path_view)."""
+    import practice_recommendations as pr
+    import progress_insights as pi
+
+    now = now_utc()
+    published = await all_words_cache()
+    words = {w["id"]: w for w in published if w.get("id")}
+    progresses = await repo.get_all_progress(uid)
+    try:
+        events = pi.dedupe_answers(await repo.get_answer_events_since(uid, now - timedelta(days=30)))
+    except Exception:
+        events = []
+    path_view = None
+    if getattr(repo, "LEARNING_PATHS_SQL", False):
+        try:
+            active = next((r for r in await repo.list_learning_paths(uid) if r.get("status") == "active"), None)
+            if active:
+                if prof is None:
+                    prof = await get_or_create_profile(uid)
+                path_view = _path_view(active, await _path_context(uid), prof.get("daily_minutes") or 10)
+        except Exception as e:
+            logging.getLogger("vocabist").warning("recommendations: path unavailable: %s", type(e).__name__)
+    sentence_ids = await _event_ids(uid, "sentence_written", "word_id", where=lambda p: p.get("uses_word"))
+    recs = pr.recommendations(
+        progresses, events, words, now, sentence_ids=sentence_ids, path=path_view,
+        minutes=minutes, audio=audio,
+    )
+    payload = {
+        "recommendations": recs[:6],
+        "primary": pr.primary(recs),
+        "note": "Based on your answers and reviews. Smart Review still schedules every word.",
+    }
+    return payload, path_view
+
+
 @api.get("/home/next")
 async def home_next(user: dict = Depends(get_current_user)):
     """The learning-intelligence part of Home: one evidence-based recommendation, the active
     path (if any) and one article to read next. Each part fails independently (null)."""
     log = logging.getLogger("vocabist")
-    prof = await get_or_create_profile(user["user_id"])
+    uid = user["user_id"]
+    prof = await get_or_create_profile(uid)
     out: Dict[str, Any] = {"recommendation": None, "path": None, "reading": None}
+    path_view: Optional[Dict[str, Any]] = None
+    recs_failed = False
     try:
-        recs = await practice_recommendations(minutes=prof.get("daily_minutes") or 10, audio=True, user=user)
+        recs, path_view = await _practice_recommendations_bundle(
+            uid, minutes=prof.get("daily_minutes") or 10, audio=True, prof=prof,
+        )
         # the active path has its own card on Home, so the recommendation is something else
         out["recommendation"] = next((r for r in recs["recommendations"] if r["kind"] != "path"), None)
     except Exception as e:
+        recs_failed = True
         log.warning("home next: recommendations unavailable: %s", type(e).__name__)
-    if getattr(repo, "LEARNING_PATHS_SQL", False):
+    if path_view is not None:
+        out["path"] = {k: path_view[k] for k in ("id", "title", "goal_name", "progress", "stages_done",
+                                                "stages_total", "next_activity", "review_due")}
+    elif recs_failed and getattr(repo, "LEARNING_PATHS_SQL", False):
         try:
-            active = next((r for r in await repo.list_learning_paths(user["user_id"]) if r.get("status") == "active"),
-                          None)
+            active = next((r for r in await repo.list_learning_paths(uid) if r.get("status") == "active"), None)
             if active:
-                v = _path_view(active, await _path_context(user["user_id"]), prof.get("daily_minutes") or 10)
+                v = _path_view(active, await _path_context(uid), prof.get("daily_minutes") or 10)
                 out["path"] = {k: v[k] for k in ("id", "title", "goal_name", "progress", "stages_done",
-                                                  "stages_total", "next_activity", "review_due")}
+                                                "stages_total", "next_activity", "review_due")}
         except Exception as e:
             log.warning("home next: path unavailable: %s", type(e).__name__)
     try:
@@ -1738,31 +1784,8 @@ async def practice_recommendations(minutes: Optional[int] = Query(None, ge=1, le
                                    user: dict = Depends(get_current_user)):
     """What to practise next and why, from this learner's own evidence (progress, answer
     events, Smart Review due dates, active path). Read-only; never changes progress."""
-    import practice_recommendations as pr
-    import progress_insights as pi
-    uid = user["user_id"]
-    now = now_utc()
-    published = await all_words_cache()
-    words = {w["id"]: w for w in published if w.get("id")}
-    progresses = await repo.get_all_progress(uid)
-    try:
-        events = pi.dedupe_answers(await repo.get_answer_events_since(uid, now - timedelta(days=30)))
-    except Exception:
-        events = []
-    path_view = None
-    if getattr(repo, "LEARNING_PATHS_SQL", False):
-        try:
-            active = next((r for r in await repo.list_learning_paths(uid) if r.get("status") == "active"), None)
-            if active:
-                prof = await get_or_create_profile(uid)
-                path_view = _path_view(active, await _path_context(uid), prof.get("daily_minutes") or 10)
-        except Exception as e:
-            logging.getLogger("vocabist").warning("recommendations: path unavailable: %s", type(e).__name__)
-    sentence_ids = await _event_ids(uid, "sentence_written", "word_id", where=lambda p: p.get("uses_word"))
-    recs = pr.recommendations(progresses, events, words, now, sentence_ids=sentence_ids, path=path_view,
-                              minutes=minutes, audio=audio)
-    return {"recommendations": recs[:6], "primary": pr.primary(recs),
-            "note": "Based on your answers and reviews. Smart Review still schedules every word."}
+    payload, _ = await _practice_recommendations_bundle(user["user_id"], minutes=minutes, audio=audio)
+    return payload
 
 
 def _with_headwords(insights: dict, by_id: dict) -> dict:

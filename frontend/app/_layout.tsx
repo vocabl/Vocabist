@@ -298,10 +298,19 @@ export default function RootLayout() {
     return () => clearTimeout(t);
   }, []);
   const fontsReady = fontsLoaded || !!fontError || fontWaitOver;
+  const fontTraceSent = React.useRef(false);
   useEffect(() => {
-    if (fontsLoaded) trace.mark('fonts.loaded');
-    else if (fontError) trace.mark('fonts.error', { message: String(fontError?.message ?? fontError) });
-    else if (fontWaitOver) trace.mark('fonts.timeout');
+    if (fontTraceSent.current) return;
+    if (fontsLoaded) {
+      fontTraceSent.current = true;
+      trace.mark('fonts.loaded');
+    } else if (fontError) {
+      fontTraceSent.current = true;
+      trace.mark('fonts.error', { message: String(fontError?.message ?? fontError) });
+    } else if (fontWaitOver) {
+      fontTraceSent.current = true;
+      trace.mark('fonts.timeout');
+    }
   }, [fontsLoaded, fontError, fontWaitOver]);
 
   return (
