@@ -1,6 +1,6 @@
 file:         dist/vocabist-preview-arm64.apk
-size_bytes:   52469636
-sha256:       c3040ccf125b65efd39bfdaed6d57fa5af7ae7a441fd465e1ee2298adb65f5e5
+size_bytes:   52481072
+sha256:       7265bee6f2c67980fbda825caf55b8a2f7c449f7789c493c5eb2d6103412026b
 archive:      valid
 package:      com.vocabist.app
 versionName:  1.1.0
@@ -15,7 +15,7 @@ signer_dn:    CN=Android Debug, OU=Android, O=Unknown, L=Unknown, ST=Unknown, C=
 signer_sha256:fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c
 signing:      DEBUG key (installable preview, NOT a Play Store release signature)
 api_url:      https://vocabist-api-staging.onrender.com found in bundle
-build_id:     00d4cfa found in bundle
+build_id:     1725d82 found in bundle
 startup:      stall panel, loading text and startup trace present
 diagnostics:  banner disabled (release build)
 routes:       _layout, index, (tabs)/home, (auth)/welcome present
@@ -25,4 +25,4 @@ forbidden:    none of (tunnel hosts, 192.168.x.x, API-key/service-role strings) 
 info_localhost_mentions_in_bundle: 1
 info_10.0.2.2_mentions_in_bundle:  0
 RESULT: all checks passed
-run_commit:   00d4cfa
+run_commit:   1725d82
