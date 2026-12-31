@@ -136,11 +136,15 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radius.lg,
   },
   stripe: {
-    width: 5,
+    width: 4,
+    borderRadius: 2,
+    marginLeft: t.spacing.md,
+    marginVertical: t.spacing.md + 2,
   },
   body: {
     flex: 1,
-    paddingHorizontal: t.spacing.lg,
+    paddingLeft: t.spacing.md,
+    paddingRight: t.spacing.lg,
     paddingVertical: t.spacing.md + 2,
     gap: t.spacing.md,
   },
