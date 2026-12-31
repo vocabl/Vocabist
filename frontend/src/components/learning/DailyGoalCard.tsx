@@ -258,7 +258,7 @@ export function DailyGoalCard({
 const useStyles = makeStyles((t) => ({
   stage: {
     borderRadius: t.radius.lg,
-    padding: t.spacing.xl,
+    padding: t.spacing.lg,
     overflow: 'hidden',
     ...t.shadow.md,
   },
@@ -278,30 +278,32 @@ const useStyles = makeStyles((t) => ({
   journeyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: t.spacing.lg,
+    marginTop: t.spacing.md,
     paddingVertical: t.spacing.sm,
-    paddingHorizontal: t.spacing.md,
+    paddingHorizontal: t.spacing.sm + 2,
     borderRadius: t.radius.md,
     backgroundColor: 'rgba(255,255,255,0.09)',
   },
   journeyStep: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
+    flexShrink: 0,
   },
   journeyDot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   journeyLine: {
     flex: 1,
+    minWidth: 8,
     height: 2,
     borderRadius: 1,
-    marginHorizontal: 6,
+    marginHorizontal: 4,
   },
   eyebrowPill: {
     alignSelf: 'flex-start',
