@@ -76,6 +76,7 @@ const es: Partial<Messages> = {
   'prefs.saving': 'Guardando…',
   'prefs.comingLater': 'Llegará en una próxima actualización',
   'prefs.notifyUnavailable': 'Los recordatorios aún no están disponibles, así que están desactivados y no se pueden activar. Vocabist no pedirá permiso de notificaciones hasta que existan.',
+  'prefs.notifyRoadmap': 'Los recordatorios diarios, de repaso y de racha se activarán cuando la próxima compilación de Android incluya el módulo local y el permiso POST_NOTIFICATIONS.',
   'prefs.translationNote': 'También se usa para «Mostrar en tu idioma» en las páginas de palabras.',
   'prefs.accentNote': 'El audio de pronunciación se elige por separado en este dispositivo (Perfil → Preferencias de aprendizaje → Audio de pronunciación).',
   'prefs.savedNotActive': 'Se guarda para una actualización futura. Todavía no cambia nada.',

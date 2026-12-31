@@ -54,14 +54,24 @@ def _admin_user_ids() -> set:
 
 
 def is_admin_user(user: dict) -> bool:
-    email = (user.get("email") or "").lower()
+    email = (user.get("email") or "").strip().lower()
     if not email or email not in _admin_emails():
         return False
     ids = _admin_user_ids()
     if ids:
-        return user.get("user_id") in ids
+        if user.get("user_id") not in ids:
+            logging.getLogger("vocabist").warning(
+                "admin check denied: user_id %s not in ADMIN_USER_IDS allowlist",
+                user.get("user_id"),
+            )
+            return False
+        return True
     # When ADMIN_USER_IDS is unset, an explicitly unverified password account must not claim admin.
     if user.get("email_verified") is False and user.get("password_hash"):
+        logging.getLogger("vocabist").warning(
+            "admin check denied: email-listed password account %s is not email_verified and ADMIN_USER_IDS is unset",
+            user.get("user_id"),
+        )
         return False
     return True
 

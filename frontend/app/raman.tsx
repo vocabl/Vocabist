@@ -15,6 +15,7 @@ import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Icon } from '@/src/components/Icon';
 import { useToast } from '@/src/components/Toast';
+import { MarkdownMessage } from '@/src/components/raman/MarkdownMessage';
 import { api } from '@/src/api/client';
 import { ScrollView } from '@/src/components/Scrollable';
 
@@ -26,14 +27,19 @@ type Exercise = {
   prompt: string;
   options: string[];
   answer_index: number;
+  answer_indices?: number[];
+  selection_hint?: string;
   explanation: string;
   source_type?: string;
   is_official_pyq?: boolean;
 };
 type ExerciseResult = {
   correct: boolean;
+  kind?: string;
   selected_index: number;
+  selected_indices?: number[];
   correct_index: number;
+  correct_indices?: number[];
   correct_text: string;
   explanation: string;
   coaching_note: string;
@@ -47,6 +53,7 @@ type ChatMessage = {
   exercise?: Exercise | null;
   follow_ups?: string[];
   feedback?: 'helpful' | 'not_helpful';
+  streaming?: boolean;
 };
 type ConvSummary = {
   id: string;
@@ -91,7 +98,11 @@ export default function RamanScreen() {
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [exerciseState, setExerciseState] = useState<Record<string, ExerciseResult>>({});
+  const [multiPicked, setMultiPicked] = useState<Record<string, number[]>>({});
+  const [answeringId, setAnsweringId] = useState<string | null>(null);
   const tmpSeqRef = useRef(0);
+  const inFlightRef = useRef(false);
+  const scrollRef = useRef<any>(null);
 
   const modesQ = useQuery({
     queryKey: ['raman', 'modes'],
@@ -104,9 +115,14 @@ export default function RamanScreen() {
     queryFn: () => api<{ total: number; conversations: ConvSummary[] }>('/raman/conversations'),
   });
 
+  const scrollToEnd = () => {
+    requestAnimationFrame(() => scrollRef.current?.scrollToEnd?.({ animated: true }));
+  };
+
   const sendMessage = async (textOverride?: string, modeOverride?: string, examOverride?: string) => {
     const text = (textOverride ?? input).trim();
-    if (!text || sending) return;
+    if (!text || sending || inFlightRef.current) return;
+    inFlightRef.current = true;
     const activeMode = modeOverride ?? mode;
     setErrorMsg(null);
     setSending(true);
@@ -115,6 +131,7 @@ export default function RamanScreen() {
     const optimisticId = `tmp_${tmpSeqRef.current}`;
     const assistantFallbackId = `asst_${tmpSeqRef.current}`;
     setMessages((prev) => [...prev, { id: optimisticId, role: 'user', content: text }]);
+    scrollToEnd();
     try {
       const res = await api<any>('/raman/chat', {
         method: 'POST',
@@ -129,25 +146,32 @@ export default function RamanScreen() {
         },
       });
       setConvId(res.conversation_id);
-      setMessages((prev) => [
-        ...prev.filter((m) => m.id !== optimisticId),
-        { id: res.user_message?.id || optimisticId, role: 'user', content: text },
-        {
-          id: res.assistant_message?.id || assistantFallbackId,
-          role: 'assistant',
-          content: res.reply,
-          provenance_label: res.provenance_label,
-          source: res.source,
-          exercise: res.exercise || null,
-          follow_ups: res.follow_ups || [],
-        },
-      ]);
+      const realUserId = res.user_message?.id || optimisticId;
+      const realAsstId = res.assistant_message?.id || assistantFallbackId;
+      setMessages((prev) => {
+        const withoutTmp = prev.filter((m) => m.id !== optimisticId && m.id !== realUserId && m.id !== realAsstId);
+        return [
+          ...withoutTmp,
+          { id: realUserId, role: 'user', content: text },
+          {
+            id: realAsstId,
+            role: 'assistant',
+            content: res.reply,
+            provenance_label: res.provenance_label,
+            source: res.source,
+            exercise: res.exercise || null,
+            follow_ups: res.follow_ups || [],
+          },
+        ];
+      });
+      scrollToEnd();
       qc.invalidateQueries({ queryKey: ['raman', 'conversations'] });
     } catch {
       setErrorMsg('Could not reach Raman. Please try again.');
       setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
       setInput(text);
     } finally {
+      inFlightRef.current = false;
       setSending(false);
     }
   };
@@ -157,6 +181,8 @@ export default function RamanScreen() {
       const res = await api<{ conversation: ConvSummary; messages: any[] }>(`/raman/conversations/${id}`);
       setConvId(res.conversation.id);
       setMode(res.conversation.mode);
+      setExerciseState({});
+      setMultiPicked({});
       setMessages(
         res.messages.map((m) => ({
           id: m.id,
@@ -164,9 +190,12 @@ export default function RamanScreen() {
           content: m.content,
           provenance_label: m.metadata?.provenance_label,
           source: m.metadata?.source,
+          exercise: m.metadata?.exercise || null,
+          follow_ups: Array.isArray(m.metadata?.follow_ups) ? m.metadata.follow_ups : [],
         })),
       );
       setShowHistory(false);
+      scrollToEnd();
     } catch {
       toast.show('Could not load conversation', 'error');
     }
@@ -187,6 +216,8 @@ export default function RamanScreen() {
   };
 
   const answerExercise = async (exercise: Exercise, idx: number) => {
+    if (answeringId === exercise.exercise_id) return;
+    setAnsweringId(exercise.exercise_id);
     try {
       const res = await api<ExerciseResult>('/raman/exercise/answer', {
         method: 'POST',
@@ -195,6 +226,33 @@ export default function RamanScreen() {
       setExerciseState((prev) => ({ ...prev, [exercise.exercise_id]: res }));
     } catch {
       toast.show('Could not validate answer', 'error');
+    } finally {
+      setAnsweringId(null);
+    }
+  };
+
+  const toggleMultiPick = (exerciseId: string, idx: number) => {
+    setMultiPicked((prev) => {
+      const cur = prev[exerciseId] ?? [];
+      const next = cur.includes(idx) ? cur.filter((x) => x !== idx) : [...cur, idx].sort((a, b) => a - b);
+      return { ...prev, [exerciseId]: next };
+    });
+  };
+
+  const submitMultiExercise = async (exercise: Exercise) => {
+    const picked = multiPicked[exercise.exercise_id] ?? [];
+    if (!picked.length || answeringId === exercise.exercise_id) return;
+    setAnsweringId(exercise.exercise_id);
+    try {
+      const res = await api<ExerciseResult>('/raman/exercise/answer', {
+        method: 'POST',
+        body: { exercise, selected_indices: picked },
+      });
+      setExerciseState((prev) => ({ ...prev, [exercise.exercise_id]: res }));
+    } catch {
+      toast.show('Could not validate answers', 'error');
+    } finally {
+      setAnsweringId(null);
     }
   };
 
@@ -215,6 +273,8 @@ export default function RamanScreen() {
   const startNew = () => {
     setConvId(null);
     setMessages([]);
+    setExerciseState({});
+    setMultiPicked({});
     setErrorMsg(null);
     setShowHistory(false);
   };
@@ -232,7 +292,8 @@ export default function RamanScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={0}
       testID="raman-screen"
     >
       {/* Header */}
@@ -305,7 +366,14 @@ export default function RamanScreen() {
       ) : null}
 
       {/* Conversation stream */}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.chatContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollRef}
+        resetOnFocus={false}
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.chatContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         {messages.length === 0 ? (
           <View style={styles.emptyState}>
             <View style={styles.emblem}>
@@ -313,7 +381,7 @@ export default function RamanScreen() {
             </View>
             <AppText variant="display" style={{ textAlign: 'center' }}>Ask Raman</AppText>
             <AppText size={14} color={colors.muted} style={{ textAlign: 'center', maxWidth: 300 }}>
-              Word DNA-grounded explanations, confusion-pair coaching, sentence checks, and exam-aware practice.
+              Grounded vocabulary explanations, confusion-pair coaching, sentence checks, and exam-aware practice.
             </AppText>
             <View style={styles.starterGrid}>
               {QUICK_STARTERS.map((s) => (
@@ -335,57 +403,113 @@ export default function RamanScreen() {
           messages.map((m) => (
             <View key={m.id} style={[styles.msgWrap, m.role === 'user' ? styles.userWrap : styles.asstWrap]}>
               <View style={[styles.bubble, m.role === 'user' ? styles.userBubble : styles.asstBubble]}>
-                <AppText size={14} color={m.role === 'user' ? colors.onBrand : colors.onSurface} style={{ lineHeight: 21 }}>
-                  {m.content}
-                </AppText>
+                {m.role === 'assistant' ? (
+                  <MarkdownMessage
+                    content={m.content}
+                    streaming={Boolean(m.streaming)}
+                    textColor={colors.onSurface}
+                    testID={`raman-markdown-${m.id}`}
+                  />
+                ) : (
+                  <AppText size={14} color={colors.onBrand} style={{ lineHeight: 21 }}>
+                    {m.content}
+                  </AppText>
+                )}
                 {m.role === 'assistant' && m.provenance_label ? (
                   <AppText size={10} color={colors.muted} style={{ marginTop: 8 }}>{m.provenance_label}</AppText>
                 ) : null}
               </View>
 
-              {/* Interactive Exercise Card */}
-              {m.exercise ? (
-                <View style={styles.exerciseCard} testID="raman-exercise-card">
-                  <AppText size={11} weight="medium" color={colors.accent}>
-                    {m.exercise.is_official_pyq ? 'VERIFIED PYQ' : 'PRACTICE EXERCISE (NOT AN OFFICIAL PYQ)'}
-                  </AppText>
-                  <AppText weight="medium" size={14} style={{ marginTop: 4 }}>{m.exercise.prompt}</AppText>
-                  <View style={{ gap: 6, marginTop: 8 }}>
-                    {m.exercise.options.map((opt, idx) => {
-                      const res = exerciseState[m.exercise!.exercise_id];
-                      const picked = res?.selected_index === idx;
-                      const isRight = res && res.correct_index === idx;
-                      return (
-                        <Pressable
-                          key={idx}
-                          disabled={Boolean(res)}
-                          onPress={() => answerExercise(m.exercise!, idx)}
-                          style={[
-                            styles.optBtn,
-                            isRight && { borderColor: colors.success, backgroundColor: colors.successSoft },
-                            picked && !res.correct && { borderColor: colors.error, backgroundColor: colors.errorSoft },
-                          ]}
-                        >
-                          <AppText size={13}>{opt}</AppText>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                  {exerciseState[m.exercise.exercise_id] ? (
-                    <AppText size={12} color={colors.muted} style={{ marginTop: 8 }}>
-                      {`${exerciseState[m.exercise.exercise_id].explanation} ${exerciseState[m.exercise.exercise_id].coaching_note}`}
+              {/* Interactive Exercise Card (supports both single-select MCQ and multi-select) */}
+              {m.exercise ? (() => {
+                const ex = m.exercise;
+                const isMulti = ex.kind === 'multi_select' && Array.isArray(ex.answer_indices);
+                const res = exerciseState[ex.exercise_id];
+                const curPicked = multiPicked[ex.exercise_id] ?? [];
+                return (
+                  <View style={styles.exerciseCard} testID="raman-exercise-card">
+                    <AppText size={11} weight="semibold" color={colors.accent}>
+                      {ex.is_official_pyq
+                        ? 'VERIFIED PYQ'
+                        : isMulti
+                          ? 'PRACTICE EXERCISE · SELECT ALL CORRECT ANSWERS'
+                          : 'PRACTICE EXERCISE (NOT AN OFFICIAL PYQ)'}
                     </AppText>
-                  ) : null}
-                </View>
-              ) : null}
+                    <AppText weight="medium" size={14} style={{ marginTop: 4 }}>{ex.prompt}</AppText>
+                    {ex.selection_hint ? (
+                      <AppText size={12} color={colors.muted} style={{ marginTop: 2 }}>{ex.selection_hint}</AppText>
+                    ) : null}
+                    <View style={{ gap: 6, marginTop: 8 }}>
+                      {ex.options.map((opt, idx) => {
+                        const letter = String.fromCharCode(65 + idx);
+                        const pickedSingle = res?.selected_index === idx;
+                        const pickedMulti = isMulti ? curPicked.includes(idx) : false;
+                        const isRight = res
+                          ? (res.correct_indices ? res.correct_indices.includes(idx) : res.correct_index === idx)
+                          : false;
+                        const isWrongPick = res
+                          ? (res.selected_indices ? res.selected_indices.includes(idx) && !isRight : pickedSingle && !res.correct)
+                          : false;
+                        return (
+                          <Pressable
+                            key={idx}
+                            disabled={Boolean(res) || answeringId === ex.exercise_id}
+                            onPress={() => (isMulti ? toggleMultiPick(ex.exercise_id, idx) : answerExercise(ex, idx))}
+                            accessibilityRole={isMulti ? 'checkbox' : 'radio'}
+                            accessibilityState={{ checked: isMulti ? pickedMulti : pickedSingle, disabled: Boolean(res) }}
+                            style={[
+                              styles.optBtn,
+                              !res && pickedMulti && { borderWidth: 1.5, borderColor: colors.brand, backgroundColor: colors.brandTertiary },
+                              isRight && { borderWidth: 1.5, borderColor: colors.success, backgroundColor: colors.successSoft },
+                              isWrongPick && { borderWidth: 1.5, borderColor: colors.error, backgroundColor: colors.errorSoft },
+                            ]}
+                          >
+                            <View style={styles.optRow}>
+                              <AppText size={13} weight="semibold" color={isRight ? colors.success : isWrongPick ? colors.error : colors.brand}>
+                                {`${letter})`}
+                              </AppText>
+                              <AppText size={13} style={{ flex: 1 }}>{opt}</AppText>
+                              {isRight ? <Icon name="check-circle" size={16} color={colors.success} /> : null}
+                              {isWrongPick ? <Icon name="close-circle" size={16} color={colors.error} /> : null}
+                              {!res && isMulti ? (
+                                <Icon name={pickedMulti ? 'checkbox-marked' : 'checkbox-blank-outline'} size={18} color={pickedMulti ? colors.brand : colors.muted} />
+                              ) : null}
+                            </View>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    {isMulti && !res ? (
+                      <Pressable
+                        disabled={!curPicked.length || answeringId === ex.exercise_id}
+                        onPress={() => submitMultiExercise(ex)}
+                        style={[styles.multiSubmitBtn, (!curPicked.length || answeringId === ex.exercise_id) && { opacity: 0.45 }]}
+                        testID="raman-multi-submit"
+                      >
+                        <AppText size={13} weight="semibold" color={colors.onBrand}>Check answers</AppText>
+                      </Pressable>
+                    ) : null}
+                    {res ? (
+                      <View style={{ marginTop: 8 }}>
+                        <AppText size={12} weight="semibold" color={res.correct ? colors.success : colors.error}>
+                          {res.correct ? 'Correct' : 'Review the explanation'}
+                        </AppText>
+                        <AppText size={12} color={colors.onSurfaceTertiary} style={{ marginTop: 2, lineHeight: 18 }}>
+                          {`${res.explanation} ${res.coaching_note}`}
+                        </AppText>
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })() : null}
 
               {/* Feedback & follow-ups */}
               {m.role === 'assistant' ? (
                 <View style={styles.metaBar}>
-                  <Pressable onPress={() => sendFeedback(m.id, 'helpful')} hitSlop={8}>
+                  <Pressable onPress={() => sendFeedback(m.id, 'helpful')} hitSlop={8} accessibilityLabel="Helpful">
                     <Icon name={m.feedback === 'helpful' ? 'thumb-up' : 'thumb-up-outline'} size={15} color={m.feedback === 'helpful' ? colors.success : colors.muted} />
                   </Pressable>
-                  <Pressable onPress={() => sendFeedback(m.id, 'not_helpful')} hitSlop={8}>
+                  <Pressable onPress={() => sendFeedback(m.id, 'not_helpful')} hitSlop={8} accessibilityLabel="Not helpful">
                     <Icon name={m.feedback === 'not_helpful' ? 'thumb-down' : 'thumb-down-outline'} size={15} color={m.feedback === 'not_helpful' ? colors.error : colors.muted} />
                   </Pressable>
                 </View>
@@ -493,6 +617,19 @@ const useStyles = makeStyles((t) => ({
   optBtn: {
     borderRadius: t.radius.md,
     paddingHorizontal: 12, paddingVertical: 10, backgroundColor: t.colors.surface,
+  },
+  optRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  multiSubmitBtn: {
+    marginTop: 10,
+    alignSelf: 'flex-start',
+    backgroundColor: t.colors.brand,
+    borderRadius: t.radius.pill,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
   },
   metaBar: { flexDirection: 'row', gap: 14, paddingHorizontal: 4, paddingTop: 2 },
   followChip: {

@@ -532,7 +532,19 @@ export default function PersonalVocabularyHome() {
               </AppText>
             </Pressable>
 
-            {(colsQ.data?.collections.length || 0) === 0 ? (
+            {colsQ.isLoading ? (
+              <View style={{ gap: 10 }}>
+                <Skeleton height={68} rounded={14} />
+                <Skeleton height={68} rounded={14} />
+              </View>
+            ) : colsQ.isError ? (
+              <EmptyState
+                icon="alert-circle-outline"
+                title="Couldn't load collections"
+                description="Check your connection and try again."
+                action={{ label: 'Retry', onPress: () => colsQ.refetch() }}
+              />
+            ) : (colsQ.data?.collections.length || 0) === 0 ? (
               <EmptyState
                 icon="folder-outline"
                 title="No collections yet"
@@ -577,7 +589,19 @@ export default function PersonalVocabularyHome() {
                 <Button label="Add" size="md" onPress={createTag} testID="library-create-tag-btn" />
               </View>
             </View>
-            {(tagsQ.data?.tags.length || 0) === 0 ? (
+            {tagsQ.isLoading ? (
+              <View style={{ gap: 10 }}>
+                <Skeleton height={60} rounded={14} />
+                <Skeleton height={60} rounded={14} />
+              </View>
+            ) : tagsQ.isError ? (
+              <EmptyState
+                icon="alert-circle-outline"
+                title="Couldn't load tags"
+                description="Check your connection and try again."
+                action={{ label: 'Retry', onPress: () => tagsQ.refetch() }}
+              />
+            ) : (tagsQ.data?.tags.length || 0) === 0 ? (
               <EmptyState icon="tag-outline" title="No tags yet" description="Create tags to cross-cut your saved vocabulary." />
             ) : (
               (tagsQ.data?.tags || []).map((t) => (

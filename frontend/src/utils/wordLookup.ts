@@ -25,6 +25,8 @@ export type Lookup = {
   in_context?: boolean;
   meaning_count?: number;
   synonyms?: string[];
+  /** Distinguishes genuine missing entry from upstream dictionary/AI unavailability. */
+  lookup_status?: 'not_found' | 'unavailable';
 };
 
 export type LookupView =
@@ -34,7 +36,7 @@ export type LookupView =
   | { kind: 'error'; word: string; message: string };
 
 /** The client gives up after this long and offers Retry (the server bounds its own AI fallback). */
-export const LOOKUP_TIMEOUT_MS = 20000;
+export const LOOKUP_TIMEOUT_MS = 12000;
 
 /** "Habits," -> "habits", "Don’t" -> "don't", "Café" -> "café"; null when there is nothing worth looking up. */
 export function lookupToken(raw: string): string | null {
@@ -58,9 +60,12 @@ export function contextNote(r: Lookup | null | undefined): string | null {
   return null;
 }
 
-/** A successful response: found with a definition, otherwise not found. Never invents one. */
+/** A successful response: found with a definition, unavailable error with Retry, otherwise not found. Never invents one. */
 export function viewFromResult(word: string, r: Lookup | null | undefined): LookupView {
   if (r && r.found !== false && r.simple_definition && r.simple_definition.trim()) return { kind: 'found', word, data: r };
+  if (r && r.lookup_status === 'unavailable') {
+    return { kind: 'error', word, message: 'Dictionary service is temporarily unavailable. Check your connection and try again.' };
+  }
   return { kind: 'not_found', word };
 }
 

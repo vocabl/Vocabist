@@ -245,7 +245,8 @@ CREATE TABLE IF NOT EXISTS public.social_challenges (
     id              text PRIMARY KEY,
     title           text NOT NULL CHECK (char_length(title) BETWEEN 3 AND 100),
     game_id         text NOT NULL CHECK (game_id IN (
-        'match_cards','memory_cards','speed_blitz','word_builder','crossword','gravity_challenge'
+        'match_cards','memory_cards','speed_blitz','word_builder','crossword','gravity_challenge',
+        'rapid_fire','guess_the_image','daily_treasure_hunt'
     )),
     challenge_format text NOT NULL DEFAULT 'community_individual' CHECK (challenge_format IN (
         'individual_vs_individual','community_vs_community','community_individual',

@@ -44,7 +44,7 @@ export default function Profile() {
   const router = useRouter();
   const { user } = useAuth();
   const ent = useEntitlement();
-  const { isAdmin } = useIsAdmin();
+  const { isAdmin, refetch: refetchAdmin } = useIsAdmin();
   const { fmt, prefs } = usePreferences();
   const go = (href: string) => router.push(href as Href);
 
@@ -64,7 +64,7 @@ export default function Profile() {
 
   return (
     <Screen testID="profile-screen" refreshing={profQ.isRefetching || sumQ.isRefetching}
-      onRefresh={() => { profQ.refetch(); sumQ.refetch(); ent.refresh(); }}>
+      onRefresh={() => { profQ.refetch(); sumQ.refetch(); ent.refresh(); refetchAdmin(); }}>
       <ScreenHeader title="Profile" />
 
       {/* Identity */}

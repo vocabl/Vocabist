@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/src/api/client';
 import type { BudgetRow, Diagnosis } from '@/src/utils/aiAdmin';
 import { reviewQuery, type ContentBatch, type ReviewFilters } from '@/src/utils/adminReview';
+import { useAuth } from '@/src/auth/AuthContext';
 import type { PrereviewKind, PrereviewResult, PrereviewSummary } from '@/src/utils/prereview';
 
 export type ProviderItem = {
@@ -394,11 +395,17 @@ export function libraryQuery(kind: LibraryKind, f: LibraryQuery): string {
 }
 
 export function useIsAdmin() {
+  const { user } = useAuth();
   const q = useQuery({
-    queryKey: ['admin-me'],
+    queryKey: ['admin-me', user?.user_id ?? null],
     queryFn: adminApi.me,
-    retry: false,
-    staleTime: 5 * 60 * 1000,
+    enabled: Boolean(user?.user_id),
+    retry: 1,
+    staleTime: 60 * 1000,
   });
-  return { isAdmin: !!q.data?.is_admin, loading: q.isLoading };
+  return {
+    isAdmin: Boolean(user?.user_id && q.data?.is_admin),
+    loading: Boolean(user?.user_id) && q.isLoading,
+    refetch: q.refetch,
+  };
 }

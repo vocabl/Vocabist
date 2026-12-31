@@ -36,6 +36,9 @@ def _card(w: Dict[str, Any]) -> Dict[str, Any]:
         "id": w["id"], "headword": w.get("headword"), "cefr": w.get("cefr"),
         "part_of_speech": w.get("part_of_speech"), "simple_definition": w.get("simple_definition"),
         "topic": w.get("topic"),
+        "phonetic": w.get("phonetic"),
+        "phonetic_us": w.get("phonetic_us"),
+        "phonetic_uk": w.get("phonetic_uk"),
     }
 
 

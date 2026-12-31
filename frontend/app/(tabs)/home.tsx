@@ -21,6 +21,8 @@ import { StreakPill } from '@/src/components/learning/StreakPill';
 import { WeeklyActivity, type ActivityDay } from '@/src/components/learning/WeeklyActivity';
 import { CollectionTile, type Collection } from '@/src/components/learning/CollectionTile';
 import { WordSpotlight, type SpotlightWord } from '@/src/components/learning/WordSpotlight';
+import { FeaturedReadingCard } from '@/src/components/learning/FeaturedReadingCard';
+import { readingKey, type ReadingLog } from '@/src/utils/reading';
 import { useAuth } from '@/src/auth/AuthContext';
 import { api, ApiError } from '@/src/api/client';
 import { tabHref } from '@/src/navigation';
@@ -91,8 +93,7 @@ export default function Home() {
   const router = useRouter();
   const { user } = useAuth();
   const go = (href: string) => router.push(href as Href);
-  const { fmt, prefs, t, needsRegionalSetup } = usePreferences();
-  const todayLabel = () => fmt.longDate(new Date());
+  const { prefs, t, needsRegionalSetup } = usePreferences();
   const enter = (step: number) => (reducedMotion ? undefined : FadeInDown.duration(280).delay(step * 45));
   // Existing users: a light, dismissible check of country / English / time zone.
   const [setupDismissed, setSetupDismissed] = useState(true);
@@ -135,11 +136,13 @@ export default function Home() {
     queryFn: () => api<ActiveSessionResponse>('/practice/sessions/active'),
   });
   const [resume, setResume] = useState<ResumeState | null>(null);
+  const [readingLog, setReadingLog] = useState<ReadingLog | null>(null);
   const firstFocus = useRef(true);
   const lastFocusRefetchAt = useRef(0);
   useFocusEffect(
     useCallback(() => {
       loadResume(user?.user_id).then(setResume);
+      storage.getJSON<ReadingLog>(readingKey(user?.user_id)).then(setReadingLog).catch(() => setReadingLog(null));
       if (firstFocus.current) {
         firstFocus.current = false;
         lastFocusRefetchAt.current = Date.now();
@@ -183,6 +186,7 @@ export default function Home() {
     summaryQ.refetch(); missionQ.refetch(); planQ.refetch(); profileQ.refetch(); topicsQ.refetch(); activeQ.refetch(); nextQ.refetch();
     if (needExams) examsQ.refetch();
     loadResume(user?.user_id).then(setResume);
+    storage.getJSON<ReadingLog>(readingKey(user?.user_id)).then(setReadingLog).catch(() => setReadingLog(null));
   };
 
   const s = summaryQ.data;
@@ -202,15 +206,12 @@ export default function Home() {
   const header = (
     <View style={styles.header}>
       <View style={styles.headerCopy}>
-        <View style={styles.metaRow}>
-          <AppText variant="overline" color={colors.muted} style={styles.dateLabel} numberOfLines={1}>
-            {todayLabel()}
-          </AppText>
-          <StreakPill streak={streakCount} pulse={goalComplete} />
-        </View>
         <AppText variant="display" accessibilityRole="header" numberOfLines={2} style={styles.greeting} testID="home-greeting">
           {firstName ? `${greeting()}, ${firstName}` : greeting()}
         </AppText>
+        <View style={styles.metaRow}>
+          <StreakPill streak={streakCount} pulse={goalComplete} />
+        </View>
       </View>
       <View style={styles.avatarRing}>
         <Avatar
@@ -286,85 +287,7 @@ export default function Home() {
     <Screen refreshing={refreshing} onRefresh={onRefresh} testID="home-screen">
       {header}
 
-      {/* B. Daily learning */}
-      {summaryQ.isLoading || (planQ.isLoading && !m) ? (
-        <Skeleton height={300} rounded={20} />
-      ) : plan && s ? (
-        (() => {
-          const action = primaryPlanAction(plan);
-          const g = goalProgress(s);
-          return (
-            <DailyGoalCard
-              testID="today-mission-card"
-              done={g.done}
-              target={g.target}
-              note={goalNote(g, s)}
-              today={s.today}
-              remaining={null}
-              nextText={planNote(plan) ?? nextLine(plan)}
-              streakText={streakLine(plan)}
-              isNew={isNew}
-              planTags={firstSessionTags}
-              primaryAction={action.href
-                ? { label: action.label, onPress: () => go(action.href!), testID: 'start-plan-button' }
-                : { label: 'Practise more words', onPress: () => router.push(tabHref('practice')), testID: 'practise-more-button' }}
-              secondaryAction={{ label: "See today's plan", onPress: () => go('/plan'), testID: 'see-plan-button' }}
-            />
-          );
-        })()
-      ) : summaryQ.isLoading || (missionQ.isLoading && !s) ? (
-        <Skeleton height={300} rounded={20} />
-      ) : s ? (
-        <DailyGoalCard
-          testID="today-mission-card"
-          done={goal!.done}
-          target={goal!.target}
-          note={goalNote(goal!, s)}
-          today={s.today}
-          remaining={m ? { reviews: m.review_count, newWords: m.new_count, minutes: m.estimated_minutes } : null}
-          isNew={isNew}
-          planTags={firstSessionTags}
-          primaryAction={primary}
-          secondaryAction={secondary}
-        />
-      ) : (
-        // Summary failed but the plan is available: still let the student start.
-        <View style={{ gap: 12 }}>
-          <InlineNotice
-            testID="summary-error"
-            message={isNetwork(summaryQ.error) ? "Can't load today's progress while offline." : "Couldn't load today's progress."}
-            action={{ label: 'Retry', onPress: () => summaryQ.refetch() }}
-          />
-          {m ? (
-            <ListRow
-              testID="today-mission-card"
-              icon="play-circle-outline"
-              eyebrow="Your daily learning"
-              title={missionLeft > 0 ? `${missionLeft} words in today's plan` : "Nothing left in today's plan"}
-              subtitle={missionLeft > 0 ? `${m.review_count} to review · ${m.new_count} new` : 'Practise or explore new words'}
-              onPress={primary.onPress}
-            />
-          ) : null}
-        </View>
-      )}
-
-      {needsRegionalSetup && !setupDismissed ? (
-        <View style={styles.section} testID="regional-setup-card">
-          <ListRow
-            icon="earth"
-            eyebrow={t('setup.title')}
-            title={t('setup.body')}
-            onPress={() => go('/preferences?setup=1')}
-            accessibilityHint={t('setup.cta')}
-          />
-          <Pressable onPress={() => { setSetupDismissed(true); storage.setItem(SETUP_DISMISSED_KEY, '1').catch(() => {}); }}
-            accessibilityRole="button" testID="regional-setup-dismiss" style={{ alignSelf: 'flex-end', paddingVertical: 8 }}>
-            <AppText variant="caption" color={colors.muted}>{t('setup.dismiss')}</AppText>
-          </Pressable>
-        </View>
-      ) : null}
-
-      {/* Word spotlight: open, typography-led real vocabulary spotlight */}
+      {/* Word spotlight: expressive vocabulary-first discovery above the fold */}
       {(() => {
         const sug = spotQ.data?.suggestions?.[0];
         const recW = spotQ.data?.recommended?.words?.[0];
@@ -377,7 +300,7 @@ export default function Home() {
               cefr: sug.cefr,
               part_of_speech: sug.part_of_speech,
               phonetic: prefs.english_variant === 'american' ? sug.phonetic_us : (sug.phonetic_uk ?? sug.phonetic_us),
-              reason: sug.reason || 'Word spotlight',
+              reason: sug.reason || 'Word of the day',
             }
           : recW && recW.id && recW.headword
             ? {
@@ -395,16 +318,20 @@ export default function Home() {
                   headword: cw.headword,
                   simple_definition: cw.simple_definition,
                   cefr: cw.cefr,
-                  reason: 'Word spotlight',
+                  reason: 'Pick up this word',
                 }
               : null;
         if (!picked) return null;
-        return <WordSpotlight word={picked} onPress={() => go(`/word/${picked.id}`)} />;
+        return (
+          <Animated.View entering={enter(0)} style={styles.spotlightSection}>
+            <WordSpotlight word={picked} onPress={() => go(`/word/${picked.id}`)} />
+          </Animated.View>
+        );
       })()}
 
       {/* C. Continue learning: the single most relevant continuation */}
       {continuation ? (
-        <Animated.View entering={enter(1)} style={styles.section} testID="home-continue">
+        <Animated.View entering={enter(1)} style={styles.sectionCompact} testID="home-continue">
           <SectionHeader title="Continue learning" />
           {cont?.kind === 'server' ? (
             <ContinueCard
@@ -458,7 +385,87 @@ export default function Home() {
         </Animated.View>
       ) : null}
 
-      {/* D & E. Reviews waiting and one recommended activity */}
+      {/* B. Compact Today's Journey */}
+      <Animated.View entering={enter(1)} style={styles.sectionCompact}>
+        {summaryQ.isLoading || (planQ.isLoading && !m) ? (
+          <Skeleton height={300} rounded={20} />
+        ) : plan && s ? (
+          (() => {
+            const action = primaryPlanAction(plan);
+            const g = goalProgress(s);
+            return (
+              <DailyGoalCard
+                testID="today-mission-card"
+                done={g.done}
+                target={g.target}
+                note={goalNote(g, s)}
+                today={s.today}
+                remaining={null}
+                nextText={planNote(plan) ?? nextLine(plan)}
+                streakText={streakLine(plan)}
+                isNew={isNew}
+                planTags={firstSessionTags}
+                primaryAction={action.href
+                  ? { label: action.label, onPress: () => go(action.href!), testID: 'start-plan-button' }
+                  : { label: 'Practise more words', onPress: () => router.push(tabHref('practice')), testID: 'practise-more-button' }}
+                secondaryAction={{ label: "See today's plan", onPress: () => go('/plan'), testID: 'see-plan-button' }}
+              />
+            );
+          })()
+        ) : summaryQ.isLoading || (missionQ.isLoading && !s) ? (
+          <Skeleton height={300} rounded={20} />
+        ) : s ? (
+          <DailyGoalCard
+            testID="today-mission-card"
+            done={goal!.done}
+            target={goal!.target}
+            note={goalNote(goal!, s)}
+            today={s.today}
+            remaining={m ? { reviews: m.review_count, newWords: m.new_count, minutes: m.estimated_minutes } : null}
+            isNew={isNew}
+            planTags={firstSessionTags}
+            primaryAction={primary}
+            secondaryAction={secondary}
+          />
+        ) : (
+          // Summary failed but the plan is available: still let the student start.
+          <View style={{ gap: 12 }}>
+            <InlineNotice
+              testID="summary-error"
+              message={isNetwork(summaryQ.error) ? "Can't load today's progress while offline." : "Couldn't load today's progress."}
+              action={{ label: 'Retry', onPress: () => summaryQ.refetch() }}
+            />
+            {m ? (
+              <ListRow
+                testID="today-mission-card"
+                icon="play-circle-outline"
+                eyebrow="Your daily learning"
+                title={missionLeft > 0 ? `${missionLeft} words in today's plan` : "Nothing left in today's plan"}
+                subtitle={missionLeft > 0 ? `${m.review_count} to review · ${m.new_count} new` : 'Practise or explore new words'}
+                onPress={primary.onPress}
+              />
+            ) : null}
+          </View>
+        )}
+      </Animated.View>
+
+      {needsRegionalSetup && !setupDismissed ? (
+        <View style={styles.section} testID="regional-setup-card">
+          <ListRow
+            icon="earth"
+            eyebrow={t('setup.title')}
+            title={t('setup.body')}
+            onPress={() => go('/preferences?setup=1')}
+            accessibilityHint={t('setup.cta')}
+          />
+          <Pressable onPress={() => { setSetupDismissed(true); storage.setItem(SETUP_DISMISSED_KEY, '1').catch(() => {}); }}
+            accessibilityRole="button" testID="regional-setup-dismiss" style={{ alignSelf: 'flex-end', paddingVertical: 8 }}>
+            <AppText variant="caption" color={colors.muted}>{t('setup.dismiss')}</AppText>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {/* D & E. Reviews waiting and one recommended activity / featured reading */}
       {(() => {
         const hasReviewsDue = !!(s && !isNew && s.reviews.due > 0);
         const reviewsNode = s && !isNew ? (
@@ -492,6 +499,7 @@ export default function Home() {
           )
         ) : null;
 
+        const readEntry = reading ? readingLog?.[reading.id] : null;
         const recommendationNode = rec || reading || (!path && s && !isNew && nextQ.data) ? (
           <>
             {rec ? (
@@ -509,14 +517,17 @@ export default function Home() {
               </View>
             ) : reading ? (
               <View testID="home-recommendation" style={{ flexGrow: 1 }}>
-                <HomeBentoCard
+                <FeaturedReadingCard
                   testID="home-read-next"
-                  icon="newspaper-variant-outline"
-                  tone="accent"
-                  eyebrow="Read next"
+                  id={reading.id}
+                  eyebrow="Featured read"
                   title={reading.title}
-                  subtitle={`${reading.level} · ${reading.minutes} min${reading.reasons[0] ? ` · ${reading.reasons[0]}` : ''}`}
-                  actionLabel="Read"
+                  level={reading.level}
+                  minutes={reading.minutes}
+                  reason={reading.reasons[0] ?? 'Short editorial read with interactive word lookup'}
+                  progress={readEntry?.progress ?? null}
+                  completed={!!readEntry?.completed}
+                  featured
                   onPress={() => go(`/read/${reading.id}`)}
                 />
               </View>
@@ -550,12 +561,12 @@ export default function Home() {
         return (
           <Animated.View entering={enter(2)} style={styles.section}>
             <SectionHeader
-              title={hasReviewsDue && recommendationNode ? 'Reviews & next pick' : hasReviewsDue ? 'Reviews waiting' : 'Recommended for you'}
+              title={hasReviewsDue && recommendationNode ? 'Reviews & next pick' : hasReviewsDue ? 'Reviews waiting' : reading && !rec ? 'Read & learn' : 'Recommended for you'}
             />
             <HomeActionBento
               reviews={reviewsNode}
               recommendation={recommendationNode}
-              sideBySide={hasReviewsDue}
+              sideBySide={hasReviewsDue && !(!rec && reading)}
             />
           </Animated.View>
         );
@@ -656,13 +667,10 @@ const useStyles = makeStyles((t) => ({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: t.spacing.sm,
-  },
-  dateLabel: {
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    marginTop: 6,
   },
   greeting: {
-    marginTop: 4,
+    lineHeight: 34,
   },
   avatarRing: {
     borderRadius: t.radius.pill,
@@ -671,6 +679,8 @@ const useStyles = makeStyles((t) => ({
     padding: 2,
     flexShrink: 0,
   },
+  spotlightSection: { marginTop: 0 },
+  sectionCompact: { marginTop: t.spacing.md + 2 },
   section: { marginTop: t.spacing.xl },
   caughtUpRow: {
     backgroundColor: t.colors.successSoft,
