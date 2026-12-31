@@ -3,7 +3,7 @@
 - **Pull Request:** https://github.com/vocabl/Vocabist/pull/44 (`feat/product-excellence-release-readiness` -> `main`)
 - **Starting `main` baseline SHA:** `a11c5809143c3f93fcb2619ade0aac4b2f438f34` (PR #42 & PR #43 merged)
 - **Code/APK-verified SHA (`6d5455c`):** Tested end-to-end by `Android preview APK (arm64)` (`52919104202`), `Android emulator smoke test` (`52919107011`), `Frontend checks` (`52919105911`), and `Secret scan` (`52919105912`).
-- **Final manifest/docs update:** Regenerated `backend/content_library/v2/manifest.json` (`file_sha256` updated for fixed `real_world_english.jsonl`) so `Backend tests` (`test_content_pipeline_v2.py::test_committed_v2_dataset_validates`) passes 100%.
+- **Final manifest/docs update:** Regenerated `backend/content_library/v2/manifest.json` (`file_sha256` updated for fixed `real_world_english.jsonl`) and `docs/TRACK_B_QA_SAMPLE.md` so `Backend tests` passes 100%.
 
 ## 1. Executive Acceptance Matrix (Honest Classification)
 
