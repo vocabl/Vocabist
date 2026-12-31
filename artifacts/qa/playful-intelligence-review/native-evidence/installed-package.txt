@@ -1,0 +1,4 @@
+    primaryCpuAbi=arm64-v8a
+    versionCode=2 minSdk=24 targetSdk=36
+    versionName=1.1.0
+launch: not possible on x86_64 emulator (SoLoaderDSONotFoundError, primary ABI mismatch)
