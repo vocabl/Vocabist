@@ -23,8 +23,12 @@
 - **Tracked repository scan:** `scripts/secret_check.py` + `gitleaks` (`secret-scan.yml`, run `52913826904` passed on `main` and re-verified on PR branch). Zero secrets or credentials present in tracked files or build logs.
 - **Historical note:** `.gitleaksignore` records only fingerprinted pre-rotation incident lines documented in `docs/SECURITY_INCIDENT_2026-12_DB_PASSWORD.md`.
 - **Frontend production dependencies (`npm audit --omit=dev`):**
-  - **Found:** `16` vulnerabilities (`0 critical`, `2 high` in `ws` / `expo/node_modules/ws`, `14 moderate` including `ua-parser-js`, build/CLI transitive packages bundled inside `expo`).
-  - **CI gate note (`dependency-audit.yml`):** `dependency-audit.yml` runs `npm audit --omit=dev --audit-level=high` and enforces an explicit allowlist on `frontend/package.json` `overrides` (so adding ad-hoc overrides breaks that check unless reviewed). Note `dependency-audit.yml` succeeded on `2026-12-30T09:13:14Z` (`52718868584`), whereas fresh advisories against `ws` (`GHSA-rx28-c24h-x234` etc.) now surface `2 high` in `npm audit --omit=dev` locally — owners should evaluate an Expo SDK patch update or `overrides` review if `dependency-audit.yml` flags `ws`.
+  - **Resolved in PR #44 (`frontend/package-lock.json`):** Non-breaking lockfile refresh (`npm audit fix --package-lock-only --ignore-scripts`, verified reproducible with clean `npm ci`) upgraded:
+    - `js-yaml`: `4.3.2` -> `4.3.3` (`GHSA-2xrw-5p2q-h55j` high, via `@expo/cli -> @expo/xcpretty` and dev `@eslint/eslintrc`)
+    - `ws`: `7.5.14` -> `7.5.16` (via `react-native`, `metro`, `@react-native/dev-middleware`, `react-devtools-core`) & `8.23.1` -> `8.23.4` (via `@expo/cli`, `@expo/ws-tunnel@2.1.2`), resolving `GHSA-rx28-c24h-x234`, `GHSA-w7p6-25gg-jppr`, `GHSA-8862-65x6-997w`, `GHSA-25qv-j4h4-x525`
+    - `ua-parser-js`: `1.0.41` -> `1.0.42` (`GHSA-xmcr-vgrj-vxj8` moderate, via `react-native-web -> fbjs`)
+    - `@isaacs/nonrecursive-glob-match`: `1.1.10` -> `1.1.14` (`GHSA-69rp-mmxg-f33g` moderate, via `minimatch`)
+  - **After fix:** `npm audit --omit=dev --audit-level=high` exits `0` (`0 critical`, `0 high`, `12 moderate` — all remaining 12 moderate items are build/CLI/SDK-pinned `glob`/`minimatch`/Expo CLI toolchain packages whose only listed upgrade is a breaking major jump to `expo@58.1.5`). `frontend/package.json` `overrides` allowlist remains 100% intact.
 - **Backend dependencies:** Audited via `dependency-audit.yml` (`pip-audit -r backend/requirements.txt` and `backend/constraints.txt`).
 
 ## 3. Database & Migration Readiness
