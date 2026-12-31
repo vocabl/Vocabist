@@ -94,3 +94,19 @@
 | `screenshots/android-412dp/18_games_dark.png` | Responsive check (18_games_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-412dp/19_raman_dark.png` | Responsive check (19_raman_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-412dp/20_word_long_dark.png` | Responsive check (20_word_long_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/android-native/01-welcome-native.png` | Native Welcome screen (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
+| `screenshots/android-native/02-login-native.png` | Native Log in default state (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
+| `screenshots/android-native/03-login-filled-native.png` | Native Log in filled focus state (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
+| `screenshots/android-native/04-home-native.png` | Native Home Hero Stage & tab bar (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
+| `screenshots/android-native/05-home-scrolled-native.png` | Native Home ContinueCard & recommendations (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
+| `screenshots/android-native/06-discover-native.png` | Native Discover CEFR grid (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
+| `screenshots/android-native/07-search-results-native.png` | Native Search results for 'resilient' (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
+| `screenshots/android-native/08-word-detail-native.png` | Native Word Detail Mint Stage & Test Recall (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
+| `screenshots/android-native/09-practice-native.png` | Native Practice 2-up Smart Review / Arcade tiles (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
+| `screenshots/android-native/10-profile-native.png` | Native Profile overview & active tab pill (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
+| `screenshots/android-native/11-preferences-native.png` | Native Preferences region & variety (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
+| `screenshots/android-native/12-expressions-native.png` | Native Phrasal verbs & expressions (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
+| `screenshots/android-native/13-paths-native.png` | Native Learning paths (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
+| `screenshots/android-native/14-scenarios-native.png` | Native Real-world English scenarios (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
+| `screenshots/android-native/15-read-native.png` | Native Read & learn articles (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
+| `screenshots/android-native/16-launcher-native.png` | Native Vocabist launcher icon (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |

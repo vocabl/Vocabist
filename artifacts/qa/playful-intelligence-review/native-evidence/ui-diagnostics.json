@@ -1,0 +1,17 @@
+[
+ {
+  "check": "zero-gap burst of 12 tab taps: app stayed",
+  "failures": [],
+  "phase": "base"
+ },
+ {
+  "check": "launcher icon captured: yes, bounds [15,501][73,616]",
+  "failures": [],
+  "phase": "base"
+ },
+ {
+  "check": "extra terminate/relaunch cycles: 5/5 signed in",
+  "failures": [],
+  "phase": "base"
+ }
+]
