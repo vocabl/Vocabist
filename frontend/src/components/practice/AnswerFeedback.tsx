@@ -5,6 +5,7 @@ import { makeStyles, useTheme } from '@/src/theme';
 import { successHaptic, warnHaptic } from '@/src/utils/feedback';
 import { AppText } from '../AppText';
 import { Icon } from '../Icon';
+import { RamanMascot } from '../raman/RamanMascot';
 import type { Question } from '@/src/utils/practiceSession';
 import { highlightWord } from '@/src/utils/highlight';
 
@@ -43,7 +44,11 @@ export function AnswerFeedback({ question: q, correct, chosen, correctAnswer, ju
       <View style={[styles.bar, { backgroundColor: correct ? colors.success : colors.accent }]} />
       <View style={{ flex: 1 }}>
         <View style={styles.head}>
-          <Icon name={correct ? 'check-circle' : 'lightbulb-on-outline'} size={22} color={correct ? colors.success : colors.accent} />
+          <RamanMascot
+            size={38}
+            state={correct ? (justMastered ? 'achievement' : 'correct') : 'incorrect'}
+            testID="feedback-mascot"
+          />
           <AppText variant="bodyStrong" color={colors.onSurface} style={{ flex: 1 }}>
             {correct ? (justMastered ? 'Correct · Mastered!' : 'Correct!') : 'Not quite — here is the anchor'}
           </AppText>

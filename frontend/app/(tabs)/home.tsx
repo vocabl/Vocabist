@@ -22,6 +22,7 @@ import { WeeklyActivity, type ActivityDay } from '@/src/components/learning/Week
 import { CollectionTile, type Collection } from '@/src/components/learning/CollectionTile';
 import { WordSpotlight, type SpotlightWord } from '@/src/components/learning/WordSpotlight';
 import { FeaturedReadingCard } from '@/src/components/learning/FeaturedReadingCard';
+import { RamanMascot } from '@/src/components/raman/RamanMascot';
 import { readingKey, type ReadingLog } from '@/src/utils/reading';
 import { useAuth } from '@/src/auth/AuthContext';
 import { api, ApiError } from '@/src/api/client';
@@ -213,14 +214,23 @@ export default function Home() {
           <StreakPill streak={streakCount} pulse={goalComplete} />
         </View>
       </View>
-      <View style={styles.avatarRing}>
-        <Avatar
-          name={user?.name}
-          picture={user?.picture}
-          onPress={() => router.push(tabHref('profile'))}
-          testID="home-avatar"
-          accessibilityLabel="Open your profile"
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+        <RamanMascot
+          size={44}
+          state={goalComplete ? 'achievement' : 'greeting'}
+          onPress={() => go('/raman')}
+          accessibilityLabel="Open Raman vocabulary tutor"
+          testID="home-raman-mascot"
         />
+        <View style={styles.avatarRing}>
+          <Avatar
+            name={user?.name}
+            picture={user?.picture}
+            onPress={() => router.push(tabHref('profile'))}
+            testID="home-avatar"
+            accessibilityLabel="Open your profile"
+          />
+        </View>
       </View>
     </View>
   );

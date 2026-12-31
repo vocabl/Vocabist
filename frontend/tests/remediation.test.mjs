@@ -116,4 +116,53 @@ test('9. Library Collections and Tags tabs show Skeleton while loading', () => {
   const saved = src('app/(tabs)/saved.tsx');
   assert.match(saved, /colsQ\.isLoading \? \(/);
   assert.match(saved, /tagsQ\.isLoading \? \(/);
+  assert.match(saved, /wordsQ\.isError \? \(/);
+  assert.match(saved, /discoverQ\.isError \? \(/);
 });
+
+test('10. interactive Raman mascot exists with all 7 states and integrates into Home, Raman, and sessions', () => {
+  const mascot = src('src/components/raman/RamanMascot.tsx');
+  for (const st of ['idle', 'greeting', 'thinking', 'explaining', 'correct', 'incorrect', 'achievement']) {
+    assert.match(mascot, new RegExp(`'${st}'`), st);
+  }
+  assert.match(mascot, /useReducedMotion\(\)/);
+  assert.match(mascot, /scheme === 'dark'/);
+  assert.match(mascot, /onPress\?: \(\) => void/);
+
+  assert.match(src('app/(tabs)/home.tsx'), /<RamanMascot/);
+  assert.match(src('app/raman.tsx'), /<RamanMascot/);
+  assert.match(src('app/raman.tsx'), /testID="raman-thinking-mascot"/);
+  assert.match(src('src/components/practice/AnswerFeedback.tsx'), /<RamanMascot/);
+  assert.match(src('src/components/practice/SessionSummary.tsx'), /<RamanMascot/);
+});
+
+test('11. async state bugs fixed across Admin, Review, Raman history, Reading, Profile, and Community', () => {
+  const adminIdx = src('app/admin/index.tsx');
+  assert.match(adminIdx, /q\.isError \|\| !d/);
+  const adminLayout = src('app/admin/_layout.tsx');
+  assert.match(adminLayout, /admin-guard-error/);
+  assert.match(src('src/api/admin.ts'), /isError: Boolean\(user\?\.user_id\) && q\.isError/);
+
+  assert.match(src('app/review.tsx'), /slippingQ\.isError/);
+  assert.match(src('app/raman.tsx'), /convsQ\.isLoading/);
+  assert.match(src('app/raman.tsx'), /convsQ\.isError/);
+  assert.match(src('app/read/[id].tsx'), /<Reader key=\{String\(id\)\}/);
+  assert.match(src('app/(tabs)/profile.tsx'), /profQ\.isError/);
+
+  const social = src('app/social/index.tsx');
+  assert.match(social, /onRefresh=\{onRefreshActive\}/);
+  assert.match(social, /boardQ\.isError/);
+  assert.match(social, /useState<'public' \| 'friends'>\('public'\)/);
+  assert.doesNotMatch(social, /colVisibility.*'followers'/);
+  assert.match(social, /setUsernameDraft\(null\)/);
+});
+
+test('12. local reminder scheduler reconciler handles disabled, denied, and granted flows safely', () => {
+  const sched = src('src/utils/reminderScheduler.ts');
+  assert.match(sched, /disabled_all/);
+  assert.match(sched, /permission_denied/);
+  assert.match(sched, /ensureAndroidChannels/);
+  assert.match(sched, /VOCABIST_REMINDER_PREFIX/);
+  assert.doesNotMatch(sched, /expo-notifications['"]/);
+});
+

@@ -457,6 +457,14 @@ export default function PersonalVocabularyHome() {
 
             {wordsQ.isLoading ? (
               <Skeleton height={80} rounded={14} />
+            ) : wordsQ.isError ? (
+              <EmptyState
+                testID="library-words-error"
+                icon="alert-circle-outline"
+                title="Couldn't load your words"
+                description="Check your connection and try again."
+                action={{ label: 'Retry', onPress: () => { void wordsQ.refetch(); } }}
+              />
             ) : (wordsQ.data?.words.length || 0) === 0 ? (
               <EmptyState
                 icon="book-open-outline"
@@ -630,6 +638,14 @@ export default function PersonalVocabularyHome() {
             </AppText>
             {discoverQ.isLoading ? (
               <Skeleton height={80} rounded={14} />
+            ) : discoverQ.isError ? (
+              <EmptyState
+                testID="library-discover-error"
+                icon="alert-circle-outline"
+                title="Couldn't load recommendations"
+                description="Check your connection and try again."
+                action={{ label: 'Retry', onPress: () => { void discoverQ.refetch(); } }}
+              />
             ) : (discoverQ.data?.recommendations.length || 0) === 0 ? (
               <EmptyState icon="compass-outline" title="No new recommendations right now" description="Save more words or explore the Discover tab." />
             ) : (

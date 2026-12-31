@@ -106,3 +106,79 @@
 - XP rules (`+10` correct / `+2` incorrect) — unchanged.
 - `CONTENT_AUDIO_TTS` — remains `False` (no paid TTS introduced).
 - Only `backend/migrations/proposed/041_social_learning_communities.sql` (unapplied proposed migration) was edited to match the 9 real `ALLOWED_GAMES` IDs.
+
+---
+
+## Follow-Up Gap Closure & Independent Verification (`2026-12-31`, commit after `3d683fb`)
+
+### 1. Raman Interactive Mascot — **COMPLETE**
+- **Audit result:** Previously **missing** — no mascot component, asset, or SVG existed anywhere in `frontend/src`, `frontend/app`, or `frontend/assets`.
+- **Implementation:** Created zero-dependency vector mascot [RamanMascot.tsx](file:///home/antigravity/vocabl/Vocabist/frontend/src/components/raman/RamanMascot.tsx) using existing `react-native-svg` + `react-native-reanimated` with:
+  - Approved Playful Intelligence palette (Deep Lagoon Teal body `#0E6B6E` / `#147F82`, Coral-Tangerine accents `#FF6B35` / `#FF7D4D`, Honey Gold emblem `#F4B942` / `#F7C658`, Mint/Aqua eyes & glow `#62E5DF` / `#66E8E2`) tuned separately for light and dark modes.
+  - All 7 expressive states: `idle`, `greeting`, `thinking`, `explaining`, `correct`, `incorrect` (empathetic raised brows, warm amber glow — visually checked after refining initial brow slope), `achievement`.
+  - Tap-to-interact spring bounce (using Reanimated `.set()` API) + haptic feedback + `useReducedMotion()` compliance.
+- **Contextual Integrations:**
+  - [home.tsx](file:///home/antigravity/vocabl/Vocabist/frontend/app/%28tabs%29/home.tsx): compact 44dp buddy in header (`greeting` / `achievement`), taps to open `/raman`.
+  - [raman.tsx](file:///home/antigravity/vocabl/Vocabist/frontend/app/raman.tsx): dynamic header mascot (`36dp`), hero empty-state mascot (`92dp`), inline thinking mascot (`30dp`).
+  - [AnswerFeedback.tsx](file:///home/antigravity/vocabl/Vocabist/frontend/src/components/practice/AnswerFeedback.tsx): reactive `38dp` mascot (`correct`, `achievement`, `incorrect`).
+  - [SessionSummary.tsx](file:///home/antigravity/vocabl/Vocabist/frontend/src/components/practice/SessionSummary.tsx): celebratory `66dp` mascot in completion hero.
+- **Screenshots Captured & Visually Verified:**
+  - [raman-mascot-states-light.png](file:///home/antigravity/vocabl/Vocabist/artifacts/qa/product-excellence-remediation/screenshots/raman-mascot-states-light.png)
+  - [raman-mascot-states-dark.png](file:///home/antigravity/vocabl/Vocabist/artifacts/qa/product-excellence-remediation/screenshots/raman-mascot-states-dark.png)
+
+### 2. Raman `validate_exercise` Independent Benchmark — **COMPLETE**
+- **Upgrades in [raman.py](file:///home/antigravity/vocabl/Vocabist/backend/raman.py):**
+  - Expanded `_IRREGULAR_VERB_FORMS` (21 common irregular/ergative/silent-e verbs).
+  - Generalized modal + `-s` and do/did + `-ed`/`-s` grammar error regexes (fixed real bug caught by the benchmark where `"will navigates"` / `"did navigated"` slipped through).
+  - Added synonym-overlap detection (`_SYNONYM_CLUSTERS`), interchangeable fill-in-the-blank detection (`_BLANK_ALT_GROUPS`), contradictory-explanation detection (`_detect_explanation_contradiction`), CEFR mismatch check (`|item - learner| >= 2`), and near-duplicate distractor detection (`_detect_near_duplicate_distractors`).
+- **Labeled Dataset & Methodology ([test_raman_validation_benchmark.py](file:///home/antigravity/vocabl/Vocabist/backend/tests/test_raman_validation_benchmark.py)):** 27 deterministic curated test cases (3 per category, mixing defective items and valid controls). Checks `ok`, defect flag, `recommended_kind`, and `answer_indices`.
+  - `multi_valid_sentences`: **3/3**
+  - `synonym_overlap`: **3/3**
+  - `context_dependent`: **3/3**
+  - `fill_in_blank_alternatives`: **3/3**
+  - `incorrect_answer_key`: **3/3**
+  - `incorrect_explanation`: **3/3**
+  - `cefr_mismatch`: **3/3**
+  - `inflected_words`: **3/3**
+  - `ambiguous_distractors`: **3/3**
+  - **TOTAL: 27/27** (scope: this 27-case labeled benchmark; not claimed as an open-ended real-world accuracy rate).
+
+### 3. Loading & Empty-State Audit (12 Screens) — **PARTIAL (Critical Bugs Fixed)**
+- **Fixed in code:**
+  - `admin/index.tsx`: Fixed **indefinite spinner** when `q.isError` (`EmptyState` + Retry).
+  - `admin/_layout.tsx` & `src/api/admin.ts`: Fixed transient `/admin/me` error silently redirecting legitimate admins to Profile (now renders Retry / Go Back while strictly redirecting confirmed non-admins).
+  - `saved.tsx`: Fixed `wordsQ.isError` and `discoverQ.isError` disguised as empty states.
+  - `review.tsx`: Prevented hero from claiming `"All caught up"` / `"You're on top of review"` when `slippingQ.isError`.
+  - `raman.tsx`: Added `convsQ.isLoading` & `convsQ.isError` + Retry in history drawer (previously disguised errors as `"No saved conversations yet."`).
+  - `read/[id].tsx`: Keyed `Reader` by route `id` to eliminate stale lookup/scroll state when navigating between articles.
+  - `profile.tsx`: Added `profQ.isError` inline retry notice instead of silently showing `'level not set'`.
+  - `social/index.tsx`: Added pull-to-refresh across all 7 tabs, cleared `*Draft` fields on `saveProfMut.onSuccess`, added `boardQ` loading/error/retry/empty states, and fixed `colVisibility` bug (`'followers'` → `'friends'`, matching `social_routes.py:830` & migration `041:209`).
+- **Remaining non-critical audit items documented for follow-up:** Search debouncing/AbortSignal across Library/Discover/Admin, per-row busy spinners in Community mutations, and `Cancel/Back` UI on chained 30s timeouts in `session.tsx` (tracked cleanly in our audit findings).
+
+### 4. Pronunciation Performance — **PARTIAL**
+- TTS remains disabled (`CONTENT_AUDIO_TTS = False`).
+- No physical Android device was attached in this environment; cold-start vs cached millisecond timings are **not invented** and remain pending an on-device run using `getLastAudioMetric()`.
+
+### 5. Community Migration `041` — **PARTIAL (Blocked on Owner Approval)**
+- Full static schema, index, FK, enum, RLS, XP/FSRS invariant audit and safe apply/verify procedure written in [OPERATOR_RUNBOOKS.md](file:///home/antigravity/vocabl/Vocabist/artifacts/qa/product-excellence-remediation/OPERATOR_RUNBOOKS.md).
+- Caught and fixed `shared_collections.visibility` mismatch (`'followers'` → `'friends'`).
+- Not applied to production-connected Supabase; Community stays **PARTIAL** until owner applies and verifies `041`.
+
+### 6. Notifications & Local Reminders — **BLOCKED (Native Module)**
+- UI toggles remain truthfully disabled (`value={false} disabled`).
+- Prepared complete tested reconciler [reminderScheduler.ts](file:///home/antigravity/vocabl/Vocabist/frontend/src/utils/reminderScheduler.ts) (never requests permission when all off, cancels stale schedules, handles denial honestly, configures Android channels before scheduling) + exact SDK-57 config (`expo-notifications: ~57.0.26`, `POST_NOTIFICATIONS`) in [OPERATOR_RUNBOOKS.md](file:///home/antigravity/vocabl/Vocabist/artifacts/qa/product-excellence-remediation/OPERATOR_RUNBOOKS.md).
+
+### 7. Admin Access — **PARTIAL (Owner Render Check Required)**
+- Confirmed server-side (`Depends(get_current_admin)` → `401`/`403`) and client-side (`AdminLayout` redirect) blocking for ordinary users.
+- Documented exact Render env vars (`ADMIN_EMAILS` required, `ADMIN_USER_IDS` optional; unverified password accounts denied when `ADMIN_USER_IDS` is unset) in [OPERATOR_RUNBOOKS.md](file:///home/antigravity/vocabl/Vocabist/artifacts/qa/product-excellence-remediation/OPERATOR_RUNBOOKS.md).
+
+### 8. Final Follow-Up Verification Results
+- **Frontend tests (`npm test`):** `471 / 471` passed (`0` failed, `0` skipped)
+- **TypeScript (`tsc --noEmit`):** passed (`0` errors)
+- **ESLint (`eslint .`):** passed (`0` errors, `0` warnings)
+- **Expo dependency check (`npx expo install --check`):** `Dependencies are up to date`
+- **Android Hermes export:** passed (`entry-946edae89bfb30804bd496490a715980.hbc`, 6.3 MB)
+- **Web export:** passed (`entry-8c65e40caedd283d35052b011d2fd676.js`, 4 MB)
+- **Raman 27-case validation benchmark:** `27 / 27` passed (`0` failures)
+- **Secret scan (`scripts/secret_check.py`):** clean
+- **Full backend FastAPI `pytest` & physical-device QA:** pending GitHub Actions CI (`httpx` not installed in VM default Python) and physical Android device availability.

@@ -100,6 +100,9 @@ export default function Profile() {
             ) : sumQ.isError ? (
               <InlineNotice style={{ marginTop: 12 }} message="Progress is unavailable right now." action={{ label: 'Retry', onPress: () => sumQ.refetch() }} />
             ) : null}
+            {profQ.isError ? (
+              <InlineNotice style={{ marginTop: 10 }} message="Profile details couldn't be loaded." action={{ label: 'Retry', onPress: () => profQ.refetch() }} />
+            ) : null}
             <View style={styles.divider} testID="profile-plan">
               <AppText variant="bodyStrong">{planName}</AppText>
               {ent.limits ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>{freePlanLine(ent.limits)}</AppText> : null}

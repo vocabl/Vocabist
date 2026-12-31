@@ -471,34 +471,92 @@ def _normalize_option(opt: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]+", "", str(opt or "").lower())).strip()
 
 
+_IRREGULAR_VERB_FORMS: Dict[str, str] = {
+    "grow": r"\b(?:grow|grows|grew|grown|growing)\b",
+    "go": r"\b(?:go|goes|went|gone|going)\b",
+    "be": r"\b(?:be|am|is|are|was|were|been|being)\b",
+    "have": r"\b(?:have|has|had|having)\b",
+    "do": r"\b(?:do|does|did|done|doing)\b",
+    "run": r"\b(?:run|runs|ran|running)\b",
+    "make": r"\b(?:make|makes|made|making)\b",
+    "take": r"\b(?:take|takes|took|taken|taking)\b",
+    "write": r"\b(?:write|writes|wrote|written|writing)\b",
+    "study": r"\b(?:study|studies|studied|studying)\b",
+    "good": r"\b(?:good|better|best)\b",
+    "bad": r"\b(?:bad|worse|worst)\b",
+    "navigate": r"\b(?:navigate|navigates|navigated|navigating)\b",
+    "break": r"\b(?:break|breaks|broke|broken|breaking)\b",
+    "begin": r"\b(?:begin|begins|began|begun|beginning)\b",
+    "open": r"\b(?:open|opens|opened|opening)\b",
+    "boil": r"\b(?:boil|boils|boiled|boiling)\b",
+    "increase": r"\b(?:increase|increases|increased|increasing)\b",
+    "decrease": r"\b(?:decrease|decreases|decreased|decreasing)\b",
+    "freeze": r"\b(?:freeze|freezes|froze|frozen|freezing)\b",
+    "melt": r"\b(?:melt|melts|melted|melting)\b",
+}
+
+# Curated synonym-overlap clusters for deterministic multi-valid synonym detection.
+_SYNONYM_CLUSTERS: Tuple[frozenset, ...] = (
+    frozenset({"happy", "joyful", "glad", "cheerful", "delighted", "elated", "content", "pleased"}),
+    frozenset({"big", "large", "huge", "enormous", "vast", "immense", "massive", "giant"}),
+    frozenset({"small", "tiny", "little", "miniature", "compact", "minute", "petite"}),
+    frozenset({"fast", "quick", "rapid", "swift", "speedy", "brisk", "hasty"}),
+    frozenset({"smart", "clever", "intelligent", "bright", "sharp", "brilliant", "astute"}),
+    frozenset({"brief", "short", "concise", "succinct", "terse", "compact"}),
+    frozenset({"grow", "expand", "increase", "develop", "cultivate", "rise"}),
+    frozenset({"angry", "furious", "mad", "irate", "enraged", "livid", "cross"}),
+    frozenset({"sad", "unhappy", "sorrowful", "melancholy", "gloomy", "downcast"}),
+    frozenset({"help", "assist", "aid", "support", "facilitate"}),
+    frozenset({"begin", "start", "commence", "initiate", "launch"}),
+    frozenset({"end", "finish", "conclude", "terminate", "cease", "complete"}),
+    frozenset({"hard", "difficult", "challenging", "tough", "arduous", "demanding"}),
+    frozenset({"easy", "simple", "effortless", "straightforward", "uncomplicated"}),
+    frozenset({"brave", "courageous", "bold", "fearless", "valiant"}),
+    frozenset({"honest", "truthful", "candid", "frank", "sincere"}),
+    frozenset({"important", "crucial", "vital", "essential", "critical", "significant"}),
+)
+
+# Interchangeable fill-in-the-blank verb/word sets when context does not distinguish nuance.
+_BLANK_ALT_GROUPS: Tuple[frozenset, ...] = (
+    frozenset({"went", "walked", "ran", "hurried", "rushed", "headed", "drove"}),
+    frozenset({"said", "stated", "replied", "mentioned", "noted", "explained", "answered"}),
+    frozenset({"saw", "spotted", "noticed", "observed", "watched"}),
+    frozenset({"bought", "purchased", "acquired"}),
+    frozenset({"started", "began", "commenced", "initiated"}),
+    frozenset({"finished", "completed", "ended", "concluded"}),
+    frozenset({"fixed", "repaired", "mended"}),
+    frozenset({"helped", "assisted", "aided", "supported"}),
+    frozenset({"big", "large", "huge", "enormous"}),
+    frozenset({"fast", "quick", "rapid", "swift"}),
+)
+
+_CEFR_RANK: Dict[str, int] = {"A1": 1, "A2": 2, "B1": 3, "B2": 4, "C1": 5, "C2": 6}
+
+
 def _sentence_uses_verb_validly(sentence: str, target_word: Optional[str] = None) -> bool:
     """Conservative grammaticality heuristic for English sentence-choice validation.
 
-    Returns True only when the sentence has standard capitalization/punctuation,
-    contains a subject + finite verb structure without obvious broken patterns,
-    and (when target_word is known) uses the target word or an inflection of it.
-    Crucially recognises ergative/ambitransitive verbs like 'grow', 'open', 'close',
-    'move', 'break', 'boil', 'burn', 'change', 'increase', 'decrease', 'start',
-    'stop', 'begin', 'end', 'turn', 'improve', 'melt', 'freeze', 'dry', 'cook'
-    that are grammatically valid in BOTH transitive and intransitive frames.
+    Recognises ergative/ambitransitive verbs like 'grow', 'open', 'boil', 'increase',
+    'decrease', 'break', 'melt', 'freeze' that are valid in BOTH transitive and
+    intransitive frames, while rejecting clear agreement/tense/double-auxiliary errors.
     """
     s = str(sentence or "").strip()
     if len(s.split()) < 4:
         return False
     if not s[0].isupper() or s[-1] not in ".!?":
         return False
-    # Reject obvious agreement/tense/double-auxiliary errors.
     bad_patterns = (
         r"\b(he|she|it|the \w+)\s+(don't|doesn't\s+\w+s|are\s+\w+ed\s+by\s*$)\b",
         r"\b(she|he|it)\s+go\b",
         r"\b(they|we|i|you)\s+goes\b",
-        r"\b(will|can|should|must|could|would|may|might)\s+(grows|grew|grown|goes|went|makes|made|takes|took|runs|ran|has|was|were|is|are)\b",
-        r"\b(did|didn't|does|doesn't|do|don't)\s+(grew|went|made|took|saw|ate|gave|wrote|knew|grows|goes|makes)\b",
-        r"\b(has|have|had)\s+(grew|went|saw|ate|wrote|gave|took|began|drank|drove|spoke|broke|chose)\b",
+        r"\b(will|can|should|must|could|would|may|might)\s+(grows|grew|grown|goes|went|makes|made|takes|took|runs|ran|has|was|were|is|are|(?!(?:always|perhaps|sometimes|thus|plus|across|towards|backwards|forwards|afterwards|upwards|downwards|focus|campus|bonus|status|consensus|genius|virus|radius|alias|bias|atlas)\b)[a-z]{3,}(?<!s)(?<!us)s)\b",
+        r"\b(did|didn't|does|doesn't|do|don't)\s+(grew|went|made|took|saw|ate|gave|wrote|knew|grows|goes|makes|[a-z]{3,}ed|(?!(?:this|his|thus|plus|yes|focus|status|bias|across|always|perhaps)\b)[a-z]{3,}(?<!s)(?<!us)s)\b",
+        r"\b(has|have|had)\s+(grew|went|saw|ate|wrote|gave|took|began|drank|drove|spoke|broke|chose|growed)\b",
+        r"\b(growed|goed|runned|writed|studyed|badder|gooder|bestest|worsest)\b",
         r"\b(a)\s+[aeiou]\w+\b",
         r"\b(corn|water|rice|wheat|milk|bread|money|information|advice|furniture|luggage)\s+are\b",
-        r"\b(the\s+farmer|he|she|it|a\s+plant|corn)\s+grow\b",
-        r"\b(they|we|farmers|plants)\s+grows\b",
+        r"\b(the\s+farmer|he|she|it|a\s+plant|corn|the\s+shop|the\s+kettle)\s+(grow|open|boil|close|increase)\b",
+        r"\b(they|we|farmers|plants|shops|kettles)\s+(grows|opens|boils|closes|increases)\b",
     )
     sl = s.lower()
     for pat in bad_patterns:
@@ -507,25 +565,10 @@ def _sentence_uses_verb_validly(sentence: str, target_word: Optional[str] = None
     if target_word:
         tw = target_word.strip().lower()
         stem = tw[:-1] if len(tw) > 4 and tw.endswith("e") else tw
-        # Check target word or common inflection (grow/grows/grew/grown/growing)
-        extra_forms = {
-            "grow": r"\b(?:grow|grows|grew|grown|growing)\b",
-            "go": r"\b(?:go|goes|went|gone|going)\b",
-            "be": r"\b(?:be|am|is|are|was|were|been|being)\b",
-            "have": r"\b(?:have|has|had|having)\b",
-            "do": r"\b(?:do|does|did|done|doing)\b",
-            "run": r"\b(?:run|runs|ran|running)\b",
-            "make": r"\b(?:make|makes|made|making)\b",
-            "take": r"\b(?:take|takes|took|taken|taking)\b",
-        }
-        pat = extra_forms.get(tw, rf"\b{re.escape(stem)}\w*\b")
+        pat = _IRREGULAR_VERB_FORMS.get(tw, rf"\b{re.escape(stem)}\w*\b")
         if not re.search(pat, sl):
             return False
-    # Must contain a basic subject-verb indicator (not a bare fragment).
-    words = sl.split()
-    if len(words) >= 5 and re.search(r"[a-z]{2,}", s):
-        return True
-    return len(words) >= 4
+    return len(sl.split()) >= 4 and bool(re.search(r"[a-z]{2,}", s))
 
 
 def _is_sentence_choice_prompt(prompt: str) -> bool:
@@ -535,9 +578,21 @@ def _is_sentence_choice_prompt(prompt: str) -> bool:
         "which sentence is correct",
         "select the correct sentence",
         "pick the correct sentence",
+        "best sentence",
+        "valid sentence",
+        "grammatically correct",
         "which sentence uses",
         "correct usage in a sentence",
     ))
+
+
+def _is_synonym_prompt(prompt: str) -> bool:
+    p = str(prompt or "").lower()
+    return any(k in p for k in ("synonym", "closest in meaning", "similar in meaning", "same meaning as"))
+
+
+def _is_fill_blank_prompt(prompt: str) -> bool:
+    return "____" in str(prompt or "") or "___" in str(prompt or "") or "fill in the blank" in str(prompt or "").lower()
 
 
 def _infer_target_word_from_exercise(exercise: Dict[str, Any]) -> Optional[str]:
@@ -549,7 +604,6 @@ def _infer_target_word_from_exercise(exercise: Dict[str, Any]) -> Optional[str]:
     if m:
         return m.group(1).lower()
     options = exercise.get("options") or []
-    # Find shared content stem across sentence options (e.g. "grows" in both options -> "grow").
     if len(options) >= 2 and all(len(str(o).split()) >= 4 for o in options):
         sets = []
         stop = {"the", "and", "for", "with", "that", "this", "when", "from", "into", "every", "very", "more", "than", "gets", "enough"}
@@ -564,15 +618,80 @@ def _infer_target_word_from_exercise(exercise: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _detect_synonym_overlap(options: List[str], declared_indices: List[int]) -> List[int]:
+    """Return all option indices that belong to the same synonym cluster as the declared answer."""
+    if not declared_indices:
+        return []
+    ans_norm = _normalize_option(options[declared_indices[0]])
+    if not ans_norm or " " in ans_norm:
+        return []
+    for cluster in _SYNONYM_CLUSTERS:
+        if ans_norm in cluster:
+            hits = [i for i, o in enumerate(options) if _normalize_option(o) in cluster]
+            if len(hits) >= 2:
+                return hits
+    return []
+
+
+def _detect_blank_alternatives(prompt: str, options: List[str], declared_indices: List[int]) -> List[int]:
+    """Return all option indices that are interchangeable in a generic fill-in-the-blank prompt."""
+    if not declared_indices or not _is_fill_blank_prompt(prompt):
+        return []
+    ans_norm = _normalize_option(options[declared_indices[0]])
+    if not ans_norm or " " in ans_norm:
+        return []
+    for grp in _BLANK_ALT_GROUPS:
+        if ans_norm in grp:
+            hits = [i for i, o in enumerate(options) if _normalize_option(o) in grp]
+            if len(hits) >= 2:
+                return hits
+    return []
+
+
+def _detect_explanation_contradiction(options: List[str], answer_indices: List[int], explanation: str) -> bool:
+    """Flag when an explanation explicitly declares a non-key single-word option as 'the correct answer'."""
+    if not answer_indices or len(answer_indices) != 1 or not explanation:
+        return False
+    exp = explanation.lower()
+    ans = _normalize_option(options[answer_indices[0]])
+    for i, opt in enumerate(options):
+        if i == answer_indices[0]:
+            continue
+        other = _normalize_option(opt)
+        if not other or len(other) < 3 or other == ans:
+            continue
+        # Look for explicit endorsement of a wrong option without mentioning it as wrong/incorrect.
+        pat = rf"(?:['\"`]{re.escape(other)}['\"`]\s+is\s+(?:the\s+)?correct|correct\s+(?:answer|word|choice)\s+is\s+['\"`]?{re.escape(other)}['\"`]?)"
+        if re.search(pat, exp) and not re.search(rf"['\"`]?{re.escape(other)}['\"`]?\s+is\s+(?:not|incorrect|wrong)", exp):
+            return True
+    return False
+
+
+def _detect_near_duplicate_distractors(options: List[str]) -> bool:
+    """Detect distractors differing only by punctuation, trailing plural 's', or trivial prefix/suffix."""
+    normed = [_normalize_option(o) for o in options]
+    if len(set(normed)) != len(normed):
+        return False  # already flagged as exact duplicate_options
+    for i in range(len(normed)):
+        a = normed[i]
+        if not a or " " in a:
+            continue
+        for j in range(i + 1, len(normed)):
+            b = normed[j]
+            if not b or " " in b:
+                continue
+            if (a + "s" == b or b + "s" == a) and len(min(a, b)) >= 4:
+                return True
+    return False
+
+
 def validate_exercise(exercise: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    """Validate structure, uniqueness, answer key, ambiguity, and provenance of an exercise.
+    """Validate structure, uniqueness, answer key, ambiguity, explanation, CEFR level, and provenance.
 
     Returns {ok, issues, valid_indices, recommended_kind, sanitized_exercise}.
-    If a single-answer 'Choose the correct sentence' MCQ has multiple grammatically
-    valid options (e.g. 'The farmer grows corn every summer.' AND 'Corn grows faster
-    when it gets enough sunlight.'), it is flagged as `ambiguous_multiple_valid_answers`
-    and `sanitized_exercise` is converted to `multi_select` with all defensible
-    `answer_indices` so valid English sentences are never wrongly marked wrong.
+    Converts ambiguous multi-valid-answer single-select MCQs (ergative verbs, overlapping
+    synonyms, interchangeable fill-in-the-blank options) into `multi_select` in
+    `sanitized_exercise` so valid English answers are never wrongly marked wrong.
     """
     if not isinstance(exercise, dict):
         return {"ok": False, "issues": ["invalid_exercise_object"], "valid_indices": [], "recommended_kind": None, "sanitized_exercise": None}
@@ -592,6 +711,8 @@ def validate_exercise(exercise: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     normed = [_normalize_option(o) for o in options]
     if len(set(normed)) != len(normed):
         issues.append("duplicate_options")
+    elif kind not in ("multi_select",) and _is_synonym_prompt(prompt) and _detect_near_duplicate_distractors(options):
+        issues.append("ambiguous_distractor_near_duplicate")
 
     # Never allow generated exercises to claim official PYQ status without editorial provenance.
     if exercise.get("is_official_pyq") and exercise.get("source_type") not in ("verified_pyq", "official_pyq"):
@@ -604,7 +725,7 @@ def validate_exercise(exercise: Optional[Dict[str, Any]]) -> Dict[str, Any]:
             issues.append("invalid_answer_indices")
     else:
         raw_idx = exercise.get("answer_index")
-        if not isinstance(raw_idx, int) or not (0 <= raw_idx < len(options)):
+        if not isinstance(raw_idx, int) or isinstance(raw_idx, bool) or not (0 <= raw_idx < len(options)):
             issues.append("invalid_answer_index")
             answer_indices = []
         else:
@@ -612,18 +733,27 @@ def validate_exercise(exercise: Optional[Dict[str, Any]]) -> Dict[str, Any]:
 
     if not explanation:
         issues.append("missing_explanation")
+    elif _detect_explanation_contradiction(options, answer_indices, explanation):
+        issues.append("explanation_contradicts_answer_key")
 
-    # Detect ambiguous single-answer sentence MCQs where multiple options are valid English.
+    # CEFR mismatch check when both exercise item CEFR and learner CEFR are supplied.
+    item_cefr = str(exercise.get("cefr") or "").strip().upper()
+    learner_cefr = str(exercise.get("learner_cefr") or "").strip().upper()
+    if item_cefr in _CEFR_RANK and learner_cefr in _CEFR_RANK:
+        if abs(_CEFR_RANK[item_cefr] - _CEFR_RANK[learner_cefr]) >= 2:
+            issues.append("cefr_level_mismatch")
+
     detected_valid: List[int] = []
     recommended_kind = kind
     sanitized = dict(exercise)
+    target = _infer_target_word_from_exercise(exercise)
+
+    # 1. Ambiguous sentence-choice MCQ (e.g. transitive/intransitive 'grow', 'open', 'boil').
     if _is_sentence_choice_prompt(prompt) and len(options) >= 2:
-        target = _infer_target_word_from_exercise(exercise)
         detected_valid = [i for i, o in enumerate(options) if _sentence_uses_verb_validly(o, target)]
         if kind != "multi_select" and len(detected_valid) >= 2:
             issues.append("ambiguous_multiple_valid_answers")
             recommended_kind = "multi_select"
-            # Preserve the declared answer plus any other grammatically valid options.
             merged = sorted(set(answer_indices) | set(detected_valid))
             sanitized["kind"] = "multi_select"
             sanitized["answer_indices"] = merged
@@ -632,6 +762,42 @@ def validate_exercise(exercise: Optional[Dict[str, Any]]) -> Dict[str, Any]:
             sanitized["explanation"] = (
                 f"{len(merged)} options are grammatically and semantically valid English"
                 + (f" using '{target}' (transitive and intransitive uses can both be correct)." if target else ".")
+                + (f" {explanation}" if explanation else "")
+            )
+            answer_indices = merged
+
+    # 2. Overlapping synonym MCQ (e.g. 'happy' -> both 'joyful' and 'glad' in options).
+    elif _is_synonym_prompt(prompt) and kind != "multi_select" and len(options) >= 2:
+        syn_hits = _detect_synonym_overlap(options, answer_indices)
+        if len(syn_hits) >= 2:
+            detected_valid = syn_hits
+            issues.append("ambiguous_synonym_overlap")
+            recommended_kind = "multi_select"
+            merged = sorted(set(answer_indices) | set(syn_hits))
+            sanitized["kind"] = "multi_select"
+            sanitized["answer_indices"] = merged
+            sanitized["answer_index"] = merged[0]
+            sanitized["selection_hint"] = "Select all valid synonyms."
+            sanitized["explanation"] = (
+                f"{len(merged)} options share the same core synonym meaning."
+                + (f" {explanation}" if explanation else "")
+            )
+            answer_indices = merged
+
+    # 3. Interchangeable fill-in-the-blank MCQ (e.g. 'She ____ to the station.' -> went/walked/ran).
+    elif _is_fill_blank_prompt(prompt) and kind != "multi_select" and len(options) >= 2:
+        blank_hits = _detect_blank_alternatives(prompt, options, answer_indices)
+        if len(blank_hits) >= 2:
+            detected_valid = blank_hits
+            issues.append("ambiguous_fill_blank_alternatives")
+            recommended_kind = "multi_select"
+            merged = sorted(set(answer_indices) | set(blank_hits))
+            sanitized["kind"] = "multi_select"
+            sanitized["answer_indices"] = merged
+            sanitized["answer_index"] = merged[0]
+            sanitized["selection_hint"] = "Select all words that fit naturally in this blank."
+            sanitized["explanation"] = (
+                f"{len(merged)} options fit naturally in this sentence without narrower context."
                 + (f" {explanation}" if explanation else "")
             )
             answer_indices = merged

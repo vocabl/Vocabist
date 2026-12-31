@@ -72,7 +72,7 @@ export default function SocialHubScreen() {
 
   const [colTitle, setColTitle] = useState('');
   const [colWords, setColWords] = useState('');
-  const [colVisibility, setColVisibility] = useState<'public' | 'followers'>('public');
+  const [colVisibility, setColVisibility] = useState<'public' | 'friends'>('public');
 
   const [chalTitle, setChalTitle] = useState('');
   const [chalGame, setChalGame] = useState('match_cards');
@@ -301,6 +301,15 @@ export default function SocialHubScreen() {
       });
     },
     onSuccess: () => {
+      setUsernameDraft(null);
+      setDisplayNameDraft(null);
+      setBioDraft(null);
+      setVisibilityDraft(null);
+      setShowStatsDraft(null);
+      setShowAchievementsDraft(null);
+      setShowCollectionsDraft(null);
+      setShowActivityDraft(null);
+      setShowRankingsDraft(null);
       toast.show('Public profile saved', 'success');
       qc.invalidateQueries({ queryKey: ['social', 'profile'] });
     },
@@ -328,8 +337,27 @@ export default function SocialHubScreen() {
     (discQ.data?.collections.length ?? 0) === 0 &&
     (discQ.data?.challenges.length ?? 0) === 0;
 
+  const activeRefreshing =
+    (section === 'feed' && feedQ.isRefetching) ||
+    (section === 'discover' && discQ.isRefetching) ||
+    (section === 'communities' && commQ.isRefetching) ||
+    (section === 'shared' && sharedQ.isRefetching) ||
+    (section === 'challenges' && (chalQ.isRefetching || boardQ.isRefetching)) ||
+    (section === 'alerts' && notifQ.isRefetching) ||
+    (section === 'profile' && profQ.isRefetching);
+
+  const onRefreshActive = () => {
+    if (section === 'feed') void feedQ.refetch();
+    else if (section === 'discover') void discQ.refetch();
+    else if (section === 'communities') void commQ.refetch();
+    else if (section === 'shared') void sharedQ.refetch();
+    else if (section === 'challenges') { void chalQ.refetch(); void boardQ.refetch(); }
+    else if (section === 'alerts') void notifQ.refetch();
+    else if (section === 'profile') void profQ.refetch();
+  };
+
   return (
-    <Screen testID="social-hub-screen">
+    <Screen refreshing={activeRefreshing} onRefresh={onRefreshActive} testID="social-hub-screen">
       <ScreenHeader title="Community" subtitle="Learners, study groups, shared decks and challenges" />
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} style={styles.tabsScroll}>
@@ -724,14 +752,14 @@ export default function SocialHubScreen() {
               multiline
             />
             <View style={[styles.scopeRow, { marginTop: 8 }]}>
-              {(['public', 'followers'] as const).map((v) => (
+              {(['public', 'friends'] as const).map((v) => (
                 <Pressable
                   key={v}
                   onPress={() => setColVisibility(v)}
                   style={[styles.pillChip, colVisibility === v && styles.pillChipActive]}
                 >
                   <AppText variant="caption" color={colVisibility === v ? colors.onBrand : colors.onSurface}>
-                    {v === 'public' ? 'Public' : 'Followers only'}
+                    {v === 'public' ? 'Public' : 'Connections only'}
                   </AppText>
                 </Pressable>
               ))}
@@ -838,7 +866,14 @@ export default function SocialHubScreen() {
               </View>
             ))
           )}
-          {(boardQ.data?.leaderboard.length ?? 0) > 0 && (
+          {boardQ.isLoading ? (
+            <Skeleton height={80} rounded={14} />
+          ) : boardQ.isError ? (
+            <InlineNotice
+              message={friendlyError(boardQ.error, 'Leaderboard unavailable right now.')}
+              action={{ label: 'Retry', onPress: () => { void boardQ.refetch(); } }}
+            />
+          ) : (boardQ.data?.leaderboard.length ?? 0) > 0 ? (
             <View style={styles.card}>
               <AppText variant="bodyStrong">Leaderboard</AppText>
               {boardQ.data!.leaderboard.map((row, idx) => (
@@ -848,6 +883,10 @@ export default function SocialHubScreen() {
                 </View>
               ))}
             </View>
+          ) : (
+            <AppText variant="caption" color={colors.muted}>
+              No leaderboard entries yet. Join a challenge to appear here.
+            </AppText>
           )}
         </View>
       )}

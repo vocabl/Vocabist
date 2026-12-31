@@ -38,7 +38,12 @@ type ArticleWord = { id: string; headword: string; status: 'new' | 'learning' | 
 /** How often the reading position is written to this device while scrolling. */
 const SAVE_EVERY_MS = 2000;
 
-export default function Reader() {
+export default function ReadArticleRoute() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <Reader key={String(id)} />;
+}
+
+function Reader() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();

@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Card } from '@/src/components/Card';
+import { EmptyState } from '@/src/components/EmptyState';
 import { Icon } from '@/src/components/Icon';
 import { adminApi } from '@/src/api/admin';
 import { AdminHeader, Loading, StatusBadge, adminStyles } from '@/src/components/admin/AdminUI';
@@ -58,7 +59,17 @@ export default function AdminDashboard() {
     >
       <AdminHeader title="Admin Control Center" subtitle="Vocabist AI Platform" />
 
-      {q.isLoading || !d ? <Loading /> : (
+      {q.isLoading ? (
+        <Loading />
+      ) : q.isError || !d ? (
+        <EmptyState
+          testID="admin-dashboard-error"
+          icon="alert-circle-outline"
+          title="Couldn't load dashboard"
+          description="Check your connection or admin permissions, then try again."
+          action={{ label: 'Retry', onPress: () => { void q.refetch(); }, testID: 'admin-dashboard-retry' }}
+        />
+      ) : (
         <>
           {/* Vocabulary */}
           <AppText weight="medium" size={15} style={styles.sectionTitle}>Vocabulary</AppText>

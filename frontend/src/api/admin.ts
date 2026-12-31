@@ -406,6 +406,7 @@ export function useIsAdmin() {
   return {
     isAdmin: Boolean(user?.user_id && q.data?.is_admin),
     loading: Boolean(user?.user_id) && q.isLoading,
+    isError: Boolean(user?.user_id) && q.isError,
     refetch: q.refetch,
   };
 }

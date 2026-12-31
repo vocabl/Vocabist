@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -16,6 +15,7 @@ import { AppText } from '@/src/components/AppText';
 import { Icon } from '@/src/components/Icon';
 import { useToast } from '@/src/components/Toast';
 import { MarkdownMessage } from '@/src/components/raman/MarkdownMessage';
+import { RamanMascot } from '@/src/components/raman/RamanMascot';
 import { api } from '@/src/api/client';
 import { ScrollView } from '@/src/components/Scrollable';
 
@@ -308,6 +308,23 @@ export default function RamanScreen() {
         >
           <Icon name="chevron-left" size={26} color={colors.onSurface} />
         </Pressable>
+        <RamanMascot
+          size={36}
+          state={
+            sending
+              ? 'thinking'
+              : Object.values(exerciseState).some((r) => !r.correct)
+                ? 'incorrect'
+                : Object.values(exerciseState).some((r) => r.correct)
+                  ? 'correct'
+                  : messages.length > 0
+                    ? 'explaining'
+                    : 'greeting'
+          }
+          onPress={startNew}
+          accessibilityLabel="Raman mascot — tap to start a fresh chat"
+          testID="raman-header-mascot"
+        />
         <View style={{ flex: 1 }}>
           <AppText variant="title" accessibilityRole="header">Raman</AppText>
           <AppText size={11} color={colors.muted}>
@@ -347,7 +364,13 @@ export default function RamanScreen() {
       {showHistory ? (
         <View style={styles.historyBox} testID="raman-history-list">
           <AppText weight="medium" size={14} style={{ marginBottom: 8 }}>Recent conversations</AppText>
-          {(convsQ.data?.conversations ?? []).length === 0 ? (
+          {convsQ.isLoading ? (
+            <AppText size={12} color={colors.muted}>Loading conversations…</AppText>
+          ) : convsQ.isError ? (
+            <Pressable onPress={() => convsQ.refetch()} accessibilityRole="button" testID="raman-history-retry">
+              <AppText size={12} color={colors.error}>Couldn&apos;t load history. Tap to retry.</AppText>
+            </Pressable>
+          ) : (convsQ.data?.conversations ?? []).length === 0 ? (
             <AppText size={12} color={colors.muted}>No saved conversations yet.</AppText>
           ) : (
             (convsQ.data?.conversations ?? []).map((c) => (
@@ -376,9 +399,13 @@ export default function RamanScreen() {
       >
         {messages.length === 0 ? (
           <View style={styles.emptyState}>
-            <View style={styles.emblem}>
-              <Icon name="book-education-outline" size={28} color={colors.accent} />
-            </View>
+            <RamanMascot
+              size={92}
+              state="greeting"
+              onPress={() => sendMessage(QUICK_STARTERS[0].message, QUICK_STARTERS[0].mode)}
+              accessibilityLabel="Tap Raman to start a quick vocabulary chat"
+              testID="raman-empty-mascot"
+            />
             <AppText variant="display" style={{ textAlign: 'center' }}>Ask Raman</AppText>
             <AppText size={14} color={colors.muted} style={{ textAlign: 'center', maxWidth: 300 }}>
               Grounded vocabulary explanations, confusion-pair coaching, sentence checks, and exam-aware practice.
@@ -529,8 +556,8 @@ export default function RamanScreen() {
         )}
 
         {sending ? (
-          <View style={styles.loadingRow}>
-            <ActivityIndicator size="small" color={colors.brand} />
+          <View style={styles.loadingRow} testID="raman-thinking-row">
+            <RamanMascot size={30} state="thinking" testID="raman-thinking-mascot" />
             <AppText size={12} color={colors.muted}>Raman is thinking…</AppText>
           </View>
         ) : null}
