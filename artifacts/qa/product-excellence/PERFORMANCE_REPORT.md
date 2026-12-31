@@ -10,6 +10,10 @@ From `android-emulator-smoke.yml` (`52913826935` `logcat-app.txt` & `logcat-e2e-
 - **Cold authenticated startup (`e2e-learner` against throwaway local E2E backend):**
   - Launch #1: `startup.complete {"path":"/home"}` at `+729ms` (`auth.me` `560ms`).
   - Across `9` sequential terminate/relaunch cycles (`boot.signed_in elapsedMs`): `595, 574, 576, 582, 567, 592, 625, 584, 295 ms` (`0` crashes, `0` failed restorations).
+- **PR #44 post-fix Android emulator telemetry (`52919107011`, commit `6d5455c`):**
+  - `fonts.loaded {}` now emits **exactly once** per launch (`+299ms` cold, `+64–89ms` warm).
+  - Cold unauthenticated startup: `Displayed +2s893ms`, `startup.complete {"path":"/welcome"}` at `+644ms` (`+231ms` fonts / `+670ms` complete on second launch).
+  - Authenticated launches: `Displayed +736ms–+835ms`, `boot.signed_in 563–588ms`, `startup.complete {"path":"/home"}` at `+687ms–+716ms` (`47/47` UI checks, `129/129` API checks, `5/5` restart cycles pass).
 - **Physical-device profiling (`adb`): `NOT TESTED`** (no physical device connected in VM).
 
 ## 2. Measured Bundle & Asset Footprint (`npx expo export --platform android --clear`)
