@@ -38,7 +38,12 @@ type ArticleWord = { id: string; headword: string; status: 'new' | 'learning' | 
 /** How often the reading position is written to this device while scrolling. */
 const SAVE_EVERY_MS = 2000;
 
-export default function Reader() {
+export default function ReadArticleRoute() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <Reader key={String(id)} />;
+}
+
+function Reader() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -138,7 +143,9 @@ export default function Reader() {
     setView({ kind: 'loading', word });
     try {
       const res = await api<Lookup>(lookupPath(word, sentence), { timeoutMs: LOOKUP_TIMEOUT_MS });
-      if (res.found !== false) cache.current.set(cacheKey(word, sentence), res);
+      if (res.found !== false && res.lookup_status !== 'unavailable') {
+        cache.current.set(cacheKey(word, sentence), res);
+      }
       if (reqId.current === id) setView(viewFromResult(word, res));
     } catch (e) {
       if (reqId.current === id) setView({ kind: 'error', word, message: lookupErrorMessage(e instanceof ApiError ? e : null) });
@@ -433,19 +440,19 @@ const useStyles = makeStyles((t) => ({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: t.spacing.lg, paddingBottom: t.spacing.sm },
   track: { height: 3, backgroundColor: t.colors.divider },
   fill: { height: 3, backgroundColor: t.colors.accent },
-  body: { paddingHorizontal: t.spacing.xl, paddingTop: t.spacing.md, width: '100%', maxWidth: 680, alignSelf: 'center' },
+  body: { paddingHorizontal: t.spacing.xl, paddingTop: t.spacing.lg, width: '100%', maxWidth: 680, alignSelf: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
-  resumed: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, marginTop: t.spacing.md },
-  article: { fontFamily: fontFamily.regular, fontSize: 18, lineHeight: 31, color: t.colors.onSurface, marginTop: t.spacing.lg },
-  selected: { backgroundColor: t.colors.brandTertiary, color: t.colors.brand },
-  backdrop: { flex: 1, backgroundColor: 'rgba(11,37,69,0.35)' },
-  sheet: { backgroundColor: t.colors.surfaceSecondary, borderTopLeftRadius: t.radius.lg, borderTopRightRadius: t.radius.lg, paddingHorizontal: t.spacing.xl, paddingTop: t.spacing.md, maxHeight: '75%' },
+  resumed: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, marginTop: t.spacing.md, padding: t.spacing.md, borderRadius: t.radius.md, backgroundColor: t.colors.brandTertiary },
+  article: { fontFamily: fontFamily.regular, fontSize: 18, lineHeight: 32, color: t.colors.onSurface, marginTop: t.spacing.xl, letterSpacing: 0.1 },
+  selected: { backgroundColor: t.stage.highlightBg, color: t.stage.highlightInk, borderRadius: 4 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(11,37,69,0.16)' },
+  sheet: { backgroundColor: t.colors.surfaceSecondary, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: t.spacing.xl, paddingTop: t.spacing.md, maxHeight: '72%', ...t.shadow.lg },
   handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: t.colors.borderStrong, alignSelf: 'center', marginBottom: t.spacing.lg },
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
   inSentence: { marginTop: 12, paddingLeft: t.spacing.md, borderLeftWidth: 3, borderLeftColor: t.colors.accent },
   sheetActions: { flexDirection: 'row', gap: t.spacing.md, marginTop: t.spacing.xl },
   fullEntry: { minHeight: t.layout.minTouch, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  block: { marginTop: t.spacing.xl, paddingTop: t.spacing.lg, borderTopWidth: 1, borderTopColor: t.colors.divider, gap: 6 },
+  block: { marginTop: t.spacing.xxl, paddingTop: t.spacing.lg, borderTopWidth: 1, borderTopColor: t.colors.divider, gap: 6 },
   done: { gap: 8, marginTop: 12 },
   wordChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: t.radius.sm, borderWidth: 1, borderColor: t.colors.border, minHeight: 40 },
   vocabRow: { flexDirection: 'row', gap: t.spacing.sm, alignItems: 'baseline', minHeight: 32 },

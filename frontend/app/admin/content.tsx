@@ -10,6 +10,7 @@ import { Chip } from '@/src/components/Chip';
 import { Icon } from '@/src/components/Icon';
 import { Input } from '@/src/components/Input';
 import { ScrollView } from '@/src/components/Scrollable';
+import { useDebouncedValue } from '@/src/hooks/useDebouncedValue';
 import { ApiError } from '@/src/api/client';
 import { adminApi, type ContentV2Kind, type LibraryStatus } from '@/src/api/admin';
 import { AdminHeader, Loading, StatusBadge, Tag, adminStyles } from '@/src/components/admin/AdminUI';
@@ -54,8 +55,12 @@ export default function AdminContentV2() {
   const [bulkReason, setBulkReason] = useState('');
   const [bulkReviewed, setBulkReviewed] = useState(false);
 
-  const f = { q: search, status, group, collection, level, flag, offset, limit: PAGE };
-  const q = useQuery({ queryKey: ['admin-content-v2', kind, f], queryFn: () => adminApi.contentV2(kind, f) });
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const f = { q: debouncedSearch, status, group, collection, level, flag, offset, limit: PAGE };
+  const q = useQuery({
+    queryKey: ['admin-content-v2', kind, f],
+    queryFn: ({ signal }) => adminApi.contentV2(kind, f, signal),
+  });
   const detailQ = useQuery({ queryKey: ['admin-content-v2-item', kind, open], enabled: !!open,
     queryFn: () => adminApi.contentV2Item(kind, open as string) });
   const data = q.data;

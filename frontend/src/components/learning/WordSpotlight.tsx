@@ -40,7 +40,7 @@ export function WordSpotlight({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={`Word spotlight: ${word.headword}. ${word.simple_definition}`}
-      style={[styles.wrap, { backgroundColor: stage.wordBg }]}
+      style={[styles.wrap, { backgroundColor: stage.wordBg, borderColor: stage.wordBorder }]}
     >
       <View style={styles.topRow}>
         <View style={styles.eyebrowRow}>
@@ -55,7 +55,7 @@ export function WordSpotlight({
       <AppText
         family="display"
         weight="bold"
-        size={38}
+        size={34}
         color={stage.wordInk}
         style={styles.headword}
         numberOfLines={2}
@@ -64,14 +64,25 @@ export function WordSpotlight({
       </AppText>
 
       {word.phonetic || word.part_of_speech ? (
-        <AppText variant="caption" color={stage.wordMuted} style={styles.meta}>
-          {[word.phonetic, word.part_of_speech].filter(Boolean).join(' · ')}
-        </AppText>
+        <View style={styles.metaRow}>
+          {word.phonetic ? (
+            <View style={[styles.ipaPill, { backgroundColor: colors.surface, borderColor: stage.wordBorder }]}>
+              <AppText variant="caption" weight="medium" color={stage.wordInk}>
+                {word.phonetic}
+              </AppText>
+            </View>
+          ) : null}
+          {word.part_of_speech ? (
+            <AppText variant="caption" color={stage.wordMuted} style={styles.pos}>
+              {word.part_of_speech}
+            </AppText>
+          ) : null}
+        </View>
       ) : null}
 
       <View style={styles.quoteBar}>
         <View style={[styles.quoteStripe, { backgroundColor: stage.heroCtaBg }]} />
-        <AppText variant="body" color={stage.wordInk} style={styles.meaning} numberOfLines={3}>
+        <AppText variant="body" color={stage.wordInk} style={styles.meaning} numberOfLines={2}>
           {word.simple_definition}
         </AppText>
       </View>
@@ -79,9 +90,9 @@ export function WordSpotlight({
       <View style={styles.linkRow}>
         <View style={[styles.ctaPill, { backgroundColor: stage.highlightBg }]}>
           <AppText variant="caption" weight="semibold" color={stage.highlightInk}>
-            Discover meaning &amp; examples
+            Explore word &amp; examples
           </AppText>
-          <Icon name="arrow-right" size={15} color={stage.highlightInk} />
+          <Icon name="arrow-right" size={14} color={stage.highlightInk} />
         </View>
       </View>
     </TactilePress>
@@ -90,9 +101,9 @@ export function WordSpotlight({
 
 const useStyles = makeStyles((t) => ({
   wrap: {
-    marginTop: t.spacing.xl,
-    padding: t.spacing.xl,
+    padding: t.spacing.lg,
     borderRadius: t.radius.lg,
+    borderWidth: 1,
   },
   topRow: {
     flexDirection: 'row',
@@ -118,19 +129,31 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 1,
   },
   headword: {
-    marginTop: 10,
-    lineHeight: 44,
-    letterSpacing: -0.8,
+    marginTop: 6,
+    lineHeight: 40,
+    letterSpacing: -0.7,
   },
-  meta: {
-    marginTop: 2,
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: t.spacing.sm,
+    marginTop: 4,
+  },
+  ipaPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: t.radius.pill,
+    borderWidth: 1,
+  },
+  pos: {
     fontStyle: 'italic',
   },
   quoteBar: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    gap: t.spacing.md,
-    marginTop: t.spacing.md,
+    gap: t.spacing.sm + 2,
+    marginTop: t.spacing.sm + 2,
   },
   quoteStripe: {
     width: 3.5,
@@ -138,19 +161,19 @@ const useStyles = makeStyles((t) => ({
   },
   meaning: {
     flex: 1,
-    lineHeight: 22,
+    lineHeight: 21,
   },
   linkRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: t.spacing.lg,
+    marginTop: t.spacing.md,
   },
   ctaPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: t.radius.pill,
   },
 }));

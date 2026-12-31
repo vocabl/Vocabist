@@ -1,40 +1,56 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Pressable, ActivityIndicator } from 'react-native';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 import { Icon } from '../Icon';
-import { playWordPronunciation, type PlaySource, type WordAudio } from '@/src/utils/audio';
+import { cachedWordAudio, playWordPronunciation, prefetchWordAudio, type PlaySource, type WordAudio } from '@/src/utils/audio';
 import { sourceLine } from '@/src/utils/pronunciation';
 
 type Props = { wordId: string; headword: string };
 
 /**
  * Listen button with optional US/UK recordings and a slow replay (recordings are slowed with
- * pitch correction; the device voice speaks more slowly). The source line only appears after
- * audio really started; a failure shows a quiet inline message.
+ * pitch correction; the device voice speaks more slowly). Prefetches metadata quietly on mount
+ * so tapping Listen starts promptly without stuck spinners or overlapping playback.
  */
 export function PronunciationControls({ wordId, headword }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
-  const [audio, setAudio] = useState<WordAudio | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [audio, setAudio] = useState<WordAudio | null>(() => cachedWordAudio(wordId));
+  const [activeKey, setActiveKey] = useState<string | null>(null);
   const [source, setSource] = useState<PlaySource | null>(null);
-
   const [slow, setSlow] = useState(false);
   const [played, setPlayed] = useState<'us' | 'uk' | null>(null);
+  const aliveRef = useRef(true);
+  const reqRef = useRef(0);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    if (!cachedWordAudio(wordId)) {
+      prefetchWordAudio(wordId).then((res) => {
+        if (aliveRef.current && res) setAudio(res);
+      });
+    }
+    return () => { aliveRef.current = false; };
+  }, [wordId]);
 
   const play = async (accent?: 'us' | 'uk', slower = false) => {
-    if (loading) return;
-    setLoading(true);
+    const key = slower ? 'slow' : (accent ?? 'listen');
+    if (activeKey === key) return;
+    const myReq = ++reqRef.current;
+    setActiveKey(key);
     setSource(null);
     setSlow(slower);
     try {
-      const res = await playWordPronunciation(wordId, headword, accent, audio, slower);
+      const res = await playWordPronunciation(wordId, headword, accent, audio ?? cachedWordAudio(wordId), slower);
+      if (!aliveRef.current || reqRef.current !== myReq) return;
       if (res.audio) setAudio(res.audio);
       setPlayed(res.played ?? null);
       setSource(res.source);
+    } catch {
+      if (aliveRef.current && reqRef.current === myReq) setSource('none');
     } finally {
-      setLoading(false);
+      if (aliveRef.current && reqRef.current === myReq) setActiveKey(null);
     }
   };
 
@@ -47,23 +63,43 @@ export function PronunciationControls({ wordId, headword }: Props) {
           style={({ pressed }) => [styles.listen, pressed && styles.pressed]}
           accessibilityRole="button"
           accessibilityLabel={`Listen to the pronunciation of ${headword}`}
-          accessibilityState={{ busy: loading }}
+          accessibilityState={{ busy: activeKey === 'listen' }}
         >
-          {loading ? <ActivityIndicator size="small" color={colors.brand} /> : <Icon name="volume-high" size={20} color={colors.brand} />}
-          <AppText variant="label" color={colors.brand}>{loading ? 'Loading…' : 'Listen'}</AppText>
+          {activeKey === 'listen' ? <ActivityIndicator size="small" color={colors.brand} /> : <Icon name="volume-high" size={20} color={colors.brand} />}
+          <AppText variant="label" color={colors.brand}>{activeKey === 'listen' ? 'Loading…' : 'Listen'}</AppText>
         </Pressable>
-        <Pressable testID="pron-slow" onPress={() => play(undefined, true)} style={styles.accent} accessibilityRole="button"
-          accessibilityLabel={`Listen to ${headword} slowly`}>
-          <AppText variant="label" color={colors.onSurfaceTertiary}>Slow</AppText>
+        <Pressable
+          testID="pron-slow"
+          onPress={() => play(undefined, true)}
+          style={({ pressed }) => [styles.accent, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel={`Listen to ${headword} slowly`}
+          accessibilityState={{ busy: activeKey === 'slow' }}
+        >
+          {activeKey === 'slow' ? <ActivityIndicator size="small" color={colors.brand} /> : <AppText variant="label" color={colors.onSurfaceTertiary}>Slow</AppText>}
         </Pressable>
         {audio?.us_url ? (
-          <Pressable testID="pron-us" onPress={() => play('us')} style={styles.accent} accessibilityRole="button" accessibilityLabel="Play US pronunciation">
-            <AppText variant="label" color={colors.onSurfaceTertiary}>US</AppText>
+          <Pressable
+            testID="pron-us"
+            onPress={() => play('us')}
+            style={({ pressed }) => [styles.accent, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Play US pronunciation"
+            accessibilityState={{ busy: activeKey === 'us' }}
+          >
+            {activeKey === 'us' ? <ActivityIndicator size="small" color={colors.brand} /> : <AppText variant="label" color={colors.onSurfaceTertiary}>US</AppText>}
           </Pressable>
         ) : null}
         {audio?.uk_url ? (
-          <Pressable testID="pron-uk" onPress={() => play('uk')} style={styles.accent} accessibilityRole="button" accessibilityLabel="Play UK pronunciation">
-            <AppText variant="label" color={colors.onSurfaceTertiary}>UK</AppText>
+          <Pressable
+            testID="pron-uk"
+            onPress={() => play('uk')}
+            style={({ pressed }) => [styles.accent, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Play UK pronunciation"
+            accessibilityState={{ busy: activeKey === 'uk' }}
+          >
+            {activeKey === 'uk' ? <ActivityIndicator size="small" color={colors.brand} /> : <AppText variant="label" color={colors.onSurfaceTertiary}>UK</AppText>}
           </Pressable>
         ) : null}
       </View>

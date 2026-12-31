@@ -165,6 +165,7 @@ const en = {
   'prefs.saving': 'Saving…',
   'prefs.comingLater': 'Coming in a later update',
   'prefs.notifyUnavailable': "Reminders aren't available yet, so these are off and can't be turned on. Vocabist won't ask for notification permission until reminders exist.",
+  'prefs.notifyRoadmap': 'On-device daily, review and streak reminders will turn on after the next Android build includes the local notification module and POST_NOTIFICATIONS permission.',
   'prefs.translationNote': 'Also used for “Show in your language” on word pages.',
   'prefs.accentNote': 'Pronunciation audio is chosen separately on this device (Profile → Learning preferences → Pronunciation audio).',
   'prefs.savedNotActive': "Saved for a later update. It doesn't change anything yet.",

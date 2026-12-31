@@ -198,6 +198,8 @@ function WordLesson({ id }: { id: string }) {
   // padding (sizes are reported reliably on every platform; positions are not on web).
   const [practiceH, setPracticeH] = useState<number | null>(null);
   const [contentH, setContentH] = useState<number | null>(null);
+  const [scrollViewportH, setScrollViewportH] = useState<number>(viewportH);
+  const [stickyH, setStickyH] = useState<number>(76);
   const [scrollY, setScrollY] = useState(0);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [meaningHidden, setMeaningHidden] = useState(false);
@@ -207,9 +209,11 @@ function WordLesson({ id }: { id: string }) {
   const [extraMeaningsOpen, setExtraMeaningsOpen] = useState(false);
   const [dnaExpanded, setDnaExpanded] = useState(false);
   useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
-    return () => { show.remove(); hide.remove(); };
+    const showDid = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
+    const hideDid = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    const showWill = Keyboard.addListener('keyboardWillShow', () => setKeyboardOpen(true));
+    const hideWill = Keyboard.addListener('keyboardWillHide', () => setKeyboardOpen(false));
+    return () => { showDid.remove(); hideDid.remove(); showWill.remove(); hideWill.remove(); };
   }, []);
 
   // ---- derived lesson data (only what is stored) ----------------------------
@@ -240,12 +244,27 @@ function WordLesson({ id }: { id: string }) {
     it.id ? go(`/word/${it.id}`) : go(`/(tabs)/discover?q=${encodeURIComponent(it.headword)}&t=${Date.now()}`);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/discover'));
+  const scrolledPastHero = !!w && scrollY > 120;
 
   const topBar = (
-    <View style={[styles.topBar, w ? { backgroundColor: stage.wordBg } : null, { paddingTop: insets.top + 4 }]}>
+    <View
+      style={[
+        styles.topBar,
+        w ? { backgroundColor: scrolledPastHero ? colors.surface : stage.wordBg } : null,
+        scrolledPastHero ? { borderBottomWidth: 1, borderBottomColor: colors.divider } : null,
+        { paddingTop: insets.top + 4 },
+      ]}
+    >
       <Pressable testID="word-back-button" onPress={back} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" style={styles.iconBtn}>
         <Icon name="chevron-left" size={28} color={colors.onSurface} />
       </Pressable>
+      {scrolledPastHero && w ? (
+        <AppText variant="bodyStrong" family="display" numberOfLines={1} style={styles.topBarTitle}>
+          {w.headword}
+        </AppText>
+      ) : (
+        <View style={{ flex: 1 }} />
+      )}
       {w ? (
         <Pressable
           testID="word-save-button"
@@ -295,10 +314,10 @@ function WordLesson({ id }: { id: string }) {
   const mastery = d?.progress ? Math.round(d.progress.mastery_score) : null;
   const ipa = ipaLine(w);
   const startPractice = () => go(`/session?source=word&ref=${w.id}`);
-  const bottomPad = insets.bottom + 40;
+  const bottomPad = insets.bottom + 104;
   const practiceTop = practiceH !== null && contentH !== null ? contentH - bottomPad - practiceH : null;
-  // Shown until the inline practice section scrolls into view (or while its position is unknown).
-  const showSticky = !keyboardOpen && (practiceTop === null || scrollY + viewportH - 140 < practiceTop);
+  // Shown until the inline practice section scrolls into view above the sticky bar (or while its position is unknown).
+  const showSticky = !keyboardOpen && (practiceTop === null || scrollY + scrollViewportH - stickyH - 12 < practiceTop);
   const hasRemember = !!(w.mnemonic || w.common_mistakes);
   const hasRelated = lesson.syn.length + lesson.ant.length + lesson.conf.length + lesson.related.length > 0;
   const hasFamily = (d?.family?.length ?? 0) > 0 || lesson.parts.length > 0;
@@ -312,9 +331,10 @@ function WordLesson({ id }: { id: string }) {
       <KeyboardAwareScrollView
         bottomOffset={24}
         keyboardShouldPersistTaps="handled"
+        onLayout={(e: LayoutChangeEvent) => setScrollViewportH(e.nativeEvent.layout.height)}
         onScroll={(e) => setScrollY(e.nativeEvent.contentOffset.y)}
         onContentSizeChange={(_w, h) => setContentH(h)}
-        scrollEventThrottle={64}
+        scrollEventThrottle={32}
         contentContainerStyle={[styles.body, { paddingBottom: bottomPad }]}
         showsVerticalScrollIndicator={false}
       >
@@ -451,7 +471,7 @@ function WordLesson({ id }: { id: string }) {
                 <View style={[styles.recallCheckBox, { backgroundColor: colors.brandTertiary }]} testID="word-recall-check">
                   <AppText variant="caption" weight="semibold" color={colors.onSurface}>
                     {recallCheck === 'recalled'
-                      ? 'Nice recall! A quick practice session locks this into FSRS-6.'
+                      ? 'Nice recall! A quick practice session locks this into long-term memory.'
                       : recallCheck === 'clue'
                         ? 'Good catch — read the examples below to anchor it.'
                         : 'How did your recall go?'}
@@ -487,16 +507,15 @@ function WordLesson({ id }: { id: string }) {
             <View style={{ marginTop: 18, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.divider, gap: 8 }} testID="word-dna-summary">
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                 <AppText variant="caption" color={colors.muted} style={{ flex: 1 }}>
-                  {`Word DNA · ${d.word_dna.completeness.populated}/${d.word_dna.completeness.total} layers (${d.word_dna.provenance.source})`}
+                  {`${friendlyProvenance(d.word_dna.provenance.source)} · ${d.word_dna.completeness.populated} of ${d.word_dna.completeness.total} guide details`}
                 </AppText>
                 <AppText variant="caption" weight="semibold" color={colors.brand}>
-                  {`${d.word_dna.completeness.score}%`}
+                  {guideQualityLabel(d.word_dna.completeness.score)}
                 </AppText>
               </View>
-              <ProgressBar value={d.word_dna.completeness.score / 100} height={5} color={colors.brand} />
               {d.word_dna.provenance.etymology_status === 'blocked_unverified' ? (
                 <AppText variant="caption" color={colors.muted} testID="word-dna-etymology-status">
-                  Etymology: pending verified source
+                  Word origin will appear once verified by an editor.
                 </AppText>
               ) : null}
               {d.word_dna.learning_stages && d.word_dna.learning_stages.length > 0 ? (
@@ -507,7 +526,7 @@ function WordLesson({ id }: { id: string }) {
                     style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}
                   >
                     <AppText variant="caption" weight="semibold" color={colors.brand}>
-                      {dnaExpanded ? 'Hide learning stages' : `Inspect ${d.word_dna.learning_stages.length} learning stages`}
+                      {dnaExpanded ? 'Hide learning steps' : `See ${d.word_dna.learning_stages.length} learning steps`}
                     </AppText>
                     <Icon name={dnaExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.brand} />
                   </Pressable>
@@ -563,15 +582,15 @@ function WordLesson({ id }: { id: string }) {
                 <AppText variant="caption" color={colors.onSurfaceTertiary}>
                   {d.adaptive_context.review_status.is_due
                     ? (d.adaptive_context.review_status.is_overdue
-                      ? 'FSRS-6 review status: Overdue for scheduled review'
-                      : 'FSRS-6 review status: Due for scheduled review')
+                      ? 'Overdue — ready for a quick refresh'
+                      : 'Ready for your next review')
                     : (d.adaptive_context.review_status.next_review_at
-                      ? `FSRS-6 review status: Scheduled (${d.adaptive_context.review_status.status})`
-                      : `FSRS-6 review status: ${d.adaptive_context.review_status.status}`)}
+                      ? 'Scheduled to keep it fresh in memory'
+                      : friendlyStatus(d.adaptive_context.review_status.status) || 'Not started yet')}
                 </AppText>
                 {d.adaptive_context.is_weak ? (
                   <AppText variant="caption" color={colors.onSurface} testID="word-adaptive-weakness">
-                    {`Needs reinforcement (${d.adaptive_context.evidence_level} evidence): ${d.adaptive_context.weakness_reasons.join(' · ')}`}
+                    {`Worth a closer look: ${d.adaptive_context.weakness_reasons.join(' · ')}`}
                   </AppText>
                 ) : null}
                 {d.adaptive_context.confusion_pairs.length > 0 ? (
@@ -589,7 +608,7 @@ function WordLesson({ id }: { id: string }) {
                   >
                     <View style={{ flex: 1 }}>
                       <AppText variant="bodyStrong" color={colors.brand}>
-                        {`${d.adaptive_context.recommended_action.category === 'scheduled_review' ? 'Scheduled review' : 'Adaptive practice'}: ${d.adaptive_context.recommended_action.title}`}
+                        {`${d.adaptive_context.recommended_action.category === 'scheduled_review' ? 'Next review' : 'Extra practice'}: ${d.adaptive_context.recommended_action.title}`}
                       </AppText>
                       <AppText variant="caption" color={colors.muted}>
                         {d.adaptive_context.recommended_action.reason}
@@ -609,7 +628,7 @@ function WordLesson({ id }: { id: string }) {
                   key={ex.exam_slug}
                   onPress={() => router.push(`/exam/${ex.exam_slug}` as any)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${ex.exam_name} exam relevance (${ex.verification_status})`}
+                  accessibilityLabel={`${ex.exam_name} exam word list`}
                   style={{
                     paddingHorizontal: 10,
                     paddingVertical: 4,
@@ -618,7 +637,7 @@ function WordLesson({ id }: { id: string }) {
                   }}
                 >
                   <AppText variant="caption" color={colors.onSurfaceTertiary}>
-                    {`${ex.exam_name} · ${ex.verification_status === 'verified' ? 'verified' : ex.verification_status}`}
+                    {ex.verification_status === 'verified' ? `${ex.exam_name} · Verified` : ex.exam_name}
                   </AppText>
                 </Pressable>
               ))}
@@ -946,7 +965,11 @@ function WordLesson({ id }: { id: string }) {
       </KeyboardAwareScrollView>
 
       {showSticky ? (
-        <View style={[styles.sticky, { paddingBottom: insets.bottom + 10 }]} testID="word-sticky-practice">
+        <View
+          onLayout={(e: LayoutChangeEvent) => setStickyH(e.nativeEvent.layout.height)}
+          style={[styles.sticky, { paddingBottom: insets.bottom + 10 }]}
+          testID="word-sticky-practice"
+        >
           <View style={styles.stickyInner}>
             <Button label={ctaLabel(status)} icon="play" onPress={startPractice} testID="word-practice-sticky" accessibilityLabel={`${ctaLabel(status)}: ${w.headword}`} />
           </View>
@@ -957,6 +980,32 @@ function WordLesson({ id }: { id: string }) {
 }
 
 // ---- helpers ------------------------------------------------------------------
+
+function friendlyProvenance(source: string | undefined): string {
+  switch ((source ?? '').toUpperCase()) {
+    case 'HUMAN':
+    case 'CURATED':
+    case 'VERIFIED':
+    case 'DICTIONARY':
+    case 'WORD_BANK':
+    case 'SEED':
+      return 'Verified entry';
+    case 'HYBRID':
+      return 'Reviewed guide';
+    case 'AI_GENERATED':
+    case 'AI':
+      return 'Learning guide';
+    default:
+      return 'Word guide';
+  }
+}
+
+function guideQualityLabel(score: number | undefined): string {
+  const s = Number(score ?? 0);
+  if (s >= 85) return 'Complete guide';
+  if (s >= 60) return 'Rich guide';
+  return 'Core guide';
+}
 
 function storedTranslations(t: Word['translations']): { lang: string; text: string }[] {
   if (!t) return [];
@@ -1016,10 +1065,11 @@ const useStyles = makeStyles((t) => ({
   metIn: { gap: 2, paddingVertical: 6, minHeight: 44, justifyContent: 'center' },
   container: { flex: 1, backgroundColor: t.colors.surface },
   topBar: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: t.layout.screenPadding, paddingBottom: 4,
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: t.spacing.sm,
+    paddingHorizontal: t.layout.screenPadding, paddingBottom: 6,
     width: '100%', maxWidth: t.layout.maxContentWidth + 2 * t.spacing.sm, alignSelf: 'center',
   },
+  topBarTitle: { flex: 1, textAlign: 'center', fontSize: 18, color: t.colors.onSurface },
   iconBtn: {
     width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
     overflow: 'hidden',

@@ -76,6 +76,7 @@ const de: Partial<Messages> = {
   'prefs.saving': 'Wird gespeichert…',
   'prefs.comingLater': 'Kommt in einem späteren Update',
   'prefs.notifyUnavailable': 'Erinnerungen gibt es noch nicht, daher sind sie aus und lassen sich nicht einschalten. Vocabist fragt erst nach der Mitteilungsberechtigung, wenn es Erinnerungen gibt.',
+  'prefs.notifyRoadmap': 'Tägliche Erinnerungen, Wiederholungs- und Serien-Erinnerungen werden aktiv, sobald der nächste Android-Build das lokale Modul und die POST_NOTIFICATIONS-Berechtigung enthält.',
   'prefs.translationNote': 'Wird auch für „In deiner Sprache anzeigen“ auf Wortseiten verwendet.',
   'prefs.accentNote': 'Die Aussprache-Audios wählst du separat auf diesem Gerät (Profil → Lerneinstellungen → Aussprache-Audio).',
   'prefs.savedNotActive': 'Für ein späteres Update gespeichert. Es ändert noch nichts.',

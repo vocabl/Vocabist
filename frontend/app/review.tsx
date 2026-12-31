@@ -157,11 +157,13 @@ export default function Review() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <AppText variant="overline" color={stage.heroProgress}>
-                      {totalDue > 0 ? 'Keep the words you know' : 'All caught up'}
+                      {slippingQ.isError ? 'Review unavailable' : totalDue > 0 ? 'Keep the words you know' : 'All caught up'}
                     </AppText>
                     <AppText family="display" weight="bold" size={26} color={stage.heroInk} style={{ marginTop: 2, lineHeight: 32 }}>
                       {loading
                         ? '…'
+                        : slippingQ.isError
+                        ? "Couldn't check due words"
                         : totalDue > 0
                         ? `${totalDue} word${totalDue === 1 ? '' : 's'} to review`
                         : "You're on top of review"}

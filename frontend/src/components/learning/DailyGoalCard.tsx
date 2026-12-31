@@ -90,12 +90,22 @@ export function DailyGoalCard({
     <View style={[styles.stage, { backgroundColor: stage.heroBg }]} testID={testID}>
       <View style={styles.heroRow}>
         <View style={styles.heroCopy}>
-          <View style={styles.eyebrowPill}>
-            <AppText variant="overline" numberOfLines={1} color={stage.heroInk} style={styles.overline}>
-              {firstSession ? 'First session · Ready' : complete ? 'Goal complete' : "Today's journey"}
-            </AppText>
+          <View style={styles.eyebrowRow}>
+            <View style={styles.eyebrowPill}>
+              <AppText variant="overline" numberOfLines={1} color={stage.heroInk} style={styles.overline}>
+                {firstSession ? 'First session · Ready' : complete ? 'Goal complete' : "Today's journey"}
+              </AppText>
+            </View>
+            {streakText ? (
+              <View style={styles.streakInline}>
+                <Icon name="fire" size={13} color={stage.heroProgress} />
+                <AppText variant="caption" color={stage.heroMuted} numberOfLines={1} testID="daily-goal-streak" style={{ flexShrink: 1 }}>
+                  {streakText}
+                </AppText>
+              </View>
+            ) : null}
           </View>
-          <AppText variant="title" color={stage.heroInk} accessibilityRole="header" style={styles.title}>
+          <AppText variant="title" size={21} color={stage.heroInk} accessibilityRole="header" style={styles.title}>
             {complete ? completeTitle : goalLabel({ done, target })}
           </AppText>
           {note ? (
@@ -105,8 +115,8 @@ export function DailyGoalCard({
           ) : null}
         </View>
         <ProgressRing
-          size={86}
-          strokeWidth={8}
+          size={68}
+          strokeWidth={7}
           progress={ratio}
           color={complete ? '#5CE6A0' : stage.heroProgress}
           track={stage.heroTrack}
@@ -116,19 +126,16 @@ export function DailyGoalCard({
           centerNode={
             complete ? (
               <View style={styles.ringCenter}>
-                <Icon name="check-bold" size={24} color="#5CE6A0" />
-                <AppText variant="overline" color="#5CE6A0" style={{ fontSize: 10, marginTop: 1 }}>
-                  Done
-                </AppText>
+                <Icon name="check-bold" size={22} color="#5CE6A0" />
               </View>
             ) : firstSession ? (
-              <Icon name="book-open-page-variant-outline" size={28} color={stage.heroProgress} />
+              <Icon name="book-open-page-variant-outline" size={24} color={stage.heroProgress} />
             ) : (
               <View style={styles.ringCenter}>
-                <AppText family="display" weight="bold" size={22} color={stage.heroInk} style={{ lineHeight: 24 }} numberOfLines={1}>
+                <AppText family="display" weight="bold" size={19} color={stage.heroInk} style={{ lineHeight: 21 }} numberOfLines={1}>
                   {done}
                 </AppText>
-                <AppText variant="caption" color={stage.heroMuted} style={{ fontSize: 11, lineHeight: 13 }} numberOfLines={1}>
+                <AppText variant="caption" color={stage.heroMuted} style={{ fontSize: 10, lineHeight: 12 }} numberOfLines={1}>
                   {`of ${target}`}
                 </AppText>
               </View>
@@ -137,9 +144,15 @@ export function DailyGoalCard({
         />
       </View>
 
-      {/* Daily Journey Milestone Stepper derived from real server goal progress */}
+      {/* Compact Daily Journey Milestone Stepper derived from real server goal progress */}
       {!firstSession && target > 0 ? (
-        <View style={styles.journeyRow} testID="daily-goal-journey">
+        <Pressable
+          onPress={secondaryAction?.onPress ?? onPrimaryPress}
+          accessibilityRole="button"
+          accessibilityLabel={secondaryAction?.label ?? 'View daily progress'}
+          style={({ pressed }) => [styles.journeyRow, pressed && { opacity: 0.82 }]}
+          testID="daily-goal-journey"
+        >
           {milestones.map((ms, idx) => (
             <React.Fragment key={ms.key}>
               {idx > 0 ? (
@@ -160,7 +173,7 @@ export function DailyGoalCard({
                     },
                   ]}
                 >
-                  {ms.reached ? <Icon name="check" size={11} color="#121923" /> : null}
+                  {ms.reached ? <Icon name="check" size={10} color="#121923" /> : null}
                 </View>
                 <AppText
                   variant="caption"
@@ -173,7 +186,7 @@ export function DailyGoalCard({
               </View>
             </React.Fragment>
           ))}
-        </View>
+        </Pressable>
       ) : null}
 
       {firstSession && planTags && planTags.length > 0 ? (
@@ -188,60 +201,56 @@ export function DailyGoalCard({
 
       {next ? (
         <View style={styles.infoRow}>
-          <Icon name="compass-outline" size={16} color={stage.heroProgress} />
-          <AppText variant="caption" color={stage.heroInk} style={styles.infoText} testID="daily-goal-next">
+          <Icon name="compass-outline" size={14} color={stage.heroProgress} />
+          <AppText variant="caption" color={stage.heroInk} style={styles.infoText} testID="daily-goal-next" numberOfLines={2}>
             {next}
           </AppText>
         </View>
       ) : null}
-      {streakText ? (
-        <View style={styles.streakRow}>
-          <Icon name="fire" size={15} color={stage.heroProgress} />
-          <AppText variant="caption" color={stage.heroMuted} style={styles.infoText} testID="daily-goal-streak">
-            {streakText}
-          </AppText>
-        </View>
-      ) : null}
 
-      <Animated.View style={[styles.ctaWrap, ctaAnim]}>
-        <Pressable
-          testID={primaryAction.testID}
-          onPress={onPrimaryPress}
-          onPressIn={() => {
-            if (!reducedMotion) scale.set(withSpring(0.975, SPRING_CONFIG));
-          }}
-          onPressOut={() => {
-            if (!reducedMotion) scale.set(withSpring(1, SPRING_CONFIG));
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={primaryAction.label}
-          style={({ pressed }) => [
-            styles.ctaBtn,
-            {
-              backgroundColor: stage.heroCtaBg,
-              borderBottomWidth: pressed ? 1 : 3.5,
-              borderBottomColor: stage.heroCtaLip,
-            },
-            pressed && { transform: [{ translateY: 2 }], opacity: 0.96 },
-          ]}
-        >
-          <Icon name={complete ? 'lightning-bolt' : 'play'} size={20} color={stage.heroCtaInk} />
-          <AppText weight="semibold" size={16} color={stage.heroCtaInk}>
-            {primaryAction.label}
-          </AppText>
-        </Pressable>
-      </Animated.View>
+      <View style={styles.actionsRow}>
+        <Animated.View style={[styles.ctaFlex, ctaAnim]}>
+          <Pressable
+            testID={primaryAction.testID}
+            onPress={onPrimaryPress}
+            onPressIn={() => {
+              if (!reducedMotion) scale.set(withSpring(0.975, SPRING_CONFIG));
+            }}
+            onPressOut={() => {
+              if (!reducedMotion) scale.set(withSpring(1, SPRING_CONFIG));
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={primaryAction.label}
+            style={({ pressed }) => [
+              styles.ctaBtn,
+              {
+                backgroundColor: stage.heroCtaBg,
+                borderBottomWidth: pressed ? 1 : 3,
+                borderBottomColor: stage.heroCtaLip,
+              },
+              pressed && { transform: [{ translateY: 1.5 }], opacity: 0.96 },
+            ]}
+          >
+            <Icon name={complete ? 'lightning-bolt' : 'play'} size={18} color={stage.heroCtaInk} />
+            <AppText weight="semibold" size={15} color={stage.heroCtaInk} numberOfLines={1}>
+              {primaryAction.label}
+            </AppText>
+          </Pressable>
+        </Animated.View>
 
-      {secondaryAction ? (
-        <Pressable
-          onPress={secondaryAction.onPress}
-          testID={secondaryAction.testID}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.secondary, pressed && { opacity: 0.7 }]}
-        >
-          <AppText variant="label" color={stage.heroInk}>{secondaryAction.label}</AppText>
-        </Pressable>
-      ) : null}
+        {secondaryAction ? (
+          <Pressable
+            onPress={secondaryAction.onPress}
+            testID={secondaryAction.testID}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.secondaryPill, pressed && { opacity: 0.72 }]}
+          >
+            <AppText variant="caption" weight="semibold" color={stage.heroInk} numberOfLines={1}>
+              {secondaryAction.label}
+            </AppText>
+          </Pressable>
+        ) : null}
+      </View>
 
       <View style={[styles.metricsTray, { backgroundColor: colors.surface }]}>
         {firstSession ? (
@@ -258,18 +267,30 @@ export function DailyGoalCard({
 const useStyles = makeStyles((t) => ({
   stage: {
     borderRadius: t.radius.lg,
-    padding: t.spacing.lg,
+    padding: t.spacing.md + 2,
     overflow: 'hidden',
     ...t.shadow.md,
   },
   heroRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: t.spacing.lg,
+    gap: t.spacing.md,
   },
   heroCopy: {
     flex: 1,
     minWidth: 0,
+  },
+  eyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: t.spacing.sm,
+  },
+  streakInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    flexShrink: 1,
   },
   ringCenter: {
     alignItems: 'center',
@@ -278,8 +299,8 @@ const useStyles = makeStyles((t) => ({
   journeyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: t.spacing.md,
-    paddingVertical: t.spacing.sm,
+    marginTop: t.spacing.sm + 2,
+    paddingVertical: 6,
     paddingHorizontal: t.spacing.sm + 2,
     borderRadius: t.radius.md,
     backgroundColor: 'rgba(255,255,255,0.09)',
@@ -291,8 +312,8 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 0,
   },
   journeyDot: {
-    width: 16,
-    height: 16,
+    width: 15,
+    height: 15,
     borderRadius: 8,
     borderWidth: 1,
     alignItems: 'center',
@@ -307,77 +328,83 @@ const useStyles = makeStyles((t) => ({
   },
   eyebrowPill: {
     alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     borderRadius: t.radius.pill,
     backgroundColor: 'rgba(255,255,255,0.16)',
   },
   overline: {
     letterSpacing: 0.6,
     textTransform: 'uppercase',
+    fontSize: 10,
   },
   title: {
-    marginTop: 8,
+    marginTop: 6,
+    lineHeight: 26,
   },
   note: {
-    marginTop: 5,
+    marginTop: 2,
   },
   tagsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-    marginTop: t.spacing.md,
+    marginTop: t.spacing.sm,
   },
   tag: {
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: t.radius.pill,
     backgroundColor: 'rgba(255,255,255,0.14)',
   },
   infoRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: t.spacing.sm,
-    marginTop: t.spacing.md,
-  },
-  streakRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: t.spacing.sm,
-    marginTop: 4,
+    alignItems: 'center',
+    gap: 6,
+    marginTop: t.spacing.sm,
   },
   infoText: {
     flex: 1,
   },
-  ctaWrap: {
-    marginTop: t.spacing.lg,
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: t.spacing.sm,
+    marginTop: t.spacing.md,
+  },
+  ctaFlex: {
+    flex: 1,
+    minWidth: 170,
   },
   ctaBtn: {
-    minHeight: 54,
+    minHeight: 46,
     borderRadius: t.radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: t.spacing.sm,
-    paddingHorizontal: t.spacing.xl,
+    gap: 6,
+    paddingHorizontal: t.spacing.lg,
   },
-  secondary: {
-    minHeight: t.layout.minTouch,
+  secondaryPill: {
+    minHeight: 46,
+    paddingHorizontal: t.spacing.md,
+    borderRadius: t.radius.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 4,
   },
   metricsTray: {
-    marginTop: t.spacing.md,
-    backgroundColor: 'rgba(0,0,0,0.16)',
+    marginTop: t.spacing.sm + 2,
     borderRadius: t.radius.md,
     paddingHorizontal: t.spacing.md,
-    paddingVertical: t.spacing.sm,
+    paddingVertical: 6,
   },
   trayLabel: {
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    fontSize: 11,
-    marginBottom: 4,
+    fontSize: 10,
+    marginBottom: 2,
   },
 }));

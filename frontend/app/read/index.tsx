@@ -18,6 +18,7 @@ import {
   continueReading, filterArticles, progressLabel, readingKey, recentlyRead, topicsWithArticles,
   type ReadingLog,
 } from '@/src/utils/reading';
+import { FeaturedReadingCard } from '@/src/components/learning/FeaturedReadingCard';
 import { ScrollView } from '@/src/components/Scrollable';
 
 type Article = { id: string; title: string; level: string; topic: string; minutes: number; excerpt: string; read?: boolean };
@@ -127,16 +128,25 @@ export default function ReadList() {
         {recommended.length ? (
           <View style={{ gap: 10, marginBottom: 8 }} testID="read-recommended">
             <AppText weight="semibold" size={16}>Picked for you</AppText>
-            {recommended.map((a) => (
-              <Card key={a.id} style={styles.card} onPress={() => router.push(`/read/${a.id}`)} testID={`recommended-${a.id}`}>
-                <View style={styles.cardTop}>
-                  <CefrBadge level={a.level} small />
-                  <AppText size={12} color={colors.muted}>{a.minutes} min</AppText>
-                </View>
-                <AppText weight="medium" size={17} style={{ marginTop: 8 }}>{a.title}</AppText>
-                <AppText size={13} color={colors.onSurfaceTertiary} style={{ marginTop: 4 }}>{a.reasons.join(' · ')}</AppText>
-              </Card>
-            ))}
+            {recommended.map((a, idx) => {
+              const entry = log?.[a.id];
+              return (
+                <FeaturedReadingCard
+                  key={a.id}
+                  id={a.id}
+                  title={a.title}
+                  level={a.level}
+                  minutes={a.minutes}
+                  reason={a.reasons.join(' · ')}
+                  progress={entry?.progress ?? null}
+                  completed={!!entry?.completed}
+                  eyebrow={idx === 0 ? 'Editor pick' : 'Recommended'}
+                  featured={idx === 0}
+                  onPress={() => router.push(`/read/${a.id}`)}
+                  testID={`recommended-${a.id}`}
+                />
+              );
+            })}
           </View>
         ) : null}
         {!q.isLoading && !q.isError ? (
@@ -158,23 +168,26 @@ export default function ReadList() {
             description={all.length ? 'Try another level or topic, or clear the search.' : 'New articles will appear here when they are published.'}
             action={all.length ? { label: 'Show all articles', onPress: clear, testID: 'read-clear' } : undefined} />
         ) : (
-          shown.map((a) => (
-            <Card key={a.id} style={styles.card} onPress={() => router.push(`/read/${a.id}`)} testID={`article-${a.id}`}
-              accessibilityLabel={`${a.title}. Level ${a.level}, ${a.minutes} minutes, ${topicName(a.topic)}${a.read ? ', read' : ''}`}>
-              <View style={styles.cardTop}>
-                <View style={styles.metaPill}>
-                  <CefrBadge level={a.level} small />
-                  <AppText size={12} color={colors.muted}>{topicName(a.topic)}</AppText>
-                </View>
-                <View style={styles.metaPill}><Icon name="clock-outline" size={13} color={colors.muted} /><AppText size={12} color={colors.muted}>{a.minutes} min</AppText></View>
-                {a.read ? (
-                  <View style={styles.metaPill} testID={`article-read-${a.id}`}><Icon name="check-circle-outline" size={13} color={colors.success} /><AppText size={12} color={colors.success}>Read</AppText></View>
-                ) : null}
+          shown.map((a) => {
+            const entry = log?.[a.id];
+            return (
+              <View key={a.id} testID={`article-${a.id}`}>
+                {a.read ? <View testID={`article-read-${a.id}`} style={{ position: 'absolute', width: 0, height: 0 }} /> : null}
+                <FeaturedReadingCard
+                  id={a.id}
+                  title={a.title}
+                  level={a.level}
+                  minutes={a.minutes}
+                  topicLabel={topicName(a.topic)}
+                  excerpt={a.excerpt}
+                  progress={entry?.progress ?? null}
+                  completed={!!(a.read || entry?.completed)}
+                  eyebrow="Article"
+                  onPress={() => router.push(`/read/${a.id}`)}
+                />
               </View>
-              <AppText weight="medium" size={18} style={{ marginTop: 10 }}>{a.title}</AppText>
-              <AppText size={14} color={colors.muted} style={{ marginTop: 4, lineHeight: 20 }}>{a.excerpt}</AppText>
-            </Card>
-          ))
+            );
+          })
         )}
       </ScrollView>
     </View>

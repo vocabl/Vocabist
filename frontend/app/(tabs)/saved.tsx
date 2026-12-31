@@ -12,6 +12,7 @@ import { Skeleton } from '@/src/components/Skeleton';
 import { EmptyState } from '@/src/components/EmptyState';
 import { useToast } from '@/src/components/Toast';
 import { api } from '@/src/api/client';
+import { useDebouncedValue } from '@/src/hooks/useDebouncedValue';
 import { ScrollView } from '@/src/components/Scrollable';
 import {
   learningStatusLabel,
@@ -67,16 +68,17 @@ export default function PersonalVocabularyHome() {
     queryFn: () => api<LibraryOverview>('/library/overview'),
   });
 
+  const debouncedSearch = useDebouncedValue(search, 300);
   const wordsParams = new URLSearchParams();
-  if (search.trim()) wordsParams.set('q', search.trim());
+  if (debouncedSearch.trim()) wordsParams.set('q', debouncedSearch.trim());
   if (smartFolder) wordsParams.set('smart_folder', smartFolder);
   if (tagFilter) wordsParams.set('tag_id', tagFilter);
   if (statusFilter) wordsParams.set('status', statusFilter);
   wordsParams.set('limit', '100');
 
   const wordsQ = useQuery({
-    queryKey: ['library', 'words', search, smartFolder, tagFilter, statusFilter],
-    queryFn: () => api<{ total: number; words: PersonalVocabEntry[] }>(`/library/words?${wordsParams.toString()}`),
+    queryKey: ['library', 'words', debouncedSearch, smartFolder, tagFilter, statusFilter],
+    queryFn: ({ signal }) => api<{ total: number; words: PersonalVocabEntry[] }>(`/library/words?${wordsParams.toString()}`, { signal }),
     enabled: section === 'words' || section === 'overview',
   });
 
@@ -457,6 +459,14 @@ export default function PersonalVocabularyHome() {
 
             {wordsQ.isLoading ? (
               <Skeleton height={80} rounded={14} />
+            ) : wordsQ.isError ? (
+              <EmptyState
+                testID="library-words-error"
+                icon="alert-circle-outline"
+                title="Couldn't load your words"
+                description="Check your connection and try again."
+                action={{ label: 'Retry', onPress: () => { void wordsQ.refetch(); } }}
+              />
             ) : (wordsQ.data?.words.length || 0) === 0 ? (
               <EmptyState
                 icon="book-open-outline"
@@ -532,7 +542,19 @@ export default function PersonalVocabularyHome() {
               </AppText>
             </Pressable>
 
-            {(colsQ.data?.collections.length || 0) === 0 ? (
+            {colsQ.isLoading ? (
+              <View style={{ gap: 10 }}>
+                <Skeleton height={68} rounded={14} />
+                <Skeleton height={68} rounded={14} />
+              </View>
+            ) : colsQ.isError ? (
+              <EmptyState
+                icon="alert-circle-outline"
+                title="Couldn't load collections"
+                description="Check your connection and try again."
+                action={{ label: 'Retry', onPress: () => colsQ.refetch() }}
+              />
+            ) : (colsQ.data?.collections.length || 0) === 0 ? (
               <EmptyState
                 icon="folder-outline"
                 title="No collections yet"
@@ -577,7 +599,19 @@ export default function PersonalVocabularyHome() {
                 <Button label="Add" size="md" onPress={createTag} testID="library-create-tag-btn" />
               </View>
             </View>
-            {(tagsQ.data?.tags.length || 0) === 0 ? (
+            {tagsQ.isLoading ? (
+              <View style={{ gap: 10 }}>
+                <Skeleton height={60} rounded={14} />
+                <Skeleton height={60} rounded={14} />
+              </View>
+            ) : tagsQ.isError ? (
+              <EmptyState
+                icon="alert-circle-outline"
+                title="Couldn't load tags"
+                description="Check your connection and try again."
+                action={{ label: 'Retry', onPress: () => tagsQ.refetch() }}
+              />
+            ) : (tagsQ.data?.tags.length || 0) === 0 ? (
               <EmptyState icon="tag-outline" title="No tags yet" description="Create tags to cross-cut your saved vocabulary." />
             ) : (
               (tagsQ.data?.tags || []).map((t) => (
@@ -606,6 +640,14 @@ export default function PersonalVocabularyHome() {
             </AppText>
             {discoverQ.isLoading ? (
               <Skeleton height={80} rounded={14} />
+            ) : discoverQ.isError ? (
+              <EmptyState
+                testID="library-discover-error"
+                icon="alert-circle-outline"
+                title="Couldn't load recommendations"
+                description="Check your connection and try again."
+                action={{ label: 'Retry', onPress: () => { void discoverQ.refetch(); } }}
+              />
             ) : (discoverQ.data?.recommendations.length || 0) === 0 ? (
               <EmptyState icon="compass-outline" title="No new recommendations right now" description="Save more words or explore the Discover tab." />
             ) : (

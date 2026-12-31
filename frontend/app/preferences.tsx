@@ -175,7 +175,7 @@ export default function PreferencesScreen() {
     <>
       <AppText variant="label" style={styles.label}>{t('prefs.notifications')}</AppText>
       {/* Not implemented yet: shown off and disabled; nothing is stored and no permission is asked. */}
-      <View style={[styles.card, { opacity: 0.6 }]} testID="pref-notifications" accessibilityState={{ disabled: true }}>
+      <View style={[styles.card, { opacity: 0.72 }]} testID="pref-notifications" accessibilityState={{ disabled: true }}>
         {(['daily_reminder', 'review_reminder', 'streak_reminder'] as const).map((k) => (
           <View key={k} style={styles.switchRow}>
             <AppText variant="body" style={{ flex: 1 }}>
@@ -185,7 +185,12 @@ export default function PreferencesScreen() {
               trackColor={{ true: colors.brand, false: colors.borderStrong }} />
           </View>
         ))}
-        <AppText variant="label" style={{ marginTop: 8 }} color={colors.muted}>{t('prefs.comingLater')}</AppText>
+        <View style={{ marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.divider, gap: 4 }}>
+          <AppText variant="caption" weight="semibold" color={colors.onSurface}>{t('prefs.comingLater')}</AppText>
+          <AppText variant="caption" color={colors.muted}>
+            {t('prefs.notifyRoadmap')}
+          </AppText>
+        </View>
       </View>
       <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-notify-note">{t('prefs.notifyUnavailable')}</AppText>
     </>

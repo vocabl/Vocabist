@@ -1190,12 +1190,14 @@ async def mission(user: dict = Depends(get_current_user), clock=Depends(user_clo
         if cw:
             continue_word = {"id": cw["id"], "headword": cw["headword"],
                              "simple_definition": cw["simple_definition"], "cefr": cw.get("cefr")}
+    import daily_plan as _dp
+    _mission_day = date.today()
     return {
         "total_words": total,
         "review_count": sel["review_count"],
         "new_count": sel["new_count"],
         "estimated_minutes": max(1, round(total * 0.6)) if total else 0,
-        "streak": prof.get("streak", 0),
+        "streak": _dp.current_streak(prof.get("streak"), prof.get("last_active_date"), _mission_day),
         "xp": prof.get("xp", 0),
         "daily_minutes": prof.get("daily_minutes", 10),
         "continue_word": continue_word,
@@ -2705,7 +2707,10 @@ async def progress_overview(
         "strengthen": weak,
         "sessions": pi.recent_sessions(sessions, completed, events or [], clock) if sessions is not None else None,
         "next_step": pi.next_step(counts, weak, new_available, (prof.get("level") or "").upper()),
-        "streak": {"current": prof.get("streak", 0), "longest": prof.get("longest_streak", 0)},
+        "streak": {
+            "current": __import__("daily_plan").current_streak(prof.get("streak"), prof.get("last_active_date"), day or date.today()),
+            "longest": prof.get("longest_streak", 0),
+        },
         "student_level": prof.get("level"),
         # Smart Review model estimates (labelled as such): recall chance, stages, upcoming reviews
         "memory": smart_review.memory_summary(progresses, now),
@@ -3435,7 +3440,7 @@ async def audio_url_ok(url: Optional[str]) -> bool:
         return hit[0]
     ok = False
     try:
-        async with httpx.AsyncClient(timeout=4, follow_redirects=True) as http:
+        async with httpx.AsyncClient(timeout=3.0, follow_redirects=True) as http:
             r = await http.get(url, headers={"Range": "bytes=0-1023", "User-Agent": "Vocabist/1.0"})
         ctype = (r.headers.get("content-type") or "").lower()
         ok = r.status_code in (200, 206) and (ctype.startswith("audio/") or audio_media_type(r.content) is not None)
@@ -3473,7 +3478,7 @@ async def word_audio(word_id: str, user: dict = Depends(get_current_user)):
     else:
         urls = []
         try:
-            async with httpx.AsyncClient(timeout=4) as http:
+            async with httpx.AsyncClient(timeout=3.0) as http:
                 r = await http.get(f"https://api.dictionaryapi.dev/api/v2/entries/en/{w['headword']}")
             if r.status_code == 200:
                 urls = [ph.get("audio") for entry in r.json() for ph in entry.get("phonetics", [])]
@@ -4666,20 +4671,26 @@ async def _dictionary_senses(word: str) -> Optional[dict]:
     return out
 
 
-async def dictionary_lookup(word: str, context: Optional[str] = None) -> Optional[dict]:
+async def dictionary_lookup(word: str, context: Optional[str] = None) -> tuple[Optional[dict], bool]:
     """The dictionary meaning, the one that best fits `context` when given (else the first);
-    the AI definition (labelled "ai") when the dictionary has none."""
+    the AI definition (labelled "ai") when the dictionary has none.
+    Returns (result_or_none, had_upstream_error)."""
+    had_error = False
     try:
         d = await _dictionary_senses(word)
     except Exception:
         d = None
+        had_error = True
     if not d:
-        return await _ai_define_cached(word, context)
+        ai_res = await _ai_define_cached(word, context)
+        if ai_res:
+            return ai_res, False
+        return None, had_error
     idx, score = pick_sense(d["senses"], context, word)
     s = d["senses"][idx]
     return {"phonetic": d["phonetic"], "simple_definition": s["definition"], "example": s["example"],
             "part_of_speech": s["part_of_speech"], "source": "dictionary",
-            "meaning_count": len(d["senses"]), "in_context": idx > 0 and score > 0}
+            "meaning_count": len(d["senses"]), "in_context": idx > 0 and score > 0}, False
 
 
 async def _published_word_for(candidates: List[str]) -> Optional[Dict[str, Any]]:
@@ -4737,14 +4748,36 @@ async def lookup(word: str = Query(..., max_length=80), context: Optional[str] =
                 out["context_sense"] = {"definition": m["definition"], "example": m.get("example") or None,
                                         "part_of_speech": m.get("part_of_speech") or w.get("part_of_speech")}
         return out
-    async def _dict(wd: str):
-        return await dictionary_lookup(wd, context) if context else await dictionary_lookup(wd)
-    d = await _dict(norm)
-    if not d and len(candidates) > 1:
-        d = await _dict(candidates[1])
+
+    async def _dict(wd: str) -> tuple[Optional[dict], bool]:
+        res = await (dictionary_lookup(wd, context) if context else dictionary_lookup(wd))
+        # Backward compatibility if a test monkeypatches dictionary_lookup to return dict | None.
+        if isinstance(res, tuple):
+            return res
+        return res, False
+
+    d = None
+    matched_form = norm
+    any_error = False
+    for cand in candidates[:4]:
+        d, had_err = await _dict(cand)
+        if had_err:
+            any_error = True
+        if d:
+            matched_form = cand
+            break
     if not d:
-        return {"in_bank": False, "headword": norm, "simple_definition": None, "found": False}
-    return {"in_bank": False, "found": True, "headword": norm, **d, "saved": False}
+        return {
+            "in_bank": False,
+            "headword": norm,
+            "simple_definition": None,
+            "found": False,
+            "lookup_status": "unavailable" if any_error else "not_found",
+        }
+    out = {"in_bank": False, "found": True, "headword": matched_form, **d, "saved": False}
+    if matched_form != norm:
+        out["tapped"] = norm
+    return out
 
 
 async def ensure_word(headword: str) -> Optional[str]:
@@ -5427,11 +5460,22 @@ async def raman_chat(body: Dict[str, Any] = Body(...), user: dict = Depends(get_
     # Retrieve canonical Word DNA and learner progress (best-effort, never invents)
     word_doc = None
     prog_doc = None
-    if word_id:
+    if not word_id:
+        for cand in _raman.extract_word_candidates(message):
+            try:
+                found_w = await _published_word_for(lookup_candidates(cand))
+            except Exception:
+                found_w = None
+            if found_w and found_w.get("id"):
+                word_doc = found_w
+                word_id = found_w["id"]
+                break
+    if word_id and word_doc is None:
         try:
             word_doc = await repo.get_word(str(word_id))
         except Exception:
             word_doc = None
+    if word_id:
         try:
             all_prog = await repo.get_all_progress(uid)
             prog_doc = next((p for p in (all_prog or []) if p.get("word_id") == str(word_id)), None)
@@ -5495,6 +5539,8 @@ async def raman_chat(body: Dict[str, Any] = Body(...), user: dict = Depends(get_
             "model_key": result.get("model_key"),
             "provenance_label": result.get("provenance_label"),
             "blocked_by_guard": result.get("blocked_by_guard", False),
+            "exercise": result.get("exercise"),
+            "follow_ups": result.get("follow_ups") or [],
         },
     )
 
@@ -5559,9 +5605,19 @@ async def raman_exercise_answer(body: Dict[str, Any] = Body(...), user: dict = D
     import raman as _raman
     exercise = body.get("exercise")
     selected_index = body.get("selected_index")
-    if not isinstance(exercise, dict) or not isinstance(selected_index, int):
-        raise HTTPException(status_code=422, detail="'exercise' (dict) and 'selected_index' (int) are required")
-    result = _raman.validate_exercise_answer(exercise, selected_index)
+    selected_indices = body.get("selected_indices")
+    has_single = isinstance(selected_index, int)
+    has_multi = isinstance(selected_indices, list) and all(isinstance(i, int) for i in selected_indices)
+    if not isinstance(exercise, dict) or (not has_single and not has_multi):
+        raise HTTPException(
+            status_code=422,
+            detail="'exercise' (dict) and 'selected_index' (int) or 'selected_indices' (int list) are required",
+        )
+    result = _raman.validate_exercise_answer(
+        exercise,
+        selected_index=selected_index if has_single else None,
+        selected_indices=selected_indices if has_multi else None,
+    )
     try:
         await repo.log_event(user["user_id"], "raman_exercise_answered", result["adaptive_event"])
     except Exception:

@@ -5,6 +5,7 @@ import { AppText } from '../AppText';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
 import { RevealBlock } from '../Motion';
+import { RamanMascot } from '../raman/RamanMascot';
 import type { ServerSummary } from '@/src/utils/practiceSession';
 import { goalA11yLabel, goalLabel, goalProgress, type GoalSummary } from '@/src/utils/dailyGoal';
 import { DayMetrics } from '../learning/DayMetrics';
@@ -40,20 +41,27 @@ export function SessionSummary({ title, summary: s, localOnly, actions, onDone, 
     <View testID="session-summary">
       <RevealBlock step={0}>
         <View style={[styles.hero, { backgroundColor: stage.heroBg }]}>
-          <View style={styles.heroHead}>
-            <View style={[styles.heroBadge, { backgroundColor: stage.heroProgress }]}>
-              <Icon name={hasMastered ? 'star' : 'check'} size={14} color="#1A1714" />
-              <AppText variant="caption" weight="bold" color="#1A1714">
-                {hasMastered ? `${newlyMastered.length} newly mastered` : 'Session complete'}
+          <View style={[styles.heroHead, { justifyContent: 'space-between', alignItems: 'center' }]}>
+            <View style={{ flex: 1 }}>
+              <View style={[styles.heroBadge, { backgroundColor: stage.heroProgress, alignSelf: 'flex-start' }]}>
+                <Icon name={hasMastered ? 'star' : 'check'} size={14} color="#1A1714" />
+                <AppText variant="caption" weight="bold" color="#1A1714">
+                  {hasMastered ? `${newlyMastered.length} newly mastered` : 'Session complete'}
+                </AppText>
+              </View>
+              <AppText variant="display" color={stage.heroInk} accessibilityRole="header" style={{ marginTop: 10 }}>
+                {title}
+              </AppText>
+              <AppText variant="caption" color={stage.heroMuted} style={{ marginTop: 4 }}>
+                {s.words_practised} {s.words_practised === 1 ? 'word' : 'words'} in this session
               </AppText>
             </View>
+            <RamanMascot
+              size={66}
+              state={hasMastered || (s.accuracy ?? 0) >= 80 ? 'achievement' : 'correct'}
+              testID="session-summary-mascot"
+            />
           </View>
-          <AppText variant="display" color={stage.heroInk} accessibilityRole="header" style={{ marginTop: 10 }}>
-            {title}
-          </AppText>
-          <AppText variant="caption" color={stage.heroMuted} style={{ marginTop: 4 }}>
-            {s.words_practised} {s.words_practised === 1 ? 'word' : 'words'} in this session
-          </AppText>
         </View>
       </RevealBlock>
 

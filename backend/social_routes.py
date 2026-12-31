@@ -492,6 +492,43 @@ def build_social_router(
         except Exception as exc:
             _handle_err(exc)
 
+    @router.get("/feed/{activity_id}/comments")
+    async def social_list_comments(activity_id: str, user: dict = Depends(get_current_user)):
+        uid = user["user_id"]
+        srepo = _srepo()
+        try:
+            act = await srepo.get_activity(activity_id)
+            if not act or act.get("is_removed"):
+                raise HTTPException(status_code=404, detail="Activity not found.")
+            if await srepo.is_blocked_either_way(uid, act["actor_id"]):
+                raise HTTPException(status_code=403, detail="Cannot view comments for this activity.")
+            if act.get("visibility") == "private" and act["actor_id"] != uid:
+                raise HTTPException(status_code=403, detail="Cannot view comments on a private activity.")
+            if act.get("visibility") == "followers" and act["actor_id"] != uid and not await srepo.is_following(uid, act["actor_id"]):
+                raise HTTPException(status_code=403, detail="Followers only.")
+            if act.get("community_id"):
+                comm = await srepo.get_community(str(act["community_id"]))
+                if comm and comm.get("visibility") == "private":
+                    await _require_community_role(srepo, str(act["community_id"]), uid, "member")
+            raw = await srepo.list_comments(activity_id)
+            visible = []
+            for c in raw:
+                if c.get("is_removed"):
+                    continue
+                if await srepo.is_blocked_either_way(uid, c.get("author_id", "")):
+                    continue
+                prof = await srepo.get_profile(c.get("author_id", ""))
+                visible.append({
+                    **c,
+                    "author_username": prof.get("username") if prof else None,
+                    "author_display_name": prof.get("display_name") if prof else "Learner",
+                })
+            return {"comments": visible}
+        except HTTPException:
+            raise
+        except Exception as exc:
+            _handle_err(exc)
+
     @router.delete("/feed/{activity_id}")
     async def social_delete_activity(activity_id: str, user: dict = Depends(get_current_user)):
         uid = user["user_id"]
@@ -1020,7 +1057,7 @@ def build_social_router(
         _check_rate("challenge_create", user["user_id"], limit=10, window_seconds=60)
         game_id = str(body.get("game_id") or "").strip().lower()
         if game_id not in ss.ALLOWED_GAMES:
-            raise HTTPException(status_code=422, detail="game_id must be one of the 6 supported Vocabist games.")
+            raise HTTPException(status_code=422, detail=f"game_id must be one of the {len(ss.ALLOWED_GAMES)} supported Vocabist games.")
         fmt = str(body.get("challenge_format") or "community_individual").strip().lower()
         if fmt not in ss.ALLOWED_CHALLENGE_FORMATS:
             fmt = "community_individual"

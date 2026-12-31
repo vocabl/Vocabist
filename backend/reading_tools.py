@@ -39,11 +39,69 @@ def normalize_lookup(word: Any) -> Optional[str]:
     return w if 1 <= len(w) <= MAX_WORD_LEN else None
 
 
+# High-frequency English irregular forms (inflected/comparative/plural -> base lemma).
+# Keeps lookups reliable without aggressive blind stemming.
+IRREGULAR_LEMMAS: Dict[str, str] = {
+    "better": "good", "best": "good",
+    "worse": "bad", "worst": "bad",
+    "further": "far", "farther": "far", "furthest": "far", "farthest": "far",
+    "less": "little", "least": "little",
+    "more": "much", "most": "much",
+    "was": "be", "were": "be", "been": "be", "being": "be", "am": "be", "is": "be", "are": "be",
+    "had": "have", "has": "have", "having": "have",
+    "did": "do", "does": "do", "done": "do", "doing": "do",
+    "went": "go", "gone": "go", "goes": "go", "going": "go",
+    "saw": "see", "seen": "see",
+    "took": "take", "taken": "take",
+    "gave": "give", "given": "give",
+    "wrote": "write", "written": "write",
+    "grew": "grow", "grown": "grow", "growing": "grow", "grows": "grow",
+    "knew": "know", "known": "know",
+    "began": "begin", "begun": "begin",
+    "became": "become",
+    "broke": "break", "broken": "break",
+    "brought": "bring", "bought": "buy", "caught": "catch", "taught": "teach", "fought": "fight",
+    "thought": "think", "sought": "seek",
+    "chose": "choose", "chosen": "choose",
+    "came": "come", "ran": "run",
+    "drew": "draw", "drawn": "draw",
+    "drove": "drive", "driven": "drive",
+    "ate": "eat", "eaten": "eat",
+    "fell": "fall", "fallen": "fall",
+    "felt": "feel", "found": "find", "kept": "keep", "left": "leave", "lost": "lose",
+    "made": "make", "meant": "mean", "met": "meet", "paid": "pay", "read": "read",
+    "said": "say", "sold": "sell", "sent": "send", "spent": "spend", "stood": "stand",
+    "spoke": "speak", "spoken": "speak", "understood": "understand", "won": "win",
+    "told": "tell", "held": "hold", "heard": "hear", "led": "lead", "built": "build",
+    "slept": "sleep", "sat": "sit", "forgot": "forget", "forgotten": "forget",
+    "hidden": "hide", "hid": "hide", "shown": "show", "showed": "show",
+    "worn": "wear", "wore": "wear", "thrown": "throw", "threw": "throw",
+    "driven": "drive", "drawn": "draw", "risen": "rise", "rose": "rise",
+    "spoken": "speak", "frozen": "freeze", "froze": "freeze",
+    "children": "child", "mice": "mouse", "teeth": "tooth", "feet": "foot",
+    "men": "man", "women": "woman", "people": "person", "geese": "goose",
+    "oxen": "ox", "lives": "life", "knives": "knife", "wives": "wife", "leaves": "leaf",
+    "wolves": "wolf", "shelves": "shelf", "halves": "half", "thieves": "thief",
+    "analyses": "analysis", "crises": "crisis", "theses": "thesis", "hypotheses": "hypothesis",
+    "criteria": "criterion", "phenomena": "phenomenon", "indices": "index", "appendices": "appendix",
+}
+
+# Stems that almost always come from a silent-e verb when followed by -ing/-ed
+# (e.g. navigat- -> navigate, creat- -> create, produc- -> produce, chang- -> change).
+_SILENT_E_TAIL_RE = re.compile(
+    r"(?:at|it|ut|ot|et|iz|az|oz|ac|ic|oc|uc|ag|eg|og|ug|dg|nc|rc|rv|lv|nv|rg|lg|ng|"
+    r"bl|pl|tl|dl|gl|cl|fl|sl|zl|pr|tr|dr|cr|gr|fr|br|vr|av|ev|iv|ov|uv|as|es|is|os|us)$"
+)
+
+
 def _lemma_variants(w: str, strict: bool = False) -> List[str]:
     """Possible base forms. strict=True (used to merge extracted words) needs a 3-letter stem
     for -ed/-ing, so "seed" never claims "see"; lookups may try shorter stems ("using" -> "use")."""
     out: List[str] = []
     add = out.append
+    irr = IRREGULAR_LEMMAS.get(w)
+    if irr and irr != w:
+        add(irr)
     if w.endswith("'s"):
         add(w[:-2])
     if w.endswith("ies") and len(w) > 4:
@@ -59,12 +117,28 @@ def _lemma_variants(w: str, strict: bool = False) -> List[str]:
             stem = w[: -len(suf)]
             if len(stem) >= 3 and stem[-1] == stem[-2] and stem[-1] not in "aeiouls":
                 add(stem[:-1])                       # stopped -> stop, running -> run
-            add(stem)                                # walked -> walk
-            add(stem + "e")                          # made-up "smiled" -> smile, "using" -> use
+            elif _SILENT_E_TAIL_RE.search(stem):
+                add(stem + "e")                      # navigating -> navigate, created -> create
+                add(stem)
+                continue
+            add(stem)                                # walked -> walk, growing -> grow
+            add(stem + "e")                          # smiled -> smile, using -> use
     if w.endswith("ier") and len(w) > 4:
         add(w[:-3] + "y")
     if w.endswith("iest") and len(w) > 5:
         add(w[:-4] + "y")
+    if w.endswith("er") and len(w) > 4:
+        stem = w[:-2]
+        if len(stem) >= 3 and stem[-1] == stem[-2] and stem[-1] not in "aeiouls":
+            add(stem[:-1])                           # bigger -> big
+        add(stem)
+        add(stem + "e")
+    if w.endswith("est") and len(w) > 5:
+        stem = w[:-3]
+        if len(stem) >= 3 and stem[-1] == stem[-2] and stem[-1] not in "aeiouls":
+            add(stem[:-1])                           # biggest -> big
+        add(stem)
+        add(stem + "e")
     return out
 
 

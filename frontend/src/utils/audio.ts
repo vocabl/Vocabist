@@ -10,11 +10,27 @@ import { cacheFileName, mapLimit, type PrepState } from '@/src/utils/audioPrep';
 let player: AudioPlayer | null = null;
 let configured = false;
 /** How long to wait for a file to actually start playing before trying the next source. */
-const START_TIMEOUT_MS = 8000;
-const SPEECH_START_TIMEOUT_MS = 5000;
+const START_TIMEOUT_MS = 4500;
+const SPEECH_START_TIMEOUT_MS = 4000;
+const AUDIO_META_TIMEOUT_MS = 7000;
+const NEGATIVE_META_TTL_MS = 30_000;
 /** Longest a single word may take in "Listen to all words" before moving on. */
 const PLAY_END_MAX_MS = 6000;
 const PLAY_ALL_GAP_MS = 700;
+/** Monotonic sequence guard so rapid/repeated taps never overlap playback. */
+let playSeq = 0;
+
+export type AudioPlaybackMetric = {
+  wordId: string;
+  source: PlaySource;
+  cachedMeta: boolean;
+  cachedFile: boolean;
+  totalMs: number;
+};
+let lastAudioMetric: AudioPlaybackMetric | null = null;
+export function getLastAudioMetric(): AudioPlaybackMetric | null {
+  return lastAudioMetric;
+}
 
 async function ensureMode() {
   if (configured) return;
@@ -168,8 +184,10 @@ export async function setPreferredAccent(a: Accent): Promise<void> {
 
 // ---------------------------------------------------------------- audio preparation
 // Metadata (which recordings / generated audio a word has) is fetched once per word per app
-// run; concurrent requests share one fetch; a failed fetch is not cached, so Retry asks again.
+// run; concurrent requests share one fetch; a failed lookup is negatively cached briefly (30s)
+// so rapid repeated taps don't hammer the server while still allowing retry shortly after.
 const audioMeta = new Map<string, WordAudio>();
+const audioMetaNeg = new Map<string, number>();
 const audioInflight = new Map<string, Promise<WordAudio | null>>();
 
 export function cachedWordAudio(wordId: string): WordAudio | null {
@@ -177,15 +195,39 @@ export function cachedWordAudio(wordId: string): WordAudio | null {
 }
 
 export async function getWordAudio(wordId: string, force = false): Promise<WordAudio | null> {
-  if (!force && audioMeta.has(wordId)) return audioMeta.get(wordId) ?? null;
+  if (!force) {
+    if (audioMeta.has(wordId)) return audioMeta.get(wordId) ?? null;
+    const negAt = audioMetaNeg.get(wordId);
+    if (negAt && Date.now() - negAt < NEGATIVE_META_TTL_MS) return null;
+  }
   const running = audioInflight.get(wordId);
   if (running) return running;
-  const p = api<WordAudio>(`/words/${wordId}/audio`, { timeoutMs: 25000 })
-    .then((a) => { audioMeta.set(wordId, a); return a; })
+  const p = api<WordAudio>(`/words/${wordId}/audio`, { timeoutMs: AUDIO_META_TIMEOUT_MS })
+    .then(
+      (a) => {
+        audioMetaNeg.delete(wordId);
+        audioMeta.set(wordId, a);
+        return a;
+      },
+      () => {
+        audioMetaNeg.set(wordId, Date.now());
+        return null;
+      },
+    )
     .catch(() => null)
     .finally(() => { audioInflight.delete(wordId); });
   audioInflight.set(wordId, p);
   return p;
+}
+
+/** Quietly warm metadata and (when generated audio is present) local disk cache on Word Detail open. */
+export async function prefetchWordAudio(wordId: string): Promise<WordAudio | null> {
+  const a = await getWordAudio(wordId, false);
+  if (a?.tts_url) {
+    const accent = await getPreferredAccent();
+    if (!pickRecording(a, accent)) void prepareWords([wordId]);
+  }
+  return a;
 }
 
 // Files on this phone (the app's cache folder, which Android may clear). Only Vocabist's own
@@ -285,14 +327,21 @@ export async function playWordPronunciation(
   slow = false,
   untilDone = false,
 ): Promise<{ source: PlaySource; audio: WordAudio | null; played?: Accent | null }> {
+  const startedAt = Date.now();
+  const seq = ++playSeq;
+  stopAudio();
   accent = accent ?? (await getPreferredAccent());
   const rate = playbackRates(slow).file;
-  // the shared cache: one request per word; a failed lookup is asked again next time
+  const cachedMeta = Boolean(cached || audioMeta.has(wordId));
+  // the shared cache: one request per word; a failed lookup is negatively cached briefly
   const a = cached ?? (await getWordAudio(wordId));
+  if (seq !== playSeq) return { source: 'none', audio: a };
   const recorded = pickRecording(a, accent);
   if (recorded) {
     try {
       await playAudioUrl(mediaUrl(recorded), rate);
+      if (seq !== playSeq) return { source: 'none', audio: a };
+      lastAudioMetric = { wordId, source: 'dictionary', cachedMeta, cachedFile: false, totalMs: Date.now() - startedAt };
       if (untilDone) await waitForFileEnd();
       // which accent really played: the preferred one may be missing and the other used instead
       return { source: 'dictionary', audio: a, played: recordingAccent(a, recorded) };
@@ -302,17 +351,23 @@ export async function playWordPronunciation(
   }
   if (a?.tts_url) {
     try {
+      const cached = Boolean(localGeneratedAudio(a.tts_url));
       // the saved copy when there is one (no second download), else the server's file
       await playAudioUrl(localGeneratedAudio(a.tts_url) ?? mediaUrl(a.tts_url), rate);
+      if (seq !== playSeq) return { source: 'none', audio: a };
+      lastAudioMetric = { wordId, source: 'generated', cachedMeta, cachedFile: cached, totalMs: Date.now() - startedAt };
       if (untilDone) await waitForFileEnd();
-      saveGeneratedAudio(a.tts_url).catch(() => {});
+      if (!cached) saveGeneratedAudio(a.tts_url).catch(() => {});
       return { source: 'generated', audio: a };
     } catch {
       /* fall through to device speech */
     }
   }
+  if (seq !== playSeq) return { source: 'none', audio: a };
   const ok = await speakOnDevice(headword, accent, slow, untilDone);
-  return { source: ok ? 'device' : 'none', audio: a };
+  const src: PlaySource = ok ? 'device' : 'none';
+  lastAudioMetric = { wordId, source: src, cachedMeta, cachedFile: ok, totalMs: Date.now() - startedAt };
+  return { source: src, audio: a };
 }
 
 export type PlayAllItem = { word_id: string; headword: string };
