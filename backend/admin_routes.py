@@ -69,7 +69,7 @@ def is_admin_user(user: dict) -> bool:
     # When ADMIN_USER_IDS is unset, an explicitly unverified password account must not claim admin.
     if user.get("email_verified") is False and user.get("password_hash"):
         logging.getLogger("vocabist").warning(
-            "admin check denied: email-listed password account %s is not email_verified and ADMIN_USER_IDS is unset",
+            "admin check denied: email-listed account %s is not email_verified and ADMIN_USER_IDS is unset",
             user.get("user_id"),
         )
         return False

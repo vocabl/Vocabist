@@ -93,7 +93,7 @@ def test_http_raman_auth_isolation_exercise_feedback_and_admin(monkeypatch):
     # Validate interactive exercise answer & adaptive event logged (FSRS untouched)
     r_ex = client.post("/api/raman/exercise/answer", headers=h_a, json={
         "exercise": body["exercise"],
-        "selected_index": 0,
+        "selected_index": body["exercise"]["answer_index"],
     })
     assert r_ex.status_code == 200
     assert r_ex.json()["correct"] is True
