@@ -26,14 +26,22 @@
 | `screenshots/dark/08_home_returning-dark.png` | Returning learner Home dashboard (Honey Gold arc, Coral CTA, DayMetrics & WordSpotlight) | dark | 390x844 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/light/09_discover-light.png` | Discover — search bar, semantic CEFR grid & explore topics | light | 390x844 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/dark/09_discover-dark.png` | Discover — search bar, semantic CEFR grid & explore topics | dark | 390x844 @2x | Expo web + Playwright (mocked API) |
-| `screenshots/light/10_word_detail-light.png` | Word Detail — Mint-washed Word Stage, Test Recall toggle, Word DNA & FSRS-6 status | light | 390x844 @2x | Expo web + Playwright (mocked API) |
-| `screenshots/dark/10_word_detail-dark.png` | Word Detail — Mint-washed Word Stage, Test Recall toggle, Word DNA & FSRS-6 status | dark | 390x844 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/light/10_word_detail-light.png` | Word Detail — Mint-washed Word Stage, IPA pill, Test Recall toggle, Word DNA & FSRS-6 status | light | 390x844 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/dark/10_word_detail-dark.png` | Word Detail — Mint-washed Word Stage, IPA pill, Test Recall toggle, Word DNA & FSRS-6 status | dark | 390x844 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/light/10b_word_recall_test-light.png` | Word Detail — Interactive 2-step recall challenge with masked clue & reveal | light | 390x844 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/dark/10b_word_recall_test-dark.png` | Word Detail — Interactive 2-step recall challenge with masked clue & reveal | dark | 390x844 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/light/11_practice-light.png` | Practice — 2-up Smart Review / Word Arcade tiles, Ask Raman strip & daily scorecard | light | 390x844 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/dark/11_practice-dark.png` | Practice — 2-up Smart Review / Word Arcade tiles, Ask Raman strip & daily scorecard | dark | 390x844 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/light/12_session_teach-light.png` | Session Teach — Mint Word Stage & Coral target word highlight | light | 390x844 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/dark/12_session_teach-dark.png` | Session Teach — Mint Word Stage & Coral target word highlight | dark | 390x844 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/light/13_session_question-light.png` | Session Recall — warm sand options, Lagoon selection & floating footer | light | 390x844 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/dark/13_session_question-dark.png` | Session Recall — warm sand options, Lagoon selection & floating footer | dark | 390x844 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/light/13b_session_feedback_correct-light.png` | Session Feedback (Correct) — emerald check, Mastered badge & sentence anchor | light | 390x844 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/dark/13b_session_feedback_correct-dark.png` | Session Feedback (Correct) — emerald check, Mastered badge & sentence anchor | dark | 390x844 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/light/13c_session_feedback_incorrect-light.png` | Session Feedback (Incorrect) — coral anchor explanation & spaced-review reassurance | light | 390x844 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/dark/13c_session_feedback_incorrect-dark.png` | Session Feedback (Incorrect) — coral anchor explanation & spaced-review reassurance | dark | 390x844 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/light/13d_session_summary-light.png` | Session Summary — Lagoon celebration hero, Honey Gold badge & newly mastered pills | light | 390x844 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/dark/13d_session_summary-dark.png` | Session Summary — Lagoon celebration hero, Honey Gold badge & newly mastered pills | dark | 390x844 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/light/14_review-light.png` | Review & Master — Lagoon hero stage, mastery stats & filter chips | light | 390x844 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/dark/14_review-dark.png` | Review & Master — Lagoon hero stage, mastery stats & filter chips | dark | 390x844 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/light/15_progress-light.png` | Progress Insights — Lagoon next step banner & vocabulary metrics | light | 390x844 @2x | Expo web + Playwright (mocked API) |
@@ -61,9 +69,13 @@
 | `screenshots/android-360dp/08_home_returning_light.png` | Responsive check (08_home_returning_light) | light | 360x800 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-360dp/09_discover_light.png` | Responsive check (09_discover_light) | light | 360x800 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-360dp/10_word_detail_light.png` | Responsive check (10_word_detail_light) | light | 360x800 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/android-360dp/10b_word_recall_test_light.png` | Responsive check (10b_word_recall_test_light) | light | 360x800 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-360dp/11_practice_light.png` | Responsive check (11_practice_light) | light | 360x800 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-360dp/12_session_teach_light.png` | Responsive check (12_session_teach_light) | light | 360x800 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-360dp/13_session_question_light.png` | Responsive check (13_session_question_light) | light | 360x800 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/android-360dp/13b_session_feedback_correct_light.png` | Responsive check (13b_session_feedback_correct_light) | light | 360x800 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/android-360dp/13c_session_feedback_incorrect_light.png` | Responsive check (13c_session_feedback_incorrect_light) | light | 360x800 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/android-360dp/13d_session_summary_light.png` | Responsive check (13d_session_summary_light) | light | 360x800 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-360dp/14_review_light.png` | Responsive check (14_review_light) | light | 360x800 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-360dp/15_progress_light.png` | Responsive check (15_progress_light) | light | 360x800 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-360dp/16_saved_light.png` | Responsive check (16_saved_light) | light | 360x800 @2x | Expo web + Playwright (mocked API) |
@@ -84,9 +96,13 @@
 | `screenshots/android-412dp/08_home_returning_dark.png` | Responsive check (08_home_returning_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-412dp/09_discover_dark.png` | Responsive check (09_discover_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-412dp/10_word_detail_dark.png` | Responsive check (10_word_detail_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/android-412dp/10b_word_recall_test_dark.png` | Responsive check (10b_word_recall_test_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-412dp/11_practice_dark.png` | Responsive check (11_practice_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-412dp/12_session_teach_dark.png` | Responsive check (12_session_teach_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-412dp/13_session_question_dark.png` | Responsive check (13_session_question_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/android-412dp/13b_session_feedback_correct_dark.png` | Responsive check (13b_session_feedback_correct_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/android-412dp/13c_session_feedback_incorrect_dark.png` | Responsive check (13c_session_feedback_incorrect_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
+| `screenshots/android-412dp/13d_session_summary_dark.png` | Responsive check (13d_session_summary_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-412dp/14_review_dark.png` | Responsive check (14_review_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-412dp/15_progress_dark.png` | Responsive check (15_progress_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-412dp/16_saved_dark.png` | Responsive check (16_saved_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
@@ -94,19 +110,15 @@
 | `screenshots/android-412dp/18_games_dark.png` | Responsive check (18_games_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-412dp/19_raman_dark.png` | Responsive check (19_raman_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
 | `screenshots/android-412dp/20_word_long_dark.png` | Responsive check (20_word_long_dark) | dark | 412x915 @2x | Expo web + Playwright (mocked API) |
-| `screenshots/android-native/01-welcome-native.png` | Native Welcome screen (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
-| `screenshots/android-native/02-login-native.png` | Native Log in default state (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
-| `screenshots/android-native/03-login-filled-native.png` | Native Log in filled focus state (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
-| `screenshots/android-native/04-home-native.png` | Native Home Hero Stage & tab bar (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
-| `screenshots/android-native/05-home-scrolled-native.png` | Native Home ContinueCard & recommendations (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
-| `screenshots/android-native/06-discover-native.png` | Native Discover CEFR grid (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
-| `screenshots/android-native/07-search-results-native.png` | Native Search results for 'resilient' (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
-| `screenshots/android-native/08-word-detail-native.png` | Native Word Detail Mint Stage & Test Recall (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
-| `screenshots/android-native/09-practice-native.png` | Native Practice 2-up Smart Review / Arcade tiles (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
-| `screenshots/android-native/10-profile-native.png` | Native Profile overview & active tab pill (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
-| `screenshots/android-native/11-preferences-native.png` | Native Preferences region & variety (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
-| `screenshots/android-native/12-expressions-native.png` | Native Phrasal verbs & expressions (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
-| `screenshots/android-native/13-paths-native.png` | Native Learning paths (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
-| `screenshots/android-native/14-scenarios-native.png` | Native Real-world English scenarios (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
-| `screenshots/android-native/15-read-native.png` | Native Read & learn articles (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
-| `screenshots/android-native/16-launcher-native.png` | Native Vocabist launcher icon (API 34) | light | Native Android (API 34) | GitHub Actions run 52832990687 |
+| `screenshots/android-native/01-welcome-native.png` | Native Welcome screen (API 34) | light | Native Android (API 34) | GitHub Actions run 52907626449 (1725d82) |
+| `screenshots/android-native/02-login-native.png` | Native Log in default state (API 34) | light | Native Android (API 34) | GitHub Actions run 52907626449 (1725d82) |
+| `screenshots/android-native/03-login-filled-native.png` | Native Log in filled focus state (API 34) | light | Native Android (API 34) | GitHub Actions run 52907626449 (1725d82) |
+| `screenshots/android-native/04-home-native.png` | Native Home Hero Stage, Honey Gold journey & tab bar (API 34) | light | Native Android (API 34) | GitHub Actions run 52907626449 (1725d82) |
+| `screenshots/android-native/05-home-scrolled-native.png` | Native Home WordSpotlight & ContinueCard (API 34) | light | Native Android (API 34) | GitHub Actions run 52907626449 (1725d82) |
+| `screenshots/android-native/06-discover-native.png` | Native Discover CEFR grid (API 34) | light | Native Android (API 34) | GitHub Actions run 52907626449 (1725d82) |
+| `screenshots/android-native/07-search-results-native.png` | Native Search results for 'resilient' (API 34) | light | Native Android (API 34) | GitHub Actions run 52907626449 (1725d82) |
+| `screenshots/android-native/08-word-detail-native.png` | Native Word Detail Mint Stage, IPA pill & Test Recall (API 34) | light | Native Android (API 34) | GitHub Actions run 52907626449 (1725d82) |
+| `screenshots/android-native/09-practice-native.png` | Native Practice 2-up Smart Review / Arcade tiles (API 34) | light | Native Android (API 34) | GitHub Actions run 52907626449 (1725d82) |
+| `screenshots/android-native/10-profile-native.png` | Native Profile overview & active tab pill (API 34) | light | Native Android (API 34) | GitHub Actions run 52907626449 (1725d82) |
+| `screenshots/android-native/11-preferences-native.png` | Native Preferences region & variety (API 34) | light | Native Android (API 34) | GitHub Actions run 52907626449 (1725d82) |
+| `screenshots/android-native/15-read-native.png` | Native Read & learn articles (API 34) | light | Native Android (API 34) | GitHub Actions run 52907626449 (1725d82) |
