@@ -1,0 +1,35 @@
+# Real-Device & Android QA Report
+
+## 1. Execution Environment Honesty Statement
+
+- **Physical Android device (`adb devices -l`):** `NOT AVAILABLE` (no authorised physical Android hardware is attached to this Linux VM). Accordingly, **no physical-device execution is claimed**. Every physical-device journey below is transparently classified `BLOCKED` (waiting for owner sideload/execution) or separated from **CI Android Emulator** evidence (`android-emulator-smoke.yml`, `x86_64` AVD) and **Backend/Frontend unit suites**.
+- **Preview APK vs. Play Release Build:** Both baseline and PR CI builds under `android-apk.yml` are **debug-signed arm64 preview APKs** (`CN=Android Debug`, `com.vocabist.app`), strictly distinct from a Google Play release `.aab`.
+
+## 2. Learner Journey Verification Matrix
+
+| Journey | Physical Device Status | Android Emulator CI (`ui_e2e.py` / smoke) | Backend & Frontend Regression Evidence | Exact Remaining Owner / QA Action |
+| --- | --- | --- | --- | --- |
+| **A. First Launch & Onboarding** (cold boot, splash, Welcome, CEFR, goals, daily routine, back nav, persistence) | `BLOCKED` (no ADB hardware) | `PASS` (unauthenticated capture `01-welcome`..`04-sign-in`, `Displayed +3s693ms`, no crash across cold boot & relaunch; `ui-results` 47/47) | `tests/onboarding.test.mjs`, `tests/welcome-design.test.mjs`, `tests/startup.test.mjs`, `test_daily_plan.py` pass | Install preview APK on physical device, complete Get Started -> Onboarding -> Back -> Restart recovery |
+| **B. Registration & Authentication** (QA signup, email/password validation, visibility toggle, email verification, login/logout, bad credentials, restart persistence, duplicate submit) | `BLOCKED` (needs owner QA email/password + physical device) | `PASS (throwaway E2E API + UI)`: `e2e-learner` UI login + 6 app restarts (`5/5` restart cycles kept session); `api_e2e.py` tests signup, wrong password 401, login, 403 guards | `tests/password-reset.test.mjs`, `test_session_tokens.py`, `test_account_integrity.py`, `test_password_reset.py` pass | Register disposable QA test account on production-connected preview APK, verify email behavior, test wrong password & logout/login |
+| **C. Home Dashboard** (first-time, returning, daily goal progress, featured word spotlight, continue learning, recommendations, completed daily goal, offline/empty states) | `BLOCKED` (no ADB hardware) | `PASS` (`Home shows the daily plan`, `WordSpotlight`, scroll reset across tabs verified in `ui_e2e.py`) | `tests/home.test.mjs`, `tests/first-impression-redesign.test.mjs`, `test_home_summary.py`, `test_home_next_efficiency.py` pass | Verify Home visually on physical Android phone for both brand-new QA user (0 words) and after completing 1 session + full daily goal |
+| **D. Discover & Vocabulary** (search, CEFR browse, Word Detail, save/unsave, related words, examples, IPA/variants) | `BLOCKED` (no ADB hardware) | `PASS` (`Discover opens with search`, `vocabulary search finds a word`, `word details open`, `Saved words tab`, `phrasal verbs list`) | `tests/content-learning.test.mjs`, `tests/m1-core-mastery.test.mjs`, `test_discovery_api.py`, `test_english_variants.py` pass | Test Word Detail save/unsave toggle, long headwords/examples scrolling, and related-word navigation on physical handset |
+| **E. Practice Sessions** (start session, teach card, correct/incorrect answers, explanations, summary, persistence across restart) | `BLOCKED` (no ADB hardware) | `PARTIAL` (`Practice tab` & `Learn From Anything` verified; **full multi-question tap-through & mid-session kill/resume not driven in `ui_e2e.py`**) | `tests/continuity.test.mjs`, `tests/learning.test.mjs`, `test_practice_flow.py`, `test_learning_sessions_api.py`, `test_session_complete_atomic_api.py` pass | Start Daily Mix / New Words session on physical device, answer >=1 correct & >=1 incorrect, background/kill mid-session to test resume, then complete |
+| **F. Smart Review & Mastery** (due reviews, FSRS-6 scheduling, mastery transitions, XP +10/+2 integrity) | `BLOCKED` (no ADB hardware) | `NOT TESTED` on emulator UI (verified in E2E API stack & pytest) | `test_fsrs.py`, `test_smart_review_api.py`, `test_answer_atomic_api.py`, `test_adaptive_learning_pure.py` pass | Run Smart Review on QA account with >=1 due word; confirm XP changes only by +10 (correct) / +2 (incorrect) and mastery updates only via FSRS-6 |
+| **G. Secondary Experiences** (Saved, Progress, Profile, Preferences, Ask Raman, Games, Read & Learn, Paths, Scenarios) | `BLOCKED` (no ADB hardware) | `PASS` (`Read`, `article word lookup`, `Preferences` persistence across restart, `Speaking` no-mic fallback, `Photo capture` -> `Text import`, `Learning paths`, `Scenarios`, `Admin` guards) | `tests/reading.test.mjs`, `tests/speaking.test.mjs`, `tests/appearance.test.mjs`, `tests/games.test.mjs`, `test_reading_api.py`, `test_paths_api.py`, `test_scenarios.py`, `test_raman.py` pass | Spot-check Progress screen, Ask Raman honest fallback/response, and Games deferred-XP messaging on physical Android device |
+
+## 3. Device Compatibility & Edge-Case Audit
+
+- **Tested automatically via emulator (`main` / PR workflows):**
+  - **System back navigation:** Verified in unauthenticated smoke (`03-back`) and Preferences / Article lookup sheets (`ui_e2e.py`).
+  - **App relaunch & cold termination stability:** `6` planned relaunches + `5/5` zero-gap terminate/relaunch stress cycles without crashes (`logcat-crash-buffer.txt` clean, `zero-gap burst of 12 tab taps` passed).
+  - **Keyboard interaction:** Tested in emulator E2E (`Sign in` email/password, `Discover` search `"resilient"`, `Text import` input + `hide_keyboard()`).
+  - **GWP-ASan safety:** Disabled in manifest per Hermes `#1873` workaround and verified by `build-report.txt` (`gwp_asan: disabled in the manifest`) and `tests/gwp-asan.test.mjs`.
+- **Requiring physical-device spot check (`NOT TESTED` on physical OEM hardware):**
+  - Viewport range checks (`360dp`, `390dp`, `>=412dp`), font scale `1.3x` / `1.5x`, system Dark Mode live switch (`Appearance = System`), gesture navigation edge swipes (Android 14/15), and real LTE/Wi-Fi drop + retry recovery on cellular radios.
+
+## 4. Physical Device Installation & Verification Procedure (Owner Guide)
+
+1. Download the `vocabist-preview-arm64` GitHub Actions artifact from the final `Android preview APK (arm64)` run on branch `feat/product-excellence-release-readiness`.
+2. Verify SHA-256 against the workflow's `build-report.txt` before sideloading (`sha256sum vocabist-preview-arm64.apk`).
+3. Install on an Android arm64 device (Android 8.0+): `adb install -r vocabist-preview-arm64.apk` (or transfer and allow install from unknown sources). Note this is debug-signed (`CN=Android Debug`), so do **not** install over an older Play-signed build without uninstalling first.
+4. Create a fresh **QA-only** account using an owner-controlled disposable email, run Journeys A–G above in both Light and Dark themes (plus Settings -> System appearance), and capture screen recordings/screenshots of any visual clipping or keyboard overlap before Play Store internal testing.

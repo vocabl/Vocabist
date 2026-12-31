@@ -8,7 +8,7 @@
     "scheme": "vocabist",
     "userInterfaceStyle": "automatic",
     "description": "Learn the English words that matter: daily missions, spaced review, pronunciation and real practice.",
-    "primaryColor": "#0B2545",
+    "primaryColor": "#0E6B6E",
     "backgroundColor": "#FDF8F2",
     "runtimeVersion": {
       "policy": "appVersion"
