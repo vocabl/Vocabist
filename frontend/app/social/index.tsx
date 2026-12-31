@@ -13,6 +13,7 @@ import { Screen, ScreenHeader } from '@/src/components/Screen';
 import { Skeleton } from '@/src/components/Skeleton';
 import { useToast } from '@/src/components/Toast';
 import { ApiError } from '@/src/api/client';
+import { useDebouncedValue } from '@/src/hooks/useDebouncedValue';
 import { socialApi, type SocialNotification } from '@/src/api/social';
 
 type SectionKey = 'feed' | 'discover' | 'communities' | 'shared' | 'challenges' | 'alerts' | 'profile';
@@ -97,9 +98,10 @@ export default function SocialHubScreen() {
     queryFn: () => socialApi.listComments(openCommentsId!),
     enabled: section === 'feed' && Boolean(openCommentsId),
   });
+  const debouncedSearch = useDebouncedValue(search, 300);
   const discQ = useQuery({
-    queryKey: ['social', 'discover', search],
-    queryFn: () => socialApi.discover(search),
+    queryKey: ['social', 'discover', debouncedSearch],
+    queryFn: ({ signal }) => socialApi.discover(debouncedSearch, signal),
     enabled: section === 'discover',
   });
   const commQ = useQuery({
@@ -319,7 +321,9 @@ export default function SocialHubScreen() {
   const activeMeta = SECTIONS.find((s) => s.key === section)!;
 
   const openNotification = (n: SocialNotification) => {
-    if (!n.is_read) markReadMut.mutate(n.id);
+    if (!n.is_read && !(markReadMut.isPending && markReadMut.variables === n.id)) {
+      markReadMut.mutate(n.id);
+    }
     if (n.entity_type === 'community' && n.entity_id) {
       setSection('communities');
       setOpenDiscCommId(n.entity_id);
@@ -451,13 +455,14 @@ export default function SocialHubScreen() {
                   <View style={styles.row}>
                     <Pressable
                       onPress={() => reactMut.mutate(item.id)}
-                      disabled={reactMut.isPending}
+                      disabled={reactMut.isPending && reactMut.variables === item.id}
                       style={styles.actionInline}
                       accessibilityRole="button"
+                      accessibilityState={{ busy: reactMut.isPending && reactMut.variables === item.id }}
                     >
                       <Icon name="thumb-up-outline" size={15} color={colors.brand} />
                       <AppText variant="caption" weight="semibold" color={colors.brand}>
-                        Helpful ({item.reactions_count})
+                        {reactMut.isPending && reactMut.variables === item.id ? 'Saving…' : `Helpful (${item.reactions_count})`}
                       </AppText>
                     </Pressable>
                     <Pressable
@@ -478,9 +483,11 @@ export default function SocialHubScreen() {
                       {commentsQ.isLoading ? (
                         <Skeleton height={44} rounded={10} />
                       ) : commentsQ.isError ? (
-                        <AppText variant="caption" color={colors.error}>
-                          {friendlyError(commentsQ.error, 'Could not load comments.')}
-                        </AppText>
+                        <Pressable onPress={() => { void commentsQ.refetch(); }} accessibilityRole="button">
+                          <AppText variant="caption" color={colors.error}>
+                            {`${friendlyError(commentsQ.error, 'Could not load comments.')} Tap to retry.`}
+                          </AppText>
+                        </Pressable>
                       ) : (commentsQ.data?.comments.length ?? 0) === 0 ? (
                         <AppText variant="caption" color={colors.muted}>No comments yet. Say something helpful!</AppText>
                       ) : (
@@ -504,6 +511,7 @@ export default function SocialHubScreen() {
                         <Button
                           label="Send"
                           size="md"
+                          loading={commentMut.isPending}
                           disabled={!commentDraft.trim() || commentMut.isPending}
                           onPress={() => commentMut.mutate({ id: item.id, text: commentDraft.trim() })}
                         />
@@ -547,73 +555,88 @@ export default function SocialHubScreen() {
               {(discQ.data?.mentors.length ?? 0) > 0 && (
                 <>
                   <AppText variant="bodyStrong">Mentors ({discQ.data!.mentors.length})</AppText>
-                  {discQ.data!.mentors.map((l) => (
-                    <View key={l.user_id} style={[styles.card, styles.cardRow]}>
-                      <View style={{ flex: 1 }}>
-                        <AppText variant="bodyStrong">{l.display_name}</AppText>
-                        <AppText variant="caption" color={colors.muted}>@{l.username} · Mentor</AppText>
+                  {discQ.data!.mentors.map((l) => {
+                    const rowBusy = followMut.isPending && followMut.variables === l.user_id;
+                    return (
+                      <View key={l.user_id} style={[styles.card, styles.cardRow]}>
+                        <View style={{ flex: 1 }}>
+                          <AppText variant="bodyStrong">{l.display_name}</AppText>
+                          <AppText variant="caption" color={colors.muted}>@{l.username} · Mentor</AppText>
+                        </View>
+                        <Button label="Follow" size="md" variant="secondary" loading={rowBusy} disabled={rowBusy} onPress={() => followMut.mutate(l.user_id)} />
                       </View>
-                      <Button label="Follow" size="md" variant="secondary" onPress={() => followMut.mutate(l.user_id)} />
-                    </View>
-                  ))}
+                    );
+                  })}
                 </>
               )}
               {(discQ.data?.learners.length ?? 0) > 0 && (
                 <>
                   <AppText variant="bodyStrong">Learners ({discQ.data!.learners.length})</AppText>
-                  {discQ.data!.learners.map((l) => (
-                    <View key={l.user_id} style={[styles.card, styles.cardRow]}>
-                      <View style={{ flex: 1 }}>
-                        <AppText variant="bodyStrong">{l.display_name}</AppText>
-                        <AppText variant="caption" color={colors.muted}>
-                          @{l.username}{l.is_mentor ? ' · Mentor' : ''}
-                        </AppText>
+                  {discQ.data!.learners.map((l) => {
+                    const rowBusy = followMut.isPending && followMut.variables === l.user_id;
+                    return (
+                      <View key={l.user_id} style={[styles.card, styles.cardRow]}>
+                        <View style={{ flex: 1 }}>
+                          <AppText variant="bodyStrong">{l.display_name}</AppText>
+                          <AppText variant="caption" color={colors.muted}>
+                            @{l.username}{l.is_mentor ? ' · Mentor' : ''}
+                          </AppText>
+                        </View>
+                        <Button label="Follow" size="md" variant="secondary" loading={rowBusy} disabled={rowBusy} onPress={() => followMut.mutate(l.user_id)} />
                       </View>
-                      <Button label="Follow" size="md" variant="secondary" onPress={() => followMut.mutate(l.user_id)} />
-                    </View>
-                  ))}
+                    );
+                  })}
                 </>
               )}
               {(discQ.data?.communities.length ?? 0) > 0 && (
                 <>
                   <AppText variant="bodyStrong" style={{ marginTop: 4 }}>Communities ({discQ.data!.communities.length})</AppText>
-                  {discQ.data!.communities.map((c) => (
-                    <View key={c.id} style={[styles.card, styles.cardRow]}>
-                      <View style={{ flex: 1 }}>
-                        <AppText variant="bodyStrong">{c.name}</AppText>
-                        <AppText variant="caption" color={colors.muted}>{c.description || c.category}</AppText>
+                  {discQ.data!.communities.map((c) => {
+                    const rowBusy = joinCommMut.isPending && joinCommMut.variables === c.id;
+                    return (
+                      <View key={c.id} style={[styles.card, styles.cardRow]}>
+                        <View style={{ flex: 1 }}>
+                          <AppText variant="bodyStrong">{c.name}</AppText>
+                          <AppText variant="caption" color={colors.muted}>{c.description || c.category}</AppText>
+                        </View>
+                        <Button label="Join" size="md" variant="secondary" loading={rowBusy} disabled={rowBusy} onPress={() => joinCommMut.mutate(c.id)} />
                       </View>
-                      <Button label="Join" size="md" variant="secondary" onPress={() => joinCommMut.mutate(c.id)} />
-                    </View>
-                  ))}
+                    );
+                  })}
                 </>
               )}
               {(discQ.data?.collections.length ?? 0) > 0 && (
                 <>
                   <AppText variant="bodyStrong" style={{ marginTop: 4 }}>Shared lists ({discQ.data!.collections.length})</AppText>
-                  {discQ.data!.collections.map((c) => (
-                    <View key={c.id} style={[styles.card, styles.cardRow]}>
-                      <View style={{ flex: 1 }}>
-                        <AppText variant="bodyStrong">{c.title}</AppText>
-                        <AppText variant="caption" color={colors.muted}>{c.word_items.length} words</AppText>
+                  {discQ.data!.collections.map((c) => {
+                    const rowBusy = copyColMut.isPending && copyColMut.variables === c.id;
+                    return (
+                      <View key={c.id} style={[styles.card, styles.cardRow]}>
+                        <View style={{ flex: 1 }}>
+                          <AppText variant="bodyStrong">{c.title}</AppText>
+                          <AppText variant="caption" color={colors.muted}>{c.word_items.length} words</AppText>
+                        </View>
+                        <Button label="Copy" size="md" variant="secondary" loading={rowBusy} disabled={rowBusy} onPress={() => copyColMut.mutate(c.id)} />
                       </View>
-                      <Button label="Copy" size="md" variant="secondary" onPress={() => copyColMut.mutate(c.id)} />
-                    </View>
-                  ))}
+                    );
+                  })}
                 </>
               )}
               {(discQ.data?.challenges.length ?? 0) > 0 && (
                 <>
                   <AppText variant="bodyStrong" style={{ marginTop: 4 }}>Challenges ({discQ.data!.challenges.length})</AppText>
-                  {discQ.data!.challenges.map((ch) => (
-                    <View key={ch.id} style={[styles.card, styles.cardRow]}>
-                      <View style={{ flex: 1 }}>
-                        <AppText variant="bodyStrong">{ch.title}</AppText>
-                        <AppText variant="caption" color={colors.muted}>{ch.game_id.replace(/_/g, ' ')}</AppText>
+                  {discQ.data!.challenges.map((ch) => {
+                    const rowBusy = joinChalMut.isPending && joinChalMut.variables === ch.id;
+                    return (
+                      <View key={ch.id} style={[styles.card, styles.cardRow]}>
+                        <View style={{ flex: 1 }}>
+                          <AppText variant="bodyStrong">{ch.title}</AppText>
+                          <AppText variant="caption" color={colors.muted}>{ch.game_id.replace(/_/g, ' ')}</AppText>
+                        </View>
+                        <Button label="Join" size="md" variant="secondary" loading={rowBusy} disabled={rowBusy} onPress={() => joinChalMut.mutate(ch.id)} />
                       </View>
-                      <Button label="Join" size="md" variant="secondary" onPress={() => joinChalMut.mutate(ch.id)} />
-                    </View>
-                  ))}
+                    );
+                  })}
                 </>
               )}
             </View>
@@ -670,7 +693,8 @@ export default function SocialHubScreen() {
                       label={c.is_member ? 'Joined' : 'Join'}
                       size="md"
                       variant={c.is_member ? 'secondary' : 'primary'}
-                      disabled={Boolean(c.is_member) || joinCommMut.isPending}
+                      loading={joinCommMut.isPending && joinCommMut.variables === c.id}
+                      disabled={Boolean(c.is_member) || (joinCommMut.isPending && joinCommMut.variables === c.id)}
                       onPress={() => joinCommMut.mutate(c.id)}
                     />
                     <Pressable
@@ -689,9 +713,14 @@ export default function SocialHubScreen() {
                       {discussionsQ.isLoading ? (
                         <Skeleton height={48} rounded={10} />
                       ) : discussionsQ.isError ? (
-                        <AppText variant="caption" color={colors.error}>
-                          {friendlyError(discussionsQ.error, 'Could not load discussions.')}
-                        </AppText>
+                        <View style={{ gap: 4 }}>
+                          <AppText variant="caption" color={colors.error}>
+                            {friendlyError(discussionsQ.error, 'Could not load discussions.')}
+                          </AppText>
+                          <Pressable onPress={() => { void discussionsQ.refetch(); }} accessibilityRole="button">
+                            <AppText variant="caption" weight="semibold" color={colors.brand}>Tap to retry</AppText>
+                          </Pressable>
+                        </View>
                       ) : (discussionsQ.data?.discussions.length ?? 0) === 0 ? (
                         <AppText variant="caption" color={colors.muted}>No discussions yet. Start one below!</AppText>
                       ) : (
@@ -794,7 +823,8 @@ export default function SocialHubScreen() {
                 <Button
                   label="Copy to My Library"
                   variant="secondary"
-                  disabled={copyColMut.isPending}
+                  loading={copyColMut.isPending && copyColMut.variables === c.id}
+                  disabled={copyColMut.isPending && copyColMut.variables === c.id}
                   onPress={() => copyColMut.mutate(c.id)}
                   style={{ marginTop: 10 }}
                 />
@@ -859,7 +889,8 @@ export default function SocialHubScreen() {
                 <Button
                   label="Join Challenge"
                   variant="secondary"
-                  disabled={joinChalMut.isPending}
+                  loading={joinChalMut.isPending && joinChalMut.variables === ch.id}
+                  disabled={joinChalMut.isPending && joinChalMut.variables === ch.id}
                   onPress={() => joinChalMut.mutate(ch.id)}
                   style={{ marginTop: 10 }}
                 />
@@ -896,6 +927,7 @@ export default function SocialHubScreen() {
           <Button
             label="Mark All Read"
             variant="secondary"
+            loading={markAllMut.isPending}
             disabled={markAllMut.isPending || (notifQ.data?.unread ?? 0) === 0}
             onPress={() => markAllMut.mutate()}
           />

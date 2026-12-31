@@ -122,14 +122,14 @@ export const socialApi = {
       method: 'POST',
       body: { body: text },
     }),
-  discover: (q = '') =>
+  discover: (q = '', signal?: AbortSignal) =>
     api<{
       learners: SocialProfile[];
       mentors: SocialProfile[];
       communities: Community[];
       collections: SharedCollection[];
       challenges: SocialChallenge[];
-    }>(`/social/discover?q=${encodeURIComponent(q)}`),
+    }>(`/social/discover?q=${encodeURIComponent(q)}`, { signal }),
   listCommunities: () => api<{ communities: Community[] }>('/social/communities'),
   createCommunity: (body: Record<string, unknown>) =>
     api<{ community: Community }>('/social/communities', { method: 'POST', body }),

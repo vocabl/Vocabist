@@ -217,9 +217,9 @@ export const adminApi = {
   cancelJob: (id: string) => api<Job>(`/admin/ai/jobs/${id}/cancel`, { method: 'POST' }),
   /** Continue a PARTIAL/FAILED job for its remaining words (same id and settings). */
   resumeJob: (id: string) => api<Job>(`/admin/ai/jobs/${id}/resume`, { method: 'POST' }),
-  reviewQueue: (f: string | ReviewFilters = '', offset = 0) =>
+  reviewQueue: (f: string | ReviewFilters = '', offset = 0, signal?: AbortSignal) =>
     api<{ total: number; words: ReviewWord[]; scanned?: number; scan_complete?: boolean }>(
-      `/admin/vocabulary/review?${reviewQuery(typeof f === 'string' ? { search: f } : f, undefined, offset)}`),
+      `/admin/vocabulary/review?${reviewQuery(typeof f === 'string' ? { search: f } : f, undefined, offset)}`, { signal }),
   /** Audit history of one word (newest first, at most 50 rows). */
   wordAudit: (id: string) => api<{ word_id: string; available: boolean; entries: AuditRow[] }>(`/admin/vocabulary/${encodeURIComponent(id)}/audit`),
   /** ARCHIVED -> REVIEW with a reason (audited); the word then needs a fresh review. */
@@ -313,7 +313,7 @@ export const adminApi = {
   // Visual extract (admin)
   visualExtract: (body: any) => api('/admin/ai/multimodal/extract', { method: 'POST', body }),
   // Track B: listening exercises, Listen and Repeat drills, word collections (migration 030)
-  contentV2: (kind: ContentV2Kind, f: ContentV2Query) => api<ContentV2List>(contentV2Query(kind, f)),
+  contentV2: (kind: ContentV2Kind, f: ContentV2Query, signal?: AbortSignal) => api<ContentV2List>(contentV2Query(kind, f), { signal }),
   contentV2Item: (kind: ContentV2Kind, id: string) =>
     api<ContentV2Detail>(`/admin/content/${kind}/${encodeURIComponent(id)}`),
   contentV2Publish: (kind: ContentV2Kind, id: string, reviewed: boolean) =>

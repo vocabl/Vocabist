@@ -127,19 +127,33 @@ export default function Session() {
   const q = questions[index];
 
   // ---- load: continue the stored session, else this device's copy, else start ----
+  const aliveRef = useRef(true);
+  const loadAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+      loadAbortRef.current?.abort();
+    };
+  }, []);
+
   /** Opens a session stored on the server. 'missing': the server does not have it
    *  (an older server or session); 'gone': it was discarded. Network errors throw. */
   const openServerSession = useCallback(async (id: string): Promise<'ok' | 'missing' | 'gone'> => {
+    const signal = loadAbortRef.current?.signal;
     let s: ServerSession;
     try {
-      s = (await api<{ session: ServerSession }>(`/practice/sessions/${encodeURIComponent(id)}/resume`, { method: 'POST' })).session;
+      s = (await api<{ session: ServerSession }>(`/practice/sessions/${encodeURIComponent(id)}/resume`, { method: 'POST', signal })).session;
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return 'missing';
       throw e;
     }
+    const stale = () => !aliveRef.current || Boolean(signal?.aborted);
+    if (stale()) return 'gone';
     if (s.status === 'completed') {
       // Finished (perhaps on another device): show its stored result, never reopen it.
       await clearResume();
+      if (stale()) return 'gone';
       const qs = s.questions ?? [];
       const stored = s.completion?.summary as ServerSummary | undefined;
       setQuestions(qs);
@@ -160,18 +174,25 @@ export default function Session() {
   }, []);
 
   const load = useCallback(async () => {
+    loadAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    loadAbortRef.current = ctrl;
+    const { signal } = ctrl;
     finishingRef.current = false;                  // a new or reloaded session can be finished again
     const serverId = params.session ? String(params.session) : null;
     const saved = params.resume === '1' || serverId ? await loadResume(user?.user_id) : null;
+    if (!aliveRef.current || signal.aborted) return;
     const local = saved?.session && saved.source === source && (saved.ref ?? undefined) === ref && saved.session.questions.length
       ? saved.session : null;
     const id = serverId ?? local?.sessionId ?? null;
     if (id) {
       try {
         const opened = await openServerSession(id);
+        if (!aliveRef.current || signal.aborted) return;
         if (opened === 'ok') return;
         if (opened === 'gone') await clearResume();
       } catch (e) {
+        if (!aliveRef.current || signal.aborted) return;
         // Offline: continue from this device's copy (answers are re-sent with their
         // original attempt ids, so nothing is counted twice). Without one, offer Retry.
         if (!local) {
@@ -181,6 +202,7 @@ export default function Session() {
         }
       }
     }
+    if (!aliveRef.current || signal.aborted) return;
     if (local && (!id || id === local.sessionId)) {
       setSessionId(local.sessionId);
       setQuestions(local.questions);
@@ -200,8 +222,10 @@ export default function Session() {
       if (params.mode) sp.set('mode', String(params.mode));
       sp.set('request_id', requestId);
       sp.set('include_answers', '0');
-      const res = await api<StartResponse>(`/practice/start?${sp.toString()}`, { method: 'POST' });
+      const res = await api<StartResponse>(`/practice/start?${sp.toString()}`, { method: 'POST', signal });
+      if (!aliveRef.current || signal.aborted) return;
       if (res.already_started && (await openServerSession(res.session_id)) === 'ok') return;
+      if (!aliveRef.current || signal.aborted) return;
       setStoredSession(res.revision != null);
       setSessionId(res.session_id);
       setNewLimitReached(!!res.new_limit_reached);
@@ -211,6 +235,7 @@ export default function Session() {
       startedAt.current = Date.now();
       setPhase('intro');
     } catch (e) {
+      if (!aliveRef.current || signal.aborted) return;
       setLoadError(errorText(e, 'start this session'));
       setPhase('error');
     }
@@ -219,9 +244,17 @@ export default function Session() {
   // Deferred so a development double-mount clears the first timer and only one session is started.
   useEffect(() => {
     const t = setTimeout(load, 0);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      loadAbortRef.current?.abort();
+    };
   }, [load]);
   const retryLoad = () => { setPhase('loading'); setLoadError(null); load(); };
+  const cancelPending = () => {
+    loadAbortRef.current?.abort();
+    finishingRef.current = false;
+    leave();
+  };
 
   const persist = (nextIndex: number, nextResults: SessionResult[]) => {
     if (!user) return;
@@ -382,6 +415,7 @@ export default function Session() {
         },
       });
       data = res.summary ?? null;
+      if (!aliveRef.current) return;
       setDayCounted(typeof res.day_counted === 'boolean' ? res.day_counted : null);
       // Only now is the session finished on the server: forget this device's copy.
       await clearResume();
@@ -390,6 +424,7 @@ export default function Session() {
       data = null;
       offline = e instanceof ApiError && e.network;
     }
+    if (!aliveRef.current) return;
     // Optional reads, after the answers are recorded so today's numbers include this session.
     // They run together, and not at all when the server could not be reached (each would wait
     // for its own timeout before the summary appears).
@@ -397,6 +432,7 @@ export default function Session() {
       source === 'plan' ? api<DailyPlan>(planPath()).catch(() => null) : Promise.resolve(null),
       api<GoalSummary>(`/home/summary?${clockQuery()}`).catch(() => null),
     ]);
+    if (!aliveRef.current) return;
     if (source === 'plan') setPlanAfter(plan);
     setTodayAfter(today);
     for (const key of ['plan-today', 'home-summary', 'home-next', 'mission', 'progress', 'slipping', 'discover-overview', 'practice-overview', 'words', 'saved', 'exams', 'active-session']) {
@@ -423,6 +459,14 @@ export default function Session() {
           <AppText variant="caption" color={colors.muted} style={{ marginTop: 16 }}>
             {phase === 'loading' ? 'Preparing your session…' : 'Saving your session…'}
           </AppText>
+          <Button
+            label="Cancel"
+            variant="secondary"
+            onPress={cancelPending}
+            style={{ marginTop: 20, alignSelf: 'flex-start' }}
+            testID="session-loading-cancel"
+            accessibilityLabel="Cancel and go back"
+          />
         </View>
       </View>
     );

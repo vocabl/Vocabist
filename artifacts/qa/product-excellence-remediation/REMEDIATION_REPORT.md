@@ -172,7 +172,7 @@
 - Confirmed server-side (`Depends(get_current_admin)` → `401`/`403`) and client-side (`AdminLayout` redirect) blocking for ordinary users.
 - Documented exact Render env vars (`ADMIN_EMAILS` required, `ADMIN_USER_IDS` optional; unverified password accounts denied when `ADMIN_USER_IDS` is unset) in [OPERATOR_RUNBOOKS.md](file:///home/antigravity/vocabl/Vocabist/artifacts/qa/product-excellence-remediation/OPERATOR_RUNBOOKS.md).
 
-### 8. Final Follow-Up Verification Results
+### 8. Final Follow-Up Verification Results (`6f95c11`)
 - **Frontend tests (`npm test`):** `471 / 471` passed (`0` failed, `0` skipped)
 - **TypeScript (`tsc --noEmit`):** passed (`0` errors)
 - **ESLint (`eslint .`):** passed (`0` errors, `0` warnings)
@@ -182,3 +182,31 @@
 - **Raman 27-case validation benchmark:** `27 / 27` passed (`0` failures)
 - **Secret scan (`scripts/secret_check.py`):** clean
 - **Full backend FastAPI `pytest` & physical-device QA:** pending GitHub Actions CI (`httpx` not installed in VM default Python) and physical Android device availability.
+
+---
+
+## Final Gap Closure & Preview Readiness Pass (`2026-12-31`)
+
+### Remaining Loading & Empty-State Gaps Closed
+- **Search debounce + `AbortSignal` cancellation:** Added reusable [useDebouncedValue.ts](file:///home/antigravity/vocabl/Vocabist/frontend/src/hooks/useDebouncedValue.ts) (300ms cleanup timer), added `signal?: AbortSignal` to `adminApi.reviewQueue`, `adminApi.contentV2`, and `socialApi.discover`, and wired React Query `queryFn: ({ signal }) => ...` across [saved.tsx](file:///home/antigravity/vocabl/Vocabist/frontend/app/%28tabs%29/saved.tsx), [social/index.tsx](file:///home/antigravity/vocabl/Vocabist/frontend/app/social/index.tsx), [admin/review.tsx](file:///home/antigravity/vocabl/Vocabist/frontend/app/admin/review.tsx), and [admin/content.tsx](file:///home/antigravity/vocabl/Vocabist/frontend/app/admin/content.tsx).
+- **Per-row Community busy states & retries:** Scoped button `loading`/`disabled` states to `mut.isPending && mut.variables === id` across Feed reactions, Discover (`Follow` mentors/learners, `Join` communities/challenges, `Copy` shared lists), Communities `Join`, Shared `Copy to My Library`, Challenges `Join Challenge`, and Alerts `markReadMut` / `Mark All Read` (`loading={markAllMut.isPending}`). Added `Tap to retry` actions on `commentsQ.isError` and `discussionsQ.isError`.
+- **Session timeout cancellation & cleanup:** Added `aliveRef`, `loadAbortRef` (`AbortController` read inside `openServerSession` and forwarded to `/practice/sessions/{id}/resume` and `/practice/start`), unmount cleanup, stale-response guards in `openServerSession`/`load`/`finish`, and a visible **`Cancel`** button (`testID="session-loading-cancel"`) on the `loading`/`finishing` screen in [session.tsx](file:///home/antigravity/vocabl/Vocabist/frontend/app/session.tsx).
+- **Regression test added:** Test #13 in [remediation.test.mjs](file:///home/antigravity/vocabl/Vocabist/frontend/tests/remediation.test.mjs).
+
+### Raman Mascot `speaking` State Verification
+- Preserved all 7 implemented states (`idle`, `greeting`, `thinking`, `explaining`, `correct`, `incorrect`, `achievement`) with light/dark palettes, reduced-motion handling, haptics, and contextual integration across Home, Raman chat, `AnswerFeedback`, and `SessionSummary`.
+- **Why no fake `speaking` state was added:** `CONTENT_AUDIO_TTS` remains disabled (`backend/server.py:4296`), so Raman chat produces text only and does not play audio. Adding a synthetic speaking animation would violate product honesty; this remains intentionally omitted until real Raman chat audio playback exists.
+
+### Independent Verification Results (Final Release Candidate)
+- **Frontend tests (`npm test`):** `472 / 472` passed (`0` failed, `0` skipped)
+- **TypeScript (`tsc --noEmit`):** passed (`0` errors)
+- **ESLint (`eslint .`):** passed (`0` errors, `0` warnings)
+- **Expo dependency check (`npx expo install --check`):** `Dependencies are up to date`
+- **Android Hermes export:** passed (`entry-c128a9a59aca4664dbc7349273784da6.hbc`, 6.3 MB)
+- **Web export:** passed (`entry-8fa789691c96bca22e22aca9b68e94a0.js`, 4 MB)
+- **Raman 27-case validation benchmark:** `27 / 27` passed (`3/3` in all 9 categories)
+- **Raman validator edge-case probes** (`None`, `-1`, `False`, `[]`, duplicate `multi_select` options): `5 / 5` rejected with exact issue codes
+- **Secret scan (`scripts/secret_check.py`):** clean (exit 0)
+- **Pronunciation physical-device timings:** pending physical Android device attachment (no timings fabricated; `CONTENT_AUDIO_TTS` remains disabled)
+- **Android preview APK build workflow:** `.github/workflows/android-apk.yml` supports `workflow_dispatch` on any branch and runs automatically on merge to `main` touching `frontend/**`.
+

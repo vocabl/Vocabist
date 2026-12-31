@@ -17,6 +17,7 @@ import {
   type ContentBatch, type EditDraft,
 } from '@/src/utils/adminReview';
 import { ScrollView } from '@/src/components/Scrollable';
+import { useDebouncedValue } from '@/src/hooks/useDebouncedValue';
 
 const FIELD_BUTTONS: { field: string; label: string }[] = [
   { field: 'definition', label: 'Definition' },
@@ -82,9 +83,10 @@ export default function AdminReview() {
   const [reviewed, setReviewed] = useState<Record<string, boolean>>({});
   const [editing, setEditing] = useState<Record<string, EditDraft>>({});
 
+  const debouncedSearch = useDebouncedValue(search, 300);
   const q = useQuery({
-    queryKey: ['admin-review', search, cefr, pos, entryType, provenance, quality, collection, offset],
-    queryFn: () => adminApi.reviewQueue({ search, cefr, part_of_speech: pos, entry_type: entryType, provenance, quality, collection }, offset),
+    queryKey: ['admin-review', debouncedSearch, cefr, pos, entryType, provenance, quality, collection, offset],
+    queryFn: ({ signal }) => adminApi.reviewQueue({ search: debouncedSearch, cefr, part_of_speech: pos, entry_type: entryType, provenance, quality, collection }, offset, signal),
   });
   const auditQ = useQuery({ queryKey: ['admin-word-audit', auditOpen], enabled: !!auditOpen,
     queryFn: () => adminApi.wordAudit(auditOpen as string) });

@@ -166,3 +166,43 @@ test('12. local reminder scheduler reconciler handles disabled, denied, and gran
   assert.doesNotMatch(sched, /expo-notifications['"]/);
 });
 
+test('13. search debounce, AbortSignal cancellation, per-row Community busy states, and session cancel UI', () => {
+  const deb = src('src/hooks/useDebouncedValue.ts');
+  assert.match(deb, /export function useDebouncedValue/);
+  assert.match(deb, /clearTimeout\(id\)/);
+
+  const adminApi = src('src/api/admin.ts');
+  assert.match(adminApi, /reviewQueue:.*signal\?: AbortSignal/);
+  assert.match(adminApi, /contentV2:.*signal\?: AbortSignal/);
+  const socialApi = src('src/api/social.ts');
+  assert.match(socialApi, /discover: \(q = '', signal\?: AbortSignal\)/);
+  assert.match(socialApi, /\/social\/discover\?q=\$\{encodeURIComponent\(q\)\}`, \{ signal \}/);
+
+  for (const screen of [
+    'app/(tabs)/saved.tsx',
+    'app/social/index.tsx',
+    'app/admin/review.tsx',
+    'app/admin/content.tsx',
+  ]) {
+    const code = src(screen);
+    assert.match(code, /useDebouncedValue/, screen);
+    assert.match(code, /queryFn:\s*\(\{\s*signal\s*\}\)/, screen);
+  }
+
+  const social = src('app/social/index.tsx');
+  assert.match(social, /followMut\.isPending && followMut\.variables === l\.user_id/);
+  assert.match(social, /joinCommMut\.isPending && joinCommMut\.variables === c\.id/);
+  assert.match(social, /copyColMut\.isPending && copyColMut\.variables === c\.id/);
+  assert.match(social, /joinChalMut\.isPending && joinChalMut\.variables === ch\.id/);
+  assert.match(social, /loading=\{markAllMut\.isPending\}/);
+  assert.match(social, /commentsQ\.isError[\s\S]{0,600}Tap to retry/);
+  assert.match(social, /discussionsQ\.isError[\s\S]{0,600}Tap to retry/);
+
+  const session = src('app/session.tsx');
+  assert.match(session, /const loadAbortRef = useRef<AbortController \| null>\(null\)/);
+  assert.match(session, /const aliveRef = useRef\(true\)/);
+  assert.match(session, /loadAbortRef\.current\?\.abort\(\)/);
+  assert.match(session, /const cancelPending = \(\) =>/);
+  assert.match(session, /testID="session-loading-cancel"/);
+  assert.match(session, /\/practice\/start\?\$\{sp\.toString\(\)\}`, \{ method: 'POST', signal \}/);
+});

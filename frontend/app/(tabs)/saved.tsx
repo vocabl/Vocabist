@@ -12,6 +12,7 @@ import { Skeleton } from '@/src/components/Skeleton';
 import { EmptyState } from '@/src/components/EmptyState';
 import { useToast } from '@/src/components/Toast';
 import { api } from '@/src/api/client';
+import { useDebouncedValue } from '@/src/hooks/useDebouncedValue';
 import { ScrollView } from '@/src/components/Scrollable';
 import {
   learningStatusLabel,
@@ -67,16 +68,17 @@ export default function PersonalVocabularyHome() {
     queryFn: () => api<LibraryOverview>('/library/overview'),
   });
 
+  const debouncedSearch = useDebouncedValue(search, 300);
   const wordsParams = new URLSearchParams();
-  if (search.trim()) wordsParams.set('q', search.trim());
+  if (debouncedSearch.trim()) wordsParams.set('q', debouncedSearch.trim());
   if (smartFolder) wordsParams.set('smart_folder', smartFolder);
   if (tagFilter) wordsParams.set('tag_id', tagFilter);
   if (statusFilter) wordsParams.set('status', statusFilter);
   wordsParams.set('limit', '100');
 
   const wordsQ = useQuery({
-    queryKey: ['library', 'words', search, smartFolder, tagFilter, statusFilter],
-    queryFn: () => api<{ total: number; words: PersonalVocabEntry[] }>(`/library/words?${wordsParams.toString()}`),
+    queryKey: ['library', 'words', debouncedSearch, smartFolder, tagFilter, statusFilter],
+    queryFn: ({ signal }) => api<{ total: number; words: PersonalVocabEntry[] }>(`/library/words?${wordsParams.toString()}`, { signal }),
     enabled: section === 'words' || section === 'overview',
   });
 
