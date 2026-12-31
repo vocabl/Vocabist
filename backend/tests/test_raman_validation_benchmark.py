@@ -2,7 +2,8 @@
 
 Methodology:
 - Deterministic, curated dataset of 27 labeled cases across 9 required categories
-  (3 cases per category: mix of defective and valid controls).
+  (3 cases per category: mix of defective and valid controls), plus 10 polysemy cases
+  (capital, current, novel, present, fair) added after historical video 2.
 - For each case, checks:
   1. `expected_ok` (pass/reject decision)
   2. `expected_issue` (specific defect flag when defective, None when valid control)
@@ -440,6 +441,152 @@ BENCHMARK_CASES: List[Dict[str, Any]] = [
             "explanation": "'Dilemma' describes a difficult problem or choice.",
         },
     },
+    # 10. Polysemous words: the meaning asked about must be identified by a sentence
+    {
+        "id": "polysemy_capital_no_context",
+        "category": "polysemous_meaning",
+        "expected_ok": False,
+        "expected_issue": "polysemous_word_without_context",
+        "expected_kind": "mcq",
+        "exercise": {
+            "kind": "mcq",
+            "prompt": "What does 'capital' mean?",
+            "options": ["money used to start or grow a business", "a fast river", "a loud noise", "a small dog"],
+            "answer_index": 0,
+            "explanation": "Capital is money used to start or grow a business.",
+        },
+    },
+    {
+        "id": "polysemy_capital_in_context_valid",
+        "category": "polysemous_meaning",
+        "expected_ok": True,
+        "expected_issue": None,
+        "expected_kind": "mcq",
+        "exercise": {
+            "kind": "mcq",
+            "prompt": "What does 'capital' mean in this sentence? “The company raised enough capital to open two new stores.”",
+            "options": ["money used to start or grow a business", "the city where a government is based",
+                        "an uppercase letter", "a large building"],
+            "answer_index": 0,
+            "explanation": "Here capital means money for the business: the company raised it to open stores.",
+        },
+    },
+    {
+        "id": "polysemy_capital_two_meanings_without_context",
+        "category": "polysemous_meaning",
+        "expected_ok": False,
+        "expected_issue": "ambiguous_polysemous_meaning",
+        "expected_kind": "multi_select",
+        "expected_indices": [0, 1],
+        "exercise": {
+            "kind": "mcq",
+            "prompt": "What does 'capital' mean?",
+            "options": ["money used to start or grow a business", "the city where a country's government is based",
+                        "a loud noise", "a small dog"],
+            "answer_index": 0,
+            "explanation": "Capital is money used in business.",
+        },
+    },
+    {
+        "id": "polysemy_current_context_contradicts_key",
+        "category": "polysemous_meaning",
+        "expected_ok": False,
+        "expected_issue": "context_contradicts_answer_key",
+        "expected_kind": "mcq",
+        "exercise": {
+            "kind": "mcq",
+            "prompt": "What does 'current' mean in this sentence? “The current was too strong for the swimmers in the river.”",
+            "options": ["happening or existing now", "a steady flow of water in one direction", "a kind of fruit", "a tool"],
+            "answer_index": 0,
+            "explanation": "Current means happening now.",
+        },
+    },
+    {
+        "id": "polysemy_current_in_context_valid",
+        "category": "polysemous_meaning",
+        "expected_ok": True,
+        "expected_issue": None,
+        "expected_kind": "mcq",
+        "exercise": {
+            "kind": "mcq",
+            "prompt": "What does 'current' mean in this sentence? “The current was too strong for the swimmers in the river.”",
+            "options": ["happening or existing now", "a steady flow of water in one direction", "a kind of fruit", "a tool"],
+            "answer_index": 1,
+            "explanation": "Here current is the moving water of the river.",
+        },
+    },
+    {
+        "id": "polysemy_novel_explanation_mismatch",
+        "category": "polysemous_meaning",
+        "expected_ok": False,
+        "expected_issue": "explanation_sense_mismatch",
+        "expected_kind": "mcq",
+        "exercise": {
+            "kind": "mcq",
+            "prompt": "What does 'novel' mean in this sentence? “She has just published her first novel.”",
+            "options": ["a long written story about imaginary people", "a kitchen tool", "a type of tree", "a quick meal"],
+            "answer_index": 0,
+            "explanation": "Novel means new, unusual and original.",
+        },
+    },
+    {
+        "id": "polysemy_novel_adjective_valid",
+        "category": "polysemous_meaning",
+        "expected_ok": True,
+        "expected_issue": None,
+        "expected_kind": "mcq",
+        "exercise": {
+            "kind": "mcq",
+            "prompt": "What does 'novel' mean in this sentence? “The team found a novel solution to the traffic problem.”",
+            "options": ["new and unusual", "a long written story", "very old", "dangerous"],
+            "answer_index": 0,
+            "explanation": "Here novel describes the solution: it is new and unusual.",
+        },
+    },
+    {
+        "id": "polysemy_present_gift_valid",
+        "category": "polysemous_meaning",
+        "expected_ok": True,
+        "expected_issue": None,
+        "expected_kind": "mcq",
+        "exercise": {
+            "kind": "mcq",
+            "prompt": "What does 'present' mean in this sentence? “He wrapped her birthday present in blue paper.”",
+            "options": ["a gift for a special occasion", "the time happening now", "a large animal", "a kind of weather"],
+            "answer_index": 0,
+            "explanation": "Here present is a birthday gift.",
+        },
+    },
+    {
+        "id": "polysemy_present_ambiguous_context",
+        "category": "polysemous_meaning",
+        "expected_ok": False,
+        "expected_issue": "ambiguous_polysemous_context",
+        "expected_kind": "multi_select",
+        "expected_indices": [0, 1],
+        "exercise": {
+            "kind": "mcq",
+            "prompt": "What does 'present' mean in this sentence? “I could not stop thinking about the present.”",
+            "options": ["a gift for a special occasion", "the period of time happening now", "a loud noise", "a garden tool"],
+            "answer_index": 0,
+            "explanation": "A present can be a gift.",
+        },
+    },
+    {
+        "id": "polysemy_fair_in_context_valid",
+        "category": "polysemous_meaning",
+        "expected_ok": True,
+        "expected_issue": None,
+        "expected_kind": "mcq",
+        "exercise": {
+            "kind": "mcq",
+            "prompt": "What does 'fair' mean in this sentence? “The referee made a fair decision, and everyone accepted it.”",
+            "options": ["treating people equally and reasonably", "an outdoor event with rides and games",
+                        "light in colour", "very fast"],
+            "answer_index": 0,
+            "explanation": "Here fair describes the decision: it treated both teams equally.",
+        },
+    },
 ]
 
 
@@ -478,7 +625,7 @@ def run_benchmark() -> Dict[str, Any]:
 def test_raman_validation_benchmark():
     report = run_benchmark()
     assert not report["failures"], "\n".join(report["failures"])
-    assert report["passed"] == report["total"] == 27
+    assert report["passed"] == report["total"] == 37
 
 
 if __name__ == "__main__":

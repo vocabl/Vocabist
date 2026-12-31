@@ -5278,12 +5278,20 @@ async def sentence_feedback(word_id: str, body: SentenceBody, user: dict = Depen
             f'Learner sentence: "{sentence}"\n'
             "Judge only this sentence. Give at most ONE improvement, the most useful one. "
             "Do not invent problems: if the sentence is already correct and natural, set improvement to \"\" "
-            "and natural_version to the learner sentence unchanged.\n"
+            "and natural_version to the learner sentence unchanged. Accept any grammatical, natural sentence, "
+            "even if you would phrase it differently.\n"
+            "Classify the improvement with issue_type: \"grammar_error\" (the sentence is not grammatical), "
+            "\"word_usage\" (a word is used with the wrong meaning or partner), \"unnatural\" (understandable "
+            "but a fluent speaker would say it differently), \"style\" (optional polish only), or \"none\". "
+            "Never call an optional style change a grammar error, and set grammar_ok to true unless "
+            "issue_type is grammar_error.\n"
             'Return JSON {"meaning_fits": true|false, "grammar_ok": true|false, '
+            '"issue_type": "grammar_error|word_usage|unnatural|style|none", '
             '"did_well": "one short sentence on something specific the learner did well", '
             '"improvement": "one short, specific improvement, or empty", '
             '"natural_version": "a corrected or more natural version that keeps the learner\'s idea", '
-            '"why": "one short sentence explaining why the change sounds more natural, or empty"}'
+            '"why": "one short sentence explaining why the change is needed or recommended, or empty", '
+            '"alternatives": ["up to two other natural ways to say the same idea"]}'
         )},
     ]
     try:

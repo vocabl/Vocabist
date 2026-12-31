@@ -3,7 +3,9 @@ import { View, Pressable, ActivityIndicator } from 'react-native';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 import { Icon } from '../Icon';
-import { cachedWordAudio, playWordPronunciation, prefetchWordAudio, type PlaySource, type WordAudio } from '@/src/utils/audio';
+import {
+  cachedWordAudio, cancelPlayback, currentPlaySeq, playWordPronunciation, prefetchWordAudio, type PlaySource, type WordAudio,
+} from '@/src/utils/audio';
 import { sourceLine } from '@/src/utils/pronunciation';
 
 type Props = { wordId: string; headword: string };
@@ -23,6 +25,8 @@ export function PronunciationControls({ wordId, headword }: Props) {
   const [played, setPlayed] = useState<'us' | 'uk' | null>(null);
   const aliveRef = useRef(true);
   const reqRef = useRef(0);
+  // the shared player's request id for this control's latest tap (stopped when the screen goes)
+  const playSeqRef = useRef(0);
 
   useEffect(() => {
     aliveRef.current = true;
@@ -31,7 +35,11 @@ export function PronunciationControls({ wordId, headword }: Props) {
         if (aliveRef.current && res) setAudio(res);
       });
     }
-    return () => { aliveRef.current = false; };
+    return () => {
+      aliveRef.current = false;
+      // leaving the word: a lookup still in flight must not start playing on the next screen
+      cancelPlayback(playSeqRef.current);
+    };
   }, [wordId]);
 
   const play = async (accent?: 'us' | 'uk', slower = false) => {
@@ -42,7 +50,9 @@ export function PronunciationControls({ wordId, headword }: Props) {
     setSource(null);
     setSlow(slower);
     try {
-      const res = await playWordPronunciation(wordId, headword, accent, audio ?? cachedWordAudio(wordId), slower);
+      const pending = playWordPronunciation(wordId, headword, accent, audio ?? cachedWordAudio(wordId), slower);
+      playSeqRef.current = currentPlaySeq();
+      const res = await pending;
       if (!aliveRef.current || reqRef.current !== myReq) return;
       if (res.audio) setAudio(res.audio);
       setPlayed(res.played ?? null);

@@ -20,6 +20,22 @@ const PLAY_ALL_GAP_MS = 700;
 /** Monotonic sequence guard so rapid/repeated taps never overlap playback. */
 let playSeq = 0;
 
+/** The sequence number of the latest playback request (read right after starting one). */
+export function currentPlaySeq(): number {
+  return playSeq;
+}
+
+/**
+ * A screen or control that started playback `seq` is going away: if that request is still the
+ * latest, supersede it (a pending lookup or download then never starts playing on the next
+ * screen) and stop whatever is playing. A newer request from another control is left alone.
+ */
+export function cancelPlayback(seq: number | null | undefined): void {
+  if (!seq || seq !== playSeq) return;
+  playSeq += 1;
+  stopAudio();
+}
+
 export type AudioPlaybackMetric = {
   wordId: string;
   source: PlaySource;
@@ -437,11 +453,17 @@ export async function playContentText(audioPath: string, text: string, generated
  * detail response (0 = the main example).
  */
 export async function playExampleSentence(wordId: string, sentence: string, index = 0, slow = false): Promise<PlaySource> {
+  // same guard as word playback: a request superseded while its audio was being fetched
+  // (another tap, or the question was left) never starts playing afterwards
+  const seq = ++playSeq;
+  stopAudio();
   try {
     const res = await api<{ url: string }>(`/words/${wordId}/example-audio?index=${index}`, { timeoutMs: 25000 });
+    if (seq !== playSeq) return 'none';
     await playAudioUrl(mediaUrl(res.url), playbackRates(slow).file);
     return 'generated';
   } catch {
+    if (seq !== playSeq) return 'none';
     // generated audio is an en-US voice; the device fallback follows the learner's accent
     return (await speakOnDevice(sentence, await getPreferredAccent(), slow)) ? 'device' : 'none';
   }

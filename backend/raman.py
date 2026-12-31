@@ -93,8 +93,13 @@ RAMAN_MODES: Dict[str, Dict[str, Any]] = {
         "system_instruction": (
             "You are Raman in Sentence Coach mode. Evaluate the learner's sentence carefully: "
             "(1) grammar check, (2) whether the target word is used accurately, (3) what to improve "
-            "and WHY, (4) a corrected sentence, and (5) one natural alternative. Teach rather than "
-            "merely rewriting."
+            "and WHY, (4) a corrected sentence, and (5) one or two natural alternatives. Teach rather than "
+            "merely rewriting. Say clearly which kind of change each point is: a grammar correction "
+            "(the sentence is not grammatical), a word-usage correction (wrong meaning or word partner), "
+            "a recommended change (understandable but unnatural), or optional polish (style only). Never "
+            "present optional polish as a grammar mistake. If the sentence is already correct, say so "
+            "and accept it, even if you would phrase it differently. Be encouraging but honest: do not "
+            "praise a sentence as perfect when it has an error."
         ),
     },
     "revision": {
@@ -440,7 +445,12 @@ def lookup_confusion_pair(query: str) -> Optional[Dict[str, Any]]:
 
 
 def evaluate_sentence_deterministic(sentence: str, target_word: Optional[str] = None) -> Dict[str, Any]:
-    """Deterministic baseline checks before optional AI Sentence Coach enrichment."""
+    """Deterministic baseline checks before optional AI Sentence Coach enrichment.
+
+    `findings` (sentence_feedback.learner_checks) separate required corrections (grammar_error,
+    word_usage) from recommended changes (unnatural) and optional polish (style: capitals and
+    end punctuation). `grammar_checks` is kept for older clients and lists every message."""
+    import sentence_feedback as sf
     s = str(sentence or "").strip()
     issues: List[str] = []
     tips: List[str] = []
@@ -451,17 +461,23 @@ def evaluate_sentence_deterministic(sentence: str, target_word: Optional[str] = 
         if not uses_target:
             issues.append(f"Your sentence does not include the target word '{target_word}'.")
             tips.append(f"Try adding '{target_word}' in a concrete situation you know well.")
-    if s and not s[0].isupper():
-        issues.append("Start the sentence with a capital letter.")
-    if s and s[-1] not in ".!?":
-        issues.append("End the sentence with punctuation (., !, or ?).")
+    findings = sf.learner_checks(s)
+    issues.extend(f["message"] for f in findings)
     if len(s.split()) < 4:
         issues.append("The sentence is very short — add context so the word's meaning is clear.")
+    lang = [f for f in findings if f["type"] != "style"]
+    verdict = sf.worst([f["type"] for f in findings]) if findings else "acceptable"
+    alternatives = list((lang[0].get("alternatives") if lang else None) or [])
     return {
         "sentence": s,
         "target_word": target_word,
         "uses_target_word": uses_target,
         "grammar_checks": issues,
+        "findings": findings,
+        "verdict": verdict,
+        "required": sf.is_required(verdict),
+        "corrected": sf.apply_suggestions(s, findings),
+        "alternatives": alternatives[:2],
         "tips": tips,
         "source": "deterministic_check",
     }
@@ -685,6 +701,102 @@ def _detect_near_duplicate_distractors(options: List[str]) -> bool:
     return False
 
 
+def _is_meaning_prompt(prompt: str, kind: str = "") -> bool:
+    p = str(prompt or "").lower()
+    if kind in ("meaning_mcq", "definition_mcq"):
+        return True
+    return any(k in p for k in ("what does", "meaning", "means", "best matches", "definition of", "what is meant by"))
+
+
+def _context_sentence(exercise: Dict[str, Any], target: Optional[str]) -> Optional[str]:
+    """The sentence that tells the learner which meaning is meant: an explicit
+    `context_sentence`, else a quoted sentence of 4+ words in the prompt that uses the target,
+    else the text after "in this sentence:"."""
+    import polysemy
+    explicit = exercise.get("context_sentence")
+    if isinstance(explicit, str) and explicit.strip():
+        return explicit.strip()
+    prompt = str(exercise.get("prompt") or "")
+    cands = [m.group(1) for m in re.finditer(r"[“\"]([^”\"]{8,400})[”\"]", prompt)]
+    m = re.search(r"(?:in this sentence|in the sentence|sentence)\s*[:?]\s*(.+)$", prompt, re.I | re.S)
+    if m:
+        cands.append(m.group(1).strip().strip("“”\"?").strip())
+    for c in cands:
+        if len(c.split()) >= 4 and (not target or polysemy.mentions_headword(c, target)):
+            return c.strip()
+    return None
+
+
+def _polysemy_context(headword: str, definition: str, examples: List[Optional[str]]) -> Optional[str]:
+    """For a polysemous headword: the first stored example that uses it and does not point to
+    a different sense than `definition`. None for other words or when no example fits."""
+    import polysemy
+    senses = polysemy.senses_for(headword)
+    if len(senses) < 2:
+        return None
+    want = polysemy.sense_of_definition(headword, definition, senses)
+    for ex in examples:
+        if not isinstance(ex, str) or not polysemy.mentions_headword(ex, headword) or len(ex.split()) < 4:
+            continue
+        ctx = polysemy.context_senses(headword, ex, senses)
+        if want and ctx and ctx != [want]:
+            continue
+        return " ".join(ex.split())
+    return None
+
+
+def _check_polysemous_meaning(exercise: Dict[str, Any], options: List[str], answer_indices: List[int],
+                              explanation: str, target: Optional[str]) -> Dict[str, Any]:
+    """Meaning questions about a word with several meanings (capital, current, novel, present,
+    fair, ...). Returns {issues, multi_valid, context, answer_sense}.
+
+    * No context sentence: the question is underspecified. If another option is a different
+      valid meaning of the word, every such option is accepted (multi_select) instead of being
+      marked wrong; otherwise the item is flagged `polysemous_word_without_context`.
+    * With context: the answer must describe the sense the sentence points to
+      (`context_contradicts_answer_key`); a sentence that fits several of the offered senses
+      equally accepts all of them (`ambiguous_polysemous_context`).
+    * The explanation must describe the same sense as the answer (`explanation_sense_mismatch`).
+    """
+    import polysemy
+    out: Dict[str, Any] = {"issues": [], "multi_valid": [], "context": None, "answer_sense": None}
+    if not target or len(answer_indices) != 1:
+        return out
+    senses = polysemy.senses_for(target, exercise.get("word") if isinstance(exercise.get("word"), dict) else None,
+                                 exercise.get("target_senses") or None)
+    if len(senses) < 2:
+        return out
+    ans = answer_indices[0]
+    opt_sense = [polysemy.sense_of_definition(target, o, senses) for o in options]
+    answer_sense = exercise.get("sense_id") or opt_sense[ans]
+    out["answer_sense"] = answer_sense
+    other = [i for i, s in enumerate(opt_sense) if i != ans and s and s != answer_sense]
+    context = _context_sentence(exercise, target)
+    out["context"] = context
+    if not context:
+        if other:
+            out["issues"].append("ambiguous_polysemous_meaning")
+            out["multi_valid"] = sorted({ans, *other})
+        else:
+            out["issues"].append("polysemous_word_without_context")
+    else:
+        ctx = polysemy.context_senses(target, context, senses)
+        if answer_sense and ctx and answer_sense not in ctx:
+            out["issues"].append("context_contradicts_answer_key")
+        else:
+            # several meanings fit this sentence equally (or it gives no cue at all): every
+            # offered meaning the sentence allows is accepted
+            allowed = [i for i in other if (opt_sense[i] in ctx) or not ctx]
+            if allowed and (len(ctx) != 1 or not answer_sense):
+                out["issues"].append("ambiguous_polysemous_context")
+                out["multi_valid"] = sorted({ans, *allowed})
+    if explanation and answer_sense:
+        exp_sense = polysemy.sense_of_definition(target, explanation, senses)
+        if exp_sense and exp_sense != answer_sense:
+            out["issues"].append("explanation_sense_mismatch")
+    return out
+
+
 def validate_exercise(exercise: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """Validate structure, uniqueness, answer key, ambiguity, explanation, CEFR level, and provenance.
 
@@ -798,6 +910,29 @@ def validate_exercise(exercise: Optional[Dict[str, Any]]) -> Dict[str, Any]:
             sanitized["selection_hint"] = "Select all words that fit naturally in this blank."
             sanitized["explanation"] = (
                 f"{len(merged)} options fit naturally in this sentence without narrower context."
+                + (f" {explanation}" if explanation else "")
+            )
+            answer_indices = merged
+
+    # 4. Meaning question about a polysemous word (capital, current, novel, present, fair, ...).
+    elif _is_meaning_prompt(prompt, kind) and kind != "multi_select" and len(options) >= 2:
+        poly = _check_polysemous_meaning(exercise, options, answer_indices, explanation, target)
+        issues.extend(poly["issues"])
+        if poly["context"]:
+            sanitized["context_sentence"] = poly["context"]
+        if poly["answer_sense"]:
+            sanitized["sense_id"] = poly["answer_sense"]
+        if len(poly["multi_valid"]) >= 2 and not ({"context_contradicts_answer_key", "explanation_sense_mismatch"} & set(issues)):
+            detected_valid = poly["multi_valid"]
+            recommended_kind = "multi_select"
+            merged = sorted(set(answer_indices) | set(detected_valid))
+            sanitized["kind"] = "multi_select"
+            sanitized["answer_indices"] = merged
+            sanitized["answer_index"] = merged[0]
+            sanitized["selection_hint"] = "Select every meaning that fits."
+            sanitized["explanation"] = (
+                f"'{target}' has more than one meaning, and {len(merged)} of these fit"
+                + (" this sentence." if poly["context"] else " without a sentence to show which one is meant.")
                 + (f" {explanation}" if explanation else "")
             )
             answer_indices = merged
@@ -931,12 +1066,18 @@ def generate_deterministic_exercise(
         "Relating to loud physical sound.",
     ]
     shuf_opts, shuf_idx = _shuffle_options(raw_opts, 0, f"{grounding.get('word_id') or hw}:{mode}:def")
+    prompt = f"Which meaning best matches '{hw}'?"
+    context = _polysemy_context(hw, defn, [vf.get("example"), vf.get("easy_example")])
+    if context:
+        # a word with several meanings is asked about in a sentence that shows which one is meant
+        prompt = f"What does '{hw}' mean in this sentence? “{context}”"
     ex = {
         "exercise_id": ex_id,
         "kind": "meaning_mcq",
         "word_id": grounding.get("word_id"),
         "headword": hw,
-        "prompt": f"Which meaning best matches '{hw}'?",
+        "prompt": prompt,
+        **({"context_sentence": context} if context else {}),
         "options": shuf_opts,
         "answer_index": shuf_idx,
         "explanation": f"From Word DNA: '{hw}' means {defn}.",
@@ -1066,13 +1207,30 @@ def build_deterministic_reply(
         return "\n\n".join(lines)
 
     if mode == "sentence_coach" and sentence_check:
+        import sentence_feedback as sf
         lines.append(f"**Sentence check:** \"{sentence_check['sentence']}\"")
         if sentence_check["uses_target_word"] is True:
             lines.append(f"Good — you included the target word **{sentence_check['target_word']}**.")
-        if sentence_check["grammar_checks"]:
-            lines.append("**Points to improve:**\n- " + "\n- ".join(sentence_check["grammar_checks"]))
-        else:
-            lines.append("Basic punctuation and structure look clean. For deeper nuance feedback, live AI coaching will run when provider credentials are active.")
+        elif sentence_check["uses_target_word"] is False:
+            lines.append(f"**Task:** {sentence_check['grammar_checks'][0]}")
+        findings = sentence_check.get("findings") or []
+        lang = [f for f in findings if f["type"] != "style"]
+        polish = [f for f in findings if f["type"] == "style"]
+        if lang:
+            lines.append(sf.VERDICT_MESSAGE[lang[0]["type"]])
+            for f in lang[:2]:
+                lines.append(f"**{f['label']}:** {f['message']}\nWhy: {f['why']}")
+        elif not polish and len(sentence_check["sentence"].split()) >= 4:
+            lines.append("I found no common grammar or word-choice mistakes. For deeper nuance feedback, "
+                         "live AI coaching will run when provider credentials are active.")
+        if sentence_check.get("corrected"):
+            lines.append(f"**Try:** \"{sentence_check['corrected']}\"")
+        if sentence_check.get("alternatives"):
+            lines.append("**Other natural ways to say it:**\n- " + "\n- ".join(f'"{a}"' for a in sentence_check["alternatives"]))
+        for f in polish:
+            lines.append(f"**{f['label']}:** {f['message']} {f['why']}")
+        if len(sentence_check["sentence"].split()) < 4:
+            lines.append("The sentence is very short — add context so the word's meaning is clear.")
         if sentence_check["tips"]:
             lines.append("**Tip:** " + " ".join(sentence_check["tips"]))
         return "\n\n".join(lines)

@@ -308,21 +308,142 @@ def _finish(q: Dict[str, Any], answer, options=None) -> Dict[str, Any]:
     return q
 
 
+# --------------------------------------------------------------------------- #
+# words with several meanings (capital, current, novel, present, fair, ...)
+# --------------------------------------------------------------------------- #
+def _sense_examples(word: Dict[str, Any], definition: str) -> List[str]:
+    """Stored examples that belong to the meaning `definition` was taken from: the word's main
+    examples for its first meaning, else that meaning's own examples."""
+    hw = word.get("headword") or ""
+    target = _norm_text(definition)
+
+    def same(d: Any) -> bool:
+        return isinstance(d, str) and bool(d.strip()) and _norm_text(answer_leak.clean_definition(d, hw) or d) == target
+
+    meanings = [m for m in (word.get("meanings") or []) if isinstance(m, dict)]
+    idx = None
+    if not same(word.get("simple_definition")):
+        idx = next((i for i, m in enumerate(meanings) if same(m.get("definition"))), None)
+    out: List[str] = []
+    if idx is None or idx == 0:
+        out += [word.get(k) for k in ("example", "easy_example")]
+        if meanings and (idx == 0 or not meanings[0].get("definition") or same(meanings[0].get("definition"))
+                         or meanings[0].get("definition") == word.get("simple_definition")):
+            out += list(meanings[0].get("examples") or [])
+    else:
+        out += list(meanings[idx].get("examples") or [])
+    seen, uniq = set(), []
+    for e in out:
+        if isinstance(e, str) and e.strip():
+            e = " ".join(e.split())
+            if e.lower() not in seen:
+                seen.add(e.lower())
+                uniq.append(e)
+    return uniq
+
+
+def _sense_context(word: Dict[str, Any], definition: str, need_sentence: bool = True) -> Dict[str, Any]:
+    """{polysemous, senses, sense, sentence, cue_senses}: for a word with several meanings, a
+    stored sentence that shows the meaning `definition` describes (and is not about another
+    meaning). `sentence` is None when the word has one meaning or no stored sentence fits."""
+    import polysemy
+    hw = word.get("headword") or ""
+    senses = polysemy.senses_for(hw, word)
+    out: Dict[str, Any] = {"polysemous": len(senses) >= 2, "senses": senses, "sense": None,
+                           "sentence": None, "cue_senses": [], "headword": hw}
+    if not out["polysemous"]:
+        return out
+    want = polysemy.sense_of_definition(hw, definition, senses)
+    out["sense"] = want
+    if not need_sentence:
+        return out
+    for ex in _sense_examples(word, definition):
+        if not polysemy.mentions_headword(ex, hw) or len(ex.split()) > LISTENING_SENTENCE_MAX_WORDS:
+            continue
+        ctx = polysemy.context_senses(hw, ex, senses)
+        if want and ctx and ctx != [want]:
+            continue                     # this sentence is about another meaning
+        out["sentence"], out["cue_senses"] = ex, ctx
+        break
+    return out
+
+
+def _sense_safe(sense: Dict[str, Any], pairs: List[Tuple[str, Dict[str, Any]]]) -> List[Tuple[str, Dict[str, Any]]]:
+    """Wrong options for a polysemous word: a definition of another meaning of the word stays
+    only when the sentence clearly points to the asked meaning (then it is a fair distractor);
+    otherwise it could also be right and is left out."""
+    if not sense.get("polysemous"):
+        return pairs
+    import polysemy
+    hw_senses = sense["senses"]
+    clear = bool(sense.get("sense")) and sense.get("cue_senses") == [sense["sense"]]
+    out = []
+    for v, w in pairs:
+        s = polysemy.sense_of_definition(sense.get("headword") or "", v, hw_senses) if hw_senses else None
+        if s and s != sense.get("sense") and not clear:
+            continue
+        if s and s == sense.get("sense"):
+            continue                     # describes the same meaning: a second right answer
+        out.append((v, w))
+    return out
+
+
+def _with_sense(q: Dict[str, Any], word: Dict[str, Any], sense: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Check a meaning question about a polysemous word with the shared exercise validator
+    (raman.validate_exercise), then note the sentence and the word's other meanings."""
+    if not sense.get("polysemous"):
+        return q
+    import raman
+    opts = list(q.get("options") or [])
+    if q.get("answer") not in opts:
+        return None
+    check = raman.validate_exercise({
+        "kind": "mcq", "headword": word.get("headword"), "prompt": q["prompt"], "options": opts,
+        "answer_index": opts.index(q["answer"]), "explanation": q.get("explanation") or "",
+        "context_sentence": sense.get("sentence"), "word": word,
+    })
+    if not check["ok"]:
+        return None
+    hw = word.get("headword") or ""
+    q["metadata"]["sentence"] = sense["sentence"]
+    q["example"] = sense["sentence"]
+    q["metadata"]["sense"] = sense.get("sense")
+    others = [s["label"] for s in sense["senses"] if s["id"] != sense.get("sense")]
+    if sense.get("sense") and others:
+        q["metadata"]["other_meanings"] = others
+        base = str(q.get("explanation") or q["answer"]).rstrip(" .")
+        q["explanation"] = (f"{base}. \u201c{hw}\u201d has other meanings too "
+                            f"(such as {_join_meanings(others[:2])}), but not in this sentence.")
+    return q
+
+
+def _join_meanings(items: List[str]) -> str:
+    return "; ".join(i.rstrip(".") for i in items)
+
+
 def _mc(word, pool, rng):
     correct = _definition(word)
     if not correct:
         return None
     et = word.get("entry_type") or "word"
     same = [w for w in pool if (w.get("entry_type") or "word") == et]
-    pairs = pick_distractor_words(word, same if len(same) >= 4 else pool, 3, rng, value=_definition)
+    sense = _sense_context(word, correct)
+    if sense["polysemous"] and not sense["sentence"]:
+        return None          # "What does capital mean?" has several right answers without a sentence
+    pairs = _sense_safe(sense, pick_distractor_words(word, same if len(same) >= 4 else pool, 8, rng, value=_definition))
     if len(pairs) < 3:
         return None
+    pairs = pairs[:3]
     opts = [correct] + [v for v, _ in pairs]
     rng.shuffle(opts)
     q = _base(word, "multiple_choice")
-    q["prompt"] = f"What does \u201c{word['headword']}\u201d mean?"
+    if sense["sentence"]:
+        q["prompt"] = f"What does \u201c{word['headword']}\u201d mean in this sentence?\n\u201c{sense['sentence']}\u201d"
+    else:
+        q["prompt"] = f"What does \u201c{word['headword']}\u201d mean?"
     q["metadata"]["option_notes"] = _option_notes(pairs, "definition")
-    return _finish(q, correct, opts)
+    q = _finish(q, correct, opts)
+    return _with_sense(q, word, sense)
 
 
 def _word_recognition(word, pool, rng):
@@ -464,7 +585,12 @@ def _true_false(word, pool, rng):
     if show_true:
         shown, answer = correct_def, "True"
     else:
-        ds = pick_distractors(word, pool, 1, rng, value=_definition)
+        ds = pick_distractors(word, pool, 6, rng, value=_definition)
+        sense = _sense_context(word, correct_def, need_sentence=False)
+        if sense["polysemous"]:
+            # "False" must be false for every meaning of the word, not only the one stored first
+            import polysemy
+            ds = [d for d in ds if not polysemy.sense_of_definition(word["headword"], d, sense["senses"])]
         if not ds:
             return None
         shown, answer = ds[0], "False"
@@ -593,9 +719,14 @@ def _definition_recall(word, pool, rng):
 
 def _context_choice(word, pool, rng):
     correct = _definition(word)
+    sense = _sense_context(word, correct) if correct else {"polysemous": False, "sentence": None}
     found = _exact_example(word)
     example = found[0] if found else None
-    if not example:
+    if sense["polysemous"]:
+        # only a sentence that uses the meaning being asked about (the first stored example
+        # may show another meaning, e.g. "the capital of France" for capital = money)
+        example = sense["sentence"]
+    elif not example:
         # an inflected use still shows the word in context (nothing is blanked here)
         forms = word_forms(word.get("headword") or "")
         for ex in _examples(word):
@@ -604,7 +735,10 @@ def _context_choice(word, pool, rng):
                 break
     if not example or not correct:
         return None
-    pairs = pick_distractor_words(word, pool, 3, rng, value=_definition)
+    if sense["polysemous"]:
+        pairs = _sense_safe(sense, pick_distractor_words(word, pool, 8, rng, value=_definition))[:3]
+    else:
+        pairs = pick_distractor_words(word, pool, 3, rng, value=_definition)
     if len(pairs) < 3:
         return None
     opts = [correct] + [v for v, _ in pairs]
@@ -613,7 +747,8 @@ def _context_choice(word, pool, rng):
     q["prompt"] = f"In this sentence, what does \u201c{word['headword']}\u201d mean?\n\u201c{example}\u201d"
     q["metadata"]["sentence"] = example
     q["metadata"]["option_notes"] = _option_notes(pairs, "definition")
-    return _finish(q, correct, opts)
+    q = _finish(q, correct, opts)
+    return _with_sense(q, word, sense) if sense["polysemous"] else q
 
 
 def _word_usage(word, pool, rng):
