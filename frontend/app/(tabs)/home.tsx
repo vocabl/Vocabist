@@ -116,7 +116,7 @@ export default function Home() {
     queryFn: () => api<{ topics: Collection[] }>('/topics'),
     staleTime: 10 * 60_000,
   });
-  const examsQ = useQuery({ queryKey: ['exams'], queryFn: () => api<{ exams: Exam[] }>('/exams'), staleTime: 10 * 60_000 });
+  // examsQ is declared lazily below only when continuation references an exam session.
   // Learning intelligence: one recommendation from real evidence, the active path, one article.
   const nextQ = useQuery({ queryKey: ['home-next'], queryFn: () => api<HomeNext>('/home/next') });
   const spotQ = useQuery({
@@ -136,19 +136,24 @@ export default function Home() {
   });
   const [resume, setResume] = useState<ResumeState | null>(null);
   const firstFocus = useRef(true);
+  const lastFocusRefetchAt = useRef(0);
   useFocusEffect(
     useCallback(() => {
       loadResume(user?.user_id).then(setResume);
       if (firstFocus.current) {
         firstFocus.current = false;
+        lastFocusRefetchAt.current = Date.now();
         return;
       }
-      // Returning from a session: show the latest numbers.
-      activeQ.refetch();
-      summaryQ.refetch();
-      missionQ.refetch();
-      planQ.refetch();
-      nextQ.refetch();
+      // Returning from a session: invalidated queries become stale immediately; otherwise avoid
+      // re-fetching all 5 endpoints on rapid tab switches within 15 seconds.
+      const due = Date.now() - lastFocusRefetchAt.current >= 15_000;
+      if (due || activeQ.isStale) activeQ.refetch();
+      if (due || summaryQ.isStale) summaryQ.refetch();
+      if (due || missionQ.isStale) missionQ.refetch();
+      if (due || planQ.isStale) planQ.refetch();
+      if (due || nextQ.isStale) nextQ.refetch();
+      if (due) lastFocusRefetchAt.current = Date.now();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user?.user_id]),
   );
@@ -160,9 +165,23 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [staleSummary]);
 
+  const cont = pickContinue(activeQ.data, activeQ.isError, resume);
+  const needExams = cont?.kind === 'server'
+    ? cont.session.source === 'exam'
+    : cont?.kind === 'device'
+      ? cont.resume.source === 'exam'
+      : false;
+  const examsQ = useQuery({
+    queryKey: ['exams'],
+    queryFn: () => api<{ exams: Exam[] }>('/exams'),
+    enabled: needExams,
+    staleTime: 10 * 60_000,
+  });
+
   const refreshing = summaryQ.isRefetching || missionQ.isRefetching || planQ.isRefetching;
   const onRefresh = () => {
-    summaryQ.refetch(); missionQ.refetch(); planQ.refetch(); profileQ.refetch(); topicsQ.refetch(); examsQ.refetch(); activeQ.refetch(); nextQ.refetch();
+    summaryQ.refetch(); missionQ.refetch(); planQ.refetch(); profileQ.refetch(); topicsQ.refetch(); activeQ.refetch(); nextQ.refetch();
+    if (needExams) examsQ.refetch();
     loadResume(user?.user_id).then(setResume);
   };
 
@@ -249,7 +268,6 @@ export default function Home() {
     ? { label: "See today's words", onPress: () => go('/mission'), testID: 'see-plan-button' }
     : { label: 'Explore new words', onPress: () => router.push(tabHref('discover')), testID: 'explore-button' };
 
-  const cont = pickContinue(activeQ.data, activeQ.isError, resume);
   // C. One continuation, most relevant first: unfinished session, path step, last word.
   const continuation = pickContinuation({
     sessionHref: cont?.kind === 'server' ? continueHref(cont.session) : cont?.kind === 'device' ? resumeHref(cont.resume) : null,

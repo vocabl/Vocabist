@@ -399,7 +399,7 @@ export default function Session() {
     ]);
     if (source === 'plan') setPlanAfter(plan);
     setTodayAfter(today);
-    for (const key of ['plan-today', 'home-summary', 'mission', 'progress', 'slipping', 'discover-overview', 'practice-overview', 'words', 'saved', 'exams', 'active-session']) {
+    for (const key of ['plan-today', 'home-summary', 'home-next', 'mission', 'progress', 'slipping', 'discover-overview', 'practice-overview', 'words', 'saved', 'exams', 'active-session']) {
       qc.invalidateQueries({ queryKey: [key] });
     }
     if (today) qc.setQueryData(homeSummaryKey(clientClock()), today);
