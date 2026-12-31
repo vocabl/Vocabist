@@ -1,29 +1,24 @@
 import React from 'react';
 import { View } from 'react-native';
-import { makeStyles, useTheme } from '@/src/theme';
+import { cefrTones, makeStyles, useTheme } from '@/src/theme';
 import { AppText } from './AppText';
 
-// Text colour per band on the blue-grey badge (palette shades; all above 4.5:1 contrast).
-const CEFR_COLORS: Record<string, string> = {
-  A1: '#44546D', A2: '#44546D',
-  B1: '#0B2545', B2: '#0B2545',
-  C1: '#7A4E12', C2: '#7A4E12',
-};
-// Dark theme: the same bands from theme tokens (A quieter, B brand, C warm), above 4.5:1 on
-// the dark badge.
-function bandColor(level: string, t: ReturnType<typeof useTheme>): string {
-  if (t.scheme === 'light') return CEFR_COLORS[level] ?? t.colors.onBrandTertiary;
-  const band = level[0];
-  return band === 'A' ? t.colors.onSurfaceTertiary : band === 'C' ? t.colors.onWarningSoft : t.colors.onBrandTertiary;
+function bandTone(level: string, scheme: 'light' | 'dark') {
+  const bank = cefrTones[scheme];
+  const band = level.toUpperCase()[0];
+  if (band === 'A') return bank.A;
+  if (band === 'C') return bank.C;
+  return bank.B;
 }
+
 export function CefrBadge({ level, small }: { level?: string | null; small?: boolean }) {
   const styles = useStyles();
-  const theme = useTheme();
-  const { colors } = theme;
+  const { scheme } = useTheme();
   if (!level) return null;
+  const tone = bandTone(level, scheme);
   return (
-    <View style={[styles.badge, small && styles.small, { backgroundColor: colors.brandTertiary }]}>
-      <AppText weight="semibold" size={small ? 11 : 12} color={bandColor(level, theme)}>
+    <View style={[styles.badge, small && styles.small, { backgroundColor: tone.bg }]}>
+      <AppText weight="semibold" size={small ? 11 : 12} color={tone.ink} style={{ letterSpacing: 0.3 }}>
         {level}
       </AppText>
     </View>
@@ -32,10 +27,10 @@ export function CefrBadge({ level, small }: { level?: string | null; small?: boo
 
 const useStyles = makeStyles((t) => ({
   badge: {
-    paddingHorizontal: t.spacing.sm,
-    paddingVertical: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: t.radius.sm,
     alignSelf: 'flex-start',
   },
-  small: { paddingHorizontal: 6, paddingVertical: 2 },
+  small: { paddingHorizontal: 7, paddingVertical: 2 },
 }));

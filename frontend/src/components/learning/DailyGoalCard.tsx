@@ -66,16 +66,41 @@ export function DailyGoalCard({
 
   return (
     <View style={[styles.card, firstSession && styles.cardFirst, complete && styles.cardComplete]} testID={testID}>
-      {firstSession ? <View style={styles.accentStripe} /> : null}
+      <View
+        style={[
+          styles.accentStripe,
+          { backgroundColor: complete ? colors.success : firstSession ? colors.accent : colors.brand },
+        ]}
+      />
       <View style={styles.heroRow}>
         <View style={styles.heroCopy}>
-          <AppText
-            variant="overline"
-            color={complete ? colors.success : colors.accent}
-            style={styles.overline}
+          <View
+            style={[
+              styles.eyebrowPill,
+              {
+                backgroundColor: complete
+                  ? colors.successSoft
+                  : firstSession
+                    ? colors.warningSoft
+                    : colors.brandTertiary,
+              },
+            ]}
           >
-            {firstSession ? 'Your first session · Ready' : 'Daily goal · words practised'}
-          </AppText>
+            <AppText
+              variant="overline"
+              numberOfLines={1}
+              color={
+                complete
+                  ? colors.success
+                  : firstSession
+                    ? colors.onWarningSoft
+                    : colors.onBrandTertiary
+              }
+              style={styles.overline}
+            >
+              {firstSession ? 'First session · Ready' : 'Daily goal'}
+            </AppText>
+          </View>
           <AppText variant="title" accessibilityRole="header" style={styles.title}>
             {complete ? completeTitle : goalLabel({ done, target })}
           </AppText>
@@ -86,8 +111,8 @@ export function DailyGoalCard({
           ) : null}
         </View>
         <ProgressRing
-          size={78}
-          strokeWidth={firstSession ? 6 : 8}
+          size={84}
+          strokeWidth={firstSession ? 7 : 9}
           progress={ratio}
           color={complete ? colors.success : colors.brand}
           track={colors.track}
@@ -96,9 +121,9 @@ export function DailyGoalCard({
           testID="daily-goal-progress"
           centerNode={
             complete ? (
-              <Icon name="check-bold" size={26} color={colors.success} />
+              <Icon name="check-bold" size={28} color={colors.success} />
             ) : firstSession ? (
-              <Icon name="book-open-page-variant-outline" size={26} color={colors.brand} />
+              <Icon name="book-open-page-variant-outline" size={28} color={colors.brand} />
             ) : (
               <AppText variant="heading" color={colors.brand} numberOfLines={1} adjustsFontSizeToFit>
                 {pct}%
@@ -112,20 +137,11 @@ export function DailyGoalCard({
         <View style={styles.tagsRow} testID="first-session-tags">
           {planTags.map((tag) => (
             <View key={tag} style={styles.tag}>
-              <AppText variant="caption" color={colors.onBrandTertiary}>{tag}</AppText>
+              <AppText variant="caption" weight="semibold" color={colors.onBrandTertiary}>{tag}</AppText>
             </View>
           ))}
         </View>
       ) : null}
-
-      <View style={styles.metricsTray}>
-        {firstSession ? (
-          <AppText variant="overline" color={colors.muted} style={styles.trayLabel}>
-            Starts filling as you practise
-          </AppText>
-        ) : null}
-        <DayMetrics today={today} explain />
-      </View>
 
       {next ? (
         <View style={styles.infoRow}>
@@ -157,11 +173,20 @@ export function DailyGoalCard({
           onPress={secondaryAction.onPress}
           testID={secondaryAction.testID}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.secondary, pressed && { opacity: 0.6 }]}
+          style={({ pressed }) => [styles.secondary, pressed && { opacity: 0.65 }]}
         >
           <AppText variant="label" color={colors.brand}>{secondaryAction.label}</AppText>
         </Pressable>
       ) : null}
+
+      <View style={styles.metricsTray}>
+        {firstSession ? (
+          <AppText variant="overline" color={colors.muted} style={styles.trayLabel}>
+            Starts filling as you practise
+          </AppText>
+        ) : null}
+        <DayMetrics today={today} explain />
+      </View>
     </View>
   );
 }
@@ -170,9 +195,11 @@ const useStyles = makeStyles((t) => ({
   card: {
     backgroundColor: t.colors.surfaceSecondary,
     borderRadius: t.radius.lg,
-    borderWidth: 1,
+    borderWidth: 1.5,
+    borderBottomWidth: 3.5,
     borderColor: t.colors.border,
     padding: t.spacing.xl,
+    paddingTop: t.spacing.xl + 2,
     overflow: 'hidden',
     ...t.shadow.md,
   },
@@ -184,8 +211,8 @@ const useStyles = makeStyles((t) => ({
     top: 0,
     left: 0,
     right: 0,
-    height: 3,
-    backgroundColor: t.colors.accent,
+    height: 5,
+    backgroundColor: t.colors.brand,
   },
   cardComplete: {
     borderColor: t.colors.success,
@@ -199,15 +226,21 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     minWidth: 0,
   },
+  eyebrowPill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: t.radius.pill,
+  },
   overline: {
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
   title: {
-    marginTop: 4,
+    marginTop: 8,
   },
   note: {
-    marginTop: 6,
+    marginTop: 5,
   },
   tagsRow: {
     flexDirection: 'row',
@@ -216,8 +249,8 @@ const useStyles = makeStyles((t) => ({
     marginTop: t.spacing.md,
   },
   tag: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: t.radius.pill,
     backgroundColor: t.colors.brandTertiary,
   },
@@ -225,6 +258,8 @@ const useStyles = makeStyles((t) => ({
     marginTop: t.spacing.lg,
     backgroundColor: t.colors.surfaceTertiary,
     borderRadius: t.radius.md,
+    borderWidth: 1,
+    borderColor: t.colors.border,
     paddingHorizontal: t.spacing.md,
     paddingVertical: t.spacing.sm,
   },

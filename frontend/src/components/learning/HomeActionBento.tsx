@@ -203,7 +203,8 @@ const useStyles = makeStyles((t) => ({
   },
   base: {
     borderRadius: t.radius.lg,
-    borderWidth: 1,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
     padding: t.spacing.lg,
     gap: t.spacing.sm,
     ...t.shadow.sm,

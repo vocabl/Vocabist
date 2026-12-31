@@ -65,15 +65,16 @@ export function ChoiceList({ options, selected, onSelect, reveal, disabled }: Pr
 const useStyles = makeStyles((t) => ({
   option: {
     flexDirection: 'row', alignItems: 'center', gap: t.spacing.md,
-    minHeight: 56, paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.md,
-    borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surfaceSecondary,
+    minHeight: 58, paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.md,
+    borderRadius: t.radius.md, borderWidth: 1.5, borderBottomWidth: 3.5,
+    borderColor: t.colors.border, backgroundColor: t.colors.surfaceSecondary,
   },
-  pressed: { backgroundColor: t.colors.surfaceTertiary },
-  selected: { borderColor: t.colors.brand, backgroundColor: t.colors.brandTertiary },
-  right: { borderColor: t.colors.success, backgroundColor: t.colors.successSoft },
-  wrong: { borderColor: t.colors.error, backgroundColor: t.colors.errorSoft },
+  pressed: { backgroundColor: t.colors.surfaceTertiary, transform: [{ translateY: 1 }] },
+  selected: { borderColor: t.colors.brand, borderWidth: 2, borderBottomWidth: 3.5, backgroundColor: t.colors.brandTertiary },
+  right: { borderColor: t.colors.success, borderWidth: 2, borderBottomWidth: 3.5, backgroundColor: t.colors.successSoft },
+  wrong: { borderColor: t.colors.error, borderWidth: 2, borderBottomWidth: 3.5, backgroundColor: t.colors.errorSoft },
   letter: {
-    width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: t.colors.borderStrong,
+    width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: t.colors.borderStrong,
     alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.surfaceSecondary,
   },
 }));

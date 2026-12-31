@@ -87,10 +87,10 @@ const useStyles = makeStyles((t) => ({
   card: {
     backgroundColor: t.colors.surfaceSecondary,
     borderRadius: t.radius.lg,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: t.colors.border,
     paddingHorizontal: t.spacing.lg,
     paddingVertical: t.spacing.md,
   },
-  pressed: { backgroundColor: t.colors.surfaceTertiary },
+  pressed: { backgroundColor: t.colors.surfaceTertiary, transform: [{ scale: 0.99 }] },
 }));

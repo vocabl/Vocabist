@@ -581,8 +581,14 @@ export default function ProgressScreen() {
 const useStyles = makeStyles((t) => ({
   back: { width: t.layout.minTouch, height: t.layout.minTouch, marginLeft: -12, justifyContent: 'center', alignItems: 'center' },
   section: { marginTop: t.layout.sectionGap },
-  next: { backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, padding: t.spacing.lg, ...t.shadow.sm },
-  list: { borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, backgroundColor: t.colors.surfaceSecondary, overflow: 'hidden' },
+  next: {
+    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg,
+    borderWidth: 1.5, borderBottomWidth: 3, borderColor: t.colors.border, padding: t.spacing.lg, ...t.shadow.sm,
+  },
+  list: {
+    borderWidth: 1.5, borderColor: t.colors.border, borderRadius: t.radius.lg,
+    backgroundColor: t.colors.surfaceSecondary, overflow: 'hidden',
+  },
   wordRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, minHeight: 60, paddingVertical: 10 },
   sessionRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, paddingVertical: 12 },
   divider: { borderTopWidth: 1, borderTopColor: t.colors.divider },

@@ -10,7 +10,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, Pressable } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
-import { makeStyles, useTheme } from '@/src/theme';
+import { cefrTones, makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Chip } from '@/src/components/Chip';
 import { Icon } from '@/src/components/Icon';
@@ -372,7 +372,7 @@ function Title({ eyebrow, title, subtitle }: { eyebrow?: string; title: string; 
       {eyebrow ? (
         <View style={styles.eyebrowPill}>
           <View style={styles.eyebrowDot} />
-          <AppText variant="overline" color={colors.onWarningSoft} style={styles.eyebrowText}>
+          <AppText variant="overline" color={colors.onBrandTertiary} style={styles.eyebrowText}>
             {eyebrow}
           </AppText>
         </View>
@@ -400,7 +400,9 @@ function LevelTile({ code, title, subtitle, selected, onPress, testID }: {
   code: string; title: string; subtitle: string; selected?: boolean; onPress: () => void; testID: string;
 }) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const band = code.toUpperCase()[0];
+  const tone = band === 'A' ? cefrTones[scheme].A : band === 'C' ? cefrTones[scheme].C : cefrTones[scheme].B;
   return (
     <Pressable
       onPress={onPress}
@@ -411,8 +413,8 @@ function LevelTile({ code, title, subtitle, selected, onPress, testID }: {
       style={({ pressed }) => [styles.levelTile, selected && styles.tileOn, pressed && styles.tilePressed]}
     >
       <View style={styles.levelTop}>
-        <View style={[styles.code, selected && styles.codeOn]}>
-          <AppText variant="label" color={selected ? colors.onBrand : colors.onBrandTertiary}>{code}</AppText>
+        <View style={[styles.code, { backgroundColor: selected ? colors.brand : tone.bg }]}>
+          <AppText variant="label" color={selected ? colors.onBrand : tone.ink}>{code}</AppText>
         </View>
         {selected ? (
           <Icon name="check-circle" size={20} color={colors.brand} />
@@ -587,10 +589,10 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: t.radius.pill,
-    backgroundColor: t.colors.warningSoft,
+    backgroundColor: t.colors.brandTertiary,
     marginBottom: 10,
   },
-  eyebrowDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: t.colors.accent },
+  eyebrowDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: t.colors.brand },
   eyebrowText: { textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 11 },
   sectionMeta: { marginBottom: t.spacing.sm },
   blockGap: { marginTop: t.spacing.xl },
@@ -618,13 +620,18 @@ const useStyles = makeStyles((t) => ({
     minHeight: t.layout.minTouch + 64,
     padding: t.spacing.md,
     borderRadius: t.radius.md,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: t.colors.border,
     backgroundColor: t.colors.surfaceSecondary,
   },
   levelTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  tileOn: { borderColor: t.colors.brand, borderWidth: 1.5, backgroundColor: t.colors.brandTertiary },
-  tilePressed: { opacity: 0.86 },
+  tileOn: {
+    borderColor: t.colors.brand,
+    borderWidth: 2,
+    borderBottomWidth: 3.5,
+    backgroundColor: t.colors.brandTertiary,
+  },
+  tilePressed: { opacity: 0.9, transform: [{ scale: 0.985 }] },
   radioIdle: {
     width: 18,
     height: 18,
@@ -640,12 +647,12 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing.lg,
     paddingVertical: t.spacing.md,
     borderRadius: t.radius.md,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: t.colors.border,
     backgroundColor: t.colors.surfaceSecondary,
   },
   code: {
-    minWidth: 34,
+    minWidth: 36,
     height: 26,
     borderRadius: t.radius.sm,
     alignItems: 'center',
@@ -655,7 +662,8 @@ const useStyles = makeStyles((t) => ({
   codeOn: { backgroundColor: t.colors.brand },
   groupCard: {
     borderRadius: t.radius.lg,
-    borderWidth: 1,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
     borderColor: t.colors.border,
     backgroundColor: t.colors.surfaceSecondary,
     overflow: 'hidden',
@@ -669,14 +677,14 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.spacing.md,
   },
   groupedIcon: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     borderRadius: t.radius.sm,
     backgroundColor: t.colors.brandTertiary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowDivider: { height: 1, backgroundColor: t.colors.divider, marginLeft: 66 },
+  rowDivider: { height: 1, backgroundColor: t.colors.divider, marginLeft: 68 },
   suggestBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -700,7 +708,7 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing.md,
     paddingVertical: 10,
     borderRadius: t.radius.md,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: t.colors.border,
     backgroundColor: t.colors.surfaceSecondary,
   },
@@ -711,8 +719,8 @@ const useStyles = makeStyles((t) => ({
   goalTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   goalFullRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
   goalIconBox: {
-    width: 30,
-    height: 30,
+    width: 32,
+    height: 32,
     borderRadius: t.radius.sm,
     backgroundColor: t.colors.brandTertiary,
     alignItems: 'center',
@@ -737,7 +745,7 @@ const useStyles = makeStyles((t) => ({
     minHeight: t.layout.minTouch + 74,
     padding: t.spacing.md,
     borderRadius: t.radius.md,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: t.colors.border,
     backgroundColor: t.colors.surfaceSecondary,
   },
@@ -757,7 +765,8 @@ const useStyles = makeStyles((t) => ({
   summaryCard: {
     marginTop: t.spacing.xl,
     borderRadius: t.radius.lg,
-    borderWidth: 1,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
     borderColor: t.colors.border,
     backgroundColor: t.colors.surfaceSecondary,
     padding: t.spacing.lg,

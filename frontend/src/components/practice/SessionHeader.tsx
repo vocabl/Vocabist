@@ -41,7 +41,7 @@ export function SessionHeader({ title, index, total, modeLabel, onClose }: Props
       </View>
       <ProgressBar
         value={total ? index / total : 0}
-        height={6}
+        height={10}
         accessibilityLabel={`Question ${n} of ${total}`}
         style={{ marginTop: 10 }}
         testID="session-progress"

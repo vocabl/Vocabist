@@ -38,12 +38,17 @@ export function FirstSessionGuide({ testID = 'first-session-guide' }: { testID?:
   const { colors } = useTheme();
 
   return (
-    <View style={styles.card} testID={testID}>
+    <View style={styles.list} testID={testID}>
       {STEPS.map((step, i) => (
-        <View key={step.title} style={[styles.row, i > 0 && styles.divider]}>
-          <IconTile name={step.icon} tone={step.tone} size={40} />
+        <View key={step.title} style={styles.card}>
+          <IconTile name={step.icon} tone={step.tone} size={42} />
           <View style={styles.copy}>
-            <AppText variant="bodyStrong">{step.title}</AppText>
+            <View style={styles.headRow}>
+              <View style={styles.stepNum}>
+                <AppText variant="overline" color={colors.brand}>0{i + 1}</AppText>
+              </View>
+              <AppText variant="bodyStrong" style={{ flex: 1 }}>{step.title}</AppText>
+            </View>
             <AppText variant="caption" color={colors.muted} style={styles.desc}>
               {step.description}
             </AppText>
@@ -55,25 +60,32 @@ export function FirstSessionGuide({ testID = 'first-session-guide' }: { testID?:
 }
 
 const useStyles = makeStyles((t) => ({
+  list: {
+    gap: t.spacing.sm,
+  },
   card: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: t.spacing.md,
     borderRadius: t.radius.lg,
-    borderWidth: 1,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
     borderColor: t.colors.border,
     backgroundColor: t.colors.surfaceSecondary,
-    paddingHorizontal: t.spacing.lg,
-    paddingVertical: t.spacing.sm,
+    padding: t.spacing.lg,
     ...t.shadow.sm,
   },
-  row: {
+  headRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: t.spacing.md,
-    paddingVertical: t.spacing.md,
+    gap: t.spacing.xs,
   },
-  divider: {
-    borderTopWidth: 1,
-    borderTopColor: t.colors.divider,
+  stepNum: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: t.radius.sm,
+    backgroundColor: t.colors.brandTertiary,
   },
   copy: { flex: 1, minWidth: 0 },
-  desc: { marginTop: 2, lineHeight: 18 },
+  desc: { marginTop: 4, lineHeight: 19 },
 }));

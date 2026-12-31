@@ -53,7 +53,10 @@ export function AnswerFeedback({ question: q, correct, chosen, correctAnswer, ju
 }
 
 const useStyles = makeStyles((t) => ({
-  box: { borderWidth: 1, borderLeftWidth: 4, borderRadius: t.radius.md, backgroundColor: t.colors.surfaceSecondary, padding: t.spacing.lg },
+  box: {
+    borderWidth: 1.5, borderLeftWidth: 5, borderRadius: t.radius.lg,
+    backgroundColor: t.colors.surfaceSecondary, padding: t.spacing.lg, ...t.shadow.sm,
+  },
   head: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm },
   meaning: { marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: t.colors.divider },
 }));

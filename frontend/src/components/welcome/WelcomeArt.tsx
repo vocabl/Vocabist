@@ -1,254 +1,142 @@
-/**
- * Vector artwork for the welcome screen only (app/(auth)/welcome.tsx).
- * Replaces the generic mountain-at-sunrise scene with an editorial Vocabist lexicon
- * visual identity built around language, typography, semantic word connections, and
- * spaced-recall rhythm.
- * Drawn with react-native-svg (no gradients, no image files). Strictly uses the
- * locked Vocabist palette: midnight navy, muted gold, warm ivory, pale blue-grey,
- * and their approved tints.
- */
 import React from 'react';
-import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
-
-export const WELCOME_COLORS = {
-  navy: '#0B2545',
-  gold: '#D08A2B',
-  ivory: '#F8F4EA',
-  blueGrey: '#E2E8F0',
-  // approved tints of the palette
-  navySoft: '#44546D',
-  navyMist: '#8792A5',
-  greyDeep: '#C4CDDA',
-} as const;
-
-const C = WELCOME_COLORS;
-
-type IconProps = { size?: number };
-
-/** Discover: an open lexicon folio with a gold reading rule. */
-export function DiscoverIcon({ size = 24 }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path
-        d="M4.2 6.8 C7 5.8 9.8 6 12 7.5 C14.2 6 17 5.8 19.8 6.8 L19.8 17.8 C17 16.9 14.2 17.1 12 18.6 C9.8 17.1 7 16.9 4.2 17.8 Z"
-        fill="none"
-        stroke={C.navy}
-        strokeWidth={1.6}
-        strokeLinejoin="round"
-      />
-      <Line x1={12} y1={7.5} x2={12} y2={18.6} stroke={C.navy} strokeWidth={1.3} />
-      <Line x1={6.6} y1={10.2} x2={9.8} y2={10.5} stroke={C.gold} strokeWidth={1.5} strokeLinecap="round" />
-      <Line x1={6.6} y1={13.2} x2={9.8} y2={13.5} stroke={C.navyMist} strokeWidth={1.2} strokeLinecap="round" />
-      <Line x1={14.2} y1={10.5} x2={17.4} y2={10.2} stroke={C.navyMist} strokeWidth={1.2} strokeLinecap="round" />
-      <Circle cx={15.8} cy={13.3} r={1.2} fill={C.gold} />
-    </Svg>
-  );
-}
-
-/** Recall: twin layered index cards with a returning spaced-review arc. */
-export function RecallIcon({ size = 24 }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Rect
-        x={4.2}
-        y={8.4}
-        width={11.8}
-        height={10.4}
-        rx={2.2}
-        fill={C.ivory}
-        stroke={C.navyMist}
-        strokeWidth={1.3}
-      />
-      <Rect
-        x={7.8}
-        y={5.4}
-        width={12}
-        height={10.4}
-        rx={2.2}
-        fill={C.blueGrey}
-        stroke={C.navy}
-        strokeWidth={1.6}
-      />
-      <Line x1={10.4} y1={9.4} x2={17.2} y2={9.4} stroke={C.navy} strokeWidth={1.4} strokeLinecap="round" />
-      <Line x1={10.4} y1={12.3} x2={14.8} y2={12.3} stroke={C.gold} strokeWidth={1.4} strokeLinecap="round" />
-      <Path
-        d="M5.2 5.9 A6.4 6.4 0 0 1 11.4 2.5"
-        fill="none"
-        stroke={C.gold}
-        strokeWidth={1.5}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M9.6 1.7 L11.8 2.6 L10.2 4.3"
-        fill="none"
-        stroke={C.gold}
-        strokeWidth={1.4}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-/** Master: ascending editorial mastery bars crowned with a gold diamond. */
-export function MasterIcon({ size = 24 }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Line x1={4} y1={19} x2={20} y2={19} stroke={C.navyMist} strokeWidth={1.2} strokeLinecap="round" />
-      <Rect x={5.4} y={13.2} width={3.2} height={5.8} rx={1} fill={C.navyMist} opacity={0.65} />
-      <Rect x={10.4} y={10.2} width={3.2} height={8.8} rx={1} fill={C.navySoft} />
-      <Rect x={15.4} y={6.6} width={3.2} height={12.4} rx={1} fill={C.navy} />
-      <Path d="M17 2.2 L18.9 4.1 L17 6 L15.1 4.1 Z" fill={C.gold} />
-    </Svg>
-  );
-}
+import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import { cefrTones, useTheme } from '@/src/theme';
 
 /**
- * Editorial Lexicon Plate background: midnight navy canvas with fine gold folio rules,
- * corner registration ticks, subtle typographic guide lines, semantic word-relationship
- * constellation curves, and a spaced-recall cadence bar rhythm at the base.
- * Paired with crisp Cormorant Garamond / DM Sans specimen typography in welcome.tsx.
+ * Hero geometric vector visual for Welcome: tactile stacked vocabulary cards
+ * showing headword, IPA phonetics, CEFR badge, and active mastery progress
+ * in theme tokens only (no mountains, decorative books, or constellations).
  */
-export function LexiconArtwork({ width, height, showSpecimenRules = true }: { width: number; height: number; showSpecimenRules?: boolean }) {
+export function WelcomeArtwork({ width, height }: { width: number; height: number }) {
+  const { colors, scheme } = useTheme();
+  if (width <= 0 || height <= 0) return null;
+
+  const cefrB = cefrTones[scheme].B;
+  const cefrA = cefrTones[scheme].A;
+  const cefrC = cefrTones[scheme].C;
+  const compact = height < 165;
+
+  const cardSurface = colors.surfaceSecondary;
+  const backSurface = colors.surfaceTertiary;
+  const border = colors.border;
+  const borderStrong = colors.borderStrong;
+  const ink = colors.onSurface;
+  const muted = colors.muted;
+  const brand = colors.brand;
+  const accent = scheme === 'dark' ? '#FF8747' : '#FF6B2C';
+  const success = colors.success;
+
+  const svgFont = 'DM Sans, Outfit, -apple-system, BlinkMacSystemFont, sans-serif';
+
+  if (compact) {
+    return (
+      <Svg
+        width={width}
+        height={height}
+        viewBox="0 0 340 160"
+        preserveAspectRatio="xMidYMid meet"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        testID="welcome-artwork"
+      >
+        <G transform="rotate(-7 54 88)">
+          <Rect x={10} y={26} width={92} height={110} rx={16} fill={backSurface} stroke={border} strokeWidth={1.5} />
+          <Rect x={20} y={40} width={30} height={16} rx={5} fill={cefrA.bg} />
+          <SvgText x={35} y={52} fontFamily={svgFont} fontSize={9} fontWeight="700" fill={cefrA.ink} textAnchor="middle">B1</SvgText>
+        </G>
+        <G transform="rotate(7 286 88)">
+          <Rect x={238} y={26} width={92} height={110} rx={16} fill={backSurface} stroke={border} strokeWidth={1.5} />
+          <Rect x={290} y={40} width={30} height={16} rx={5} fill={cefrC.bg} />
+          <SvgText x={305} y={52} fontFamily={svgFont} fontSize={9} fontWeight="700" fill={cefrC.ink} textAnchor="middle">C1</SvgText>
+        </G>
+        <Rect x={48} y={10} width={244} height={134} rx={20} fill={cardSurface} stroke={borderStrong} strokeWidth={1.5} />
+        <Rect x={48} y={10} width={244} height={8} rx={4} fill={brand} />
+        <Rect x={66} y={32} width={40} height={22} rx={7} fill={cefrB.bg} />
+        <SvgText x={86} y={47} fontFamily={svgFont} fontSize={11} fontWeight="700" fill={cefrB.ink} textAnchor="middle">B2</SvgText>
+        <Circle cx={264} cy={43} r={14} fill={colors.successSoft} />
+        <Path d="M258 43 L262.5 47.5 L271 38.5" stroke={success} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <SvgText x={66} y={84} fontFamily={svgFont} fontSize={26} fontWeight="700" fill={ink}>resilient</SvgText>
+        <SvgText x={66} y={104} fontFamily={svgFont} fontSize={12} fontWeight="500" fill={muted}>/rɪˈzɪl.i.ənt/ · adjective</SvgText>
+        <Rect x={66} y={118} width={174} height={6} rx={3} fill={colors.track} />
+        <Rect x={66} y={118} width={128} height={6} rx={3} fill={brand} />
+        <Circle cx={196} cy={121} r={5} fill={accent} />
+      </Svg>
+    );
+  }
+
   return (
-    <Svg width={width} height={height} viewBox="0 0 360 280" preserveAspectRatio="xMidYMid slice">
-      {/* Deep midnight navy folio ground */}
-      <Rect x={0} y={0} width={360} height={280} fill={C.navy} />
-
-      {/* Quiet concentric semantic arcs centred on the specimen card */}
-      <G fill="none" stroke={C.navyMist} strokeWidth={0.75}>
-        <Circle cx={180} cy={128} r={96} opacity={0.22} />
-        <Circle cx={180} cy={128} r={134} opacity={0.14} strokeDasharray="3 5" />
-        <Circle cx={180} cy={128} r={174} opacity={0.08} />
+    <Svg
+      width={width}
+      height={height}
+      viewBox="0 0 340 242"
+      preserveAspectRatio="xMidYMid meet"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID="welcome-artwork"
+    >
+      {/* Left-tilted context card behind */}
+      <G transform="rotate(-8 66 128)">
+        <Rect x={4} y={44} width={136} height={156} rx={18} fill={backSurface} stroke={border} strokeWidth={1.5} />
+        <Rect x={14} y={60} width={34} height={20} rx={6} fill={cefrA.bg} />
+        <SvgText x={31} y={74} fontFamily={svgFont} fontSize={10} fontWeight="700" fill={cefrA.ink} textAnchor="middle">B1</SvgText>
+        <SvgText x={14} y={102} fontFamily={svgFont} fontSize={15} fontWeight="700" fill={ink}>vivid</SvgText>
+        <Rect x={14} y={116} width={84} height={6} rx={3} fill={borderStrong} opacity={0.65} />
+        <Rect x={14} y={129} width={64} height={6} rx={3} fill={borderStrong} opacity={0.45} />
+        <Rect x={14} y={158} width={32} height={16} rx={8} fill={cefrA.bg} />
+        <Circle cx={22} cy={166} r={3} fill={cefrA.ink} />
+        <Rect x={28} y={164} width={12} height={4} rx={2} fill={cefrA.ink} opacity={0.8} />
       </G>
 
-      {/* Architectural editorial grid lines */}
-      <G stroke={C.navyMist} strokeWidth={0.6} opacity={0.14}>
-        <Line x1={0} y1={52} x2={360} y2={52} />
-        <Line x1={0} y1={204} x2={360} y2={204} />
-        <Line x1={60} y1={0} x2={60} y2={280} />
-        <Line x1={300} y1={0} x2={300} y2={280} />
+      {/* Right-tilted recall card behind */}
+      <G transform="rotate(8 274 128)">
+        <Rect x={200} y={48} width={136} height={152} rx={18} fill={backSurface} stroke={border} strokeWidth={1.5} />
+        <Rect x={286} y={64} width={38} height={20} rx={6} fill={cefrC.bg} />
+        <SvgText x={305} y={78} fontFamily={svgFont} fontSize={10} fontWeight="700" fill={cefrC.ink} textAnchor="middle">C1</SvgText>
+        <SvgText x={324} y={106} fontFamily={svgFont} fontSize={15} fontWeight="700" fill={ink} textAnchor="end">apt</SvgText>
+        <Rect x={236} y={120} width={88} height={6} rx={3} fill={borderStrong} opacity={0.65} />
+        <Rect x={256} y={133} width={68} height={6} rx={3} fill={borderStrong} opacity={0.45} />
+        <Rect x={294} y={158} width={32} height={16} rx={8} fill={cefrC.bg} />
+        <Rect x={300} y={164} width={12} height={4} rx={2} fill={cefrC.ink} opacity={0.8} />
+        <Circle cx={318} cy={166} r={3} fill={cefrC.ink} />
       </G>
 
-      {/* Inner folio hairline frame with refined corner registration marks */}
-      <Rect
-        x={14}
-        y={14}
-        width={332}
-        height={252}
-        rx={16}
-        fill="none"
-        stroke={C.gold}
-        strokeWidth={0.8}
-        opacity={0.38}
-      />
-      <G stroke={C.gold} strokeWidth={1.3} strokeLinecap="round" opacity={0.85}>
-        {/* Top-left */}
-        <Line x1={22} y1={28} x2={22} y2={22} />
-        <Line x1={22} y1={22} x2={28} y2={22} />
-        {/* Top-right */}
-        <Line x1={332} y1={22} x2={338} y2={22} />
-        <Line x1={338} y1={22} x2={338} y2={28} />
-        {/* Bottom-left */}
-        <Line x1={22} y1={252} x2={22} y2={258} />
-        <Line x1={22} y1={258} x2={28} y2={258} />
-        {/* Bottom-right */}
-        <Line x1={332} y1={258} x2={338} y2={258} />
-        <Line x1={338} y1={258} x2={338} y2={252} />
-      </G>
+      {/* Tactile bottom anchor shadow slab */}
+      <Rect x={52} y={30} width={236} height={194} rx={22} fill={brand} opacity={scheme === 'dark' ? 0.25 : 0.14} />
 
-      {/* Word-relationship constellation links from central folio to satellite nodes */}
-      <G fill="none" strokeLinecap="round">
-        <Path d="M126 104 C98 92 84 82 66 76" stroke={C.gold} strokeWidth={1.05} opacity={0.62} />
-        <Path d="M234 104 C262 92 276 82 294 76" stroke={C.greyDeep} strokeWidth={0.9} opacity={0.38} />
-        <Path d="M126 154 C98 164 82 170 64 178" stroke={C.greyDeep} strokeWidth={0.9} opacity={0.38} />
-        <Path d="M234 154 C262 164 278 170 296 178" stroke={C.gold} strokeWidth={1.05} opacity={0.62} />
-      </G>
+      {/* Center hero vocabulary object card */}
+      <Rect x={50} y={20} width={240} height={196} rx={22} fill={cardSurface} stroke={borderStrong} strokeWidth={1.8} />
+      <Rect x={50} y={20} width={240} height={10} rx={5} fill={brand} />
 
-      {/* Satellite relationship nodes */}
-      <G>
-        <Circle cx={64} cy={75} r={4.5} fill={C.gold} />
-        <Circle cx={64} cy={75} r={9} fill="none" stroke={C.gold} strokeWidth={0.8} opacity={0.4} />
+      {/* Card header tags */}
+      <Rect x={68} y={44} width={42} height={22} rx={7} fill={cefrB.bg} />
+      <SvgText x={89} y={59} fontFamily={svgFont} fontSize={11} fontWeight="700" fill={cefrB.ink} textAnchor="middle">B2</SvgText>
+      <Rect x={116} y={44} width={74} height={22} rx={7} fill={colors.surfaceTertiary} />
+      <SvgText x={153} y={59} fontFamily={svgFont} fontSize={10.5} fontWeight="600" fill={muted} textAnchor="middle">adjective</SvgText>
 
-        <Circle cx={296} cy={75} r={4} fill={C.ivory} opacity={0.85} />
-        <Circle cx={296} cy={75} r={8.5} fill="none" stroke={C.blueGrey} strokeWidth={0.8} opacity={0.3} />
+      {/* Verified mastery badge */}
+      <Circle cx={258} cy={55} r={14} fill={colors.successSoft} />
+      <Path d="M252 55 L256.5 59.5 L265 50.5" stroke={success} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
 
-        <Circle cx={62} cy={179} r={4} fill={C.ivory} opacity={0.85} />
-        <Circle cx={62} cy={179} r={8.5} fill="none" stroke={C.blueGrey} strokeWidth={0.8} opacity={0.3} />
+      {/* Headword & Phonetics */}
+      <SvgText x={68} y={98} fontFamily={svgFont} fontSize={30} fontWeight="700" fill={ink}>resilient</SvgText>
+      <SvgText x={68} y={119} fontFamily={svgFont} fontSize={12.5} fontWeight="500" fill={muted}>/rɪˈzɪl.i.ənt/</SvgText>
 
-        <Circle cx={298} cy={179} r={4.5} fill={C.gold} />
-        <Circle cx={298} cy={179} r={9} fill="none" stroke={C.gold} strokeWidth={0.8} opacity={0.4} />
-      </G>
+      {/* Definition preview line & contextual quote bar */}
+      <Rect x={68} y={134} width={3} height={24} rx={1.5} fill={accent} />
+      <SvgText x={79} y={145} fontFamily={svgFont} fontSize={11.5} fontWeight="600" fill={ink}>Able to recover quickly</SvgText>
+      <SvgText x={79} y={159} fontFamily={svgFont} fontSize={10.5} fontWeight="400" fill={muted}>from difficulty or change</SvgText>
 
-      {/* Back stacked index card peeking delicately behind central specimen plate */}
-      <Rect
-        x={126}
-        y={60}
-        width={126}
-        height={138}
-        rx={14}
-        fill={C.navySoft}
-        opacity={0.36}
-        transform="rotate(4 189 129)"
-      />
-      <Rect
-        x={108}
-        y={62}
-        width={126}
-        height={138}
-        rx={14}
-        fill={C.blueGrey}
-        opacity={0.14}
-        transform="rotate(-4 171 131)"
-      />
+      {/* Recall meter */}
+      <SvgText x={68} y={182} fontFamily={svgFont} fontSize={10} fontWeight="600" fill={muted}>RECALL STRENGTH</SvgText>
+      <SvgText x={272} y={182} fontFamily={svgFont} fontSize={10} fontWeight="700" fill={brand} textAnchor="end">ACTIVE</SvgText>
+      <Rect x={68} y={190} width={204} height={8} rx={4} fill={colors.track} />
+      <Rect x={68} y={190} width={152} height={8} rx={4} fill={brand} />
+      <Circle cx={222} cy={194} r={6} fill={accent} stroke={cardSurface} strokeWidth={2} />
 
-      {/* Central Warm Ivory specimen folio plate */}
-      <Rect
-        x={116}
-        y={56}
-        width={128}
-        height={142}
-        rx={14}
-        fill={C.ivory}
-        stroke={C.gold}
-        strokeWidth={1}
-        opacity={0.98}
-      />
-
-      {/* Typographic baseline / cap-height / x-height hairline rules inside specimen card */}
-      {showSpecimenRules ? (
-        <>
-          <G stroke={C.greyDeep} strokeWidth={0.7} opacity={0.75}>
-            <Line x1={132} y1={86} x2={228} y2={86} strokeDasharray="2 3" />
-            <Line x1={132} y1={138} x2={228} y2={138} />
-          </G>
-          <Line x1={132} y1={151} x2={166} y2={151} stroke={C.gold} strokeWidth={2} strokeLinecap="round" />
-          <Line x1={132} y1={164} x2={224} y2={164} stroke={C.greyDeep} strokeWidth={2.2} strokeLinecap="round" />
-          <Line x1={132} y1={174} x2={208} y2={174} stroke={C.greyDeep} strokeWidth={2.2} strokeLinecap="round" opacity={0.75} />
-          <Line x1={132} y1={184} x2={182} y2={184} stroke={C.navyMist} strokeWidth={1.8} strokeLinecap="round" opacity={0.5} />
-        </>
-      ) : (
-        <>
-          <Line x1={142} y1={166} x2={218} y2={166} stroke={C.greyDeep} strokeWidth={2} strokeLinecap="round" opacity={0.7} />
-          <Line x1={158} y1={177} x2={202} y2={177} stroke={C.gold} strokeWidth={1.8} strokeLinecap="round" opacity={0.85} />
-        </>
-      )}
-
-      {/* Quiet gold diamond accent above the specimen plate */}
-      <Path d="M180 35 L184 39 L180 43 L176 39 Z" fill={C.gold} />
-      <Line x1={144} y1={39} x2={170} y2={39} stroke={C.gold} strokeWidth={0.8} opacity={0.5} />
-      <Line x1={190} y1={39} x2={216} y2={39} stroke={C.gold} strokeWidth={0.8} opacity={0.5} />
-
-      {/* Subtle spaced-recall retention cadence along the bottom of the plate */}
-      <G>
-        <Line x1={52} y1={242} x2={308} y2={242} stroke={C.navyMist} strokeWidth={0.8} opacity={0.35} />
-        <Rect x={74} y={232} width={22} height={10} rx={3} fill={C.navyMist} opacity={0.45} />
-        <Rect x={118} y={226} width={22} height={16} rx={3} fill={C.navyMist} opacity={0.62} />
-        <Rect x={162} y={219} width={22} height={23} rx={3} fill={C.blueGrey} opacity={0.72} />
-        <Rect x={206} y={213} width={22} height={29} rx={3} fill={C.ivory} opacity={0.88} />
-        <Rect x={250} y={208} width={26} height={34} rx={3} fill={C.gold} opacity={0.96} />
-        <Circle cx={263} cy={200} r={2.5} fill={C.gold} />
-      </G>
+      {/* Geometric corner sparks */}
+      <Rect x={38} y={16} width={10} height={10} rx={3} fill={accent} transform="rotate(20 43 21)" />
+      <Circle cx={304} cy={28} r={5} fill={brand} opacity={0.85} />
+      <Circle cx={292} cy={222} r={4} fill={accent} opacity={0.85} />
     </Svg>
   );
 }

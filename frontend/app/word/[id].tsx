@@ -309,8 +309,9 @@ function WordLesson({ id }: { id: string }) {
         showsVerticalScrollIndicator={false}
       >
         {/* A. Introduction */}
-        <View testID="word-intro">
-          <AppText weight="semibold" family="serif" size={46} style={styles.headword} accessibilityRole="header" testID="word-headword">
+        <View style={styles.heroCard} testID="word-intro">
+          <View style={styles.heroStripe} />
+          <AppText weight="bold" family="display" size={42} style={styles.headword} accessibilityRole="header" testID="word-headword">
             {w.headword}
           </AppText>
           <View style={styles.metaRow}>
@@ -325,22 +326,37 @@ function WordLesson({ id }: { id: string }) {
             <View style={styles.status} testID="word-status" accessible accessibilityLabel={`${friendlyStatus(status)}, ${mastery} percent mastery`}>
               <View style={styles.statusHead}>
                 <AppText variant="label">{friendlyStatus(status)}</AppText>
-                <AppText variant="caption" color={colors.muted}>{mastery}% mastery</AppText>
+                <AppText variant="caption" weight="semibold" color={status.toUpperCase() === 'MASTERED' ? colors.success : colors.brand}>{mastery}% mastery</AppText>
               </View>
-              <ProgressBar value={mastery / 100} height={6} color={status.toUpperCase() === 'MASTERED' ? colors.success : colors.brand} />
+              <ProgressBar value={mastery / 100} height={8} color={status.toUpperCase() === 'MASTERED' ? colors.success : colors.brand} />
             </View>
           ) : null}
+        </View>
+
+        {/* B. Meaning (kept right below intro so definitions appear above the fold) */}
+        <LessonSection title="Meaning" testID="section-meaning">
+          {w.simple_definition ? <AppText size={20} style={styles.definition}>{w.simple_definition}</AppText> : null}
+          {w.easy_meaning && w.easy_meaning.toLowerCase() !== (w.simple_definition ?? '').toLowerCase() ? (
+            <AppText variant="body" color={colors.onSurfaceTertiary} style={{ marginTop: 8 }}>
+              <AppText variant="body" weight="medium" color={colors.onSurfaceTertiary}>In simple words: </AppText>
+              {w.easy_meaning}
+            </AppText>
+          ) : null}
+          {w.detailed_definition && w.detailed_definition.toLowerCase() !== (w.simple_definition ?? '').toLowerCase() ? (
+            <AppText variant="body" color={colors.muted} style={{ marginTop: 10, lineHeight: 22 }}>{w.detailed_definition}</AppText>
+          ) : null}
+
           {d?.word_dna ? (
-            <View style={{ marginTop: 12, gap: 6 }} testID="word-dna-summary">
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <AppText variant="caption" color={colors.muted}>
+            <View style={{ marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.divider, gap: 6 }} testID="word-dna-summary">
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                <AppText variant="caption" color={colors.muted} style={{ flex: 1 }}>
                   {`Word DNA · ${d.word_dna.completeness.populated}/${d.word_dna.completeness.total} layers (${d.word_dna.provenance.source})`}
                 </AppText>
-                <AppText variant="caption" color={colors.brand}>
+                <AppText variant="caption" weight="semibold" color={colors.brand}>
                   {`${d.word_dna.completeness.score}%`}
                 </AppText>
               </View>
-              <ProgressBar value={d.word_dna.completeness.score / 100} height={4} color={colors.brand} />
+              <ProgressBar value={d.word_dna.completeness.score / 100} height={5} color={colors.brand} />
               {d.word_dna.provenance.etymology_status === 'blocked_unverified' ? (
                 <AppText variant="caption" color={colors.muted} testID="word-dna-etymology-status">
                   Etymology: pending verified source
@@ -356,15 +372,15 @@ function WordLesson({ id }: { id: string }) {
                       accessibilityLabel={`${st.label}: ${st.state}`}
                       testID={`word-stage-${st.key}`}
                       style={{
-                        paddingHorizontal: 8,
-                        paddingVertical: 4,
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
                         borderRadius: 999,
-                        backgroundColor: st.state === 'done' ? colors.surfaceTertiary : colors.surfaceSecondary,
-                        borderWidth: 1,
+                        backgroundColor: st.state === 'done' ? colors.successSoft : st.state === 'ready' ? colors.brandTertiary : colors.surfaceTertiary,
+                        borderWidth: 1.5,
                         borderColor: st.state === 'done' ? colors.success : (st.state === 'ready' ? colors.brand : colors.border),
                       }}
                     >
-                      <AppText variant="caption" color={st.state === 'done' ? colors.success : (st.state === 'ready' ? colors.onSurface : colors.muted)}>
+                      <AppText variant="caption" weight="semibold" color={st.state === 'done' ? colors.success : (st.state === 'ready' ? colors.onBrandTertiary : colors.muted)}>
                         {`${st.state === 'done' ? '✓ ' : ''}${st.label}`}
                       </AppText>
                     </Pressable>
@@ -373,18 +389,21 @@ function WordLesson({ id }: { id: string }) {
               ) : null}
             </View>
           ) : null}
+
           {d?.adaptive_context ? (
             <View
               style={{
-                marginTop: 12,
+                marginTop: 14,
                 gap: 6,
-                padding: 10,
-                borderRadius: 12,
-                backgroundColor: colors.surfaceSecondary,
+                padding: 12,
+                borderRadius: 14,
+                backgroundColor: colors.surfaceTertiary,
+                borderWidth: 1.5,
+                borderColor: d.adaptive_context.is_weak ? colors.warning : colors.border,
               }}
               testID="word-adaptive-context"
             >
-              <AppText variant="caption" color={colors.muted}>
+              <AppText variant="caption" color={colors.onSurfaceTertiary}>
                 {d.adaptive_context.review_status.is_due
                   ? (d.adaptive_context.review_status.is_overdue
                     ? 'FSRS-6 review status: Overdue for scheduled review'
@@ -424,8 +443,9 @@ function WordLesson({ id }: { id: string }) {
               ) : null}
             </View>
           ) : null}
+
           {d?.exam_context && d.exam_context.exams.length > 0 ? (
-            <View style={{ marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }} testID="word-exam-context">
+            <View style={{ marginTop: 10, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }} testID="word-exam-context">
               {d.exam_context.exams.map((ex) => (
                 <Pressable
                   key={ex.exam_slug}
@@ -433,35 +453,22 @@ function WordLesson({ id }: { id: string }) {
                   accessibilityRole="button"
                   accessibilityLabel={`${ex.exam_name} exam relevance (${ex.verification_status})`}
                   style={{
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
                     borderRadius: 999,
-                    backgroundColor: colors.surfaceSecondary,
-                    borderWidth: 1,
+                    backgroundColor: colors.surface,
+                    borderWidth: 1.5,
                     borderColor: colors.border,
                   }}
                 >
-                  <AppText variant="caption" color={colors.muted}>
+                  <AppText variant="caption" color={colors.onSurfaceTertiary}>
                     {`${ex.exam_name} · ${ex.verification_status === 'verified' ? 'verified' : ex.verification_status}`}
                   </AppText>
                 </Pressable>
               ))}
             </View>
           ) : null}
-        </View>
 
-        {/* B. Meaning */}
-        <LessonSection title="Meaning" testID="section-meaning">
-          {w.simple_definition ? <AppText size={20} style={styles.definition}>{w.simple_definition}</AppText> : null}
-          {w.easy_meaning && w.easy_meaning.toLowerCase() !== (w.simple_definition ?? '').toLowerCase() ? (
-            <AppText variant="body" color={colors.onSurfaceTertiary} style={{ marginTop: 8 }}>
-              <AppText variant="body" weight="medium" color={colors.onSurfaceTertiary}>In simple words: </AppText>
-              {w.easy_meaning}
-            </AppText>
-          ) : null}
-          {w.detailed_definition && w.detailed_definition.toLowerCase() !== (w.simple_definition ?? '').toLowerCase() ? (
-            <AppText variant="body" color={colors.muted} style={{ marginTop: 10, lineHeight: 22 }}>{w.detailed_definition}</AppText>
-          ) : null}
           {lesson.extraMeanings.length ? (
             <View style={{ marginTop: 16, gap: 10 }} testID="more-meanings">
               <AppText variant="overline" color={colors.onSurfaceTertiary}>Other meanings</AppText>
@@ -816,16 +823,38 @@ const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.surface },
   topBar: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: t.spacing.sm, paddingBottom: 4,
+    paddingHorizontal: t.layout.screenPadding, paddingBottom: 4,
     width: '100%', maxWidth: t.layout.maxContentWidth + 2 * t.spacing.sm, alignSelf: 'center',
   },
-  iconBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: {
+    width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: t.colors.surfaceSecondary, borderWidth: 1.5, borderColor: t.colors.border,
+  },
   loading: { padding: t.layout.screenPadding, gap: t.spacing.md, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center' },
   body: {
     paddingHorizontal: t.layout.screenPadding, paddingTop: t.spacing.sm,
     width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center',
   },
-  headword: { lineHeight: 54 },
+  heroCard: {
+    backgroundColor: t.colors.surfaceSecondary,
+    borderRadius: t.radius.lg,
+    borderWidth: 1.5,
+    borderBottomWidth: 3.5,
+    borderColor: t.colors.border,
+    padding: t.spacing.xl,
+    paddingTop: t.spacing.xl + 2,
+    overflow: 'hidden',
+    ...t.shadow.md,
+  },
+  heroStripe: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 5,
+    backgroundColor: t.colors.brand,
+  },
+  headword: { lineHeight: 48, letterSpacing: -0.7 },
   metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: t.spacing.md, rowGap: 6, marginTop: 4 },
   status: { marginTop: t.spacing.lg, gap: 8, maxWidth: 360 },
   statusHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
@@ -842,16 +871,17 @@ const useStyles = makeStyles((t) => ({
   examRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm },
   examChip: {
     paddingHorizontal: t.spacing.md, minHeight: 36, justifyContent: 'center', borderRadius: t.radius.pill,
-    borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surfaceSecondary,
+    borderWidth: 1.5, borderColor: t.colors.border, backgroundColor: t.colors.surfaceSecondary,
   },
   practice: {
-    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.lg,
+    borderWidth: 1.5, borderBottomWidth: 3, borderColor: t.colors.border,
     padding: t.spacing.lg, ...t.shadow.sm,
   },
   secondaryAction: { minHeight: t.layout.minTouch, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   sticky: {
     position: 'absolute', left: 0, right: 0, bottom: 0,
-    paddingTop: t.spacing.md, backgroundColor: t.colors.surface, borderTopWidth: 1, borderTopColor: t.colors.divider,
+    paddingTop: t.spacing.md, backgroundColor: t.colors.surfaceSecondary, borderTopWidth: 1, borderTopColor: t.colors.divider,
   },
   stickyInner: { paddingHorizontal: t.layout.screenPadding, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center' },
 }));

@@ -1,5 +1,5 @@
-// Welcome screen redesign (navy, ivory, muted gold; Cormorant Garamond + DM Sans): the design stays within
-// its palette, the fonts ship with their licences, and every action of the old screen remains.
+// Welcome screen redesign (Playful Precision: Cobalt, Coral, Outfit Display + DM Sans):
+// verifies artwork modularity, theme token discipline, display pairing, and pinned CTAs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -10,28 +10,27 @@ const src = (p) => readFileSync(join(root, p), 'utf8');
 const WELCOME = 'app/(auth)/welcome.tsx';
 const ART = 'src/components/welcome/WelcomeArt.tsx';
 
-const PALETTE = ['#0B2545', '#D08A2B', '#F8F4EA', '#E2E8F0', '#44546D', '#8792A5', '#C4CDDA'];
-
-test('welcome uses only the navy / gold / ivory / blue-grey palette (no green, violet or neon)', () => {
-  for (const f of [WELCOME, ART]) {
-    const hexes = [...src(f).matchAll(/#[0-9A-Fa-f]{6}\b/g)].map((m) => m[0].toUpperCase());
-    for (const h of hexes) assert.ok(PALETTE.includes(h), `${f}: ${h} is outside the palette`);
-  }
-  assert.doesNotMatch(src(WELCOME), /colors\.brand|brandTertiary/);   // the old green brand tokens
+test('welcome uses theme tokens and drops the old ivory/gold editorial treatment', () => {
+  const w = src(WELCOME);
+  const a = src(ART);
+  assert.match(w, /useTheme\(\)/);
+  assert.match(w, /statusBarStyle\(scheme\)/);
+  assert.doesNotMatch(w, /#F8F4EA|#D08A2B|#0B2545/);
+  assert.doesNotMatch(a, /LexiconArtwork|SunriseIllustration|LinearGradient|#F8F4EA|#D08A2B|#0B2545/i);
 });
 
-test('welcome uses the shared fonts: Cormorant Garamond for brand and headline, DM Sans for the rest', () => {
+test('welcome uses the shared fonts: Outfit display for the headline, DM Sans for copy', () => {
   const w = src(WELCOME);
-  assert.match(w, /fontFamily\.serifSemibold/);
+  assert.match(w, /fontFamily\.displayBold/);
   assert.match(w, /fontFamily\.regular/);
-  assert.doesNotMatch(w, /Lora|useFonts|require\('\.\.\/\.\.\/assets\/fonts/);   // loaded once in app/_layout.tsx
+  assert.doesNotMatch(w, /CormorantGaramond|Lora|useFonts|require\('\.\.\/\.\.\/assets\/fonts/);
 });
 
 test('every action of the welcome screen is kept', () => {
   const w = src(WELCOME);
   assert.match(w, /router\.push\('\/\(auth\)\/get-started' as Href\)/);
   assert.match(w, /router\.push\('\/\(auth\)\/login'\)/);
-  for (const id of ['welcome-title', 'get-started-button', 'go-to-login-button', 'server-not-set', 'server-settings-link']) {
+  for (const id of ['welcome-logo', 'welcome-title', 'get-started-button', 'go-to-login-button', 'server-not-set', 'server-settings-link']) {
     assert.match(w, new RegExp(`testID="${id}"`));
   }
   for (const k of ['welcome.title', 'welcome.subtitle', 'welcome.getStarted', 'welcome.haveAccount']) {
@@ -45,6 +44,7 @@ test('every action of the welcome screen is kept', () => {
 
 test('the welcome artwork is vector (react-native-svg) and used by no other screen', () => {
   assert.match(src(ART), /from 'react-native-svg'/);
+  assert.match(src(ART), /export function WelcomeArtwork/);
   const users = [];
   const walk = (d) => {
     for (const e of readdirSync(join(root, d), { withFileTypes: true })) {
@@ -60,7 +60,7 @@ test('the welcome artwork is vector (react-native-svg) and used by no other scre
 
 test('the buttons always fit on screen: no scroll container; the illustration only takes the height left', () => {
   const w = src(WELCOME);
-  assert.doesNotMatch(w, /ScrollView/);        // in a ScrollView a flex:1 illustration grew and pushed the buttons off-screen
-  assert.match(w, /flex: 1, minHeight: 0, maxHeight: 340/);
+  assert.doesNotMatch(w, /ScrollView/);
+  assert.match(w, /flex: 1,\s*minHeight: 0,\s*maxHeight: 280/);
   assert.match(w, /art\.height >= ART_MIN \?/);
 });

@@ -283,7 +283,7 @@ function AppearanceRoot({ children }: { children: React.ReactNode }) {
 }
 
 export default function RootLayout() {
-  // DM Sans + Cormorant Garamond (src/theme.ts FONT_FILES). The loading overlay stays until they
+  // DM Sans + Outfit (src/theme.ts FONT_FILES). The loading overlay stays until they
   // are ready, so no screen is ever drawn in a fallback font and then re-laid out.
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
 

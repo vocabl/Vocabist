@@ -25,9 +25,9 @@ export function Chip({ label, selected, onPress, testID, accessibilityLabel }: P
       style={({ pressed }) => [styles.chip, selected ? styles.selected : styles.unselected, pressed && !selected && styles.pressed]}
     >
       <AppText
-        weight="medium"
+        weight="semibold"
         size={14}
-        color={selected ? colors.onSurfaceInverse : colors.onSurfaceTertiary}
+        color={selected ? colors.onBrand : colors.onSurfaceTertiary}
       >
         {label}
       </AppText>
@@ -37,15 +37,15 @@ export function Chip({ label, selected, onPress, testID, accessibilityLabel }: P
 
 const useStyles = makeStyles((t) => ({
   chip: {
-    height: 36,
+    height: 38,
     paddingHorizontal: t.spacing.lg,
     borderRadius: t.radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
+    borderWidth: 1.5,
     flexShrink: 0,
   },
-  selected: { backgroundColor: t.colors.surfaceInverse, borderColor: t.colors.surfaceInverse },
-  unselected: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
+  selected: { backgroundColor: t.colors.brand, borderColor: t.colors.brand },
+  unselected: { backgroundColor: t.colors.surfaceSecondary, borderColor: t.colors.border },
   pressed: { backgroundColor: t.colors.surfaceTertiary },
 }));

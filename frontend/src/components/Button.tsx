@@ -29,7 +29,8 @@ export function Button({
   label, onPress, variant = 'primary', loading, disabled, icon, style, testID, size = 'lg', haptic = true, accessibilityLabel,
 }: Props) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors, scheme } = theme;
   const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
   const isDisabled = disabled || loading;
@@ -49,6 +50,14 @@ export function Button({
     ghost: mutedDisabled ? colors.muted : colors.brand,
     danger: mutedDisabled ? colors.muted : colors.onError,
   };
+  const lipColor =
+    variant === 'primary'
+      ? (scheme === 'dark' ? '#466AE0' : '#163194')
+      : variant === 'accent'
+        ? (scheme === 'dark' ? '#D66524' : '#963005')
+        : variant === 'danger'
+          ? (scheme === 'dark' ? '#D4485E' : '#9C142B')
+          : colors.borderStrong;
 
   const animStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -70,6 +79,8 @@ export function Button({
     onPress?.();
   };
 
+  const hasTactileLip = !mutedDisabled && (variant === 'primary' || variant === 'accent' || variant === 'danger' || variant === 'secondary');
+
   return (
     <Animated.View style={[animStyle, style]}>
       <Pressable
@@ -85,6 +96,8 @@ export function Button({
           styles.base,
           size === 'md' && styles.md,
           { backgroundColor: bg[variant] },
+          hasTactileLip && !pressed && { borderBottomWidth: 3, borderBottomColor: lipColor },
+          variant === 'secondary' && !mutedDisabled && { borderWidth: 1, borderColor: colors.brandSecondary, borderBottomWidth: pressed ? 1 : 3, borderBottomColor: colors.borderStrong },
           (variant === 'primary' || variant === 'accent') && !mutedDisabled && styles.elevated,
           variant === 'ghost' && styles.ghostBorder,
           mutedDisabled && variant !== 'ghost' && styles.disabledBorder,
@@ -97,7 +110,7 @@ export function Button({
         ) : (
           <View style={styles.row}>
             {icon ? <Icon name={icon} size={20} color={fg[variant]} /> : null}
-            <AppText weight="medium" size={16} color={fg[variant]} style={styles.label}>
+            <AppText weight="semibold" size={16} color={fg[variant]} style={styles.label}>
               {label}
             </AppText>
           </View>
@@ -119,10 +132,10 @@ const useStyles = makeStyles((t) => ({
   },
   md: { minHeight: 46, borderRadius: t.radius.sm, paddingHorizontal: t.spacing.lg, paddingVertical: 6 },
   elevated: Platform.OS === 'android' ? {} : t.shadow.sm,
-  ghostBorder: { borderWidth: 1, borderColor: t.colors.borderStrong },
+  ghostBorder: { borderWidth: 1.5, borderColor: t.colors.borderStrong, backgroundColor: t.colors.surfaceSecondary },
   disabledBorder: { borderWidth: 1, borderColor: t.colors.border },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: t.spacing.sm },
-  label: { textAlign: 'center', flexShrink: 1 },
-  pressed: { opacity: 0.9 },
+  label: { textAlign: 'center', flexShrink: 1, letterSpacing: 0.1 },
+  pressed: { opacity: 0.92, transform: [{ translateY: 1 }] },
   disabledGhost: { opacity: 0.6 },
 }));

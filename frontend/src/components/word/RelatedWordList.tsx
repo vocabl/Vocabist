@@ -96,8 +96,8 @@ const useStyles = makeStyles((t) => ({
   group: { marginBottom: t.spacing.lg },
   surface: {
     backgroundColor: t.colors.surfaceSecondary,
-    borderRadius: t.radius.md,
-    borderWidth: 1,
+    borderRadius: t.radius.lg,
+    borderWidth: 1.5,
     borderColor: t.colors.border,
     overflow: 'hidden',
   },

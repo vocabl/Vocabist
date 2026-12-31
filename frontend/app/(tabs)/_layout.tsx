@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { Icon } from '@/src/components/Icon';
@@ -37,10 +37,12 @@ export default function TabsLayout() {
           borderTopWidth: 1,
           elevation: 0,
           shadowOpacity: 0,
-          ...(Platform.OS === 'web' ? { height: 64 } : {}),
+          height: Platform.OS === 'web' ? 66 : 64,
+          paddingTop: Platform.OS === 'web' ? 0 : 4,
         },
         tabBarItemStyle: { alignSelf: 'center', paddingTop: 2 },
-        tabBarLabelStyle: { fontFamily: fontFamily.medium, fontSize: 11 },
+        tabBarIconStyle: { width: 48, height: 30, marginBottom: 2 },
+        tabBarLabelStyle: { fontFamily: fontFamily.semibold, fontSize: 11, marginTop: 1 },
         tabBarAllowFontScaling: false,
       }}
     >
@@ -53,7 +55,16 @@ export default function TabsLayout() {
             tabBarAccessibilityLabel: t.label,
             tabBarButtonTestID: `tab-${t.name}`,
             tabBarIcon: ({ focused, color }) => (
-              <Icon name={(focused ? t.icon : t.iconOutline) as any} size={24} color={color as string} />
+              <View style={{
+                width: 48,
+                height: 28,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 14,
+                backgroundColor: focused ? colors.brandTertiary : 'transparent',
+              }}>
+                <Icon name={(focused ? t.icon : t.iconOutline) as any} size={22} color={color as string} />
+              </View>
             ),
           }}
         />

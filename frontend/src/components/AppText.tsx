@@ -2,24 +2,30 @@ import React from 'react';
 import { Text, TextProps } from 'react-native';
 import { fontFamily, fontSize, typography, useTheme, type TypeVariant } from '@/src/theme';
 
-type Weight = 'regular' | 'medium' | 'semibold';
-export type Family = 'sans' | 'serif';
+type Weight = 'regular' | 'medium' | 'semibold' | 'bold';
+export type Family = 'sans' | 'display' | 'serif';
 
 type Props = TextProps & {
   /** Preset from the shared type scale (src/theme.ts typography); explicit props override it. */
   variant?: TypeVariant;
   size?: number;
   weight?: Weight;
-  /** 'serif' = Cormorant Garamond (wordmark, editorial headings); default from the preset, else sans. */
+  /** 'display' = Outfit (wordmark, titles, headings); default from the preset, else sans (DM Sans). */
   family?: Family;
   color?: string;
   children?: React.ReactNode;
 };
 
-/** The font file for a family and weight (Cormorant ships Regular and SemiBold only). */
+/** The font file for a family and weight. */
 export function fontFor(family: Family, weight: Weight): string {
-  if (family === 'serif') return weight === 'regular' ? fontFamily.serif : fontFamily.serifSemibold;
-  return weight === 'medium' ? fontFamily.medium : weight === 'semibold' ? fontFamily.semibold : fontFamily.regular;
+  if (family === 'display' || family === 'serif') {
+    return weight === 'bold' ? fontFamily.displayBold : fontFamily.display;
+  }
+  return weight === 'medium'
+    ? fontFamily.medium
+    : weight === 'semibold' || weight === 'bold'
+      ? fontFamily.semibold
+      : fontFamily.regular;
 }
 
 export function AppText({ variant, size, weight, family, color, style, children, ...rest }: Props) {
