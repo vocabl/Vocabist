@@ -38,9 +38,24 @@ export function RelatedWordList({ label, items, kind, onOpen, showPartOfSpeech, 
   if (!items.length) return null;
   const linked = items.filter((x) => x.id);
   const others = items.filter((x) => !x.id);
+  const dotColor =
+    kind === 'synonym'
+      ? colors.success
+      : kind === 'antonym'
+        ? colors.error
+        : kind === 'often confused with'
+          ? colors.warning
+          : kind === 'word family'
+            ? colors.brand
+            : colors.accent;
+
   return (
     <View style={styles.group} testID={testID}>
-      <AppText variant="overline" color={colors.onSurfaceTertiary} style={{ marginBottom: 6 }}>{label}</AppText>
+      <View style={styles.labelRow}>
+        <View style={[styles.dot, { backgroundColor: dotColor }]} />
+        <AppText variant="overline" color={colors.onSurfaceTertiary}>{label}</AppText>
+        <AppText variant="caption" color={colors.muted}>{`· ${items.length}`}</AppText>
+      </View>
       {linked.length ? (
         <View style={styles.surface}>
           {linked.map((it, i) => (
@@ -83,7 +98,7 @@ export function RelatedWordList({ label, items, kind, onOpen, showPartOfSpeech, 
               hitSlop={{ top: 4, bottom: 4 }}
               style={({ pressed }) => [styles.word, pressed && styles.pressed]}
             >
-              <AppText variant="body">{it.headword}</AppText>
+              <AppText variant="body" weight="medium">{it.headword}</AppText>
             </Pressable>
           ))}
         </View>
@@ -94,6 +109,8 @@ export function RelatedWordList({ label, items, kind, onOpen, showPartOfSpeech, 
 
 const useStyles = makeStyles((t) => ({
   group: { marginBottom: t.spacing.lg },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
   surface: {
     backgroundColor: t.colors.surfaceTertiary,
     borderRadius: t.radius.lg,
@@ -105,7 +122,7 @@ const useStyles = makeStyles((t) => ({
   inline: { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm },
   word: {
     minHeight: 38, justifyContent: 'center', paddingHorizontal: t.spacing.md, borderRadius: t.radius.pill,
-    backgroundColor: t.colors.surfaceTertiary,
+    backgroundColor: t.colors.surfaceTertiary, borderWidth: 1, borderColor: t.colors.divider,
   },
   pressed: { opacity: 0.8 },
 }));

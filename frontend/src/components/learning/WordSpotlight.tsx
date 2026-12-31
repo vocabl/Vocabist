@@ -40,13 +40,13 @@ export function WordSpotlight({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={`Word spotlight: ${word.headword}. ${word.simple_definition}`}
-      style={styles.wrap}
+      style={[styles.wrap, { backgroundColor: stage.wordBg }]}
     >
       <View style={styles.topRow}>
         <View style={styles.eyebrowRow}>
           <View style={[styles.dot, { backgroundColor: colors.accent }]} />
-          <AppText variant="overline" color={colors.accent} style={styles.eyebrow}>
-            {word.reason || 'Word spotlight'}
+          <AppText variant="overline" color={colors.accent} style={styles.eyebrow} numberOfLines={1}>
+            {word.reason || 'Featured word'}
           </AppText>
         </View>
         {word.cefr ? <CefrBadge level={word.cefr} /> : null}
@@ -55,7 +55,8 @@ export function WordSpotlight({
       <AppText
         family="display"
         weight="bold"
-        size={36}
+        size={38}
+        color={stage.wordInk}
         style={styles.headword}
         numberOfLines={2}
       >
@@ -63,23 +64,25 @@ export function WordSpotlight({
       </AppText>
 
       {word.phonetic || word.part_of_speech ? (
-        <AppText variant="caption" color={colors.muted} style={styles.meta}>
+        <AppText variant="caption" color={stage.wordMuted} style={styles.meta}>
           {[word.phonetic, word.part_of_speech].filter(Boolean).join(' · ')}
         </AppText>
       ) : null}
 
       <View style={styles.quoteBar}>
         <View style={[styles.quoteStripe, { backgroundColor: stage.heroCtaBg }]} />
-        <AppText variant="body" color={colors.onSurface} style={styles.meaning} numberOfLines={3}>
+        <AppText variant="body" color={stage.wordInk} style={styles.meaning} numberOfLines={3}>
           {word.simple_definition}
         </AppText>
       </View>
 
       <View style={styles.linkRow}>
-        <AppText variant="label" color={colors.brand}>
-          Explore word &amp; examples
-        </AppText>
-        <Icon name="arrow-right" size={16} color={colors.brand} />
+        <View style={[styles.ctaPill, { backgroundColor: stage.highlightBg }]}>
+          <AppText variant="caption" weight="semibold" color={stage.highlightInk}>
+            Discover meaning &amp; examples
+          </AppText>
+          <Icon name="arrow-right" size={15} color={stage.highlightInk} />
+        </View>
       </View>
     </TactilePress>
   );
@@ -87,9 +90,9 @@ export function WordSpotlight({
 
 const useStyles = makeStyles((t) => ({
   wrap: {
-    paddingVertical: t.spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.divider,
+    marginTop: t.spacing.xl,
+    padding: t.spacing.xl,
+    borderRadius: t.radius.lg,
   },
   topRow: {
     flexDirection: 'row',
@@ -102,6 +105,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: 6,
     flex: 1,
+    minWidth: 0,
   },
   dot: {
     width: 7,
@@ -111,12 +115,12 @@ const useStyles = makeStyles((t) => ({
   eyebrow: {
     letterSpacing: 0.8,
     textTransform: 'uppercase',
+    flexShrink: 1,
   },
   headword: {
-    marginTop: 8,
-    lineHeight: 42,
-    letterSpacing: -0.7,
-    color: t.colors.onSurface,
+    marginTop: 10,
+    lineHeight: 44,
+    letterSpacing: -0.8,
   },
   meta: {
     marginTop: 2,
@@ -139,7 +143,14 @@ const useStyles = makeStyles((t) => ({
   linkRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginTop: t.spacing.lg,
+  },
+  ctaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
-    marginTop: t.spacing.md,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: t.radius.pill,
   },
 }));

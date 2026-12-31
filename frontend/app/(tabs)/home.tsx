@@ -627,7 +627,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing.md,
-    marginBottom: t.spacing.xl,
+    marginBottom: t.spacing.lg,
   },
   headerCopy: {
     flex: 1,

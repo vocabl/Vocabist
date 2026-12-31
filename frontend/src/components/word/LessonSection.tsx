@@ -7,6 +7,8 @@ type Props = {
   title: string;
   /** Short line under the title explaining the section. */
   hint?: string;
+  /** Optional compact control rendered inline on the right of the section title. */
+  rightAction?: React.ReactNode;
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -14,12 +16,15 @@ type Props = {
 };
 
 /** One step of the word lesson: a divider, a heading and its content (no card). */
-export function LessonSection({ title, hint, children, style, testID, onLayout }: Props) {
+export function LessonSection({ title, hint, rightAction, children, style, testID, onLayout }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
     <View style={[styles.section, style]} testID={testID} onLayout={onLayout ? (e) => onLayout(e.nativeEvent.layout.y) : undefined}>
-      <AppText variant="heading" accessibilityRole="header">{title}</AppText>
+      <View style={styles.headRow}>
+        <AppText variant="heading" accessibilityRole="header" style={{ flex: 1 }}>{title}</AppText>
+        {rightAction ?? null}
+      </View>
       {hint ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>{hint}</AppText> : null}
       <View style={{ marginTop: 14 }}>{children}</View>
     </View>
@@ -32,5 +37,11 @@ const useStyles = makeStyles((t) => ({
     paddingTop: t.spacing.xl,
     borderTopWidth: 1,
     borderTopColor: t.colors.divider,
+  },
+  headRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: t.spacing.sm,
   },
 }));

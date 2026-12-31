@@ -1,21 +1,43 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Pressable, ActivityIndicator } from 'react-native';
 import { makeStyles, stageTones, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 import { Icon } from '../Icon';
 import { highlightWord } from '@/src/utils/highlight';
 import { playExampleSentence, type PlaySource } from '@/src/utils/audio';
+import { selectHaptic } from '@/src/utils/feedback';
 
 type Props = { wordId: string; headword: string; examples: string[] };
 
 type RowState = { loading: boolean; source: PlaySource | null };
 
-/** Stored example sentences with highlighted target vocabulary and editorial left quote bar. */
+/** Stored example sentences with highlighted target vocabulary, optional cloze practice, and editorial Coral bar. */
 export function ExampleList({ wordId, headword, examples }: Props) {
   const styles = useStyles();
   const { colors, scheme } = useTheme();
   const stage = stageTones[scheme];
   const [state, setState] = useState<Record<number, RowState>>({});
+  const [clozeMode, setClozeMode] = useState(false);
+  const [revealed, setRevealed] = useState<Record<number, boolean>>({});
+
+  const hasMatchableWord = useMemo(
+    () => examples.some((ex) => highlightWord(ex, headword).some((seg) => seg.match)),
+    [examples, headword],
+  );
+
+  const toggleCloze = () => {
+    selectHaptic();
+    setClozeMode((prev) => {
+      if (prev) setRevealed({});
+      return !prev;
+    });
+  };
+
+  const toggleRevealSentence = (i: number) => {
+    if (!clozeMode) return;
+    selectHaptic();
+    setRevealed((prev) => ({ ...prev, [i]: !prev[i] }));
+  };
 
   const play = async (i: number) => {
     if (state[i]?.loading) return;
@@ -26,28 +48,68 @@ export function ExampleList({ wordId, headword, examples }: Props) {
 
   return (
     <View style={{ gap: 12 }}>
+      {hasMatchableWord ? (
+        <View style={styles.toolbar}>
+          <Pressable
+            testID="examples-cloze-toggle"
+            onPress={toggleCloze}
+            accessibilityRole="button"
+            accessibilityLabel={clozeMode ? 'Show target word in all examples' : 'Hide target word in examples to practise in context'}
+            style={({ pressed }) => [
+              styles.clozeChip,
+              { backgroundColor: clozeMode ? stage.highlightBg : colors.brandTertiary },
+              pressed && { opacity: 0.8 },
+            ]}
+          >
+            <Icon name={clozeMode ? 'eye-outline' : 'pencil-outline'} size={14} color={clozeMode ? stage.highlightInk : colors.brand} />
+            <AppText variant="caption" weight="semibold" color={clozeMode ? stage.highlightInk : colors.brand}>
+              {clozeMode ? 'Cloze active · tap sentence to peek' : 'Practise in context'}
+            </AppText>
+          </Pressable>
+        </View>
+      ) : null}
+
       {examples.map((ex, i) => {
         const st = state[i];
+        const segments = highlightWord(ex, headword);
+        const canHide = clozeMode && segments.some((s) => s.match);
+        const isBlanked = canHide && !revealed[i];
         return (
           <View key={`${i}-${ex}`} style={styles.row} testID={`example-${i}`}>
-            <View style={{ flex: 1 }}>
+            <View style={[styles.bar, { backgroundColor: colors.accent }]} />
+            <Pressable
+              style={{ flex: 1 }}
+              disabled={!canHide}
+              onPress={() => toggleRevealSentence(i)}
+              testID={canHide ? `example-cloze-${i}` : undefined}
+              accessibilityRole={canHide ? 'button' : 'text'}
+              accessibilityHint={canHide ? (isBlanked ? 'Tap to reveal hidden word' : 'Tap to hide word again') : undefined}
+            >
               <AppText variant="body" style={styles.sentence}>
-                {highlightWord(ex, headword).map((seg, j) =>
+                {segments.map((seg, j) =>
                   seg.match ? (
                     <AppText
                       key={j}
                       variant="body"
                       weight="semibold"
                       color={stage.highlightInk}
-                      style={[styles.sentence, { backgroundColor: stage.highlightBg }]}
+                      style={[
+                        styles.sentence,
+                        { backgroundColor: stage.highlightBg },
+                      ]}
                     >
-                      {` ${seg.text} `}
+                      {isBlanked ? '  ______  ' : ` ${seg.text} `}
                     </AppText>
                   ) : (
                     seg.text
                   ),
                 )}
               </AppText>
+              {canHide ? (
+                <AppText variant="caption" color={colors.muted} style={{ marginTop: 4 }}>
+                  {isBlanked ? 'Tap sentence to reveal word' : 'Tap again to hide'}
+                </AppText>
+              ) : null}
               {st?.source === 'none' ? (
                 <AppText variant="caption" color={colors.error} style={{ marginTop: 4 }} accessibilityLiveRegion="polite">
                   Couldn't play this sentence. Try again.
@@ -55,7 +117,7 @@ export function ExampleList({ wordId, headword, examples }: Props) {
               ) : st?.source === 'device' ? (
                 <AppText variant="caption" color={colors.muted} style={{ marginTop: 4 }}>Read by your device's voice</AppText>
               ) : null}
-            </View>
+            </Pressable>
             <Pressable
               testID={i === 0 ? 'example-listen' : `example-listen-${i}`}
               onPress={() => play(i)}
@@ -75,18 +137,27 @@ export function ExampleList({ wordId, headword, examples }: Props) {
 }
 
 const useStyles = makeStyles((t) => ({
+  toolbar: { flexDirection: 'row', justifyContent: 'flex-start' },
+  clozeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: t.radius.pill,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: t.spacing.sm,
     backgroundColor: t.colors.surfaceTertiary,
-    borderTopRightRadius: t.radius.md,
-    borderBottomRightRadius: t.radius.md,
-    borderTopLeftRadius: 4,
-    borderBottomLeftRadius: 4,
-    borderLeftWidth: 4,
-    borderLeftColor: t.colors.accent,
+    borderRadius: t.radius.md,
     padding: t.spacing.md,
+  },
+  bar: {
+    width: 3.5,
+    alignSelf: 'stretch',
+    borderRadius: 2,
   },
   sentence: { lineHeight: 24 },
   listen: {

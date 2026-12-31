@@ -4,6 +4,7 @@ import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
+import { RevealBlock } from '../Motion';
 import type { ServerSummary } from '@/src/utils/practiceSession';
 import { goalA11yLabel, goalLabel, goalProgress, type GoalSummary } from '@/src/utils/dailyGoal';
 import { DayMetrics } from '../learning/DayMetrics';
@@ -29,26 +30,59 @@ type Props = {
 export function SessionSummary({ title, summary: s, localOnly, actions, onDone, onOpenWord, extra, today }: Props) {
   const styles = useStyles();
   const { colors, stage } = useTheme();
-  const needs = s.words.filter((w) => w.needs_review);
-  const improved = s.words.filter((w) => w.improved && !w.needs_review);
+  const wordsList = s.words ?? [];
+  const newlyMastered = s.newly_mastered ?? [];
+  const needs = wordsList.filter((w) => w.needs_review);
+  const improved = wordsList.filter((w) => w.improved && !w.needs_review);
+  const hasMastered = newlyMastered.length > 0;
+
   return (
     <View testID="session-summary">
-      <View style={[styles.hero, { backgroundColor: stage.heroBg }]}>
-        <AppText variant="overline" color={stage.heroProgress}>Session complete</AppText>
-        <AppText variant="display" color={stage.heroInk} accessibilityRole="header" style={{ marginTop: 4 }}>{title}</AppText>
-      </View>
+      <RevealBlock step={0}>
+        <View style={[styles.hero, { backgroundColor: stage.heroBg }]}>
+          <View style={styles.heroHead}>
+            <View style={[styles.heroBadge, { backgroundColor: stage.heroProgress }]}>
+              <Icon name={hasMastered ? 'star' : 'check'} size={14} color="#1A1714" />
+              <AppText variant="caption" weight="bold" color="#1A1714">
+                {hasMastered ? `${newlyMastered.length} newly mastered` : 'Session complete'}
+              </AppText>
+            </View>
+          </View>
+          <AppText variant="display" color={stage.heroInk} accessibilityRole="header" style={{ marginTop: 10 }}>
+            {title}
+          </AppText>
+          <AppText variant="caption" color={stage.heroMuted} style={{ marginTop: 4 }}>
+            {s.words_practised} {s.words_practised === 1 ? 'word' : 'words'} in this session
+          </AppText>
+        </View>
+      </RevealBlock>
 
-      <View style={styles.stats}>
-        <Stat value={String(s.answered)} label={s.answered === 1 ? 'answer' : 'answers'} />
-        <View style={styles.divider} />
-        <Stat value={String(s.correct)} label="correct" />
-        <View style={styles.divider} />
-        <Stat value={s.accuracy == null ? '–' : `${s.accuracy}%`} label="accuracy" />
-      </View>
-      <AppText variant="caption" color={colors.muted}>
-        {s.words_practised} {s.words_practised === 1 ? 'word' : 'words'} in this session
-        {s.newly_mastered.length ? ` · ${s.newly_mastered.length} newly mastered` : ''}
-      </AppText>
+      <RevealBlock step={1}>
+        <View style={styles.stats}>
+          <Stat value={String(s.answered)} label={s.answered === 1 ? 'answer' : 'answers'} />
+          <View style={styles.divider} />
+          <Stat value={String(s.correct)} label="correct" tone={colors.success} />
+          <View style={styles.divider} />
+          <Stat value={s.accuracy == null ? '–' : `${s.accuracy}%`} label="accuracy" tone={colors.brand} />
+        </View>
+      </RevealBlock>
+
+      {hasMastered ? (
+        <RevealBlock step={2}>
+          <View style={[styles.masteredStrip, { backgroundColor: stage.wordBg, borderColor: stage.wordBorder }]} testID="session-newly-mastered">
+            <AppText variant="overline" color={stage.wordInk}>Newly mastered words</AppText>
+            <View style={styles.masteredChips}>
+              {newlyMastered.map((word) => (
+                <View key={word} style={[styles.masteredChip, { backgroundColor: colors.surface, borderColor: stage.wordBorder }]}>
+                  <Icon name="check-circle" size={14} color={colors.success} />
+                  <AppText variant="caption" weight="semibold" color={stage.wordInk}>{word}</AppText>
+                </View>
+              ))}
+            </View>
+          </View>
+        </RevealBlock>
+      ) : null}
+
       {localOnly ? (
         <AppText variant="caption" color={colors.onWarningSoft} style={{ marginTop: 8 }}>
           Your answers are saved. The summary could not be loaded from the server, so it shows what this device recorded.
@@ -56,15 +90,17 @@ export function SessionSummary({ title, summary: s, localOnly, actions, onDone, 
       ) : null}
 
       {today ? (
-        <View style={styles.today} testID="session-today">
-          <AppText variant="label" color={colors.onSurfaceTertiary}>Today so far</AppText>
-          <AppText variant="bodyStrong" style={{ marginTop: 4 }}>
-            {goalProgress(today).complete ? "Today's goal is done" : goalLabel(goalProgress(today))}
-          </AppText>
-          <ProgressBar value={goalProgress(today).fraction} style={{ marginTop: 8, marginBottom: 6 }}
-            accessibilityLabel={goalA11yLabel(goalProgress(today))} />
-          <DayMetrics today={today.today} testID="session-day-metrics" />
-        </View>
+        <RevealBlock step={3}>
+          <View style={styles.today} testID="session-today">
+            <AppText variant="label" color={colors.onSurfaceTertiary}>Today so far</AppText>
+            <AppText variant="bodyStrong" style={{ marginTop: 4 }}>
+              {goalProgress(today).complete ? "Today's goal is done" : goalLabel(goalProgress(today))}
+            </AppText>
+            <ProgressBar value={goalProgress(today).fraction} style={{ marginTop: 8, marginBottom: 6 }}
+              accessibilityLabel={goalA11yLabel(goalProgress(today))} />
+            <DayMetrics today={today.today} testID="session-day-metrics" />
+          </View>
+        </RevealBlock>
       ) : null}
 
       {needs.length ? (
@@ -85,11 +121,11 @@ export function SessionSummary({ title, summary: s, localOnly, actions, onDone, 
   );
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
+function Stat({ value, label, tone }: { value: string; label: string; tone?: string }) {
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1 }}>
-      <AppText variant="title">{value}</AppText>
+      <AppText variant="title" color={tone ?? colors.onSurface}>{value}</AppText>
       <AppText variant="caption" color={colors.muted}>{label}</AppText>
     </View>
   );
@@ -133,10 +169,36 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radius.lg,
     padding: t.spacing.xl,
   },
+  heroHead: { flexDirection: 'row', alignItems: 'center' },
+  heroBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: t.radius.pill,
+  },
   stats: {
     flexDirection: 'row', marginTop: t.spacing.lg, marginBottom: t.spacing.sm,
     backgroundColor: t.colors.surfaceTertiary, borderRadius: t.radius.lg,
     paddingVertical: t.spacing.lg, paddingHorizontal: t.spacing.md,
+  },
+  masteredStrip: {
+    marginTop: t.spacing.sm,
+    padding: t.spacing.md,
+    borderRadius: t.radius.lg,
+    borderWidth: 1,
+    gap: 8,
+  },
+  masteredChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  masteredChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: t.radius.pill,
+    borderWidth: 1,
   },
   today: {
     marginTop: t.spacing.lg, padding: t.spacing.lg,

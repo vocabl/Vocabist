@@ -34,7 +34,9 @@ import {
 } from '@/src/utils/practiceSession';
 import { KeyboardAwareScrollView, ScrollView } from '@/src/components/Scrollable';
 import { Icon } from '@/src/components/Icon';
+import { RevealBlock } from '@/src/components/Motion';
 import { IntroIllustration } from '@/src/components/learning/IntroIllustration';
+import { highlightWord } from '@/src/utils/highlight';
 import { playAllWords, playWordPronunciation, prepareWords, stopAudio } from '@/src/utils/audio';
 import {
   introCoverage, introPreview, playingLabel, prepLine, sessionMinutes, type PrepState,
@@ -442,7 +444,7 @@ export default function Session() {
   }
 
   if (phase === 'done' && summary) {
-    const missed = summary.data.needs_review;
+    const missed = summary.data.needs_review ?? [];
     const actions: NextAction[] = [];
     const planState = source === 'plan' ? afterSession(planAfter) : null;
     if (planState?.action?.href) {
@@ -627,7 +629,7 @@ export default function Session() {
         resetKey={`${index}:${phase}`}
         bottomOffset={120}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.inner, { paddingBottom: 140 }]}
+        contentContainerStyle={[styles.inner, { paddingBottom: 168 }]}
         showsVerticalScrollIndicator={false}
       >
         {phase === 'teach' ? (
@@ -737,20 +739,58 @@ export default function Session() {
 
 function QuestionPrompt({ q }: { q: Question }) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, stage } = useTheme();
   const [first, ...rest] = q.prompt.split('\n');
   const sentence = rest.join('\n').trim();
+  const canHighlightHeadword = q.mode !== 'spelling' && !first.includes('____');
+  const canHighlightSentence = !!sentence && q.mode !== 'spelling' && !sentence.includes('____');
   return (
-    <View style={{ marginBottom: 20 }}>
-      <AppText variant="title" accessibilityRole="header" style={styles.prompt}>{first}</AppText>
+    <RevealBlock key={q.attempt_key} step={0} style={{ marginBottom: 20 }}>
+      <AppText variant="title" accessibilityRole="header" style={styles.prompt}>
+        {canHighlightHeadword
+          ? highlightWord(first, q.headword).map((seg, i) =>
+              seg.match ? (
+                <AppText
+                  key={i}
+                  variant="title"
+                  color={stage.highlightInk}
+                  style={{ backgroundColor: stage.highlightBg }}
+                >
+                  {seg.text}
+                </AppText>
+              ) : (
+                seg.text
+              ),
+            )
+          : first}
+      </AppText>
       {sentence ? (
         <View style={styles.sentence}>
-          <AppText size={18} style={{ lineHeight: 27 }}>{sentence}</AppText>
+          <View style={styles.sentenceBar} />
+          <AppText size={18} style={{ flex: 1, lineHeight: 27 }}>
+            {canHighlightSentence
+              ? highlightWord(sentence, q.headword).map((seg, i) =>
+                  seg.match ? (
+                    <AppText
+                      key={i}
+                      size={18}
+                      weight="semibold"
+                      color={stage.highlightInk}
+                      style={{ backgroundColor: stage.highlightBg }}
+                    >
+                      {seg.text}
+                    </AppText>
+                  ) : (
+                    seg.text
+                  ),
+                )
+              : sentence}
+          </AppText>
         </View>
       ) : null}
-      {q.mode === 'spelling' ? <AppText variant="caption" color={colors.muted}>Capital letters and spaces don't matter.</AppText> : null}
+      {q.mode === 'spelling' ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }}>Capital letters and spaces don't matter.</AppText> : null}
       {q.why ? <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }} testID="question-why">{q.why}</AppText> : null}
-    </View>
+    </RevealBlock>
   );
 }
 
@@ -812,7 +852,10 @@ const useStyles = makeStyles((t) => ({
   prompt: { lineHeight: 32 },
   sentence: {
     marginTop: 14, padding: t.spacing.lg, borderRadius: t.radius.lg,
-    borderLeftWidth: 4, borderLeftColor: t.colors.accent, backgroundColor: t.colors.surfaceTertiary,
+    flexDirection: 'row', gap: t.spacing.md, backgroundColor: t.colors.surfaceTertiary,
+  },
+  sentenceBar: {
+    width: 3.5, alignSelf: 'stretch', borderRadius: 2, backgroundColor: t.colors.accent,
   },
   input: {
     height: 58, borderWidth: 1.5, borderColor: t.colors.borderStrong, borderRadius: t.radius.lg, paddingHorizontal: t.spacing.lg,

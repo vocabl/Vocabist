@@ -66,10 +66,16 @@ export function DailyGoalCard({
   const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
   const ratio = target > 0 ? Math.max(0, Math.min(1, done / target)) : 0;
-  const pct = Math.round(ratio * 100);
   const complete = target > 0 && done >= target;
   const firstSession = isNew && done === 0 && !complete;
   const next = nextText !== undefined ? nextText : remainingLine(remaining);
+
+  const halfTarget = target > 0 ? Math.max(1, Math.ceil(target / 2)) : 1;
+  const milestones = [
+    { key: 'start', label: 'Started', reached: done >= 1 },
+    { key: 'half', label: 'Halfway', reached: target > 0 && done >= halfTarget },
+    { key: 'goal', label: 'Goal met', reached: complete },
+  ];
 
   const ctaAnim = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -99,7 +105,7 @@ export function DailyGoalCard({
           ) : null}
         </View>
         <ProgressRing
-          size={84}
+          size={86}
           strokeWidth={8}
           progress={ratio}
           color={complete ? '#5CE6A0' : stage.heroProgress}
@@ -109,17 +115,66 @@ export function DailyGoalCard({
           testID="daily-goal-progress"
           centerNode={
             complete ? (
-              <Icon name="check-bold" size={28} color="#5CE6A0" />
+              <View style={styles.ringCenter}>
+                <Icon name="check-bold" size={24} color="#5CE6A0" />
+                <AppText variant="overline" color="#5CE6A0" style={{ fontSize: 10, marginTop: 1 }}>
+                  Done
+                </AppText>
+              </View>
             ) : firstSession ? (
               <Icon name="book-open-page-variant-outline" size={28} color={stage.heroProgress} />
             ) : (
-              <AppText variant="heading" color={stage.heroInk} numberOfLines={1} adjustsFontSizeToFit>
-                {pct}%
-              </AppText>
+              <View style={styles.ringCenter}>
+                <AppText family="display" weight="bold" size={22} color={stage.heroInk} style={{ lineHeight: 24 }} numberOfLines={1}>
+                  {done}
+                </AppText>
+                <AppText variant="caption" color={stage.heroMuted} style={{ fontSize: 11, lineHeight: 13 }} numberOfLines={1}>
+                  {`of ${target}`}
+                </AppText>
+              </View>
             )
           }
         />
       </View>
+
+      {/* Daily Journey Milestone Stepper derived from real server goal progress */}
+      {!firstSession && target > 0 ? (
+        <View style={styles.journeyRow} testID="daily-goal-journey">
+          {milestones.map((ms, idx) => (
+            <React.Fragment key={ms.key}>
+              {idx > 0 ? (
+                <View
+                  style={[
+                    styles.journeyLine,
+                    { backgroundColor: ms.reached ? stage.heroProgress : stage.heroTrack },
+                  ]}
+                />
+              ) : null}
+              <View style={styles.journeyStep}>
+                <View
+                  style={[
+                    styles.journeyDot,
+                    {
+                      backgroundColor: ms.reached ? stage.heroProgress : stage.heroTrack,
+                      borderColor: ms.reached ? stage.heroProgress : 'rgba(255,255,255,0.22)',
+                    },
+                  ]}
+                >
+                  {ms.reached ? <Icon name="check" size={11} color="#121923" /> : null}
+                </View>
+                <AppText
+                  variant="caption"
+                  weight={ms.reached ? 'semibold' : 'regular'}
+                  color={ms.reached ? stage.heroInk : stage.heroMuted}
+                  style={{ fontSize: 11 }}
+                >
+                  {ms.label}
+                </AppText>
+              </View>
+            </React.Fragment>
+          ))}
+        </View>
+      ) : null}
 
       {firstSession && planTags && planTags.length > 0 ? (
         <View style={styles.tagsRow} testID="first-session-tags">
@@ -216,6 +271,38 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     minWidth: 0,
   },
+  ringCenter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  journeyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: t.spacing.lg,
+    paddingVertical: t.spacing.sm,
+    paddingHorizontal: t.spacing.md,
+    borderRadius: t.radius.md,
+    backgroundColor: 'rgba(255,255,255,0.09)',
+  },
+  journeyStep: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  journeyDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  journeyLine: {
+    flex: 1,
+    height: 2,
+    borderRadius: 1,
+    marginHorizontal: 6,
+  },
   eyebrowPill: {
     alignSelf: 'flex-start',
     paddingHorizontal: 10,
@@ -249,7 +336,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: t.spacing.sm,
-    marginTop: t.spacing.lg,
+    marginTop: t.spacing.md,
   },
   streakRow: {
     flexDirection: 'row',

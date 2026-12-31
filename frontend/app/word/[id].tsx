@@ -32,6 +32,7 @@ import { KeyboardAwareScrollView } from '@/src/components/Scrollable';
 import { useAuth } from '@/src/auth/AuthContext';
 import { storage } from '@/src/utils/storage';
 import { contextsKey, type ContextLog, type WordContext } from '@/src/utils/reading';
+import { highlightWord } from '@/src/utils/highlight';
 
 type Meaning = { part_of_speech?: string; definition?: string; easy_definition?: string; detailed_definition?: string };
 type Word = {
@@ -200,6 +201,10 @@ function WordLesson({ id }: { id: string }) {
   const [scrollY, setScrollY] = useState(0);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [meaningHidden, setMeaningHidden] = useState(false);
+  const [recallClue, setRecallClue] = useState(false);
+  const [showRecallCheck, setShowRecallCheck] = useState(false);
+  const [recallCheck, setRecallCheck] = useState<'recalled' | 'clue' | null>(null);
+  const [extraMeaningsOpen, setExtraMeaningsOpen] = useState(false);
   const [dnaExpanded, setDnaExpanded] = useState(false);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
@@ -237,7 +242,7 @@ function WordLesson({ id }: { id: string }) {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/discover'));
 
   const topBar = (
-    <View style={[styles.topBar, { paddingTop: insets.top + 4 }]}>
+    <View style={[styles.topBar, w ? { backgroundColor: stage.wordBg } : null, { paddingTop: insets.top + 4 }]}>
       <Pressable testID="word-back-button" onPress={back} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" style={styles.iconBtn}>
         <Icon name="chevron-left" size={28} color={colors.onSurface} />
       </Pressable>
@@ -315,13 +320,22 @@ function WordLesson({ id }: { id: string }) {
       >
         {/* A. Color-Blocked Word Stage (vocabulary-first hero, zero generic white box) */}
         <View style={[styles.heroCard, { backgroundColor: stage.wordBg, borderBottomColor: stage.wordBorder }]} testID="word-intro">
-          <AppText weight="bold" family="display" size={46} color={stage.wordInk} style={styles.headword} accessibilityRole="header" testID="word-headword">
+          <AppText weight="bold" family="display" size={48} color={stage.wordInk} style={styles.headword} accessibilityRole="header" testID="word-headword">
             {w.headword}
           </AppText>
           <View style={styles.metaRow}>
-            {ipa ? <AppText variant="body" color={stage.wordMuted}>{ipa}</AppText> : null}
-            {w.part_of_speech ? <AppText variant="body" color={stage.wordMuted} style={{ fontStyle: 'italic' }}>{w.part_of_speech}</AppText> : null}
+            {ipa ? (
+              <View style={[styles.ipaPill, { backgroundColor: colors.surface, borderColor: stage.wordBorder }]}>
+                <AppText variant="label" color={stage.wordInk}>{ipa}</AppText>
+              </View>
+            ) : null}
+            {w.part_of_speech ? <AppText variant="bodyStrong" color={stage.wordMuted} style={{ fontStyle: 'italic' }}>{w.part_of_speech}</AppText> : null}
             {w.cefr ? <CefrBadge level={w.cefr} /> : null}
+            {natural?.register ? (
+              <View style={[styles.registerChip, { backgroundColor: stage.highlightBg }]}>
+                <AppText variant="caption" weight="semibold" color={stage.highlightInk}>{natural.register.label}</AppText>
+              </View>
+            ) : null}
           </View>
           <View style={{ marginTop: 16 }}>
             <PronunciationControls wordId={w.id} headword={w.headword} />
@@ -337,12 +351,26 @@ function WordLesson({ id }: { id: string }) {
           ) : null}
         </View>
 
-        {/* B. Meaning (with optional interactive recall test) */}
-        <LessonSection title="Meaning" testID="section-meaning" style={{ borderTopWidth: 0, marginTop: 8, paddingTop: 12 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 8 }}>
+        {/* B. Meaning (with optional interactive 2-step recall challenge) */}
+        <LessonSection
+          title="Meaning"
+          testID="section-meaning"
+          style={{ borderTopWidth: 0, marginTop: 8, paddingTop: 12 }}
+          rightAction={(
             <Pressable
               testID="word-self-test-toggle"
-              onPress={() => { selectHaptic(); setMeaningHidden((v) => !v); }}
+              onPress={() => {
+                selectHaptic();
+                setMeaningHidden((v) => {
+                  const next = !v;
+                  if (next) {
+                    setRecallClue(false);
+                    setShowRecallCheck(false);
+                    setRecallCheck(null);
+                  }
+                  return next;
+                });
+              }}
               accessibilityRole="button"
               accessibilityLabel={meaningHidden ? 'Show meaning' : 'Hide meaning to test recall'}
               style={({ pressed }) => [styles.recallToggle, pressed && { opacity: 0.78 }]}
@@ -352,24 +380,61 @@ function WordLesson({ id }: { id: string }) {
                 {meaningHidden ? 'Show meaning' : 'Test recall'}
               </AppText>
             </Pressable>
-          </View>
-
+          )}
+        >
           {meaningHidden ? (
-            <Pressable
-              testID="word-meaning-reveal"
-              onPress={() => { selectHaptic(); setMeaningHidden(false); }}
-              accessibilityRole="button"
-              accessibilityLabel="Tap to reveal meaning"
-              style={({ pressed }) => [styles.revealBox, { backgroundColor: stage.wordBg }, pressed && { opacity: 0.88 }]}
-            >
-              <Icon name="gesture-tap" size={22} color={themeColors.brand} />
-              <AppText variant="bodyStrong" color={themeColors.brand} style={{ marginTop: 4 }}>
+            <View style={[styles.revealBox, { backgroundColor: stage.wordBg, borderColor: stage.wordBorder }]}>
+              <Icon name="gesture-tap" size={24} color={themeColors.brand} />
+              <AppText variant="bodyStrong" color={stage.wordInk} style={{ marginTop: 6, textAlign: 'center' }}>
                 What does “{w.headword}” mean?
               </AppText>
-              <AppText variant="caption" color={themeColors.muted} style={{ marginTop: 2 }}>
-                Think of the meaning, then tap here to reveal
+              <AppText variant="caption" color={stage.wordMuted} style={{ marginTop: 2, textAlign: 'center' }}>
+                Picture the meaning in your own words before peeking
               </AppText>
-            </Pressable>
+
+              {recallClue && (w.mnemonic || lesson.examples[0]) ? (
+                <View style={[styles.clueCard, { backgroundColor: colors.surface, borderColor: stage.wordBorder }]} testID="word-recall-clue-card">
+                  <AppText variant="overline" color={colors.accent}>
+                    {w.mnemonic ? 'Memory clue' : 'Context clue'}
+                  </AppText>
+                  <AppText variant="body" color={colors.onSurface} style={{ marginTop: 2, lineHeight: 21 }}>
+                    {w.mnemonic
+                      ? w.mnemonic
+                      : highlightWord(lesson.examples[0], w.headword)
+                          .map((seg) => (seg.match ? '______' : seg.text))
+                          .join('')}
+                  </AppText>
+                </View>
+              ) : null}
+
+              <View style={styles.recallActions}>
+                {(w.mnemonic || lesson.examples[0]) && !recallClue ? (
+                  <Pressable
+                    testID="word-recall-clue"
+                    onPress={() => { selectHaptic(); setRecallClue(true); }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Show clue"
+                    style={({ pressed }) => [styles.clueBtn, { backgroundColor: colors.surface, borderColor: stage.wordBorder }, pressed && { opacity: 0.8 }]}
+                  >
+                    <Icon name="lightbulb-outline" size={16} color={colors.accent} />
+                    <AppText variant="caption" weight="semibold" color={colors.onSurface}>Show clue</AppText>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  testID="word-meaning-reveal"
+                  onPress={() => {
+                    selectHaptic();
+                    setMeaningHidden(false);
+                    setShowRecallCheck(true);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Tap to reveal meaning"
+                  style={({ pressed }) => [styles.revealBtn, { backgroundColor: colors.brand }, pressed && { opacity: 0.88 }]}
+                >
+                  <AppText variant="caption" weight="semibold" color={colors.onBrand}>Reveal meaning</AppText>
+                </Pressable>
+              </View>
+            </View>
           ) : (
             <>
               {w.simple_definition ? <AppText size={20} style={styles.definition}>{w.simple_definition}</AppText> : null}
@@ -381,6 +446,39 @@ function WordLesson({ id }: { id: string }) {
               ) : null}
               {w.detailed_definition && w.detailed_definition.toLowerCase() !== (w.simple_definition ?? '').toLowerCase() ? (
                 <AppText variant="body" color={colors.muted} style={{ marginTop: 10, lineHeight: 22 }}>{w.detailed_definition}</AppText>
+              ) : null}
+              {showRecallCheck ? (
+                <View style={[styles.recallCheckBox, { backgroundColor: colors.brandTertiary }]} testID="word-recall-check">
+                  <AppText variant="caption" weight="semibold" color={colors.onSurface}>
+                    {recallCheck === 'recalled'
+                      ? 'Nice recall! A quick practice session locks this into FSRS-6.'
+                      : recallCheck === 'clue'
+                        ? 'Good catch — read the examples below to anchor it.'
+                        : 'How did your recall go?'}
+                  </AppText>
+                  {!recallCheck ? (
+                    <View style={styles.recallCheckRow}>
+                      <Pressable
+                        testID="word-recall-got-it"
+                        onPress={() => { selectHaptic(); setRecallCheck('recalled'); }}
+                        accessibilityRole="button"
+                        style={({ pressed }) => [styles.recallCheckChip, { backgroundColor: colors.successSoft }, pressed && { opacity: 0.8 }]}
+                      >
+                        <Icon name="check" size={14} color={colors.success} />
+                        <AppText variant="caption" weight="semibold" color={colors.success}>Recalled cleanly</AppText>
+                      </Pressable>
+                      <Pressable
+                        testID="word-recall-needed-look"
+                        onPress={() => { selectHaptic(); setRecallCheck('clue'); }}
+                        accessibilityRole="button"
+                        style={({ pressed }) => [styles.recallCheckChip, { backgroundColor: colors.surface }, pressed && { opacity: 0.8 }]}
+                      >
+                        <Icon name="refresh" size={14} color={colors.brand} />
+                        <AppText variant="caption" weight="semibold" color={colors.brand}>Needed a look</AppText>
+                      </Pressable>
+                    </View>
+                  ) : null}
+                </View>
               ) : null}
             </>
           )}
@@ -445,53 +543,62 @@ function WordLesson({ id }: { id: string }) {
             <View
               style={{
                 marginTop: 14,
-                gap: 6,
+                flexDirection: 'row',
+                gap: 10,
                 padding: 12,
                 borderRadius: 14,
                 backgroundColor: colors.surfaceTertiary,
-                borderLeftWidth: 3.5,
-                borderLeftColor: d.adaptive_context.is_weak ? colors.warning : colors.brand,
               }}
               testID="word-adaptive-context"
             >
-              <AppText variant="caption" color={colors.onSurfaceTertiary}>
-                {d.adaptive_context.review_status.is_due
-                  ? (d.adaptive_context.review_status.is_overdue
-                    ? 'FSRS-6 review status: Overdue for scheduled review'
-                    : 'FSRS-6 review status: Due for scheduled review')
-                  : (d.adaptive_context.review_status.next_review_at
-                    ? `FSRS-6 review status: Scheduled (${d.adaptive_context.review_status.status})`
-                    : `FSRS-6 review status: ${d.adaptive_context.review_status.status}`)}
-              </AppText>
-              {d.adaptive_context.is_weak ? (
-                <AppText variant="caption" color={colors.onSurface} testID="word-adaptive-weakness">
-                  {`Needs reinforcement (${d.adaptive_context.evidence_level} evidence): ${d.adaptive_context.weakness_reasons.join(' · ')}`}
+              <View
+                style={{
+                  width: 3.5,
+                  alignSelf: 'stretch',
+                  borderRadius: 2,
+                  backgroundColor: d.adaptive_context.is_weak ? colors.warning : colors.brand,
+                }}
+              />
+              <View style={{ flex: 1, gap: 6 }}>
+                <AppText variant="caption" color={colors.onSurfaceTertiary}>
+                  {d.adaptive_context.review_status.is_due
+                    ? (d.adaptive_context.review_status.is_overdue
+                      ? 'FSRS-6 review status: Overdue for scheduled review'
+                      : 'FSRS-6 review status: Due for scheduled review')
+                    : (d.adaptive_context.review_status.next_review_at
+                      ? `FSRS-6 review status: Scheduled (${d.adaptive_context.review_status.status})`
+                      : `FSRS-6 review status: ${d.adaptive_context.review_status.status}`)}
                 </AppText>
-              ) : null}
-              {d.adaptive_context.confusion_pairs.length > 0 ? (
-                <AppText variant="caption" color={colors.onSurface} testID="word-adaptive-confusion">
-                  {d.adaptive_context.confusion_pairs[0].reason}
-                </AppText>
-              ) : null}
-              {d.adaptive_context.recommended_action ? (
-                <Pressable
-                  onPress={() => router.push(d.adaptive_context!.recommended_action!.href as any)}
-                  accessibilityRole="button"
-                  accessibilityLabel={d.adaptive_context.recommended_action.title}
-                  testID="word-adaptive-action"
-                  style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 }, pressed && { opacity: 0.75 }]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <AppText variant="bodyStrong" color={colors.brand}>
-                      {`${d.adaptive_context.recommended_action.category === 'scheduled_review' ? 'Scheduled review' : 'Adaptive practice'}: ${d.adaptive_context.recommended_action.title}`}
-                    </AppText>
-                    <AppText variant="caption" color={colors.muted}>
-                      {d.adaptive_context.recommended_action.reason}
-                    </AppText>
-                  </View>
-                  <Icon name="chevron-right" size={18} color={colors.brand} />
-                </Pressable>
-              ) : null}
+                {d.adaptive_context.is_weak ? (
+                  <AppText variant="caption" color={colors.onSurface} testID="word-adaptive-weakness">
+                    {`Needs reinforcement (${d.adaptive_context.evidence_level} evidence): ${d.adaptive_context.weakness_reasons.join(' · ')}`}
+                  </AppText>
+                ) : null}
+                {d.adaptive_context.confusion_pairs.length > 0 ? (
+                  <AppText variant="caption" color={colors.onSurface} testID="word-adaptive-confusion">
+                    {d.adaptive_context.confusion_pairs[0].reason}
+                  </AppText>
+                ) : null}
+                {d.adaptive_context.recommended_action ? (
+                  <Pressable
+                    onPress={() => router.push(d.adaptive_context!.recommended_action!.href as any)}
+                    accessibilityRole="button"
+                    accessibilityLabel={d.adaptive_context.recommended_action.title}
+                    testID="word-adaptive-action"
+                    style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 }, pressed && { opacity: 0.75 }]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <AppText variant="bodyStrong" color={colors.brand}>
+                        {`${d.adaptive_context.recommended_action.category === 'scheduled_review' ? 'Scheduled review' : 'Adaptive practice'}: ${d.adaptive_context.recommended_action.title}`}
+                      </AppText>
+                      <AppText variant="caption" color={colors.muted}>
+                        {d.adaptive_context.recommended_action.reason}
+                      </AppText>
+                    </View>
+                    <Icon name="chevron-right" size={18} color={colors.brand} />
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
           ) : null}
 
@@ -520,8 +627,24 @@ function WordLesson({ id }: { id: string }) {
 
           {lesson.extraMeanings.length ? (
             <View style={{ marginTop: 16, gap: 10 }} testID="more-meanings">
-              <AppText variant="overline" color={colors.onSurfaceTertiary}>Other meanings</AppText>
-              {lesson.extraMeanings.map((m, i) => (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <AppText variant="overline" color={colors.onSurfaceTertiary}>
+                  {`Other meanings (${lesson.extraMeanings.length})`}
+                </AppText>
+                {lesson.extraMeanings.length > 1 ? (
+                  <Pressable
+                    onPress={() => { selectHaptic(); setExtraMeaningsOpen((v) => !v); }}
+                    accessibilityRole="button"
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 }}
+                  >
+                    <AppText variant="caption" weight="semibold" color={colors.brand}>
+                      {extraMeaningsOpen ? 'Show less' : `Show all ${lesson.extraMeanings.length}`}
+                    </AppText>
+                    <Icon name={extraMeaningsOpen ? 'chevron-up' : 'chevron-down'} size={15} color={colors.brand} />
+                  </Pressable>
+                ) : null}
+              </View>
+              {(extraMeaningsOpen ? lesson.extraMeanings : lesson.extraMeanings.slice(0, 1)).map((m, i) => (
                 <View key={i} style={styles.meaningRow}>
                   <AppText variant="label" color={colors.muted}>{i + 2}.</AppText>
                   <AppText variant="body" style={{ flex: 1, lineHeight: 22 }}>
@@ -610,10 +733,12 @@ function WordLesson({ id }: { id: string }) {
                         paddingHorizontal: 12,
                         paddingVertical: 6,
                         borderRadius: 999,
-                        backgroundColor: colors.surfaceTertiary,
+                        backgroundColor: colors.brandTertiary,
+                        borderWidth: 1,
+                        borderColor: stage.wordBorder,
                       }}
                     >
-                      <AppText variant="caption" weight="semibold" color={colors.onSurface}>{c}</AppText>
+                      <AppText variant="caption" weight="semibold" color={colors.onBrandTertiary}>{c}</AppText>
                     </View>
                   ))}
                 </View>
@@ -719,33 +844,41 @@ function WordLesson({ id }: { id: string }) {
             <RelatedWordList label="Also connected" kind="related word" items={lesson.related} onOpen={openRelated} testID="related-words" />
           </LessonSection>
         ) : null}
-        {d?.comparisons?.map((cmp) => (
-          <Pressable key={cmp.id} onPress={() => go(`/comparisons/${cmp.id}`)} accessibilityRole="button"
-            accessibilityLabel={`Compare: ${cmp.title}`} style={styles.textAction} testID={`compare-${cmp.id}`}>
-            <Icon name="call-split" size={18} color={colors.brand} />
-            <AppText variant="label" color={colors.brand}>{`Easily confused: ${cmp.title}`}</AppText>
-          </Pressable>
-        ))}
-        <Pressable onPress={() => go(`/speaking?word=${encodeURIComponent(w.id)}`)} accessibilityRole="button"
-          accessibilityLabel={`Practise saying ${w.headword}`} style={styles.textAction} testID="practise-speaking">
-          <Icon name="microphone-outline" size={18} color={colors.brand} />
-          <AppText variant="label" color={colors.brand}>Practise saying it</AppText>
-        </Pressable>
-        <Pressable
-          onPress={() => go(`/raman?word_id=${encodeURIComponent(w.id)}&word=${encodeURIComponent(w.headword)}&mode=learning`)}
-          accessibilityRole="button"
-          accessibilityLabel={`Ask Raman about ${w.headword}`}
-          style={styles.textAction}
-          testID="ask-raman-word"
-        >
-          <Icon name="book-education-outline" size={18} color={colors.accent} />
-          <AppText variant="label" color={colors.brand}>Ask Raman about this word</AppText>
-        </Pressable>
-        <Pressable onPress={() => go(`/connections/${encodeURIComponent(w.id)}`)} accessibilityRole="button"
-          accessibilityLabel={`Explore words connected to ${w.headword}`} style={styles.textAction} testID="explore-connections">
-          <Icon name="graph-outline" size={18} color={colors.brand} />
-          <AppText variant="label" color={colors.brand}>Explore connected words and what you know</AppText>
-        </Pressable>
+        <LessonSection title="Go deeper" hint="Compare meanings, speak aloud, or explore the word network" testID="section-deeper">
+          <View style={styles.deeperList}>
+            {d?.comparisons?.map((cmp, idx) => (
+              <Pressable key={cmp.id} onPress={() => go(`/comparisons/${cmp.id}`)} accessibilityRole="button"
+                accessibilityLabel={`Compare: ${cmp.title}`} style={({ pressed }) => [styles.deeperRow, idx > 0 && styles.deeperDivider, pressed && { opacity: 0.78 }]} testID={`compare-${cmp.id}`}>
+                <Icon name="call-split" size={18} color={colors.brand} />
+                <AppText variant="bodyStrong" color={colors.onSurface} style={{ flex: 1 }}>{`Easily confused: ${cmp.title}`}</AppText>
+                <Icon name="chevron-right" size={18} color={colors.muted} />
+              </Pressable>
+            ))}
+            <Pressable onPress={() => go(`/speaking?word=${encodeURIComponent(w.id)}`)} accessibilityRole="button"
+              accessibilityLabel={`Practise saying ${w.headword}`} style={({ pressed }) => [styles.deeperRow, (d?.comparisons?.length ?? 0) > 0 && styles.deeperDivider, pressed && { opacity: 0.78 }]} testID="practise-speaking">
+              <Icon name="microphone-outline" size={18} color={colors.brand} />
+              <AppText variant="bodyStrong" color={colors.onSurface} style={{ flex: 1 }}>Practise saying it</AppText>
+              <Icon name="chevron-right" size={18} color={colors.muted} />
+            </Pressable>
+            <Pressable
+              onPress={() => go(`/raman?word_id=${encodeURIComponent(w.id)}&word=${encodeURIComponent(w.headword)}&mode=learning`)}
+              accessibilityRole="button"
+              accessibilityLabel={`Ask Raman about ${w.headword}`}
+              style={({ pressed }) => [styles.deeperRow, styles.deeperDivider, pressed && { opacity: 0.78 }]}
+              testID="ask-raman-word"
+            >
+              <Icon name="book-education-outline" size={18} color={colors.accent} />
+              <AppText variant="bodyStrong" color={colors.onSurface} style={{ flex: 1 }}>Ask Raman about this word</AppText>
+              <Icon name="chevron-right" size={18} color={colors.muted} />
+            </Pressable>
+            <Pressable onPress={() => go(`/connections/${encodeURIComponent(w.id)}`)} accessibilityRole="button"
+              accessibilityLabel={`Explore words connected to ${w.headword}`} style={({ pressed }) => [styles.deeperRow, styles.deeperDivider, pressed && { opacity: 0.78 }]} testID="explore-connections">
+              <Icon name="graph-outline" size={18} color={colors.brand} />
+              <AppText variant="bodyStrong" color={colors.onSurface} style={{ flex: 1 }}>Explore connected words and what you know</AppText>
+              <Icon name="chevron-right" size={18} color={colors.muted} />
+            </Pressable>
+          </View>
+        </LessonSection>
 
         {/* F. Word family */}
         {hasFamily ? (
@@ -889,41 +1022,117 @@ const useStyles = makeStyles((t) => ({
   },
   iconBtn: {
     width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: t.colors.surfaceSecondary, borderWidth: 1.5, borderColor: t.colors.border,
+    overflow: 'hidden',
+    backgroundColor: t.colors.surface, borderWidth: 1.5, borderColor: t.colors.border,
   },
   loading: { padding: t.layout.screenPadding, gap: t.spacing.md, width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center' },
   body: {
-    paddingHorizontal: t.layout.screenPadding, paddingTop: t.spacing.sm,
+    paddingHorizontal: t.layout.screenPadding, paddingTop: 0,
     width: '100%', maxWidth: t.layout.maxContentWidth, alignSelf: 'center',
   },
   heroCard: {
     marginHorizontal: -t.layout.screenPadding,
     paddingHorizontal: t.layout.screenPadding,
-    paddingTop: t.spacing.md,
+    paddingTop: t.spacing.sm,
     paddingBottom: t.spacing.xl,
     borderBottomWidth: 2,
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
     marginBottom: t.spacing.sm,
   },
+  ipaPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: t.radius.pill,
+    borderWidth: 1,
+  },
+  registerChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: t.radius.pill,
+  },
   recallToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: t.radius.pill,
     backgroundColor: t.colors.brandTertiary,
   },
   revealBox: {
-    padding: t.spacing.xl,
+    padding: t.spacing.lg,
     borderRadius: t.radius.lg,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
     marginVertical: t.spacing.xs,
   },
-  headword: { lineHeight: 52, letterSpacing: -0.9 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: t.spacing.md, rowGap: 6, marginTop: 4 },
+  clueCard: {
+    width: '100%',
+    marginTop: t.spacing.md,
+    padding: t.spacing.md,
+    borderRadius: t.radius.md,
+    borderWidth: 1,
+  },
+  recallActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: t.spacing.sm,
+    marginTop: t.spacing.md,
+  },
+  clueBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: t.radius.pill,
+    borderWidth: 1,
+  },
+  revealBtn: {
+    minHeight: 40,
+    paddingHorizontal: 18,
+    borderRadius: t.radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recallCheckBox: {
+    marginTop: t.spacing.md,
+    padding: t.spacing.md,
+    borderRadius: t.radius.md,
+    gap: 10,
+  },
+  recallCheckRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: t.spacing.sm,
+  },
+  recallCheckChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: t.radius.pill,
+  },
+  headword: { lineHeight: 54, letterSpacing: -1.1 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: t.spacing.sm, rowGap: 8, marginTop: 8 },
+  deeperList: {
+    backgroundColor: t.colors.surfaceTertiary,
+    borderRadius: t.radius.lg,
+    overflow: 'hidden',
+  },
+  deeperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing.md,
+    paddingHorizontal: t.spacing.lg,
+    minHeight: 52,
+    paddingVertical: 10,
+  },
+  deeperDivider: { borderTopWidth: 1, borderTopColor: t.colors.divider },
   status: { marginTop: t.spacing.lg, gap: 8, maxWidth: 360 },
   statusHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   definition: { lineHeight: 28, color: t.colors.onSurface },
