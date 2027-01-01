@@ -96,7 +96,7 @@ test('prefetch runs a few at a time and survives failures', async () => {
 
 test('audio: one lookup per word, failures retried, only generated audio saved to disk', () => {
   const a = src('src/utils/audio.ts');
-  assert.match(a, /\.catch\(\(\) => null\)\s*\.finally\(\(\) => \{ audioInflight\.delete\(wordId\); \}\)/);   // failures not cached
+  assert.match(a, /\.catch\(\(\) => null\)\s*\.finally\(\(\) => \{\s*if \(audioInflight\.get\(wordId\) === p\) audioInflight\.delete\(wordId\);\s*\}\)/);   // failures not cached; stale promise cannot clear newer forced request
   assert.match(a, /if \(running\) return running;/);
   assert.match(a, /const a = cached \?\? \(await getWordAudio\(wordId\)\);/);
   assert.match(a, /localGeneratedAudio\(a\.tts_url\) \?\? mediaUrl\(a\.tts_url\)/);

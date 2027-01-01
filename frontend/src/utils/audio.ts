@@ -199,9 +199,9 @@ export async function getWordAudio(wordId: string, force = false): Promise<WordA
     if (audioMeta.has(wordId)) return audioMeta.get(wordId) ?? null;
     const negAt = audioMetaNeg.get(wordId);
     if (negAt && Date.now() - negAt < NEGATIVE_META_TTL_MS) return null;
+    const running = audioInflight.get(wordId);
+    if (running) return running;
   }
-  const running = audioInflight.get(wordId);
-  if (running) return running;
   const p = api<WordAudio>(`/words/${wordId}/audio`, { timeoutMs: AUDIO_META_TIMEOUT_MS })
     .then(
       (a) => {
@@ -215,7 +215,9 @@ export async function getWordAudio(wordId: string, force = false): Promise<WordA
       },
     )
     .catch(() => null)
-    .finally(() => { audioInflight.delete(wordId); });
+    .finally(() => {
+      if (audioInflight.get(wordId) === p) audioInflight.delete(wordId);
+    });
   audioInflight.set(wordId, p);
   return p;
 }
@@ -330,19 +332,21 @@ export async function playWordPronunciation(
   const startedAt = Date.now();
   const seq = ++playSeq;
   stopAudio();
+  const stopToken = stopCount;
+  const stopped = () => seq !== playSeq || stopCount !== stopToken;
   accent = accent ?? (await getPreferredAccent());
   const rate = playbackRates(slow).file;
   const cachedMeta = Boolean(cached || audioMeta.has(wordId));
   // the shared cache: one request per word; a failed lookup is negatively cached briefly
   const a = cached ?? (await getWordAudio(wordId));
-  if (seq !== playSeq) return { source: 'none', audio: a };
+  if (stopped()) return { source: 'none', audio: a };
   const recorded = pickRecording(a, accent);
   if (recorded) {
     try {
       await playAudioUrl(mediaUrl(recorded), rate);
-      if (seq !== playSeq) return { source: 'none', audio: a };
+      if (stopped()) return { source: 'none', audio: a };
       lastAudioMetric = { wordId, source: 'dictionary', cachedMeta, cachedFile: false, totalMs: Date.now() - startedAt };
-      if (untilDone) await waitForFileEnd();
+      if (untilDone) await waitForFileEnd(PLAY_END_MAX_MS, stopped);
       // which accent really played: the preferred one may be missing and the other used instead
       return { source: 'dictionary', audio: a, played: recordingAccent(a, recorded) };
     } catch {
@@ -351,19 +355,19 @@ export async function playWordPronunciation(
   }
   if (a?.tts_url) {
     try {
-      const cached = Boolean(localGeneratedAudio(a.tts_url));
+      const cachedFile = Boolean(localGeneratedAudio(a.tts_url));
       // the saved copy when there is one (no second download), else the server's file
       await playAudioUrl(localGeneratedAudio(a.tts_url) ?? mediaUrl(a.tts_url), rate);
-      if (seq !== playSeq) return { source: 'none', audio: a };
-      lastAudioMetric = { wordId, source: 'generated', cachedMeta, cachedFile: cached, totalMs: Date.now() - startedAt };
-      if (untilDone) await waitForFileEnd();
-      if (!cached) saveGeneratedAudio(a.tts_url).catch(() => {});
+      if (stopped()) return { source: 'none', audio: a };
+      lastAudioMetric = { wordId, source: 'generated', cachedMeta, cachedFile, totalMs: Date.now() - startedAt };
+      if (untilDone) await waitForFileEnd(PLAY_END_MAX_MS, stopped);
+      if (!cachedFile) saveGeneratedAudio(a.tts_url).catch(() => {});
       return { source: 'generated', audio: a };
     } catch {
       /* fall through to device speech */
     }
   }
-  if (seq !== playSeq) return { source: 'none', audio: a };
+  if (stopped()) return { source: 'none', audio: a };
   const ok = await speakOnDevice(headword, accent, slow, untilDone);
   const src: PlaySource = ok ? 'device' : 'none';
   lastAudioMetric = { wordId, source: src, cachedMeta, cachedFile: ok, totalMs: Date.now() - startedAt };
@@ -392,9 +396,45 @@ export async function playAllWords(items: PlayAllItem[], onWord: (i: number, r: 
   return out;
 }
 
-// Generated content audio was refused (switched off, hourly limit, provider down): device speech
-// for the rest of this app run, so each tap does not wait for a request that will fail again.
-let contentAudioOff = false;
+// Temporary cooldown when generated content audio returns 429/503 (never latches off permanently).
+const CONTENT_AUDIO_COOLDOWN_MS = 60_000;
+let contentAudioCooldownUntil = 0;
+
+// Example-sentence metadata cache + in-flight deduplication so repeated taps stay prompt.
+const exampleAudioUrl = new Map<string, string>();
+const exampleAudioNeg = new Map<string, number>();
+const exampleAudioInflight = new Map<string, Promise<string | null>>();
+
+function getExampleAudioUrl(wordId: string, index: number): Promise<string | null> {
+  const key = `${wordId}:${index}`;
+  const hit = exampleAudioUrl.get(key);
+  if (hit) return Promise.resolve(hit);
+  const negAt = exampleAudioNeg.get(key);
+  if (negAt && Date.now() - negAt < NEGATIVE_META_TTL_MS) return Promise.resolve(null);
+  const running = exampleAudioInflight.get(key);
+  if (running) return running;
+  const p = api<{ url: string }>(`/words/${wordId}/example-audio?index=${index}`, { timeoutMs: 25000 })
+    .then(
+      (res) => {
+        if (res?.url) {
+          exampleAudioNeg.delete(key);
+          exampleAudioUrl.set(key, res.url);
+          return res.url;
+        }
+        exampleAudioNeg.set(key, Date.now());
+        return null;
+      },
+      () => {
+        exampleAudioNeg.set(key, Date.now());
+        return null;
+      },
+    )
+    .finally(() => {
+      if (exampleAudioInflight.get(key) === p) exampleAudioInflight.delete(key);
+    });
+  exampleAudioInflight.set(key, p);
+  return p;
+}
 
 /**
  * A fixed piece of published listening or drill text. `audioPath` is the server's per-part audio
@@ -402,29 +442,33 @@ let contentAudioOff = false;
  * stored text. Falls back to device speech when generated audio is off or fails.
  */
 export async function playContentText(audioPath: string, text: string, generated: boolean, slow = false, untilDone = false): Promise<PlaySource> {
-  if (generated && !contentAudioOff) {
+  const seq = ++playSeq;
+  stopAudio();
+  const token = stopCount;
+  const stopped = () => seq !== playSeq || stopCount !== token;
+  if (generated && Date.now() >= contentAudioCooldownUntil) {
     try {
       // a long listening turn comes as several clips (`chunks`); play them in order, each to the end
-      const token = stopCount;
-      const stopped = () => stopCount !== token;
       const res = await api<{ url: string; chunks?: number }>(audioPath, { timeoutMs: 25000 });
       const chunks = Math.max(1, Math.min(20, res.chunks ?? 1));
-      if (stopped()) return 'generated';
+      if (stopped()) return 'none';
       await playAudioUrl(mediaUrl(res.url), playbackRates(slow).file);
+      const sep = audioPath.includes('?') ? '&' : '?';
       for (let j = 1; j < chunks; j += 1) {
         await waitForFileEnd(60_000, stopped);
-        if (stopped()) return 'generated';
-        const next = await api<{ url: string }>(`${audioPath}&chunk=${j}`, { timeoutMs: 25000 });
-        if (stopped()) return 'generated';
+        if (stopped()) return 'none';
+        const next = await api<{ url: string }>(`${audioPath}${sep}chunk=${j}`, { timeoutMs: 25000 });
+        if (stopped()) return 'none';
         await playAudioUrl(mediaUrl(next.url), playbackRates(slow).file);
       }
       if (untilDone) await waitForFileEnd(60_000, stopped);
       return 'generated';
     } catch (e) {
       const status = (e as { status?: number } | null)?.status;
-      if (status === 503 || status === 429) contentAudioOff = true;
+      if (status === 503 || status === 429) contentAudioCooldownUntil = Date.now() + CONTENT_AUDIO_COOLDOWN_MS;
     }
   }
+  if (stopped()) return 'none';
   // a sentence can take far longer than one word: allow about 0.7 s a word (more when slow)
   const words = text.trim().split(/\s+/).length;
   const maxMs = Math.max(PLAY_END_MAX_MS, words * (slow ? 1100 : 700) + 2000);
@@ -437,12 +481,22 @@ export async function playContentText(audioPath: string, text: string, generated
  * detail response (0 = the main example).
  */
 export async function playExampleSentence(wordId: string, sentence: string, index = 0, slow = false): Promise<PlaySource> {
-  try {
-    const res = await api<{ url: string }>(`/words/${wordId}/example-audio?index=${index}`, { timeoutMs: 25000 });
-    await playAudioUrl(mediaUrl(res.url), playbackRates(slow).file);
-    return 'generated';
-  } catch {
-    // generated audio is an en-US voice; the device fallback follows the learner's accent
-    return (await speakOnDevice(sentence, await getPreferredAccent(), slow)) ? 'device' : 'none';
+  const seq = ++playSeq;
+  stopAudio();
+  const token = stopCount;
+  const stopped = () => seq !== playSeq || stopCount !== token;
+  const url = await getExampleAudioUrl(wordId, index);
+  if (stopped()) return 'none';
+  if (url) {
+    try {
+      await playAudioUrl(mediaUrl(url), playbackRates(slow).file);
+      if (stopped()) return 'none';
+      return 'generated';
+    } catch {
+      /* fall through to device speech */
+    }
   }
+  if (stopped()) return 'none';
+  // generated audio is an en-US voice; the device fallback follows the learner's accent
+  return (await speakOnDevice(sentence, await getPreferredAccent(), slow)) ? 'device' : 'none';
 }

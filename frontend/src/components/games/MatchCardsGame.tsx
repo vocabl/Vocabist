@@ -33,16 +33,18 @@ export function MatchCardsGame({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error' | 'info'; message: string } | null>(null);
   const turnStart = useRef(0);
+  const busyRef = useRef(false);
 
   React.useEffect(() => {
     turnStart.current = Date.now();
   }, []);
 
-  const tryMatch = async (wPairId: string, dPairId: string) => {
-    if (busy || paused) return;
+  const tryMatch = async (wPairId: string, dPairId: string, clickedAt: number) => {
+    if (busyRef.current || paused) return;
+    busyRef.current = true;
     setBusy(true);
     try {
-      const elapsed = Math.max(0, Date.now() - turnStart.current);
+      const elapsed = Math.max(0, clickedAt - turnStart.current);
       const res = await onAttempt(wPairId, dPairId, elapsed);
       if (Platform.OS !== 'web') {
         Haptics.notificationAsync(
@@ -60,39 +62,58 @@ export function MatchCardsGame({
       } else {
         setFeedback({ tone: 'error', message: 'Not a match — check the meaning and try again.' });
       }
+    } catch {
+      setFeedback({ tone: 'error', message: 'Network error — please try that pair again.' });
     } finally {
       setSelectedWord(null);
       setSelectedDef(null);
-      turnStart.current = Date.now();
+      turnStart.current = clickedAt;
+      busyRef.current = false;
       setBusy(false);
     }
   };
 
-  const tapWord = (pairId: string) => {
-    if (paused || busy || matched.has(pairId)) return;
+  const tapWord = (pairId: string, clickedAt: number) => {
+    if (paused || busyRef.current || matched.has(pairId)) return;
     setSelectedWord(pairId);
-    if (selectedDef) tryMatch(pairId, selectedDef);
+    if (selectedDef) tryMatch(pairId, selectedDef, clickedAt);
   };
 
-  const tapDef = (pairId: string) => {
-    if (paused || busy || matched.has(pairId)) return;
+  const tapDef = (pairId: string, clickedAt: number) => {
+    if (paused || busyRef.current || matched.has(pairId)) return;
     setSelectedDef(pairId);
-    if (selectedWord) tryMatch(selectedWord, pairId);
+    if (selectedWord) tryMatch(selectedWord, pairId, clickedAt);
   };
 
   const askHint = async () => {
     const firstOpen = words.find((w) => !matched.has(w.pair_id));
-    if (!firstOpen || paused || busy) return;
-    const text = await onHint(firstOpen.pair_id);
-    setSelectedWord(firstOpen.pair_id);
-    setFeedback({ tone: 'info', message: `Hint: ${text}` });
+    if (!firstOpen || paused || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const text = await onHint(firstOpen.pair_id);
+      setSelectedWord(firstOpen.pair_id);
+      if (text) setFeedback({ tone: 'info', message: `Hint: ${text}` });
+    } catch {
+      setFeedback({ tone: 'error', message: 'Could not load hint right now.' });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
   };
 
   return (
     <View style={styles.wrap} testID="game-match-cards">
       <View style={styles.topRow}>
         <AppText size={13} color={colors.muted}>Select a word and its matching meaning.</AppText>
-        <Pressable onPress={askHint} style={styles.hintBtn} testID="match-hint-button">
+        <Pressable
+          onPress={askHint}
+          disabled={paused || busy}
+          style={[styles.hintBtn, (paused || busy) && { opacity: 0.5 }]}
+          testID="match-hint-button"
+          accessibilityRole="button"
+          accessibilityLabel="Get a hint"
+        >
           <Icon name="lightbulb-outline" size={15} color={colors.accent} />
           <AppText size={12} weight="medium" color={colors.brand}>Hint</AppText>
         </Pressable>
@@ -110,8 +131,10 @@ export function MatchCardsGame({
               <Pressable
                 key={w.card_id}
                 disabled={done || paused || busy}
-                onPress={() => tapWord(w.pair_id)}
+                onPress={() => tapWord(w.pair_id, Date.now())}
                 testID={`match-word-${w.pair_id}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active, disabled: done || paused || busy }}
                 style={[styles.card, active && styles.cardActive, done && styles.cardDone]}
               >
                 <AppText weight="semibold" size={14} color={done ? colors.success : colors.onSurface}>
@@ -131,8 +154,10 @@ export function MatchCardsGame({
               <Pressable
                 key={d.card_id}
                 disabled={done || paused || busy}
-                onPress={() => tapDef(d.pair_id)}
+                onPress={() => tapDef(d.pair_id, Date.now())}
                 testID={`match-def-${d.pair_id}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active, disabled: done || paused || busy }}
                 style={[styles.card, active && styles.cardActive, done && styles.cardDone]}
               >
                 <AppText size={12} color={done ? colors.success : colors.onSurfaceTertiary} style={{ lineHeight: 17 }}>

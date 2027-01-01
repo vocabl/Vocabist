@@ -43,4 +43,23 @@ BEGIN
                 'rapid_fire', 'guess_the_image', 'daily_treasure_hunt'
             ));
     END IF;
+
+    IF to_regclass('public.game_daily_challenges') IS NOT NULL THEN
+        c := NULL;
+        SELECT conname INTO c FROM pg_constraint
+        WHERE conrelid = 'public.game_daily_challenges'::regclass
+          AND contype = 'c'
+          AND pg_get_constraintdef(oid) ILIKE '%game_id%speed_blitz%'
+        LIMIT 1;
+        IF c IS NOT NULL THEN
+            EXECUTE format('ALTER TABLE public.game_daily_challenges DROP CONSTRAINT %I', c);
+        END IF;
+        ALTER TABLE public.game_daily_challenges DROP CONSTRAINT IF EXISTS game_daily_challenges_game_id_check;
+        ALTER TABLE public.game_daily_challenges
+            ADD CONSTRAINT game_daily_challenges_game_id_check CHECK (game_id IN (
+                'match_cards', 'memory_cards', 'speed_blitz',
+                'word_builder', 'crossword', 'gravity_challenge',
+                'rapid_fire', 'guess_the_image', 'daily_treasure_hunt'
+            ));
+    END IF;
 END $$;

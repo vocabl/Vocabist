@@ -2170,6 +2170,7 @@ async def _start_new_word_atomic(uid, body, word_meta, correct, correct_answer, 
         raise HTTPException(status_code=503, detail=ANSWER_NOT_SAVED_MESSAGE)
     xp_gain = 10 if correct else 2
     dup_xp = False
+    xp_failed = False
     try:
         if aid and hasattr(repo, "award_xp_idempotent"):
             xp_res = await repo.award_xp_idempotent(uid, xp_gain, aid)
@@ -2179,8 +2180,12 @@ async def _start_new_word_atomic(uid, body, word_meta, correct, correct_answer, 
     except ValueError as e:
         raise HTTPException(status_code=409, detail="Attempt ID conflict") from e
     except Exception as e:
+        xp_failed = True
         log.warning("xp increment failed after a new word was saved: %s", type(e).__name__)
-    result = _answer_result(correct, correct_answer, updated, 0 if dup_xp else xp_gain, False)
+    result = _answer_result(correct, correct_answer, updated, 0 if (dup_xp or xp_failed) else xp_gain, False)
+    if xp_failed:
+        result["xp_pending"] = True
+        return result
     if dup_xp:
         result["duplicate"] = True
         result["xp_awarded"] = xp_gain
@@ -5509,20 +5514,17 @@ async def raman_chat(body: Dict[str, Any] = Body(...), user: dict = Depends(get_
     word_id = body.get("word_id") or None
     exam_slug = body.get("exam_slug") or None
 
+    is_new_conv = False
     if conv_id:
         conv = _raman.raman_store.get_conversation(uid, str(conv_id))
         if not conv:
             raise HTTPException(status_code=404, detail="Conversation not found")
         word_id = word_id or conv.get("word_id")
         exam_slug = exam_slug or conv.get("exam_slug")
+        history = _raman.raman_store.get_messages(uid, str(conv_id)) or []
     else:
-        title = (message[:60] + "…") if len(message) > 60 else message
-        conv = _raman.raman_store.create_conversation(
-            uid, title=title, mode=mode, word_id=word_id, exam_slug=exam_slug,
-        )
-        conv_id = conv["id"]
-
-    history = _raman.raman_store.get_messages(uid, conv_id) or []
+        is_new_conv = True
+        history = []
 
     # Retrieve canonical Word DNA and learner progress (best-effort, never invents)
     word_doc = None
@@ -5594,6 +5596,13 @@ async def raman_chat(body: Dict[str, Any] = Body(...), user: dict = Depends(get_
         mistake_context=body.get("mistake_context") if isinstance(body.get("mistake_context"), dict) else None,
         ai_gateway=ai_gateway,
     )
+
+    if is_new_conv:
+        title = (message[:60] + "…") if len(message) > 60 else message
+        conv = _raman.raman_store.create_conversation(
+            uid, title=title, mode=mode, word_id=word_id, exam_slug=exam_slug,
+        )
+        conv_id = conv["id"]
 
     user_msg = _raman.raman_store.append_message(uid, conv_id, role="user", content=message, metadata={"mode": mode})
     asst_msg = _raman.raman_store.append_message(
@@ -5673,8 +5682,8 @@ async def raman_exercise_answer(body: Dict[str, Any] = Body(...), user: dict = D
     exercise = body.get("exercise")
     selected_index = body.get("selected_index")
     selected_indices = body.get("selected_indices")
-    has_single = isinstance(selected_index, int)
-    has_multi = isinstance(selected_indices, list) and all(isinstance(i, int) for i in selected_indices)
+    has_single = isinstance(selected_index, int) and not isinstance(selected_index, bool)
+    has_multi = isinstance(selected_indices, list) and all(isinstance(i, int) and not isinstance(i, bool) for i in selected_indices)
     if not isinstance(exercise, dict) or (not has_single and not has_multi):
         raise HTTPException(
             status_code=422,
@@ -5855,10 +5864,9 @@ async def games_submit_attempt(session_id: str, body: Dict[str, Any] = Body(...)
     if "answer" not in body:
         raise HTTPException(status_code=422, detail="'answer' is required")
     raw_ms = body.get("response_ms", 0)
-    try:
-        response_ms = int(raw_ms)
-    except (TypeError, ValueError):
+    if isinstance(raw_ms, bool) or not isinstance(raw_ms, int):
         raise HTTPException(status_code=422, detail="'response_ms' must be an integer")
+    response_ms = raw_ms
     idem_key = str(body.get("idempotency_key") or "").strip() or None
     if idem_key and len(idem_key) > 128:
         raise HTTPException(status_code=422, detail="'idempotency_key' too long")

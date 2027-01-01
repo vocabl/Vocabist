@@ -3,7 +3,7 @@ import { View, Pressable, ActivityIndicator } from 'react-native';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 import { Icon } from '../Icon';
-import { cachedWordAudio, playWordPronunciation, prefetchWordAudio, type PlaySource, type WordAudio } from '@/src/utils/audio';
+import { cachedWordAudio, playWordPronunciation, prefetchWordAudio, stopAudio, type PlaySource, type WordAudio } from '@/src/utils/audio';
 import { sourceLine } from '@/src/utils/pronunciation';
 
 type Props = { wordId: string; headword: string };
@@ -21,17 +21,30 @@ export function PronunciationControls({ wordId, headword }: Props) {
   const [source, setSource] = useState<PlaySource | null>(null);
   const [slow, setSlow] = useState(false);
   const [played, setPlayed] = useState<'us' | 'uk' | null>(null);
+  const [prevWordId, setPrevWordId] = useState(wordId);
+  if (prevWordId !== wordId) {
+    setPrevWordId(wordId);
+    setAudio(cachedWordAudio(wordId));
+    setActiveKey(null);
+    setSource(null);
+    setSlow(false);
+    setPlayed(null);
+  }
   const aliveRef = useRef(true);
   const reqRef = useRef(0);
 
   useEffect(() => {
     aliveRef.current = true;
+    reqRef.current += 1;
     if (!cachedWordAudio(wordId)) {
       prefetchWordAudio(wordId).then((res) => {
         if (aliveRef.current && res) setAudio(res);
       });
     }
-    return () => { aliveRef.current = false; };
+    return () => {
+      aliveRef.current = false;
+      stopAudio();
+    };
   }, [wordId]);
 
   const play = async (accent?: 'us' | 'uk', slower = false) => {

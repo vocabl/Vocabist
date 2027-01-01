@@ -35,5 +35,5 @@ test('Personal Vocabulary routes are registered and integrate Raman and Games', 
   assert.ok(imp.includes('/library/export'));
 
   const play = fs.readFileSync(path.join(root, 'app/games/play/[gameId].tsx'), 'utf8');
-  assert.ok(play.includes('/library/collections/${collectionId}/game'));
+  assert.ok(play.includes('/library/collections/${encodeURIComponent(collectionId)}/game'));
 });

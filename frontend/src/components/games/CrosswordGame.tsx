@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, ScrollView as RNScrollView, TextInput, View } from 'react-native';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
@@ -42,28 +42,39 @@ export function CrosswordGame({
   const { colors } = useTheme();
   const [selectedId, setSelectedId] = useState<string>(entries[0]?.item_id ?? '');
   const [draft, setDraft] = useState('');
-  const [solved, setSolved] = useState<Record<string, string>>({});
+  const [solved, setSolved] = useState<Record<string, { answer: string; correct: boolean }>>({});
   const [attempted, setAttempted] = useState<Set<string>>(() => new Set());
+  const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error' | 'info'; message: string } | null>(null);
   const startRef = useRef(0);
+  const busyRef = useRef(false);
 
   React.useEffect(() => {
     startRef.current = Date.now();
   }, []);
 
+  const selectClue = (id: string) => {
+    if (id === selectedId) return;
+    setSelectedId(id);
+    setDraft('');
+  };
+
   const activeSet = useMemo(() => new Set(activeCells), [activeCells]);
   const selected = entries.find((e) => e.item_id === selectedId) ?? entries[0];
 
-  // Map cell -> letter from solved entries
+  // Map cell -> letter and correctness from resolved entries
   const cellLetters = useMemo(() => {
-    const map: Record<string, string> = {};
+    const map: Record<string, { ch: string; correct: boolean }> = {};
     for (const e of entries) {
-      const ans = solved[e.item_id];
-      if (!ans) continue;
-      for (let i = 0; i < ans.length; i++) {
+      const info = solved[e.item_id];
+      if (!info) continue;
+      for (let i = 0; i < info.answer.length; i++) {
         const rr = e.row + (e.direction === 'down' ? i : 0);
         const cc = e.col + (e.direction === 'across' ? i : 0);
-        map[`${rr},${cc}`] = ans[i];
+        const key = `${rr},${cc}`;
+        // Preserve green if another intersecting word was genuinely solved correctly
+        const prev = map[key];
+        map[key] = { ch: info.answer[i], correct: prev ? prev.correct || info.correct : info.correct };
       }
     }
     return map;
@@ -86,79 +97,115 @@ export function CrosswordGame({
     return s;
   }, [selected]);
 
+  const cleanedDraft = draft.replace(/[^A-Za-z]/g, '').toUpperCase();
+  const canCheck = Boolean(
+    selected && !paused && !busy && !attempted.has(selected.item_id) && cleanedDraft.length === selected.length,
+  );
+
   const checkAnswer = async () => {
-    if (!selected || paused || attempted.has(selected.item_id) || !draft.trim()) return;
-    const elapsed = Math.max(0, Date.now() - startRef.current);
-    const res = await onAttempt(selected.item_id, draft.trim(), elapsed);
-    const nextAttempted = new Set(attempted);
-    nextAttempted.add(selected.item_id);
-    setAttempted(nextAttempted);
-    if (res.expected) {
-      setSolved((prev) => ({ ...prev, [selected.item_id]: res.expected!.toUpperCase() }));
+    if (!selected || paused || busyRef.current || attempted.has(selected.item_id) || cleanedDraft.length !== selected.length) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const elapsed = Math.max(0, Date.now() - startRef.current);
+      const res = await onAttempt(selected.item_id, cleanedDraft, elapsed);
+      const nextAttempted = new Set(attempted);
+      nextAttempted.add(selected.item_id);
+      setAttempted(nextAttempted);
+      if (res.expected) {
+        setSolved((prev) => ({
+          ...prev,
+          [selected.item_id]: { answer: res.expected!.toUpperCase(), correct: res.correct },
+        }));
+      }
+      setFeedback(
+        res.correct
+          ? { tone: 'success', message: `Solved ${selected.number} ${selected.direction}! +${res.score_delta} pts` }
+          : { tone: 'error', message: `Revealed answer: ${res.expected ?? ''}` },
+      );
+      setDraft('');
+      startRef.current = Date.now();
+      const nextUnsolved = entries.find((e) => !nextAttempted.has(e.item_id));
+      if (nextUnsolved) setSelectedId(nextUnsolved.item_id);
+      else onAllSolved();
+    } catch {
+      setFeedback({ tone: 'error', message: 'Could not check answer right now. Please try again.' });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
-    setFeedback(
-      res.correct
-        ? { tone: 'success', message: `Solved ${selected.number} ${selected.direction}! +${res.score_delta} pts` }
-        : { tone: 'error', message: `Revealed answer: ${res.expected ?? ''}` },
-    );
-    setDraft('');
-    startRef.current = Date.now();
-    const nextUnsolved = entries.find((e) => !nextAttempted.has(e.item_id));
-    if (nextUnsolved) setSelectedId(nextUnsolved.item_id);
-    else onAllSolved();
   };
 
   const askHint = async () => {
-    if (!selected || paused) return;
-    const text = await onHint(selected.item_id);
-    setFeedback({ tone: 'info', message: `Hint (${selected.number} ${selected.direction}): ${text}` });
+    if (!selected || paused || busyRef.current || attempted.has(selected.item_id)) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const text = await onHint(selected.item_id);
+      if (text) {
+        setFeedback({ tone: 'info', message: `Hint (${selected.number} ${selected.direction}): ${text}` });
+      }
+    } catch {
+      setFeedback({ tone: 'error', message: 'Could not load hint right now.' });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
   };
 
   const cellSize = cols > 8 ? 28 : 34;
 
   return (
     <View style={styles.wrap} testID="game-crossword">
-      {/* Grid */}
-      <View style={styles.gridWrap}>
-        {Array.from({ length: rows }).map((_, r) => (
-          <View key={r} style={styles.gridRow}>
-            {Array.from({ length: cols }).map((__, c) => {
-              const key = `${r},${c}`;
-              if (!activeSet.has(key)) {
-                return <View key={key} style={{ width: cellSize, height: cellSize }} />;
-              }
-              const isHi = highlightedCells.has(key);
-              const num = cellNumbers[key];
-              const letter = cellLetters[key] ?? '';
-              return (
-                <Pressable
-                  key={key}
-                  onPress={() => {
-                    const hit = entries.find((e) => {
-                      for (let i = 0; i < e.length; i++) {
-                        const rr = e.row + (e.direction === 'down' ? i : 0);
-                        const cc = e.col + (e.direction === 'across' ? i : 0);
-                        if (rr === r && cc === c) return true;
-                      }
-                      return false;
-                    });
-                    if (hit) setSelectedId(hit.item_id);
-                  }}
-                  style={[
-                    styles.cell,
-                    { width: cellSize, height: cellSize },
-                    isHi && styles.cellHighlight,
-                    Boolean(letter) && styles.cellSolved,
-                  ]}
-                >
-                  {num ? <AppText size={8} color={colors.muted} style={styles.cellNum}>{String(num)}</AppText> : null}
-                  <AppText weight="semibold" size={14} color={colors.brand}>{letter}</AppText>
-                </Pressable>
-              );
-            })}
-          </View>
-        ))}
-      </View>
+      {/* Grid (horizontally scrollable for wider puzzles on compact screens) */}
+      <RNScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gridScroll}>
+        <View style={styles.gridWrap}>
+          {Array.from({ length: rows }).map((_, r) => (
+            <View key={r} style={styles.gridRow}>
+              {Array.from({ length: cols }).map((__, c) => {
+                const key = `${r},${c}`;
+                if (!activeSet.has(key)) {
+                  return <View key={key} style={{ width: cellSize, height: cellSize }} />;
+                }
+                const isHi = highlightedCells.has(key);
+                const num = cellNumbers[key];
+                const cell = cellLetters[key];
+                const letter = cell?.ch ?? '';
+                const isSolvedOk = Boolean(cell?.correct);
+                const isRevealedMiss = Boolean(cell && !cell.correct);
+                return (
+                  <Pressable
+                    key={key}
+                    onPress={() => {
+                      const hit = entries.find((e) => {
+                        for (let i = 0; i < e.length; i++) {
+                          const rr = e.row + (e.direction === 'down' ? i : 0);
+                          const cc = e.col + (e.direction === 'across' ? i : 0);
+                          if (rr === r && cc === c) return true;
+                        }
+                        return false;
+                      });
+                      if (hit) selectClue(hit.item_id);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={letter ? `Row ${r + 1} column ${c + 1}, letter ${letter}` : `Row ${r + 1} column ${c + 1}`}
+                    style={[
+                      styles.cell,
+                      { width: cellSize, height: cellSize },
+                      isHi && styles.cellHighlight,
+                      isSolvedOk && styles.cellSolved,
+                      isRevealedMiss && styles.cellRevealedMiss,
+                    ]}
+                  >
+                    {num ? <AppText size={8} color={colors.muted} style={styles.cellNum}>{String(num)}</AppText> : null}
+                    <AppText weight="semibold" size={14} color={isRevealedMiss ? colors.error : colors.brand}>{letter}</AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
+        </View>
+      </RNScrollView>
 
       {feedback ? <GameFeedbackBanner tone={feedback.tone} message={feedback.message} /> : null}
 
@@ -169,7 +216,14 @@ export function CrosswordGame({
             <AppText weight="semibold" size={13} color={colors.brand}>
               {`${selected.number} ${selected.direction.toUpperCase()} · ${selected.length} letters`}
             </AppText>
-            <Pressable onPress={askHint} style={styles.hintBtn} testID="crossword-hint-button">
+            <Pressable
+              onPress={askHint}
+              disabled={paused || busy || attempted.has(selected.item_id)}
+              style={[styles.hintBtn, (paused || busy || attempted.has(selected.item_id)) && { opacity: 0.45 }]}
+              testID="crossword-hint-button"
+              accessibilityRole="button"
+              accessibilityLabel="Get a hint for the selected clue"
+            >
               <Icon name="lightbulb-outline" size={14} color={colors.accent} />
               <AppText size={11} weight="medium">Hint</AppText>
             </Pressable>
@@ -184,14 +238,16 @@ export function CrosswordGame({
               placeholderTextColor={colors.muted}
               autoCapitalize="characters"
               maxLength={selected.length}
-              editable={!paused && !attempted.has(selected.item_id)}
+              editable={!paused && !busy && !attempted.has(selected.item_id)}
+              onSubmitEditing={checkAnswer}
+              returnKeyType="done"
               testID="crossword-input"
             />
             <Button
               label="Check"
               size="md"
               onPress={checkAnswer}
-              disabled={!draft.trim() || paused || attempted.has(selected.item_id)}
+              disabled={!canCheck}
               testID="crossword-submit"
             />
           </View>
@@ -203,14 +259,17 @@ export function CrosswordGame({
         {entries.map((e) => {
           const isSel = selected?.item_id === e.item_id;
           const isDone = attempted.has(e.item_id);
+          const wasCorrect = solved[e.item_id]?.correct;
           return (
             <Pressable
               key={e.item_id}
-              onPress={() => setSelectedId(e.item_id)}
+              onPress={() => selectClue(e.item_id)}
               style={[styles.clueRow, isSel && styles.clueRowActive, isDone && styles.clueRowDone]}
               testID={`crossword-clue-${e.item_id}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSel }}
             >
-              <AppText weight="semibold" size={12} color={isDone ? colors.success : colors.brand}>
+              <AppText weight="semibold" size={12} color={isDone ? (wasCorrect ? colors.success : colors.error) : colors.brand}>
                 {`${e.number} ${e.direction === 'across' ? 'Across' : 'Down'} (${e.length})`}
               </AppText>
               <AppText size={12} color={colors.muted} numberOfLines={2}>{e.clue}</AppText>
@@ -224,6 +283,7 @@ export function CrosswordGame({
 
 const useStyles = makeStyles((t) => ({
   wrap: { gap: 12, paddingVertical: t.spacing.md },
+  gridScroll: { flexGrow: 1, justifyContent: 'center' },
   gridWrap: {
     alignSelf: 'center', gap: 2, padding: 8,
     backgroundColor: t.colors.surfaceSecondary, borderRadius: t.radius.md,
@@ -237,6 +297,7 @@ const useStyles = makeStyles((t) => ({
   },
   cellHighlight: { backgroundColor: t.colors.warningSoft, borderColor: t.colors.accent },
   cellSolved: { backgroundColor: t.colors.successSoft, borderColor: t.colors.success },
+  cellRevealedMiss: { backgroundColor: t.colors.errorSoft, borderColor: t.colors.error },
   cellNum: { position: 'absolute', top: 1, left: 2 },
   inputCard: {
     backgroundColor: t.colors.surfaceSecondary, borderWidth: 1,
@@ -260,5 +321,5 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border, borderRadius: t.radius.sm, padding: 10, gap: 2,
   },
   clueRowActive: { borderColor: t.colors.accent, borderWidth: 2 },
-  clueRowDone: { opacity: 0.65 },
+  clueRowDone: { opacity: 0.72 },
 }));

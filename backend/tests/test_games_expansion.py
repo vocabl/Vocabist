@@ -56,11 +56,14 @@ def test_guess_the_image_uses_honest_fallback_never_fabricates_urls():
     s = store.create_session("u_gi", "guess_the_image", difficulty="easy")
     cards = s["payload"]["cards"]
     assert len(cards) >= 4
-    assert s["payload"]["image_fallback_mode"] == "verified_clue_icon_fallback"
+    assert s["payload"]["image_fallback_mode"] == "verified_asset_with_clue_fallback"
     for c in cards:
         assert c["image_status"] in ("verified_asset", "unavailable_fallback")
         if c["image_status"] == "unavailable_fallback":
             assert c["image_url"] is None
+            assert c.get("image_asset_id") is None
+        else:
+            assert bool(c.get("image_asset_id")) or (c["image_url"] and str(c["image_url"]).startswith("https://"))
         assert len(c["options"]) == 4
         assert c["hint"]
 

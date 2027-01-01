@@ -5,7 +5,8 @@ import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
 import { Icon } from '@/src/components/Icon';
 import { ProgressBar } from '@/src/components/ProgressBar';
-import { formatDuration, type GameSessionSummary } from '@/src/utils/games';
+import { useReducedMotion } from 'react-native-reanimated';
+import { difficultyLabel, formatDuration, type GameSessionSummary } from '@/src/utils/games';
 
 export function GameHUD({
   title,
@@ -43,7 +44,7 @@ export function GameHUD({
           <AppText size={11} color={colors.muted}>{`${progressCurrent} of ${progressTotal} complete`}</AppText>
         </View>
         {extraRight}
-        <View style={styles.scorePill} testID="game-score">
+        <View style={styles.scorePill} testID="game-score" accessibilityLabel={`Score ${score}`}>
           <Icon name="star-four-points" size={13} color={colors.accent} />
           <AppText weight="semibold" size={13} color={colors.brand}>{String(score)}</AppText>
         </View>
@@ -73,7 +74,7 @@ export function GameFeedbackBanner({
   const bg = tone === 'success' ? colors.successSoft : tone === 'error' ? colors.errorSoft : colors.neutralSoft;
   const fg = tone === 'success' ? colors.success : tone === 'error' ? colors.onErrorSoft : colors.onSurfaceTertiary;
   return (
-    <View style={[styles.banner, { backgroundColor: bg }]} testID="game-feedback-banner">
+    <View style={[styles.banner, { backgroundColor: bg }]} testID="game-feedback-banner" accessibilityLiveRegion="polite">
       <AppText size={13} weight="medium" color={fg}>{message}</AppText>
     </View>
   );
@@ -90,8 +91,9 @@ export function GamePauseModal({
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const reduced = useReducedMotion();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onResume}>
+    <Modal visible={visible} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onResume}>
       <View style={styles.backdrop}>
         <View style={styles.modalCard} testID="game-pause-modal">
           <AppText variant="heading" style={{ textAlign: 'center' }}>Paused</AppText>
@@ -130,7 +132,7 @@ export function GameCompletionView({
       </View>
       <AppText variant="display" style={{ textAlign: 'center' }}>Session complete</AppText>
       <AppText size={14} color={colors.muted} style={{ textAlign: 'center' }}>
-        {`${summary.game_name ?? summary.game_id} · ${summary.difficulty}`}
+        {`${summary.game_name ?? summary.game_id} · ${difficultyLabel(summary.difficulty)}`}
       </AppText>
 
       <View style={styles.summaryGrid}>
