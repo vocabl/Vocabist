@@ -35,13 +35,16 @@ export function GravityChallengeGame({
   const [index, setIndex] = useState(0);
   const [lives, setLives] = useState(initialLives);
   const [busy, setBusy] = useState(false);
+  const [landedFailed, setLandedFailed] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
   const [progressPct, setProgressPct] = useState(0);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
   const [dropY] = useState(() => new Animated.Value(0));
   const elapsedRef = useRef(0);
   const waveStart = useRef(0);
+  const busyRef = useRef(false);
   const nextTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingAdvanceRef = useRef<(() => void) | null>(null);
   const answerRef = useRef<(optionIdx: number, landed?: boolean) => Promise<void>>(async () => {});
 
   const current = waves[index];
@@ -54,9 +57,25 @@ export function GravityChallengeGame({
     };
   }, []);
 
+  useEffect(() => {
+    if (paused && nextTimer.current) {
+      clearTimeout(nextTimer.current);
+      nextTimer.current = null;
+    } else if (!paused && pendingAdvanceRef.current) {
+      const fn = pendingAdvanceRef.current;
+      pendingAdvanceRef.current = null;
+      nextTimer.current = setTimeout(() => {
+        nextTimer.current = null;
+        fn();
+      }, 250);
+    }
+  }, [paused]);
+
   const answer = async (optionIdx: number, landed = false) => {
-    if (!current || busy || paused) return;
+    if (!current || busyRef.current || paused) return;
+    busyRef.current = true;
     setBusy(true);
+    setLandedFailed(false);
     const nowMs = Date.now();
     const respMs = Math.max(0, nowMs - (waveStart.current || nowMs));
     try {
@@ -75,7 +94,8 @@ export function GravityChallengeGame({
             ? { tone: 'success', message: `Caught! +${res.score_delta} pts` }
             : { tone: 'error', message: `Missed. Answer: ${res.expected ?? ''}` },
       );
-      nextTimer.current = setTimeout(() => {
+      const advance = () => {
+        pendingAdvanceRef.current = null;
         if (nextLives <= 0 || index + 1 >= waves.length) {
           onAllSolved();
         } else {
@@ -86,10 +106,19 @@ export function GravityChallengeGame({
           setFeedback(null);
           setIndex((i) => i + 1);
         }
+        busyRef.current = false;
         setBusy(false);
+      };
+      pendingAdvanceRef.current = advance;
+      nextTimer.current = setTimeout(() => {
+        nextTimer.current = null;
+        advance();
       }, 800);
     } catch {
+      busyRef.current = false;
       setBusy(false);
+      if (landed) setLandedFailed(true);
+      setFeedback({ tone: 'error', message: 'Network error — tap an option to continue.' });
     }
   };
 
@@ -98,7 +127,7 @@ export function GravityChallengeGame({
   });
 
   useEffect(() => {
-    if (!current || paused || busy) return;
+    if (!current || paused || busy || landedFailed) return;
     const tickMs = 80;
     const id = setInterval(() => {
       elapsedRef.current += tickMs;
@@ -113,7 +142,7 @@ export function GravityChallengeGame({
       }
     }, tickMs);
     return () => clearInterval(id);
-  }, [index, paused, busy, reduceMotion, current, dropY]);
+  }, [index, paused, busy, landedFailed, reduceMotion, current, dropY]);
 
   if (!current) return null;
 

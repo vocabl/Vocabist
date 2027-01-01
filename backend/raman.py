@@ -91,10 +91,14 @@ RAMAN_MODES: Dict[str, Dict[str, Any]] = {
         "max_tokens": 800,
         "temperature": 0.3,
         "system_instruction": (
-            "You are Raman in Sentence Coach mode. Evaluate the learner's sentence carefully: "
-            "(1) grammar check, (2) whether the target word is used accurately, (3) what to improve "
-            "and WHY, (4) a corrected sentence, and (5) one natural alternative. Teach rather than "
-            "merely rewriting."
+            "You are Raman in Sentence Coach mode. Evaluate the learner's sentence carefully while preserving "
+            "their original sentence and intended meaning. Clearly separate MANDATORY issues from OPTIONAL "
+            "suggestions: (1) Mandatory — genuine grammar errors (tense, subject-verb agreement, articles, "
+            "prepositions), spelling errors, incorrect word form/usage (e.g. 'developer' instead of 'develop'), "
+            "or meaning-changing substitutions; (2) Optional — awkward-but-valid wording or natural style "
+            "improvements. Never mark a grammatically valid sentence as incorrect merely because a smoother "
+            "phrasing exists, and never rewrite away the learner's intended meaning. Explain each issue clearly "
+            "before offering a corrected sentence (only if needed) and one optional natural alternative."
         ),
     },
     "revision": {
@@ -439,28 +443,691 @@ def lookup_confusion_pair(query: str) -> Optional[Dict[str, Any]]:
     return None
 
 
-def evaluate_sentence_deterministic(sentence: str, target_word: Optional[str] = None) -> Dict[str, Any]:
-    """Deterministic baseline checks before optional AI Sentence Coach enrichment."""
+_US_UK_VARIANTS: Tuple[frozenset, ...] = (
+    frozenset({"colour", "color"}), frozenset({"colours", "colors"}),
+    frozenset({"favour", "favor"}), frozenset({"favours", "favors"}), frozenset({"favoured", "favored"}),
+    frozenset({"behaviour", "behavior"}), frozenset({"behaviours", "behaviors"}),
+    frozenset({"honour", "honor"}), frozenset({"honoured", "honored"}),
+    frozenset({"neighbour", "neighbor"}), frozenset({"neighbours", "neighbors"}),
+    frozenset({"labour", "labor"}), frozenset({"centre", "center"}), frozenset({"centres", "centers"}),
+    frozenset({"metre", "meter"}), frozenset({"theatre", "theater"}),
+    frozenset({"analyse", "analyze"}), frozenset({"analysed", "analyzed"}), frozenset({"analysing", "analyzing"}),
+    frozenset({"organise", "organize"}), frozenset({"organised", "organized"}), frozenset({"organising", "organizing"}),
+    frozenset({"realise", "realize"}), frozenset({"realised", "realized"}), frozenset({"realising", "realizing"}),
+    frozenset({"recognise", "recognize"}), frozenset({"recognised", "recognized"}),
+    frozenset({"emphasise", "emphasize"}), frozenset({"emphasised", "emphasized"}),
+    frozenset({"apologise", "apologize"}), frozenset({"apologised", "apologized"}),
+    frozenset({"travelling", "traveling"}), frozenset({"travelled", "traveled"}),
+    frozenset({"cancelled", "canceled"}), frozenset({"cancelling", "canceling"}),
+    frozenset({"defence", "defense"}), frozenset({"offence", "offense"}),
+    frozenset({"licence", "license"}), frozenset({"catalogue", "catalog"}),
+    frozenset({"programme", "program"}), frozenset({"judgement", "judgment"}),
+    frozenset({"practise", "practice"}), frozenset({"grey", "gray"}),
+    frozenset({"fulfil", "fulfill"}), frozenset({"enrol", "enroll"}),
+)
+
+_IRREGULAR_INFLECTIONS: Dict[str, Tuple[str, ...]] = {
+    "grow": ("grow", "grows", "grew", "grown", "growing"),
+    "go": ("go", "goes", "went", "gone", "going"),
+    "be": ("be", "am", "is", "are", "was", "were", "been", "being"),
+    "have": ("have", "has", "had", "having"),
+    "do": ("do", "does", "did", "done", "doing"),
+    "run": ("run", "runs", "ran", "running"),
+    "make": ("make", "makes", "made", "making"),
+    "take": ("take", "takes", "took", "taken", "taking"),
+    "write": ("write", "writes", "wrote", "written", "writing"),
+    "study": ("study", "studies", "studied", "studying"),
+    "good": ("good", "better", "best"),
+    "bad": ("bad", "worse", "worst"),
+    "navigate": ("navigate", "navigates", "navigated", "navigating"),
+    "break": ("break", "breaks", "broke", "broken", "breaking"),
+    "begin": ("begin", "begins", "began", "begun", "beginning"),
+    "open": ("open", "opens", "opened", "opening"),
+    "boil": ("boil", "boils", "boiled", "boiling"),
+    "increase": ("increase", "increases", "increased", "increasing"),
+    "decrease": ("decrease", "decreases", "decreased", "decreasing"),
+    "freeze": ("freeze", "freezes", "froze", "frozen", "freezing"),
+    "melt": ("melt", "melts", "melted", "melting"),
+    "speak": ("speak", "speaks", "spoke", "spoken", "speaking"),
+    "teach": ("teach", "teaches", "taught", "teaching"),
+    "learn": ("learn", "learns", "learned", "learnt", "learning"),
+    "build": ("build", "builds", "built", "building"),
+    "lead": ("lead", "leads", "led", "leading"),
+    "keep": ("keep", "keeps", "kept", "keeping"),
+    "buy": ("buy", "buys", "bought", "buying"),
+    "bring": ("bring", "brings", "brought", "bringing"),
+    "think": ("think", "thinks", "thought", "thinking"),
+    "find": ("find", "finds", "found", "finding"),
+    "give": ("give", "gives", "gave", "given", "giving"),
+    "know": ("know", "knows", "knew", "known", "knowing"),
+    "see": ("see", "sees", "saw", "seen", "seeing"),
+    "come": ("come", "comes", "came", "coming"),
+    "get": ("get", "gets", "got", "gotten", "getting"),
+    "child": ("child", "children"),
+    "person": ("person", "people"),
+    "mouse": ("mouse", "mice"),
+    "tooth": ("tooth", "teeth"),
+    "foot": ("foot", "feet"),
+    "man": ("man", "men"),
+    "woman": ("woman", "women"),
+    "leaf": ("leaf", "leaves"),
+    "life": ("life", "lives"),
+    "knife": ("knife", "knives"),
+    "analysis": ("analysis", "analyses"),
+    "criterion": ("criterion", "criteria"),
+    "phenomenon": ("phenomenon", "phenomena"),
+}
+
+_DERIVATIONAL_SUFFIXES: Tuple[str, ...] = (
+    "isation", "ization", "ational", "iveness", "ousness", "fulness", "lessness",
+    "mental", "ically", "ation", "ition", "ution", "ement", "ment", "ness", "ship",
+    "hood", "able", "ible", "ative", "itive", "tive", "sion", "tion", "ance", "ence",
+    "ancy", "ency", "ator", "itor", "izer", "iser", "ical", "ious", "eous", "less",
+    "wise", "ward", "dom", "ism", "ist", "ity", "ety", "ful", "ish", "ive", "ous",
+    "ary", "ory", "age", "ure", "ant", "ent", "ery", "ify", "ise", "ize", "ate",
+    "al", "ic", "ly", "er", "or", "th", "y",
+)
+
+# Known derivative families to explain clearly when a learner swaps POS/word class.
+_DERIVATIVE_NOTES: Dict[Tuple[str, str], str] = {
+    ("develop", "developer"): "'developer' is a noun (a person/company that builds), not the verb 'develop'.",
+    ("develop", "development"): "'development' is a noun (the process of growing), not the verb 'develop'.",
+    ("develop", "developing"): "'developing' can be a verb/participle form; check whether the base verb 'develop' is needed.",
+    ("achieve", "achievement"): "'achievement' is a noun (something accomplished), not the verb 'achieve'.",
+    ("achieve", "achiever"): "'achiever' is a noun (a person who achieves), not the verb 'achieve'.",
+    ("educate", "education"): "'education' is a noun (the system/process of learning), not the verb 'educate'.",
+    ("educate", "educator"): "'educator' is a noun (a teacher), not the verb 'educate'.",
+    ("educate", "educational"): "'educational' is an adjective, not the verb 'educate'.",
+    ("happy", "happiness"): "'happiness' is a noun (the feeling), not the adjective 'happy'.",
+    ("happy", "happily"): "'happily' is an adverb (how something is done), not the adjective 'happy'.",
+    ("decide", "decision"): "'decision' is a noun (the choice made), not the verb 'decide'.",
+    ("decide", "decisive"): "'decisive' is an adjective, not the verb 'decide'.",
+    ("create", "creation"): "'creation' is a noun, not the verb 'create'.",
+    ("create", "creative"): "'creative' is an adjective, not the verb 'create'.",
+    ("create", "creator"): "'creator' is a noun (a person who creates), not the verb 'create'.",
+    ("grow", "growth"): "'growth' is a noun (the process/amount of growing), not the verb 'grow'.",
+    ("economy", "economic"): "'economic' relates to the economy; check whether the noun 'economy' or adjective 'economical' (cost-saving) is intended.",
+    ("economy", "economical"): "'economical' means cost-saving/efficient, not the noun 'economy' or 'economic'.",
+    ("quick", "quickly"): "'quickly' is an adverb modifying a verb, not the adjective 'quick'.",
+    ("strong", "strength"): "'strength' is a noun, not the adjective 'strong'.",
+    ("kind", "kindness"): "'kindness' is a noun, not the adjective 'kind'.",
+    ("safe", "safety"): "'safety' is a noun, not the adjective 'safe'.",
+    ("honest", "honesty"): "'honesty' is a noun, not the adjective 'honest'.",
+    ("different", "difference"): "'difference' is a noun, not the adjective 'different'.",
+    ("important", "importance"): "'importance' is a noun, not the adjective 'important'.",
+    ("confident", "confidence"): "'confidence' is a noun, not the adjective 'confident'.",
+}
+
+
+def _spelling_variants(word: str) -> set:
+    w = word.lower()
+    out = {w}
+    for group in _US_UK_VARIANTS:
+        if w in group:
+            out.update(group)
+    return out
+
+
+def _regular_inflections(base: str, pos: Optional[str] = None) -> set:
+    """Generate genuine inflectional forms only (NEVER derivational suffixes like -er noun agent,
+    -ment, -ness, -tion, -ity, -ly, -able, etc.)."""
+    b = base.lower()
+    p = (pos or "").strip().lower()
+    forms = set(_spelling_variants(b))
+    if b in _IRREGULAR_INFLECTIONS:
+        forms.update(_IRREGULAR_INFLECTIONS[b])
+        return forms
+    # Plural / 3rd-person singular (-s, -es, -ies)
+    if re.search(r"(?:s|x|z|ch|sh)$", b):
+        forms.add(b + "es")
+    elif re.search(r"[^aeiou]y$", b):
+        forms.add(b[:-1] + "ies")
+    else:
+        forms.add(b + "s")
+    if p in ("noun", "n", "n."):
+        return forms
+    # Verb inflections (-ed, -ing)
+    if p in ("", "verb", "v", "v."):
+        if b.endswith("e") and len(b) > 2:
+            if not b.endswith("ee"):
+                forms.add(b[:-1] + "ing")
+            else:
+                forms.add(b + "ing")
+            forms.add(b + "d")
+        elif re.search(r"[^aeiou]y$", b):
+            forms.add(b[:-1] + "ied")
+            forms.add(b + "ing")
+        else:
+            forms.add(b + "ed")
+            forms.add(b + "ing")
+            # Consonant doubling (e.g. plan -> planned/planning, stop -> stopped/stopping)
+            if len(b) >= 3 and re.match(r".*[^aeiou][aeiou][^aeiouwxy]$", b):
+                forms.add(b + b[-1] + "ed")
+                forms.add(b + b[-1] + "ing")
+        if p in ("verb", "v", "v."):
+            return forms
+    # Adjective comparative / superlative (-er, -est) only for short adjectives or explicit adj
+    if p in ("adjective", "adj", "adj.") or (p == "" and len(b) <= 6 and b not in ("develop", "achieve", "educate", "create", "decide", "manage", "govern", "inform", "lead", "teach", "learn", "write", "speak", "build", "work", "play", "sing", "read", "walk", "drive", "paint", "farm")):
+        if p in ("adjective", "adj", "adj."):
+            if b.endswith("e"):
+                forms.add(b + "r")
+                forms.add(b + "st")
+            elif re.search(r"[^aeiou]y$", b):
+                forms.add(b[:-1] + "ier")
+                forms.add(b[:-1] + "iest")
+            else:
+                forms.add(b + "er")
+                forms.add(b + "est")
+                if len(b) >= 3 and re.match(r".*[^aeiou][aeiou][^aeiouwxy]$", b):
+                    forms.add(b + b[-1] + "er")
+                    forms.add(b + b[-1] + "est")
+    return forms
+
+
+def _levenshtein(a: str, b: str) -> int:
+    if a == b:
+        return 0
+    if not a:
+        return len(b)
+    if not b:
+        return len(a)
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        curr = [i]
+        for j, cb in enumerate(b, 1):
+            curr.append(min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + (0 if ca == cb else 1)))
+        prev = curr
+    return prev[-1]
+
+
+def _is_derivational_relative(expected: str, submitted: str) -> bool:
+    e = expected.lower()
+    s = submitted.lower()
+    if e == s:
+        return False
+    if (e, s) in _DERIVATIVE_NOTES or (s, e) in _DERIVATIVE_NOTES:
+        return True
+    stem_e = e[:-1] if len(e) > 4 and e.endswith("e") else e
+    stem_s = s[:-1] if len(s) > 4 and s.endswith("e") else s
+    if s.startswith(stem_e) and len(s) > len(stem_e):
+        rem = s[len(stem_e):]
+        if rem in _DERIVATIONAL_SUFFIXES or any(rem.startswith(suf) and len(rem) <= len(suf) + 2 for suf in _DERIVATIONAL_SUFFIXES):
+            return True
+    if e.startswith(stem_s) and len(e) > len(stem_s):
+        rem = e[len(stem_s):]
+        if rem in _DERIVATIONAL_SUFFIXES:
+            return True
+    return False
+
+
+def validate_word_form(
+    expected: str,
+    submitted: str,
+    *,
+    pos: Optional[str] = None,
+    allow_inflections: bool = True,
+    accepted_variants: Optional[Sequence[str]] = None,
+) -> Dict[str, Any]:
+    """Validate whether `submitted` matches `expected` without accepting wrong derivatives or typos.
+
+    Never accepts an answer solely because it shares a word stem (e.g. 'developer' != 'develop').
+    """
+    exp_raw = str(expected or "").strip()
+    sub_raw = str(submitted or "").strip()
+    exp = re.sub(r"^[^A-Za-z0-9]+|[^A-Za-z0-9]+$", "", exp_raw).lower()
+    sub = re.sub(r"^[^A-Za-z0-9]+|[^A-Za-z0-9]+$", "", sub_raw).lower()
+    if not sub:
+        return {"ok": False, "status": "empty", "expected": exp_raw, "submitted": sub_raw, "explanation": "No answer was provided."}
+    if exp == sub:
+        exact = exp_raw == sub_raw
+        return {
+            "ok": True,
+            "status": "exact" if exact else "normalized_exact",
+            "expected": exp_raw,
+            "submitted": sub_raw,
+            "explanation": "Exact match." if exact else "Accepted after normalising capitalisation, spacing, or punctuation.",
+        }
+    if sub in _spelling_variants(exp):
+        return {
+            "ok": True,
+            "status": "spelling_variant",
+            "expected": exp_raw,
+            "submitted": sub_raw,
+            "explanation": f"Accepted English spelling variant of '{exp_raw}'.",
+        }
+    if accepted_variants and sub in {re.sub(r"^[^A-Za-z0-9]+|[^A-Za-z0-9]+$", "", str(v)).lower() for v in accepted_variants}:
+        return {
+            "ok": True,
+            "status": "accepted_variant",
+            "expected": exp_raw,
+            "submitted": sub_raw,
+            "explanation": f"'{sub_raw}' is an accepted alternative for this question.",
+        }
+    if allow_inflections and sub in _regular_inflections(exp, pos=pos):
+        return {
+            "ok": True,
+            "status": "inflection",
+            "expected": exp_raw,
+            "submitted": sub_raw,
+            "explanation": f"'{sub_raw}' is a valid grammatical inflection of '{exp_raw}'.",
+        }
+    if not allow_inflections and sub in _regular_inflections(exp, pos=pos):
+        return {
+            "ok": False,
+            "status": "wrong_form",
+            "expected": exp_raw,
+            "submitted": sub_raw,
+            "explanation": f"'{sub_raw}' is an inflected form of '{exp_raw}', but this question expects the base form '{exp_raw}'.",
+        }
+    if (exp, sub) in _DERIVATIVE_NOTES:
+        return {
+            "ok": False,
+            "status": "wrong_derivative",
+            "expected": exp_raw,
+            "submitted": sub_raw,
+            "explanation": _DERIVATIVE_NOTES[(exp, sub)],
+        }
+    if _is_derivational_relative(exp, sub):
+        pos_note = f" ({pos})" if pos else ""
+        return {
+            "ok": False,
+            "status": "wrong_derivative",
+            "expected": exp_raw,
+            "submitted": sub_raw,
+            "explanation": (
+                f"'{sub_raw}' comes from the same word family as '{exp_raw}'{pos_note}, "
+                f"but it is a different word form/part of speech — expected '{exp_raw}'."
+            ),
+        }
+    dist = _levenshtein(exp, sub)
+    if dist <= (1 if len(exp) <= 5 else 2):
+        return {
+            "ok": False,
+            "status": "typo",
+            "expected": exp_raw,
+            "submitted": sub_raw,
+            "explanation": f"Close spelling — '{sub_raw}' differs from '{exp_raw}' by {dist} letter edit(s). Check the spelling carefully.",
+        }
+    return {
+        "ok": False,
+        "status": "mismatch",
+        "expected": exp_raw,
+        "submitted": sub_raw,
+        "explanation": f"'{sub_raw}' does not match '{exp_raw}'.",
+    }
+
+
+def _allowed_word_forms(target_word: str, pos: Optional[str] = None) -> set:
+    """Exact inflections & US/UK spelling variants allowed for `target_word` (excludes derivatives)."""
+    tw = re.sub(r"^[^A-Za-z0-9]+|[^A-Za-z0-9]+$", "", str(target_word or "")).lower()
+    if not tw:
+        return set()
+    return _regular_inflections(tw, pos=pos)
+
+
+# Multi-cue contextual sense inventory for polysemous high-frequency English words.
+# Each cue group carries weighted domain/syntactic signals so interpretation examines
+# the WHOLE sentence rather than a single brittle keyword.
+_POLYSEMOUS_SENSES: Dict[str, List[Dict[str, Any]]] = {
+    "capital": [
+        {"sense": "city", "label": "seat of government / main city",
+         "cues": ("city", "country", "nation", "government", "parliament", "embassy", "minister", "moved to", "flew to", "visited", "live in", "lived in", "located in", "state", "province", "map", "population", "delhi", "paris", "london", "tokyo", "berlin", "rome", "madrid", "ottawa", "canberra", "washington")},
+        {"sense": "finance", "label": "financial funds / invested wealth",
+         "cues": ("raise", "raised", "invest", "investment", "investor", "startup", "company", "business", "firm", "fund", "funds", "venture", "equity", "working", "human", "return on", "debt", "loan", "bank", "million", "billion", "dollar", "rupee", "euro", "assets", "market")},
+        {"sense": "letter", "label": "uppercase letter",
+         "cues": ("letter", "letters", "uppercase", "sentence", "name", "start", "begin", "starts", "begins", "spell", "write", "alphabet", "font", "title", "lowercase")},
+        {"sense": "punishment", "label": "involving the death penalty",
+         "cues": ("punishment", "penalty", "crime", "offence", "offense", "murder", "court", "law", "abolish", "abolished", "death")},
+    ],
+    "bank": [
+        {"sense": "finance", "label": "financial institution",
+         "cues": ("account", "loan", "money", "deposit", "withdraw", "balance", "branch", "credit", "debit", "mortgage", "interest", "transfer", "check", "cheque", "atm", "savings", "cash", "teller", "central", "finance", "manager", "opened", "closed", "robbed")},
+        {"sense": "river", "label": "edge of a river or lake",
+         "cues": ("river", "stream", "lake", "pond", "canal", "shore", "water", "muddy", "grassy", "steep", "sat", "walked", "stood", "along", "picnic", "fishing", "boat", "flooded", "overflowed", "trees", "sand", "erosion", "opposite", "south", "north")},
+        {"sense": "rely_verb", "label": "rely on / count on (verb)",
+         "cues": ("bank on", "banking on", "banked on", "count on", "rely on", "depend on")},
+    ],
+    "light": [
+        {"sense": "illumination", "label": "brightness / visible illumination",
+         "cues": ("sun", "sunlight", "lamp", "bulb", "room", "dark", "bright", "shine", "shone", "shining", "glow", "window", "beam", "switch", "turned on", "turned off", "shadow", "morning", "ray", "rays", "electric", "traffic", "green", "red")},
+        {"sense": "weight", "label": "not heavy / easy to carry",
+         "cues": ("heavy", "carry", "lift", "box", "bag", "suitcase", "luggage", "feather", "weight", "backpack", "jacket", "coat", "fabric", "meal", "lunch", "dinner", "snack", "breakfast", "easy to")},
+        {"sense": "ignite_verb", "label": "set fire to / ignite (verb)",
+         "cues": ("candle", "fire", "match", "stove", "campfire", "lantern", "torch", "lit", "lighting")},
+        {"sense": "colour_shade", "label": "pale shade of a colour",
+         "cues": ("blue", "green", "pink", "grey", "gray", "brown", "yellow", "shade", "colour", "color", "shirt", "dress", "eyes", "hair")},
+    ],
+    "issue": [
+        {"sense": "problem", "label": "problem, concern, or debate topic",
+         "cues": ("problem", "serious", "major", "urgent", "solve", "resolve", "address", "fix", "technical", "safety", "privacy", "security", "climate", "health", "political", "social", "economic", "raise", "raised", "debate", "concern", "bug", "error")},
+        {"sense": "publication", "label": "edition of a magazine, journal, or stamp",
+         "cues": ("magazine", "journal", "newspaper", "newsletter", "latest", "march", "april", "may", "june", "july", "monthly", "weekly", "special", "back", "edition", "published", "cover", "read", "stamp", "coin")},
+        {"sense": "supply_verb", "label": "officially give out or publish (verb)",
+         "cues": ("issued", "warning", "statement", "visa", "passport", "refund", "ticket", "invoice", "receipt", "licence", "license", "permit", "order", "notice", "report", "certificate", "fine", "recall")},
+    ],
+    "record": [
+        {"sense": "achievement", "label": "best-ever measured achievement",
+         "cues": ("world", "broke", "broken", "break", "beat", "beaten", "set", "new", "olympic", "national", "fastest", "highest", "longest", "score", "time", "temperature", "rainfall", "sales", "attendance")},
+        {"sense": "documentation", "label": "written or stored account/data",
+         "cues": ("keep", "kept", "medical", "criminal", "driving", "academic", "student", "official", "public", "tax", "financial", "attendance", "file", "files", "database", "register", "log", "history", "track", "off the", "on the")},
+        {"sense": "capture_verb", "label": "capture audio/video/data (verb)",
+         "cues": ("recorded", "recording", "voice", "audio", "video", "song", "album", "podcast", "interview", "studio", "microphone", "camera", "tape", "session", "lecture")},
+        {"sense": "music_disc", "label": "vinyl disc / music release",
+         "cues": ("vinyl", "album", "turntable", "player", "store", "shop", "needle", "played", "track", "hit")},
+    ],
+    "present": [
+        {"sense": "time", "label": "current time / happening now",
+         "cues": ("at present", "past", "future", "tense", "moment", "now", "situation", "time", "until", "up to", "currently")},
+        {"sense": "gift", "label": "a gift given to someone",
+         "cues": ("birthday", "wedding", "holiday", "christmas", "wrapped", "opened", "bought", "give", "gave", "received", "gift", "surprise", "box", "ribbon", "thank")},
+        {"sense": "attendance", "label": "physically in attendance / existing",
+         "cues": ("meeting", "class", "room", "court", "ceremony", "everyone", "all", "members", "students", "absent", "were", "was", "are", "is")},
+        {"sense": "show_verb", "label": "give, show, or deliver formally (verb)",
+         "cues": ("presented", "presenting", "award", "prize", "findings", "results", "report", "slides", "talk", "paper", "evidence", "case", "plan", "proposal", "passport", "ticket", "id", "to the board", "to the class")},
+    ],
+    "subject": [
+        {"sense": "school_topic", "label": "academic discipline or school course",
+         "cues": ("school", "college", "university", "favourite", "favorite", "study", "studying", "exam", "teacher", "maths", "math", "science", "history", "biology", "physics", "chemistry", "english", "course", "grade", "taught")},
+        {"sense": "topic", "label": "topic of discussion, email, or research",
+         "cues": ("email", "line", "matter", "discussion", "changed", "change", "conversation", "debate", "book", "article", "speech", "research", "sensitive", "delicate", "drop")},
+        {"sense": "grammar", "label": "grammatical subject of a clause",
+         "cues": ("sentence", "verb", "clause", "predicate", "grammar", "singular", "plural", "agreement", "noun", "pronoun", "object")},
+        {"sense": "participant", "label": "person studied in an experiment / citizen",
+         "cues": ("study", "experiment", "trial", "participants", "test", "research", "crown", "king", "queen", "monarch", "loyal", "kingdom")},
+        {"sense": "exposed_to", "label": "affected by or dependent on",
+         "cues": ("subject to", "change", "approval", "availability", "delay", "terms", "conditions", "taxes", "fees", "errors")},
+    ],
+    "object": [
+        {"sense": "thing", "label": "physical item or material thing",
+         "cues": ("small", "large", "heavy", "metal", "wooden", "shiny", "round", "sharp", "glass", "flying", "moving", "found", "picked up", "held", "placed", "identified", "unidentified", "physical", "solid")},
+        {"sense": "protest_verb", "label": "express disagreement or oppose (verb)",
+         "cues": ("objected", "objecting", "object to", "strongly", "firmly", "proposal", "plan", "rule", "decision", "lawyer", "judge", "court", "witness", "unfair", "raising", "tax", "fee")},
+        {"sense": "goal", "label": "aim, purpose, or intention",
+         "cues": ("object of", "exercise", "game", "lesson", "study", "main", "primary", "purpose", "goal", "objective")},
+        {"sense": "grammar", "label": "grammatical object of a verb or preposition",
+         "cues": ("direct", "indirect", "transitive", "verb", "preposition", "sentence", "clause", "grammar", "pronoun", "subject")},
+    ],
+    "fine": [
+        {"sense": "penalty", "label": "monetary penalty for breaking a rule",
+         "cues": ("pay", "paid", "paying", "parking", "speeding", "traffic", "library", "late", "overdue", "imposed", "charged", "issued", "police", "court", "heavy", "steep", "hefty", "dollar", "dollars", "rupees", "pounds", "euros", "penalty", "ticket", "a fine")},
+        {"sense": "satisfactory", "label": "acceptable, well, or satisfactory",
+         "cues": ("feeling", "feel", "felt", "looks", "sounds", "tastes", "weather", "health", "morning", "tomorrow", "totally", "perfectly", "doing", "i'm", "i am", "she's", "he's", "we're", "that's", "works")},
+        {"sense": "delicate", "label": "very thin, delicate, or high quality",
+         "cues": ("sand", "powder", "dust", "hair", "lines", "print", "silk", "china", "dining", "art", "wine", "grain", "mesh", "detail", "brush", "thread", "quality", "craftsmanship")},
+    ],
+    "run": [
+        {"sense": "physical_move", "label": "move quickly on foot",
+         "cues": ("fast", "miles", "kilometres", "kilometers", "marathon", "park", "track", "morning", "bus", "train", "jog", "race", "ran", "running", "legs", "shoes", "breath", "stamina")},
+        {"sense": "manage", "label": "operate, direct, or manage an organisation",
+         "cues": ("business", "company", "shop", "store", "cafe", "restaurant", "hotel", "farm", "team", "project", "department", "programme", "program", "server", "software", "app", "system", "code", "script", "machine", "engine")},
+        {"sense": "campaign", "label": "compete for political office",
+         "cues": ("office", "president", "mayor", "governor", "senator", "election", "campaign", "re-election", "parliament", "candidate", "seat", "party")},
+        {"sense": "duration_series", "label": "continuous series or period (e.g. play, luck)",
+         "cues": ("play", "show", "broadway", "theatre", "theater", "luck", "wins", "losses", "weeks", "months", "days", "three-day", "long", "winning", "losing")},
+        {"sense": "flow_liquid", "label": "flow like water or operate continuously",
+         "cues": ("water", "tap", "faucet", "river", "tears", "blood", "ink", "paint", "nose", "dry", "out of", "into", "down")},
+    ],
+    "spring": [
+        {"sense": "season", "label": "season between winter and summer",
+         "cues": ("season", "winter", "summer", "autumn", "fall", "flowers", "bloom", "blossom", "march", "april", "may", "warm", "breeze", "rain", "break", "cleaning", "garden", "planting", "leaves", "birds")},
+        {"sense": "water_source", "label": "natural underground water source",
+         "cues": ("water", "hot", "mineral", "natural", "mountain", "drinking", "bottled", "valley", "forest", "stream", "thermal", "warm", "fresh", "gushed", "bubbling", "well")},
+        {"sense": "coil", "label": "elastic metal coil / mechanical device",
+         "cues": ("metal", "coil", "coiled", "mattress", "watch", "clock", "car", "suspension", "broken", "snapped", "stretched", "steel", "door", "toy", "bounce")},
+        {"sense": "jump_verb", "label": "leap or arise suddenly",
+         "cues": ("sprang", "sprung", "jumped", "leapt", "feet", "out of bed", "to mind", "into action", "up from", "forward", "surprise", "back")},
+    ],
+    "address": [
+        {"sense": "location", "label": "mailing/street location or digital address",
+         "cues": ("home", "street", "house", "office", "postal", "mailing", "email", "ip", "web", "url", "delivery", "shipping", "billing", "write down", "send", "live", "change of", "wrong", "new", "form", "postcode", "zip", "pincode")},
+        {"sense": "solve_verb", "label": "deal with or tackle a problem/issue",
+         "cues": ("problem", "issue", "issues", "concern", "concerns", "feedback", "challenge", "challenges", "shortage", "gap", "risk", "complaint", "question", "needs", "inequality", "climate", "urgent", "directly", "immediately")},
+        {"sense": "speech", "label": "formal speech or speak to an audience",
+         "cues": ("audience", "crowd", "parliament", "nation", "conference", "assembly", "graduates", "students", "keynote", "formal", "delivered", "gave", "opening", "welcome", "closing", "addressed the")},
+    ],
+}
+
+
+def analyze_contextual_meaning(sentence: str, target_word: str) -> Dict[str, Any]:
+    """Determine which sense of a polysemous word fits the COMPLETE sentence.
+
+    Returns status `'matched'`, `'ambiguous'`, `'uncertain'`, or `'not_found'`.
+    Never invents a meaning when context is insufficient.
+    """
+    tw = re.sub(r"^[^A-Za-z0-9]+|[^A-Za-z0-9]+$", "", str(target_word or "")).lower()
     s = str(sentence or "").strip()
-    issues: List[str] = []
+    sl = s.lower()
+    senses = _POLYSEMOUS_SENSES.get(tw)
+    if not senses:
+        return {
+            "target_word": target_word,
+            "sentence": s,
+            "status": "not_found",
+            "sense": None,
+            "sense_label": None,
+            "confidence": 0.0,
+            "candidates": [],
+            "explanation": f"No multi-sense inventory entry is registered for '{target_word}'.",
+        }
+    allowed = _allowed_word_forms(tw)
+    tokens = set(re.findall(r"[a-z]+(?:'[a-z]+)?", sl))
+    if not (tokens & allowed):
+        # Also allow irregular past forms like sprang/sprung
+        extra = {"spring": {"sprang", "sprung"}, "run": {"ran", "running"}, "light": {"lit", "lighting"}}.get(tw, set())
+        if not (tokens & extra):
+            return {
+                "target_word": target_word,
+                "sentence": s,
+                "status": "not_found",
+                "sense": None,
+                "sense_label": None,
+                "confidence": 0.0,
+                "candidates": [],
+                "explanation": f"The sentence does not contain '{target_word}' (or a valid inflection).",
+            }
+    # Syntactic cues complement lexical collocations (never rely on a single keyword alone)
+    scored: List[Tuple[float, Dict[str, Any], List[str]]] = []
+    for entry in senses:
+        hits: List[str] = []
+        score = 0.0
+        for cue in entry["cues"]:
+            if " " in cue:
+                if re.search(rf"\b{re.escape(cue)}\b", sl):
+                    score += 2.0
+                    hits.append(cue)
+            elif cue in tokens:
+                score += 1.0
+                hits.append(cue)
+        # Light syntactic bonuses (multi-signal disambiguation)
+        if tw == "fine" and entry["sense"] == "penalty" and re.search(r"\b(a|the|an|\$\d+)\s+fine\b", sl):
+            score += 1.5
+            hits.append("noun-phrase 'a fine'")
+        if tw == "issue" and entry["sense"] == "supply_verb" and re.search(r"\b(will|to|has|have|was|were)\s+(be\s+)?issu(?:e|ed)\b", sl):
+            score += 1.2
+            hits.append("verb frame")
+        if tw == "present" and entry["sense"] == "show_verb" and re.search(r"\b(will|to|shall|can|should)\s+present\b", sl):
+            score += 1.2
+            hits.append("verb frame")
+        if tw == "object" and entry["sense"] == "protest_verb" and re.search(r"\bobject(?:ed|s|ing)?\s+to\b", sl):
+            score += 2.2
+            hits.append("'object to'")
+        if tw == "address" and entry["sense"] == "solve_verb" and re.search(r"\b(to|will|must|should|can|need to|needs to)\s+address\b", sl):
+            score += 1.5
+            hits.append("verb frame")
+        if tw == "bank" and entry["sense"] == "river" and re.search(r"\bbank\s+of\s+the\b", sl):
+            score += 1.8
+            hits.append("'bank of the'")
+        if tw == "capital" and entry["sense"] == "city" and re.search(r"\bcapital\s+of\s+[a-z]+", sl):
+            score += 2.0
+            hits.append("'capital of'")
+        if tw == "spring" and entry["sense"] == "season" and re.search(r"\bin\s+(?:the\s+)?spring\b", sl):
+            score += 1.5
+            hits.append("'in spring'")
+        scored.append((score, entry, hits))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    top_score, top_entry, top_hits = scored[0]
+    second_score, second_entry, _ = scored[1] if len(scored) > 1 else (0.0, None, [])
+
+    if top_score < 1.0:
+        return {
+            "target_word": target_word,
+            "sentence": s,
+            "status": "uncertain",
+            "sense": None,
+            "sense_label": None,
+            "confidence": 0.0,
+            "candidates": [e["sense"] for e in senses],
+            "explanation": (
+                f"There isn't enough context in this sentence to tell which meaning of '{target_word}' is intended. "
+                f"Add surrounding details to clarify it."
+            ),
+        }
+    if second_entry and second_score >= 1.0 and (top_score - second_score) <= 0.5:
+        return {
+            "target_word": target_word,
+            "sentence": s,
+            "status": "ambiguous",
+            "sense": None,
+            "sense_label": None,
+            "confidence": 0.45,
+            "candidates": [top_entry["sense"], second_entry["sense"]],
+            "explanation": (
+                f"'{target_word}' could reasonably mean either '{top_entry['label']}' or '{second_entry['label']}' "
+                f"in this sentence — add more context to distinguish them."
+            ),
+        }
+    conf = min(0.95, round(0.55 + 0.1 * min(4.0, top_score - second_score), 2))
+    return {
+        "target_word": target_word,
+        "sentence": s,
+        "status": "matched",
+        "sense": top_entry["sense"],
+        "sense_label": top_entry["label"],
+        "confidence": conf,
+        "candidates": [top_entry["sense"]],
+        "explanation": f"In this sentence, '{target_word}' means '{top_entry['label']}' (context signals: {', '.join(top_hits[:4])}).",
+    }
+
+
+def evaluate_sentence_deterministic(
+    sentence: str,
+    target_word: Optional[str] = None,
+    *,
+    expected_pos: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Deterministic baseline checks separating mandatory errors from optional style suggestions.
+
+    Preserves the learner's original sentence verbatim and checks exact word-form validity
+    (never accepting wrong derivatives like 'developer' for 'develop').
+    """
+    s = str(sentence or "").strip()
+    sl = s.lower()
+    mandatory_issues: List[Dict[str, str]] = []
+    optional_suggestions: List[Dict[str, str]] = []
     tips: List[str] = []
-    uses_target = None
+    uses_target: Optional[bool] = None
+    word_form_check: Optional[Dict[str, Any]] = None
+
     if target_word:
         tw = target_word.strip().lower()
-        uses_target = bool(re.search(rf"\b{re.escape(tw)}\w*\b", s.lower()))
-        if not uses_target:
-            issues.append(f"Your sentence does not include the target word '{target_word}'.")
-            tips.append(f"Try adding '{target_word}' in a concrete situation you know well.")
-    if s and not s[0].isupper():
-        issues.append("Start the sentence with a capital letter.")
-    if s and s[-1] not in ".!?":
-        issues.append("End the sentence with punctuation (., !, or ?).")
-    if len(s.split()) < 4:
-        issues.append("The sentence is very short — add context so the word's meaning is clear.")
+        allowed = _allowed_word_forms(tw, pos=expected_pos)
+        # Word tokens preserving apostrophes inside contractions
+        sent_tokens = re.findall(r"[a-z]+(?:'[a-z]+)?", sl)
+        uses_target = any(tok in allowed for tok in sent_tokens)
+        if uses_target:
+            matched_tok = next(tok for tok in sent_tokens if tok in allowed)
+            word_form_check = validate_word_form(tw, matched_tok, pos=expected_pos, allow_inflections=True)
+        else:
+            # Check whether learner accidentally used a derivative (e.g. 'developer' instead of 'develop')
+            deriv_hit = next((tok for tok in sent_tokens if _is_derivational_relative(tw, tok)), None)
+            if deriv_hit:
+                word_form_check = validate_word_form(tw, deriv_hit, pos=expected_pos, allow_inflections=True)
+                mandatory_issues.append({
+                    "category": "vocabulary_usage",
+                    "span": deriv_hit,
+                    "message": word_form_check["explanation"],
+                })
+                tips.append(f"Use '{target_word}' itself (or an inflection like its tense/plural), not '{deriv_hit}'.")
+            else:
+                mandatory_issues.append({
+                    "category": "vocabulary_usage",
+                    "message": f"Your sentence does not include the target word '{target_word}'.",
+                })
+                tips.append(f"Try adding '{target_word}' in a concrete situation you know well.")
+
+    if s:
+        # Mandatory grammar & mechanics checks
+        if not s[0].isupper():
+            mandatory_issues.append({"category": "grammar", "message": "Start the sentence with a capital letter."})
+        if s[-1] not in ".!?":
+            mandatory_issues.append({"category": "grammar", "message": "End the sentence with punctuation (., !, or ?)."})
+        # Subject-verb agreement checks
+        for pat, msg in (
+            (r"\b(he|she|it)\s+(go|do|have|grow|run|make|take|want|need|like|play|work|study|eat|walk|write|speak|read|know)\b",
+             "Subject-verb agreement: singular 'he/she/it' takes the '-s' form in the present simple (e.g., 'she goes', 'he grows')."),
+            (r"\b(they|we|i|you)\s+(goes|does|has|grows|runs|makes|takes|wants|needs|likes|plays|works|studies|eats|walks|writes|speaks|reads|knows)\b",
+             "Subject-verb agreement: 'I/you/we/they' use the base verb form in the present simple."),
+            (r"\b(corn|water|rice|wheat|milk|bread|money|information|advice|furniture|luggage)\s+are\b",
+             "Uncountable nouns take a singular verb ('is', not 'are')."),
+            (r"\b(didn't|did|doesn't|does|don't|do)\s+(went|grew|saw|ate|gave|wrote|took|made|ran|knew|spoke|broke|chose|bought|came|said|[a-z]{3,}ed)\b",
+             "After 'do/does/did', use the base verb form (e.g., 'didn't go', not 'didn't went')."),
+            (r"\b(has|have|had)\s+(grew|went|saw|ate|wrote|gave|took|began|drank|drove|spoke|broke|chose|growed)\b",
+             "After 'have/has/had', use the past participle (e.g., 'has grown', 'have gone')."),
+            (r"\b(will|can|should|must|could|would|may|might)\s+(grows|grew|grown|goes|went|makes|made|takes|took|runs|ran|has|was|were|is|are)\b",
+             "After a modal verb (will/can/should/must…), use the base form of the verb."),
+            (r"\b(a)\s+(?:apple|orange|egg|umbrella|elephant|idea|hour|honest|exam|island|issue|office|option|answer|event|ocean|owl|eagle)\b",
+             "Use 'an' before a vowel sound (e.g., 'an apple', 'an hour')."),
+            (r"\b(an)\s+(?:book|car|dog|cat|house|table|university|european|one|user|uniform|teacher|student|farmer|plant|jacket|bank)\b",
+             "Use 'a' before a consonant sound (e.g., 'a book', 'a university')."),
+            (r"\b(growed|goed|runned|writed|studyed|badder|gooder|bestest|worsest|childs|peoples|informations|advices|furnitures|luggages)\b",
+             "Check the irregular verb, comparative, or uncountable noun form."),
+            (r"\b(married\s+with|depend\s+of|interested\s+on|good\s+in\s+english|listen\s+(?:the|a|my|your)\b|discuss\s+about)\b",
+             "Check the preposition pattern (e.g., 'depend on', 'interested in', 'good at', 'listen to', 'discuss [topic]')."),
+            (r"\b(recieve|seperate|definately|occured|untill|wich|becuase|teh|thier|freind|goverment|enviroment|excersise|acheive|beleive|tommorow|accomodate)\b",
+             "Check the spelling of that word."),
+        ):
+            m = re.search(pat, sl)
+            if m:
+                mandatory_issues.append({"category": "grammar" if "spelling" not in msg.lower() else "spelling", "span": m.group(0), "message": msg})
+        # Optional style / awkward-but-valid observations (NEVER mark sentence invalid!)
+        if len(s.split()) < 4:
+            optional_suggestions.append({
+                "category": "awkward_but_valid",
+                "message": "The sentence is very short — adding context will make the word's meaning clearer.",
+            })
+        if re.search(r"\bvery\s+very\b", sl):
+            optional_suggestions.append({
+                "category": "style_suggestion",
+                "message": "This is grammatically valid; a stronger single adjective can sound more natural than repeating 'very'.",
+            })
+        if re.search(r"\b(in order to)\b", sl):
+            optional_suggestions.append({
+                "category": "style_suggestion",
+                "message": "'In order to' is grammatically correct; 'to' is often more concise.",
+            })
+        if re.search(r"\b(at this point in time|due to the fact that)\b", sl):
+            optional_suggestions.append({
+                "category": "style_suggestion",
+                "message": "Your wording is valid; shorter phrasing like 'now' or 'because' can feel more natural.",
+            })
+        if re.search(r"\b(i am having a|i am knowing|it is containing)\b", sl):
+            optional_suggestions.append({
+                "category": "awkward_but_valid",
+                "message": "In standard English, stative verbs like 'know', 'own', or 'contain' usually sound more natural in the simple form (e.g., 'I know', 'it contains').",
+            })
+
+    issues = [i["message"] for i in mandatory_issues] + [o["message"] for o in optional_suggestions]
+    is_valid = len(mandatory_issues) == 0
     return {
         "sentence": s,
+        "original_sentence": s,
         "target_word": target_word,
         "uses_target_word": uses_target,
+        "is_grammatically_valid": is_valid,
+        "mandatory_issues": mandatory_issues,
+        "optional_suggestions": optional_suggestions,
+        "word_form_check": word_form_check,
         "grammar_checks": issues,
         "tips": tips,
         "source": "deterministic_check",
@@ -564,9 +1231,9 @@ def _sentence_uses_verb_validly(sentence: str, target_word: Optional[str] = None
             return False
     if target_word:
         tw = target_word.strip().lower()
-        stem = tw[:-1] if len(tw) > 4 and tw.endswith("e") else tw
-        pat = _IRREGULAR_VERB_FORMS.get(tw, rf"\b{re.escape(stem)}\w*\b")
-        if not re.search(pat, sl):
+        allowed = _allowed_word_forms(tw)
+        tokens = set(re.findall(r"[a-z]+(?:'[a-z]+)?", sl))
+        if not (tokens & allowed):
             return False
     return len(sl.split()) >= 4 and bool(re.search(r"[a-z]{2,}", s))
 
@@ -1066,13 +1733,17 @@ def build_deterministic_reply(
         return "\n\n".join(lines)
 
     if mode == "sentence_coach" and sentence_check:
-        lines.append(f"**Sentence check:** \"{sentence_check['sentence']}\"")
+        lines.append(f"**Original sentence:** \"{sentence_check.get('original_sentence', sentence_check['sentence'])}\"")
         if sentence_check["uses_target_word"] is True:
-            lines.append(f"Good — you included the target word **{sentence_check['target_word']}**.")
-        if sentence_check["grammar_checks"]:
-            lines.append("**Points to improve:**\n- " + "\n- ".join(sentence_check["grammar_checks"]))
+            lines.append(f"Target word **{sentence_check['target_word']}** is used.")
+        mand = sentence_check.get("mandatory_issues") or []
+        opts = sentence_check.get("optional_suggestions") or []
+        if mand:
+            lines.append("**Fixes needed:**\n- " + "\n- ".join(f"[{i['category'].replace('_', ' ')}] {i['message']}" for i in mand))
         else:
-            lines.append("Basic punctuation and structure look clean. For deeper nuance feedback, live AI coaching will run when provider credentials are active.")
+            lines.append("Your sentence is grammatically valid based on deterministic checks.")
+        if opts:
+            lines.append("**Optional style suggestions (not errors):**\n- " + "\n- ".join(o["message"] for o in opts))
         if sentence_check["tips"]:
             lines.append("**Tip:** " + " ".join(sentence_check["tips"]))
         return "\n\n".join(lines)

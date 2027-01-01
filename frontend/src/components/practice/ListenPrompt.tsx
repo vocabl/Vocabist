@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Pressable, ActivityIndicator } from 'react-native';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 import { Icon } from '../Icon';
-import { playExampleSentence, playWordPronunciation, type WordAudio } from '@/src/utils/audio';
+import { playExampleSentence, playWordPronunciation, stopAudio, type WordAudio } from '@/src/utils/audio';
 
 type Props = {
   wordId: string; headword: string; onUnavailable: () => void;
@@ -23,11 +23,32 @@ export function ListenPrompt({ wordId, headword, onUnavailable, sentence, exampl
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [played, setPlayed] = useState(false);
+  const itemKey = `${wordId}:${sentence ?? ''}:${exampleIndex ?? ''}`;
+  const [prevKey, setPrevKey] = useState(itemKey);
+  if (prevKey !== itemKey) {
+    setPrevKey(itemKey);
+    setAudio(null);
+    setLoading(false);
+    setFailed(false);
+    setPlayed(false);
+  }
+  const aliveRef = useRef(true);
+  const reqRef = useRef(0);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    reqRef.current += 1;
+    return () => {
+      aliveRef.current = false;
+      stopAudio();
+    };
+  }, [itemKey]);
 
   const what = sentence ? 'sentence' : 'word';
 
   const play = async (slow = false) => {
     if (loading) return;
+    const myReq = ++reqRef.current;
     setLoading(true);
     setFailed(false);
     try {
@@ -36,13 +57,16 @@ export function ListenPrompt({ wordId, headword, onUnavailable, sentence, exampl
         ok = (await playExampleSentence(wordId, sentence, exampleIndex ?? 0, slow)) !== 'none';
       } else {
         const res = await playWordPronunciation(wordId, headword, undefined, audio, slow);
-        if (res.audio) setAudio(res.audio);
+        if (aliveRef.current && reqRef.current === myReq && res.audio) setAudio(res.audio);
         ok = res.source !== 'none';
       }
+      if (!aliveRef.current || reqRef.current !== myReq) return;
       if (!ok) setFailed(true);
       else setPlayed(true);
+    } catch {
+      if (aliveRef.current && reqRef.current === myReq) setFailed(true);
     } finally {
-      setLoading(false);
+      if (aliveRef.current && reqRef.current === myReq) setLoading(false);
     }
   };
 

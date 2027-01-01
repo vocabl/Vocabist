@@ -437,3 +437,146 @@ def test_identical_template_definitions_keep_pairs_unique():
         # any masked clue is unique; every other clue is the word's own synonym or definition
         for c in defs:
             assert c["text"].startswith("Synonym of:") or "clear meaning of" in c["text"]
+
+
+# --------------------------------------------------------------------------- 14. Dec 31 deep-audit regressions
+def test_pair_games_have_zero_synonym_collisions_across_30_seeds():
+    """Pair boards must not contain two words that are synonyms or share a listed synonym
+    (catches the apprehensive <-> anxious shared-'uneasy' collision)."""
+    pool = _pool()
+    by_hw = {w["headword_lower"]: w for w in pool}
+    for seed in range(30):
+        for gid in ("match_cards", "memory_cards"):
+            for diff in ("easy", "medium", "hard"):
+                payload, key = games.generate_validated_game_payload(gid, difficulty=diff, raw_words=[], seed=seed)
+                words = payload.get("words") or [c for c in payload["cards"] if c["kind"] == "word"]
+                w_objs = [by_hw[c["text"].lower()] for c in words]
+                for i in range(len(w_objs)):
+                    for j in range(i + 1, len(w_objs)):
+                        assert not games._words_collide_as_synonyms(w_objs[i], w_objs[j]), (
+                            gid, diff, seed, w_objs[i]["headword"], w_objs[j]["headword"],
+                        )
+
+
+def test_guess_the_image_clue_never_contains_distractor_word():
+    """Regresses cherish clue 'to love and protect something' offering distractor 'protect'."""
+    for seed in range(30):
+        payload, key = games.generate_validated_game_payload("guess_the_image", difficulty="medium", raw_words=[], seed=2000 + seed)
+        for card in payload["cards"]:
+            meta = key["items"][card["item_id"]]
+            target_hw = meta["headword"].lower()
+            clue = card["contextual_clue"]
+            for opt in card["options"]:
+                if opt.lower() != target_hw:
+                    assert not games._clue_contains_word(clue, opt), (seed, target_hw, opt, clue)
+
+
+def test_mcq_distractors_are_cleaned_and_have_no_self_naming_templates():
+    """Regresses Speed Blitz / Gravity showing raw 'A class is a group of students...'."""
+    template_re = re.compile(r"^(a|an|the)\s+[a-z]+\s+is\b|^to\s+[a-z]+\s+means\s+to\b", re.I)
+    for seed in range(30):
+        for gid in ("speed_blitz", "gravity_challenge"):
+            payload, key = games.generate_validated_game_payload(gid, difficulty="medium", raw_words=[], seed=3000 + seed)
+            items = payload.get("questions") or payload.get("waves") or []
+            for it in items:
+                assert len(it["options"]) == 4
+                for opt in it["options"]:
+                    assert not template_re.match(opt.strip()), (gid, seed, it["headword"], opt)
+                    assert "____" not in opt or opt == key["items"][it["item_id"]]["correct_text"]
+
+
+def test_paused_session_rejects_submit_attempt_and_duration_bonus_gated():
+    store = games.GameStore()
+    s = store.create_session("u_pause", "speed_blitz", difficulty="easy", raw_words=[])
+    q0 = s["payload"]["questions"][0]
+    store.update_state("u_pause", s["id"], "pause")
+    try:
+        store.submit_attempt("u_pause", s["id"], item_id=q0["item_id"], answer=0, response_ms=500)
+        assert False, "paused session accepted submit_attempt"
+    except ValueError as e:
+        assert "session_not_playable:paused" in str(e)
+    store.update_state("u_pause", s["id"], "resume")
+    # Answer everything wrong -> completion time bonus must NOT be awarded when correct_count == 0
+    for q in s["payload"]["questions"]:
+        key_item = store._answer_keys[s["id"]]["items"][q["item_id"]]
+        wrong_idx = (int(key_item["correct_index"]) + 1) % len(q["options"])
+        store.submit_attempt("u_pause", s["id"], item_id=q["item_id"], answer=wrong_idx, response_ms=500)
+    summary = store.complete_session("u_pause", s["id"], duration_ms=0)
+    assert summary["correct_count"] == 0
+    assert summary["score"] == 0
+
+
+def test_in_memory_repo_idempotency_isolated_per_user():
+    import asyncio
+
+    async def _run():
+        repo = gr.InMemoryGameRepository()
+        s_a = await repo.create_session("user_a", "rapid_fire", difficulty="easy", raw_words=[])
+        item_id = s_a["payload"]["rounds"][0]["item_id"]
+        res_a = await repo.submit_attempt(
+            "user_a", s_a["id"], item_id=item_id, answer=0, response_ms=500, idempotency_key="same_key",
+        )
+        assert res_a["score"] >= 0
+        try:
+            await repo.submit_attempt(
+                "user_b", s_a["id"], item_id=item_id, answer=0, response_ms=500, idempotency_key="same_key",
+            )
+            assert False, "user_b leaked user_a idempotent response"
+        except LookupError:
+            pass
+
+    asyncio.run(_run())
+
+
+def test_streak_ending_yesterday_total_correct_and_challenge_past_8_sessions():
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
+    rows = []
+    # 3 consecutive days ending yesterday (today not played yet) -> streak MUST be 3, not 1
+    for days_ago in (1, 2, 3):
+        ts = (now - timedelta(days=days_ago)).isoformat()
+        rows.append({
+            "id": f"s_d{days_ago}", "game_id": "speed_blitz", "status": "completed",
+            "score": 200, "accuracy": 80.0, "correct_count": 4, "attempted_count": 5,
+            "completed_at": ts, "started_at": ts,
+        })
+    # Add an active session with correct_count=99 -> must NOT inflate total_correct
+    rows.append({
+        "id": "s_active", "game_id": "speed_blitz", "status": "active",
+        "score": 500, "accuracy": 100.0, "correct_count": 99, "attempted_count": 99,
+        "completed_at": None, "started_at": now.isoformat(),
+        "expires_at": (now + timedelta(hours=2)).isoformat(),
+    })
+    stats = gr._compute_stats_from_sessions(rows, "supabase")
+    assert stats["current_streak_days"] == 3, stats
+    assert stats["total_correct"] == 12, stats
+
+    # Daily challenge completed today stays completed even after 10 newer sessions are played
+    keys = list(games.GAME_REGISTRY.keys())
+    challenge_id = keys[(now.date().toordinal() + 2) % len(keys)]
+    all_sessions = [
+        {"id": f"new_{i}", "game_id": "word_builder", "status": "completed",
+         "score": 100, "accuracy": 100.0, "correct_count": 1, "attempted_count": 1,
+         "completed_at": now.isoformat(), "started_at": now.isoformat()}
+        for i in range(10)
+    ] + [{
+        "id": "chal_today", "game_id": challenge_id, "status": "completed",
+        "score": 300, "accuracy": 90.0, "correct_count": 9, "attempted_count": 10,
+        "completed_at": now.isoformat(), "started_at": now.isoformat(),
+    }]
+    hub = gr._build_hub(stats, all_sessions[:8], "supabase", all_sessions=all_sessions)
+    assert hub["daily_challenge"]["completed"] is True
+
+
+def test_proposed_migration_042_covers_game_daily_challenges():
+    sql_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "migrations", "proposed", "042_games_expansion.sql",
+    )
+    sql = open(sql_path, encoding="utf-8").read()
+    for tbl in ("public.game_sessions", "public.social_challenges", "public.game_daily_challenges"):
+        assert tbl in sql, f"{tbl} missing from proposed migration 042"
+    for gid in ALL_GAMES:
+        assert sql.count(f"'{gid}'") >= 3, f"{gid} missing from one of the 3 CHECK constraints"
+

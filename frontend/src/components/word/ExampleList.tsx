@@ -1,10 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Pressable, ActivityIndicator } from 'react-native';
 import { makeStyles, stageTones, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 import { Icon } from '../Icon';
 import { highlightWord } from '@/src/utils/highlight';
-import { playExampleSentence, type PlaySource } from '@/src/utils/audio';
+import { playExampleSentence, stopAudio, type PlaySource } from '@/src/utils/audio';
 import { selectHaptic } from '@/src/utils/feedback';
 
 type Props = { wordId: string; headword: string; examples: string[] };
@@ -19,6 +19,23 @@ export function ExampleList({ wordId, headword, examples }: Props) {
   const [state, setState] = useState<Record<number, RowState>>({});
   const [clozeMode, setClozeMode] = useState(false);
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
+  const [prevWordId, setPrevWordId] = useState(wordId);
+  if (prevWordId !== wordId) {
+    setPrevWordId(wordId);
+    setState({});
+    setRevealed({});
+  }
+  const aliveRef = useRef(true);
+  const reqRef = useRef(0);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    reqRef.current += 1;
+    return () => {
+      aliveRef.current = false;
+      stopAudio();
+    };
+  }, [wordId]);
 
   const hasMatchableWord = useMemo(
     () => examples.some((ex) => highlightWord(ex, headword).some((seg) => seg.match)),
@@ -41,8 +58,10 @@ export function ExampleList({ wordId, headword, examples }: Props) {
 
   const play = async (i: number) => {
     if (state[i]?.loading) return;
+    const myReq = ++reqRef.current;
     setState((s) => ({ ...s, [i]: { loading: true, source: null } }));
     const source = await playExampleSentence(wordId, examples[i], i);
+    if (!aliveRef.current || reqRef.current !== myReq) return;
     setState((s) => ({ ...s, [i]: { loading: false, source } }));
   };
 

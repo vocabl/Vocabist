@@ -86,10 +86,10 @@ test('drill screen: listen per part, repeat counter, practised event, no recordi
 test('generated content audio falls back to device speech and stops asking after 503 or 429', () => {
   const a = src('src/utils/audio.ts');
   assert.match(a, /export async function playContentText/);
-  assert.match(a, /status === 503 \|\| status === 429\) contentAudioOff = true/);
+  assert.match(a, /status === 503 \|\| status === 429\) contentAudioCooldownUntil = Date\.now\(\) \+ CONTENT_AUDIO_COOLDOWN_MS/);
   assert.match(a, /speakOnDevice\(text, await getPreferredAccent\(\), slow, untilDone, maxMs\)/);
   // long listening turns come as several clips, played in order; Stop ends the sequence
-  assert.match(a, /\$\{audioPath\}&chunk=\$\{j\}/);
+  assert.match(a, /\$\{audioPath\}\$\{sep\}chunk=\$\{j\}/);
   assert.match(a, /waitForFileEnd\(60_000, stopped\)/);
   assert.match(a, /stopCount \+= 1;/);
 });

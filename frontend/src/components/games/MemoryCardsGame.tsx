@@ -32,16 +32,34 @@ export function MemoryCardsGame({
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error' | 'info'; message: string } | null>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
   const flipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingFlipRef = useRef<(() => void) | null>(null);
+  const lockRef = useRef(false);
   const turnStart = useRef(0);
   const popAnims = useRef<Record<string, Animated.Value>>({});
 
   useEffect(() => {
+    const anims = popAnims.current;
     turnStart.current = Date.now();
     AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
     return () => {
       if (flipTimer.current) clearTimeout(flipTimer.current);
+      Object.values(anims).forEach((v) => v.stopAnimation());
     };
   }, []);
+
+  useEffect(() => {
+    if (paused && flipTimer.current) {
+      clearTimeout(flipTimer.current);
+      flipTimer.current = null;
+    } else if (!paused && pendingFlipRef.current) {
+      const fn = pendingFlipRef.current;
+      pendingFlipRef.current = null;
+      flipTimer.current = setTimeout(() => {
+        flipTimer.current = null;
+        fn();
+      }, reduceMotion ? 200 : 350);
+    }
+  }, [paused, reduceMotion]);
 
   const checkPair = async (firstCard: MemCard, card: MemCard, clickedAt: number) => {
     try {
@@ -58,6 +76,7 @@ export function MemoryCardsGame({
         nextMatched.add(firstCard.pair_id);
         setMatched(nextMatched);
         setOpenIds([]);
+        lockRef.current = false;
         setLocked(false);
         turnStart.current = clickedAt;
         setFeedback({ tone: 'success', message: `Pair found! +${res.score_delta} pts` });
@@ -73,30 +92,41 @@ export function MemoryCardsGame({
         if (nextMatched.size >= totalPairs) onAllSolved();
       } else {
         setFeedback({ tone: 'error', message: 'Not a pair — remember those positions.' });
-        flipTimer.current = setTimeout(() => {
+        const flipBack = () => {
+          pendingFlipRef.current = null;
           setOpenIds([]);
+          lockRef.current = false;
           setLocked(false);
           turnStart.current = Date.now();
+        };
+        pendingFlipRef.current = flipBack;
+        flipTimer.current = setTimeout(() => {
+          flipTimer.current = null;
+          flipBack();
         }, reduceMotion ? 350 : 750);
       }
     } catch {
       setOpenIds([]);
+      lockRef.current = false;
       setLocked(false);
+      setFeedback({ tone: 'error', message: 'Network error — please flip that pair again.' });
     }
   };
 
   const reveal = (card: MemCard, clickedAt: number) => {
-    if (paused) return;
+    if (paused || lockRef.current) return;
     if (!canRevealMemoryCard(openIds, matched, card.card_id, card.pair_id, locked, 2)) return;
 
     const nextOpen = [...openIds, card.card_id];
     setOpenIds(nextOpen);
     if (nextOpen.length < 2) return;
 
+    lockRef.current = true;
     setLocked(true);
     const firstCard = cards.find((c) => c.card_id === nextOpen[0]);
     if (!firstCard) {
       setOpenIds([]);
+      lockRef.current = false;
       setLocked(false);
       return;
     }
@@ -106,9 +136,18 @@ export function MemoryCardsGame({
 
   const askHint = async () => {
     const target = cards.find((c) => !matched.has(c.pair_id) && c.kind === 'word');
-    if (!target || locked || paused) return;
-    const text = await onHint(target.pair_id);
-    setFeedback({ tone: 'info', message: `Hint: ${text}` });
+    if (!target || lockRef.current || paused) return;
+    lockRef.current = true;
+    setLocked(true);
+    try {
+      const text = await onHint(target.pair_id);
+      if (text) setFeedback({ tone: 'info', message: `Hint: ${text}` });
+    } catch {
+      setFeedback({ tone: 'error', message: 'Could not load hint right now.' });
+    } finally {
+      lockRef.current = false;
+      setLocked(false);
+    }
   };
 
   const colWidth = cards.length <= 8 ? '48%' : '31.5%';
@@ -117,7 +156,14 @@ export function MemoryCardsGame({
     <View style={styles.wrap} testID="game-memory-cards">
       <View style={styles.topRow}>
         <AppText size={13} color={colors.muted}>Tap two cards to uncover matching pairs.</AppText>
-        <Pressable onPress={askHint} style={styles.hintBtn} testID="memory-hint-button">
+        <Pressable
+          onPress={askHint}
+          disabled={paused || locked}
+          style={[styles.hintBtn, (paused || locked) && { opacity: 0.5 }]}
+          testID="memory-hint-button"
+          accessibilityRole="button"
+          accessibilityLabel="Get a hint"
+        >
           <Icon name="lightbulb-outline" size={15} color={colors.accent} />
           <AppText size={12} weight="medium" color={colors.brand}>Hint</AppText>
         </Pressable>

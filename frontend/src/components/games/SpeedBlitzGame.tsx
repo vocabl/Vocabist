@@ -34,12 +34,15 @@ export function SpeedBlitzGame({
   const { colors } = useTheme();
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [timeoutFailed, setTimeoutFailed] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
   const current = questions[index];
   const [timeLeft, setTimeLeft] = useState<number>(current?.time_limit_s ?? 12);
   const qStart = useRef(0);
+  const busyRef = useRef(false);
   const nextTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingAdvanceRef = useRef<(() => void) | null>(null);
   const submitRef = useRef<(optionIdx: number, isTimeout?: boolean) => Promise<void>>(async () => {});
 
   useEffect(() => {
@@ -49,9 +52,25 @@ export function SpeedBlitzGame({
     };
   }, []);
 
+  useEffect(() => {
+    if (paused && nextTimer.current) {
+      clearTimeout(nextTimer.current);
+      nextTimer.current = null;
+    } else if (!paused && pendingAdvanceRef.current) {
+      const fn = pendingAdvanceRef.current;
+      pendingAdvanceRef.current = null;
+      nextTimer.current = setTimeout(() => {
+        nextTimer.current = null;
+        fn();
+      }, 250);
+    }
+  }, [paused]);
+
   const submit = async (optionIdx: number, isTimeout = false) => {
-    if (!current || busy || paused) return;
+    if (!current || busyRef.current || paused) return;
+    busyRef.current = true;
     setBusy(true);
+    setTimeoutFailed(false);
     setPicked(optionIdx);
     const nowMs = Date.now();
     const elapsed = Math.max(0, nowMs - (qStart.current || nowMs));
@@ -69,7 +88,8 @@ export function SpeedBlitzGame({
             ? { tone: 'success', message: `Correct! +${res.score_delta} pts` }
             : { tone: 'error', message: `Missed. Correct: ${res.expected ?? ''}` },
       );
-      nextTimer.current = setTimeout(() => {
+      const advance = () => {
+        pendingAdvanceRef.current = null;
         if (index + 1 >= questions.length) {
           onAllSolved();
         } else {
@@ -78,12 +98,22 @@ export function SpeedBlitzGame({
           setTimeLeft(nextQ?.time_limit_s ?? 12);
           setPicked(null);
           setFeedback(null);
+          setTimeoutFailed(false);
           qStart.current = Date.now();
         }
+        busyRef.current = false;
         setBusy(false);
+      };
+      pendingAdvanceRef.current = advance;
+      nextTimer.current = setTimeout(() => {
+        nextTimer.current = null;
+        advance();
       }, 900);
     } catch {
+      busyRef.current = false;
       setBusy(false);
+      if (isTimeout) setTimeoutFailed(true);
+      setFeedback({ tone: 'error', message: 'Network error — tap an option to retry.' });
     }
   };
 
@@ -92,19 +122,20 @@ export function SpeedBlitzGame({
   });
 
   useEffect(() => {
-    if (relaxed || paused || busy || !current || !current.time_limit_s) return;
+    if (relaxed || paused || busy || timeoutFailed || !current || !current.time_limit_s) return;
+    if (timeLeft <= 0) return;
     const id = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(id);
-          submitRef.current(-1, true);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setTimeLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => clearInterval(id);
-  }, [index, relaxed, paused, busy, current]);
+  }, [index, relaxed, paused, busy, timeoutFailed, current, timeLeft]);
+
+  useEffect(() => {
+    if (relaxed || paused || busy || timeoutFailed || !current || !current.time_limit_s) return;
+    if (timeLeft === 0) {
+      submitRef.current(-1, true);
+    }
+  }, [timeLeft, relaxed, paused, busy, timeoutFailed, current]);
 
   if (!current) return null;
   const timeFrac = current.time_limit_s ? Math.max(0, timeLeft / current.time_limit_s) : 1;

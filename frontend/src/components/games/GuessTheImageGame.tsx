@@ -21,59 +21,118 @@ type Props = {
   cards: GuessImageCard[];
   paused: boolean;
   onAttempt: (itemId: string, answer: number, responseMs: number) => Promise<AttemptResult>;
+  onHint?: (itemId: string) => Promise<string>;
   onAllSolved: () => void;
 };
 
 const _nowMs = () => Date.now();
 
-export function GuessTheImageGame({ cards, paused, onAttempt, onAllSolved }: Props) {
+export function GuessTheImageGame({ cards, paused, onAttempt, onHint, onAllSolved }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const [idx, setIdx] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [showHint, setShowHint] = useState(false);
+  const [hintText, setHintText] = useState<string | null>(null);
   const [imgFailed, setImgFailed] = useState(false);
-  const [feedback, setFeedback] = useState<{ ok: boolean; expected?: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ ok: boolean; expected?: string; error?: string } | null>(null);
   const startRef = useRef(0);
+  const busyRef = useRef(false);
+  const nextTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingAdvanceRef = useRef<(() => void) | null>(null);
   const current = cards[idx];
 
   useEffect(() => {
     startRef.current = _nowMs();
   }, [idx]);
 
+  useEffect(() => () => {
+    if (nextTimer.current) clearTimeout(nextTimer.current);
+  }, []);
+
+  useEffect(() => {
+    if (paused && nextTimer.current) {
+      clearTimeout(nextTimer.current);
+      nextTimer.current = null;
+    } else if (!paused && pendingAdvanceRef.current) {
+      const fn = pendingAdvanceRef.current;
+      pendingAdvanceRef.current = null;
+      nextTimer.current = setTimeout(() => {
+        nextTimer.current = null;
+        fn();
+      }, 250);
+    }
+  }, [paused]);
+
   if (!current) return null;
 
   const choose = async (optIdx: number) => {
-    if (busy || paused || feedback) return;
+    if (busyRef.current || paused || feedback) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       const now = _nowMs();
       const elapsed = startRef.current ? Math.max(0, now - startRef.current) : 0;
       const res = await onAttempt(current.item_id, optIdx, elapsed);
       setFeedback({ ok: res.correct, expected: res.expected ? String(res.expected) : undefined });
-      setTimeout(() => {
+      const advance = () => {
+        pendingAdvanceRef.current = null;
         setFeedback(null);
+        busyRef.current = false;
         setBusy(false);
         if (idx + 1 >= cards.length) onAllSolved();
         else {
-          setShowHint(false);
+          setHintText(null);
           setImgFailed(false);
           setIdx((n) => n + 1);
         }
+      };
+      pendingAdvanceRef.current = advance;
+      nextTimer.current = setTimeout(() => {
+        nextTimer.current = null;
+        advance();
       }, 900);
     } catch {
+      busyRef.current = false;
       setBusy(false);
+      setFeedback({ ok: false, error: 'Network error — please tap an option to retry.' });
     }
   };
 
-  const showRealImage = current.image_status === 'verified_asset' && Boolean(current.image_url) && !imgFailed;
+  const askHint = async () => {
+    if (paused || busyRef.current || hintText) return;
+    if (onHint) {
+      busyRef.current = true;
+      setBusy(true);
+      try {
+        const text = await onHint(current.item_id);
+        setHintText(text || current.hint);
+      } catch {
+        setHintText(current.hint);
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+      }
+    } else {
+      setHintText(current.hint);
+    }
+  };
+
+  const showRealImage =
+    current.image_status === 'verified_asset'
+    && Boolean(current.image_url && current.image_url.startsWith('https://'))
+    && !imgFailed;
 
   return (
     <View style={styles.wrap} testID="guess-image-game">
       <View style={styles.card}>
         <View style={styles.visualBox}>
           {showRealImage ? (
-            <Image source={{ uri: current.image_url! }} style={styles.image} onError={() => setImgFailed(true)} />
+            <Image
+              source={{ uri: current.image_url! }}
+              style={styles.image}
+              onError={() => setImgFailed(true)}
+              accessibilityLabel={`Vocabulary visual clue for card ${idx + 1}`}
+            />
           ) : (
             <View style={styles.fallback}>
               <Icon name="image-off-outline" size={32} color={colors.muted} />
@@ -84,11 +143,20 @@ export function GuessTheImageGame({ cards, paused, onAttempt, onAllSolved }: Pro
           )}
         </View>
         <AppText variant="caption" color={colors.muted} style={{ marginTop: 10 }}>
-          {current.part_of_speech ? `${current.part_of_speech} · ` : ''}Card {idx + 1} / {cards.length}
+          {`${current.part_of_speech ? `${current.part_of_speech} · ` : ''}Card ${idx + 1} / ${cards.length}`}
         </AppText>
         <AppText variant="bodyStrong" style={{ marginTop: 6 }}>{current.contextual_clue}</AppText>
-        {showHint ? <AppText variant="caption" color={colors.brand} style={{ marginTop: 6 }}>{current.hint}</AppText> : (
-          <Pressable onPress={() => setShowHint(true)} style={{ marginTop: 8 }}>
+        {hintText ? (
+          <AppText variant="caption" color={colors.brand} style={{ marginTop: 6 }}>{hintText}</AppText>
+        ) : (
+          <Pressable
+            onPress={askHint}
+            disabled={paused || busy}
+            style={{ marginTop: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel="Show hint"
+            testID="guess-image-hint"
+          >
             <AppText variant="caption" color={colors.brand}>Show hint</AppText>
           </Pressable>
         )}
@@ -101,14 +169,15 @@ export function GuessTheImageGame({ cards, paused, onAttempt, onAllSolved }: Pro
             disabled={busy || paused}
             style={styles.option}
             accessibilityRole="button"
+            accessibilityLabel={opt}
           >
             <AppText variant="bodyStrong" color={colors.onSurface}>{opt}</AppText>
           </Pressable>
         ))}
       </View>
       {feedback ? (
-        <AppText variant="caption" color={feedback.ok ? colors.success : colors.error}>
-          {feedback.ok ? 'Correct!' : feedback.expected ?? ''}
+        <AppText variant="caption" color={feedback.ok ? colors.success : colors.error} accessibilityLiveRegion="polite">
+          {feedback.error ? feedback.error : feedback.ok ? 'Correct!' : `Answer: ${feedback.expected ?? ''}`}
         </AppText>
       ) : null}
     </View>

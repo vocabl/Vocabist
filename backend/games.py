@@ -393,16 +393,29 @@ def load_word_bank_fallback() -> List[Dict[str, Any]]:
     return [dict(w) for w in _WORD_BANK_CACHE]
 
 
+_DEF_GAME_CACHE: Dict[Tuple[str, str], str] = {}
+
+
 def _definition_for_game(w: Dict[str, Any]) -> str:
     """The definition shown in games: answer_leak's clean version when the stored definition is
     safe; otherwise the definition with its own word masked ("To ____ an exam means…"), so the
     clue is never empty and never leaks the answer."""
+    defn = str(w.get("definition") or "")
+    hw = str(w.get("headword") or "")
+    ck = (hw.lower(), defn)
+    hit = _DEF_GAME_CACHE.get(ck)
+    if hit is not None:
+        return hit
     try:
         import answer_leak
-        cleaned = answer_leak.clean_definition(w["definition"], w["headword"])
-        return cleaned if cleaned else _mask_word_in_text(w["definition"], w["headword"])
+        cleaned = answer_leak.clean_definition(defn, hw)
+        res = cleaned if cleaned else _mask_word_in_text(defn, hw)
     except Exception:
-        return _mask_word_in_text(w["definition"], w["headword"])
+        res = _mask_word_in_text(defn, hw)
+    if len(_DEF_GAME_CACHE) > 4096:
+        _DEF_GAME_CACHE.clear()
+    _DEF_GAME_CACHE[ck] = res
+    return res
 
 
 def _mask_word_in_text(text: str, word: str) -> str:
@@ -529,23 +542,80 @@ def _syn_set(w: Dict[str, Any]) -> set:
     return {str(x).strip().lower() for x in (w.get("synonyms") or []) if str(x).strip()}
 
 
+def _norm_pos(pos: Any) -> str:
+    p = str(pos or "").strip().lower().rstrip(".")
+    if p in ("v", "verb"):
+        return "verb"
+    if p in ("n", "noun"):
+        return "noun"
+    if p in ("adj", "adjective"):
+        return "adjective"
+    if p in ("adv", "adverb"):
+        return "adverb"
+    return p
+
+
+def _words_collide_as_synonyms(wa: Dict[str, Any], wb: Dict[str, Any]) -> bool:
+    """True when two words are direct synonyms or share a listed canonical synonym."""
+    ha = str(wa.get("headword_lower") or wa.get("headword") or "").strip().lower()
+    hb = str(wb.get("headword_lower") or wb.get("headword") or "").strip().lower()
+    if not ha or not hb or ha == hb:
+        return False
+    sa = _syn_set(wa)
+    sb = _syn_set(wb)
+    if hb in sa or ha in sb:
+        return True
+    shared = sa & sb
+    # Filter trivial 1-2 char tokens if any
+    if any(len(s) >= 3 for s in shared):
+        return True
+    return False
+
+
+def _clue_contains_word(clue: str, word: str) -> bool:
+    cl = str(clue or "").lower()
+    wl = str(word or "").strip().lower()
+    if not cl or len(wl) < 3:
+        return False
+    return bool(re.search(rf"\b{re.escape(wl)}\b", cl))
+
+
 def validate_game_pairs(game_id: str, payload: Dict[str, Any], answer_key: Dict[str, Any]) -> Dict[str, Any]:
     """Verify every word↔meaning association the player will see before a session is published.
 
     * match/memory: every definition/synonym card maps to exactly one word card (stable pair id),
-      and the association is the word's own canonical definition or listed synonym.
+      and the association is the word's own canonical definition or listed synonym. No two words on
+      the same board are direct synonyms or share a listed canonical synonym.
     * MCQ games: exactly one option can be correct — no distractor whose meaning is too close to
       the answer, and (synonym rounds) no distractor that is itself a listed synonym of the target.
+    * guess_the_image: no distractor word appears verbatim inside the contextual clue.
     * no duplicate words or duplicate meanings among the pairs shown together.
     Returns {"ok": bool, "issues": [...]}.
     """
     issues: List[str] = []
     items = (answer_key or {}).get("items") or {}
+    fb_by_hw = {w["headword_lower"]: w for w in load_word_bank_fallback()}
 
     def too_close(a: str, b: str) -> bool:
         ta = {t for t in re.findall(r"[a-z]+", (a or "").lower()) if len(t) > 2}
         tb = {t for t in re.findall(r"[a-z]+", (b or "").lower()) if len(t) > 2}
         return bool(ta and tb and len(ta & tb) / min(len(ta), len(tb)) >= 0.6)
+
+    def _check_board_synonyms(word_entries: Sequence[Dict[str, Any]]) -> None:
+        resolved: List[Dict[str, Any]] = []
+        for entry in word_entries:
+            hw = str(entry.get("headword") or entry.get("text") or "").strip().lower()
+            meta = items.get(entry.get("pair_id") or "") or {}
+            w = fb_by_hw.get(hw) or {
+                "headword_lower": hw,
+                "synonyms": meta.get("synonyms") or [],
+                "definition": meta.get("definition") or "",
+            }
+            resolved.append(w)
+        for i in range(len(resolved)):
+            for j in range(i + 1, len(resolved)):
+                if _words_collide_as_synonyms(resolved[i], resolved[j]):
+                    issues.append(f"synonym_pair_collision:{resolved[i]['headword_lower']}<->{resolved[j]['headword_lower']}")
 
     if game_id == "match_cards":
         words = payload.get("words") or []
@@ -562,6 +632,7 @@ def validate_game_pairs(game_id: str, payload: Dict[str, Any], answer_key: Dict[
         for c in words + defs:
             if not items.get(c["pair_id"]) or items[c["pair_id"]].get("headword") != (c["text"] if c["kind"] == "word" else items[c["pair_id"]]["headword"]):
                 issues.append(f"unstable_pair:{c['pair_id']}")
+        _check_board_synonyms(words)
     if game_id == "memory_cards":
         deck = payload.get("cards") or []
         wcards = [c for c in deck if c["kind"] == "word"]
@@ -579,6 +650,7 @@ def validate_game_pairs(game_id: str, payload: Dict[str, Any], answer_key: Dict[
                 issues.append(f"unstable_pair:{c['card_id']}")
             if c["kind"] == "word" and c["text"] != meta.get("headword"):
                 issues.append(f"word_text_mismatch:{c['card_id']}")
+        _check_board_synonyms(wcards)
 
     for gid, container_key in (("speed_blitz", "questions"), ("gravity_challenge", "waves"),
                                ("rapid_fire", "rounds"), ("guess_the_image", "cards")):
@@ -602,6 +674,12 @@ def validate_game_pairs(game_id: str, payload: Dict[str, Any], answer_key: Dict[
                 leaked = [o for o in others if o.lower() in item["synset"]]
                 if leaked:
                     issues.append(f"synonym_distractor:{item['item_id']}:{','.join(leaked)}")
+            if gid == "guess_the_image":
+                clue = str(item.get("contextual_clue") or "")
+                target_hw = str(meta.get("headword") or "").lower()
+                for o in options:
+                    if str(o).lower() != target_hw and _clue_contains_word(clue, str(o)):
+                        issues.append(f"clue_leaks_distractor:{item['item_id']}:{o}")
             if gid in ("speed_blitz", "gravity_challenge"):
                 for o in options:
                     if o != ct and too_close(o, ct):
@@ -635,25 +713,47 @@ def _too_similar_text(a: str, b: str) -> bool:
 
 
 def _pick_distractors(target: Dict[str, Any], pool: Sequence[Dict[str, Any]], k: int, rng: random.Random) -> List[str]:
-    """Pick genuinely distinct, unambiguous wrong meanings for MCQ games: never the target's own
-    headword, never a near-duplicate of the answer, never two near-duplicates among themselves."""
-    t_def = target["definition"].strip()
+    """Pick genuinely distinct, unambiguous wrong meanings for MCQ games:
+    * cleaned via `_definition_for_game` so self-naming templates never leak into distractors
+    * never the target's own headword or a synonym / shared-synonym word
+    * never a near-duplicate of the answer or of another distractor
+    * prefers distractors matching the target's part of speech so grammar isn't a dead giveaway.
+    """
+    t_def = _definition_for_game(target).strip()
     t_norm = re.sub(r"\s+", " ", t_def.lower()).strip(" .")
-    candidates: List[str] = []
-    seen = {t_norm}
+    t_pos = _norm_pos(target.get("part_of_speech"))
+    t_hw = target["headword_lower"]
+    same_pos_pool: List[Dict[str, Any]] = []
+    other_pos_pool: List[Dict[str, Any]] = []
     for w in pool:
-        if w["headword_lower"] == target["headword_lower"]:
+        if w["headword_lower"] == t_hw:
             continue
-        d = w["definition"].strip()
+        if t_pos and _norm_pos(w.get("part_of_speech")) == t_pos:
+            same_pos_pool.append(w)
+        else:
+            other_pos_pool.append(w)
+    rng.shuffle(same_pos_pool)
+    rng.shuffle(other_pos_pool)
+
+    chosen: List[str] = []
+    seen = {t_norm}
+    for w in same_pos_pool + other_pos_pool:
+        if len(chosen) >= k:
+            break
+        if _words_collide_as_synonyms(target, w):
+            continue
+        d = _definition_for_game(w).strip()
+        if not d or "____" in d:
+            # Skip distractors that rely on blanking their own headword so options stay natural.
+            continue
         dn = re.sub(r"\s+", " ", d.lower()).strip(" .")
-        if dn in seen or not d:
+        if dn in seen:
             continue
-        if _too_similar_text(d, t_def) or any(_too_similar_text(d, o) for o in candidates):
+        if _too_similar_text(d, t_def) or any(_too_similar_text(d, o) for o in chosen):
             continue
         seen.add(dn)
-        candidates.append(d)
-    rng.shuffle(candidates)
-    return candidates[:k]
+        chosen.append(d)
+    return chosen
 
 
 # ---------------------------------------------------------------------------
@@ -851,10 +951,32 @@ def generate_game_payload(
         [w for w in ([_normalize_word(x) for x in (raw_words or [])] + load_word_bank_fallback()) if w is not None]
     )
 
+    def _pick_pair_words(n: int) -> List[Dict[str, Any]]:
+        primary = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, rng=rng)
+        chosen_list: List[Dict[str, Any]] = []
+        for cand in primary:
+            if len(chosen_list) >= n:
+                break
+            if any(_words_collide_as_synonyms(cand, ex) for ex in chosen_list):
+                continue
+            chosen_list.append(cand)
+        if len(chosen_list) < n:
+            seen_ids = {w["id"] for w in chosen_list}
+            extras = select_eligible_words(raw_words, difficulty=diff, count=max(n * 3, 18), progress_rows=progress_rows, rng=rng)
+            for cand in extras:
+                if len(chosen_list) >= n:
+                    break
+                if cand["id"] in seen_ids:
+                    continue
+                if any(_words_collide_as_synonyms(cand, ex) for ex in chosen_list):
+                    continue
+                chosen_list.append(cand)
+                seen_ids.add(cand["id"])
+        return chosen_list
+
     if game_id == "match_cards":
         n = spec["config"]["pairs_by_difficulty"][diff]
-        chosen = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, rng=rng)
-        word_map = {w["id"]: w for w in chosen}
+        chosen = _pick_pair_words(n)
         word_cards = [{"card_id": f"w_{w['id']}", "pair_id": w["id"], "text": w["headword"], "kind": "word"} for w in chosen]
         def_cards = []
         answer_key: Dict[str, Any] = {"items": {}}
@@ -870,7 +992,7 @@ def generate_game_payload(
             used_clues.add(clue.lower())
             use_syn = clue.startswith("Synonym of:")
             def_cards.append({"card_id": f"d_{w['id']}", "pair_id": w["id"], "text": clue, "kind": "synonym" if use_syn else "definition"})
-            answer_key["items"][w["id"]] = {"word_id": w["id"], "headword": w["headword"], "match_pair_id": w["id"]}
+            answer_key["items"][w["id"]] = {"word_id": w["id"], "headword": w["headword"], "match_pair_id": w["id"], "synonyms": list(w["synonyms"])}
         rng.shuffle(word_cards)
         rng.shuffle(def_cards)
         word_cards = [c for c in word_cards if c["pair_id"] in answer_key["items"]]
@@ -882,7 +1004,7 @@ def generate_game_payload(
 
     if game_id == "memory_cards":
         n = spec["config"]["pairs_by_difficulty"][diff]
-        chosen = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, rng=rng)
+        chosen = _pick_pair_words(n)
         deck: List[Dict[str, Any]] = []
         answer_key = {"items": {}}
         used_meanings = set()
@@ -896,7 +1018,7 @@ def generate_game_payload(
             used_meanings.add(meaning.lower())
             deck.append({"card_id": f"mw_{w['id']}", "pair_id": w["id"], "text": w["headword"], "kind": "word"})
             deck.append({"card_id": f"md_{w['id']}", "pair_id": w["id"], "text": meaning, "kind": "definition"})
-            answer_key["items"][w["id"]] = {"word_id": w["id"], "headword": w["headword"], "card_ids": [f"mw_{w['id']}", f"md_{w['id']}"]}
+            answer_key["items"][w["id"]] = {"word_id": w["id"], "headword": w["headword"], "card_ids": [f"mw_{w['id']}", f"md_{w['id']}"], "synonyms": list(w["synonyms"])}
         rng.shuffle(deck)
         cols = 4 if n >= 6 else 4
         return ({"total_items": len(answer_key["items"]), "grid_cols": cols, "max_open_cards": 2, "cards": deck}, answer_key)
@@ -1019,23 +1141,30 @@ def generate_game_payload(
             if not prompt or prompt.lower() in used_prompts:
                 continue
             used_prompts.add(prompt.lower())
-            # Pick 3 distractor headwords
-            syns = _syn_set(w)
-            other_heads = [d["headword"] for d in distractor_pool
-                           if d["headword"].lower() != w["headword"].lower() and d["headword"].lower() not in syns]
-            # contextual rounds: prefer distractors with the same part of speech, so "any word
-            # works" grammar can't make a second option defensible
-            if mode == "contextual_mcq":
-                fitting = [h for h in other_heads
-                           if next((x for x in distractor_pool if x["headword"] == h), {}).get("part_of_speech") == w.get("part_of_speech")]
-                if len(fitting) >= 3:
-                    other_heads = fitting + [h for h in other_heads if h not in fitting]
+            # Pick 3 distinct distractor headwords that don't collide as synonyms or leak into prompt
+            w_pos = _norm_pos(w.get("part_of_speech"))
+            same_pos_heads = []
+            other_heads = []
+            for d in distractor_pool:
+                if d["headword_lower"] == w["headword_lower"]:
+                    continue
+                if _words_collide_as_synonyms(w, d):
+                    continue
+                if mode != "contextual_mcq" and _clue_contains_word(prompt, d["headword"]):
+                    continue
+                if w_pos and _norm_pos(d.get("part_of_speech")) == w_pos:
+                    same_pos_heads.append(d["headword"])
+                else:
+                    other_heads.append(d["headword"])
+            rng.shuffle(same_pos_heads)
             rng.shuffle(other_heads)
-            if len(other_heads) < 3:
+            merged_heads = (same_pos_heads + other_heads) if mode in ("contextual_mcq", "meaning_to_word") else (same_pos_heads + other_heads)
+            if len(merged_heads) < 3:
                 continue
-            options = [w["headword"]] + other_heads[:3]
+            options = [w["headword"]] + merged_heads[:3]
             rng.shuffle(options)
             correct_index = options.index(w["headword"])
+            syns = _syn_set(w)
             rounds.append({
                 "item_id": item_id,
                 "word_id": w["id"],
@@ -1060,19 +1189,32 @@ def generate_game_payload(
         answer_key = {"items": {}}
         for idx, w in enumerate(chosen):
             item_id = f"gi_{idx}_{w['id']}"
-            syns = _syn_set(w)
-            other_heads = [d["headword"] for d in distractor_pool
-                           if d["headword"].lower() != w["headword"].lower() and d["headword"].lower() not in syns]
+            clue = _definition_for_game(w)
+            w_pos = _norm_pos(w.get("part_of_speech"))
+            same_pos_heads = []
+            other_heads = []
+            for d in distractor_pool:
+                if d["headword_lower"] == w["headword_lower"]:
+                    continue
+                if _words_collide_as_synonyms(w, d):
+                    continue
+                if _clue_contains_word(clue, d["headword"]):
+                    continue
+                if w_pos and _norm_pos(d.get("part_of_speech")) == w_pos:
+                    same_pos_heads.append(d["headword"])
+                else:
+                    other_heads.append(d["headword"])
+            rng.shuffle(same_pos_heads)
             rng.shuffle(other_heads)
-            if len(other_heads) < 3:
+            merged_heads = same_pos_heads + other_heads
+            if len(merged_heads) < 3:
                 continue
-            options = [w["headword"]] + other_heads[:3]
+            options = [w["headword"]] + merged_heads[:3]
             rng.shuffle(options)
             correct_index = options.index(w["headword"])
             img_url = w.get("image_url") if isinstance(w, dict) else None
             # Never fabricate image URLs or unverified licensing attributions.
             has_verified_image = bool(img_url and str(img_url).startswith("https://"))
-            clue = _definition_for_game(w)
             cards.append({
                 "item_id": item_id,
                 "word_id": w["id"],
@@ -1088,7 +1230,7 @@ def generate_game_payload(
                 "word_id": w["id"],
                 "headword": w["headword"],
                 "correct_index": correct_index,
-                "correct_text": f"{w['headword']} — {_definition_for_game(w) or w['definition']}",
+                "correct_text": f"{w['headword']} — {clue or w['definition']}",
             }
         return ({"total_items": len(cards), "image_fallback_mode": "verified_clue_icon_fallback", "cards": cards}, answer_key)
 
@@ -1133,6 +1275,8 @@ def generate_game_payload(
     for idx, w in enumerate(chosen):
         item_id = f"gr_{idx}_{w['id']}"
         distractors = _pick_distractors(w, distractor_pool, 3, rng)
+        if len(distractors) < 3:
+            continue
         correct_text = _definition_for_game(w)
         options = [correct_text] + distractors
         rng.shuffle(options)
@@ -1169,8 +1313,13 @@ def generate_validated_game_payload(
     that fails validation is retried with different seeds, and is never published while invalid."""
     last: Dict[str, Any] = {"ok": False, "issues": ["not_generated"]}
     base = seed
+    is_daily = game_id == "daily_treasure_hunt"
     for attempt in range(6):
-        eff_seed = base if base is not None and attempt == 0 else random.Random().randrange(1 << 30)
+        if is_daily:
+            day_seed = base if base is not None else int(datetime.now(timezone.utc).strftime("%Y%m%d"))
+            eff_seed = day_seed + attempt
+        else:
+            eff_seed = base if base is not None and attempt == 0 else random.Random().randrange(1 << 30)
         payload, key = generate_game_payload(
             game_id, difficulty=difficulty, raw_words=raw_words, progress_rows=progress_rows, relaxed=relaxed,
             seed=eff_seed,
@@ -1290,7 +1439,7 @@ class GameStore:
         s = self._sessions.get(session_id)
         if not s or s["user_id"] != user_id:
             raise LookupError("session_not_found")
-        if s["status"] not in ("active", "paused"):
+        if s["status"] != "active":
             raise ValueError(f"session_not_playable:{s['status']}")
         if not self._allow(self._attempt_rates, user_id, MAX_ATTEMPTS_PER_MINUTE):
             raise RuntimeError("rate_limited")
@@ -1319,7 +1468,15 @@ class GameStore:
             correct = cleaned == str(meta["answer"]).upper()
             expected_display = meta["answer"]
 
-        resp_ms = max(0, min(int(response_ms or 0), 120_000))
+        client_ms = max(0, min(int(response_ms or 0), 120_000))
+        try:
+            last_dt = datetime.fromisoformat(str(s.get("updated_at") or s.get("started_at")).replace("Z", "+00:00"))
+            if last_dt.tzinfo is None:
+                last_dt = last_dt.replace(tzinfo=timezone.utc)
+            server_ms = max(0, int((datetime.now(timezone.utc) - last_dt).total_seconds() * 1000))
+        except Exception:
+            server_ms = 0
+        resp_ms = min(max(client_ms, min(server_ms, 120_000)), 120_000) if int(s.get("attempted_count") or 0) > 0 else client_ms
         spec = GAME_REGISTRY[gid]["scoring"]
         mult = float(spec["difficulty_multiplier"][s["difficulty"]])
 
@@ -1432,14 +1589,16 @@ class GameStore:
         s["status"] = "completed"
         s["completed_at"] = _now_iso()
         s["updated_at"] = s["completed_at"]
-        if isinstance(duration_ms, int) and duration_ms >= 0:
-            s["duration_ms"] = min(duration_ms, 3_600_000)
+        start = datetime.fromisoformat(s["started_at"].replace("Z", "+00:00"))
+        end = datetime.fromisoformat(s["completed_at"].replace("Z", "+00:00"))
+        server_dur = max(0, int((end - start).total_seconds() * 1000))
+        if isinstance(duration_ms, int) and not isinstance(duration_ms, bool) and duration_ms >= 0:
+            # Never allow client to claim a smaller duration than elapsed server time to inflate time bonuses
+            s["duration_ms"] = min(max(duration_ms, min(server_dur, 3_600_000)), 3_600_000)
         else:
-            start = datetime.fromisoformat(s["started_at"])
-            end = datetime.fromisoformat(s["completed_at"])
-            s["duration_ms"] = max(0, int((end - start).total_seconds() * 1000))
-        # Authoritative completion time bonus only when all items solved
-        if s["total_items"] > 0 and len(s["completed_item_ids"]) >= s["total_items"] and not s["relaxed"]:
+            s["duration_ms"] = min(server_dur, 3_600_000)
+        # Authoritative completion time bonus only when all items solved AND at least one correct answer
+        if s["total_items"] > 0 and len(s["completed_item_ids"]) >= s["total_items"] and int(s.get("correct_count") or 0) > 0 and not s["relaxed"]:
             spec = GAME_REGISTRY[s["game_id"]]["scoring"]
             tb = max(0, int(spec.get("time_bonus_max", 0) * max(0.0, 1.0 - s["duration_ms"] / 180000.0)))
             s["score"] += tb
@@ -1505,16 +1664,33 @@ class GameStore:
         active = [s for s in all_s if s.get("status") in ("active", "paused")]
         abandoned = [s for s in all_s if s.get("status") == "abandoned"]
         total_attempts = sum(int(s.get("attempted_count") or 0) for s in completed)
+        from datetime import timedelta as _td
+        done_days = set()
+        for s in completed:
+            ca = s.get("completed_at")
+            if isinstance(ca, str):
+                try:
+                    dt = datetime.fromisoformat(ca.replace("Z", "+00:00"))
+                    done_days.add(dt.date())
+                except ValueError:
+                    pass
+        today_d = datetime.now(timezone.utc).date()
+        streak_days = 0
+        cursor = today_d if today_d in done_days else (today_d - _td(days=1))
+        while cursor in done_days:
+            streak_days += 1
+            cursor = cursor - _td(days=1)
         return {
             "total_sessions": len(all_s),
             "completed_sessions": len(completed),
             # "Completed" counts genuinely finished sessions only; active/paused and abandoned are separate.
             "active_sessions": len(active),
             "abandoned_sessions": len(abandoned),
-            "total_correct": sum(int(s.get("correct_count") or 0) for s in all_s),
+            "total_correct": sum(int(s.get("correct_count") or 0) for s in completed),
             "avg_accuracy": avg_acc_overall,
             "question_accuracy": round(100.0 * sum(int(s.get("correct_count") or 0) for s in completed) / max(1, total_attempts), 1) if completed else 0.0,
             "answered_questions": total_attempts,
+            "current_streak_days": streak_days,
             "best_score": max((int(s["score"] or 0) for s in completed), default=0),
             "favourite_game_id": favourite,
             "per_game": list(by_game.values()),
@@ -1531,11 +1707,15 @@ class GameStore:
         featured_id = keys[today_ordinal % len(keys)]
         challenge_id = keys[(today_ordinal + 2) % len(keys)]
         stats = self.get_stats(user_id)
-        recent = self.list_sessions(user_id, limit=8)
+        all_s = self.list_sessions(user_id, limit=200)
+        recent = all_s[:8]
         today_str = datetime.now(timezone.utc).date().isoformat()
         challenge_done = any(
-            s["game_id"] == challenge_id and s["status"] == "completed" and str(s.get("completed_at") or "").startswith(today_str)
-            for s in recent
+            s["game_id"] == challenge_id
+            and s["status"] == "completed"
+            and float(s.get("accuracy") or 0.0) >= 75.0
+            and str(s.get("completed_at") or "").startswith(today_str)
+            for s in all_s
         )
         return {
             "featured_game": GAME_REGISTRY[featured_id],

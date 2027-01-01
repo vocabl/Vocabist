@@ -149,7 +149,7 @@ export default function GamesHub() {
                 <AppText size={11} color={colors.muted}>Day streak</AppText>
               </View>
             </View>
-            {(d.stats.active_sessions ?? 0) > 0 || (d.stats.abandoned_sessions ?? 0) > 0 ? (
+            {(d.stats.active_sessions ?? 0) > 0 || (d.stats.abandoned_sessions ?? 0) > 0 || (d.stats.answered_questions ?? 0) > 0 ? (
               <AppText size={11} color={colors.muted} style={{ marginTop: 6 }} testID="games-stats-detail">
                 {`${d.stats.active_sessions ?? 0} in progress · ${d.stats.abandoned_sessions ?? 0} abandoned · ${d.stats.answered_questions ?? 0} questions answered`}
               </AppText>
@@ -171,6 +171,9 @@ export default function GamesHub() {
                     onPress={() => setDifficulty(lv)}
                     style={[styles.diffChip, active && styles.diffChipActive]}
                     testID={`games-difficulty-${lv}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`${difficultyLabel(lv)} difficulty`}
                   >
                     <AppText size={12} weight="medium" color={active ? colors.onBrand : colors.onSurfaceTertiary}>
                       {difficultyLabel(lv)}
@@ -191,6 +194,9 @@ export default function GamesHub() {
                   onPress={() => setCategory(cat)}
                   style={[styles.catChip, active && styles.catChipActive]}
                   testID={`games-cat-${cat}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`${cat} category`}
                 >
                   <AppText size={12} weight="medium" color={active ? colors.onBrand : colors.onSurfaceTertiary}>
                     {cat}
@@ -200,11 +206,12 @@ export default function GamesHub() {
             })}
           </RNScrollView>
 
-          {/* Six Playable Games */}
+          {/* Nine Playable Games */}
           <View style={{ gap: 12 }} testID="games-catalog">
             <SectionHeader title={`Available games (${visibleGames.length})`} />
             {visibleGames.map((g) => {
               const pg = d.stats.per_game.find((p) => p.game_id === g.id);
+              const unfinished = pg ? pg.played - pg.completed : 0;
               return (
                 <Card
                   key={g.id}
@@ -226,9 +233,9 @@ export default function GamesHub() {
                           ? `Best ${pg.best_score} · Avg ${pg.avg_accuracy}% · ${pg.completed} completed`
                           : `${g.category} · ${g.difficulty_levels.map(difficultyLabel).join(' / ')}`}
                       </AppText>
-                      {pg && pg.played > pg.completed ? (
+                      {unfinished > 0 ? (
                         <AppText size={10} color={colors.accent} testID={`game-in-progress-${g.id}`}>
-                          {`${pg.played - pg.completed} session${pg.played - pg.completed === 1 ? '' : 's'} not finished yet`}
+                          {`${unfinished} session${unfinished === 1 ? '' : 's'} incomplete (in progress or abandoned)`}
                         </AppText>
                       ) : null}
                     </View>
@@ -253,11 +260,12 @@ export default function GamesHub() {
                   onPress={() => startGame(s.game_id, s.difficulty)}
                   style={styles.histRow}
                   testID={`game-history-${s.id}`}
+                  accessibilityLabel={`Replay ${GAME_LABELS[s.game_id] ?? s.game_id}, ${difficultyLabel(s.difficulty)}, ${s.status}, ${s.accuracy}% accuracy`}
                 >
                   <View style={{ flex: 1 }}>
                     <AppText weight="medium" size={14}>{GAME_LABELS[s.game_id] ?? s.game_id}</AppText>
                     <AppText size={11} color={colors.muted}>
-                      {`${s.difficulty} · ${s.status} · ${s.accuracy}% accuracy`}
+                      {`${difficultyLabel(s.difficulty)} · ${s.status === 'active' ? 'In progress' : s.status === 'paused' ? 'Paused' : s.status === 'abandoned' ? 'Abandoned' : 'Completed'} · ${s.accuracy}% accuracy`}
                     </AppText>
                   </View>
                   <AppText weight="semibold" size={14} color={colors.brand}>{String(s.score)}</AppText>

@@ -168,19 +168,17 @@ def _compute_stats_from_sessions(all_s: List[Dict[str, Any]], persistence_mode: 
     streak_days = 0
     done_days = {_parse_iso(s.get("completed_at")).date() for s in completed if _parse_iso(s.get("completed_at"))}
     today_d = _now_dt().date()
-    while (today_d - timedelta(days=streak_days)) in done_days or (streak_days == 0 and (today_d - timedelta(days=1)) in done_days):
-        if (today_d - timedelta(days=streak_days)) in done_days:
-            streak_days += 1
-        else:
-            streak_days += 1 if streak_days == 0 else 0
-            break
+    cursor = today_d if today_d in done_days else (today_d - timedelta(days=1))
+    while cursor in done_days:
+        streak_days += 1
+        cursor = cursor - timedelta(days=1)
     return {
         "total_sessions": len(all_s),
         "completed_sessions": len(completed),
         # "Completed" counts genuinely finished sessions only; active/paused and abandoned are separate.
         "active_sessions": len(active),
         "abandoned_sessions": len(abandoned),
-        "total_correct": sum(int(s.get("correct_count") or 0) for s in all_s),
+        "total_correct": sum(int(s.get("correct_count") or 0) for s in completed),
         # Accuracy = mean of per-session accuracies (completed sessions) and question-weighted rate.
         "avg_accuracy": avg_acc_overall,
         "question_accuracy": round(100.0 * sum(int(s.get("correct_count") or 0) for s in completed) / max(1, total_attempts), 1) if completed else 0.0,
@@ -198,18 +196,25 @@ def _compute_stats_from_sessions(all_s: List[Dict[str, Any]], persistence_mode: 
     }
 
 
-def _build_hub(stats: Dict[str, Any], recent: List[Dict[str, Any]], persistence_mode: str) -> Dict[str, Any]:
+def _build_hub(
+    stats: Dict[str, Any],
+    recent: List[Dict[str, Any]],
+    persistence_mode: str,
+    *,
+    all_sessions: Optional[Sequence[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
     today = _now_dt().date()
     keys = list(_g.GAME_REGISTRY.keys())
     featured_id = keys[today.toordinal() % len(keys)]
     challenge_id = keys[(today.toordinal() + 2) % len(keys)]
     today_str = today.isoformat()
+    pool = all_sessions if all_sessions is not None else recent
     challenge_done = any(
         s.get("game_id") == challenge_id
         and s.get("status") == "completed"
         and float(s.get("accuracy") or 0.0) >= 75.0
         and str(s.get("completed_at") or "").startswith(today_str)
-        for s in recent
+        for s in pool
     )
     return {
         "featured_game": _g.GAME_REGISTRY[featured_id],
@@ -448,7 +453,7 @@ class SupabaseGameRepository:
                 raise LookupError("session_not_found")
             if _is_expired(row):
                 raise ValueError("session_expired")
-            if row["status"] not in ("active", "paused"):
+            if row["status"] != "active":
                 raise ValueError(f"session_not_playable:{row['status']}")
 
             key_items = (row.get("answer_key") or {}).get("items") or {}
@@ -461,7 +466,11 @@ class SupabaseGameRepository:
             gid = row["game_id"]
             meta = key_items[item_id]
             correct, expected_display = _check_answer(gid, item_id, meta, answer)
-            resp_ms = max(0, min(int(response_ms or 0), 120_000))
+            client_ms = max(0, min(int(response_ms or 0), 120_000))
+            last_dt = _parse_iso(row.get("updated_at") or row.get("started_at"))
+            server_ms = max(0, int((_now_dt() - last_dt).total_seconds() * 1000)) if last_dt else 0
+            # Never let a spoofed tiny response_ms earn max time bonus faster than elapsed server time
+            resp_ms = min(max(client_ms, min(server_ms, 120_000)), 120_000) if int(row.get("attempted_count") or 0) > 0 else client_ms
             delta, new_streak = _score_attempt(
                 gid, row["difficulty"], bool(row.get("relaxed")), int(row.get("current_streak") or 0), correct, resp_ms,
             )
@@ -657,15 +666,16 @@ class SupabaseGameRepository:
             raise ValueError("session_already_abandoned")
 
         now = _now_dt()
-        if isinstance(duration_ms, int) and duration_ms >= 0:
-            dur = min(duration_ms, 3_600_000)
+        st = _parse_iso(row.get("started_at")) or now
+        server_dur = max(0, int((now - st).total_seconds() * 1000))
+        if isinstance(duration_ms, int) and not isinstance(duration_ms, bool) and duration_ms >= 0:
+            dur = min(max(duration_ms, min(server_dur, 3_600_000)), 3_600_000)
         else:
-            st = _parse_iso(row.get("started_at")) or now
-            dur = max(0, int((now - st).total_seconds() * 1000))
+            dur = min(server_dur, 3_600_000)
 
         new_score = int(row.get("score") or 0)
         done_ids = list(row.get("completed_item_ids") or [])
-        if int(row.get("total_items") or 0) > 0 and len(done_ids) >= int(row.get("total_items") or 0) and not row.get("relaxed"):
+        if int(row.get("total_items") or 0) > 0 and len(done_ids) >= int(row.get("total_items") or 0) and int(row.get("correct_count") or 0) > 0 and not row.get("relaxed"):
             spec = _g.GAME_REGISTRY[row["game_id"]]["scoring"]
             tb = max(0, int(spec.get("time_bonus_max", 0) * max(0.0, 1.0 - dur / 180000.0)))
             new_score += tb
@@ -742,7 +752,7 @@ class SupabaseGameRepository:
     async def get_hub(self, user_id: str) -> Dict[str, Any]:
         rows = await self.list_sessions(user_id, limit=STATS_WINDOW_LIMIT)
         stats = _compute_stats_from_sessions(rows, self.persistence_mode)
-        return _build_hub(stats, rows[:8], self.persistence_mode)
+        return _build_hub(stats, rows[:8], self.persistence_mode, all_sessions=rows)
 
 
 # ---------------------------------------------------------------------------
@@ -753,7 +763,7 @@ class InMemoryGameRepository:
 
     def __init__(self) -> None:
         self._store = _g.GameStore()
-        self._idempotency: Dict[tuple[str, str], Dict[str, Any]] = {}
+        self._idempotency: Dict[tuple[str, str, str], Dict[str, Any]] = {}
 
     async def create_session(
         self,
@@ -800,19 +810,21 @@ class InMemoryGameRepository:
         response_ms: int = 0,
         idempotency_key: Optional[str] = None,
     ) -> Dict[str, Any]:
-        if idempotency_key and (session_id, idempotency_key) in self._idempotency:
-            cached = dict(self._idempotency[(session_id, idempotency_key)])
+        internal = self._store._sessions.get(session_id)
+        if not internal or internal["user_id"] != user_id:
+            raise LookupError("session_not_found")
+        scoped_key = (user_id, session_id, idempotency_key) if idempotency_key else None
+        if scoped_key and scoped_key in self._idempotency:
+            cached = dict(self._idempotency[scoped_key])
             cached["idempotent_replay"] = True
             return cached
-        internal = self._store._sessions.get(session_id)
-        if internal and internal["user_id"] == user_id and _is_expired(internal):
+        if _is_expired(internal):
             raise ValueError("session_expired")
         res = self._store.submit_attempt(user_id, session_id, item_id=item_id, answer=answer, response_ms=response_ms)
         res["persistence_mode"] = self.persistence_mode
-        if internal:
-            internal["version"] = int(internal.get("version") or 1) + 1
-        if idempotency_key:
-            self._idempotency[(session_id, idempotency_key)] = dict(res)
+        internal["version"] = int(internal.get("version") or 1) + 1
+        if scoped_key:
+            self._idempotency[scoped_key] = dict(res)
         return res
 
     async def use_hint(self, user_id: str, session_id: str, item_id: str) -> Dict[str, Any]:
@@ -870,7 +882,7 @@ class InMemoryGameRepository:
     async def get_hub(self, user_id: str) -> Dict[str, Any]:
         rows = await self.list_sessions(user_id, limit=STATS_WINDOW_LIMIT)
         stats = _compute_stats_from_sessions(rows, self.persistence_mode)
-        return _build_hub(stats, rows[:8], self.persistence_mode)
+        return _build_hub(stats, rows[:8], self.persistence_mode, all_sessions=rows)
 
 
 def resolve_game_repository(db_repo: Any) -> Any:

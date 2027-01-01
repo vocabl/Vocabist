@@ -38,7 +38,9 @@ export function WordBuilderGame({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error' | 'info'; message: string } | null>(null);
   const startRef = useRef(0);
+  const busyRef = useRef(false);
   const nextTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingAdvanceRef = useRef<(() => void) | null>(null);
 
   React.useEffect(() => {
     startRef.current = Date.now();
@@ -46,6 +48,20 @@ export function WordBuilderGame({
       if (nextTimer.current) clearTimeout(nextTimer.current);
     };
   }, []);
+
+  React.useEffect(() => {
+    if (paused && nextTimer.current) {
+      clearTimeout(nextTimer.current);
+      nextTimer.current = null;
+    } else if (!paused && pendingAdvanceRef.current) {
+      const fn = pendingAdvanceRef.current;
+      pendingAdvanceRef.current = null;
+      nextTimer.current = setTimeout(() => {
+        nextTimer.current = null;
+        fn();
+      }, 250);
+    }
+  }, [paused]);
 
   const current = items[index];
   if (!current) return null;
@@ -55,29 +71,39 @@ export function WordBuilderGame({
     .join('');
 
   const tapTile = (tileId: string) => {
-    if (paused || busy || pickedIds.includes(tileId)) return;
+    if (paused || busyRef.current || pickedIds.includes(tileId)) return;
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setPickedIds((prev) => [...prev, tileId]);
   };
 
   const removeLast = () => {
-    if (paused || busy) return;
+    if (paused || busyRef.current) return;
     setPickedIds((prev) => prev.slice(0, -1));
   };
 
   const clearAll = () => {
-    if (paused || busy) return;
+    if (paused || busyRef.current) return;
     setPickedIds([]);
   };
 
   const askHint = async () => {
-    if (paused || busy) return;
-    const text = await onHint(current.item_id);
-    setFeedback({ tone: 'info', message: `Hint: ${text}` });
+    if (paused || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const text = await onHint(current.item_id);
+      if (text) setFeedback({ tone: 'info', message: `Hint: ${text}` });
+    } catch {
+      setFeedback({ tone: 'error', message: 'Could not load hint right now.' });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
   };
 
   const submit = async () => {
-    if (paused || busy || builtWord.length === 0) return;
+    if (paused || busyRef.current || builtWord.length < current.length) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       const elapsed = Math.max(0, Date.now() - startRef.current);
@@ -92,8 +118,8 @@ export function WordBuilderGame({
           ? { tone: 'success', message: `Exact match: ${res.expected}! +${res.score_delta} pts` }
           : { tone: 'error', message: `Not quite. The word was ${res.expected}.` },
       );
-      if (nextTimer.current) clearTimeout(nextTimer.current);
-      nextTimer.current = setTimeout(() => {
+      const advance = () => {
+        pendingAdvanceRef.current = null;
         if (index + 1 >= items.length) {
           onAllSolved();
         } else {
@@ -102,10 +128,19 @@ export function WordBuilderGame({
           setFeedback(null);
           startRef.current = Date.now();
         }
+        busyRef.current = false;
         setBusy(false);
+      };
+      pendingAdvanceRef.current = advance;
+      if (nextTimer.current) clearTimeout(nextTimer.current);
+      nextTimer.current = setTimeout(() => {
+        nextTimer.current = null;
+        advance();
       }, 950);
     } catch {
+      busyRef.current = false;
       setBusy(false);
+      setFeedback({ tone: 'error', message: 'Network error — please tap Check word to retry.' });
     }
   };
 
