@@ -107,6 +107,8 @@ export default function Session() {
   const [dayCounted, setDayCounted] = useState<boolean | null>(null);
   // The server left unseen words out because today's new-word limit is used.
   const [newLimitReached, setNewLimitReached] = useState(false);
+  // Scored questions passed in this run without a recorded answer (shown in the summary).
+  const [notCounted, setNotCounted] = useState(0);
   const shownAt = useRef(0);
   const startedAt = useRef(0);
   const finishingRef = useRef(false);
@@ -383,6 +385,8 @@ export default function Session() {
   const advance = async () => {
     let server = serverAfterAnswer.current;
     serverAfterAnswer.current = null;
+    // skipped (answer refused, audio unavailable, withdrawn): not in the results, and the summary says so
+    if (!feedback && q && isScored(q)) setNotCounted((n) => n + 1);
     if (!feedback && storedSession && q) {
       // Passed without an answer (skipped, or an unscored step): tell the server. Safe to
       // repeat; if it fails, the session simply offers this item again when continued.
@@ -513,6 +517,7 @@ export default function Session() {
           onDone={() => router.replace(tabHref('home'))}
           onOpenWord={(id) => router.push(`/word/${id}` as Href)}
           today={todayAfter}
+          notCounted={notCounted}
           extra={planState && planAfter ? (
             <View style={styles.planBox} testID="completion-plan">
               <AppText variant="bodyStrong">{planState.title}</AppText>

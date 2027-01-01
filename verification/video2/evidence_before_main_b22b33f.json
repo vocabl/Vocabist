@@ -1,0 +1,204 @@
+{
+ "1_spelling": {
+  "prompt": "Spell the word that means: to grow, change, or become better over time",
+  "hint": "d••••••",
+  "scores": {
+   "develop": true,
+   " Develop ": true,
+   "DEVELOP.": true,
+   "developer": false,
+   "developing": false,
+   "develo": false
+  }
+ },
+ "2_polysemy_capital_question": {
+  "multiple_choice": {
+   "prompt": "What does “capital” mean?",
+   "options": [
+    "a tall tree",
+    "a big cat",
+    "a small dog",
+    "money or property used to start or grow a business"
+   ],
+   "answer": "money or property used to start or grow a business",
+   "explanation": "money or property used to start or grow a business"
+  },
+  "context_choice": {
+   "prompt": "In this sentence, what does “capital” mean?\n“Paris is the capital of France.”",
+   "options": [
+    "a tall tree",
+    "money or property used to start or grow a business",
+    "a calm sea",
+    "a big cat"
+   ],
+   "answer": "money or property used to start or grow a business",
+   "explanation": "money or property used to start or grow a business"
+  }
+ },
+ "2_polysemy_validator": {
+  "no_context": {
+   "ok": true,
+   "issues": [],
+   "kind": "mcq"
+  },
+  "light_no_context_two_meanings": {
+   "ok": true,
+   "issues": [],
+   "kind": "mcq"
+  },
+  "run_key_contradicts_context": {
+   "ok": true,
+   "issues": [],
+   "kind": "mcq"
+  }
+ },
+ "3_sentences": {
+  "I want to achieve big": {
+   "word_page": {
+    "verdict": null,
+    "improvement": "End the sentence with a full stop, question mark or exclamation mark.",
+    "natural_version": null,
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": null,
+    "uses_target_word": true,
+    "points": [
+     "End the sentence with punctuation (., !, or ?)."
+    ],
+    "corrected": null
+   }
+  },
+  "I want to achieve big things.": {
+   "word_page": {
+    "verdict": null,
+    "improvement": null,
+    "natural_version": null,
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": null,
+    "uses_target_word": true,
+    "points": [],
+    "corrected": null
+   }
+  },
+  "Does she want to come?": {
+   "word_page": {
+    "verdict": null,
+    "improvement": null,
+    "natural_version": null,
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": null,
+    "uses_target_word": true,
+    "points": [],
+    "corrected": null
+   }
+  },
+  "If I were you, I would wait.": {
+   "word_page": {
+    "verdict": null,
+    "improvement": null,
+    "natural_version": null,
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": null,
+    "uses_target_word": true,
+    "points": [],
+    "corrected": null
+   }
+  },
+  "I waited an hour.": {
+   "word_page": {
+    "verdict": null,
+    "improvement": null,
+    "natural_version": null,
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": null,
+    "uses_target_word": true,
+    "points": [],
+    "corrected": null
+   }
+  },
+  "I ain't going there.": {
+   "word_page": {
+    "verdict": null,
+    "improvement": null,
+    "natural_version": null,
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": null,
+    "uses_target_word": true,
+    "points": [],
+    "corrected": null
+   }
+  },
+  "The data are correct.": {
+   "word_page": {
+    "verdict": null,
+    "improvement": null,
+    "natural_version": null,
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": null,
+    "uses_target_word": true,
+    "points": [],
+    "corrected": null
+   }
+  },
+  "She has went there.": {
+   "word_page": {
+    "verdict": null,
+    "improvement": null,
+    "natural_version": null,
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": null,
+    "uses_target_word": false,
+    "points": [
+     "Your sentence does not include the target word 'go'."
+    ],
+    "corrected": null
+   }
+  },
+  "i waited an hour": {
+   "word_page": {
+    "verdict": null,
+    "improvement": "Start the sentence with a capital letter. End the sentence with a full stop, question mark or exclamation mark.",
+    "natural_version": null,
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": null,
+    "uses_target_word": true,
+    "points": [
+     "Start the sentence with a capital letter.",
+     "End the sentence with punctuation (., !, or ?)."
+    ],
+    "corrected": null
+   }
+  }
+ },
+ "3_target_word_detection": {
+  "go: She went home early.": {
+   "raman_coach": false,
+   "word_page": false
+  },
+  "study: She studied all night.": {
+   "raman_coach": false,
+   "word_page": true
+  },
+  "give up: I gave up smoking.": {
+   "raman_coach": false,
+   "word_page": false
+  }
+ }
+}

@@ -1,0 +1,774 @@
+{
+ "_doc": "Sentences NOT in data/word_senses.json. 'dev' may be used to tune rules; 'test' was written at the same time and is only measured, never tuned against. expected=null means the sentence genuinely allows more than one meaning (the system must NOT pick one with high confidence). 'test' was consulted once to find bugs (multi-part-of-speech senses, double-counted verb evidence, one-word example similarity) and is therefore no longer unseen; 'test2' was written after those fixes and measured once without changes.",
+ "dev": [
+  [
+   "capital",
+   "They borrowed capital from a bank to buy new machines.",
+   "money"
+  ],
+  [
+   "capital",
+   "Canberra is the capital of Australia.",
+   "city"
+  ],
+  [
+   "capital",
+   "Proper nouns always begin with a capital.",
+   "letter"
+  ],
+  [
+   "bank",
+   "The bank refused to give him a loan.",
+   "money"
+  ],
+  [
+   "bank",
+   "Children were fishing from the bank.",
+   "river"
+  ],
+  [
+   "current",
+   "The current was pulling the boat out to sea.",
+   "flow"
+  ],
+  [
+   "current",
+   "My current job is in marketing.",
+   "now"
+  ],
+  [
+   "novel",
+   "His second novel was a bestseller.",
+   "book"
+  ],
+  [
+   "novel",
+   "Scientists are testing a novel treatment for the disease.",
+   "new"
+  ],
+  [
+   "present",
+   "I bought my mum a present for Mother's Day.",
+   "gift"
+  ],
+  [
+   "present",
+   "The students will present their projects on Friday.",
+   "show"
+  ],
+  [
+   "fair",
+   "Everyone should get a fair chance.",
+   "just"
+  ],
+  [
+   "fair",
+   "We bought sweets at the village fair.",
+   "event"
+  ],
+  [
+   "light",
+   "The sun gives us light and heat.",
+   "brightness"
+  ],
+  [
+   "light",
+   "The box was light enough for a child to carry.",
+   "weight"
+  ],
+  [
+   "right",
+   "Is this the right way to the station?",
+   "correct"
+  ],
+  [
+   "right",
+   "Take the second road on the right.",
+   "direction"
+  ],
+  [
+   "spring",
+   "The trees turn green in spring.",
+   "season"
+  ],
+  [
+   "mean",
+   "What does 'generous' mean?",
+   "signify"
+  ],
+  [
+   "mean",
+   "Stop being so mean to your sister!",
+   "unkind"
+  ],
+  [
+   "issue",
+   "Poverty is a serious issue in many cities.",
+   "problem"
+  ],
+  [
+   "scale",
+   "Weigh the apples on the scale.",
+   "weigh"
+  ],
+  [
+   "match",
+   "We watched the match on TV last night.",
+   "game"
+  ],
+  [
+   "match",
+   "These curtains match the sofa.",
+   "fit"
+  ],
+  [
+   "charge",
+   "There is no charge for children under five.",
+   "price"
+  ],
+  [
+   "charge",
+   "My phone needs charging.",
+   "power"
+  ],
+  [
+   "fine",
+   "The weather was fine all weekend.",
+   "well"
+  ],
+  [
+   "fine",
+   "The library charges a fine for late books.",
+   "penalty"
+  ],
+  [
+   "object",
+   "Local people object to the new airport.",
+   "oppose"
+  ],
+  [
+   "subject",
+   "Maths is my worst subject.",
+   "school"
+  ],
+  [
+   "record",
+   "Keep a record of your working hours.",
+   "information"
+  ],
+  [
+   "record",
+   "He set a new record for the long jump.",
+   "best"
+  ],
+  [
+   "address",
+   "Send the parcel to my work address.",
+   "location"
+  ],
+  [
+   "address",
+   "The report fails to address the real problem.",
+   "deal"
+  ],
+  [
+   "run",
+   "He runs five kilometres every day.",
+   "move"
+  ],
+  [
+   "run",
+   "They run a restaurant near the beach.",
+   "manage"
+  ],
+  [
+   "present",
+   "I was thinking about the present.",
+   null
+  ],
+  [
+   "fine",
+   "That is fine.",
+   "well"
+  ]
+ ],
+ "test": [
+  [
+   "capital",
+   "The startup is looking for more capital from investors.",
+   "money"
+  ],
+  [
+   "capital",
+   "Rome is the capital city of Italy.",
+   "city"
+  ],
+  [
+   "capital",
+   "The title should be in capital letters.",
+   "letter"
+  ],
+  [
+   "bank",
+   "I keep my savings in a bank.",
+   "money"
+  ],
+  [
+   "bank",
+   "The river burst its banks after the storm.",
+   "river"
+  ],
+  [
+   "bank",
+   "Don't bank on getting a pay rise this year.",
+   "rely"
+  ],
+  [
+   "current",
+   "Swimming against the current made him tired.",
+   "flow"
+  ],
+  [
+   "current",
+   "The wire carries an electric current to the lamp.",
+   "electric"
+  ],
+  [
+   "current",
+   "Please tell us your current email address.",
+   "now"
+  ],
+  [
+   "novel",
+   "The novel has more than five hundred pages.",
+   "book"
+  ],
+  [
+   "novel",
+   "She had a novel approach to teaching maths.",
+   "new"
+  ],
+  [
+   "present",
+   "What did you get as a birthday present?",
+   "gift"
+  ],
+  [
+   "present",
+   "Ten people were present at the ceremony.",
+   "here"
+  ],
+  [
+   "present",
+   "The manager presented the plan to the committee.",
+   "show"
+  ],
+  [
+   "fair",
+   "It's not fair to blame her for everything.",
+   "just"
+  ],
+  [
+   "fair",
+   "The book fair attracts thousands of visitors.",
+   "event"
+  ],
+  [
+   "fair",
+   "He has fair hair like his father.",
+   "light"
+  ],
+  [
+   "light",
+   "The light from the lamp was too bright.",
+   "brightness"
+  ],
+  [
+   "light",
+   "I prefer light colours for the bedroom, like light yellow.",
+   "pale"
+  ],
+  [
+   "light",
+   "She lit the candles on the cake.",
+   "ignite"
+  ],
+  [
+   "right",
+   "You were right about the traffic.",
+   "correct"
+  ],
+  [
+   "right",
+   "She raised her right hand.",
+   "direction"
+  ],
+  [
+   "right",
+   "Everyone has the right to education.",
+   "entitlement"
+  ],
+  [
+   "spring",
+   "Spring is my favourite season.",
+   "season"
+  ],
+  [
+   "spring",
+   "The old sofa has a broken spring.",
+   "coil"
+  ],
+  [
+   "spring",
+   "The village gets its water from a natural spring.",
+   "water"
+  ],
+  [
+   "spring",
+   "The dog sprang out of the bushes.",
+   "jump"
+  ],
+  [
+   "mean",
+   "Does this sign mean we can't park here?",
+   "signify"
+  ],
+  [
+   "mean",
+   "It was really mean of him to say that.",
+   "unkind"
+  ],
+  [
+   "mean",
+   "Calculate the mean of these five numbers.",
+   "average"
+  ],
+  [
+   "issue",
+   "The committee discussed the issue of rising rents.",
+   "problem"
+  ],
+  [
+   "issue",
+   "The March issue of the magazine has a great interview.",
+   "edition"
+  ],
+  [
+   "issue",
+   "The embassy issued new visas last week.",
+   "give"
+  ],
+  [
+   "scale",
+   "The scale of the damage was shocking.",
+   "size"
+  ],
+  [
+   "scale",
+   "Rate the film on a scale of one to five.",
+   "measure"
+  ],
+  [
+   "scale",
+   "The climbers scaled the cliff before sunrise.",
+   "climb"
+  ],
+  [
+   "match",
+   "Our team lost the match in the final minute.",
+   "game"
+  ],
+  [
+   "match",
+   "He lit the fire with a match.",
+   "fire"
+  ],
+  [
+   "match",
+   "Her earrings match her necklace.",
+   "fit"
+  ],
+  [
+   "charge",
+   "They charged us twenty euros for the taxi.",
+   "price"
+  ],
+  [
+   "charge",
+   "He denied the charge of robbery.",
+   "accuse"
+  ],
+  [
+   "charge",
+   "Who is in charge when the manager is away?",
+   "responsibility"
+  ],
+  [
+   "charge",
+   "Remember to charge the laptop tonight.",
+   "power"
+  ],
+  [
+   "fine",
+   "I'm fine, thank you.",
+   "well"
+  ],
+  [
+   "fine",
+   "He got a speeding fine last month.",
+   "penalty"
+  ],
+  [
+   "fine",
+   "Her hair is very fine and soft.",
+   "thin"
+  ],
+  [
+   "object",
+   "A heavy object fell off the shelf.",
+   "thing"
+  ],
+  [
+   "object",
+   "The object of the exercise is to improve your listening.",
+   "aim"
+  ],
+  [
+   "object",
+   "Nobody objected to the plan.",
+   "oppose"
+  ],
+  [
+   "object",
+   "In this sentence, 'the ball' is the direct object.",
+   "grammar"
+  ],
+  [
+   "subject",
+   "History was her favourite subject at school.",
+   "school"
+  ],
+  [
+   "subject",
+   "Let's not talk about that subject at dinner.",
+   "topic"
+  ],
+  [
+   "subject",
+   "The subject of a sentence usually comes before the verb.",
+   "grammar"
+  ],
+  [
+   "subject",
+   "The timetable is subject to change.",
+   "liable"
+  ],
+  [
+   "record",
+   "The hospital keeps records of every patient.",
+   "information"
+  ],
+  [
+   "record",
+   "She broke the national record last year.",
+   "best"
+  ],
+  [
+   "record",
+   "He has a large collection of old records and a record player.",
+   "music"
+  ],
+  [
+   "record",
+   "We recorded the interview on my phone.",
+   "store"
+  ],
+  [
+   "address",
+   "I changed my postal address when I moved.",
+   "location"
+  ],
+  [
+   "address",
+   "The queen gave an address to parliament.",
+   "speech"
+  ],
+  [
+   "address",
+   "We must address the issue of safety.",
+   "deal"
+  ],
+  [
+   "run",
+   "I ran all the way home.",
+   "move"
+  ],
+  [
+   "run",
+   "She has run the family business since 2010.",
+   "manage"
+  ],
+  [
+   "run",
+   "The trains run every fifteen minutes.",
+   "operate"
+  ],
+  [
+   "run",
+   "He plans to run for president.",
+   "candidate"
+  ],
+  [
+   "right",
+   "Is that right?",
+   "correct"
+  ],
+  [
+   "present",
+   "Here is a present.",
+   "gift"
+  ],
+  [
+   "fair",
+   "That seems fair.",
+   "just"
+  ],
+  [
+   "light",
+   "Turn on the light.",
+   "brightness"
+  ],
+  [
+   "current",
+   "The current is strong today.",
+   null
+  ]
+ ],
+ "test2": [
+  [
+   "capital",
+   "Investors put more capital into the project last year.",
+   "money"
+  ],
+  [
+   "capital",
+   "Ottawa, not Toronto, is the capital of Canada.",
+   "city"
+  ],
+  [
+   "capital",
+   "Don't write the whole email in capitals.",
+   "letter"
+  ],
+  [
+   "bank",
+   "Which bank do you use for your savings account?",
+   "money"
+  ],
+  [
+   "bank",
+   "Ducks were sleeping on the grassy bank of the lake.",
+   "river"
+  ],
+  [
+   "current",
+   "Strong ocean currents make this beach dangerous.",
+   "flow"
+  ],
+  [
+   "current",
+   "The current price of bread is too high.",
+   "now"
+  ],
+  [
+   "novel",
+   "Have you read the new novel by that author?",
+   "book"
+  ],
+  [
+   "novel",
+   "The museum uses a novel design for its roof.",
+   "new"
+  ],
+  [
+   "present",
+   "My grandmother sent me a present from Spain.",
+   "gift"
+  ],
+  [
+   "present",
+   "He will present the new product at the conference.",
+   "show"
+  ],
+  [
+   "fair",
+   "The teacher tries to be fair to every student.",
+   "just"
+  ],
+  [
+   "fair",
+   "We won a teddy bear at the summer fair.",
+   "event"
+  ],
+  [
+   "light",
+   "Open the curtains to let in some light.",
+   "brightness"
+  ],
+  [
+   "light",
+   "Take a light jacket in case it gets cool.",
+   "weight"
+  ],
+  [
+   "right",
+   "Write with your right hand.",
+   "direction"
+  ],
+  [
+   "right",
+   "Women fought for the right to vote.",
+   "entitlement"
+  ],
+  [
+   "spring",
+   "In spring the days get longer.",
+   "season"
+  ],
+  [
+   "spring",
+   "The toy car jumps because of a spring inside it.",
+   "coil"
+  ],
+  [
+   "mean",
+   "What did she mean by that comment?",
+   "signify"
+  ],
+  [
+   "mean",
+   "The mean age of the group was 34.",
+   "average"
+  ],
+  [
+   "issue",
+   "The government has issued a storm warning.",
+   "give"
+  ],
+  [
+   "issue",
+   "Money is not the main issue here.",
+   "problem"
+  ],
+  [
+   "scale",
+   "She weighed the flour on a kitchen scale.",
+   "weigh"
+  ],
+  [
+   "scale",
+   "The project is huge in scale.",
+   "size"
+  ],
+  [
+   "match",
+   "Who won the cricket match yesterday?",
+   "game"
+  ],
+  [
+   "match",
+   "Does this tie match my shirt?",
+   "fit"
+  ],
+  [
+   "charge",
+   "The bank charges a fee for every transfer.",
+   "price"
+  ],
+  [
+   "charge",
+   "She was charged with fraud.",
+   "accuse"
+  ],
+  [
+   "fine",
+   "You'll be fine after a good sleep.",
+   "well"
+  ],
+  [
+   "fine",
+   "The company paid a huge fine for polluting the river.",
+   "penalty"
+  ],
+  [
+   "object",
+   "The museum has objects from ancient Egypt.",
+   "thing"
+  ],
+  [
+   "object",
+   "My parents objected to my plan to leave school.",
+   "oppose"
+  ],
+  [
+   "subject",
+   "Physics is a difficult subject for many students.",
+   "school"
+  ],
+  [
+   "subject",
+   "Let's change the subject.",
+   "topic"
+  ],
+  [
+   "record",
+   "She keeps a record of every plant in her garden.",
+   "information"
+  ],
+  [
+   "record",
+   "The song was recorded in a small studio.",
+   "store"
+  ],
+  [
+   "address",
+   "Please write your address clearly on the form.",
+   "location"
+  ],
+  [
+   "address",
+   "The president's address lasted an hour.",
+   "speech"
+  ],
+  [
+   "run",
+   "My sister runs a small hotel by the sea.",
+   "manage"
+  ],
+  [
+   "run",
+   "The children ran across the field.",
+   "move"
+  ],
+  [
+   "run",
+   "She ran for mayor in 2020.",
+   "candidate"
+  ],
+  [
+   "fair",
+   "It was fair.",
+   "just"
+  ],
+  [
+   "light",
+   "It is light.",
+   null
+  ],
+  [
+   "record",
+   "I like this record.",
+   null
+  ]
+ ]
+}

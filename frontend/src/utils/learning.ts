@@ -3,6 +3,9 @@
 
 export type FeedbackSource = 'verified' | 'ai';
 export type FeedbackPart = { text: string; source: FeedbackSource } | null;
+/** How serious a suggested change is (backend sentence_feedback.ISSUE_TYPES), most serious first. */
+export type IssueType = 'grammar_error' | 'word_usage' | 'unnatural' | 'style' | 'acceptable';
+
 export type StructuredFeedback = {
   your_sentence: string;
   did_well: FeedbackPart;
@@ -10,6 +13,15 @@ export type StructuredFeedback = {
   natural_version: FeedbackPart;
   why: FeedbackPart;
   try_again: { prompt: string };
+  /** Newer servers: what kind of change the improvement is. */
+  improvement_type?: IssueType | null;
+  /** Up to two other natural ways to say the same idea. */
+  alternatives?: { text: string; source: FeedbackSource }[];
+  /** Capital letters / end punctuation when a more important change is the improvement. */
+  polish?: FeedbackPart;
+  /** Not a correction: informal English (ain't, gonna) or two accepted forms (the data is/are). */
+  note?: FeedbackPart;
+  verdict?: { type: IssueType; label: string; required: boolean; message: string } | null;
 };
 
 export type FeedbackSection = { key: string; title: string; text: string; source: FeedbackSource | 'you' };
@@ -20,7 +32,22 @@ const TITLES: Record<string, string> = {
   improvement: 'One improvement',
   natural_version: 'A more natural version',
   why: 'Why',
+  alternatives: 'Other ways to say it',
+  polish: 'Optional polish',
+  note: 'Good to know',
 };
+
+/** The improvement's title says whether it is a required correction, a recommendation or optional. */
+const IMPROVEMENT_TITLES: Partial<Record<IssueType, string>> = {
+  grammar_error: 'Grammar to fix',
+  word_usage: 'Word choice to fix',
+  unnatural: 'Recommended change',
+  style: 'Optional polish',
+};
+
+export function improvementTitle(type: IssueType | null | undefined): string {
+  return (type && IMPROVEMENT_TITLES[type]) || TITLES.improvement;
+}
 
 /** Ordered sections to show; empty parts are left out rather than filled with filler text. */
 export function feedbackSections(fb: StructuredFeedback | null | undefined): FeedbackSection[] {
@@ -29,9 +56,21 @@ export function feedbackSections(fb: StructuredFeedback | null | undefined): Fee
   if (fb.your_sentence) out.push({ key: 'your_sentence', title: TITLES.your_sentence, text: fb.your_sentence, source: 'you' });
   for (const key of ['did_well', 'improvement', 'natural_version', 'why'] as const) {
     const p = fb[key];
-    if (p && p.text) out.push({ key, title: TITLES[key], text: p.text, source: p.source });
+    const title = key === 'improvement' ? improvementTitle(fb.improvement_type) : TITLES[key];
+    if (p && p.text) out.push({ key, title, text: p.text, source: p.source });
   }
+  const alts = (fb.alternatives ?? []).filter((a) => a && a.text).slice(0, 2);
+  if (alts.length) {
+    out.push({ key: 'alternatives', title: TITLES.alternatives, text: alts.map((a) => a.text).join('\n'), source: alts[0].source });
+  }
+  if (fb.polish && fb.polish.text) out.push({ key: 'polish', title: TITLES.polish, text: fb.polish.text, source: fb.polish.source });
+  if (fb.note && fb.note.text) out.push({ key: 'note', title: TITLES.note, text: fb.note.text, source: fb.note.source });
   return out;
+}
+
+/** One honest opening line: required correction, recommended change, optional polish, or fine. */
+export function verdictLine(fb: StructuredFeedback | null | undefined): string | null {
+  return fb?.verdict?.message || null;
 }
 
 /** Label under each part so a model's opinion is never shown as a checked fact. */

@@ -1917,6 +1917,9 @@ async def practice_answer(body: AnswerBody, user: dict = Depends(get_current_use
     # ignored (older app versions that only send it are asked to update).
     if body.answer is None:
         raise HTTPException(status_code=422, detail="Please update Vocabist to keep practising.")
+    if not body.answer.strip():
+        # an empty or whitespace-only submission is not an answer: nothing is scored or recorded
+        raise HTTPException(status_code=422, detail="Type an answer first.")
     q = rebuild_question(word_meta, body.mode, await all_words_cache())
     if not q:
         raise HTTPException(status_code=409, detail="This question can no longer be checked. It was skipped.")
@@ -5306,8 +5309,10 @@ def word_forms(headword: str) -> List[str]:
 
 
 def sentence_uses_word(sentence: str, headword: str) -> bool:
-    tokens = set(re.findall(r"[a-z]+(?:'[a-z]+)?", sentence.lower()))
-    return any(f in tokens for f in word_forms(headword)) or (" " in headword and headword.lower() in sentence.lower())
+    """Shared with Raman's Sentence Coach (sentence_feedback.uses_word): inflected and
+    irregular forms ("went" for "go") and separated phrasal verbs ("gave it up") count."""
+    import sentence_feedback as sf
+    return sf.uses_word(sentence, headword)
 
 
 @api.post("/words/{word_id}/sentence-feedback")
@@ -5345,12 +5350,20 @@ async def sentence_feedback(word_id: str, body: SentenceBody, user: dict = Depen
             f'Learner sentence: "{sentence}"\n'
             "Judge only this sentence. Give at most ONE improvement, the most useful one. "
             "Do not invent problems: if the sentence is already correct and natural, set improvement to \"\" "
-            "and natural_version to the learner sentence unchanged.\n"
+            "and natural_version to the learner sentence unchanged. Accept any grammatical, natural sentence, "
+            "even if you would phrase it differently.\n"
+            "Classify the improvement with issue_type: \"grammar_error\" (the sentence is not grammatical), "
+            "\"word_usage\" (a word is used with the wrong meaning or partner), \"unnatural\" (understandable "
+            "but a fluent speaker would say it differently), \"style\" (optional polish only), or \"none\". "
+            "Never call an optional style change a grammar error, and set grammar_ok to true unless "
+            "issue_type is grammar_error.\n"
             'Return JSON {"meaning_fits": true|false, "grammar_ok": true|false, '
+            '"issue_type": "grammar_error|word_usage|unnatural|style|none", '
             '"did_well": "one short sentence on something specific the learner did well", '
             '"improvement": "one short, specific improvement, or empty", '
             '"natural_version": "a corrected or more natural version that keeps the learner\'s idea", '
-            '"why": "one short sentence explaining why the change sounds more natural, or empty"}'
+            '"why": "one short sentence explaining why the change is needed or recommended, or empty", '
+            '"alternatives": ["up to two other natural ways to say the same idea"]}'
         )},
     ]
     try:

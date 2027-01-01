@@ -77,6 +77,19 @@ export type ServerSummary = {
 
 export const isScored = (q: Question) => q.mode !== 'sentence_usage';
 
+/**
+ * Scored questions that were passed without a recorded answer (the server refused the answer,
+ * e.g. today's new-word limit; audio could not play; a withdrawn question). They are not in the
+ * summary's numbers, so the summary says so: "2 of 2 correct" must not read as if a skipped
+ * answer had been accepted.
+ */
+export function notCountedLine(n: number): string | null {
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n === 1
+    ? '1 question was skipped and is not counted in these results.'
+    : `${n} questions were skipped and are not counted in these results.`;
+}
+
 export const MODE_LABEL: Record<string, string> = {
   multiple_choice: 'Meaning',
   word_recognition: 'Find the word',

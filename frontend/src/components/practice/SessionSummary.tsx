@@ -6,7 +6,7 @@ import { Button } from '../Button';
 import { Icon } from '../Icon';
 import { RevealBlock } from '../Motion';
 import { RamanMascot } from '../raman/RamanMascot';
-import type { ServerSummary } from '@/src/utils/practiceSession';
+import { notCountedLine, type ServerSummary } from '@/src/utils/practiceSession';
 import { goalA11yLabel, goalLabel, goalProgress, type GoalSummary } from '@/src/utils/dailyGoal';
 import { DayMetrics } from '../learning/DayMetrics';
 import { ProgressBar } from '../ProgressBar';
@@ -25,10 +25,12 @@ type Props = {
   extra?: React.ReactNode;
   /** Today's totals after this session (GET /home/summary; the same numbers as Home), if loaded. */
   today?: GoalSummary | null;
+  /** Scored questions skipped in this run without a recorded answer (not in the numbers). */
+  notCounted?: number;
 };
 
 /** End-of-session summary built from recorded answers only. */
-export function SessionSummary({ title, summary: s, localOnly, actions, onDone, onOpenWord, extra, today }: Props) {
+export function SessionSummary({ title, summary: s, localOnly, actions, onDone, onOpenWord, extra, today, notCounted = 0 }: Props) {
   const styles = useStyles();
   const { colors, stage } = useTheme();
   const wordsList = s.words ?? [];
@@ -73,6 +75,12 @@ export function SessionSummary({ title, summary: s, localOnly, actions, onDone, 
           <View style={styles.divider} />
           <Stat value={s.accuracy == null ? '–' : `${s.accuracy}%`} label="accuracy" tone={colors.brand} />
         </View>
+        {notCountedLine(notCounted) ? (
+          <AppText variant="caption" color={colors.muted} style={{ marginTop: 8, textAlign: 'center' }}
+            testID="session-not-counted" accessibilityLiveRegion="polite">
+            {notCountedLine(notCounted)}
+          </AppText>
+        ) : null}
       </RevealBlock>
 
       {hasMastered ? (

@@ -1,0 +1,85 @@
+{
+ "total": 101,
+ "passed": 101,
+ "failed": 0,
+ "groups": {
+  "polysemous_contextual": {
+   "cases": 34,
+   "passed": 34,
+   "failures": [],
+   "criteria": "validator decision, issue, kind and indices as labelled; held-out sentences: sense as labelled, zero confidently wrong senses, accuracy >= 0.75 per split"
+  },
+  "single_answer_mcq": {
+   "cases": 9,
+   "passed": 9,
+   "failures": [],
+   "criteria": "validator decision, issue and kind as labelled (exactly one defensible option)"
+  },
+  "multiple_answer": {
+   "cases": 10,
+   "passed": 10,
+   "failures": [],
+   "criteria": "validator as labelled; scoring: correct only when every key option and nothing else is picked"
+  },
+  "fill_in_blank_alternatives": {
+   "cases": 4,
+   "passed": 4,
+   "failures": [],
+   "criteria": "interchangeable blank options converted to multi_select with the right indices"
+  },
+  "sentence_correctness": {
+   "cases": 16,
+   "passed": 16,
+   "failures": [],
+   "criteria": "verdict type and corrected sentence as labelled; word page and Sentence Coach agree"
+  },
+  "answer_key_correctness": {
+   "cases": 15,
+   "passed": 15,
+   "failures": [],
+   "criteria": "validator rejects bad keys; server scorer marks each typed answer as labelled"
+  },
+  "cefr_appropriateness": {
+   "cases": 4,
+   "passed": 4,
+   "failures": [],
+   "criteria": "a 2+ level gap between item and learner is flagged; adjacent levels pass"
+  },
+  "explanation_accuracy": {
+   "cases": 5,
+   "passed": 5,
+   "failures": [],
+   "criteria": "a missing explanation, or one that contradicts the key or describes another sense, is flagged"
+  },
+  "inflected_words": {
+   "cases": 4,
+   "passed": 4,
+   "failures": [],
+   "criteria": "inflected / irregular forms recognised when deciding which sentences are valid"
+  }
+ },
+ "disambiguation": {
+  "dev": {
+   "sentences": 38,
+   "correct": 38,
+   "confidently_wrong": 0,
+   "uncertain": 0,
+   "accuracy": 1.0
+  },
+  "test": {
+   "sentences": 70,
+   "correct": 65,
+   "confidently_wrong": 0,
+   "uncertain": 5,
+   "accuracy": 0.929
+  },
+  "test2": {
+   "sentences": 45,
+   "correct": 36,
+   "confidently_wrong": 0,
+   "uncertain": 9,
+   "accuracy": 0.8
+  }
+ },
+ "original_cases": 37
+}
