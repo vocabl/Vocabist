@@ -76,6 +76,10 @@ subscription tests pass.
 
 ## What must happen to publish (exact steps)
 
+Full owner runbook, with gates, dry-run interpretation and verification:
+`docs/runbooks/editorial_drills_production_publish.md`.
+
+
 1. Run the gated `prod-content-v2.yml` import with kind `drills` so the dataset rows exist as
    REVIEW (owner approval of the protected environment; this agent ran no production workflow).
 2. An admin opens `/api/admin/content/drills?group=...`, reviews the 30 IDs in the ledger (and
