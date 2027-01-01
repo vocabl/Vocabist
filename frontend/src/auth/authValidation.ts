@@ -62,7 +62,7 @@ export function passwordRequirements(password: string): PasswordRequirement[] {
     },
     {
       id: 'maxBytes',
-      label: 'Within maximum length',
+      label: 'Up to 72 characters (fewer with symbols or emoji)',
       met: password.length > 0 && utf8Length(password) <= MAX_PASSWORD_BYTES,
     },
   ];

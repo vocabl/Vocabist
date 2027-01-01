@@ -45,9 +45,9 @@ const en = {
   'english.british': 'British English',
   'english.britishDesc': 'UK spelling, vocabulary and pronunciation.',
   'english.australian': 'Australian English',
-  'english.australianDesc': 'Australian spelling and usage.',
+  'english.australianDesc': 'Australian spelling and usage where established. Audio uses US or UK recordings.',
   'english.canadian': 'Canadian English',
-  'english.canadianDesc': 'Canadian spelling and usage.',
+  'english.canadianDesc': 'Canadian spelling and usage where established. Audio uses US or UK recordings.',
 
   'goals.title': 'What would you like to achieve?',
   'goals.subtitle': 'Choose any that apply. You can change them later.',
@@ -95,7 +95,7 @@ const en = {
 
   'onb.routine.title': 'Your routine',
 
-  'onb.routine.words': 'About {count} words a day',
+  'onb.routine.words': 'About {count} words/day (reviews + new)',
 
   'onb.routine.note': 'The number of words is an estimate: reviews that are due come first, then new words.',
 

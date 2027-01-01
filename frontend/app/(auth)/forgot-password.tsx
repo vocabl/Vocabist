@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Pressable } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +19,7 @@ export default function ForgotPassword() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const params = useLocalSearchParams<{ email?: string }>();
+  const submittingRef = useRef(false);
   const [email, setEmail] = useState(typeof params.email === 'string' ? params.email : '');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,11 +36,13 @@ export default function ForgotPassword() {
   }, [wait]);
 
   const send = async () => {
+    if (submittingRef.current || loading) return;
     const problem = emailError(email);
     setFieldError(problem);
     setError(null);
     if (problem) return;
     const address = normalizeEmail(email);
+    submittingRef.current = true;
     setLoading(true);
     try {
       await api('/auth/password-reset/request', {
@@ -52,15 +55,17 @@ export default function ForgotPassword() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not send the email. Try again.');
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };
 
   const toLogin = () => router.replace('/(auth)/login' as Href);
+  const goBack = () => (router.canGoBack() ? router.back() : toLogin());
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
-      <Pressable testID="back-button" onPress={() => router.back()} style={styles.back} hitSlop={10}
+      <Pressable testID="back-button" onPress={goBack} style={styles.back} hitSlop={10}
                  accessibilityRole="button" accessibilityLabel="Back">
         <Icon name="chevron-left" size={28} color={colors.onSurface} />
       </Pressable>
@@ -92,6 +97,7 @@ export default function ForgotPassword() {
                 label={wait ? `Resend email in ${wait}s` : 'Resend email'}
                 disabled={wait > 0}
                 loading={loading}
+                loadingLabel="Sending link…"
                 onPress={send}
               />
               <Pressable testID="reset-change-email" onPress={() => { setSentTo(null); setError(null); }} style={styles.link}>
@@ -122,7 +128,10 @@ export default function ForgotPassword() {
                 onChangeText={(v: string) => { setEmail(v); setFieldError(null); setError(null); }}
               />
               {error ? <InlineNotice message={error} testID="reset-error" /> : null}
-              <Button testID="reset-send" label="Send reset link" loading={loading} onPress={send} />
+              <Button testID="reset-send" label="Send reset link" loading={loading} loadingLabel="Sending link…" onPress={send} />
+              <Pressable testID="reset-to-login-link" onPress={toLogin} style={styles.link} accessibilityRole="button">
+                <AppText size={15} weight="medium" color={colors.brand}>Back to log in</AppText>
+              </Pressable>
             </View>
           </View>
         )}

@@ -198,9 +198,12 @@ export default function Home() {
   const firstName = (user?.name || '').trim().split(/\s+/)[0];
   const topics = (topicsQ.data?.topics ?? []).filter((t) => t.word_count > 0).sort((a, b) => b.word_count - a.word_count);
   const savedLevel = profileQ.data?.profile?.level;
+  const savedReason = profileQ.data?.profile?.reason;
   const dailyMins = s?.goal.daily_minutes ?? profileQ.data?.profile?.daily_minutes;
   const firstSessionTags: string[] = [];
   if (isCefrLevel(savedLevel)) firstSessionTags.push(`${savedLevel} · ${LEVEL_NAMES[savedLevel]}`);
+  if (prefs.learning_goals.length > 0) firstSessionTags.push(t(`goal.${prefs.learning_goals[0]}` as MessageKey));
+  else if (savedReason) firstSessionTags.push(savedReason);
   if (prefs.english_variant) firstSessionTags.push(t(`english.${prefs.english_variant}` as MessageKey));
   if (dailyMins) firstSessionTags.push(`${dailyMins} min/day`);
 
@@ -398,7 +401,14 @@ export default function Home() {
       {/* B. Compact Today's Journey */}
       <Animated.View entering={enter(1)} style={styles.sectionCompact}>
         {summaryQ.isLoading || (planQ.isLoading && !m) ? (
-          <Skeleton height={300} rounded={20} />
+          <View testID="home-journey-loading">
+            <Skeleton height={300} rounded={20} />
+            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }} pointerEvents="none">
+              <AppText variant="label" color={colors.muted} style={{ textAlign: 'center' }}>
+                Preparing today&apos;s journey…
+              </AppText>
+            </View>
+          </View>
         ) : plan && s ? (
           (() => {
             const action = primaryPlanAction(plan);
@@ -423,7 +433,14 @@ export default function Home() {
             );
           })()
         ) : summaryQ.isLoading || (missionQ.isLoading && !s) ? (
-          <Skeleton height={300} rounded={20} />
+          <View testID="home-journey-loading">
+            <Skeleton height={300} rounded={20} />
+            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }} pointerEvents="none">
+              <AppText variant="label" color={colors.muted} style={{ textAlign: 'center' }}>
+                Preparing today&apos;s journey…
+              </AppText>
+            </View>
+          </View>
         ) : s ? (
           <DailyGoalCard
             testID="today-mission-card"
@@ -438,7 +455,7 @@ export default function Home() {
             secondaryAction={secondary}
           />
         ) : (
-          // Summary failed but the plan is available: still let the student start.
+          // Summary failed: still let the student start or understand their setup while retrying.
           <View style={{ gap: 12 }}>
             <InlineNotice
               testID="summary-error"
@@ -454,7 +471,9 @@ export default function Home() {
                 subtitle={missionLeft > 0 ? `${m.review_count} to review · ${m.new_count} new` : 'Practise or explore new words'}
                 onPress={primary.onPress}
               />
-            ) : null}
+            ) : (
+              <FirstSessionGuide testID="home-offline-guide" />
+            )}
           </View>
         )}
       </Animated.View>

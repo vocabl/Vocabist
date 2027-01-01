@@ -10,7 +10,7 @@ import { storage } from '@/src/utils/storage';
 import { resolveLocale, translate } from '@/src/i18n/core';
 import { DICTIONARIES } from '@/src/i18n/messages';
 import type { MessageKey } from '@/src/i18n/messages/en';
-import { suggestedCountry } from '@/src/i18n/countries';
+import { suggestedCountryDetail } from '@/src/i18n/countries';
 import { deviceTimeZone } from '@/src/i18n/timezones';
 import { DRAFT_KEY, newDraft, ONBOARDING_STAGES, type OnboardingDraft } from '@/src/i18n/preferences';
 import { OnboardingStages, type OnboardingChoices } from '@/src/components/onboarding/OnboardingStages';
@@ -77,7 +77,8 @@ export default function GetStarted() {
     router.push('/(auth)/register' as Href);
   };
 
-  const suggestion = useMemo(() => suggestedCountry(deviceLocales()), []);
+  const tz = useMemo(() => deviceTimeZone(), []);
+  const suggestion = useMemo(() => suggestedCountryDetail(deviceLocales(), tz), [tz]);
   const stageLabels: Record<(typeof STEPS)[number], string> = {
     english: t('onb.english.title'),
     goals: t('onb.goals.title'),
@@ -102,7 +103,12 @@ export default function GetStarted() {
             <AppText variant="label" color={colors.onSurface}>{stageLabels[current]}</AppText>
             <AppText variant="caption" color={colors.brand} weight="semibold">{t('common.stepOf', { current: step + 1, total: STEPS.length })}</AppText>
           </View>
-          <View style={styles.segments}>
+          <View
+            style={styles.segments}
+            accessibilityRole="progressbar"
+            accessibilityLabel={t('common.stepOf', { current: step + 1, total: STEPS.length })}
+            accessibilityValue={{ min: 1, max: STEPS.length, now: step + 1 }}
+          >
             {STEPS.map((s, idx) => (
               <View
                 key={s}
@@ -118,7 +124,8 @@ export default function GetStarted() {
       </View>
 
       <ScrollView resetKey={step} contentContainerStyle={[styles.body, { paddingBottom: 28 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <OnboardingStages stage={current} value={draft} onChange={change} t={t} suggestedCountry={suggestion} />
+        <OnboardingStages stage={current} value={draft} onChange={change} t={t}
+          suggestedCountry={suggestion?.code ?? null} suggestionSource={suggestion?.source ?? null} timeZone={draft.timezone ?? tz} />
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>

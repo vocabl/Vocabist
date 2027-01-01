@@ -34,6 +34,8 @@ type Ctx = {
   /** Show at once and save on the server when signed in. On failure the change is undone
    * and the promise rejects with a PreferenceSaveError saying why. */
   update: (patch: Partial<Preferences>, dailyMinutes?: number) => Promise<void>;
+  /** Re-read preferences from the server (e.g. immediately after onboarding completes). */
+  reload: () => Promise<void>;
   /** The zone the learning day follows right now (manual, else this device). */
   effectiveTimeZone: string | null;
 };
@@ -81,6 +83,23 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
 
   const userId = user?.user_id;
   const hadUser = React.useRef(false);
+  const reload = useCallback(async () => {
+    if (!userId) return;
+    try {
+      const r = await api<PrefsResponse>('/preferences', { timeoutMs: 15000 });
+      const p = mergePreferences(r.preferences);
+      confirmed.current = p;
+      confirmedMinutes.current = r.daily_minutes;
+      // a change made while this was loading is still on its way: keep it on screen
+      show(applyConfirmed(shown.current, p, seq.current, 0));
+      setDailyMinutes(r.daily_minutes);
+      setNeeds(r.needs_regional_setup);
+      storage.setJSON(PREFERENCES_KEY, p).catch(() => {});
+    } catch {
+      /* offline: keep the device copy */
+    }
+  }, [userId, show]);
+
   useEffect(() => {
     if (!userId) {
       if (hadUser.current) {
@@ -100,20 +119,8 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       return;
     }
     hadUser.current = true;
-    let alive = true;
-    api<PrefsResponse>('/preferences', { timeoutMs: 15000 }).then((r) => {
-      if (!alive) return;
-      const p = mergePreferences(r.preferences);
-      confirmed.current = p;
-      confirmedMinutes.current = r.daily_minutes;
-      // a change made while this was loading is still on its way: keep it on screen
-      show(applyConfirmed(shown.current, p, seq.current, 0));
-      setDailyMinutes(r.daily_minutes);
-      setNeeds(r.needs_regional_setup);
-      storage.setJSON(PREFERENCES_KEY, p).catch(() => {});
-    }).catch(() => { /* offline: keep the device copy */ });
-    return () => { alive = false; };
-  }, [userId, show]);
+    void reload();
+  }, [userId, show, reload]);
 
   const update = useCallback(async (patch: Partial<Preferences>, minutes?: number) => {
     const id = ++lastId.current;
@@ -168,8 +175,9 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         number: (n) => formatNumber(n, locale),
       },
       update,
+      reload,
     };
-  }, [prefs, dailyMinutes, locale, needsRegionalSetup, effectiveTimeZone, update]);
+  }, [prefs, dailyMinutes, locale, needsRegionalSetup, effectiveTimeZone, update, reload]);
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
 }
@@ -191,5 +199,6 @@ export function usePreferences(): Ctx {
       number: (n) => formatNumber(n, 'en'),
     },
     update: async () => {},
+    reload: async () => {},
   };
 }
