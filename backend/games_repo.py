@@ -165,15 +165,20 @@ def _compute_stats_from_sessions(all_s: List[Dict[str, Any]], persistence_mode: 
     active = [s for s in all_s if s.get("status") in ("active", "paused") and not _is_expired(s)]
     abandoned = [s for s in all_s if s.get("status") == "abandoned"]
     total_attempts = sum(int(s.get("attempted_count") or 0) for s in completed)
-    streak_days = 0
+    # Consecutive calendar days with at least one completed session, counting back from today
+    # (or from yesterday when nothing is completed yet today — the streak is still alive).
     done_days = {_parse_iso(s.get("completed_at")).date() for s in completed if _parse_iso(s.get("completed_at"))}
     today_d = _now_dt().date()
-    while (today_d - timedelta(days=streak_days)) in done_days or (streak_days == 0 and (today_d - timedelta(days=1)) in done_days):
-        if (today_d - timedelta(days=streak_days)) in done_days:
-            streak_days += 1
-        else:
-            streak_days += 1 if streak_days == 0 else 0
-            break
+    streak_days = 0
+    if today_d in done_days:
+        d = today_d
+    elif (today_d - timedelta(days=1)) in done_days:
+        d = today_d - timedelta(days=1)
+    else:
+        d = None
+    while d is not None and d in done_days:
+        streak_days += 1
+        d -= timedelta(days=1)
     return {
         "total_sessions": len(all_s),
         "completed_sessions": len(completed),

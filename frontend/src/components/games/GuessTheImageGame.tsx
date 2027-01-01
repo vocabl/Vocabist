@@ -35,11 +35,16 @@ export function GuessTheImageGame({ cards, paused, onAttempt, onAllSolved }: Pro
   const [imgFailed, setImgFailed] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; expected?: string } | null>(null);
   const startRef = useRef(0);
+  const nextTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const current = cards[idx];
 
   useEffect(() => {
     startRef.current = _nowMs();
   }, [idx]);
+
+  useEffect(() => () => {
+    if (nextTimer.current) clearTimeout(nextTimer.current);
+  }, []);
 
   if (!current) return null;
 
@@ -51,7 +56,8 @@ export function GuessTheImageGame({ cards, paused, onAttempt, onAllSolved }: Pro
       const elapsed = startRef.current ? Math.max(0, now - startRef.current) : 0;
       const res = await onAttempt(current.item_id, optIdx, elapsed);
       setFeedback({ ok: res.correct, expected: res.expected ? String(res.expected) : undefined });
-      setTimeout(() => {
+      if (nextTimer.current) clearTimeout(nextTimer.current);
+      nextTimer.current = setTimeout(() => {
         setFeedback(null);
         setBusy(false);
         if (idx + 1 >= cards.length) onAllSolved();

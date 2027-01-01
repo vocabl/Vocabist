@@ -437,3 +437,24 @@ def test_identical_template_definitions_keep_pairs_unique():
         # any masked clue is unique; every other clue is the word's own synonym or definition
         for c in defs:
             assert c["text"].startswith("Synonym of:") or "clear meaning of" in c["text"]
+
+
+def test_streak_edge_cases():
+    """A run ending yesterday keeps the streak; a gap ends it; today-only is 1."""
+    from datetime import datetime, timezone, timedelta
+    now = datetime.now(timezone.utc)
+
+    def row(d):
+        c = now - timedelta(days=d)
+        return {"game_id": "a", "status": "completed", "score": 1, "accuracy": 100.0,
+                "correct_count": 1, "attempted_count": 1, "completed_at": c.isoformat(),
+                "started_at": c.isoformat(), "expires_at": None}
+    cases = [
+        ([row(1), row(2), row(3)], 3),
+        ([row(0), row(1), row(3)], 2),
+        ([row(0)], 1),
+        ([row(2), row(3)], 0),
+        ([], 0),
+    ]
+    for rows, exp in cases:
+        assert gr._compute_stats_from_sessions(rows, "supabase")["current_streak_days"] == exp
