@@ -1,0 +1,114 @@
+{
+ "audit_date": "2027-01-01",
+ "production_database_inspected": false,
+ "reason_not_inspected": "No SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY or admin session in this environment; repository docs state production imports are REVIEW-only (docs/CONTENT_EXPANSION_PHASE2.md).",
+ "source_datasets": {
+  "listen_repeat": {
+   "records": 1031,
+   "review_status": {
+    "REVIEW": 1031
+   },
+   "validator_ok": 1031,
+   "validator_invalid": 0,
+   "invalid_ids": [],
+   "corrected_before_this_audit": {
+    "lr-bit-beat": "pair example fixed",
+    "lr-bet-bat": "pair example fixed",
+    "lr-ship-sheap": "removed: corrupt duplicate of lr-ship-sheep"
+   }
+  },
+  "listening": {
+   "records": 385,
+   "review_status": {
+    "REVIEW": 385
+   },
+   "validator_ok": 385,
+   "validator_invalid": 0,
+   "invalid_ids": []
+  },
+  "phrasal_verbs": {
+   "records": 195,
+   "review_status": {
+    "REVIEW": 195
+   },
+   "validator_ok": 195,
+   "validator_invalid": 0,
+   "invalid_ids": []
+  },
+  "idioms_expressions": {
+   "records": 350,
+   "review_status": {
+    "REVIEW": 350
+   },
+   "validator_ok": 350,
+   "validator_invalid": 0,
+   "invalid_ids": []
+  },
+  "real_world_english": {
+   "records": 607,
+   "review_status": {
+    "REVIEW": 607
+   },
+   "validator_ok": 607,
+   "validator_invalid": 0,
+   "invalid_ids": []
+  },
+  "confused_words": {
+   "records": 278,
+   "review_status": {
+    "REVIEW": 278
+   },
+   "validator_ok": 278,
+   "validator_invalid": 0,
+   "invalid_ids": []
+  },
+  "scenarios": {
+   "records": 569,
+   "review_status": {
+    "REVIEW": 569
+   },
+   "validator_ok": 569,
+   "validator_invalid": 0,
+   "invalid_ids": []
+  }
+ },
+ "exam_source_counts": {
+  "note": "source records only; NOT published counts. word_bank.json is an opt-in REVIEW seed (server SEED_WORD_BANK); no live status verified.",
+  "records": {
+   "ielts": 206,
+   "toefl": 210,
+   "gre": 96,
+   "sat": 102,
+   "gmat": 86
+  }
+ },
+ "drills": {
+  "total": 1031,
+  "invalid_after_pair_example_gate": 0,
+  "publish_ready_if_reviewed": 1031,
+  "levels": {
+   "A1": 89,
+   "A2": 254,
+   "B1": 287,
+   "B2": 253,
+   "C1": 148
+  },
+  "focus": {
+   "consonant": 83,
+   "sentence": 101,
+   "minimal_pair": 41,
+   "vowel": 80,
+   "word": 69,
+   "intonation": 147,
+   "linking": 115,
+   "reduced_form": 90,
+   "sentence_stress": 74,
+   "word_stress": 90,
+   "connected_speech": 86,
+   "long_sentence": 55
+  },
+  "audio_assets": "none (audio.status=not_generated for all records)",
+  "corrections": "lr-bit-beat and lr-bet-bat examples corrected; duplicate corrupt lr-ship-sheap removed; lr-ship-sheep already existed",
+  "review_ledger": "30 selected drills approved; publish requires admin reviewed=true"
+ }
+}

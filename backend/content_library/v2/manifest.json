@@ -71,10 +71,10 @@
       "target": 1000
     },
     "listen_repeat": {
-      "accepted": 1032,
+      "accepted": 1031,
       "by_level": {
         "A1": 89,
-        "A2": 255,
+        "A2": 254,
         "B1": 287,
         "B2": 253,
         "C1": 148
@@ -86,25 +86,26 @@
         "everyday-sentences": 101,
         "intonation": 147,
         "linking": 115,
-        "minimal-pairs": 42,
+        "minimal-pairs": 41,
         "reduced-forms": 90,
         "sentence-stress": 74,
         "vowels": 80,
         "word-stress": 90,
         "words": 69
       },
-      "file_sha256": "5a3ea1b4b00cb363366305772950f4dd44bcc229437429b48cec045be2cb4cbd",
+      "file_sha256": "e1fb7275d99c90cfac8e81ab99da6d698dea1bdfced8c9e5a2a8ee12945ae23b",
       "flags_for_review": {
+        "editorially_corrected_2027_01_01": 2,
         "informal_spoken_form": 90,
-        "ipa_needs_expert_check": 357,
-        "pronunciation_detail_needs_expert_check": 1032,
+        "ipa_needs_expert_check": 356,
+        "pronunciation_detail_needs_expert_check": 1031,
         "regional_usage_claim": 8
       },
       "importable_now": false,
       "kind": "drill",
       "label": "Listen and Repeat",
       "models": {
-        "nemotron-lightning": 164,
+        "nemotron-lightning": 163,
         "nemotron-super-vl": 868
       },
       "target": 2000
@@ -269,5 +270,5 @@
     }
   },
   "dataset_version": "library-2026-12-v2",
-  "total_accepted": 3416
+  "total_accepted": 3415
 }

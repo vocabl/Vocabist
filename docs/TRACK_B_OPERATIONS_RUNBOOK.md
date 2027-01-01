@@ -101,7 +101,7 @@ Expected plan on a production database without Track B rows:
 |---|---|---|
 | words | 607 / 350 / 195 | `real_world_english=607,idioms_expressions=350,phrasal_verbs=195` |
 | listening | 385 | `385` |
-| drills | 1032 | `1032` |
+| drills | 1031 | `1031` |
 
 The production dry run is authoritative. For example, an existing production word with the same
 canonical key is skipped, and the words counts then go down. Use the numbers the dry run prints.

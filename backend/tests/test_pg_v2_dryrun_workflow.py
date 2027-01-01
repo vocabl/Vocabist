@@ -114,7 +114,7 @@ CLEANUP = ("Summary (aggregates only)", "Remove local output")
 
 
 @needs_pg
-@pytest.mark.parametrize("kind,expect", [("words", "insert': 1152"), ("listening", "insert': 385"), ("drills", "insert': 1032")])
+@pytest.mark.parametrize("kind,expect", [("words", "insert': 1152"), ("listening", "insert': 385"), ("drills", "insert': 1031")])
 def test_dry_run_job_end_to_end_reads_only(tmp_path, pgdb, kind, expect):
     _, url, psql = pgdb
     before = psql(STATE)
@@ -180,12 +180,12 @@ def test_audit_job_end_to_end_after_an_import_reads_only(tmp_path, pgdb):
     assert I.main(["dryrun", "--kind", "drills", "--out", str(tmp_path / "d"), "--allow-local", "--expect-project-sha256", FP_LOCAL]) == 0
     os.environ["VOCABIST_PROD_DB_URL"] = url
     assert I.main(["import", "--kind", "drills", "--out", str(tmp_path / "i"), "--allow-local", "--expect-project-sha256", FP_LOCAL,
-                   "--confirm", "insert-drills-drafts", "--backup-verified", "--expect-counts", "1032"]) == 0
+                   "--confirm", "insert-drills-drafts", "--backup-verified", "--expect-counts", "1031"]) == 0
     before = psql(STATE)
     res, summary, temp = run_job(tmp_path / "wf", "audit", {"stage": "audit", "kind": "drills", "expected_project_sha256": FP_LOCAL}, url)
     assert set(outcome(res).values()) == {"success"}, res
-    assert summary.count("Result: `audit_ok` (read-only)") == 3 and "by_status: `{'REVIEW': 1032}`" in summary
-    assert "audit_import_rows_as_written: `1032`" in summary and "content stored_as_written: `1032`" in summary
+    assert summary.count("Result: `audit_ok` (read-only)") == 3 and "by_status: `{'REVIEW': 1031}`" in summary
+    assert "audit_import_rows_as_written: `1031`" in summary and "content stored_as_written: `1031`" in summary
     assert psql(STATE) == before and not (temp / "v2").exists()
 
 
@@ -199,7 +199,7 @@ def test_correct_plan_job_is_read_only(tmp_path, pgdb):
     assert I.main(["dryrun", "--kind", "drills", "--out", str(tmp_path / "d"), "--allow-local", "--expect-project-sha256", FP_LOCAL]) == 0
     os.environ["VOCABIST_PROD_DB_URL"] = url
     assert I.main(["import", "--kind", "drills", "--out", str(tmp_path / "i"), "--allow-local", "--expect-project-sha256", FP_LOCAL,
-                   "--confirm", "insert-drills-drafts", "--backup-verified", "--expect-counts", "1032"]) == 0
+                   "--confirm", "insert-drills-drafts", "--backup-verified", "--expect-counts", "1031"]) == 0
     before = psql(STATE)
     res, summary, _ = run_job(tmp_path / "wf", "correct-plan", {"stage": "correct", "kind": "drills", "expected_project_sha256": FP_LOCAL}, url)
     assert set(outcome(res).values()) == {"success"}, res
