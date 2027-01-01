@@ -512,8 +512,14 @@ async def onboarding(body: OnboardingBody, user: dict = Depends(get_current_user
 
 @api.post("/profile/exam-goal")
 async def set_exam_goal(body: ExamGoalBody, user: dict = Depends(get_current_user)):
+    slug = body.exam_slug.strip().lower()
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    if slug in entitlements_for(user.get("tier"))["locked_exams"]:
+        raise HTTPException(status_code=403, detail="This exam requires Pro access")
     await get_or_create_profile(user["user_id"])
-    update = {"exam_slug": body.exam_slug, "updated_at": now_utc()}
+    update = {"exam_slug": slug, "updated_at": now_utc()}
     if body.exam_date is not None:
         update["exam_date"] = body.exam_date
     if body.target_score is not None:
@@ -806,10 +812,12 @@ async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
             daily_minutes=prof.get("daily_minutes", 10),
             exam_date=prof.get("exam_date") if prof.get("exam_slug") == slug else None,
         )
+    norm_slug = slug.strip().lower()
+    locked = norm_slug in entitlements_for(user.get("tier"))["locked_exams"]
     return {
         "exam": exam,
         "metadata": _ei.get_exam_metadata(slug, exam, word_count=len(words)),
-        "words": words,
+        "words": [] if locked else words,
         "total_words": len(words),
         "mastered": mastered,
         "learning": learning,
@@ -817,9 +825,9 @@ async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
         "is_active": prof.get("exam_slug") == slug,
         "target_score": prof.get("target_score") if prof.get("exam_slug") == slug else None,
         "words_per_day": max(5, round(prof.get("daily_minutes", 10) * 1.2)) if prof.get("exam_slug") == slug else None,
-        "locked": slug in entitlements_for(user.get("tier"))["locked_exams"],
+        "locked": locked,
         "readiness": readiness,
-        "pathway": pathway,
+        "pathway": None if locked else pathway,
         "study_plan": study_plan,
         "coverage": _load_exam_coverage(slug, len(words)),
     }
@@ -4121,11 +4129,12 @@ async def scenario_reply(scenario_id: str, body: ScenarioReplyBody, user: dict =
     uses = next(c for c in verified if c["category"] == "target_word")["status"] == "ok"
     target = {"headword": task.get("target"), "example": task.get("model_answer")}
     out = {"verified": {"uses_target": uses}, "ai": None, "categories": verified + sf.ai_categories(None),
-           "feedback": sf.structured_feedback(text, target, verified, None), "model_answer": task.get("model_answer")}
+           "feedback": sf.structured_feedback(text, target, verified, None, allow_paraphrase=True),
+           "model_answer": task.get("model_answer")}
     uid = user["user_id"]
     by_key = {normalize_headword(w["headword"]): w["id"] for w in await all_words_cache()}
     wid = by_key.get(normalize_headword(task.get("target")))
-    if sf.should_ask_ai(verified):
+    if sf.should_ask_ai(verified, allow_missing_target=True):
         now = _t.monotonic()
         hits = [t for t in _reply_hits.get(uid, []) if now - t < 3600]
         if len(hits) >= SCENARIO_REPLY_LIMIT.get(user.get("tier", "free"), SCENARIO_REPLY_LIMIT["free"]):
@@ -4141,8 +4150,10 @@ async def scenario_reply(scenario_id: str, body: ScenarioReplyBody, user: dict =
                         f"Situation: {s.get('context')}\nThe other person says: {task.get('turn')}\n"
                         f"Task for the learner: {task.get('prompt')}\nTarget expression: \"{task.get('target')}\"\n"
                         f"Learner reply: \"{text}\"\n"
-                        "Judge only whether the reply fits the situation and sounds natural. Give at most ONE improvement. "
-                        "Do not invent problems.\n"
+                        "Judge whether the reply fits the situation and sounds natural. "
+                        "A natural paraphrase that fits the situation is valid even if it does not use the exact target expression; "
+                        "mark meaning_fits=true when it responds naturally and appropriately. "
+                        "Give at most ONE improvement. Do not invent problems.\n"
                         'Return JSON {"meaning_fits": true|false, "grammar_ok": true|false, "did_well": "...", '
                         '"improvement": "... or empty", "natural_version": "...", "why": "... or empty"}')},
                 ]
@@ -4151,14 +4162,15 @@ async def scenario_reply(scenario_id: str, body: ScenarioReplyBody, user: dict =
                 if ai:
                     out["ai"] = ai
                     out["categories"] = verified + sf.ai_categories(ai)
-                    out["feedback"] = sf.structured_feedback(text, target, verified, ai)
+                    out["feedback"] = sf.structured_feedback(text, target, verified, ai, allow_paraphrase=True)
                 else:
                     out["ai_unavailable_reason"] = "AI feedback was not usable this time"
             except Exception as e:
                 logging.getLogger("vocabist").info("scenario reply: no AI feedback (%s)", type(e).__name__)
                 out["ai_unavailable_reason"] = "AI feedback is unavailable right now"
     await repo.log_event(uid, "scenario_response", {"scenario_id": scenario_id, "task": body.task, "uses_target": uses})
-    if wid and uses:
+    ai_rejected = bool(out["ai"] and (not out["ai"].get("meaning_fits") or not out["ai"].get("grammar_ok")))
+    if wid and uses and not ai_rejected:
         # same evidence as writing on the word page ("Write your own sentences" path stage)
         await repo.log_event(uid, "sentence_written", {"word_id": wid, "uses_word": True, "source": "scenario"})
     return out

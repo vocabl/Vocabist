@@ -27,8 +27,8 @@ type Scenario = {
   response_tasks?: { turn: string; prompt: string; target: string; word_id: string | null }[];
   done: boolean;
 };
-type ReplyResult = { verified: { uses_target: boolean }; feedback: StructuredFeedback; model_answer: string;
-  ai_unavailable_reason?: string };
+type ReplyResult = { verified: { uses_target: boolean }; ai?: { meaning_fits: boolean; grammar_ok: boolean } | null;
+  feedback: StructuredFeedback; model_answer: string; ai_unavailable_reason?: string };
 
 export default function ScenarioScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -192,8 +192,16 @@ function ScenarioContent({ id }: { id: string }) {
                         {sourceLabel(x.source) ? <AppText variant="caption" color={colors.muted}>{sourceLabel(x.source)}</AppText> : null}
                       </View>
                     ))}
-                    {r.ai_unavailable_reason ? <AppText variant="caption" color={colors.muted}>{r.ai_unavailable_reason}.</AppText> : null}
-                    <AppText variant="overline" color={colors.onSurfaceTertiary}>A natural reply</AppText>
+                    {!r.ai ? (
+                      <AppText variant="caption" color={colors.muted} testID={`scenario-ai-unavailable-${i}`}>
+                        {r.ai_unavailable_reason
+                          ? `${r.ai_unavailable_reason.replace(/\.$/, '')} — only basic checks ran.`
+                          : 'AI feedback unavailable — only basic checks ran.'}
+                      </AppText>
+                    ) : null}
+                    <AppText variant="overline" color={colors.onSurfaceTertiary}>
+                      {r.ai ? 'A natural reply' : 'Example answer (not personalised feedback)'}
+                    </AppText>
                     <AppText variant="body" style={{ fontStyle: 'italic' }}>{r.model_answer}</AppText>
                     {r.verified.uses_target ? (
                       <Pressable onPress={() => router.push(`/speaking?kind=reply&scenario=${encodeURIComponent(s.id)}&task=${i}&text=${encodeURIComponent((replies[i] ?? '').trim())}` as Href)}

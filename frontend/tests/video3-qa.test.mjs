@@ -36,6 +36,8 @@ test('3. drills/[id].tsx and scenarios/[id].tsx handle route keying, errors, pla
   assert.match(sc, /<ScenarioContent key=\{String\(id \?\? ''\)\}/);
   assert.match(sc, /useEffect\(\(\) => \{ repliesRef\.current = replies; \}, \[replies\]\)/);
   assert.match(sc, /\(repliesRef\.current\[i\] \?\? ''\)\.trim\(\) !== text/);
+  assert.match(sc, /r\.ai \? 'A natural reply' : 'Example answer \(not personalised feedback\)'/);
+  assert.match(sc, /only basic checks ran\./);
   assert.match(sc, /q\.isError/);
 });
 
@@ -58,9 +60,12 @@ test('5. learning paths enforce error/retry, paused-stage gating, and Stop confi
   assert.match(det, /Alert\.alert\([\s\S]{0,120}Stop this path\?/);
 });
 
-test('6. exams list has Retry and locked exams hide Set as my exam goal', () => {
+test('6. exams list has Retry and locked exams hide Set as my exam goal and word list', () => {
   assert.match(src('app/exams.tsx'), /testID="exams-retry"/);
-  assert.match(src('app/exam/[slug].tsx'), /!d\.is_active && !d\.locked/);
+  const det = src('app/exam/[slug].tsx');
+  assert.match(det, /!d\.is_active && !d\.locked/);
+  assert.match(det, /d\.locked && d\.words\.length === 0/);
+  assert.match(det, /testID="exam-words-locked"/);
 });
 
 test('7. TranslatePanel aborts stale requests, keeps partial results, and supports Cancel', () => {
