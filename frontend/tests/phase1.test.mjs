@@ -131,14 +131,14 @@ test('settings that would only store a value are not offered; nothing asks for n
   assert.doesNotMatch(p, /save\(\{ week_start|save\(\{ difficulty/);
   assert.doesNotMatch(p, /pref-week-\$\{|pref-difficulty-\$\{|savedNotActive/);
   assert.match(p, /testID="pref-date-note"/);
-  // Phase 7.2: reminders are shown off and disabled, with a note; nothing can switch them on
-  assert.match(p, /t\('prefs\.notifyUnavailable'\)/);
-  assert.match(p, /testID=\{`pref-notify-\$\{k\}`\} value=\{false\} disabled/);
-  assert.doesNotMatch(p, /notifications: \{ \.\.\.prefs\.notifications/);
+  // Native local reminders are now wired via expo-notifications (~57.0.26).
+  // Onboarding and PreferencesProvider must never prompt for OS permission on their own.
+  assert.match(p, /applyReminderPreferences/);
+  assert.match(p, /pref-notify-denied/);
   for (const f of ['app/preferences.tsx', 'app/(auth)/get-started.tsx', 'src/i18n/PreferencesProvider.tsx']) {
     assert.ok(!/expo-notifications|requestPermissionsAsync/.test(src(f)), f);
   }
-  assert.ok(!/"expo-notifications"/.test(src('package.json')));
+  assert.match(src('package.json'), /"expo-notifications"/);
 });
 
 // ---- regional English on the word page ----------------------------------------------------------

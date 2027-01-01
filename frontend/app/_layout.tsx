@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ActivityIndicator, Text, Pressable, useColorScheme } from 'react-native';
+import { View, ActivityIndicator, Text, Pressable, useColorScheme, Platform } from 'react-native';
 import { Stack, usePathname, useRootNavigationState, useRouter, useSegments, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -9,6 +9,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Notifications from 'expo-notifications';
 import { AuthProvider, useAuth } from '@/src/auth/AuthContext';
 import { PreferencesProvider, usePreferences } from '@/src/i18n/PreferencesProvider';
 import { ToastProvider } from '@/src/components/Toast';
@@ -19,8 +20,14 @@ import { createSplashGuard, isLanded, isStalled, navTarget, routeFor } from '@/s
 import { BUILD_ID, DIAGNOSTIC_BANNER, diag, trace } from '@/src/startup/trace';
 import { DiagnosticBanner, StallPanel } from '@/src/startup/StartupDiagnostics';
 import { shouldRetryQuery } from '@/src/utils/requestPolicy';
+import {
+  configureForegroundNotifications,
+  extractReminderDeepLink,
+  isNativeNotificationsSupported,
+} from '@/src/utils/expoNotificationsDriver';
 
 trace.mark('app.init', { build: BUILD_ID });
+configureForegroundNotifications();
 
 // Record uncaught JS errors in the startup trace (message only), then defer to the default handler.
 const errorUtils = (globalThis as any).ErrorUtils;
@@ -185,6 +192,30 @@ function RootNav({ fontsReady }: { fontsReady: boolean }) {
     trace.mark('nav.decision', { at: first ?? '/', to: target ?? 'stay', navReady, signedIn: !!user });
     if (target) navigate(target, 'guard');
   }, [user, status, first, second, navReady, navigate]);
+
+  // Handle reminder notification taps (both warm foreground/background and cold launch).
+  const handledNotifRef = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (!isNativeNotificationsSupported() || !navReady || status !== 'ready' || !user) return;
+    const handleResponse = (response: Notifications.NotificationResponse | null | undefined) => {
+      const target = extractReminderDeepLink(response);
+      if (!target || !response) return;
+      const key = `${response.notification.request.identifier}:${response.actionIdentifier}`;
+      if (handledNotifRef.current === key) return;
+      handledNotifRef.current = key;
+      try {
+        router.push(target as Href);
+        trace.mark('notification.open', { to: target });
+      } catch {
+        /* ignore if navigator isn't ready */
+      }
+    };
+    const sub = Notifications.addNotificationResponseReceivedListener(handleResponse);
+    if (Platform.OS !== 'web') {
+      void Notifications.getLastNotificationResponseAsync().then(handleResponse).catch(() => {});
+    }
+    return () => sub.remove();
+  }, [navReady, status, user, router]);
 
   const landed = isLanded(status, pathname);
   useEffect(() => {

@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { View, Pressable, Switch } from 'react-native';
+import { View, Pressable, Switch, Linking, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { makeStyles, useTheme } from '@/src/theme';
 import { Screen } from '@/src/components/Screen';
@@ -17,10 +17,12 @@ import { appTranslationStatus, EXPLANATION_LANGUAGES, formatShortDate, INTERFACE
 import type { MessageKey } from '@/src/i18n/messages/en';
 import { countryName, flagEmoji, popularCountries, searchCountries, sortedCountries } from '@/src/i18n/countries';
 import { allTimeZones, deviceTimeZone, searchTimeZones, zoneLabel } from '@/src/i18n/timezones';
-import { dailyMinuteOptions, ENGLISH_VARIANTS, LEARNING_GOALS, type Preferences } from '@/src/i18n/preferences';
+import { dailyMinuteOptions, ENGLISH_VARIANTS, LEARNING_GOALS, type NotificationPrefs, type Preferences } from '@/src/i18n/preferences';
 import { PreferenceSaveError } from '@/src/i18n/prefsSync';
 import { saveErrorKey } from '@/src/i18n/prefsMessages';
 import { preferenceSection } from '@/src/utils/settings';
+import { REMINDER_TIME_PRESETS, type ReminderKind } from '@/src/utils/reminders';
+import { applyReminderPreferences, isNativeNotificationsSupported } from '@/src/utils/expoNotificationsDriver';
 
 const SAMPLE_DATE = new Date(Date.UTC(2026, 11, 31, 12));
 
@@ -171,28 +173,124 @@ export default function PreferencesScreen() {
     </>
   );
 
+  const nativeNotifySupported = isNativeNotificationsSupported();
+  const [notifyBusy, setNotifyBusy] = useState(false);
+  const [notifyDenied, setNotifyDenied] = useState(prefs.notifications.permission === 'denied');
+  const notifyPrefs = prefs.notifications;
+  const activeReminderCount = [
+    notifyPrefs.daily_reminder,
+    notifyPrefs.review_reminder,
+    notifyPrefs.streak_reminder,
+  ].filter(Boolean).length;
+
+  const updateReminders = useCallback(async (patch: Partial<NotificationPrefs>) => {
+    if (!nativeNotifySupported || notifyBusy) return;
+    setNotifyBusy(true);
+    setNotifyDenied(false);
+    try {
+      const next: NotificationPrefs = { ...notifyPrefs, ...patch };
+      const res = await applyReminderPreferences({
+        daily_reminder: next.daily_reminder,
+        review_reminder: next.review_reminder,
+        streak_reminder: next.streak_reminder,
+        reminder_time: next.reminder_time,
+        timeZone: zoneShown,
+      });
+      if (res.status === 'permission_denied' || res.status === 'permission_required') {
+        setNotifyDenied(true);
+        await save({
+          notifications: {
+            ...next,
+            daily_reminder: false,
+            review_reminder: false,
+            streak_reminder: false,
+            permission: 'denied',
+          },
+        });
+        return;
+      }
+      if (res.status === 'synced') {
+        await save({ notifications: { ...next, permission: 'granted' } });
+        return;
+      }
+      if (res.status === 'disabled_all') {
+        await save({ notifications: next });
+      }
+    } finally {
+      setNotifyBusy(false);
+    }
+  }, [nativeNotifySupported, notifyBusy, notifyPrefs, zoneShown, save]);
+
   const notifications = (
     <>
       <AppText variant="label" style={styles.label}>{t('prefs.notifications')}</AppText>
-      {/* Not implemented yet: shown off and disabled; nothing is stored and no permission is asked. */}
-      <View style={[styles.card, { opacity: 0.72 }]} testID="pref-notifications" accessibilityState={{ disabled: true }}>
-        {(['daily_reminder', 'review_reminder', 'streak_reminder'] as const).map((k) => (
-          <View key={k} style={styles.switchRow}>
-            <AppText variant="body" style={{ flex: 1 }}>
-              {t(k === 'daily_reminder' ? 'notify.daily' : k === 'review_reminder' ? 'notify.review' : 'notify.streak')}
+      <View style={[styles.card, !nativeNotifySupported && { opacity: 0.72 }]} testID="pref-notifications">
+        {(['daily_reminder', 'review_reminder', 'streak_reminder'] as const).map((k: ReminderKind) => {
+          const label = t(k === 'daily_reminder' ? 'notify.daily' : k === 'review_reminder' ? 'notify.review' : 'notify.streak');
+          return (
+            <View key={k} style={styles.switchRow}>
+              <AppText variant="body" style={{ flex: 1 }}>{label}</AppText>
+              <Switch
+                testID={`pref-notify-${k}`}
+                value={nativeNotifySupported ? notifyPrefs[k] : false}
+                disabled={!nativeNotifySupported || notifyBusy}
+                onValueChange={(v) => { void updateReminders({ [k]: v }); }}
+                accessibilityLabel={label}
+                trackColor={{ true: colors.brand, false: colors.borderStrong }}
+              />
+            </View>
+          );
+        })}
+
+        {nativeNotifySupported ? (
+          <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.divider }}>
+            <AppText variant="label">{t('prefs.notifyTime')}</AppText>
+            <View style={[styles.chips, { marginTop: 8 }]}>
+              {REMINDER_TIME_PRESETS.map((hhmm) => (
+                <Chip
+                  key={hhmm}
+                  label={fmt.clock(hhmm)}
+                  selected={notifyPrefs.reminder_time === hhmm}
+                  onPress={() => {
+                    if (!notifyBusy && notifyPrefs.reminder_time !== hhmm) {
+                      void updateReminders({ reminder_time: hhmm });
+                    }
+                  }}
+                  testID={`pref-notify-time-${hhmm.replace(':', '')}`}
+                />
+              ))}
+            </View>
+            <AppText variant="caption" color={colors.muted} style={{ marginTop: 8 }}>
+              {t('prefs.notifyTimeHint', { zone: zoneLabel(zoneShown) })}
             </AppText>
-            <Switch testID={`pref-notify-${k}`} value={false} disabled accessibilityLabel={`${t(k === 'daily_reminder' ? 'notify.daily' : k === 'review_reminder' ? 'notify.review' : 'notify.streak')}, ${t('prefs.comingLater')}`}
-              trackColor={{ true: colors.brand, false: colors.borderStrong }} />
           </View>
-        ))}
-        <View style={{ marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.divider, gap: 4 }}>
-          <AppText variant="caption" weight="semibold" color={colors.onSurface}>{t('prefs.comingLater')}</AppText>
-          <AppText variant="caption" color={colors.muted}>
-            {t('prefs.notifyRoadmap')}
-          </AppText>
-        </View>
+        ) : (
+          <View style={{ marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.divider }}>
+            <AppText variant="caption" color={colors.muted}>
+              {t('prefs.notifyWebNote')}
+            </AppText>
+          </View>
+        )}
       </View>
-      <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-notify-note">{t('prefs.notifyUnavailable')}</AppText>
+
+      {nativeNotifySupported && (notifyDenied || notifyPrefs.permission === 'denied') ? (
+        <InlineNotice
+          testID="pref-notify-denied"
+          message={t('prefs.notifyDenied')}
+          style={{ marginTop: 10 }}
+          action={Platform.OS === 'android' || Platform.OS === 'ios'
+            ? { label: t('prefs.notifyOpenSettings'), onPress: () => { void Linking.openSettings(); }, testID: 'pref-notify-settings' }
+            : undefined}
+        />
+      ) : null}
+
+      <AppText variant="caption" color={colors.muted} style={styles.hint} testID="pref-notify-note">
+        {!nativeNotifySupported
+          ? t('prefs.notifyWebNote')
+          : activeReminderCount > 0 && notifyPrefs.permission !== 'denied'
+            ? `${t('prefs.notifyActive', { count: activeReminderCount, zone: zoneLabel(zoneShown) })} ${t('prefs.notifyTapHint')}`
+            : t('prefs.notifyOff')}
+      </AppText>
     </>
   );
 

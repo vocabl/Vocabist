@@ -18,7 +18,7 @@ test('1. reminder planner parses times safely, deduplicates, uses timezone, and 
   assert.deepEqual(parseReminderTime('bad'), { hour: 19, minute: 0 });
   assert.deepEqual(parseReminderTime('25:99'), { hour: 19, minute: 0 });
 
-  assert.equal(nativeRemindersAvailable(), false);
+  assert.equal(nativeRemindersAvailable(), true);
   assert.equal(REMINDER_CHANNELS.length, 3);
 
   const none = buildReminderPlan({

@@ -35,8 +35,7 @@ export function settingsDestinations(o: { planLine: string; supportEmail?: strin
       href: '/preferences?section=region', icon: 'earth', testID: 'profile-preferences' },
     { id: 'appearance', title: 'Appearance', subtitle: o.appearanceLine ?? 'System',
       href: '/preferences?section=appearance', icon: 'palette-outline', testID: 'settings-appearance' },
-    // Reminders are not built yet: the destination says so instead of offering switches that do nothing.
-    { id: 'notifications', title: 'Notifications', subtitle: "Reminders aren't available yet",
+    { id: 'notifications', title: 'Notifications', subtitle: 'Daily, review and streak reminders',
       href: '/preferences?section=notifications', icon: 'bell-outline', testID: 'settings-notifications' },
     { id: 'account', title: 'Account & security', subtitle: 'Name, password, sign out, delete account',
       href: '/settings/account', icon: 'shield-account-outline', testID: 'settings-account' },
