@@ -16,6 +16,7 @@ export type TreasureItem = {
 type Props = {
   treasures: TreasureItem[];
   dailyKeyUtc?: string;
+  resetAtUtc?: string;
   paused: boolean;
   onAttempt: (itemId: string, answer: string, responseMs: number) => Promise<AttemptResult>;
   onHint?: (itemId: string) => Promise<string>;
@@ -24,7 +25,7 @@ type Props = {
 
 const _nowMs = () => Date.now();
 
-export function DailyTreasureHuntGame({ treasures, dailyKeyUtc, paused, onAttempt, onHint, onAllSolved }: Props) {
+export function DailyTreasureHuntGame({ treasures, dailyKeyUtc, resetAtUtc, paused, onAttempt, onHint, onAllSolved }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const [idx, setIdx] = useState(0);
@@ -120,8 +121,13 @@ export function DailyTreasureHuntGame({ treasures, dailyKeyUtc, paused, onAttemp
         </AppText>
         <AppText variant="heading" style={{ marginTop: 8 }}>{current.clue}</AppText>
         <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }}>
-          {`${current.letter_count} letters`}
+          {`${current.letter_count} letters · Resets daily at 00:00 UTC`}
         </AppText>
+        {resetAtUtc ? (
+          <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>
+            {`Next reset: ${resetAtUtc.replace('T', ' ').replace(':00Z', ' UTC')}`}
+          </AppText>
+        ) : null}
         {current.hints.slice(0, hintsShown).map((h, i) => (
           <AppText key={i} variant="caption" color={colors.brand} style={{ marginTop: 6 }}>
             {`Hint ${i + 1}: ${h}`}

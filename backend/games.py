@@ -20,7 +20,8 @@ import re
 import time
 import uuid
 from collections import Counter, defaultdict, deque
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Deque, Dict, List, Optional, Sequence, Tuple
 
 DIFFICULTIES = ("easy", "medium", "hard")
@@ -580,6 +581,28 @@ def _clue_contains_word(clue: str, word: str) -> bool:
     return bool(re.search(rf"\b{re.escape(wl)}\b", cl))
 
 
+_GUESS_IMAGE_CATALOGUE_CACHE: Optional[Dict[str, Dict[str, Any]]] = None
+
+
+def load_guess_image_catalogue() -> Dict[str, Dict[str, Any]]:
+    """Return cached mapping of lowercase headword -> verified Guess the Image asset metadata."""
+    global _GUESS_IMAGE_CATALOGUE_CACHE
+    if _GUESS_IMAGE_CATALOGUE_CACHE is not None:
+        return _GUESS_IMAGE_CATALOGUE_CACHE
+    cat_path = Path(__file__).resolve().parent / "data" / "guess_image_catalogue.json"
+    if not cat_path.exists():
+        _GUESS_IMAGE_CATALOGUE_CACHE = {}
+        return _GUESS_IMAGE_CATALOGUE_CACHE
+    raw = json.loads(cat_path.read_text(encoding="utf-8"))
+    by_hw: Dict[str, Dict[str, Any]] = {}
+    for entry in raw.get("assets") or []:
+        hw = str(entry.get("headword_lower") or entry.get("headword") or "").strip().lower()
+        if hw and entry.get("asset_id"):
+            by_hw[hw] = entry
+    _GUESS_IMAGE_CATALOGUE_CACHE = by_hw
+    return _GUESS_IMAGE_CATALOGUE_CACHE
+
+
 def validate_game_pairs(game_id: str, payload: Dict[str, Any], answer_key: Dict[str, Any]) -> Dict[str, Any]:
     """Verify every word↔meaning association the player will see before a session is published.
 
@@ -680,6 +703,11 @@ def validate_game_pairs(game_id: str, payload: Dict[str, Any], answer_key: Dict[
                 for o in options:
                     if str(o).lower() != target_hw and _clue_contains_word(clue, str(o)):
                         issues.append(f"clue_leaks_distractor:{item['item_id']}:{o}")
+                aid = item.get("image_asset_id")
+                if aid:
+                    cat_entry = load_guess_image_catalogue().get(target_hw)
+                    if not cat_entry or cat_entry.get("asset_id") != aid:
+                        issues.append(f"image_asset_mismatch:{item['item_id']}:{aid}")
             if gid in ("speed_blitz", "gravity_challenge"):
                 for o in options:
                     if o != ct and too_close(o, ct):
@@ -1184,7 +1212,24 @@ def generate_game_payload(
 
     if game_id == "guess_the_image":
         n = spec["config"]["questions_by_difficulty"][diff]
-        chosen = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, rng=rng)
+        cat_by_hw = load_guess_image_catalogue()
+        source_pool = (
+            [w for w in (_normalize_word(x) for x in raw_words) if w is not None]
+            if raw_words is not None
+            else load_word_bank_fallback()
+        )
+        catalogued_pool = [w for w in source_pool if w["headword_lower"] in cat_by_hw]
+        # Prioritise verified catalogued visual words so learners get genuine image-based gameplay;
+        # fall back to remaining eligible words (marked unavailable_fallback) if fewer exist.
+        if len(catalogued_pool) >= n:
+            preferred = set(DIFFICULTY_CEFR.get(diff, ()))
+            band = [w for w in catalogued_pool if w.get("cefr") in preferred]
+            rest = [w for w in catalogued_pool if w.get("cefr") not in preferred]
+            rng.shuffle(band)
+            rng.shuffle(rest)
+            chosen = (band + rest)[:n]
+        else:
+            chosen = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, rng=rng)
         cards = []
         answer_key = {"items": {}}
         for idx, w in enumerate(chosen):
@@ -1212,14 +1257,19 @@ def generate_game_payload(
             options = [w["headword"]] + merged_heads[:3]
             rng.shuffle(options)
             correct_index = options.index(w["headword"])
+            cat_entry = cat_by_hw.get(w["headword_lower"])
             img_url = w.get("image_url") if isinstance(w, dict) else None
-            # Never fabricate image URLs or unverified licensing attributions.
-            has_verified_image = bool(img_url and str(img_url).startswith("https://"))
+            has_local_asset = bool(cat_entry and cat_entry.get("asset_id"))
+            has_remote_image = bool(img_url and str(img_url).startswith("https://"))
+            has_verified_image = has_local_asset or has_remote_image
             cards.append({
                 "item_id": item_id,
                 "word_id": w["id"],
-                "image_url": img_url if has_verified_image else None,
+                "image_asset_id": cat_entry["asset_id"] if has_local_asset else None,
+                "image_url": img_url if (has_remote_image and not has_local_asset) else None,
                 "image_status": "verified_asset" if has_verified_image else "unavailable_fallback",
+                "image_attribution": cat_entry.get("attribution") if has_local_asset else None,
+                "image_licence": cat_entry.get("licence") if has_local_asset else None,
                 "visual_cue_icon": "book-open-page-variant-outline",
                 "contextual_clue": clue,
                 "part_of_speech": w.get("part_of_speech") or "",
@@ -1232,7 +1282,14 @@ def generate_game_payload(
                 "correct_index": correct_index,
                 "correct_text": f"{w['headword']} — {clue or w['definition']}",
             }
-        return ({"total_items": len(cards), "image_fallback_mode": "verified_clue_icon_fallback", "cards": cards}, answer_key)
+        return (
+            {
+                "total_items": len(cards),
+                "image_fallback_mode": "verified_asset_with_clue_fallback",
+                "cards": cards,
+            },
+            answer_key,
+        )
 
     if game_id == "daily_treasure_hunt":
         n = spec["config"]["words_by_difficulty"][diff]
@@ -1263,7 +1320,17 @@ def generate_game_payload(
                 "headword": hw,
                 "answer": re.sub(r"[^A-Za-z]", "", hw).upper(),
             }
-        return ({"total_items": len(treasures), "daily_key_utc": day_key, "treasures": treasures}, answer_key)
+        now_utc = datetime.now(timezone.utc)
+        next_midnight = datetime(now_utc.year, now_utc.month, now_utc.day, tzinfo=timezone.utc) + timedelta(days=1)
+        return (
+            {
+                "total_items": len(treasures),
+                "daily_key_utc": day_key,
+                "reset_at_utc": next_midnight.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "treasures": treasures,
+            },
+            answer_key,
+        )
 
     # gravity_challenge
     n = spec["config"]["words_by_difficulty"][diff]

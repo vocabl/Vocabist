@@ -13,4 +13,10 @@ BEGIN
             'match_cards', 'memory_cards', 'speed_blitz', 'word_builder', 'crossword', 'gravity_challenge'
         ));
     END IF;
+    IF to_regclass('public.game_daily_challenges') IS NOT NULL THEN
+        ALTER TABLE public.game_daily_challenges DROP CONSTRAINT IF EXISTS game_daily_challenges_game_id_check;
+        ALTER TABLE public.game_daily_challenges ADD CONSTRAINT game_daily_challenges_game_id_check CHECK (game_id IN (
+            'match_cards', 'memory_cards', 'speed_blitz', 'word_builder', 'crossword', 'gravity_challenge'
+        ));
+    END IF;
 END $$;

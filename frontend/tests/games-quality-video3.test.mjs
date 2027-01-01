@@ -79,16 +79,27 @@ test('rapid fire, speed blitz and gravity: timeout guards, pause-safe advance, n
   assert.match(gr, /landedFailed/);
 });
 
-test('guess the image and daily treasure hunt: hint wiring, https gate, editable input', () => {
+test('guess the image and daily treasure hunt: hint wiring, https gate, editable input, UTC reset', () => {
   const gi = src('src/components/games/GuessTheImageGame.tsx');
   assert.match(gi, /image_url\.startsWith\('https:\/\/'\)/);
   assert.match(gi, /if \(onHint\)/);
-  assert.match(gi, /accessibilityLabel=\{`Vocabulary visual clue/);
+  assert.match(gi, /from 'expo-image'/);
+  assert.match(gi, /cachePolicy="memory-disk"/);
+  assert.match(gi, /accessibilityLabel=\{`Vocabulary illustration/);
 
   const th = src('src/components/games/DailyTreasureHuntGame.tsx');
   assert.match(th, /if \(onHint\)/);
   assert.match(th, /editable=\{!paused && !busy && !feedback\}/);
   assert.match(th, /onSubmitEditing=\{submit\}/);
+  assert.match(th, /Resets daily at 00:00 UTC/);
+});
+
+test('guess the image asset map references 100 existing unique WebP files', () => {
+  const mapSrc = src('src/utils/guessImageAssets.ts');
+  const matches = [...mapSrc.matchAll(/require\('\.\.\/\.\.\/assets\/games\/vocab\/(gi_[a-z]+\.webp)'\)/g)];
+  assert.equal(matches.length, 100, `Expected 100 require() entries, got ${matches.length}`);
+  const unique = new Set(matches.map((m) => m[1]));
+  assert.equal(unique.size, 100, 'Expected 100 unique WebP filenames');
 });
 
 test('audio: playSeq/stopAudio guards, force refresh, query separator, cooldown instead of permanent latch', () => {

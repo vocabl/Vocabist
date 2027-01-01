@@ -437,6 +437,7 @@ export default function PlayGameScreen() {
           <DailyTreasureHuntGame
             treasures={p.treasures ?? []}
             dailyKeyUtc={p.daily_key_utc}
+            resetAtUtc={p.reset_at_utc}
             paused={paused}
             onAttempt={handleAttempt}
             onHint={handleHint}
