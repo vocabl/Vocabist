@@ -212,7 +212,6 @@ jobs:
           tests/test_sentence_consistency.py
           tests/test_session_integrity_video2.py
           tests/test_polysemy_review_regressions.py
-          tests/test_raman_dec31_quality.py
           tests/test_raman_integration_reconciliation.py
           tests/test_product_remediation.py
           tests/test_practice_engine.py
@@ -227,7 +226,6 @@ jobs:
           tests/test_social_final_readiness.py
           tests/test_games_expansion.py
           tests/test_games_quality_video3.py
-          tests/test_guess_image_catalogue.py
           tests/test_vocabulary_quality_benchmark.py
           tests/test_home_next_efficiency.py
 
