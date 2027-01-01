@@ -6,15 +6,16 @@
   "listen_repeat": {
    "records": 1031,
    "review_status": {
-    "REVIEW": 1032
+    "REVIEW": 1031
    },
    "validator_ok": 1031,
    "validator_invalid": 0,
-   "invalid_ids": [
-    "lr-bit-beat",
-    "lr-bet-bat",
-    "lr-ship-sheap"
-   ]
+   "invalid_ids": [],
+   "corrected_before_this_audit": {
+    "lr-bit-beat": "pair example fixed",
+    "lr-bet-bat": "pair example fixed",
+    "lr-ship-sheap": "removed: corrupt duplicate of lr-ship-sheep"
+   }
   },
   "listening": {
    "records": 385,

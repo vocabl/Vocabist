@@ -3,8 +3,8 @@
  "status_after": "REVIEW (publication requires admin reviewed=true)",
  "reviewed_by": "Kiro agent editorial pass (grammar, naturalness, level, duplication, context, asset audit)",
  "review_date": "2027-01-01",
- "source_dataset": "content_library/v2/listen_repeat.jsonl (1032 records; every record has meta.review_status=REVIEW)",
- "selection": "30 of 1032; all 12 focus types; A1/A2/B1/B2/C1; everyday, practical, academic and professional contexts",
+ "source_dataset": "content_library/v2/listen_repeat.jsonl (1031 records after removing the corrupt duplicate lr-ship-sheap; every record has meta.review_status=REVIEW)",
+ "selection": "30 of 1031; all 12 focus types; A1/A2/B1/B2/C1; everyday, practical, academic and professional contexts",
  "audio_note": "No audio asset is claimed. Drills are text-first; the app uses device speech, or generated-on-demand audio only when CONTENT_AUDIO_TTS is enabled (False).",
  "counts": {
   "reviewed": 30,
