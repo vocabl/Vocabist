@@ -106,7 +106,7 @@ test('8. Settings has the seven destinations, honest about what is not available
     '/preferences?section=notifications', '/settings/account', '/paywall', '/settings/support']);
   assert.equal(d.find((x) => x.id === 'appearance').subtitle, 'System');           // the default choice
   assert.equal(settingsDestinations({ planLine: 'Free', appearanceLine: 'Dark' }).find((x) => x.id === 'appearance').subtitle, 'Dark');
-  assert.equal(d.find((x) => x.id === 'notifications').subtitle, "Reminders aren't available yet");
+  assert.equal(d.find((x) => x.id === 'notifications').subtitle, 'Daily, review and streak reminders');
   assert.equal(d.find((x) => x.id === 'subscription').subtitle, 'Vocabist Free');
   assert.equal(d.find((x) => x.id === 'support').subtitle, 'Privacy policy and terms');
   assert.equal(settingsDestinations({ planLine: 'x', supportEmail: 'help@example.org' }).find((x) => x.id === 'support').subtitle,
@@ -127,8 +127,9 @@ test('9. a preferences section opens on its own; without one every preference is
   // the full screen still has every control the old links and the driver use
   for (const id of ['pref-country', 'pref-appearance', 'pref-notifications', 'pref-timezone']) assert.match(p, new RegExp(`testID="${id}"`));
   assert.match(p, /testID=\{`pref-time-\$\{f\}`\}/);
-  // reminders stay off and disabled
-  assert.match(p, /value=\{false\} disabled/);
+  // reminders are interactive on native and disabled honestly on web
+  assert.match(p, /value=\{nativeNotifySupported \? notifyPrefs\[k\] : false\}/);
+  assert.match(p, /disabled=\{!nativeNotifySupported \|\| notifyBusy\}/);
 });
 
 test('10. Profile is an overview: identity, level, streak, words learned, today, plan', () => {

@@ -3,6 +3,7 @@ import { api, ApiError } from '@/src/api/client';
 import { useAuth } from '@/src/auth/AuthContext';
 import { storage } from '@/src/utils/storage';
 import { setPreferredAccent } from '@/src/utils/audio';
+import { reconcileRemindersSilently } from '@/src/utils/expoNotificationsDriver';
 import {
   formatClockTime, formatLongDate, formatNumber, formatShortDate, formatTime, resolveLocale, translate,
   type FormatPrefs, type InterfaceLocale, type TranslateParams,
@@ -152,6 +153,19 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
 
   const locale = resolveLocale(prefs.interface_locale, deviceLocales());
   const effectiveTimeZone = prefs.timezone_mode === 'manual' && prefs.timezone ? prefs.timezone : deviceTimeZone();
+
+  // Keep on-device reminders aligned on launch, sign-out, preference sync, and timezone changes.
+  // allowPermissionPrompt is ALWAYS false here so OS permission is only asked on explicit toggle.
+  const { daily_reminder, review_reminder, streak_reminder, reminder_time } = prefs.notifications;
+  useEffect(() => {
+    void reconcileRemindersSilently({
+      daily_reminder: Boolean(userId) && daily_reminder,
+      review_reminder: Boolean(userId) && review_reminder,
+      streak_reminder: Boolean(userId) && streak_reminder,
+      reminder_time,
+      timeZone: effectiveTimeZone ?? 'UTC',
+    }).catch(() => {});
+  }, [userId, daily_reminder, review_reminder, streak_reminder, reminder_time, effectiveTimeZone]);
 
   const value = useMemo<Ctx>(() => {
     const formatPrefs: FormatPrefs = {

@@ -65,9 +65,10 @@ test('the preferences screen and provider roll back and offer Try again', () => 
   assert.doesNotMatch(prov, /applySideEffects\(p\)/);                 // loading never resets the accent
 });
 
-test('reminders are honest: off, disabled, no permission request, never stored as on', () => {
+test('reminders are honest: only enabled after OS grant, denied resets to off, onboarding stays off', () => {
   const p = src('app/preferences.tsx');
-  assert.match(p, /value=\{false\} disabled/);
+  assert.match(p, /if \(res\.status === 'permission_denied' \|\| res\.status === 'permission_required'\)[\s\S]{0,220}daily_reminder: false/);
+  assert.match(p, /if \(res\.status === 'synced'\)[\s\S]{0,120}permission: 'granted'/);
   assert.doesNotMatch(p, /onValueChange=\{\(v\) => save\(\{ notifications/);
   assert.doesNotMatch(src('app/(auth)/get-started.tsx'), /'notify'/);
   const d = { ...newDraft(), notifications: { daily_reminder: true, review_reminder: true, streak_reminder: true }, completed_at: 1 };
