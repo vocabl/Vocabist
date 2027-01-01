@@ -1,23 +1,29 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
 import { Icon } from '@/src/components/Icon';
+import { RamanMascot } from '@/src/components/raman/RamanMascot';
 import { storage } from '@/src/utils/storage';
 import { useAuth } from '@/src/auth/AuthContext';
 import { useToast } from '@/src/components/Toast';
 import { api, ApiError } from '@/src/api/client';
 import { ScrollView } from '@/src/components/Scrollable';
-import { translate } from '@/src/i18n/core';
+import { EXPLANATION_LANGUAGES, translate } from '@/src/i18n/core';
 import { DICTIONARIES } from '@/src/i18n/messages';
 import type { MessageKey } from '@/src/i18n/messages/en';
-import { suggestedCountry } from '@/src/i18n/countries';
-import { deviceTimeZone } from '@/src/i18n/timezones';
+import { suggestedCountryDetail } from '@/src/i18n/countries';
+import { deviceTimeZone, zoneLabel } from '@/src/i18n/timezones';
 import { usePreferences } from '@/src/i18n/PreferencesProvider';
-import { DRAFT_KEY, draftToOnboardingBody, newDraft, ONBOARDING_STAGES, usableDraft, type OnboardingDraft } from '@/src/i18n/preferences';
+import {
+  DRAFT_KEY, draftToOnboardingBody, estimatedWordsPerDay, newDraft, ONBOARDING_STAGES, usableDraft,
+  type OnboardingDraft,
+} from '@/src/i18n/preferences';
+import { LEVEL_NAMES } from '@/src/utils/cefr';
 import { OnboardingStages, type OnboardingChoices } from '@/src/components/onboarding/OnboardingStages';
 
 function deviceLocales(): string[] {
@@ -32,31 +38,47 @@ function deviceLocales(): string[] {
  * Onboarding for a signed-in account that has not finished it (user.onboarded false; see
  * src/startup/startup.ts routeFor). Choices made before sign-up (app/(auth)/get-started.tsx) are
  * applied once, without asking again. Otherwise, for example after a first Google sign-in, the
- * same three stages are shown and sent in the same form (draftToOnboardingBody), so there is one
- * set of questions and one way onboarding is recorded.
+ * same three stages are shown and sent in the same form (draftToOnboardingBody).
+ * Once saved, shows a compact Raman welcome & plan summary before entering Home.
  */
 export default function Onboarding() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { refresh } = useAuth();
+  const qc = useQueryClient();
+  const { user, refresh } = useAuth();
   const toast = useToast();
-  const { prefs } = usePreferences();
+  const { prefs, reload: reloadPrefs } = usePreferences();
+
+  const tz = useMemo(() => deviceTimeZone(), []);
+  const suggestion = useMemo(() => suggestedCountryDetail(deviceLocales(), tz), [tz]);
 
   const [step, setStep] = useState(0);
   const [choices, setChoices] = useState<OnboardingDraft>(() => ({
-    ...newDraft(prefs.interface_locale, deviceTimeZone()),
+    ...newDraft(prefs.interface_locale, tz),
     explanation_language: prefs.explanation_language,
     english_variant: prefs.english_variant,
     country_code: prefs.country_code,
     learning_goals: prefs.learning_goals,
   }));
   const [saving, setSaving] = useState(false);
-  // Choices made before sign-up: applied once, without asking again.
   const [applyingDraft, setApplyingDraft] = useState(true);
+  const [completedPlan, setCompletedPlan] = useState<OnboardingDraft | null>(null);
+  const [enteringHome, setEnteringHome] = useState(false);
   const loc = choices.interface_locale;
   const t = useCallback((k: MessageKey, p?: Record<string, string | number>) => translate(DICTIONARIES, loc, k, p), [loc]);
+
+  const syncAfterSave = useCallback(async () => {
+    await Promise.allSettled([
+      reloadPrefs(),
+      qc.invalidateQueries({ queryKey: ['profile'] }),
+      qc.invalidateQueries({ queryKey: ['home-summary'] }),
+      qc.invalidateQueries({ queryKey: ['mission'] }),
+      qc.invalidateQueries({ queryKey: ['daily-plan'] }),
+      qc.invalidateQueries({ queryKey: ['home-next'] }),
+    ]);
+  }, [reloadPrefs, qc]);
 
   useEffect(() => {
     let alive = true;
@@ -67,10 +89,15 @@ export default function Onboarding() {
         return;
       }
       try {
+        const applied: OnboardingDraft = { ...draft, timezone: draft.timezone ?? tz };
         await api('/onboarding', { method: 'POST', body: draftToOnboardingBody(draft) });
         await storage.removeItem(DRAFT_KEY).catch(() => {});
-        await refresh();
-        router.replace('/(tabs)/home');
+        await syncAfterSave();
+        if (alive) {
+          setChoices(applied);
+          setCompletedPlan(applied);
+          setApplyingDraft(false);
+        }
       } catch {
         // Keep the draft; let the student finish here instead.
         if (alive) {
@@ -94,7 +121,8 @@ export default function Onboarding() {
   const finish = async () => {
     setSaving(true);
     try {
-      const body = draftToOnboardingBody({ ...choices, timezone: deviceTimeZone(), completed_at: Date.now() });
+      const completed: OnboardingDraft = { ...choices, timezone: tz, completed_at: Date.now() };
+      const body = draftToOnboardingBody({ ...choices, timezone: tz, completed_at: completed.completed_at });
       try {
         await api('/onboarding', { method: 'POST', body });
       } catch (e) {
@@ -103,12 +131,25 @@ export default function Onboarding() {
         await api('/onboarding', { method: 'POST', body: { reason: body.reason, level: body.level, daily_minutes: body.daily_minutes } });
       }
       await storage.removeItem(DRAFT_KEY).catch(() => {});
-      await refresh();
-      router.replace('/(tabs)/home');
+      await syncAfterSave();
+      setCompletedPlan(completed);
     } catch {
-      toast.show('Could not save. Try again.', 'error');
+      // Persist choices so a retry or restart never discards selections.
+      await storage.setJSON(DRAFT_KEY, { ...choices, timezone: tz, step }).catch(() => {});
+      toast.show('Could not save right now. Your choices are kept — please try again.', 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const enterHome = async () => {
+    if (enteringHome) return;
+    setEnteringHome(true);
+    try {
+      await refresh();
+      router.replace('/(tabs)/home');
+    } finally {
+      setEnteringHome(false);
     }
   };
 
@@ -132,6 +173,64 @@ export default function Onboarding() {
     );
   }
 
+  if (completedPlan) {
+    const levelCode = completedPlan.level ?? 'B1';
+    const explanationName = EXPLANATION_LANGUAGES.find((l) => l.code === completedPlan.explanation_language)?.nativeName ?? 'English';
+    const goalText = completedPlan.learning_goals.length
+      ? completedPlan.learning_goals.map((g) => t(`goal.${g}` as MessageKey)).join(', ')
+      : 'General vocabulary';
+    const tzText = completedPlan.timezone ? zoneLabel(completedPlan.timezone) : 'Device time zone';
+    const firstName = (user?.name || '').trim().split(/\s+/)[0];
+
+    return (
+      <View style={[styles.container, { paddingTop: insets.top + 16 }]} testID="onboarding-welcome">
+        <ScrollView contentContainerStyle={[styles.welcomeScroll, { paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
+          <View style={styles.welcomeHero}>
+            <RamanMascot size={78} state="greeting" accessibilityLabel="Raman welcomes you" testID="onboarding-raman-mascot" />
+            <AppText variant="display" style={styles.welcomeTitle} accessibilityRole="header">
+              {firstName ? `Welcome, ${firstName}!` : 'Welcome!'}
+            </AppText>
+            <AppText variant="body" color={colors.muted} style={styles.welcomeCopy}>
+              Let&apos;s build your vocabulary one word at a time.
+            </AppText>
+          </View>
+
+          <View style={styles.welcomeCard} testID="onboarding-welcome-summary">
+            <AppText variant="overline" color={colors.brand} style={styles.welcomeEyebrow}>
+              Your personalised plan
+            </AppText>
+            <WelcomeRow label={t('onb.level')} value={`${levelCode} · ${LEVEL_NAMES[levelCode]}`} />
+            <WelcomeRow label={t('onb.variety')} value={t(`english.${completedPlan.english_variant}` as MessageKey)} />
+            <WelcomeRow label={t('language.explanation')} value={explanationName} />
+            <WelcomeRow label={t('summary.goal')} value={goalText} />
+            <WelcomeRow
+              label={t('summary.daily')}
+              value={`${t('daily.minutes', { count: completedPlan.daily_minutes })} · ~${estimatedWordsPerDay(completedPlan.daily_minutes)} words/day (reviews + new)`}
+            />
+            <WelcomeRow label="Time zone" value={tzText} last />
+          </View>
+
+          <View style={styles.welcomeNote}>
+            <Icon name="information-outline" size={16} color={colors.accent} />
+            <AppText variant="caption" color={colors.muted} style={{ flex: 1, lineHeight: 18 }}>
+              Your account is ready to use right away. Reviews that are due come first each day, followed by new words matched to your level and goals. You can update any preference later in Settings.
+            </AppText>
+          </View>
+
+          <Button
+            testID="onboarding-enter-home"
+            label={t('onb.startLearning')}
+            icon="arrow-right"
+            loading={enteringHome}
+            loadingLabel="Opening Home…"
+            onPress={enterHome}
+            style={{ marginTop: 20 }}
+          />
+        </ScrollView>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]} testID="onboarding">
       <View style={styles.top}>
@@ -150,7 +249,12 @@ export default function Onboarding() {
             <AppText variant="label" color={colors.onSurface}>{stageLabels[stage]}</AppText>
             <AppText variant="caption" color={colors.brand} weight="semibold">{t('common.stepOf', { current: step + 1, total: ONBOARDING_STAGES.length })}</AppText>
           </View>
-          <View style={styles.segments}>
+          <View
+            style={styles.segments}
+            accessibilityRole="progressbar"
+            accessibilityLabel={t('common.stepOf', { current: step + 1, total: ONBOARDING_STAGES.length })}
+            accessibilityValue={{ min: 1, max: ONBOARDING_STAGES.length, now: step + 1 }}
+          >
             {ONBOARDING_STAGES.map((s, idx) => (
               <View
                 key={s}
@@ -166,13 +270,21 @@ export default function Onboarding() {
       </View>
 
       <ScrollView resetKey={step} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <OnboardingStages stage={stage} value={choices} t={t} suggestedCountry={suggestedCountry(deviceLocales())}
+        <OnboardingStages stage={stage} value={choices} t={t}
+          suggestedCountry={suggestion?.code ?? null} suggestionSource={suggestion?.source ?? null} timeZone={choices.timezone ?? tz}
           onChange={(patch: Partial<OnboardingChoices>) => setChoices((c) => ({ ...c, ...patch }))} />
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
         {last ? (
-          <Button testID="onboarding-next" label={t('onb.startLearning')} icon="arrow-right" onPress={finish} loading={saving} />
+          <Button
+            testID="onboarding-next"
+            label={t('onb.startLearning')}
+            icon="arrow-right"
+            onPress={finish}
+            loading={saving}
+            loadingLabel="Saving your plan…"
+          />
         ) : (
           <Button testID="onboarding-next" label={t('common.continue')} onPress={() => setStep((s) => s + 1)} />
         )}
@@ -182,6 +294,17 @@ export default function Onboarding() {
           </Pressable>
         ) : null}
       </View>
+    </View>
+  );
+}
+
+function WelcomeRow({ label, value, last }: { label: string; value: string; last?: boolean }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.welcomeRow, !last && styles.welcomeRowBorder]}>
+      <AppText variant="caption" color={colors.muted} style={{ flex: 0.9 }}>{label}</AppText>
+      <AppText variant="label" color={colors.onSurface} style={{ flex: 1.3, textAlign: 'right' }}>{value}</AppText>
     </View>
   );
 }
@@ -200,6 +323,32 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.surfaceSecondary,
     width: '100%',
     maxWidth: 340,
+  },
+  welcomeScroll: {
+    paddingHorizontal: t.layout.screenPadding,
+    paddingTop: t.spacing.lg,
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
+  welcomeHero: { alignItems: 'center', marginBottom: t.spacing.xl },
+  welcomeTitle: { marginTop: t.spacing.md, textAlign: 'center' },
+  welcomeCopy: { marginTop: 6, textAlign: 'center', lineHeight: 22 },
+  welcomeCard: {
+    borderRadius: t.radius.lg,
+    backgroundColor: t.colors.surfaceSecondary,
+    borderWidth: 1.5,
+    borderColor: t.colors.border,
+    padding: t.spacing.lg,
+  },
+  welcomeEyebrow: { textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: t.spacing.sm },
+  welcomeRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingVertical: 10 },
+  welcomeRowBorder: { borderBottomWidth: 1, borderBottomColor: t.colors.divider },
+  welcomeNote: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: t.spacing.sm,
+    marginTop: t.spacing.md,
+    paddingHorizontal: 4,
   },
   top: {
     flexDirection: 'row',

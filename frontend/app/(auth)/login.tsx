@@ -142,6 +142,7 @@ export default function Login() {
               testID="login-submit-button"
               label="Log in"
               loading={loading}
+              loadingLabel="Logging in…"
               disabled={!canSubmit && !submitAttempted}
               onPress={submit}
               style={{ marginTop: 4 }}

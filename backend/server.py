@@ -1141,6 +1141,41 @@ def cap_new_words(word_ids: List[str], seen_ids: set, left: Optional[int]) -> tu
     return dp.cap_new_words(word_ids, seen_ids, left)
 
 
+_CEFR_RANK = {"A1": 0, "A2": 1, "B1": 2, "B2": 3, "C1": 4, "C2": 5}
+
+
+def _mission_candidate_key(w: dict, level: Optional[str], goal_topics: set) -> tuple:
+    """Rank new vocabulary candidates for the learner's saved level and goals.
+
+    Never affects FSRS-6 due reviews (which always come first). When level or goals
+    are unset, falls back cleanly to academic importance, frequency and id.
+    """
+    target_rank = _CEFR_RANK.get((level or "").upper())
+    word_rank = _CEFR_RANK.get((w.get("cefr") or "").upper())
+    if target_rank is not None and word_rank is not None:
+        dist = abs(word_rank - target_rank)
+        level_band = 0 if dist == 0 else 1 if dist == 1 else dist
+    elif target_rank is not None:
+        level_band = 2
+    else:
+        level_band = 0
+    topic = (w.get("topic") or "").lower()
+    topic_miss = 0 if (goal_topics and topic in goal_topics) else (1 if goal_topics else 0)
+    return (
+        level_band,
+        topic_miss,
+        -(w.get("academic_importance") or 0),
+        -(w.get("frequency") or 0),
+        w.get("id") or "",
+    )
+
+
+def _goal_topics_for_profile(prof: dict) -> set:
+    import learning_paths as lp
+    goals = (prof.get("preferences") or {}).get("learning_goals") or []
+    return {t.lower() for g in goals for t in lp.GOALS.get(g, {}).get("topics", [])}
+
+
 async def select_mission_words(user: dict, clock) -> dict:
     """Due reviews and new words for a mission. `clock` is required (user_clock /
     body_clock): today's new-word allowance depends on the user's learning day."""
@@ -1157,10 +1192,12 @@ async def select_mission_words(user: dict, clock) -> dict:
     due = smart_review.build_queue(progresses, now, limit=target)
     due_ids = [p["word_id"] for p in due][:target]
 
-    # new words filtered by exam/level
+    # new words filtered by exam and personalised by CEFR level and learning goals
     candidates = await repo.find_words_for_mission(seen_ids, prof.get("exam_slug"))
+    goal_topics = _goal_topics_for_profile(prof)
+    level = prof.get("level")
     # Imported / AI words may store NULL for these fields; treat missing as 0.
-    candidates.sort(key=lambda w: (-(w.get("academic_importance") or 0), -(w.get("frequency") or 0)))
+    candidates.sort(key=lambda w: _mission_candidate_key(w, level, goal_topics))
     remaining = max(0, target - len(due_ids))
     new_ids = [w["id"] for w in candidates][:max(remaining, min(5, len(candidates)))]
     # Today's remaining allowance (local day), not the raw daily cap: learning new
@@ -1298,7 +1335,9 @@ async def _compose_plan(user: dict, prof: dict, progresses: List[dict], day, now
     import daily_plan as dp
     seen_ids = {p["word_id"] for p in progresses}
     candidates = await repo.find_words_for_mission(seen_ids, prof.get("exam_slug"))
-    candidates.sort(key=lambda w: (-(w.get("academic_importance") or 0), -(w.get("frequency") or 0), w.get("id") or ""))
+    goal_topics = _goal_topics_for_profile(prof)
+    level = prof.get("level")
+    candidates.sort(key=lambda w: _mission_candidate_key(w, level, goal_topics))
     limit = new_word_limit(user)
     return dp.compose_plan(
         day=day, now=now, tz=tz, daily_minutes=prof.get("daily_minutes"),

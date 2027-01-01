@@ -141,11 +141,52 @@ export function searchCountries(query: string, locale = 'en'): Country[] {
   return scored.sort((a, b) => a.s - b.s).map((x) => x.c);
 }
 
-/** A sensible suggestion from the device locale's region ("en-GB" -> GB). Only a suggestion. */
-export function suggestedCountry(deviceLocales: readonly string[]): string | null {
+/**
+ * Unambiguous single-country IANA time zones used to improve the optional country
+ * suggestion when the device OS language defaults to a generic tag like "en-US".
+ * Only used as a one-tap suggestion — never applied silently and never hardcoded to one country.
+ */
+const TIMEZONE_TO_COUNTRY: Record<string, string> = {
+  'Asia/Kolkata': 'IN', 'Asia/Calcutta': 'IN',
+  'Asia/Karachi': 'PK', 'Asia/Dhaka': 'BD', 'Asia/Colombo': 'LK', 'Asia/Kathmandu': 'NP',
+  'Asia/Singapore': 'SG', 'Asia/Kuala_Lumpur': 'MY', 'Asia/Manila': 'PH', 'Asia/Jakarta': 'ID',
+  'Asia/Bangkok': 'TH', 'Asia/Ho_Chi_Minh': 'VN', 'Asia/Tokyo': 'JP', 'Asia/Seoul': 'KR',
+  'Asia/Hong_Kong': 'HK', 'Asia/Taipei': 'TW', 'Asia/Shanghai': 'CN', 'Asia/Dubai': 'AE',
+  'Asia/Riyadh': 'SA', 'Asia/Jerusalem': 'IL', 'Asia/Tehran': 'IR', 'Asia/Qatar': 'QA',
+  'Europe/London': 'GB', 'Europe/Dublin': 'IE', 'Europe/Paris': 'FR', 'Europe/Berlin': 'DE',
+  'Europe/Madrid': 'ES', 'Europe/Rome': 'IT', 'Europe/Amsterdam': 'NL', 'Europe/Brussels': 'BE',
+  'Europe/Zurich': 'CH', 'Europe/Vienna': 'AT', 'Europe/Warsaw': 'PL', 'Europe/Lisbon': 'PT',
+  'Europe/Stockholm': 'SE', 'Europe/Oslo': 'NO', 'Europe/Copenhagen': 'DK', 'Europe/Helsinki': 'FI',
+  'Europe/Prague': 'CZ', 'Europe/Budapest': 'HU', 'Europe/Athens': 'GR', 'Europe/Bucharest': 'RO',
+  'Europe/Istanbul': 'TR', 'Europe/Kyiv': 'UA', 'Europe/Moscow': 'RU',
+  'Australia/Sydney': 'AU', 'Australia/Melbourne': 'AU', 'Australia/Brisbane': 'AU',
+  'Australia/Perth': 'AU', 'Australia/Adelaide': 'AU', 'Pacific/Auckland': 'NZ',
+  'America/Toronto': 'CA', 'America/Vancouver': 'CA', 'America/Edmonton': 'CA',
+  'America/Winnipeg': 'CA', 'America/Halifax': 'CA', 'America/St_Johns': 'CA',
+  'America/New_York': 'US', 'America/Chicago': 'US', 'America/Denver': 'US',
+  'America/Phoenix': 'US', 'America/Los_Angeles': 'US', 'America/Anchorage': 'US',
+  'Pacific/Honolulu': 'US', 'America/Mexico_City': 'MX', 'America/Sao_Paulo': 'BR',
+  'America/Argentina/Buenos_Aires': 'AR', 'America/Bogota': 'CO', 'America/Lima': 'PE',
+  'America/Santiago': 'CL', 'Africa/Johannesburg': 'ZA', 'Africa/Lagos': 'NG',
+  'Africa/Cairo': 'EG', 'Africa/Nairobi': 'KE', 'Africa/Casablanca': 'MA',
+};
+
+export type CountrySuggestion = { code: string; source: 'timezone' | 'locale' };
+
+/** Suggest a country with its reason, preferring an unambiguous device time zone over OS language tags. */
+export function suggestedCountryDetail(deviceLocales: readonly string[], timeZone?: string | null): CountrySuggestion | null {
+  if (timeZone && timeZone in TIMEZONE_TO_COUNTRY) {
+    const code = TIMEZONE_TO_COUNTRY[timeZone];
+    if (isCountryCode(code)) return { code, source: 'timezone' };
+  }
   for (const tag of deviceLocales) {
     const m = /[-_]([A-Za-z]{2})(?:$|[-_])/.exec(tag);
-    if (m && isCountryCode(m[1])) return m[1].toUpperCase();
+    if (m && isCountryCode(m[1])) return { code: m[1].toUpperCase(), source: 'locale' };
   }
   return null;
+}
+
+/** A sensible suggestion from the device time zone or locale region ("en-GB" -> GB). Only a suggestion. */
+export function suggestedCountry(deviceLocales: readonly string[], timeZone?: string | null): string | null {
+  return suggestedCountryDetail(deviceLocales, timeZone)?.code ?? null;
 }

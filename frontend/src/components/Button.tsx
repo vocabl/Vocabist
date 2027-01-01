@@ -13,6 +13,8 @@ type Props = {
   onPress?: () => void;
   variant?: Variant;
   loading?: boolean;
+  /** Optional text shown next to the spinner while loading. */
+  loadingLabel?: string;
   disabled?: boolean;
   icon?: React.ComponentProps<typeof Icon>['name'];
   style?: ViewStyle;
@@ -26,7 +28,7 @@ type Props = {
 const SPRING_CONFIG = { damping: 18, stiffness: 320, mass: 0.6 };
 
 export function Button({
-  label, onPress, variant = 'primary', loading, disabled, icon, style, testID, size = 'lg', haptic = true, accessibilityLabel,
+  label, onPress, variant = 'primary', loading, loadingLabel, disabled, icon, style, testID, size = 'lg', haptic = true, accessibilityLabel,
 }: Props) {
   const styles = useStyles();
   const theme = useTheme();
@@ -110,7 +112,16 @@ export function Button({
         ]}
       >
         {loading ? (
-          <ActivityIndicator color={fg[variant]} />
+          loadingLabel ? (
+            <View style={styles.row}>
+              <ActivityIndicator color={fg[variant]} size="small" />
+              <AppText weight="semibold" size={16} color={fg[variant]} style={styles.label}>
+                {loadingLabel}
+              </AppText>
+            </View>
+          ) : (
+            <ActivityIndicator color={fg[variant]} />
+          )
         ) : (
           <View style={styles.row}>
             {icon ? <Icon name={icon} size={20} color={fg[variant]} /> : null}
