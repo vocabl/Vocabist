@@ -580,3 +580,24 @@ def test_proposed_migration_042_covers_game_daily_challenges():
     for gid in ALL_GAMES:
         assert sql.count(f"'{gid}'") >= 3, f"{gid} missing from one of the 3 CHECK constraints"
 
+
+
+def test_streak_edge_cases():
+    """A run ending yesterday keeps the streak; a gap ends it; today-only is 1."""
+    from datetime import datetime, timezone, timedelta
+    now = datetime.now(timezone.utc)
+
+    def row(d):
+        c = now - timedelta(days=d)
+        return {"game_id": "a", "status": "completed", "score": 1, "accuracy": 100.0,
+                "correct_count": 1, "attempted_count": 1, "completed_at": c.isoformat(),
+                "started_at": c.isoformat(), "expires_at": None}
+    cases = [
+        ([row(1), row(2), row(3)], 3),
+        ([row(0), row(1), row(3)], 2),
+        ([row(0)], 1),
+        ([row(2), row(3)], 0),
+        ([], 0),
+    ]
+    for rows, exp in cases:
+        assert gr._compute_stats_from_sessions(rows, "supabase")["current_streak_days"] == exp
