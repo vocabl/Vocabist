@@ -90,6 +90,9 @@ subscription tests pass.
   REVIEW → PUBLISHED workflow in the in-process admin/learner API test (30 items).
 - `verification/editorial/expressions_api_response.json` — `/api/expressions` showing published
   entries only; a REVIEW entry is excluded.
+- `verification/editorial/screenshots/` — the real web app against the in-process API with the
+  reviewed 30 drills published: drill list, drill detail, and Phrasal Verbs & Expressions.
+  These are **simulated published content**, not production screenshots.
 - `backend/content_library/v2/editorial/listen_repeat_initial_review.json` — per-drill review ledger.
 - `backend/tests/test_content_v2_api.py` — publication workflow, pending/published separation,
   bad-example blocking, populated `/api/drills` after review.
