@@ -306,7 +306,7 @@ export default function ExamDetail() {
               </View>
             ) : null}
 
-            {!d.is_active ? (
+            {!d.is_active && !d.locked ? (
               <Button label="Set as my exam goal" icon="target" variant="secondary" onPress={setActive} style={{ marginTop: 16 }} testID="set-exam-goal-button" />
             ) : null}
             <Button
@@ -319,21 +319,33 @@ export default function ExamDetail() {
             />
 
             <AppText weight="medium" size={16} style={styles.section}>Vocabulary ({d.total_words})</AppText>
-            <View style={{ gap: 10 }}>
-              {d.words.map((w) => (
-                <Pressable key={w.id} onPress={() => router.push(`/word/${w.id}`)} style={styles.wordRow} testID={`exam-word-${w.id}`}>
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.wordHead}>
-                      <AppText weight="medium" size={16}>{w.headword}</AppText>
-                      <CefrBadge level={w.cefr} small />
-                      {w.status === 'MASTERED' ? <Icon name="check-decagram" size={16} color={colors.success} /> : null}
+            {d.locked && d.words.length === 0 ? (
+              <View style={styles.progressCard} testID="exam-words-locked">
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Icon name="lock-outline" size={18} color={colors.muted} />
+                  <AppText weight="medium" size={14}>Pro exam word list</AppText>
+                </View>
+                <AppText size={13} color={colors.muted} style={{ marginTop: 6 }}>
+                  {`Upgrade to Vocabist Pro to view and practice all ${d.total_words} words in ${d.exam.name}.`}
+                </AppText>
+              </View>
+            ) : (
+              <View style={{ gap: 10 }}>
+                {d.words.map((w) => (
+                  <Pressable key={w.id} onPress={() => router.push(`/word/${w.id}`)} style={styles.wordRow} testID={`exam-word-${w.id}`}>
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.wordHead}>
+                        <AppText weight="medium" size={16}>{w.headword}</AppText>
+                        <CefrBadge level={w.cefr} small />
+                        {w.status === 'MASTERED' ? <Icon name="check-decagram" size={16} color={colors.success} /> : null}
+                      </View>
+                      <AppText size={13} color={colors.muted} numberOfLines={1} style={{ marginTop: 2 }}>{w.simple_definition}</AppText>
                     </View>
-                    <AppText size={13} color={colors.muted} numberOfLines={1} style={{ marginTop: 2 }}>{w.simple_definition}</AppText>
-                  </View>
-                  <Icon name="chevron-right" size={20} color={colors.muted} />
-                </Pressable>
-              ))}
-            </View>
+                    <Icon name="chevron-right" size={20} color={colors.muted} />
+                  </Pressable>
+                ))}
+              </View>
+            )}
           </View>
         )}
       </ScrollView>

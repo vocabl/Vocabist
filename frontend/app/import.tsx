@@ -69,6 +69,10 @@ export default function ImportScreen() {
       asset = res.assets[0];
     } catch { toast.show('Could not open the file picker.', 'error'); return; }
     const file = asset;
+    if (typeof file.size === 'number' && file.size > 8 * 1024 * 1024) {
+      setError({ message: 'That PDF is larger than 8 MB. Choose a smaller file or paste the text.', retry: pickPdf });
+      return;
+    }
     const upload = async (): Promise<ExtractResult> => {
       const form = new FormData();
       // @ts-ignore react-native FormData file

@@ -40,8 +40,10 @@ export default function Register() {
   const [formError, setFormError] = useState<string | null>(null);
   const [emailTaken, setEmailTaken] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [slowSignup, setSlowSignup] = useState(false);
   const [googleAvailable, setGoogleAvailable] = useState(false);
   const [savedPlan, setSavedPlan] = useState<OnboardingDraft | null>(null);
+  const slowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -50,7 +52,10 @@ export default function Register() {
         if (alive && usableDraft(d)) setSavedPlan(d);
       })
       .catch(() => {});
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+      if (slowTimerRef.current) clearTimeout(slowTimerRef.current);
+    };
   }, []);
 
   const nameErr = (touched.name || submitAttempted) ? nameError(name) : null;
@@ -68,15 +73,33 @@ export default function Register() {
 
     submittingRef.current = true;
     setLoading(true);
+    setSlowSignup(false);
+    if (slowTimerRef.current) clearTimeout(slowTimerRef.current);
+    slowTimerRef.current = setTimeout(() => setSlowSignup(true), 3500);
     try {
       await signUpEmail(normalizeEmail(email), password, name.trim());
     } catch (e) {
-      const msg = e instanceof ApiError ? e.message : 'Could not create your account. Please try again.';
-      const status = e instanceof ApiError ? e.status : null;
+      let msg = 'Could not create your account. Please try again.';
+      let status: number | null = null;
+      if (e instanceof ApiError) {
+        status = e.status;
+        if (e.code === 'timeout') {
+          msg = 'Account creation timed out. Please check your connection and try again.';
+        } else if (e.network) {
+          msg = "Can't reach the server right now. Check your connection and try again.";
+        } else {
+          msg = e.message;
+        }
+      }
       setFormError(msg);
       setEmailTaken(isEmailAlreadyRegistered(status, msg));
     } finally {
+      if (slowTimerRef.current) {
+        clearTimeout(slowTimerRef.current);
+        slowTimerRef.current = null;
+      }
       submittingRef.current = false;
+      setSlowSignup(false);
       setLoading(false);
     }
   };
@@ -215,10 +238,16 @@ export default function Register() {
               testID="register-submit-button"
               label="Create account"
               loading={loading}
+              loadingLabel={slowSignup ? 'Still creating account…' : 'Creating account…'}
               disabled={!canSubmit && !submitAttempted}
               onPress={submit}
               style={{ marginTop: 4 }}
             />
+            {slowSignup && loading ? (
+              <AppText variant="caption" color={colors.muted} style={{ textAlign: 'center' }} testID="register-slow-note">
+                This is taking a little longer than usual. Please wait while the server wakes up…
+              </AppText>
+            ) : null}
 
             {googleAvailable ? (
               <View style={styles.dividerRow}>

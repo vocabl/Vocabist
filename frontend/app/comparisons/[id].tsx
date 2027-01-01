@@ -13,7 +13,7 @@ import { Skeleton } from '@/src/components/Skeleton';
 import { EmptyState } from '@/src/components/EmptyState';
 import { useToast } from '@/src/components/Toast';
 import { api } from '@/src/api/client';
-import { answersReady, checkSummary, type CheckResult } from '@/src/utils/learning';
+import { answersReady, type CheckResult } from '@/src/utils/learning';
 import { VARIANT_LABEL } from '@/src/utils/paths';
 
 type Comparison = {
@@ -27,14 +27,25 @@ type Comparison = {
   regional_notes: { variant: string; note: string }[];
 };
 
+function comparisonSummary(r: CheckResult): string {
+  if (r.total === 0) return 'Done.';
+  if (r.correct === r.total) return `All ${r.total} right. Nice contrast check.`;
+  if (r.correct >= r.total - 1) return `${r.correct} of ${r.total} right. Review the note above for the one you missed.`;
+  return `${r.correct} of ${r.total} right. Compare the examples and try again.`;
+}
+
 export default function ComparisonScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <ComparisonContent key={String(id ?? '')} id={String(id ?? '')} />;
+}
+
+function ComparisonContent({ id }: { id: string }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const q = useQuery({ queryKey: ['comparison', id], queryFn: () => api<{ comparison: Comparison }>(`/comparisons/${id}`) });
+  const q = useQuery({ queryKey: ['comparison', id], queryFn: () => api<{ comparison: Comparison }>(`/comparisons/${id}`), enabled: Boolean(id) });
   const [picked, setPicked] = useState<Record<number, number>>({});
   const [result, setResult] = useState<CheckResult | null>(null);
   const [checking, setChecking] = useState(false);
@@ -58,6 +69,15 @@ export default function ComparisonScreen() {
     </Pressable>
   );
   if (q.isLoading) return <Screen testID="comparison-screen">{back}<Skeleton height={200} /></Screen>;
+  if (q.isError) {
+    return (
+      <Screen testID="comparison-screen">{back}
+        <EmptyState icon="cloud-off-outline" title="Could not load this comparison"
+          description="Check your connection and try again."
+          action={{ label: 'Retry', onPress: () => { void q.refetch(); } }} testID="comparison-error" />
+      </Screen>
+    );
+  }
   if (!c) {
     return <Screen testID="comparison-screen">{back}<EmptyState icon="alert-circle-outline" title="This comparison isn't available" /></Screen>;
   }
@@ -139,7 +159,7 @@ export default function ComparisonScreen() {
         })}
         {result ? (
           <View style={{ gap: 8, marginTop: 12 }} accessibilityLiveRegion="polite">
-            <AppText variant="bodyStrong" testID="comparison-score">{checkSummary(result)}</AppText>
+            <AppText variant="bodyStrong" testID="comparison-score">{comparisonSummary(result)}</AppText>
             <Button label="Try again" variant="secondary" size="md" onPress={() => { setResult(null); setPicked({}); }} />
           </View>
         ) : (

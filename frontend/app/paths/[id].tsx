@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Pressable } from 'react-native';
+import { View, Pressable, Alert } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { makeStyles, useTheme } from '@/src/theme';
@@ -52,6 +52,15 @@ export default function PathScreen() {
     </Pressable>
   );
   if (q.isLoading) return <Screen testID="path-screen">{back}<Skeleton height={160} /></Screen>;
+  if (q.isError) {
+    return (
+      <Screen testID="path-screen">{back}
+        <EmptyState icon="cloud-off-outline" title="Could not load this path"
+          description="Check your connection and try again."
+          action={{ label: 'Retry', onPress: () => { void q.refetch(); } }} testID="path-error" />
+      </Screen>
+    );
+  }
   const p = q.data?.path;
   if (!p) {
     return (
@@ -106,7 +115,7 @@ export default function PathScreen() {
             const isNow = s.state === 'current';
             const done = s.state === 'done';
             const off = s.state === 'unavailable';
-            const open = !off && s.href && live;
+            const open = !off && s.href && p.status === 'active';
             return (
               <Pressable key={s.key} disabled={!open} onPress={() => open && router.push(s.href as Href)}
                 style={[styles.stage, isNow && { borderColor: colors.brand }, off && { opacity: 0.55 }]}
@@ -148,8 +157,28 @@ export default function PathScreen() {
       {pathActions(p.status).length ? (
         <View style={[styles.section, { flexDirection: 'row', gap: 16 }]}>
           {pathActions(p.status).filter((a) => !(p.status === 'paused' && a.status === 'active')).map((a) => (
-            <Pressable key={a.status} onPress={() => change(a.status)} disabled={busy} hitSlop={8}
-              accessibilityRole="button" testID={`path-${a.status}`} style={{ minHeight: 40, justifyContent: 'center' }}>
+            <Pressable
+              key={a.status}
+              onPress={() => {
+                if (a.destructive) {
+                  Alert.alert(
+                    'Stop this path?',
+                    'Stopped paths cannot be resumed. Your word progress and Smart Review schedule will be kept.',
+                    [
+                      { text: 'Cancel', style: 'cancel' },
+                      { text: a.label, style: 'destructive', onPress: () => { void change(a.status); } },
+                    ],
+                  );
+                } else {
+                  void change(a.status);
+                }
+              }}
+              disabled={busy}
+              hitSlop={8}
+              accessibilityRole="button"
+              testID={`path-${a.status}`}
+              style={{ minHeight: 40, justifyContent: 'center' }}
+            >
               <AppText variant="label" color={a.destructive ? colors.error : colors.brand}>{a.label}</AppText>
             </Pressable>
           ))}

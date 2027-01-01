@@ -19,6 +19,7 @@ import { Skeleton } from '@/src/components/Skeleton';
 import { api, ApiError } from '@/src/api/client';
 import {
   getPreferredAccent, playAudioUrl, playContentText, playExampleSentence, playWordPronunciation, speakOnDevice, stopAudio,
+  type PlaySource,
 } from '@/src/utils/audio';
 import { newRequestId } from '@/src/utils/serverSession';
 import {
@@ -128,8 +129,15 @@ export default function SpeakingScreen() {
     setSent(false);
   };
 
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
   useEffect(() => () => {
     if (timer.current) clearInterval(timer.current);
+    stopAudio();
     recorder.stop().then(() => discard(recorder.uri)).catch(() => {});
     discard(myRecordingRef.current);
     setAudioModeAsync({ allowsRecording: false }).catch(() => {});
@@ -151,15 +159,27 @@ export default function SpeakingScreen() {
   }, []);
 
   const listen = async (slow = false) => {
-    if (kind === 'drill') { await playContentText(`/drills/${drillId}/audio?part=${drillPart}`, target, true, slow); return; }
-    if (!w) return;
-    if (kind === 'sentence' && sentence) await playExampleSentence(w.id, sentence, sentenceIndex(w.example, w.easy_example), slow);
-    else await playWordPronunciation(w.id, w.headword, undefined, null, slow);
+    setError(null);
+    let src: PlaySource = 'none';
+    if (kind === 'drill') {
+      src = await playContentText(`/drills/${drillId}/audio?part=${drillPart}`, target, false, slow);
+    } else if (!w) {
+      return;
+    } else if (kind === 'sentence' && sentence) {
+      src = await playExampleSentence(w.id, sentence, sentenceIndex(w.example, w.easy_example), slow);
+    } else {
+      src = (await playWordPronunciation(w.id, w.headword, undefined, null, slow)).source;
+    }
+    if (mountedRef.current && src === 'none') {
+      setError('Audio could not play on this phone right now.');
+    }
   };
 
   const playMine = async () => {
     if (!myRecording) return;
-    try { await playAudioUrl(myRecording); } catch { setError('Your recording could not be played.'); }
+    setError(null);
+    stopAudio();
+    try { await playAudioUrl(myRecording); } catch { if (mountedRef.current) setError('Your recording could not be played.'); }
   };
 
   const hearWord = async (word: string) => { await speakOnDevice(word, await getPreferredAccent(), true); };
@@ -205,16 +225,30 @@ export default function SpeakingScreen() {
     setResult(null);
     setState('asking');
     const perm = await requestRecordingPermissionsAsync().catch(() => null);
+    if (!mountedRef.current) { busy.current = false; return; }
     if (!perm?.granted) { deniedRef.current = true; busy.current = false; setState('denied'); return; }
     deniedRef.current = false;
     try {
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      if (!mountedRef.current) {
+        await setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+        busy.current = false;
+        return;
+      }
       await recorder.prepareToRecordAsync();
+      if (!mountedRef.current) {
+        await setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+        busy.current = false;
+        return;
+      }
       recorder.record();
     } catch {
+      await setAudioModeAsync({ allowsRecording: false }).catch(() => {});
       busy.current = false;
-      setError('The microphone could not start. Please try again.');
-      setState('error');
+      if (mountedRef.current) {
+        setError('The microphone could not start. Please try again.');
+        setState('error');
+      }
       return;
     }
     recording.current = true;
