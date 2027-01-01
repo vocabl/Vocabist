@@ -334,10 +334,11 @@ class SupabaseGameRepository:
         sb = await self._sb()
         recent = await self.list_sessions(user_id, limit=10)
         eff_diff = difficulty if difficulty in _g.DIFFICULTIES else _g.recommend_difficulty(recent)
+        now = _now_dt()                               # one UTC instant: Daily Treasure Hunt day and started_at
         payload, key = _g.generate_validated_game_payload(
             game_id, difficulty=eff_diff, raw_words=raw_words, progress_rows=progress_rows, relaxed=relaxed,
+            now=now,
         )
-        now = _now_dt()
         row = {
             "id": f"gs_{uuid.uuid4().hex[:16]}",
             "user_id": user_id,

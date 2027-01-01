@@ -5313,11 +5313,12 @@ def word_forms(headword: str) -> List[str]:
     return sorted(forms)
 
 
-def sentence_uses_word(sentence: str, headword: str) -> bool:
+def sentence_uses_word(sentence: str, headword: str, pos: Optional[str] = None) -> bool:
     """Shared with Raman's Sentence Coach (sentence_feedback.uses_word): inflected and
-    irregular forms ("went" for "go") and separated phrasal verbs ("gave it up") count."""
+    irregular forms ("went" for "go") and separated phrasal verbs ("gave it up") count;
+    a derivative ("developer" for "develop") does not."""
     import sentence_feedback as sf
-    return sf.uses_word(sentence, headword)
+    return sf.uses_word(sentence, headword, pos=pos)
 
 
 @api.post("/words/{word_id}/sentence-feedback")
@@ -5335,7 +5336,7 @@ async def sentence_feedback(word_id: str, body: SentenceBody, user: dict = Depen
     if not w:
         raise HTTPException(status_code=404, detail="Word not found")
     sentence = " ".join(body.sentence.split())
-    uses = sentence_uses_word(sentence, w["headword"])
+    uses = sentence_uses_word(sentence, w["headword"], w.get("part_of_speech"))
     verified = sf.verified_categories(sentence, w, uses)
     result = {"verified": {"uses_word": uses}, "ai": None, "categories": verified + sf.ai_categories(None),
               "feedback": sf.structured_feedback(sentence, w, verified, None)}

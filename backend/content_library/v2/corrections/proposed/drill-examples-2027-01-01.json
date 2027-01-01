@@ -1,0 +1,44 @@
+{
+ "version": "drill-examples-2027-01-01",
+ "status": "PROPOSED — not loaded by prod-content-v2.yml; needs owner approval and the tooling change described in docs/EDITORIAL_PRODUCTION_RECONCILIATION.md",
+ "status_after": "REVIEW",
+ "corrections": [
+  {
+   "kind": "drills",
+   "id": "lr-bit-beat",
+   "field": "examples",
+   "from": [
+    "It is a bit cold.",
+    "It is hot outside."
+   ],
+   "to": [
+    "It is a bit cold.",
+    "Clap to the beat of the music."
+   ],
+   "reason": "Minimal pair bit/beat: the second example did not use 'beat', so the pair could not be practised in context."
+  },
+  {
+   "kind": "drills",
+   "id": "lr-bet-bat",
+   "field": "examples",
+   "from": [
+    "I bet ten dollars.",
+    "The cat sat on a mat."
+   ],
+   "to": [
+    "I bet ten dollars.",
+    "He hit the ball with a bat."
+   ],
+   "reason": "Minimal pair bet/bat: the second example did not use 'bat', so the pair could not be practised in context."
+  }
+ ],
+ "rejections": [
+  {
+   "kind": "drills",
+   "id": "lr-ship-sheap",
+   "operation": "POST /api/admin/content/drills/lr-ship-sheap/reject",
+   "reason": "Corrupt duplicate of lr-ship-sheep ('sheap' is not a word); removed from the source dataset.",
+   "effect": "REVIEW -> ARCHIVED with an audit row; the row is kept, never deleted"
+  }
+ ]
+}

@@ -60,7 +60,7 @@ WORDS_B1 = [
       mistakes="Say “consider moving”, not “consider to move”."),
     W("convenient", "adjective", "B1", E, ["everyday", "travel"], "easy to use, or suitable for your plans",
       "Is Tuesday at ten convenient for you?", "The shop is very convenient.",
-      ["convenient for someone", "a convenient time", "conveniently located"]),
+      ["convenient for someone", "a convenient time", "a convenient location"]),
     W("deadline", "noun", "B1", B, ["work", "education"], "a time or date by which something must be done",
       "The deadline for the report is Friday.", "I have a deadline today.",
       ["meet a deadline", "miss a deadline", "a tight deadline"]),

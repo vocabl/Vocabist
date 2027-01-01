@@ -5,6 +5,13 @@
 > This runbook uses no credentials of its own: every secret comes from the protected GitHub
 > environment `vocabist-production-db` or from an admin's own signed-in session.
 
+## Production state (verified 2027-01-01 from workflow runs; see docs/EDITORIAL_PRODUCTION_RECONCILIATION.md)
+
+- **Already stored:** the 1,032 original drafts were imported on 2026-12-15 (import run 49563185031, audit run 49579918237). All are REVIEW, and 0 are published.
+- **The import is not needed:** steps 3–5 below apply only if a new dry run shows inserts. The expected plan is 0 inserts, 1,029 identical and 2 same-id-different (`lr-bit-beat`, `lr-bet-bat`).
+- **Migration 042:** already applied (run 53163388906, after full backup 53162455446). Do not re-run it.
+- **Publishing:** use `tools/editorial_drills_publish.py` instead of the curl loop below. It runs the same API calls, checks each id before writing, and verifies `/api/drills` afterwards.
+
 ## What is being published
 
 Only the 30 drills in `backend/content_library/v2/editorial/listen_repeat_initial_review.json`
@@ -66,6 +73,21 @@ In the second case, note these rows:
 If the plan shows anything else (invalid > 0, conflicts on other ids), stop and investigate.
 
 ## Publishing (admin session, step 7)
+
+Preferred, with checks and verification:
+
+```bash
+cd backend
+export VOCABIST_ADMIN_TOKEN="<admin session token>"      # never on the command line or in logs
+python tools/editorial_drills_publish.py plan --api "$API" --out plan.json            # read-only
+python tools/editorial_drills_publish.py publish --api "$API" --confirm publish-reviewed-drills \
+    --expect-count 30 --out publish.json
+python tools/editorial_drills_publish.py reject-duplicate --api "$API" --confirm reject-lr-ship-sheap \
+    --out reject.json                                      # separately approved
+unset VOCABIST_ADMIN_TOKEN
+```
+
+The manual loop below does the same publish calls without the checks.
 
 An admin signs in to the app as themselves. `ADMIN_EMAILS` / `ADMIN_USER_IDS` on the server
 decide who is an admin. Use that session's bearer token. Never use a service-role key for this.

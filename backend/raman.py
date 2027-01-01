@@ -1074,6 +1074,7 @@ def evaluate_sentence_deterministic(
     target_word: Optional[str] = None,
     *,
     expected_pos: Optional[str] = None,
+    target_pos: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Deterministic baseline checks before optional AI Sentence Coach enrichment.
 
@@ -1098,7 +1099,11 @@ def evaluate_sentence_deterministic(
     if target_word:
         tw = target_word.strip().lower()
         sent_tokens = re.findall(r"[a-z]+(?:'[a-z]+)?", sl)
-        allowed = _allowed_word_forms(tw, pos=expected_pos)
+        # the word's own part of speech (from Word DNA) only widens adjectives to their
+        # comparatives ("faster" for "fast"); expected_pos keeps its stricter meaning
+        tpos = str(target_pos or "").strip().lower()
+        forms_pos = expected_pos or ("adjective" if tpos in ("adjective", "adj", "adj.", "adverb", "adv", "adv.") else None)
+        allowed = _allowed_word_forms(tw, pos=forms_pos)
         form_tok = next((tok for tok in sent_tokens if tok in allowed), None)
         # Same detection as the word page (irregular forms such as "went", phrasal verbs with the
         # object inside), except that a different member of the word family ('developer' for
@@ -1106,7 +1111,7 @@ def evaluate_sentence_deterministic(
         deriv_hit = None
         if form_tok is None and " " not in tw:
             deriv_hit = next((tok for tok in sent_tokens if _is_derivational_relative(tw, tok)), None)
-        uses_target = sf.uses_word(s, target_word) and deriv_hit is None
+        uses_target = sf.uses_word(s, target_word, pos=target_pos or expected_pos) and deriv_hit is None
         if form_tok:
             word_form_check = validate_word_form(tw, form_tok, pos=expected_pos, allow_inflections=True)
         if deriv_hit:
@@ -2269,7 +2274,9 @@ async def generate_raman_turn(
     grounding = ground_word_dna(word, progress=progress, comparisons=comparisons, exam_slug=exam_slug)
     pair = lookup_confusion_pair(user_message)
     target_hw = (grounding.get("verified_facts") or {}).get("headword")
-    sentence_check = evaluate_sentence_deterministic(user_message, target_word=target_hw) if active_mode == "sentence_coach" else None
+    target_pos = (grounding.get("verified_facts") or {}).get("part_of_speech")
+    sentence_check = evaluate_sentence_deterministic(user_message, target_word=target_hw, target_pos=target_pos) \
+        if active_mode == "sentence_coach" else None
     exercise = generate_deterministic_exercise(grounding, mode=active_mode, pair=pair) if active_mode in ("practice", "challenge", "revision") or pair else None
 
     # 3. Call existing multi-provider AI Gateway (Task.AI_COACH / Task.AI_COACH_ADVANCED)

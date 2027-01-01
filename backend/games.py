@@ -462,6 +462,7 @@ def select_eligible_words(
     require_alpha_only: bool = False,
     min_len: int = 2,
     max_len: int = 20,
+    now: Optional[datetime] = None,
     rng: Optional[random.Random] = None,
 ) -> List[Dict[str, Any]]:
     """Select validated, unambiguous words prioritised by adaptive need."""
@@ -488,7 +489,7 @@ def select_eligible_words(
 
     # Adaptive prioritisation: due/weak words first, then matching CEFR, then rest
     due_or_weak: Dict[str, int] = {}
-    now_dt = datetime.now(timezone.utc)
+    now_dt = utc_instant(now)                 # "due" is judged at the request's instant
     for p in (progress_rows or []):
         wid = str(p.get("word_id") or "")
         if not wid:
@@ -960,6 +961,26 @@ def build_crossword_grid(candidates: Sequence[Dict[str, Any]], target_count: int
 # ---------------------------------------------------------------------------
 # Six game generators
 # ---------------------------------------------------------------------------
+def utc_instant(now: Optional[datetime] = None) -> datetime:
+    """One explicit UTC instant: the current time, or `now` converted to UTC (a naive value is
+    taken as UTC). Read once per request so everything derived from it agrees."""
+    if now is None:
+        return datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        return now.replace(tzinfo=timezone.utc)
+    return now.astimezone(timezone.utc)
+
+
+def daily_window_utc(now: Optional[datetime] = None) -> Tuple[str, str]:
+    """(daily_key_utc, reset_at_utc) for the UTC day containing `now`: the key is that day
+    (YYYY-MM-DD) and the reset is the following 00:00:00Z. Both come from the same instant, so
+    a request at the midnight boundary can never pair one day's key with the next day's reset."""
+    t = utc_instant(now)
+    day = t.date()
+    reset = datetime(day.year, day.month, day.day, tzinfo=timezone.utc) + timedelta(days=1)
+    return day.isoformat(), reset.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def generate_game_payload(
     game_id: str,
     *,
@@ -968,8 +989,11 @@ def generate_game_payload(
     progress_rows: Optional[Sequence[Dict[str, Any]]] = None,
     relaxed: bool = False,
     seed: Optional[int] = None,
+    now: Optional[datetime] = None,
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """Return `(client_payload, server_answer_key)` — answers NEVER leak in client payload."""
+    """Return `(client_payload, server_answer_key)` — answers NEVER leak in client payload.
+
+    `now`: the request's UTC instant (Daily Treasure Hunt day); read once if not given."""
     if game_id not in GAME_REGISTRY:
         raise ValueError(f"unknown_game:{game_id}")
     diff = difficulty if difficulty in DIFFICULTIES else "medium"
@@ -1293,10 +1317,12 @@ def generate_game_payload(
 
     if game_id == "daily_treasure_hunt":
         n = spec["config"]["words_by_difficulty"][diff]
-        day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        now_utc = utc_instant(now)                # one instant: key, reset and due words agree
+        day_key, reset_at_utc = daily_window_utc(now_utc)
         daily_seed = seed if seed is not None else int(day_key.replace("-", ""))
         daily_rng = random.Random(daily_seed)
-        chosen = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, rng=daily_rng)
+        chosen = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, rng=daily_rng,
+                                       now=now_utc)
         treasures = []
         answer_key = {"items": {}}
         for idx, w in enumerate(chosen):
@@ -1320,13 +1346,11 @@ def generate_game_payload(
                 "headword": hw,
                 "answer": re.sub(r"[^A-Za-z]", "", hw).upper(),
             }
-        now_utc = datetime.now(timezone.utc)
-        next_midnight = datetime(now_utc.year, now_utc.month, now_utc.day, tzinfo=timezone.utc) + timedelta(days=1)
         return (
             {
                 "total_items": len(treasures),
                 "daily_key_utc": day_key,
-                "reset_at_utc": next_midnight.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "reset_at_utc": reset_at_utc,
                 "treasures": treasures,
             },
             answer_key,
@@ -1374,6 +1398,7 @@ def generate_validated_game_payload(
     progress_rows: Optional[Sequence[Dict[str, Any]]] = None,
     relaxed: bool = False,
     seed: Optional[int] = None,
+    now: Optional[datetime] = None,
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """`generate_game_payload` plus an educational-correctness gate: every pair/option the player
     will see is validated (stable pair identity, unique words/meanings, unambiguous MCQs). A game
@@ -1381,15 +1406,17 @@ def generate_validated_game_payload(
     last: Dict[str, Any] = {"ok": False, "issues": ["not_generated"]}
     base = seed
     is_daily = game_id == "daily_treasure_hunt"
+    # one UTC instant for the whole request: every retry and the payload's key/reset use it
+    now_utc = utc_instant(now)
     for attempt in range(6):
         if is_daily:
-            day_seed = base if base is not None else int(datetime.now(timezone.utc).strftime("%Y%m%d"))
+            day_seed = base if base is not None else int(daily_window_utc(now_utc)[0].replace("-", ""))
             eff_seed = day_seed + attempt
         else:
             eff_seed = base if base is not None and attempt == 0 else random.Random().randrange(1 << 30)
         payload, key = generate_game_payload(
             game_id, difficulty=difficulty, raw_words=raw_words, progress_rows=progress_rows, relaxed=relaxed,
-            seed=eff_seed,
+            seed=eff_seed, now=now_utc,
         )
         if int(payload.get("total_items") or 0) < 1:
             last = {"ok": False, "issues": ["no_items"]}
@@ -1440,11 +1467,13 @@ class GameStore:
             raise RuntimeError("rate_limited")
         recent = self.list_sessions(user_id, limit=10)
         eff_diff = difficulty if difficulty in DIFFICULTIES else recommend_difficulty(recent)
+        started = utc_instant()
         payload, key = generate_validated_game_payload(
             game_id, difficulty=eff_diff, raw_words=raw_words, progress_rows=progress_rows, relaxed=relaxed,
+            now=started,
         )
         sid = f"gs_{uuid.uuid4().hex[:16]}"
-        now = _now_iso()
+        now = started.isoformat()
         session = {
             "id": sid,
             "user_id": user_id,
@@ -1769,14 +1798,15 @@ class GameStore:
         }
 
     def get_hub(self, user_id: str) -> Dict[str, Any]:
-        today_ordinal = datetime.now(timezone.utc).date().toordinal()
+        today_d = utc_instant().date()                # one read: featured, challenge and "done today" agree
+        today_ordinal = today_d.toordinal()
         keys = list(GAME_REGISTRY.keys())
         featured_id = keys[today_ordinal % len(keys)]
         challenge_id = keys[(today_ordinal + 2) % len(keys)]
         stats = self.get_stats(user_id)
         all_s = self.list_sessions(user_id, limit=200)
         recent = all_s[:8]
-        today_str = datetime.now(timezone.utc).date().isoformat()
+        today_str = today_d.isoformat()
         challenge_done = any(
             s["game_id"] == challenge_id
             and s["status"] == "completed"

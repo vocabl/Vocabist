@@ -238,7 +238,7 @@ WORDS_A2 = [
       senses=[("verb", "to make something happen later than planned", "The flight was delayed by two hours.")]),
     W("deliver", "verb", "A2", B, ["business", "everyday"], "to take goods or letters to a person or place",
       "The parcel will be delivered tomorrow morning.", "They deliver pizza.",
-      ["deliver a parcel", "deliver on time", "free delivery"]),
+      ["deliver a parcel", "deliver on time", "deliver a message"]),
     W("describe", "verb", "A2", A, ["writing", "education"], "to say or write what someone or something is like",
       "Can you describe the man you saw?", "Describe your house.",
       ["describe something to someone", "describe in detail"], grammar=["describe something as something"],
