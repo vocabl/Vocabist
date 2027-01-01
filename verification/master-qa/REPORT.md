@@ -2,7 +2,7 @@
 
 Branch: `fix/historical-video-comprehensive-qa`
 Starting `main`: `b5655e745fb87b0a1f9c072378cacd7513f40279` (PR #49 merged)
-Final commit at report time: `3968f19db6f381e45fdc7342be628c533a793d38`
+Final commit at report time: `78134fd2088b55a4b7a054d2040b23ad169911b7`
 PR: https://github.com/vocabl/Vocabist/pull/51 (draft)
 
 ## A. Executive summary
@@ -198,7 +198,7 @@ tests rather than new device captures.
 | ESLint | clean |
 | Raman validation benchmark | 101/101 (zero confidently-wrong senses on 46 adversarial cases) |
 | `expo export --platform android` | OK (6.3 MB Hermes bundle) |
-| GitHub CI | see PR #51 checks (dispatched on this branch) |
+| GitHub CI | Backend tests, Frontend checks, Dependency audit, Secret scan: success. Android preview APK: build + emulator install success. |
 
 ## K. Unresolved items
 
@@ -216,7 +216,7 @@ tests rather than new device captures.
 ## L. Git and PR
 
 - Branch `fix/historical-video-comprehensive-qa` from b5655e7 (current `main`).
-- Commits: `cbc58b2` (paths/expressions/translation), `3968f19` (merge PR #46 + polysemy blocker fixes).
+- Commits: `cbc58b2` (paths/expressions/translation), `3968f19` (merge PR #46 + polysemy blocker fixes), `78134fd` (report).
 - PR #51 (draft): https://github.com/vocabl/Vocabist/pull/51
 - No merges, no deploys, no production migrations, no production data changes, no secret changes.
 - `CONTENT_AUDIO_TTS` unchanged (off); NVIDIA Lightning/Bolt untouched; Supabase/auth/FSRS/XP
