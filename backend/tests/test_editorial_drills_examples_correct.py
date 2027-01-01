@@ -71,7 +71,7 @@ def test_rejects_unapproved_id_outside_allowlist(tmp_path):
         }]
     }))
     with pytest.raises(I.Stop) as exc:
-        EC.load_approved_examples_corrections(bad)
+        EC.load_approved_examples_corrections(bad, expect_file_sha256=None)
     assert "correction_id_not_allowed:lr-think" in str(exc.value)
 
 
@@ -207,3 +207,63 @@ def test_run_examples_correction_guards_and_rollback(monkeypatch):
     )
     assert retry_rep["result"] == "already_corrected_nothing_written"
     assert state["writes"] == 1
+
+
+def test_rejects_generic_track_b_corrections_dataset():
+    generic = BACKEND / "content_library" / "v2" / "corrections" / "track-b-2026-12-15.json"
+    assert generic.exists()
+    # Rejected by pinned SHA-256
+    with pytest.raises(I.Stop) as exc:
+        EC.load_approved_examples_corrections(generic)
+    assert "correction_file_sha256_mismatch" in str(exc.value)
+    # Still rejected even if SHA-256 check is disabled (field/ID allowlist)
+    with pytest.raises(I.Stop) as exc2:
+        EC.load_approved_examples_corrections(generic, expect_file_sha256=None)
+    assert str(exc2.value).startswith("correction_")
+
+
+def test_rejects_partial_manifest_missing_second_approved_id(tmp_path):
+    partial = tmp_path / "partial.json"
+    partial.write_text(json.dumps({
+        "corrections": [{
+            "kind": "drills",
+            "id": "lr-bit-beat",
+            "field": "examples",
+            "from": ["It is a bit cold.", "It is hot outside."],
+            "to": ["It is a bit cold.", "Clap to the beat of the music."],
+            "reason": "Minimal pair bit/beat missing second word.",
+        }]
+    }))
+    with pytest.raises(I.Stop) as exc:
+        EC.load_approved_examples_corrections(partial, expect_file_sha256=None)
+    assert "correction_ids_mismatch:lr-bet-bat" in str(exc.value)
+
+
+def test_rejects_mismatched_file_sha256():
+    with pytest.raises(I.Stop) as exc:
+        EC.load_approved_examples_corrections(PROPOSED_PATH, expect_file_sha256="0" * 64)
+    assert "correction_file_sha256_mismatch" in str(exc.value)
+
+
+def test_workflow_routes_dedicated_stages_exclusively_to_dedicated_tool():
+    wf = (ROOT / ".github" / "workflows" / "prod-content-v2.yml").read_text(encoding="utf-8")
+    assert "drill-examples-plan" in wf
+    assert "drill-examples-apply" in wf
+    # Split out the two dedicated job blocks
+    plan_block = wf.split("  drill-examples-plan:\n", 1)[1].split("  drill-examples-apply:\n", 1)[0]
+    apply_block = wf.split("  drill-examples-apply:\n", 1)[1]
+    for name, block in (("plan", plan_block), ("apply", apply_block)):
+        assert "tools/editorial_drills_examples_correct.py" in block, f"{name} must invoke dedicated tool"
+        assert "content_v2_import.py" not in block, f"{name} must never route through content_v2_import.py"
+        assert "track-b-2026-12-15.json" not in block, f"{name} must never reference generic Track B file"
+        assert EC.EXPECTED_CORRECTIONS_SHA256 in block, f"{name} must pin approved correction SHA-256"
+        assert "environment: vocabist-production-db" in block, f"{name} must use protected prod environment"
+        assert "expected_project_sha256" in block, f"{name} must enforce full project SHA-256"
+    assert "needs: backup-gate" in apply_block
+    assert 'correct-drill-examples-2027-01-01' in apply_block
+    assert '[ "$NC" = "2" ]' in apply_block
+    # backup-gate must enforce exact confirm string for drill-examples-apply
+    bg_block = wf.split("  backup-gate:\n", 1)[1].split("  import:\n", 1)[0]
+    assert "inputs.stage == 'drill-examples-apply'" in bg_block
+    assert 'WANT="correct-drill-examples-2027-01-01"' in bg_block
+

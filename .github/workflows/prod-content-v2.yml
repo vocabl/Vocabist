@@ -12,12 +12,16 @@ name: Production content v2 (manual; dry run READ-ONLY, or WRITES word / listeni
 # stage = audit: READ-ONLY, after an import. Same identity, TLS and read-only proof as the dry run; counts,
 #   status, provenance, review state, stored-as-written, required fields, JSON shape, references and the
 #   audit history of the dataset's rows (words: also the records the import skipped). Writes nothing.
-# stage = correct: READ-ONLY plan of the committed editorial corrections
-#   (backend/content_library/v2/corrections/*.json) for listening or drills: apply / already / conflict / not REVIEW.
-# stage = correct-apply: WRITES those corrections behind the same backup gate and approvals as the import, confirm
-#   correct-<kind>-drafts and expected_counts = the plan's "apply" count. One transaction; each UPDATE matches only a
-#   REVIEW, unreviewed row still holding the expected old value; one audit row each ('correct', REVIEW -> REVIEW, old
-#   and new value, reason, file hash). Never publishes, never touches another row or field.
+# stage = correct: READ-ONLY plan of the generic Track B editorial corrections
+#   (backend/content_library/v2/corrections/track-b-2026-12-15.json) for listening or drills.
+# stage = correct-apply: WRITES those generic Track B corrections behind backup-gate.
+# stage = drill-examples-plan: READ-ONLY plan EXCLUSIVELY via tools/editorial_drills_examples_correct.py
+#   for the two approved minimal-pair examples corrections (lr-bit-beat, lr-bet-bat) in
+#   backend/content_library/v2/corrections/proposed/drill-examples-2027-01-01.json.
+#   NEVER routes through content_v2_import.py correct or track-b-2026-12-15.json.
+# stage = drill-examples-apply: WRITES only those two approved examples corrections (REVIEW -> REVIEW)
+#   behind backup-gate, confirm = correct-drill-examples-2027-01-01, expect_counts = 2,
+#   exact file SHA-256, full project SHA-256, and TLS verify-full.
 # stage = import: WRITES new rows only, as REVIEW (pending review) with provenance AI_GENERATED, one
 #   audit row each, in one transaction. Never updates, deletes or publishes; touches no learner table.
 #
@@ -43,9 +47,9 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "dryrun (read-only), import (writes), audit (read-only), correct (plan, read-only) or correct-apply (writes corrections)"
+        description: "dryrun, import, audit, correct/correct-apply (generic Track B), or drill-examples-plan/drill-examples-apply (ONLY lr-bit-beat & lr-bet-bat)"
         type: choice
-        options: [dryrun, import, audit, correct, correct-apply]
+        options: [dryrun, import, audit, correct, correct-apply, drill-examples-plan, drill-examples-apply]
         default: dryrun
       kind:
         description: "words, listening or drills"
@@ -57,7 +61,7 @@ on:
         type: string
         required: true
       confirm:
-        description: "import: insert-<kind>-drafts; correct-apply: correct-<kind>-drafts"
+        description: "import: insert-<kind>-drafts; correct-apply: correct-<kind>-drafts; drill-examples-apply: correct-drill-examples-2027-01-01"
         type: string
         default: ""
       expected_counts:
@@ -232,7 +236,7 @@ jobs:
 
   backup-gate:
     # Verifies the independent backup. Holds the backup key but NOT the production database URL.
-    if: github.ref == 'refs/heads/main' && (inputs.stage == 'import' || inputs.stage == 'correct-apply')
+    if: github.ref == 'refs/heads/main' && (inputs.stage == 'import' || inputs.stage == 'correct-apply' || inputs.stage == 'drill-examples-apply')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: vocabist-production-db
@@ -266,7 +270,14 @@ jobs:
           BACKUP_RUN: ${{ inputs.backup_run_id }}
           MAXAGE: ${{ inputs.backup_max_age_hours }}
         run: |
-          if [ "$STAGE" = "correct-apply" ]; then WANT="correct-$KIND-drafts"; else WANT="insert-$KIND-drafts"; fi
+          if [ "$STAGE" = "drill-examples-apply" ]; then
+            WANT="correct-drill-examples-2027-01-01"
+            [ "$KIND" = "drills" ] || { echo "::error::kind must be drills for drill-examples-apply"; exit 1; }
+          elif [ "$STAGE" = "correct-apply" ]; then
+            WANT="correct-$KIND-drafts"
+          else
+            WANT="insert-$KIND-drafts"
+          fi
           [ "$CONFIRM" = "$WANT" ] || { echo "::error::confirm must be $WANT"; exit 1; }
           [ "$BACKUP" = "true" ] || { echo "::error::backup_verified must be true"; exit 1; }
           printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex"; exit 1; }
@@ -428,6 +439,104 @@ jobs:
         run: |
           f="$RUNNER_TEMP/v2/summary.md"
           if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Remove local output
+        if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
+        run: rm -rf "$RUNNER_TEMP/v2"
+
+  drill-examples-plan:
+    if: github.ref == 'refs/heads/main' && inputs.stage == 'drill-examples-plan'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: vocabist-production-db
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Inputs (validated before anything else)
+        working-directory: .
+        env:
+          FP: ${{ inputs.expected_project_sha256 }}
+        run: |
+          if printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{12}'; then
+            echo "::error::expected_project_sha256 is the 12-hex ai-audit fingerprint; give the full 64-hex SHA-256 of the project ref"; exit 1
+          fi
+          printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex (the full SHA-256 of the project ref)"; exit 1; }
+          echo "inputs ok"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: psql --version
+      - name: Approved drill examples plan (secret used only here; read-only; ONLY lr-bit-beat & lr-bet-bat)
+        env:
+          VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
+          FP: ${{ inputs.expected_project_sha256 }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/v2"
+          python tools/editorial_drills_examples_correct.py plan \
+            --expect-project-sha256 "$FP" \
+            --expect-file-sha256 "bbe9d1e37a5eaceb7b9cfad888d730e52204f8ec3003372014c71267bd0eb4cb" \
+            --actor "workflow:prod-content-v2-drill-examples run $RUN_ID" \
+            --out "$RUNNER_TEMP/v2/plan.json"
+      - name: Remove local output
+        if: always()
+        working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
+        run: rm -rf "$RUNNER_TEMP/v2"
+
+  drill-examples-apply:
+    if: github.ref == 'refs/heads/main' && inputs.stage == 'drill-examples-apply'
+    needs: backup-gate            # no production access happens before the independent backup is verified
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: vocabist-production-db
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Inputs (validated before anything else)
+        working-directory: .
+        env:
+          KIND: ${{ inputs.kind }}
+          CONFIRM: ${{ inputs.confirm }}
+          FP: ${{ inputs.expected_project_sha256 }}
+          NC: ${{ inputs.expected_counts }}
+          BACKUP: ${{ inputs.backup_verified }}
+        run: |
+          [ "$KIND" = "drills" ] || { echo "::error::kind must be drills"; exit 1; }
+          [ "$CONFIRM" = "correct-drill-examples-2027-01-01" ] || { echo "::error::confirm must be correct-drill-examples-2027-01-01"; exit 1; }
+          [ "$BACKUP" = "true" ] || { echo "::error::backup_verified must be true"; exit 1; }
+          printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || { echo "::error::expected_project_sha256 must be 64 hex"; exit 1; }
+          [ "$NC" = "2" ] || { echo "::error::expected_counts must be 2 (lr-bit-beat and lr-bet-bat)"; exit 1; }
+          echo "inputs ok"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: psql --version
+      - name: Apply approved drill examples corrections (secret used only here; atomic; REVIEW -> REVIEW)
+        env:
+          VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
+          FP: ${{ inputs.expected_project_sha256 }}
+          NC: ${{ inputs.expected_counts }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/v2"
+          python tools/editorial_drills_examples_correct.py apply \
+            --expect-project-sha256 "$FP" \
+            --expect-file-sha256 "bbe9d1e37a5eaceb7b9cfad888d730e52204f8ec3003372014c71267bd0eb4cb" \
+            --confirm "correct-drill-examples-2027-01-01" \
+            --backup-verified \
+            --expect-counts "$NC" \
+            --actor "workflow:prod-content-v2-drill-examples run $RUN_ID" \
+            --out "$RUNNER_TEMP/v2/apply.json"
       - name: Remove local output
         if: always()
         working-directory: .   # RUNNER_TEMP only: runs even when the checkout did not
