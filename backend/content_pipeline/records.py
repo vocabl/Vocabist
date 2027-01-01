@@ -348,6 +348,23 @@ def build_drill(raw: Dict[str, Any], *, rid: str, focus: str, level: str) -> Dic
     return d
 
 
+def _pair_forms(word: str) -> set:
+    w = (word or "").strip().lower().replace("’", "'")
+    forms = {w, w.replace("'", "")}
+    if w in ("can't", "cannot", "cant"):
+        forms |= {"can't", "cannot", "cant"}
+    return {f for f in forms if f}
+
+
+def _pair_covered(examples: Sequence[str], word: str) -> bool:
+    """The word (or an accepted spelling/contraction of it) appears in an example."""
+    forms = _pair_forms(word)
+    for e in examples:
+        if any(uses_word(e, f) for f in forms):
+            return True
+    return False
+
+
 def validate_drill(d: Dict[str, Any]) -> Dict[str, Any]:
     problems, flags = [], ["pronunciation_detail_needs_expert_check"]
     focus, text = d.get("focus"), d.get("text") or ""
@@ -376,6 +393,17 @@ def validate_drill(d: Dict[str, Any]) -> Dict[str, Any]:
             problems.append("invalid_pair")
         elif abs(len(pair[0]) - len(pair[1])) > 3:
             problems.append("pair_not_minimal")
+        else:
+            exs = [e for e in d.get("examples") or [] if isinstance(e, str)]
+            # every example must use one of the pair, and each word must appear somewhere in
+            # the examples: a pair drill cannot teach from unrelated sentences ("bit / beat"
+            # with "It is hot outside" is a real defect this catches)
+            if any(not any(_pair_covered([e], w) for w in pair) for e in exs):
+                problems.append("pair_example_mismatch")
+            for w in pair:
+                if not _pair_covered(exs, w):
+                    problems.append("pair_example_missing_word")
+                    break
     if focus in ("word_stress", "sentence_stress"):
         st = d.get("stress") or ""
         if st.lower() != text.lower() or st == st.lower() or st == st.upper():

@@ -267,3 +267,54 @@ def test_listening_answer_length_cue_is_flagged_for_reviewers():
     row = {"questions": [q(["Yes", "No", "Because the train was cancelled this morning"], 2)]}
     assert "answer_length_cue" in A._flags("listening", row, {})
     assert A._flags("drills", row, {"validation": {"flags": ["ipa_needs_expert_check"]}}) == ["ipa_needs_expert_check"]
+
+
+def test_pair_drills_with_unrelated_examples_are_blocked_from_publication(env):
+    """Editorial quality gate: minimal-pair examples must use the pair words.
+    These three records in the v2 dataset had unrelated examples (e.g. 'bit / beat' with
+    'It is hot outside.') that the old validator accepted; they must stay unpublishable."""
+    from content_pipeline import records as R
+    c, repo, admin = env
+    bad = {"id": "lr-bad-pair", "focus": "minimal_pair", "level": "A1", "text": "bit / beat",
+           "pair": ["bit", "beat"], "examples": ["It is a bit cold.", "It is hot outside."],
+           "tip": "Bit is short. Beat is long.", "sound": "/ɪ/ vs /iː/", "variant": "international"}
+    v = R.validate_drill({**bad, "audio": R.NO_AUDIO})
+    assert not v["ok"] and ({"pair_example_mismatch", "pair_example_missing_word"} & set(v["problems"]))
+    row = P.drill_row(bad)
+    repo.add_v2("drills", row)
+    r = admin.post("/api/admin/content/drills/lr-bad-pair/publish", headers=H, json={"reviewed": True})
+    assert r.status_code == 400 and repo.v2["drills"]["lr-bad-pair"]["status"] == "REVIEW"
+    # the three corrected dataset records and the full-form "cannot" variant are publishable
+    fixed = [r for r in rows("drills") if r["id"] in {"lr-bit-beat", "lr-bet-bat", "lr-ship-sheep", "lr-cant-can"}]
+    assert len(fixed) == 4
+    for good in fixed:
+        repo.add_v2("drills", good)
+        assert admin.post(f"/api/admin/content/drills/{good['id']}/publish", headers=H,
+                          json={"reviewed": True}).status_code == 200
+
+
+def test_initial_reviewed_drill_collection_publishes_and_lists(env):
+    """The 30-drill editorial collection (content_library/v2/editorial) passes the real workflow:
+    import as REVIEW, publish only with reviewed=true, then learners see exactly those 30."""
+    import json
+    from content_pipeline import dataset
+    c, repo, admin = env
+    ledger = json.load(open(os.path.join(os.path.dirname(__file__), "..", "content_library", "v2",
+                                         "editorial", "listen_repeat_initial_review.json")))
+    ids = [e["id"] for e in ledger["entries"]]
+    assert len(ids) == 30 and len(set(ids)) == 30
+    by_id = {r["id"]: r for r in rows("drills")}
+    for rid in ids:
+        repo.add_v2("drills", by_id[rid])
+    # learners see nothing until a person reviews and publishes
+    assert c.get("/api/drills").json()["items"] == []
+    assert admin.post(f"/api/admin/content/drills/{ids[0]}/publish", headers=H, json={}).status_code == 400
+    for rid in ids:
+        r = admin.post(f"/api/admin/content/drills/{rid}/publish", headers=H, json={"reviewed": True})
+        assert r.status_code == 200, (rid, r.text)
+    out = c.get("/api/drills?limit=50").json()
+    assert out["available"] is True and out["total"] == 30
+    assert len(out["items"]) == 30 and {i["id"] for i in out["items"]} == set(ids)
+    assert all(i["audio"]["source"] == "device_speech" for i in out["items"])   # TTS stays off
+    assert all(i["text"] for i in out["items"])
+    assert c.get("/api/drills/lr-bit-beat").status_code == 404                  # rejected draft not public

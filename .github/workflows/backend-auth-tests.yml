@@ -180,6 +180,7 @@ jobs:
           tests/test_content_pipeline_v2.py
           tests/test_library_v2_admin.py
           tests/test_content_v2_api.py
+          tests/test_editorial_content_completion.py
           tests/test_track_b_review_readiness.py
           tests/test_track_b_qa_sample.py
           tests/test_content_v2_import.py
