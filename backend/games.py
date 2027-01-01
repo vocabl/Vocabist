@@ -302,8 +302,10 @@ def _normalize_word(raw: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     if not isinstance(raw, dict):
         return None
     headword = str(raw.get("headword") or raw.get("word") or "").strip()
-    # Prefer the simplest definition that does not name the word itself ("To pass an exam…" is
-    # unusable in games: it both leaks the answer and reads as self-referential).
+    # Prefer the simplest definition that does not name the word itself; a self-naming
+    # definition is masked ("To pass an exam…" → "To ____ an exam…"), never returned empty,
+    # so personal-library and legacy words stay playable without leaking the answer.
+    hw0 = str(raw.get("headword") or raw.get("word") or "").strip()
     defn = ""
     for cand in (raw.get("simple_definition"), raw.get("easy_meaning"), raw.get("detailed_definition")):
         cand = str(cand or "").strip()
@@ -311,7 +313,7 @@ def _normalize_word(raw: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             continue
         try:
             import answer_leak
-            if answer_leak.clean_definition(cand, str(raw.get("headword") or raw.get("word") or "").strip()):
+            if answer_leak.clean_definition(cand, hw0):
                 defn = cand
                 break
         except Exception:
@@ -392,12 +394,13 @@ def load_word_bank_fallback() -> List[Dict[str, Any]]:
 
 
 def _definition_for_game(w: Dict[str, Any]) -> str:
-    """A definition that names its own word ("To fail an exam means…") is unusable in any game:
-    it both leaks the answer and reads as self-referential. answer_leak cleans or rejects it."""
+    """The definition shown in games: answer_leak's clean version when the stored definition is
+    safe; otherwise the definition with its own word masked ("To ____ an exam means…"), so the
+    clue is never empty and never leaks the answer."""
     try:
         import answer_leak
         cleaned = answer_leak.clean_definition(w["definition"], w["headword"])
-        return cleaned or ""
+        return cleaned if cleaned else _mask_word_in_text(w["definition"], w["headword"])
     except Exception:
         return _mask_word_in_text(w["definition"], w["headword"])
 
@@ -411,27 +414,29 @@ def _mask_word_in_text(text: str, word: str) -> str:
 
 
 def _unique_by_headword_and_def(words: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Deduplicate words and avoid ambiguous identical definitions."""
+    """Deduplicate words; avoid ambiguous identical definitions. Comparison uses the stored
+    definition text (unmasked), so 'clear meaning of lucid' and 'clear meaning of candid' stay
+    distinct; the masked clue shown to the player is disambiguated at pair-build time."""
     seen_hw = set()
     seen_def = set()
     out: List[Dict[str, Any]] = []
     for w in words:
         hw = w["headword_lower"]
         df = re.sub(r"\s+", " ", w["definition"].lower()).strip(" .")
-        if hw in seen_hw or df in seen_def:
+        if hw in seen_hw or (df and df in seen_def):
             continue
         seen_hw.add(hw)
-        seen_def.add(df)
+        if df:
+            seen_def.add(df)
         out.append(w)
     return out
 
 
 def _game_ready(w: Dict[str, Any]) -> bool:
-    """The word can take part in any game: it has a definition the player can be shown that does
-    not name itself (answer_leak.clean_definition), or a stored synonym to clue it with."""
-    if _definition_for_game(w):
-        return True
-    return bool(w.get("synonyms"))
+    """The word can take part in any game: it has a definition or a synonym the player can be
+    shown. Self-naming definitions are masked by _definition_for_game, so every normalized word
+    with a non-empty definition qualifies."""
+    return bool(_definition_for_game(w) or w.get("synonyms"))
 
 
 def select_eligible_words(
@@ -849,18 +854,29 @@ def generate_game_payload(
     if game_id == "match_cards":
         n = spec["config"]["pairs_by_difficulty"][diff]
         chosen = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, rng=rng)
+        word_map = {w["id"]: w for w in chosen}
         word_cards = [{"card_id": f"w_{w['id']}", "pair_id": w["id"], "text": w["headword"], "kind": "word"} for w in chosen]
         def_cards = []
         answer_key: Dict[str, Any] = {"items": {}}
+        used_clues = set()
         for w in chosen:
-            use_syn = diff == "hard" and bool(w["synonyms"])
-            clue = f"Synonym of: {w['synonyms'][0]}" if use_syn else _definition_for_game(w)
+            # a clue must be unique within the session: another listed synonym, or skip the word
+            options = [f"Synonym of: {x}" for x in w["synonyms"]] if diff == "hard" and w["synonyms"] else []
+            options.append(_definition_for_game(w))
+            options += [f"Synonym of: {x}" for x in w["synonyms"]]
+            clue = next((c for c in options if c and c.lower() not in used_clues), None)
+            if clue is None:
+                continue
+            used_clues.add(clue.lower())
+            use_syn = clue.startswith("Synonym of:")
             def_cards.append({"card_id": f"d_{w['id']}", "pair_id": w["id"], "text": clue, "kind": "synonym" if use_syn else "definition"})
             answer_key["items"][w["id"]] = {"word_id": w["id"], "headword": w["headword"], "match_pair_id": w["id"]}
         rng.shuffle(word_cards)
         rng.shuffle(def_cards)
+        word_cards = [c for c in word_cards if c["pair_id"] in answer_key["items"]]
         return (
-            {"total_items": len(chosen), "words": word_cards, "definitions": def_cards, "match_mode": "synonym" if diff == "hard" else "definition"},
+            {"total_items": len(answer_key["items"]), "words": word_cards, "definitions": def_cards,
+             "match_mode": "synonym" if diff == "hard" else "definition"},
             answer_key,
         )
 
@@ -869,13 +885,21 @@ def generate_game_payload(
         chosen = select_eligible_words(raw_words, difficulty=diff, count=n, progress_rows=progress_rows, rng=rng)
         deck: List[Dict[str, Any]] = []
         answer_key = {"items": {}}
+        used_meanings = set()
         for w in chosen:
+            # the meaning shown for a pair must be unique in the session: another listed
+            # synonym ("Synonym of: X"), else the word is left out of this game
+            meaning = next((c for c in [_definition_for_game(w)] + [f"Synonym of: {x}" for x in w["synonyms"]]
+                            if c and c.lower() not in used_meanings), None)
+            if meaning is None:
+                continue
+            used_meanings.add(meaning.lower())
             deck.append({"card_id": f"mw_{w['id']}", "pair_id": w["id"], "text": w["headword"], "kind": "word"})
-            deck.append({"card_id": f"md_{w['id']}", "pair_id": w["id"], "text": _definition_for_game(w), "kind": "definition"})
+            deck.append({"card_id": f"md_{w['id']}", "pair_id": w["id"], "text": meaning, "kind": "definition"})
             answer_key["items"][w["id"]] = {"word_id": w["id"], "headword": w["headword"], "card_ids": [f"mw_{w['id']}", f"md_{w['id']}"]}
         rng.shuffle(deck)
         cols = 4 if n >= 6 else 4
-        return ({"total_items": len(chosen), "grid_cols": cols, "max_open_cards": 2, "cards": deck}, answer_key)
+        return ({"total_items": len(answer_key["items"]), "grid_cols": cols, "max_open_cards": 2, "cards": deck}, answer_key)
 
     if game_id == "speed_blitz":
         n = spec["config"]["questions_by_difficulty"][diff]

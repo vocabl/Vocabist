@@ -418,3 +418,22 @@ def test_rapid_fire_duplicate_generic_examples_cannot_repeat():
         payload, key = games.generate_validated_game_payload("rapid_fire", difficulty="medium", raw_words=base, seed=seed)
         prompts = [r["prompt"].lower() for r in payload["rounds"]]
         assert len(set(prompts)) == len(prompts)
+
+
+def test_identical_template_definitions_keep_pairs_unique():
+    """Personal-library words with template definitions ('clear meaning of X') must not collapse:
+    masked clues that would collide fall back to a distinct listed synonym or the word is skipped
+    (regression for the collection-game 422 found in CI)."""
+    words = [{"id": f"w_pv_{i}", "headword": hw, "simple_definition": f"clear meaning of {hw}",
+              "cefr": "B2", "part_of_speech": "adjective", "synonyms": [f"syn_{i}"]}
+             for i, hw in enumerate(["lucid", "abate", "candid", "mitigate", "vivid", "serene"], start=1)]
+    for gid in ("match_cards", "memory_cards"):
+        payload, key = games.generate_validated_game_payload(gid, difficulty="medium", raw_words=words, seed=0)
+        assert payload["total_items"] >= 4
+        assert games.validate_game_pairs(gid, payload, key)["ok"]
+        defs = payload.get("definitions") or [c for c in payload["cards"] if c["kind"] == "definition"]
+        texts = [c["text"].lower() for c in defs]
+        assert len(set(texts)) == len(texts)
+        # any masked clue is unique; every other clue is the word's own synonym or definition
+        for c in defs:
+            assert c["text"].startswith("Synonym of:") or "clear meaning of" in c["text"]
