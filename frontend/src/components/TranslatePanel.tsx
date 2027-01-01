@@ -25,6 +25,22 @@ const LEGACY_KEY = 'vocabist.translationLanguage';
 
 type Result = { definition?: string; example?: string };
 
+// Session-level translation cache: the same text+language is fetched once and shared by every
+// mounted panel (word pages, re-opens), so repeated taps and navigating away and back do not
+// re-request. Failed/cancelled requests are removed so Retry really retries.
+const translationCache = new Map<string, string>();
+const translationInFlight = new Map<string, Promise<string>>();
+const cacheId = (code: string, text: string) => `${code}|${text}`;
+
+export function __translationCacheSize(): number {
+  return translationCache.size;
+}
+
+export function __clearTranslationCache(): void {
+  translationCache.clear();
+  translationInFlight.clear();
+}
+
 /**
  * "In your language": translates the English meaning (and one example) on
  * request. Visually secondary to the definition and labelled as a machine
@@ -72,12 +88,25 @@ export function TranslatePanel({ definition, example }: { definition?: string; e
     setError(null);
     setResult(null);
     try {
-      const call = (text: string) =>
-        api<{ translation: string }>('/translate', {
+      const call = (text: string): Promise<string> => {
+        const id = cacheId(code, text);
+        const hit = translationCache.get(id);
+        if (hit) return Promise.resolve(hit);
+        const running = translationInFlight.get(id);
+        if (running) return running;
+        const p = api<{ translation: string }>('/translate', {
           method: 'POST',
           body: { text, target_language: code, source_language: 'en' },
           signal: ctrl.signal,
-        }).then((r) => r.translation);
+        }).then((r) => {
+          translationCache.set(id, r.translation);
+          return r.translation;
+        }).finally(() => {
+          translationInFlight.delete(id);
+        });
+        translationInFlight.set(id, p);
+        return p;
+      };
       const [defRes, exRes] = await Promise.allSettled([
         definition ? call(definition) : Promise.resolve(undefined),
         example ? call(example) : Promise.resolve(undefined),

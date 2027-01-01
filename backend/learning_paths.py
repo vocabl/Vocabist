@@ -380,9 +380,43 @@ def _clean(v: Any, limit: int) -> Optional[str]:
     return v[:limit] if v else None
 
 
-def validate_ai_texts(data: Any, stage_keys: List[str]) -> Optional[Dict[str, Any]]:
+_TITLE_STOP = {"for", "your", "the", "and", "of", "to", "a", "an", "in", "on", "with", "english"}
+
+
+def _title_words(text: str) -> Set[str]:
+    """Content words of a path title (lowercased). "studying"/"studied" -> "study"."""
+    out = set()
+    for w in re.findall(r"[a-z]+", (text or "").lower()):
+        if w in _TITLE_STOP or len(w) < 3:
+            continue
+        if w.endswith("ing") and len(w) > 5:
+            w = w[:-3]
+        elif w.endswith("ed") and len(w) > 4:
+            w = w[:-2]
+        out.add(w)
+    return out
+
+
+def title_matches_goal(title: str, goal: str) -> bool:
+    """An AI-written title must still describe the goal the learner chose.
+
+    A study-abroad path titled "Advanced Academic English" or a career path titled "Academic
+    English" says the wrong thing, so its title is rejected (the rule-based title and the AI
+    description/why texts are used instead)."""
+    if goal not in GOALS:
+        return False
+    need = _title_words(GOALS[goal]["name"])
+    if not need:
+        return True
+    have = _title_words(title)
+    return need <= have or (len(need) == 1 and need <= have)
+
+
+def validate_ai_texts(data: Any, stage_keys: List[str], goal: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """Accept only {title, description, why{key: text}} for the given keys; anything else
-    (extra keys, word lists, missing stages) is ignored. None when unusable."""
+    (extra keys, word lists, missing stages) is ignored. None when unusable. When `goal` is
+    given, an AI title that doesn't describe that goal is rejected (the rest of the copy is kept
+    by apply_ai_texts)."""
     if not isinstance(data, dict):
         return None
     title = _clean(data.get("title"), AI_LIMITS["title"])
@@ -391,12 +425,17 @@ def validate_ai_texts(data: Any, stage_keys: List[str]) -> Optional[Dict[str, An
     why = {k: t for k in stage_keys if (t := _clean(why_in.get(k), AI_LIMITS["why"]))}
     if not title or not desc or len(why) < len(stage_keys):
         return None
+    if goal and not title_matches_goal(title, goal):
+        title = ""                      # rejected: apply_ai_texts keeps the deterministic title
     return {"title": title, "description": desc, "why": why}
 
 
 def apply_ai_texts(doc: Dict[str, Any], ai: Dict[str, Any]) -> Dict[str, Any]:
     out = dict(doc)
-    out["title"], out["description"] = ai["title"], ai["description"]
+    # The title always names the learner's chosen goal (AI may only rewrite it when it keeps that
+    # meaning); description and per-stage "why" are AI-written copy.
+    out["title"] = ai["title"] or doc["title"]
+    out["description"] = ai["description"]
     out["stages"] = [{**s, "why": ai["why"].get(s["key"], s["why"])} for s in doc["stages"]]
     out["generator"] = "rules+ai"
     return out

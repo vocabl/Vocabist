@@ -1,0 +1,12 @@
+Mutation check: each line breaks one behaviour on purpose and runs the learning accuracy benchmark
+(backend/tests/test_raman_validation_benchmark.py). A useful benchmark reports failures for every mutant.
+Baseline: | **total** | **101** | **101** | **0** | |
+MUTANT [spelling accepts a longer word (developer for develop)]: answer_key_correctness failed=3; **total** failed=**3**; 
+MUTANT [polysemy check removed from validate_exercise]: polysemous_contextual failed=8; explanation_accuracy failed=2; **total** failed=**10**; 
+MUTANT [disambiguation always confident]: polysemous_contextual failed=26; **total** failed=**26**; 
+MUTANT [has + past form rule removed]: sentence_correctness failed=1; **total** failed=**1**; 
+MUTANT [missing capital reported as a grammar error]: sentence_correctness failed=1; **total** failed=**1**; 
+MUTANT [informal English penalised]: sentence_correctness failed=1; **total** failed=**1**; 
+MUTANT [multi-select partial answer accepted]: multiple_answer failed=2; **total** failed=**2**; 
+MUTANT [CEFR gap check removed]: cefr_appropriateness failed=3; **total** failed=**3**; 
+After restore: | **total** | **101** | **101** | **0** | |

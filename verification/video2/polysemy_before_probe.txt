@@ -1,0 +1,29 @@
+BEFORE (commit b7c340e polysemy.py): senses known per requested word
+  capital  senses=3 polysemous=True
+  bank     senses=2 polysemous=True
+  current  senses=3 polysemous=True
+  novel    senses=2 polysemous=True
+  present  senses=4 polysemous=True
+  fair     senses=4 polysemous=True
+  light    senses=0 polysemous=False
+  right    senses=0 polysemous=False
+  spring   senses=0 polysemous=False
+  mean     senses=0 polysemous=False
+  issue    senses=0 polysemous=False
+  scale    senses=0 polysemous=False
+  match    senses=0 polysemous=False
+  charge   senses=0 polysemous=False
+  fine     senses=0 polysemous=False
+  object   senses=0 polysemous=False
+  subject  senses=0 polysemous=False
+  record   senses=0 polysemous=False
+  address  senses=0 polysemous=False
+  run      senses=0 polysemous=False
+  capital: 'Write your name in capital letters.' -> ['letter'] (expected letter)
+  capital: 'The government moved the capital to a new city.' -> ['city'] (expected city)
+  bank: 'We had a picnic on the bank of the river.' -> ['river'] (expected river)
+  current: "The company's current plan is risky." -> [] (expected now)
+  present: 'She will present her findings to the board.' -> ['show'] (expected show)
+  fair: 'It is not fair that he got more cake.' -> [] (expected just)
+  light: 'This bag is very light.' -> [] (expected weight)
+  run: 'She runs a small bakery.' -> [] (expected manage)

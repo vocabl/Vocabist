@@ -110,7 +110,10 @@ test('audio: playSeq/stopAudio guards, force refresh, query separator, cooldown 
   assert.match(a, /getExampleAudioUrl/);
   assert.match(a, /waitForFileEnd\(PLAY_END_MAX_MS, stopped\)/);
   const pc = src('src/components/word/PronunciationControls.tsx');
-  assert.match(pc, /stopAudio\(\)/);
+  // leaving the word stops its own playback (cancelPlayback stops the player when this control's
+  // request is still the latest; a newer request from another screen is left playing)
+  assert.match(pc, /cancelPlayback\(playSeqRef\.current\)/);
+  assert.match(a, /const current = \(\) => guard\.isCurrent\(token\) && stopCount === stopToken;/);
   const el = src('src/components/word/ExampleList.tsx');
   assert.match(el, /aliveRef\.current/);
   const lp = src('src/components/practice/ListenPrompt.tsx');

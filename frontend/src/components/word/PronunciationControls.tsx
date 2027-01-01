@@ -3,8 +3,11 @@ import { View, Pressable, ActivityIndicator } from 'react-native';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '../AppText';
 import { Icon } from '../Icon';
-import { cachedWordAudio, playWordPronunciation, prefetchWordAudio, stopAudio, type PlaySource, type WordAudio } from '@/src/utils/audio';
+import {
+  cachedWordAudio, cancelPlayback, currentPlaySeq, playWordPronunciation, prefetchWordAudio, type PlaySource, type WordAudio,
+} from '@/src/utils/audio';
 import { sourceLine } from '@/src/utils/pronunciation';
+import { PLAY_DEADLINE_MS, withDeadline } from '@/src/utils/playback';
 
 type Props = { wordId: string; headword: string };
 
@@ -32,6 +35,8 @@ export function PronunciationControls({ wordId, headword }: Props) {
   }
   const aliveRef = useRef(true);
   const reqRef = useRef(0);
+  // the shared player's request id for this control's latest tap (stopped when the screen goes)
+  const playSeqRef = useRef(0);
 
   useEffect(() => {
     aliveRef.current = true;
@@ -43,7 +48,8 @@ export function PronunciationControls({ wordId, headword }: Props) {
     }
     return () => {
       aliveRef.current = false;
-      stopAudio();
+      // leaving the word: a lookup still in flight must not start playing on the next screen
+      cancelPlayback(playSeqRef.current);
     };
   }, [wordId]);
 
@@ -55,7 +61,12 @@ export function PronunciationControls({ wordId, headword }: Props) {
     setSource(null);
     setSlow(slower);
     try {
-      const res = await playWordPronunciation(wordId, headword, accent, audio ?? cachedWordAudio(wordId), slower);
+      const pending = playWordPronunciation(wordId, headword, accent, audio ?? cachedWordAudio(wordId), slower);
+      playSeqRef.current = currentPlaySeq();
+      const mySeq = playSeqRef.current;
+      // every tap settles: a request that never settles is cancelled and shown as unavailable
+      const res = await withDeadline(pending, PLAY_DEADLINE_MS, { source: 'none' as PlaySource, audio: null });
+      if (res.source === 'none') cancelPlayback(mySeq);   // a stalled request can never start later
       if (!aliveRef.current || reqRef.current !== myReq) return;
       if (res.audio) setAudio(res.audio);
       setPlayed(res.played ?? null);

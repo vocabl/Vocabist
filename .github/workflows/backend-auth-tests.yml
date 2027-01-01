@@ -73,7 +73,18 @@ jobs:
         run: pip install -r requirements.txt -r requirements-legacy-mongo.txt -c constraints.txt pytest==9.1.1 pytest-asyncio==1.5.0 fsrs==6.3.4 pyyaml==6.0.3
 
       - name: Compile check
-        run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py content_listing.py library_quality.py library_import_plan.py tools/library_import.py tools/library_write.py content_batches/*.py content_pipeline/*.py tools/content_generate.py content_v2.py content_v2_plan.py admin_content_v2.py tools/content_v2_import.py tools/content_backup.py tools/content_v2_qa.py tools/track_b_qa_sample.py tools/audio_benchmark.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py answer_leak.py tools/answer_leak_audit.py content_ingest.py vocab_schema.py vocab_generation.py generation_job_store.py ai/jobs.py ai/health.py ai/budget.py ai/monitor.py ai/state_backend.py ai/diagnostics.py ai/deployment.py ai/policy.py ai/pricing.py ai/benchmark_summary.py tools/ai_benchmark_summary.py tools/word_key_repair.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py knowledge_graph.py learning_paths.py scenarios.py scenario_content.py practice_recommendations.py reading_intelligence.py expressions.py expression_content.py ai/speech_assessment.py tools/content_audit.py reading_tools.py content_audit_rules.py content_corrections.py tools/phase5_audit.py tools/apply_content_corrections.py tools/classify_migrations.py tools/prod_migrate.py tools/ai_settings_capture.py tools/ai_model_compat_probe.py ai/tasks/rerank.py tools/retrieval_quality_experiment.py tests/e2e/prod_smoke.py db/*.py tools/vocab_generation_validation.py tools/nvidia_rate_limit_probe.py indian_exam_content.py raman.py games.py games_repo.py personal_vocab.py personal_vocab_routes.py offline_sync.py offline_sync_routes.py social_store.py social_routes.py
+        run: python -m py_compile server.py session_tokens.py password_reset.py email_delivery.py daily_plan.py home_summary.py progress_insights.py learning_sessions.py preferences.py english_variants.py entitlements.py admin_routes.py content_listing.py library_quality.py library_import_plan.py tools/library_import.py tools/library_write.py content_batches/*.py content_pipeline/*.py tools/content_generate.py content_v2.py content_v2_plan.py admin_content_v2.py tools/content_v2_import.py tools/content_backup.py tools/content_v2_qa.py tools/track_b_qa_sample.py tools/audio_benchmark.py fsrs_scheduler.py smart_review.py content_quality.py sentence_feedback.py practice_engine.py polysemy.py answer_leak.py tools/answer_leak_audit.py content_ingest.py vocab_schema.py vocab_generation.py generation_job_store.py ai/jobs.py ai/health.py ai/budget.py ai/monitor.py ai/state_backend.py ai/diagnostics.py ai/deployment.py ai/policy.py ai/pricing.py ai/benchmark_summary.py tools/ai_benchmark_summary.py tools/word_key_repair.py tools/content_inventory.py tools/seed_missing_articles.py maintenance.py knowledge_graph.py learning_paths.py scenarios.py scenario_content.py practice_recommendations.py reading_intelligence.py expressions.py expression_content.py ai/speech_assessment.py tools/content_audit.py reading_tools.py content_audit_rules.py content_corrections.py tools/phase5_audit.py tools/apply_content_corrections.py tools/classify_migrations.py tools/prod_migrate.py tools/ai_settings_capture.py tools/ai_model_compat_probe.py ai/tasks/rerank.py tools/retrieval_quality_experiment.py tests/e2e/prod_smoke.py db/*.py tools/vocab_generation_validation.py tools/nvidia_rate_limit_probe.py indian_exam_content.py raman.py games.py games_repo.py personal_vocab.py personal_vocab_routes.py offline_sync.py offline_sync_routes.py social_store.py social_routes.py
+
+      - name: Learning accuracy benchmark (per-group results in the job summary)
+        env:
+          DB_BACKEND: mongo
+          VOCABIST_ALLOW_LEGACY_DB: "1"
+        run: |
+          status=0
+          python tests/test_raman_validation_benchmark.py --json "$RUNNER_TEMP/learning_benchmark.json" \
+            --markdown "$RUNNER_TEMP/learning_benchmark.md" || status=$?
+          { echo "## Learning accuracy benchmark"; echo; cat "$RUNNER_TEMP/learning_benchmark.md" 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status          # any failed case fails the job
 
       - name: Tests
         env:
@@ -195,6 +206,16 @@ jobs:
           tests/test_indian_exam_content.py
           tests/test_indian_exam_population.py
           tests/test_raman.py
+          tests/test_raman_validation_benchmark.py
+          tests/test_learning_quality_v2.py
+          tests/test_polysemy_audit.py
+          tests/test_sentence_consistency.py
+          tests/test_session_integrity_video2.py
+          tests/test_polysemy_review_regressions.py
+          tests/test_raman_dec31_quality.py
+          tests/test_raman_integration_reconciliation.py
+          tests/test_product_remediation.py
+          tests/test_practice_engine.py
           tests/test_games.py
           tests/test_games_persistence.py
           tests/test_personal_vocab.py
@@ -206,6 +227,7 @@ jobs:
           tests/test_social_final_readiness.py
           tests/test_games_expansion.py
           tests/test_games_quality_video3.py
+          tests/test_guess_image_catalogue.py
           tests/test_vocabulary_quality_benchmark.py
           tests/test_home_next_efficiency.py
 
