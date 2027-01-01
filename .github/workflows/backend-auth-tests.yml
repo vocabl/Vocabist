@@ -218,6 +218,7 @@ jobs:
           tests/test_practice_engine.py
           tests/test_games.py
           tests/test_games_persistence.py
+          tests/test_migration_042_review.py
           tests/test_personal_vocab.py
           tests/test_personal_vocab_security.py
           tests/test_offline_sync.py

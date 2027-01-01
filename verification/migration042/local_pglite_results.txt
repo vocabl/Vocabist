@@ -1,0 +1,29 @@
+# node pg042_check.mjs backend/migrations/proposed
+037 applied (local)
+038 applied (local)
+BEFORE   game_daily_challenges.game_daily_challenges_game_id_check=6 | game_sessions.game_sessions_game_id_check=6 | social_challenges.social_challenges_game_id_check=9
+rejected (23514 check_violation): rapid_fire session before 042
+042 applied (local)
+042 applied again: idempotent, no error
+AFTER    game_daily_challenges.game_daily_challenges_game_id_check=9 | game_sessions.game_sessions_game_id_check=9 | social_challenges.social_challenges_game_id_check=9
+after 042: rapid_fire, guess_the_image, daily_treasure_hunt sessions accepted
+rejected (23514 check_violation): invalid game_id after 042
+rollback with new-game rows present: fails (23514); constraints now: game_daily_challenges.game_daily_challenges_game_id_check=9 | game_sessions.game_sessions_game_id_check=9 | social_challenges.social_challenges_game_id_check=9
+rows unchanged by failed rollback: true
+rollback OK with only a 041-valid social_challenges row left; constraints: game_daily_challenges.game_daily_challenges_game_id_check=6 | game_sessions.game_sessions_game_id_check=6 | social_challenges.social_challenges_game_id_check=9
+AFTER RB game_daily_challenges.game_daily_challenges_game_id_check=6 | game_sessions.game_sessions_game_id_check=6 | social_challenges.social_challenges_game_id_check=9
+
+# EXTRA_LEGACY=1 node pg042_check.mjs backend/migrations/proposed (a second, differently named 6-game CHECK exists)
+added a second, differently named 6-game CHECK on game_sessions
+BEFORE   game_daily_challenges.game_daily_challenges_game_id_check=6 | game_sessions.game_sessions_game_id_check=6 | game_sessions.legacy_game_id_chk=6 | social_challenges.social_challenges_game_id_check=9
+rejected (23514 check_violation): rapid_fire session before 042
+042 applied (local)
+042 applied again: idempotent, no error
+AFTER    game_daily_challenges.game_daily_challenges_game_id_check=9 | game_sessions.game_sessions_game_id_check=9 | social_challenges.social_challenges_game_id_check=9
+after 042: rapid_fire, guess_the_image, daily_treasure_hunt sessions accepted
+
+# node pg042_verify.mjs backend/migrations/proposed backend/migrations/verify
+before 042: functional check FAILED -> Migration 042 check failed: public.game_sessions does not allow rapid_fire
+after 042: functional check PASSED
+after 042 + leftover narrow CHECK added later: functional check FAILED -> Migration 042 check failed: public.game_sessions has 2 game_id CHECK constraints (expected 1)
+after 042 then rollback: functional check FAILED -> Migration 042 check failed: public.game_sessions does not allow rapid_fire
