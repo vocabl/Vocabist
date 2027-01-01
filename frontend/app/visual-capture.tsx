@@ -69,7 +69,11 @@ export default function VisualCapture() {
   const [extracting, setExtracting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [extracted, setExtracted] = useState(false);
+  const [extractError, setExtractError] = useState<string | null>(null);
   const [modelInfo, setModelInfo] = useState<string | null>(null);
+  const extractAbortRef = React.useRef<AbortController | null>(null);
+
+  React.useEffect(() => () => { extractAbortRef.current?.abort(); }, []);
 
   /* ---------- image picker ---------- */
 
@@ -134,6 +138,7 @@ export default function VisualCapture() {
         setCandidates([]);
         setExtracted(false);
         setModelInfo(null);
+        setExtractError(asset.base64 ? null : 'Could not read image data. Please pick another photo.');
       }
     } catch {
       toast.show('Could not open image picker', 'error');
@@ -142,16 +147,31 @@ export default function VisualCapture() {
 
   /* ---------- extract ---------- */
 
+  const cancelExtract = useCallback(() => {
+    extractAbortRef.current?.abort();
+    extractAbortRef.current = null;
+    setExtracting(false);
+  }, []);
+
   const extractWords = useCallback(async () => {
-    if (!imageBase64) return;
+    if (!imageBase64) {
+      setExtractError('Could not read image data. Please choose a different image.');
+      return;
+    }
+    extractAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    extractAbortRef.current = ctrl;
+    setExtractError(null);
     setExtracting(true);
     try {
       const dataUrl = `data:${imageMime};base64,${imageBase64}`;
       const res = await api<ExtractResponse>('/visual-capture/extract', {
         method: 'POST',
         timeoutMs: 160000, // vision extraction of a full page can take over a minute
+        signal: ctrl.signal,
         body: { image: dataUrl, max_words: 20 },
       });
+      if (ctrl.signal.aborted) return;
       const withSelection = (res.candidates || []).map((c) => ({
         ...c,
         selected: !c.already_exists,
@@ -163,8 +183,15 @@ export default function VisualCapture() {
         toast.show('No vocabulary found in this image', 'info');
       }
     } catch (err: any) {
-      toast.show(err?.message || 'Extraction failed — try a clearer image', 'error');
+      if (ctrl.signal.aborted) return;
+      const status = err?.status;
+      const msg = status === 503
+        ? UNAVAILABLE_TEXT.visual_capture_ai
+        : (err?.message || 'Extraction failed — try a clearer image');
+      setExtractError(msg);
+      toast.show(msg, 'error');
     } finally {
+      if (extractAbortRef.current === ctrl) extractAbortRef.current = null;
       setExtracting(false);
     }
   }, [imageBase64, imageMime, toast]);
@@ -200,17 +227,26 @@ export default function VisualCapture() {
         part_of_speech: c.part_of_speech,
         example: c.detected_context,
       }));
-      const res = await api<{ created?: number }>('/visual-capture/import', {
+      const res = await api<{ created?: number; rejected?: number }>('/visual-capture/import', {
         method: 'POST',
         body: { words },
       });
       const n = res.created || 0;
-      toast.show(n ? `${n} ${n === 1 ? 'word' : 'words'} sent to the editors. They appear in Vocabist after review.` : 'These words are already waiting for review.', 'success');
+      const rej = res.rejected || 0;
+      toast.show(
+        n
+          ? `${n} ${n === 1 ? 'word' : 'words'} sent to the editors. They appear in Vocabist after review.`
+          : rej
+            ? `${rej} ${rej === 1 ? 'word could' : 'words could'} not be added because required details were missing.`
+            : 'These words are already waiting for review.',
+        n ? 'success' : 'info',
+      );
       // Reset state
       setCandidates([]);
       setImageUri(null);
       setImageBase64(null);
       setExtracted(false);
+      setExtractError(null);
       setModelInfo(null);
     } catch (err: any) {
       toast.show(err?.message || 'Import failed', 'error');
@@ -257,7 +293,7 @@ export default function VisualCapture() {
             </AppText>
             <AppText size={14} color={colors.muted} style={{ marginTop: 6, textAlign: 'center' }}>
               Take a photo or upload an image of a textbook page, notes, or any
-              study material.
+              study material. Images are never stored or logged.
             </AppText>
             {captureOff ? (
               <View style={{ marginTop: 12, alignItems: 'center', gap: 4 }} testID="visual-unavailable">
@@ -296,15 +332,17 @@ export default function VisualCapture() {
               <Image
                 source={{ uri: imageUri }}
                 style={styles.previewImage}
-                resizeMode="cover"
+                resizeMode="contain"
               />
               <Pressable
                 style={styles.changeBtn}
                 onPress={() => {
+                  cancelExtract();
                   setImageUri(null);
                   setImageBase64(null);
                   setCandidates([]);
                   setExtracted(false);
+                  setExtractError(null);
                   setModelInfo(null);
                 }}
               >
@@ -324,6 +362,23 @@ export default function VisualCapture() {
               />
             )}
 
+            {/* ---- Inline error / retry ---- */}
+            {extractError && !extracting ? (
+              <View style={styles.loadingBox} testID="visual-extract-error">
+                <AppText size={13} color={colors.onErrorSoft} style={{ textAlign: 'center' }}>
+                  {extractError}
+                </AppText>
+                <Button
+                  label="Try again"
+                  variant="secondary"
+                  size="md"
+                  onPress={extractWords}
+                  style={{ marginTop: 10 }}
+                  testID="visual-extract-retry"
+                />
+              </View>
+            ) : null}
+
             {/* ---- Loading indicator ---- */}
             {extracting && (
               <View style={styles.loadingBox}>
@@ -334,8 +389,16 @@ export default function VisualCapture() {
                   style={{ marginTop: 8, textAlign: 'center' }}
                 >
                   Analyzing image for vocabulary using AI...{'\n'}This may take a
-                  few seconds.
+                  few seconds. Images are never stored.
                 </AppText>
+                <Button
+                  label="Cancel"
+                  variant="secondary"
+                  size="md"
+                  onPress={cancelExtract}
+                  style={{ marginTop: 10 }}
+                  testID="visual-extract-cancel"
+                />
               </View>
             )}
 

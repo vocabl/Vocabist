@@ -54,11 +54,13 @@ def ai_categories(ai: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
     ]
 
 
-def should_ask_ai(categories: List[Dict[str, Any]]) -> bool:
-    """AI feedback is spent only on a sentence that uses the word, is long enough and is
-    not the copied example."""
+def should_ask_ai(categories: List[Dict[str, Any]], allow_missing_target: bool = False) -> bool:
+    """AI feedback is spent only on a sentence that is long enough and not the copied
+    example. By default the target word is also required; scenario replies opt into
+    evaluating natural paraphrases that omit the exact target expression."""
+    blocked = {"length", "originality"} if allow_missing_target else {"target_word", "length", "originality"}
     bad = {c["category"] for c in categories if c["status"] == "issue"}
-    return not bad & {"target_word", "length", "originality"}
+    return not bad & blocked
 
 
 # --------------------------------------------------------------------------- #
@@ -103,12 +105,19 @@ def parse_ai_feedback(d: Any, sentence: str) -> Optional[Dict[str, Any]]:
 
 
 def structured_feedback(sentence: str, word: Dict[str, Any], verified: List[Dict[str, Any]],
-                        ai: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+                        ai: Optional[Dict[str, Any]], allow_paraphrase: bool = False) -> Dict[str, Any]:
     """Assemble the six parts. A server-verified problem always comes first as the one
-    improvement (it is certain); otherwise the AI's suggestion is used, labelled "ai"."""
+    improvement (it is certain); otherwise the AI's suggestion is used, labelled "ai".
+    When allow_paraphrase=True and the AI confirms a reply without the exact target word
+    fits naturally and is grammatical, do not report the missing target word as an error."""
     hw = word.get("headword") or "the word"
     issues = {c["category"]: c for c in verified if c["status"] == "issue" and c.get("message")}
     uses = "target_word" not in issues
+    paraphrase_ok = bool(
+        allow_paraphrase and not uses and ai
+        and ai.get("meaning_fits") and ai.get("grammar_ok")
+        and not ({"length", "originality"} & set(issues))
+    )
 
     def part(text, source):
         return {"text": text, "source": source} if text else None
@@ -116,11 +125,19 @@ def structured_feedback(sentence: str, word: Dict[str, Any], verified: List[Dict
     did_well = part(ai and ai.get("did_well"), "ai") or (
         part(f"You used “{hw}” in a sentence of your own.", "verified")
         if uses and "originality" not in issues else None)
-    first = next((issues[c] for c in _VERIFIED_ORDER if c in issues), None)
-    improvement = part(first["message"], "verified") if first else part(ai and ai.get("improvement"), "ai")
+    if paraphrase_ok:
+        did_well = did_well or part("Your reply fits the situation naturally.", "ai")
+        non_target_issues = [issues[c] for c in _VERIFIED_ORDER if c != "target_word" and c in issues]
+        first = non_target_issues[0] if non_target_issues else None
+        improvement = part(first["message"], "verified") if first else part(ai and ai.get("improvement"), "ai")
+    else:
+        first = next((issues[c] for c in _VERIFIED_ORDER if c in issues), None)
+        improvement = part(first["message"], "verified") if first else part(ai and ai.get("improvement"), "ai")
     natural = part(ai and ai.get("natural_version"), "ai") if ai else None
     why = part(ai.get("why"), "ai") if ai and (ai.get("improvement") or ai.get("natural_version")) else None
-    if improvement or natural:
+    if paraphrase_ok and not (improvement or natural):
+        prompt = f"Optional: try replying again using “{hw}”."
+    elif improvement or natural:
         prompt = "Rewrite your sentence with the improvement, in your own words."
     else:
         prompt = f"Write a new sentence with “{hw}” about a different situation."

@@ -27,17 +27,21 @@ type Scenario = {
   response_tasks?: { turn: string; prompt: string; target: string; word_id: string | null }[];
   done: boolean;
 };
-type ReplyResult = { verified: { uses_target: boolean }; feedback: StructuredFeedback; model_answer: string;
-  ai_unavailable_reason?: string };
+type ReplyResult = { verified: { uses_target: boolean }; ai?: { meaning_fits: boolean; grammar_ok: boolean } | null;
+  feedback: StructuredFeedback; model_answer: string; ai_unavailable_reason?: string };
 
 export default function ScenarioScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <ScenarioContent key={String(id ?? '')} id={String(id ?? '')} />;
+}
+
+function ScenarioContent({ id }: { id: string }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const q = useQuery({ queryKey: ['scenario', id], queryFn: () => api<{ scenario: Scenario }>(`/scenarios/${id}`) });
+  const q = useQuery({ queryKey: ['scenario', id], queryFn: () => api<{ scenario: Scenario }>(`/scenarios/${id}`), enabled: Boolean(id) });
   const [picked, setPicked] = useState<Record<number, number>>({});
   const [result, setResult] = useState<CheckResult | null>(null);
   const [checking, setChecking] = useState(false);
@@ -46,12 +50,16 @@ export default function ScenarioScreen() {
   const [replies, setReplies] = useState<Record<number, string>>({});
   const [replyResult, setReplyResult] = useState<Record<number, ReplyResult>>({});
   const [replying, setReplying] = useState<number | null>(null);
+  const repliesRef = React.useRef<Record<number, string>>({});
+  React.useEffect(() => { repliesRef.current = replies; }, [replies]);
   const sendReply = async (i: number) => {
     const text = (replies[i] ?? '').trim();
     if (text.length < 3 || replying !== null) return;
     setReplying(i);
     try {
       const r = await api<ReplyResult>(`/scenarios/${id}/respond`, { method: 'POST', body: { task: i, text }, timeoutMs: 40000 });
+      // Ignore stale response if the learner edited their reply while the request was in flight.
+      if ((repliesRef.current[i] ?? '').trim() !== text) return;
       setReplyResult((m) => ({ ...m, [i]: r }));
     } catch { toast.show("Couldn't check your reply. Please try again.", 'error'); }
     finally { setReplying(null); }
@@ -76,6 +84,15 @@ export default function ScenarioScreen() {
     </Pressable>
   );
   if (q.isLoading) return <Screen testID="scenario-screen">{back}<Skeleton height={200} /></Screen>;
+  if (q.isError) {
+    return (
+      <Screen testID="scenario-screen">{back}
+        <EmptyState icon="cloud-off-outline" title="Could not load this situation"
+          description="Check your connection and try again."
+          action={{ label: 'Retry', onPress: () => { void q.refetch(); } }} testID="scenario-error" />
+      </Screen>
+    );
+  }
   if (!s) {
     return (
       <Screen testID="scenario-screen">{back}
@@ -175,8 +192,16 @@ export default function ScenarioScreen() {
                         {sourceLabel(x.source) ? <AppText variant="caption" color={colors.muted}>{sourceLabel(x.source)}</AppText> : null}
                       </View>
                     ))}
-                    {r.ai_unavailable_reason ? <AppText variant="caption" color={colors.muted}>{r.ai_unavailable_reason}.</AppText> : null}
-                    <AppText variant="overline" color={colors.onSurfaceTertiary}>A natural reply</AppText>
+                    {!r.ai ? (
+                      <AppText variant="caption" color={colors.muted} testID={`scenario-ai-unavailable-${i}`}>
+                        {r.ai_unavailable_reason
+                          ? `${r.ai_unavailable_reason.replace(/\.$/, '')} — only basic checks ran.`
+                          : 'AI feedback unavailable — only basic checks ran.'}
+                      </AppText>
+                    ) : null}
+                    <AppText variant="overline" color={colors.onSurfaceTertiary}>
+                      {r.ai ? 'A natural reply' : 'Example answer (not personalised feedback)'}
+                    </AppText>
                     <AppText variant="body" style={{ fontStyle: 'italic' }}>{r.model_answer}</AppText>
                     {r.verified.uses_target ? (
                       <Pressable onPress={() => router.push(`/speaking?kind=reply&scenario=${encodeURIComponent(s.id)}&task=${i}&text=${encodeURIComponent((replies[i] ?? '').trim())}` as Href)}

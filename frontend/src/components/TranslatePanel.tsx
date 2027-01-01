@@ -44,11 +44,26 @@ export function TranslatePanel({ definition, example }: { definition?: string; e
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const reqSeqRef = React.useRef(0);
+  const abortRef = React.useRef<AbortController | null>(null);
+
   useEffect(() => {
     storage.getItem(LEGACY_KEY).then((v) => setLegacy(v)).catch(() => {});
+    return () => { abortRef.current?.abort(); };
   }, []);
 
+  const cancel = () => {
+    reqSeqRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setLoading(false);
+  };
+
   const run = async (code: string) => {
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    const seq = ++reqSeqRef.current;
     setChosen(code);
     setPicking(false);
     // the same account preference as Preferences -> "Explain meanings in"
@@ -61,21 +76,29 @@ export function TranslatePanel({ definition, example }: { definition?: string; e
         api<{ translation: string }>('/translate', {
           method: 'POST',
           body: { text, target_language: code, source_language: 'en' },
+          signal: ctrl.signal,
         }).then((r) => r.translation);
-      const [def, ex] = await Promise.all([
+      const [defRes, exRes] = await Promise.allSettled([
         definition ? call(definition) : Promise.resolve(undefined),
         example ? call(example) : Promise.resolve(undefined),
       ]);
-      if (!def && !ex) throw new Error('empty');
+      if (seq !== reqSeqRef.current || ctrl.signal.aborted) return;
+      const def = defRes.status === 'fulfilled' ? defRes.value : undefined;
+      const ex = exRes.status === 'fulfilled' ? exRes.value : undefined;
+      if (!def && !ex) {
+        const firstErr = defRes.status === 'rejected' ? defRes.reason : exRes.status === 'rejected' ? exRes.reason : new Error('empty');
+        throw firstErr;
+      }
       setResult({ definition: def, example: ex });
     } catch (e) {
+      if (seq !== reqSeqRef.current || ctrl.signal.aborted) return;
       setError(
         e instanceof ApiError && e.network
           ? "You're offline. Connect to see the translation."
           : 'Translation is unavailable right now.',
       );
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) setLoading(false);
     }
   };
 
@@ -110,7 +133,10 @@ export function TranslatePanel({ definition, example }: { definition?: string; e
       ) : loading ? (
         <View style={styles.row} accessibilityLiveRegion="polite">
           <ActivityIndicator size="small" color={colors.brand} />
-          <AppText variant="caption" color={colors.muted}>Translating into {current?.label ?? 'your language'}…</AppText>
+          <AppText variant="caption" color={colors.muted} style={{ flex: 1 }}>Translating into {current?.label ?? 'your language'}…</AppText>
+          <Pressable onPress={cancel} hitSlop={8} accessibilityRole="button" accessibilityLabel="Cancel translation" style={styles.textBtn} testID="translate-cancel">
+            <AppText variant="caption" color={colors.brand}>Cancel</AppText>
+          </Pressable>
         </View>
       ) : result && current ? (
         <View style={{ gap: 8 }} testID="translate-result">
