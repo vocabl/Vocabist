@@ -26,13 +26,17 @@ import {
  * that the drill was practised: no XP, no word progress, not part of the daily goal.
  */
 export default function DrillScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <DrillContent key={String(id ?? '')} id={String(id ?? '')} />;
+}
+
+function DrillContent({ id }: { id: string }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const q = useQuery({ queryKey: ['drill', id], queryFn: () => api<{ drill: DrillDetail }>(`/drills/${id}`) });
+  const q = useQuery({ queryKey: ['drill', id], queryFn: () => api<{ drill: DrillDetail }>(`/drills/${id}`), enabled: Boolean(id) });
   const d = q.data?.drill;
   const [repeats, setRepeats] = useState(0);
   const [playing, setPlaying] = useState<number | null>(null);
@@ -45,7 +49,7 @@ export default function DrillScreen() {
   const listen = async (part: number, slow: boolean) => {
     if (!d || playing !== null) return;
     setPlaying(part);
-    const s = await playContentText(`/drills/${id}/audio?part=${part}`, d.parts[part], d.audio.available, slow);
+    const s = await playContentText(`/drills/${id}/audio?part=${part}`, d.parts[part], d.audio.available, slow, true);
     setSource(s);
     if (s === 'none') toast.show('Audio could not play on this phone.', 'error');
     setPlaying(null);
@@ -69,6 +73,15 @@ export default function DrillScreen() {
     </Pressable>
   );
   if (q.isLoading) return <Screen testID="drill-screen">{back}<Skeleton height={200} /></Screen>;
+  if (q.isError) {
+    return (
+      <Screen testID="drill-screen">{back}
+        <EmptyState icon="cloud-off-outline" title="Could not load this drill"
+          description="Check your connection and try again."
+          action={{ label: 'Retry', onPress: () => { void q.refetch(); } }} testID="drill-error" />
+      </Screen>
+    );
+  }
   if (!d) {
     return (
       <Screen testID="drill-screen">{back}

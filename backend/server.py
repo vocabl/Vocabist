@@ -512,8 +512,14 @@ async def onboarding(body: OnboardingBody, user: dict = Depends(get_current_user
 
 @api.post("/profile/exam-goal")
 async def set_exam_goal(body: ExamGoalBody, user: dict = Depends(get_current_user)):
+    slug = body.exam_slug.strip().lower()
+    exam = await repo.get_exam_by_slug(slug)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    if slug in entitlements_for(user.get("tier"))["locked_exams"]:
+        raise HTTPException(status_code=403, detail="This exam requires Pro access")
     await get_or_create_profile(user["user_id"])
-    update = {"exam_slug": body.exam_slug, "updated_at": now_utc()}
+    update = {"exam_slug": slug, "updated_at": now_utc()}
     if body.exam_date is not None:
         update["exam_date"] = body.exam_date
     if body.target_score is not None:
@@ -806,10 +812,12 @@ async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
             daily_minutes=prof.get("daily_minutes", 10),
             exam_date=prof.get("exam_date") if prof.get("exam_slug") == slug else None,
         )
+    norm_slug = slug.strip().lower()
+    locked = norm_slug in entitlements_for(user.get("tier"))["locked_exams"]
     return {
         "exam": exam,
         "metadata": _ei.get_exam_metadata(slug, exam, word_count=len(words)),
-        "words": words,
+        "words": [] if locked else words,
         "total_words": len(words),
         "mastered": mastered,
         "learning": learning,
@@ -817,9 +825,9 @@ async def exam_detail(slug: str, user: dict = Depends(get_current_user)):
         "is_active": prof.get("exam_slug") == slug,
         "target_score": prof.get("target_score") if prof.get("exam_slug") == slug else None,
         "words_per_day": max(5, round(prof.get("daily_minutes", 10) * 1.2)) if prof.get("exam_slug") == slug else None,
-        "locked": slug in entitlements_for(user.get("tier"))["locked_exams"],
+        "locked": locked,
         "readiness": readiness,
-        "pathway": pathway,
+        "pathway": None if locked else pathway,
         "study_plan": study_plan,
         "coverage": _load_exam_coverage(slug, len(words)),
     }
@@ -1133,6 +1141,41 @@ def cap_new_words(word_ids: List[str], seen_ids: set, left: Optional[int]) -> tu
     return dp.cap_new_words(word_ids, seen_ids, left)
 
 
+_CEFR_RANK = {"A1": 0, "A2": 1, "B1": 2, "B2": 3, "C1": 4, "C2": 5}
+
+
+def _mission_candidate_key(w: dict, level: Optional[str], goal_topics: set) -> tuple:
+    """Rank new vocabulary candidates for the learner's saved level and goals.
+
+    Never affects FSRS-6 due reviews (which always come first). When level or goals
+    are unset, falls back cleanly to academic importance, frequency and id.
+    """
+    target_rank = _CEFR_RANK.get((level or "").upper())
+    word_rank = _CEFR_RANK.get((w.get("cefr") or "").upper())
+    if target_rank is not None and word_rank is not None:
+        dist = abs(word_rank - target_rank)
+        level_band = 0 if dist == 0 else 1 if dist == 1 else dist
+    elif target_rank is not None:
+        level_band = 2
+    else:
+        level_band = 0
+    topic = (w.get("topic") or "").lower()
+    topic_miss = 0 if (goal_topics and topic in goal_topics) else (1 if goal_topics else 0)
+    return (
+        level_band,
+        topic_miss,
+        -(w.get("academic_importance") or 0),
+        -(w.get("frequency") or 0),
+        w.get("id") or "",
+    )
+
+
+def _goal_topics_for_profile(prof: dict) -> set:
+    import learning_paths as lp
+    goals = (prof.get("preferences") or {}).get("learning_goals") or []
+    return {t.lower() for g in goals for t in lp.GOALS.get(g, {}).get("topics", [])}
+
+
 async def select_mission_words(user: dict, clock) -> dict:
     """Due reviews and new words for a mission. `clock` is required (user_clock /
     body_clock): today's new-word allowance depends on the user's learning day."""
@@ -1149,10 +1192,12 @@ async def select_mission_words(user: dict, clock) -> dict:
     due = smart_review.build_queue(progresses, now, limit=target)
     due_ids = [p["word_id"] for p in due][:target]
 
-    # new words filtered by exam/level
+    # new words filtered by exam and personalised by CEFR level and learning goals
     candidates = await repo.find_words_for_mission(seen_ids, prof.get("exam_slug"))
+    goal_topics = _goal_topics_for_profile(prof)
+    level = prof.get("level")
     # Imported / AI words may store NULL for these fields; treat missing as 0.
-    candidates.sort(key=lambda w: (-(w.get("academic_importance") or 0), -(w.get("frequency") or 0)))
+    candidates.sort(key=lambda w: _mission_candidate_key(w, level, goal_topics))
     remaining = max(0, target - len(due_ids))
     new_ids = [w["id"] for w in candidates][:max(remaining, min(5, len(candidates)))]
     # Today's remaining allowance (local day), not the raw daily cap: learning new
@@ -1290,7 +1335,9 @@ async def _compose_plan(user: dict, prof: dict, progresses: List[dict], day, now
     import daily_plan as dp
     seen_ids = {p["word_id"] for p in progresses}
     candidates = await repo.find_words_for_mission(seen_ids, prof.get("exam_slug"))
-    candidates.sort(key=lambda w: (-(w.get("academic_importance") or 0), -(w.get("frequency") or 0), w.get("id") or ""))
+    goal_topics = _goal_topics_for_profile(prof)
+    level = prof.get("level")
+    candidates.sort(key=lambda w: _mission_candidate_key(w, level, goal_topics))
     limit = new_word_limit(user)
     return dp.compose_plan(
         day=day, now=now, tz=tz, daily_minutes=prof.get("daily_minutes"),
@@ -1582,6 +1629,10 @@ async def practice_start(
         for tk in tokens:
             wid = tk if await repo.word_exists(tk) else await ensure_word(tk)
             if wid:
+                if wid not in pool_by_id:
+                    fresh = await repo.get_word(wid)
+                    if fresh:
+                        pool_by_id[wid] = fresh
                 word_ids.append(wid)
     elif source == "slipping":
         word_ids = await slipping_word_ids(user["user_id"])
@@ -4117,11 +4168,12 @@ async def scenario_reply(scenario_id: str, body: ScenarioReplyBody, user: dict =
     uses = next(c for c in verified if c["category"] == "target_word")["status"] == "ok"
     target = {"headword": task.get("target"), "example": task.get("model_answer")}
     out = {"verified": {"uses_target": uses}, "ai": None, "categories": verified + sf.ai_categories(None),
-           "feedback": sf.structured_feedback(text, target, verified, None), "model_answer": task.get("model_answer")}
+           "feedback": sf.structured_feedback(text, target, verified, None, allow_paraphrase=True),
+           "model_answer": task.get("model_answer")}
     uid = user["user_id"]
     by_key = {normalize_headword(w["headword"]): w["id"] for w in await all_words_cache()}
     wid = by_key.get(normalize_headword(task.get("target")))
-    if sf.should_ask_ai(verified):
+    if sf.should_ask_ai(verified, allow_missing_target=True):
         now = _t.monotonic()
         hits = [t for t in _reply_hits.get(uid, []) if now - t < 3600]
         if len(hits) >= SCENARIO_REPLY_LIMIT.get(user.get("tier", "free"), SCENARIO_REPLY_LIMIT["free"]):
@@ -4137,8 +4189,10 @@ async def scenario_reply(scenario_id: str, body: ScenarioReplyBody, user: dict =
                         f"Situation: {s.get('context')}\nThe other person says: {task.get('turn')}\n"
                         f"Task for the learner: {task.get('prompt')}\nTarget expression: \"{task.get('target')}\"\n"
                         f"Learner reply: \"{text}\"\n"
-                        "Judge only whether the reply fits the situation and sounds natural. Give at most ONE improvement. "
-                        "Do not invent problems.\n"
+                        "Judge whether the reply fits the situation and sounds natural. "
+                        "A natural paraphrase that fits the situation is valid even if it does not use the exact target expression; "
+                        "mark meaning_fits=true when it responds naturally and appropriately. "
+                        "Give at most ONE improvement. Do not invent problems.\n"
                         'Return JSON {"meaning_fits": true|false, "grammar_ok": true|false, "did_well": "...", '
                         '"improvement": "... or empty", "natural_version": "...", "why": "... or empty"}')},
                 ]
@@ -4147,14 +4201,15 @@ async def scenario_reply(scenario_id: str, body: ScenarioReplyBody, user: dict =
                 if ai:
                     out["ai"] = ai
                     out["categories"] = verified + sf.ai_categories(ai)
-                    out["feedback"] = sf.structured_feedback(text, target, verified, ai)
+                    out["feedback"] = sf.structured_feedback(text, target, verified, ai, allow_paraphrase=True)
                 else:
                     out["ai_unavailable_reason"] = "AI feedback was not usable this time"
             except Exception as e:
                 logging.getLogger("vocabist").info("scenario reply: no AI feedback (%s)", type(e).__name__)
                 out["ai_unavailable_reason"] = "AI feedback is unavailable right now"
     await repo.log_event(uid, "scenario_response", {"scenario_id": scenario_id, "task": body.task, "uses_target": uses})
-    if wid and uses:
+    ai_rejected = bool(out["ai"] and (not out["ai"].get("meaning_fits") or not out["ai"].get("grammar_ok")))
+    if wid and uses and not ai_rejected:
         # same evidence as writing on the word page ("Write your own sentences" path stage)
         await repo.log_event(uid, "sentence_written", {"word_id": wid, "uses_word": True, "source": "scenario"})
     return out
@@ -4794,7 +4849,7 @@ async def ensure_word(headword: str) -> Optional[str]:
     existing = await repo.get_word_by_canonical_or_headword(ckey, norm)
     if existing:
         return existing["id"]
-    d = await dictionary_lookup(norm)
+    d, _available = await dictionary_lookup(norm)
     if not d:
         return None
     raw = {"headword": norm, "cefr": "B1", "topic": "everyday", "frequency": 3,
@@ -4823,7 +4878,10 @@ async def classify_words(user_id: str, candidates: List[str]) -> dict:
     # Base forms too ("studies" -> "study"), in the same single query.
     forms = {hw: lookup_candidates(hw) for hw in candidates}
     wanted = list(dict.fromkeys(f for fs in forms.values() for f in fs))
-    bank_list = await repo.find_words_by_headwords(wanted)
+    bank_list = [
+        w for w in await repo.find_words_by_headwords(wanted)
+        if str(w.get("status") or "PUBLISHED").upper() == "PUBLISHED"
+    ]
     bank = {w["headword"]: w for w in bank_list}
     ids = [w["id"] for w in bank.values()]
     prog = {p["word_id"]: p.get("status", "NEW")
@@ -4887,19 +4945,24 @@ async def extract_pdf(file: UploadFile = File(...), user: dict = Depends(get_cur
         raise HTTPException(status_code=413, detail="PDF too large (max 8MB)")
     if not data.lstrip().startswith(b"%PDF-"):
         raise HTTPException(status_code=400, detail="Could not read that PDF")
-    def _pdf_text() -> str:
+    def _pdf_text() -> tuple[str, bool]:
         reader = PdfReader(io.BytesIO(data))
-        return " ".join((page.extract_text() or "") for page in reader.pages[:20])
+        pages_truncated = len(reader.pages) > 20
+        joined = " ".join((page.extract_text() or "") for page in reader.pages[:20])
+        return joined, pages_truncated or len(joined) > EXTRACT_MAX_CHARS
     try:
         # parsing up to 20 pages of an 8 MB PDF is CPU work: keep it off the event loop
-        text = await asyncio.wait_for(asyncio.to_thread(_pdf_text), timeout=PDF_PARSE_TIMEOUT_S)
+        text, pdf_truncated = await asyncio.wait_for(asyncio.to_thread(_pdf_text), timeout=PDF_PARSE_TIMEOUT_S)
     except asyncio.TimeoutError:
         raise HTTPException(status_code=422, detail="That PDF took too long to read. Try a shorter file or paste the text.")
     except Exception:
         raise HTTPException(status_code=400, detail="Could not read that PDF")
     if not text.strip():
         raise HTTPException(status_code=422, detail="No readable text found in the PDF")
-    return await _extract_response(user["user_id"], text[:EXTRACT_MAX_CHARS])
+    out = await _extract_response(user["user_id"], text[:EXTRACT_MAX_CHARS])
+    if pdf_truncated:
+        out["truncated"] = True
+    return out
 
 
 @api.post("/practice/build")
@@ -5076,11 +5139,13 @@ async def visual_capture_extract(
 
     candidates: list = []
     unmatched_indices: list = []  # indices into candidates[] needing semantic check
+    seen_hw: set = set()
 
     for entry in entries:
         hw = (entry.get("headword") or "").strip().lower()
-        if not hw:
+        if not hw or hw in seen_hw:
             continue
+        seen_hw.add(hw)
 
         existing = headword_map.get(hw)
         match_type = "exact" if existing else None
@@ -5229,11 +5294,13 @@ def word_forms(headword: str) -> List[str]:
     """Simple inflection set for the deterministic 'did you use the word' check."""
     h = headword.lower().strip()
     forms = {h, h + "s", h + "es", h + "ed", h + "d", h + "ing", h + "ly", h + "er", h + "est"}
+    if h.endswith("ic"):
+        forms.add(h + "ally")
     if h.endswith("e"):
         forms |= {h[:-1] + "ing", h[:-1] + "ed"}
     if h.endswith("y"):
         forms |= {h[:-1] + "ies", h[:-1] + "ied", h[:-1] + "ily"}
-    if len(h) > 2 and h[-1] not in "aeiouwy" and h[-2] in "aeiou":
+    if len(h) > 2 and h[-1] not in "aeiouwyc" and h[-2] in "aeiou":
         forms |= {h + h[-1] + "ed", h + h[-1] + "ing"}
     return sorted(forms)
 

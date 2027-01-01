@@ -187,6 +187,10 @@ def score_comparison(c: Dict[str, Any], answers: List[int]) -> Dict[str, Any]:
     qs = [q for q in c.get("questions") or [] if isinstance(q, dict)]
     if len(answers) != len(qs):
         raise ValueError(f"Send one answer per question ({len(qs)})")
+    for idx, (a, q) in enumerate(zip(answers, qs)):
+        opts = q.get("options") or []
+        if isinstance(a, bool) or not isinstance(a, int) or a < 0 or (opts and a >= len(opts)):
+            raise ValueError(f"Answer {idx + 1} is out of range")
     res = [{"correct": a == q.get("answer"), "answer": q.get("answer"), "explanation": q.get("explanation")}
            for a, q in zip(answers, qs)]
     return {"results": res, "correct": sum(r["correct"] for r in res), "total": len(qs)}

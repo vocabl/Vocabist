@@ -169,14 +169,18 @@ def test_scenario_reply_separates_verified_checks_from_ai_opinion(env, monkeypat
                                      "why": ""})
     monkeypatch.setattr(gateway, "run_json", ai)
     task = len(repo.scen["rescheduling-a-meeting"]["response_tasks"]) - 1
-    miss = c.post("/api/scenarios/rescheduling-a-meeting/respond", json={"task": task, "text": "Can we meet later?"}).json()
-    assert miss["verified"]["uses_target"] is False and miss["ai"] is None and calls == []   # server already knows
+    short = c.post("/api/scenarios/rescheduling-a-meeting/respond", json={"task": task, "text": "Maybe later?"}).json()
+    assert short["verified"]["uses_target"] is False and short["ai"] is None and calls == []  # too short: skip AI
+    para = c.post("/api/scenarios/rescheduling-a-meeting/respond", json={"task": task, "text": "Can we meet later?"}).json()
+    assert para["verified"]["uses_target"] is False and para["ai"]["meaning_fits"] is True and len(calls) == 1
+    assert para["feedback"]["improvement"] is None and para["feedback"]["did_well"]["source"] == "ai"
     ok = c.post("/api/scenarios/rescheduling-a-meeting/respond",
                 json={"task": task, "text": "Could we put the meeting off until Friday?"}).json()
     assert ok["verified"]["uses_target"] is True and ok["feedback"]["did_well"]["source"] == "ai"
     assert ok["model_answer"] and "Situation:" in calls[0][1]["content"]
     ev = [e for e in repo.events if e["event"] == "scenario_response"]
-    assert len(ev) == 2 and all("text" not in e["props"] for e in ev)                 # the reply is not stored
+    assert len(ev) == 3 and all("text" not in e["props"] for e in ev)                 # the reply is not stored
+    assert not any(e["event"] == "sentence_written" and not e["props"].get("uses_word") for e in repo.events)
     assert c.post("/api/scenarios/rescheduling-a-meeting/respond", json={"task": 9, "text": "x"}).status_code == 404
     assert repo.xp == 0 and repo.progress == {}
 

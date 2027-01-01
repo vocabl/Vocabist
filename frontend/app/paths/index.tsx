@@ -13,6 +13,7 @@ import { Screen, ScreenHeader } from '@/src/components/Screen';
 import { SectionHeader } from '@/src/components/SectionHeader';
 import { Skeleton } from '@/src/components/Skeleton';
 import { InlineNotice } from '@/src/components/InlineNotice';
+import { EmptyState } from '@/src/components/EmptyState';
 import { api, ApiError } from '@/src/api/client';
 import { newRequestId } from '@/src/utils/serverSession';
 import { goalOptions, pathProgressLabel, type LearningPath, type PathSummary } from '@/src/utils/paths';
@@ -63,6 +64,16 @@ export default function PathsScreen() {
   );
 
   if (q.isLoading) return <Screen testID="paths-screen">{back}<Skeleton height={120} /></Screen>;
+  if (q.isError) {
+    return (
+      <Screen testID="paths-screen">{back}
+        <ScreenHeader title="Learning paths" />
+        <EmptyState icon="cloud-off-outline" title="Could not load learning paths"
+          description="Check your connection and try again."
+          action={{ label: 'Retry', onPress: () => { void q.refetch(); } }} testID="paths-error" />
+      </Screen>
+    );
+  }
   const data = q.data;
   if (!data || !data.available) {
     return (

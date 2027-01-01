@@ -368,6 +368,7 @@ function Reader() {
         <Pressable style={styles.backdrop} onPress={closeSheet} accessibilityRole="button" accessibilityLabel="Close" />
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]} testID="reader-sheet">
           <View style={styles.handle} />
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 8 }}>
           {view?.kind === 'loading' ? (
             <View style={{ paddingVertical: 30, alignItems: 'center', gap: 10 }} accessibilityLiveRegion="polite" testID="reader-lookup-loading">
               <ActivityIndicator color={colors.brand} />
@@ -376,8 +377,11 @@ function Reader() {
           ) : lookup ? (
             <View testID="reader-lookup-found">
               <View style={styles.sheetHead}>
-                <AppText variant="editorial" size={30} style={{ flexShrink: 1 }}>{lookup.headword}</AppText>
+                <AppText variant="editorial" size={30} style={{ flex: 1, flexShrink: 1 }}>{lookup.headword}</AppText>
                 {lookup.cefr ? <CefrBadge level={lookup.cefr} /> : null}
+                <Pressable onPress={closeSheet} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close" testID="reader-sheet-close">
+                  <Icon name="close" size={22} color={colors.muted} />
+                </Pressable>
               </View>
               <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }} testID="reader-lookup-meta">
                 {[lookup.part_of_speech, ipaLine(lookup), lookup.tapped ? `you tapped “${lookup.tapped}”` : null].filter(Boolean).join(' · ')}
@@ -425,10 +429,12 @@ function Reader() {
               </View>
             </View>
           ) : view ? (
-            <View style={{ paddingVertical: 24, alignItems: 'center' }} testID="reader-lookup-notfound">
+            <View style={{ paddingVertical: 24, alignItems: 'center', gap: 12 }} testID="reader-lookup-notfound">
               <AppText size={16} color={colors.muted} style={{ textAlign: 'center' }}>{`No definition found for “${view.word}”.`}</AppText>
+              <Button label="Close" size="md" variant="secondary" onPress={closeSheet} testID="reader-sheet-close" />
             </View>
           ) : null}
+          </ScrollView>
         </View>
       </Modal>
     </View>

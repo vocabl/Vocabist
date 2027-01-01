@@ -518,11 +518,11 @@ def compute_exam_coverage(
 
     if approved_sources > 0 and (approved_pyqs > 0 or approved_vocab > 0 or approved_tech > 0):
         label = "verified" if pending_review == 0 else "partially_verified"
-    elif published_word_count > 0 or approved_vocab > 0 or approved_tech > 0:
+    elif approved_vocab > 0 or approved_tech > 0:
         label = "partially_verified"
     elif pending_review > 0:
         label = "awaiting_review"
-    elif srcs or research_items > 0:
+    elif srcs or research_items > 0 or published_word_count > 0:
         label = "under_research"
     else:
         label = "not_yet_supported"

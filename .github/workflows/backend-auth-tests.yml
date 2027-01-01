@@ -209,6 +209,12 @@ jobs:
           tests/test_vocabulary_quality_benchmark.py
           tests/test_home_next_efficiency.py
 
+      - name: Video 3 & onboarding QA tests
+        env:
+          DB_BACKEND: mongo   # never contacted: the tests replace server.repo
+          VOCABIST_ALLOW_LEGACY_DB: "1"
+        run: python -m pytest -v tests/test_video3_qa.py tests/test_onboarding_personalisation.py
+
   postgres17:
     # Track B on the production major (Supabase runs PostgreSQL 17): migration 030, the encrypted
     # content backup (format 2: words and topics, pg_trgm in its own schema) restored into throwaway

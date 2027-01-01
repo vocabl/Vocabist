@@ -20,11 +20,13 @@ import { appTranslationStatus, EXPLANATION_LANGUAGES, INTERFACE_LOCALES, transla
 import { DICTIONARIES } from '@/src/i18n/messages';
 import type { MessageKey } from '@/src/i18n/messages/en';
 import { countryName, flagEmoji, popularCountries, searchCountries, sortedCountries } from '@/src/i18n/countries';
+import { zoneLabel } from '@/src/i18n/timezones';
 import {
   DAILY_MINUTES, ENGLISH_VARIANTS, estimatedWordsPerDay, ONBOARDING_GOAL_ORDER, RECOMMENDED_MINUTES,
   type EnglishVariant, type LearningGoal, type OnboardingLevel, type OnboardingStage,
 } from '@/src/i18n/preferences';
 import { CEFR_LEVELS, LEVEL_DESCRIPTIONS, LEVEL_NAMES } from '@/src/utils/cefr';
+import { PLACEMENT_DISCLAIMER, PLACEMENT_QUESTIONS, scorePlacement } from '@/src/utils/placementCheck';
 
 const SAMPLE_WORD: Record<string, { word: string; nuance: string }> = {
   A1: { word: 'everyday', nuance: 'ordinary and used in daily life' },
@@ -67,13 +69,19 @@ const PACE_DOTS: Record<number, number> = {
   20: 4,
 };
 
-export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, showLanguageAndCountry = true }: {
+export function OnboardingStages({
+  stage, value, onChange, t, suggestedCountry, suggestionSource, timeZone, showLanguageAndCountry = true,
+}: {
   stage: OnboardingStage;
   value: OnboardingChoices;
   onChange: (patch: Partial<OnboardingChoices>) => void;
   t: T;
-  /** Country suggested from the device locale; one tap to accept, never applied silently. */
+  /** Country suggested from the device time zone or locale; one tap to accept, never applied silently. */
   suggestedCountry?: string | null;
+  /** Why this country was suggested, so learners understand the prompt. */
+  suggestionSource?: 'timezone' | 'locale' | null;
+  /** Detected IANA time zone shown read-only during onboarding (editable later in Preferences). */
+  timeZone?: string | null;
   /** The app language and country are already set for signed-in learners who came through sign-up. */
   showLanguageAndCountry?: boolean;
 }) {
@@ -82,6 +90,8 @@ export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, 
   const stagePalette = stageTones[scheme];
   const reducedMotion = useReducedMotion();
   const [picker, setPicker] = useState<'country' | 'explanation' | 'locale' | null>(null);
+  const [checkOpen, setCheckOpen] = useState(false);
+  const [checkAnswers, setCheckAnswers] = useState<Record<string, number>>({});
   const loc = value.interface_locale;
   const enterAnim = reducedMotion ? undefined : FadeInDown.duration(220);
 
@@ -178,6 +188,84 @@ export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, 
             onPress={() => update({ level: null })}
           />
 
+          <View style={styles.checkCard} testID="onb-quick-check">
+            <Pressable
+              testID="onb-quick-check-toggle"
+              onPress={() => setCheckOpen((o) => !o)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: checkOpen }}
+              style={({ pressed }) => [styles.checkHeader, pressed && { opacity: 0.8 }]}
+            >
+              <Icon name="clipboard-text-outline" size={18} color={colors.brand} />
+              <View style={{ flex: 1 }}>
+                <AppText variant="label" color={colors.brand}>Optional 1-minute check</AppText>
+                <AppText variant="caption" color={colors.muted}>5 quick questions to suggest a starting level</AppText>
+              </View>
+              <Icon name={checkOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.muted} />
+            </Pressable>
+            {checkOpen ? (
+              <View style={styles.checkBody}>
+                <AppText variant="caption" color={colors.muted} style={{ lineHeight: 18 }}>
+                  {PLACEMENT_DISCLAIMER}
+                </AppText>
+                {PLACEMENT_QUESTIONS.map((pq, qi) => (
+                  <View key={pq.id} style={styles.checkQ}>
+                    <AppText variant="label" color={colors.onSurface}>{`${qi + 1}. ${pq.prompt}`}</AppText>
+                    <View style={styles.chips}>
+                      {pq.options.map((opt, oi) => (
+                        <Chip
+                          key={opt}
+                          label={opt}
+                          selected={checkAnswers[pq.id] === oi}
+                          onPress={() => {
+                            selectHaptic();
+                            setCheckAnswers((prev) => ({ ...prev, [pq.id]: oi }));
+                          }}
+                          testID={`onb-check-${pq.id}-${oi}`}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                ))}
+                {Object.keys(checkAnswers).length === PLACEMENT_QUESTIONS.length ? (() => {
+                  const res = scorePlacement(checkAnswers);
+                  return (
+                    <View style={styles.checkResult} testID="onb-quick-check-result">
+                      <AppText variant="bodyStrong" color={colors.onSurface}>
+                        {`${res.correct}/${res.total} — Suggested starting level: ${res.suggestedLevel} (${LEVEL_NAMES[res.suggestedLevel]})`}
+                      </AppText>
+                      <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+                        <Pressable
+                          testID="onb-quick-check-apply"
+                          onPress={() => {
+                            update({ level: res.suggestedLevel });
+                            setCheckOpen(false);
+                          }}
+                          accessibilityRole="button"
+                          style={styles.checkApplyBtn}
+                        >
+                          <AppText variant="label" color={colors.onBrand}>{`Use ${res.suggestedLevel}`}</AppText>
+                        </Pressable>
+                        <Pressable
+                          testID="onb-quick-check-reset"
+                          onPress={() => setCheckAnswers({})}
+                          accessibilityRole="button"
+                          style={styles.checkResetBtn}
+                        >
+                          <AppText variant="label" color={colors.brand}>Retake</AppText>
+                        </Pressable>
+                      </View>
+                    </View>
+                  );
+                })() : (
+                  <AppText variant="caption" color={colors.muted}>
+                    {`${Object.keys(checkAnswers).length} of ${PLACEMENT_QUESTIONS.length} answered`}
+                  </AppText>
+                )}
+              </View>
+            ) : null}
+          </View>
+
           <View style={styles.blockGap}>
             <SectionMeta label={t('onb.variety')} />
             <View style={styles.chips}>
@@ -243,11 +331,38 @@ export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, 
                       style={({ pressed }) => [styles.suggestBar, pressed && { opacity: 0.78 }]}
                     >
                       <AppText size={16}>{flagEmoji(suggestedCountry)}</AppText>
-                      <AppText variant="label" color={colors.brand} style={{ flex: 1 }}>
-                        {t('onb.countrySuggested', { country: countryName(suggestedCountry, loc) })}
-                      </AppText>
-                      <AppText variant="caption" color={colors.accent}>Suggested</AppText>
+                      <View style={{ flex: 1 }}>
+                        <AppText variant="label" color={colors.brand}>
+                          {t('onb.countrySuggested', { country: countryName(suggestedCountry, loc) })}
+                        </AppText>
+                        <AppText variant="caption" color={colors.muted}>
+                          {suggestionSource === 'timezone'
+                            ? 'Suggested from your device time zone'
+                            : 'Suggested from your device region'}
+                        </AppText>
+                      </View>
+                      <AppText variant="caption" color={colors.accent}>Optional</AppText>
                     </Pressable>
+                  ) : null}
+
+                  {timeZone ? (
+                    <>
+                      <View style={styles.rowDivider} />
+                      <View style={styles.groupedRow} testID="onb-timezone-row">
+                        <View style={styles.groupedIcon}>
+                          <Icon name="clock-outline" size={18} color={colors.brand} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <AppText variant="bodyStrong">Time zone</AppText>
+                          <AppText variant="caption" color={colors.muted} style={{ marginTop: 1 }}>
+                            Sets when each learning day resets. Editable in Preferences.
+                          </AppText>
+                          <AppText variant="label" color={colors.brand} style={{ marginTop: 4 }}>
+                            {zoneLabel(timeZone)}
+                          </AppText>
+                        </View>
+                      </View>
+                    </>
                   ) : null}
                 </>
               ) : null}
@@ -289,7 +404,9 @@ export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, 
           <View style={styles.whyBox}>
             <Icon name="compass-outline" size={16} color={colors.accent} />
             <AppText variant="caption" color={colors.muted} style={{ flex: 1 }}>
-              Your goals help Vocabist highlight the most relevant topics and examples first.
+              {value.learning_goals.includes('reading')
+                ? 'Your goals tailor reading suggestions, real-world scenarios, learning paths and new-word priority. For reading, articles across all topics are recommended by level. Due reviews always come first.'
+                : 'Your goals tailor reading suggestions, real-world scenarios, learning paths and new-word priority. Due reviews always come first.'}
             </AppText>
           </View>
         </Animated.View>
@@ -335,13 +452,13 @@ export function OnboardingStages({ stage, value, onChange, t, suggestedCountry, 
               <SummaryRow
                 label={t('summary.goal')}
                 value={value.learning_goals.length
-                  ? `${value.learning_goals.length} selected`
+                  ? value.learning_goals.map((g) => t(`goal.${g}` as MessageKey)).join(', ')
                   : 'General vocabulary'}
               />
               <View style={styles.summaryDivider} />
               <SummaryRow
                 label={t('summary.daily')}
-                value={`${t('daily.minutes', { count: value.daily_minutes })} · ~${estimatedWordsPerDay(value.daily_minutes)} words`}
+                value={`${t('daily.minutes', { count: value.daily_minutes })} · ~${estimatedWordsPerDay(value.daily_minutes)} words/day (reviews + new)`}
               />
             </View>
           </View>
@@ -810,4 +927,52 @@ const useStyles = makeStyles((t) => ({
   summaryRows: { gap: 10 },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
   summaryDivider: { height: 1, backgroundColor: t.colors.divider },
+  checkCard: {
+    marginTop: t.spacing.sm,
+    borderRadius: t.radius.md,
+    borderWidth: 1.5,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceSecondary,
+    overflow: 'hidden',
+  },
+  checkHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing.sm,
+    paddingHorizontal: t.spacing.lg,
+    paddingVertical: t.spacing.md,
+    minHeight: t.layout.minTouch + 8,
+  },
+  checkBody: {
+    gap: t.spacing.md,
+    paddingHorizontal: t.spacing.lg,
+    paddingBottom: t.spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: t.colors.divider,
+    paddingTop: t.spacing.md,
+  },
+  checkQ: { gap: t.spacing.xs },
+  checkResult: {
+    gap: t.spacing.sm,
+    padding: t.spacing.md,
+    borderRadius: t.radius.md,
+    backgroundColor: t.colors.brandTertiary,
+  },
+  checkApplyBtn: {
+    minHeight: 40,
+    paddingHorizontal: t.spacing.lg,
+    borderRadius: t.radius.pill,
+    backgroundColor: t.colors.brand,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkResetBtn: {
+    minHeight: 40,
+    paddingHorizontal: t.spacing.lg,
+    borderRadius: t.radius.pill,
+    borderWidth: 1.5,
+    borderColor: t.colors.brand,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 }));

@@ -227,13 +227,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signInEmail = useCallback(async (email: string, password: string) => {
     await finish(await api<{ token: string; user: User }>('/auth/login', {
-      method: 'POST', auth: false, body: { email, password },
+      method: 'POST', auth: false, body: { email, password }, timeoutMs: 25_000,
     }));
   }, [finish]);
 
   const signUpEmail = useCallback(async (email: string, password: string, name: string) => {
     await finish(await api<{ token: string; user: User }>('/auth/register', {
-      method: 'POST', auth: false, body: { email, password, name },
+      method: 'POST', auth: false, body: { email, password, name }, timeoutMs: 25_000,
     }));
   }, [finish]);
 

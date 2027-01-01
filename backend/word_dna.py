@@ -52,13 +52,14 @@ def _extract_stress_hint(ipa: Optional[str]) -> Optional[str]:
 
 
 def _field_prov(present: bool, source: str, status: str, *, blocked: bool = False) -> Dict[str, Any]:
+    src_norm = source.strip().lower()
     if blocked:
         v_status = "blocked_unverified"
     elif not present:
         v_status = "missing"
-    elif source in ("curated", "editorial", "human_reviewed", "ai_verified") and status == "PUBLISHED":
+    elif src_norm in ("curated", "editorial", "human_reviewed", "ai_verified") and status == "PUBLISHED":
         v_status = "verified"
-    elif source in ("curated", "editorial", "human_reviewed", "ai_verified"):
+    elif src_norm in ("curated", "editorial", "human_reviewed", "ai_verified"):
         v_status = "pending_publish_review"
     else:
         v_status = "unverified"
@@ -80,17 +81,16 @@ def _build_learning_stages(
     p = progress or {}
     skills = p.get("skills") if isinstance(p.get("skills"), dict) else {}
     status = str(p.get("status") or "NEW").upper()
-    stability = float(p.get("srs_stability") or 0.0)
     recognition_hits = int(skills.get("recognition") or 0)
     recall_hits = int(skills.get("recall") or 0)
     context_hits = int(skills.get("context") or 0)
-    listening_hits = int(skills.get("listening") or 0)
 
     seen_or_more = status in ("SEEN", "LEARNING", "RECALLING", "MASTERED")
     rec_done = recognition_hits > 0 or status in ("LEARNING", "RECALLING", "MASTERED")
     ctx_done = context_hits > 0 or status in ("RECALLING", "MASTERED")
     recall_done = recall_hits > 0 or status in ("RECALLING", "MASTERED")
-    mastered = status == "MASTERED" or stability >= 21.0
+    # FSRS-6 status is the sole mastery authority.
+    mastered = status == "MASTERED"
 
     return [
         {"key": "recognition", "label": "Recognition", "state": "done" if rec_done else "ready", "action": "practice"},
@@ -99,7 +99,7 @@ def _build_learning_stages(
         {"key": "nuance", "label": "Nuance", "state": "done" if (ctx_done and has_nuance) else ("ready" if has_nuance else "locked"), "action": "nuance"},
         {"key": "recall", "label": "Recall", "state": "done" if recall_done else "ready", "action": "practice"},
         {"key": "sentence_construction", "label": "Sentence", "state": "done" if context_hits >= 2 else "ready", "action": "use_it"},
-        {"key": "independent_usage", "label": "Usage", "state": "done" if (context_hits >= 2 and recall_hits >= 1 and listening_hits >= 0 and status in ("RECALLING", "MASTERED")) else "ready", "action": "use_it"},
+        {"key": "independent_usage", "label": "Usage", "state": "done" if (context_hits >= 2 and recall_hits >= 1 and status in ("RECALLING", "MASTERED")) else "ready", "action": "use_it"},
         {"key": "long_term_retention", "label": "Retention", "state": "done" if mastered else ("ready" if recall_done else "locked"), "action": "review"},
     ]
 
@@ -160,8 +160,9 @@ def build_word_dna(
 
     status = str(w.get("status") or "PUBLISHED").upper()
     # Etymology is intentionally blocked from unverified AI generation (content_pipeline/records.py).
+    src_norm = source.strip().lower()
     raw_etymology = _str_or_none(w.get("etymology"))
-    etymology_allowed = source in ("curated", "editorial", "human_reviewed")
+    etymology_allowed = src_norm in ("curated", "editorial", "human_reviewed")
     etymology_verified = raw_etymology if etymology_allowed else None
 
     # Deterministic publish-safety validation
@@ -174,7 +175,7 @@ def build_word_dna(
     if not etymology_allowed and (_ETYMOLOGY_CLAIM_RE.search(text_blob) or raw_etymology):
         issues.append("unverified_etymology_claim")
 
-    publish_allowed = len(issues) == 0 and source in ("curated", "editorial", "human_reviewed", "ai_verified")
+    publish_allowed = len(issues) == 0 and src_norm in ("curated", "editorial", "human_reviewed", "ai_verified")
 
     checks = {
         "definition": bool(simple_def or detailed_def),
