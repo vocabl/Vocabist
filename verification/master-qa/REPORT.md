@@ -2,7 +2,7 @@
 
 Branch: `fix/historical-video-comprehensive-qa`
 Starting `main`: `b5655e745fb87b0a1f9c072378cacd7513f40279` (PR #49 merged)
-Final commit at report time: `78134fd2088b55a4b7a054d2040b23ad169911b7`
+Final commit: the head of PR #51 (exact SHA in the PR description)
 PR: https://github.com/vocabl/Vocabist/pull/51 (draft)
 
 ## A. Executive summary
