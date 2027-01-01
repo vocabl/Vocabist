@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform, Pressable, View } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, Pressable, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { makeStyles, useTheme } from '@/src/theme';
 import { AppText } from '@/src/components/AppText';
@@ -33,6 +33,7 @@ export function MemoryCardsGame({
   const [reduceMotion, setReduceMotion] = useState(false);
   const flipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const turnStart = useRef(0);
+  const popAnims = useRef<Record<string, Animated.Value>>({});
 
   useEffect(() => {
     turnStart.current = Date.now();
@@ -60,6 +61,15 @@ export function MemoryCardsGame({
         setLocked(false);
         turnStart.current = clickedAt;
         setFeedback({ tone: 'success', message: `Pair found! +${res.score_delta} pts` });
+        // satisfying match pop (skipped when the learner prefers reduced motion)
+        if (!reduceMotion) {
+          const pop = new Animated.Value(1);
+          popAnims.current[firstCard.pair_id] = pop;
+          Animated.sequence([
+            Animated.timing(pop, { toValue: 1.08, duration: 130, useNativeDriver: true }),
+            Animated.spring(pop, { toValue: 1, useNativeDriver: true }),
+          ]).start();
+        }
         if (nextMatched.size >= totalPairs) onAllSolved();
       } else {
         setFeedback({ tone: 'error', message: 'Not a pair — remember those positions.' });
@@ -119,6 +129,7 @@ export function MemoryCardsGame({
         {cards.map((card) => {
           const isMatched = matched.has(card.pair_id);
           const isOpen = openIds.includes(card.card_id) || isMatched;
+          const pop = popAnims.current[card.pair_id];
           return (
             <Pressable
               key={card.card_id}
@@ -127,11 +138,13 @@ export function MemoryCardsGame({
               accessibilityRole="button"
               accessibilityLabel={isOpen ? card.text : 'Face-down vocabulary card'}
               testID={`memory-card-${card.card_id}`}
-              style={[
+              style={({ pressed }) => [
                 styles.tile,
                 { width: colWidth as any },
                 isOpen ? styles.tileOpen : styles.tileHidden,
                 isMatched && styles.tileMatched,
+                pressed && !isMatched && styles.tilePressed,
+                pop ? { transform: [{ scale: pop }] } : null,
               ]}
             >
               {isOpen ? (
@@ -171,4 +184,5 @@ const useStyles = makeStyles((t) => ({
   tileHidden: { backgroundColor: t.colors.brand, borderColor: t.colors.brand },
   tileOpen: { backgroundColor: t.colors.surfaceSecondary, borderColor: t.colors.accent, borderWidth: 2 },
   tileMatched: { backgroundColor: t.colors.successSoft, borderColor: t.colors.success, opacity: 0.78 },
+  tilePressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
 }));

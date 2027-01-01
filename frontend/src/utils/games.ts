@@ -59,8 +59,15 @@ export type GameSessionSummary = {
 export type GameStats = {
   total_sessions: number;
   completed_sessions: number;
+  /** Genuinely in-progress (active/paused) and abandoned sessions, never counted as completed. */
+  active_sessions?: number;
+  abandoned_sessions?: number;
   total_correct: number;
   avg_accuracy: number;
+  /** Question-weighted accuracy across completed sessions (correct / answered). */
+  question_accuracy?: number;
+  answered_questions?: number;
+  current_streak_days?: number;
   best_score: number;
   favourite_game_id: GameId | null;
   per_game: {

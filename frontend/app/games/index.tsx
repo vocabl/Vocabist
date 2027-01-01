@@ -20,6 +20,8 @@ import {
   type Difficulty,
   type GamesHubData,
 } from '@/src/utils/games';
+import { GameArtwork } from '@/src/components/games/GameArtwork';
+import { RevealBlock } from '@/src/components/Motion';
 
 export default function GamesHub() {
   const styles = useStyles();
@@ -65,32 +67,41 @@ export default function GamesHub() {
       ) : (
         <View style={{ gap: 20 }}>
           {/* Featured Game of the Day */}
-          <Card style={styles.featuredCard} testID="games-featured-card">
-            <View style={styles.featuredTop}>
-              <View style={styles.featuredBadge}>
-                <Icon name="star-four-points" size={12} color="#14181F" />
-                <AppText size={10} weight="semibold" color="#14181F">FEATURED TODAY</AppText>
+          <RevealBlock step={0}>
+            <Card style={styles.featuredCard} testID="games-featured-card">
+              <View style={styles.featuredTop}>
+                <View style={styles.featuredBadge}>
+                  <Icon name="star-four-points" size={12} color="#14181F" />
+                  <AppText size={10} weight="semibold" color="#14181F">FEATURED TODAY</AppText>
+                </View>
+                <AppText size={11} color={stage.arcadeInk} style={{ opacity: 0.86 }}>
+                  {`${d.featured_game.estimated_minutes} min · ${difficultyLabel(d.stats.recommended_difficulty)}`}
+                </AppText>
               </View>
-              <AppText size={11} color={stage.arcadeInk} style={{ opacity: 0.86 }}>
-                {`${d.featured_game.estimated_minutes} min · ${d.featured_game.category}`}
-              </AppText>
-            </View>
-            <AppText variant="display" color={stage.arcadeInk} style={{ marginTop: 8 }}>
-              {d.featured_game.name}
-            </AppText>
-            <AppText size={13} color={stage.arcadeInk} style={{ opacity: 0.9, marginTop: 4, lineHeight: 19 }}>
-              {d.featured_game.description}
-            </AppText>
-            <View style={{ marginTop: 14 }}>
-              <Button
-                label={`Play ${d.featured_game.name}`}
-                icon="play"
-                variant="inverse"
-                onPress={() => startGame(d.featured_game.id, d.stats.recommended_difficulty)}
-                testID="games-featured-play"
-              />
-            </View>
-          </Card>
+              <View style={styles.featuredMain}>
+                <View style={{ flex: 1 }}>
+                  <AppText variant="display" color={stage.arcadeInk} style={{ marginTop: 8 }}>
+                    {d.featured_game.name}
+                  </AppText>
+                  <AppText size={13} color={stage.arcadeInk} style={{ opacity: 0.9, marginTop: 4, lineHeight: 19 }}>
+                    {d.featured_game.description}
+                  </AppText>
+                </View>
+                <View style={styles.featuredArt}>
+                  <GameArtwork gameId={d.featured_game.id} size={72} />
+                </View>
+              </View>
+              <View style={{ marginTop: 14 }}>
+                <Button
+                  label={`Play ${d.featured_game.name}`}
+                  icon="play"
+                  variant="inverse"
+                  onPress={() => startGame(d.featured_game.id, d.stats.recommended_difficulty)}
+                  testID="games-featured-play"
+                />
+              </View>
+            </Card>
+          </RevealBlock>
 
           {/* Daily Learning Challenge */}
           <Card style={styles.challengeCard} testID="games-daily-challenge">
@@ -120,20 +131,29 @@ export default function GamesHub() {
           {/* Personal Game Statistics */}
           <View testID="games-stats-section">
             <SectionHeader title="Your progress" />
-            <View style={styles.statsGrid}>
+            <View style={styles.statsGrid} testID="games-stats-grid">
               <View style={styles.statTile}>
                 <AppText weight="semibold" size={22} color={colors.brand}>{String(d.stats.completed_sessions)}</AppText>
                 <AppText size={11} color={colors.muted}>Completed</AppText>
               </View>
               <View style={styles.statTile}>
-                <AppText weight="semibold" size={22} color={colors.success}>{`${d.stats.avg_accuracy}%`}</AppText>
-                <AppText size={11} color={colors.muted}>Avg accuracy</AppText>
+                <AppText weight="semibold" size={22} color={colors.success}>{`${d.stats.question_accuracy ?? d.stats.avg_accuracy}%`}</AppText>
+                <AppText size={11} color={colors.muted}>Accuracy</AppText>
               </View>
               <View style={styles.statTile}>
                 <AppText weight="semibold" size={22} color={colors.accent}>{String(d.stats.best_score)}</AppText>
                 <AppText size={11} color={colors.muted}>Best score</AppText>
               </View>
+              <View style={styles.statTile}>
+                <AppText weight="semibold" size={22} color={colors.onSurface}>{String(d.stats.current_streak_days ?? 0)}</AppText>
+                <AppText size={11} color={colors.muted}>Day streak</AppText>
+              </View>
             </View>
+            {(d.stats.active_sessions ?? 0) > 0 || (d.stats.abandoned_sessions ?? 0) > 0 ? (
+              <AppText size={11} color={colors.muted} style={{ marginTop: 6 }} testID="games-stats-detail">
+                {`${d.stats.active_sessions ?? 0} in progress · ${d.stats.abandoned_sessions ?? 0} abandoned · ${d.stats.answered_questions ?? 0} questions answered`}
+              </AppText>
+            ) : null}
             <AppText size={11} color={colors.muted} style={{ marginTop: 6 }}>
               Games build practice signals only; FSRS-6 remains the sole authority for review scheduling and mastery.
             </AppText>
@@ -194,13 +214,7 @@ export default function GamesHub() {
                   accessibilityLabel={`Play ${g.name}, ${g.tagline}`}
                 >
                   <View style={styles.gameRow}>
-                    <View style={[styles.gameIcon, g.accent_token === 'accent' && styles.gameIconAccent]}>
-                      <Icon
-                        name={g.icon as any}
-                        size={24}
-                        color={g.accent_token === 'accent' ? colors.accent : colors.brand}
-                      />
-                    </View>
+                    <GameArtwork gameId={g.id} size={52} />
                     <View style={{ flex: 1, gap: 2 }}>
                       <View style={styles.nameLine}>
                         <AppText weight="semibold" size={16}>{g.name}</AppText>
@@ -209,9 +223,14 @@ export default function GamesHub() {
                       <AppText size={13} color={colors.muted} numberOfLines={2}>{g.tagline}</AppText>
                       <AppText size={11} color={colors.onSurfaceTertiary} style={{ marginTop: 2 }}>
                         {pg && pg.completed > 0
-                          ? `Best ${pg.best_score} · Avg ${pg.avg_accuracy}% · ${pg.completed} played`
+                          ? `Best ${pg.best_score} · Avg ${pg.avg_accuracy}% · ${pg.completed} completed`
                           : `${g.category} · ${g.difficulty_levels.map(difficultyLabel).join(' / ')}`}
                       </AppText>
+                      {pg && pg.played > pg.completed ? (
+                        <AppText size={10} color={colors.accent} testID={`game-in-progress-${g.id}`}>
+                          {`${pg.played - pg.completed} session${pg.played - pg.completed === 1 ? '' : 's'} not finished yet`}
+                        </AppText>
+                      ) : null}
                     </View>
                     <Icon name="chevron-right" size={20} color={colors.muted} />
                   </View>
@@ -294,12 +313,10 @@ const useStyles = makeStyles((t) => ({
   },
   catChipActive: { backgroundColor: t.colors.brand },
   gameCard: { padding: t.spacing.md },
+  gameCardPressed: { opacity: 0.85, transform: [{ scale: 0.99 }] },
   gameRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  gameIcon: {
-    width: 48, height: 48, borderRadius: t.radius.md,
-    backgroundColor: t.colors.brandTertiary, alignItems: 'center', justifyContent: 'center',
-  },
-  gameIconAccent: { backgroundColor: t.stage.highlightBg },
+  featuredMain: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 4 },
+  featuredArt: { opacity: 0.95 },
   nameLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
   histRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: t.spacing.md },
 }));

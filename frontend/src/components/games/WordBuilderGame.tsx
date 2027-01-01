@@ -56,6 +56,7 @@ export function WordBuilderGame({
 
   const tapTile = (tileId: string) => {
     if (paused || busy || pickedIds.includes(tileId)) return;
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setPickedIds((prev) => [...prev, tileId]);
   };
 
@@ -141,7 +142,7 @@ export function WordBuilderGame({
               disabled={used || paused || busy}
               onPress={() => tapTile(t.tile_id)}
               testID={`builder-tile-${t.tile_id}`}
-              style={[styles.tile, used && styles.tileUsed]}
+              style={({ pressed }) => [styles.tile, used && styles.tileUsed, pressed && !used && styles.tilePressed]}
             >
               <AppText weight="semibold" size={17} color={used ? colors.muted : colors.onSurface}>{t.letter}</AppText>
             </Pressable>
@@ -193,6 +194,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center', justifyContent: 'center',
   },
   tileUsed: { opacity: 0.25 },
+  tilePressed: { opacity: 0.85, transform: [{ scale: 0.94 }] },
   actionsRow: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
   utilBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 4,

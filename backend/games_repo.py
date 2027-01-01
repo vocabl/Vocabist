@@ -144,7 +144,7 @@ def _compute_stats_from_sessions(all_s: List[Dict[str, Any]], persistence_mode: 
 
     recent_accs = [
         {
-            "session_id": s["id"],
+            "session_id": s.get("id"),
             "game_id": s["game_id"],
             "accuracy": float(s.get("accuracy") or 0.0),
             "score": int(s.get("score") or 0),
@@ -162,11 +162,30 @@ def _compute_stats_from_sessions(all_s: List[Dict[str, Any]], persistence_mode: 
         round(sum(float(s.get("accuracy") or 0.0) for s in completed) / len(completed), 1)
         if completed else 0.0
     )
+    active = [s for s in all_s if s.get("status") in ("active", "paused") and not _is_expired(s)]
+    abandoned = [s for s in all_s if s.get("status") == "abandoned"]
+    total_attempts = sum(int(s.get("attempted_count") or 0) for s in completed)
+    streak_days = 0
+    done_days = {_parse_iso(s.get("completed_at")).date() for s in completed if _parse_iso(s.get("completed_at"))}
+    today_d = _now_dt().date()
+    while (today_d - timedelta(days=streak_days)) in done_days or (streak_days == 0 and (today_d - timedelta(days=1)) in done_days):
+        if (today_d - timedelta(days=streak_days)) in done_days:
+            streak_days += 1
+        else:
+            streak_days += 1 if streak_days == 0 else 0
+            break
     return {
         "total_sessions": len(all_s),
         "completed_sessions": len(completed),
+        # "Completed" counts genuinely finished sessions only; active/paused and abandoned are separate.
+        "active_sessions": len(active),
+        "abandoned_sessions": len(abandoned),
         "total_correct": sum(int(s.get("correct_count") or 0) for s in all_s),
+        # Accuracy = mean of per-session accuracies (completed sessions) and question-weighted rate.
         "avg_accuracy": avg_acc_overall,
+        "question_accuracy": round(100.0 * sum(int(s.get("correct_count") or 0) for s in completed) / max(1, total_attempts), 1) if completed else 0.0,
+        "answered_questions": total_attempts,
+        "current_streak_days": streak_days,
         "best_score": max((int(s.get("score") or 0) for s in completed), default=0),
         "favourite_game_id": favourite,
         "per_game": list(by_game.values()),
@@ -310,7 +329,7 @@ class SupabaseGameRepository:
         sb = await self._sb()
         recent = await self.list_sessions(user_id, limit=10)
         eff_diff = difficulty if difficulty in _g.DIFFICULTIES else _g.recommend_difficulty(recent)
-        payload, key = _g.generate_game_payload(
+        payload, key = _g.generate_validated_game_payload(
             game_id, difficulty=eff_diff, raw_words=raw_words, progress_rows=progress_rows, relaxed=relaxed,
         )
         now = _now_dt()
