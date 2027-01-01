@@ -1,0 +1,619 @@
+{
+ "available": true,
+ "audio_available": false,
+ "items": [
+  {
+   "id": "lr-think",
+   "focus": "consonant",
+   "focus_label": "Consonant sounds",
+   "level": "A1",
+   "text": "think",
+   "tip": "Put your tongue between your teeth and blow air out gently. Do not let your teeth touch your tongue.",
+   "examples": [
+    "I think this is easy.",
+    "Do you think so?"
+   ],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "sound": {
+    "ipa": "/\u03b8/",
+    "verified": false
+   },
+   "done": false
+  },
+  {
+   "id": "lr-bad-bed",
+   "focus": "minimal_pair",
+   "focus_label": "Minimal pairs",
+   "level": "A1",
+   "text": "bad / bed",
+   "tip": "Bad needs a wide open mouth. Bed keeps the mouth more closed and relaxed.",
+   "examples": [
+    "That is bad news.",
+    "I am in bed."
+   ],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "sound": {
+    "ipa": "/\u00e6/ vs /e/",
+    "verified": false
+   },
+   "pair": [
+    "bad",
+    "bed"
+   ],
+   "done": false
+  },
+  {
+   "id": "lr-pen-pan",
+   "focus": "minimal_pair",
+   "focus_label": "Minimal pairs",
+   "level": "A1",
+   "text": "pen / pan",
+   "tip": "Pen uses a mid front vowel with relaxed lips. Pan needs a wider mouth opening.",
+   "examples": [
+    "I have a pen.",
+    "I have a pan."
+   ],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "sound": {
+    "ipa": "/e/ vs /\u00e6/",
+    "verified": false
+   },
+   "pair": [
+    "pen",
+    "pan"
+   ],
+   "done": false
+  },
+  {
+   "id": "lr-hello-how-are-you",
+   "focus": "sentence",
+   "focus_label": "Everyday sentences",
+   "level": "A1",
+   "text": "Hello, how are you?",
+   "tip": "Say hello with a friendly, rising tone. Keep how and you short and clear.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "done": false
+  },
+  {
+   "id": "lr-cat",
+   "focus": "vowel",
+   "focus_label": "Vowel contrasts",
+   "level": "A1",
+   "text": "cat",
+   "tip": "Open your mouth wide and keep your tongue low.",
+   "examples": [
+    "The cat is black.",
+    "I see a cat."
+   ],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "sound": {
+    "ipa": "/\u00e6/",
+    "verified": false
+   },
+   "done": false
+  },
+  {
+   "id": "lr-are-you-ready",
+   "focus": "intonation",
+   "focus_label": "Intonation",
+   "level": "A2",
+   "text": "Are you ready?",
+   "tip": "Use a rising tune for yes/no questions. It shows you expect an answer.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "pattern": "rising",
+   "done": false
+  },
+  {
+   "id": "lr-turn-off-the-lights",
+   "focus": "linking",
+   "focus_label": "Linking",
+   "level": "A2",
+   "text": "Turn off the lights.",
+   "tip": "The n in turn joins with the o in off. Say it as one smooth sound: tur-noff.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "done": false
+  },
+  {
+   "id": "lr-im-gonna-call-you-later",
+   "focus": "reduced_form",
+   "focus_label": "Reduced forms",
+   "level": "A2",
+   "text": "I'm gonna call you later.",
+   "tip": "Use gonna in casual speech with friends and family. Do not write it in emails or schoolwork.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "full_form": "going to",
+   "reduced_form": "gonna",
+   "done": false
+  },
+  {
+   "id": "lr-i-would-like-a-coffee",
+   "focus": "sentence",
+   "focus_label": "Everyday sentences",
+   "level": "A2",
+   "text": "I would like a coffee.",
+   "tip": "Say would with a soft w sound, like wood. Keep the sentence smooth and natural.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "done": false
+  },
+  {
+   "id": "lr-i-want-a-cup-of-coffee",
+   "focus": "sentence_stress",
+   "focus_label": "Sentence stress",
+   "level": "A2",
+   "text": "I want a cup of coffee.",
+   "tip": "Stress the words that carry the main meaning. Say the small words like a and of more quickly and quietly.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "stress": "I WANT a CUP of COFFEE.",
+   "done": false
+  },
+  {
+   "id": "lr-sit",
+   "focus": "vowel",
+   "focus_label": "Vowel contrasts",
+   "level": "A2",
+   "text": "sit",
+   "tip": "Keep your mouth relaxed and your lips neutral. Do not stretch your mouth wide.",
+   "examples": [
+    "Please sit down here.",
+    "I sit on the chair."
+   ],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "sound": {
+    "ipa": "/\u026a/",
+    "verified": false
+   },
+   "done": false
+  },
+  {
+   "id": "lr-colonel",
+   "focus": "word",
+   "focus_label": "Individual words",
+   "level": "A2",
+   "text": "colonel",
+   "tip": "Say 'kernel' like the word for a seed. Do not say the 'l' after 'o'.",
+   "examples": [
+    "The colonel gave the order.",
+    "She met a colonel in the army."
+   ],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "sound": {
+    "ipa": "/\u02c8k\u025c\u02d0n\u0259l/",
+    "verified": false
+   },
+   "done": false
+  },
+  {
+   "id": "lr-computer",
+   "focus": "word_stress",
+   "focus_label": "Word stress",
+   "level": "A2",
+   "text": "computer",
+   "tip": "Say the second syllable louder and longer than the others.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "stress": "comPUter",
+   "done": false
+  },
+  {
+   "id": "lr-what-do-you-want-to-do-tonight",
+   "focus": "connected_speech",
+   "focus_label": "Connected speech",
+   "level": "B1",
+   "text": "What do you want to do tonight?",
+   "tip": "In connected speech, do you often sounds like /d\u0292\u0259/. Say the phrase smoothly without stopping between words.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "done": false
+  },
+  {
+   "id": "lr-clothes",
+   "focus": "consonant",
+   "focus_label": "Consonant sounds",
+   "level": "B1",
+   "text": "clothes",
+   "tip": "Place your tongue between your teeth for /\u00f0/, then move directly to the /z/ sound.",
+   "examples": [
+    "He put on his clothes.",
+    "Wash your clothes weekly."
+   ],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "sound": {
+    "ipa": "/\u00f0z/",
+    "verified": false
+   },
+   "done": false
+  },
+  {
+   "id": "lr-i-really-enjoyed-the-film-but-i-thought-it-was-a-b",
+   "focus": "long_sentence",
+   "focus_label": "Longer sentences",
+   "level": "B1",
+   "text": "I really enjoyed the film, but I thought it was a bit too long.",
+   "tip": "Pause after 'film' to separate your opinion from the criticism. Keep a steady rhythm through the second half.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "done": false
+  },
+  {
+   "id": "lr-im-gonna-pick-up-some-groceries-after-work",
+   "focus": "reduced_form",
+   "focus_label": "Reduced forms",
+   "level": "B1",
+   "text": "I'm gonna pick up some groceries after work.",
+   "tip": "Use gonna in casual speech with friends or colleagues. Do not use it in formal emails or essays.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "full_form": "going to",
+   "reduced_form": "gonna",
+   "done": false
+  },
+  {
+   "id": "lr-i-need-to-go-home",
+   "focus": "sentence",
+   "focus_label": "Everyday sentences",
+   "level": "B1",
+   "text": "I need to go home.",
+   "tip": "Say 'need to' quickly as one smooth phrase. Keep the stress on 'need' and 'home'.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "done": false
+  },
+  {
+   "id": "lr-i-didnt-say-she-stole-the-money",
+   "focus": "sentence_stress",
+   "focus_label": "Sentence stress",
+   "level": "B1",
+   "text": "I didn't say she stole the money.",
+   "tip": "Stress DIDN'T to deny the action. Keep say, she, stole, and money weaker so the denial stands out clearly.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "stress": "I DIDN'T say she stole the money.",
+   "done": false
+  },
+  {
+   "id": "lr-photograph",
+   "focus": "word_stress",
+   "focus_label": "Word stress",
+   "level": "B1",
+   "text": "photograph",
+   "tip": "Stress the first syllable. Say the other syllables quickly and softly.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "stress": "PHOtoGRAPH",
+   "done": false
+  },
+  {
+   "id": "lr-measure",
+   "focus": "consonant",
+   "focus_label": "Consonant sounds",
+   "level": "B2",
+   "text": "measure",
+   "tip": "Round your lips slightly and let your vocal cords vibrate while air passes through a narrow gap.",
+   "examples": [
+    "Please measure the room before you buy the carpet.",
+    "The teacher will measure your progress every month."
+   ],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "sound": {
+    "ipa": "/\u0292/",
+    "verified": false
+   },
+   "done": false
+  },
+  {
+   "id": "lr-id-love-to-help-but-i-have-a-meeting",
+   "focus": "intonation",
+   "focus_label": "Intonation",
+   "level": "B2",
+   "text": "I'd love to help, but I have a meeting.",
+   "tip": "Use fall-rise to show polite hesitation or an unstated reservation.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "pattern": "fall-rise",
+   "done": false
+  },
+  {
+   "id": "lr-turn-it-off-before-you-leave",
+   "focus": "linking",
+   "focus_label": "Linking",
+   "level": "B2",
+   "text": "Turn it off before you leave.",
+   "tip": "The /t/ in it connects to the vowel in off. Say it as one smooth movement: ti-toff.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "done": false
+  },
+  {
+   "id": "lr-id-love-to-help-you-move-house-this-weekend-but-i",
+   "focus": "long_sentence",
+   "focus_label": "Longer sentences",
+   "level": "B2",
+   "text": "I'd love to help you move house this weekend, but I already promised my brother I'd visit him.",
+   "tip": "Pause briefly after 'weekend' to separate your two ideas. Keep the rhythm natural and avoid speaking too fast.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "done": false
+  },
+  {
+   "id": "lr-we-need-to-finish-the-report-by-friday",
+   "focus": "sentence_stress",
+   "focus_label": "Sentence stress",
+   "level": "B2",
+   "text": "We need to finish the report by Friday.",
+   "tip": "Stress content words like verbs, nouns, and time expressions. Say function words such as to and the more quickly and quietly.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "stress": "We NEED to FINISH the REPORT by FRIDAY.",
+   "done": false
+  },
+  {
+   "id": "lr-specific",
+   "focus": "word",
+   "focus_label": "Individual words",
+   "level": "B2",
+   "text": "specific",
+   "tip": "Say the first syllable quickly and unstressed: spuh-SIF-ik. Do not stress the first syllable.",
+   "examples": [
+    "Please be more specific about the dates.",
+    "Is there a specific reason for the delay?"
+   ],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "sound": {
+    "ipa": "/sp\u0259\u02c8s\u026af\u026ak/",
+    "verified": false
+   },
+   "done": false
+  },
+  {
+   "id": "lr-i-completely-agree-with-your-point",
+   "focus": "intonation",
+   "focus_label": "Intonation",
+   "level": "C1",
+   "text": "I completely agree with your point.",
+   "tip": "Use a falling tone for definite statements to sound confident and complete.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "pattern": "falling",
+   "done": false
+  },
+  {
+   "id": "lr-i-was-going-to-call-you-earlier-but-my-phone-batte",
+   "focus": "long_sentence",
+   "focus_label": "Longer sentences",
+   "level": "C1",
+   "text": "I was going to call you earlier, but my phone battery died and I completely forgot until now.",
+   "tip": "Pause after 'earlier' and after 'died'. Keep your voice natural and don't rush the long sentence.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "done": false
+  },
+  {
+   "id": "lr-the-committee-will-announce-the-final-decision-tom",
+   "focus": "sentence_stress",
+   "focus_label": "Sentence stress",
+   "level": "C1",
+   "text": "The committee will announce the final decision tomorrow afternoon.",
+   "tip": "Stress content words like nouns and time expressions. Keep grammar words such as 'the' and 'will' weak and fast.",
+   "examples": [],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "stress": "The COMMITTEE will announce the FINAL decision tomorrow AFTERNOON.",
+   "done": false
+  },
+  {
+   "id": "lr-colleague",
+   "focus": "word",
+   "focus_label": "Individual words",
+   "level": "C1",
+   "text": "colleague",
+   "tip": "Say the second syllable as 'leeg'. Do not say 'col-lo-gue'.",
+   "examples": [
+    "She is a trusted colleague at the law firm.",
+    "I emailed my colleague about the meeting."
+   ],
+   "variant": "international",
+   "audio": {
+    "available": false,
+    "source": "device_speech"
+   },
+   "sound": {
+    "ipa": "/li\u02d0g/",
+    "verified": false
+   },
+   "done": false
+  }
+ ],
+ "total": 30,
+ "offset": 0,
+ "has_more": false,
+ "focus": [
+  {
+   "slug": "word",
+   "name": "Individual words",
+   "count": 3
+  },
+  {
+   "slug": "minimal_pair",
+   "name": "Minimal pairs",
+   "count": 2
+  },
+  {
+   "slug": "consonant",
+   "name": "Consonant sounds",
+   "count": 3
+  },
+  {
+   "slug": "vowel",
+   "name": "Vowel contrasts",
+   "count": 2
+  },
+  {
+   "slug": "word_stress",
+   "name": "Word stress",
+   "count": 2
+  },
+  {
+   "slug": "sentence_stress",
+   "name": "Sentence stress",
+   "count": 4
+  },
+  {
+   "slug": "intonation",
+   "name": "Intonation",
+   "count": 3
+  },
+  {
+   "slug": "connected_speech",
+   "name": "Connected speech",
+   "count": 1
+  },
+  {
+   "slug": "linking",
+   "name": "Linking",
+   "count": 2
+  },
+  {
+   "slug": "reduced_form",
+   "name": "Reduced forms",
+   "count": 2
+  },
+  {
+   "slug": "sentence",
+   "name": "Everyday sentences",
+   "count": 3
+  },
+  {
+   "slug": "long_sentence",
+   "name": "Longer sentences",
+   "count": 3
+  }
+ ],
+ "levels": {
+  "A1": 5,
+  "A2": 8,
+  "B1": 7,
+  "B2": 6,
+  "C1": 4
+ }
+}

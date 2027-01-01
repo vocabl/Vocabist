@@ -86,6 +86,10 @@ subscription tests pass.
 ## Evidence
 
 - `verification/editorial/content_audit.json` — source counts, validation and audio audit.
+- `verification/editorial/drills_api_response.json` — `/api/drills?limit=50` after the 30-drill
+  REVIEW → PUBLISHED workflow in the in-process admin/learner API test (30 items).
+- `verification/editorial/expressions_api_response.json` — `/api/expressions` showing published
+  entries only; a REVIEW entry is excluded.
 - `backend/content_library/v2/editorial/listen_repeat_initial_review.json` — per-drill review ledger.
 - `backend/tests/test_content_v2_api.py` — publication workflow, pending/published separation,
   bad-example blocking, populated `/api/drills` after review.

@@ -1,0 +1,50 @@
+{
+ "expressions": [
+  {
+   "id": "expr2",
+   "headword": "a piece of cake",
+   "entry_type": "idiom",
+   "cefr": "A2",
+   "register": "informal",
+   "simple_definition": "something very easy",
+   "grammar": null,
+   "state": "new",
+   "state_label": "Not met yet",
+   "collection": "idioms_expressions"
+  },
+  {
+   "id": "expr1",
+   "headword": "put off",
+   "entry_type": "phrasal_verb",
+   "cefr": "B1",
+   "register": "neutral",
+   "simple_definition": "to delay something",
+   "grammar": null,
+   "state": "new",
+   "state_label": "Not met yet",
+   "collection": "phrasal_verbs"
+  }
+ ],
+ "counts": {
+  "phrasal_verb": 1,
+  "idiom": 1,
+  "expression": 0
+ },
+ "collections": [
+  {
+   "slug": "real_world_english",
+   "name": "Real-world English",
+   "count": 0
+  },
+  {
+   "slug": "idioms_expressions",
+   "name": "Idioms and expressions",
+   "count": 1
+  },
+  {
+   "slug": "phrasal_verbs",
+   "name": "Phrasal verbs",
+   "count": 1
+  }
+ ]
+}
