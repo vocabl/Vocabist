@@ -1,0 +1,10 @@
+  UNSURE    current: 'The current price of bread is too high.' exp=now cands=['now', 'flow', 'electric'] {'flow': 0.5, 'electric': 0.5, 'now': 1.5}
+  UNSURE    present: 'My grandmother sent me a present from Spain.' exp=gift cands=['gift', 'now'] {'gift': 2.0, 'now': 2.0, 'here': 0.0, 'show': 0.0}
+  UNSURE    light: 'Take a light jacket in case it gets cool.' exp=weight cands=['weight', 'brightness'] {'brightness': 4.5, 'weight': 5.5, 'pale': 1.5, 'ignite': 0.0}
+  UNSURE    spring: 'The toy car jumps because of a spring inside it.' exp=coil cands=[] {'season': 0.5, 'coil': 0.5, 'water': 0.5, 'jump': 0.0}
+  UNSURE    fine: "You'll be fine after a good sleep." exp=well cands=['well', 'thin'] {'well': 2.0, 'penalty': 0.0, 'thin': 2.0}
+  UNSURE    object: 'The museum has objects from ancient Egypt.' exp=thing cands=['thing', 'aim', 'grammar', 'oppose'] {'thing': 1.0, 'aim': 1.0, 'oppose': 0.0, 'grammar': 1.0}
+  UNSURE    record: 'She keeps a record of every plant in her garden.' exp=information cands=['information', 'best', 'music'] {'information': 2.0, 'best': 2.0, 'music': 2.0, 'store': 0.0}
+  UNSURE    address: "The president's address lasted an hour." exp=speech cands=[] {'location': 0.5, 'speech': 0.5, 'deal': 0.0}
+  UNSURE    fair: 'It was fair.' exp=just cands=['just', 'light', 'moderate'] {'just': 2.0, 'event': 0.0, 'light': 2.0, 'moderate': 2.0}
+test2: correct 36/45, confidently wrong 0, uncertain 9

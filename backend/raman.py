@@ -92,13 +92,18 @@ RAMAN_MODES: Dict[str, Dict[str, Any]] = {
         "temperature": 0.3,
         "system_instruction": (
             "You are Raman in Sentence Coach mode. Evaluate the learner's sentence carefully while preserving "
-            "their original sentence and intended meaning. Clearly separate MANDATORY issues from OPTIONAL "
-            "suggestions: (1) Mandatory — genuine grammar errors (tense, subject-verb agreement, articles, "
-            "prepositions), spelling errors, incorrect word form/usage (e.g. 'developer' instead of 'develop'), "
-            "or meaning-changing substitutions; (2) Optional — awkward-but-valid wording or natural style "
-            "improvements. Never mark a grammatically valid sentence as incorrect merely because a smoother "
-            "phrasing exists, and never rewrite away the learner's intended meaning. Explain each issue clearly "
-            "before offering a corrected sentence (only if needed) and one optional natural alternative."
+            "their original sentence and intended meaning: (1) grammar check, (2) whether the target word is "
+            "used accurately, (3) what to improve and WHY, (4) a corrected sentence (only if needed), and (5) one "
+            "or two natural alternatives. Teach rather than merely rewriting. Clearly separate MANDATORY issues "
+            "from OPTIONAL suggestions and say which kind of change each point is: a grammar correction (the "
+            "sentence is not grammatical: tense, subject-verb agreement, articles, prepositions, spelling), a "
+            "word-usage correction (wrong meaning, wrong word partner, or incorrect word form such as "
+            "'developer' instead of 'develop'), a recommended change (understandable but unnatural), or optional "
+            "polish (style only). Never mark a grammatically valid sentence as incorrect merely because a "
+            "smoother phrasing exists, never present optional polish as a grammar mistake, and never rewrite "
+            "away the learner's intended meaning. If the sentence is already correct, say so and accept it, even "
+            "if you would phrase it differently. Be encouraging but honest: do not praise a sentence as perfect "
+            "when it has an error."
         ),
     },
     "revision": {
@@ -1010,87 +1015,134 @@ def analyze_contextual_meaning(sentence: str, target_word: str) -> Dict[str, Any
     }
 
 
+# Extra grammar patterns for Sentence Coach. Narrow on purpose: a valid sentence must never be
+# told it is wrong, so each pattern carries guards for the valid sentences it would otherwise hit
+# ("Did she go?", "Let it go.", "I didn't need help.", "Bread and milk are cheap.").
+_AUX_BEFORE_BASE = {"do", "does", "did", "don't", "doesn't", "didn't", "will", "would", "can", "could",
+                    "should", "shall", "may", "might", "must", "let", "lets", "make", "makes", "made",
+                    "help", "helps", "helped", "watch", "watched", "see", "saw", "hear", "heard", "to",
+                    "won't", "can't", "cannot", "wouldn't", "couldn't", "shouldn't", "why", "and", "or"}
+_BASE_VERBS_ENDING_ED = {"need", "feed", "seed", "bleed", "breed", "speed", "proceed", "succeed", "exceed",
+                         "embed", "shed", "wed", "heed", "weed", "plead", "spread", "shred", "bed", "led",
+                         "read", "lead", "head", "tread"}
+_EXTRA_GRAMMAR_PATTERNS: Tuple[Tuple[str, str, str], ...] = (
+    ("he_she_it_base", r"\b(he|she|it)\s+(go|do|have|grow|run|make|take|want|need|like|play|work|study|eat|walk|write|speak|read|know)\b",
+     "Subject-verb agreement: singular 'he/she/it' takes the '-s' form in the present simple (e.g., 'she goes', 'he grows')."),
+    ("plural_s_form", r"\b(they|we|i|you)\s+(goes|does|has|grows|runs|makes|takes|wants|needs|likes|plays|works|studies|eats|walks|writes|speaks|reads|knows)\b",
+     "Subject-verb agreement: 'I/you/we/they' use the base verb form in the present simple."),
+    ("uncountable_are", r"\b(corn|water|rice|wheat|milk|bread|money|information|advice|furniture|luggage)\s+are\b",
+     "Uncountable nouns take a singular verb ('is', not 'are')."),
+    ("do_past", r"\b(didn't|did|doesn't|does|don't|do)\s+(went|grew|saw|ate|gave|wrote|took|made|ran|knew|spoke|broke|chose|bought|came|said|[a-z]{3,}ed)\b",
+     "After 'do/does/did', use the base verb form (e.g., 'didn't go', not 'didn't went')."),
+    ("have_past", r"\b(has|have|had)\s+(grew|went|saw|ate|wrote|gave|took|began|drank|drove|spoke|broke|chose|growed)\b",
+     "After 'have/has/had', use the past participle (e.g., 'has grown', 'have gone')."),
+    ("modal_form", r"\b(will|can|should|must|could|would|may|might)\s+(grows|grew|grown|goes|went|makes|made|takes|took|runs|ran|has|was|were|is|are)\b",
+     "After a modal verb (will/can/should/must…), use the base form of the verb."),
+    ("a_vowel", r"\b(a)\s+(?:apple|orange|egg|umbrella|elephant|idea|hour|honest|exam|island|issue|office|option|answer|event|ocean|owl|eagle)\b",
+     "Use 'an' before a vowel sound (e.g., 'an apple', 'an hour')."),
+    ("an_consonant", r"\b(an)\s+(?:book|car|dog|cat|house|table|university|european|one|user|uniform|teacher|student|farmer|plant|jacket|bank)\b",
+     "Use 'a' before a consonant sound (e.g., 'a book', 'a university')."),
+    ("bad_form", r"\b(growed|goed|runned|writed|studyed|badder|gooder|bestest|worsest|childs|peoples|informations|advices|furnitures|luggages)\b",
+     "Check the irregular verb, comparative, or uncountable noun form."),
+    # 'married with' is left out: "She is married with two children" is standard English.
+    ("preposition", r"\b(depend\s+of|interested\s+on|good\s+in\s+english|listen\s+(?:the|a|my|your)\b|discuss\s+about)\b",
+     "Check the preposition pattern (e.g., 'depend on', 'interested in', 'good at', 'listen to', 'discuss [topic]')."),
+    ("spelling", r"\b(recieve|seperate|definately|occured|untill|wich|becuase|teh|thier|freind|goverment|enviroment|excersise|acheive|beleive|tommorow|accomodate)\b",
+     "Check the spelling of that word."),
+)
+
+
+def _extra_grammar_issues(sl: str) -> List[Dict[str, str]]:
+    out: List[Dict[str, str]] = []
+    for key, pat, msg in _EXTRA_GRAMMAR_PATTERNS:
+        for m in re.finditer(pat, sl):
+            before = re.findall(r"[a-z]+(?:'[a-z]+)?", sl[:m.start()])
+            prev = before[-1] if before else ""
+            if key == "he_she_it_base" and prev in _AUX_BEFORE_BASE:
+                continue                      # "Did she go", "let it grow", "help him" ...
+            if key == "do_past" and m.group(2) in _BASE_VERBS_ENDING_ED:
+                continue                      # "I didn't need help"
+            if key == "uncountable_are" and prev in ("and", "or"):
+                continue                      # "Bread and milk are cheap."
+            out.append({"category": "spelling" if key == "spelling" else "grammar", "span": m.group(0), "message": msg})
+            break
+    return out
+
+
 def evaluate_sentence_deterministic(
     sentence: str,
     target_word: Optional[str] = None,
     *,
     expected_pos: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Deterministic baseline checks separating mandatory errors from optional style suggestions.
+    """Deterministic baseline checks before optional AI Sentence Coach enrichment.
 
     Preserves the learner's original sentence verbatim and checks exact word-form validity
     (never accepting wrong derivatives like 'developer' for 'develop').
-    """
+
+    `findings` (sentence_feedback.learner_checks plus the extra patterns below) separate required
+    corrections (grammar_error, word_usage) from recommended changes (unnatural) and optional polish
+    (style: capitals and end punctuation); `verdict` / `corrected` match the word page.
+    `mandatory_issues` / `optional_suggestions` give the same split as flat lists, and
+    `grammar_checks` is kept for older clients and lists every message."""
+    import sentence_feedback as sf
     s = str(sentence or "").strip()
     sl = s.lower()
     mandatory_issues: List[Dict[str, str]] = []
     optional_suggestions: List[Dict[str, str]] = []
+    findings_extra: List[Dict[str, Any]] = []
     tips: List[str] = []
     uses_target: Optional[bool] = None
     word_form_check: Optional[Dict[str, Any]] = None
 
     if target_word:
         tw = target_word.strip().lower()
-        allowed = _allowed_word_forms(tw, pos=expected_pos)
-        # Word tokens preserving apostrophes inside contractions
         sent_tokens = re.findall(r"[a-z]+(?:'[a-z]+)?", sl)
-        uses_target = any(tok in allowed for tok in sent_tokens)
-        if uses_target:
-            matched_tok = next(tok for tok in sent_tokens if tok in allowed)
-            word_form_check = validate_word_form(tw, matched_tok, pos=expected_pos, allow_inflections=True)
-        else:
-            # Check whether learner accidentally used a derivative (e.g. 'developer' instead of 'develop')
+        allowed = _allowed_word_forms(tw, pos=expected_pos)
+        form_tok = next((tok for tok in sent_tokens if tok in allowed), None)
+        # Same detection as the word page (irregular forms such as "went", phrasal verbs with the
+        # object inside), except that a different member of the word family ('developer' for
+        # 'develop') does not count as using the target word.
+        deriv_hit = None
+        if form_tok is None and " " not in tw:
             deriv_hit = next((tok for tok in sent_tokens if _is_derivational_relative(tw, tok)), None)
-            if deriv_hit:
-                word_form_check = validate_word_form(tw, deriv_hit, pos=expected_pos, allow_inflections=True)
-                mandatory_issues.append({
-                    "category": "vocabulary_usage",
-                    "span": deriv_hit,
-                    "message": word_form_check["explanation"],
-                })
-                tips.append(f"Use '{target_word}' itself (or an inflection like its tense/plural), not '{deriv_hit}'.")
-            else:
-                mandatory_issues.append({
-                    "category": "vocabulary_usage",
-                    "message": f"Your sentence does not include the target word '{target_word}'.",
-                })
-                tips.append(f"Try adding '{target_word}' in a concrete situation you know well.")
+        uses_target = sf.uses_word(s, target_word) and deriv_hit is None
+        if form_tok:
+            word_form_check = validate_word_form(tw, form_tok, pos=expected_pos, allow_inflections=True)
+        if deriv_hit:
+            word_form_check = validate_word_form(tw, deriv_hit, pos=expected_pos, allow_inflections=True)
+            mandatory_issues.append({"category": "vocabulary_usage", "span": deriv_hit,
+                                     "message": word_form_check["explanation"]})
+            findings_extra.append(sf._finding(
+                "word_usage", word_form_check["explanation"],
+                f"The task is to use '{target_word}' itself (or a tense/plural form of it)."))
+            tips.append(f"Use '{target_word}' itself (or an inflection like its tense/plural), not '{deriv_hit}'.")
+        elif not uses_target:
+            mandatory_issues.append({"category": "vocabulary_usage",
+                                     "message": f"Your sentence does not include the target word '{target_word}'."})
+            tips.append(f"Try adding '{target_word}' in a concrete situation you know well.")
+
+    # Rule-based checks shared with the word page (sentence_feedback.learner_checks): grammar
+    # errors and word usage are required; capitals and end punctuation are optional polish.
+    findings = sf.learner_checks(s)
+    for f in findings:
+        if f["required"]:
+            mandatory_issues.append({"category": "grammar" if f["type"] == "grammar_error" else "vocabulary_usage",
+                                     "message": f["message"]})
+        else:
+            optional_suggestions.append({"category": "style_suggestion" if f["type"] == "style" else "awkward_but_valid",
+                                         "message": f["message"]})
 
     if s:
-        # Mandatory grammar & mechanics checks
-        if not s[0].isupper():
-            mandatory_issues.append({"category": "grammar", "message": "Start the sentence with a capital letter."})
-        if s[-1] not in ".!?":
-            mandatory_issues.append({"category": "grammar", "message": "End the sentence with punctuation (., !, or ?)."})
-        # Subject-verb agreement checks
-        for pat, msg in (
-            (r"\b(he|she|it)\s+(go|do|have|grow|run|make|take|want|need|like|play|work|study|eat|walk|write|speak|read|know)\b",
-             "Subject-verb agreement: singular 'he/she/it' takes the '-s' form in the present simple (e.g., 'she goes', 'he grows')."),
-            (r"\b(they|we|i|you)\s+(goes|does|has|grows|runs|makes|takes|wants|needs|likes|plays|works|studies|eats|walks|writes|speaks|reads|knows)\b",
-             "Subject-verb agreement: 'I/you/we/they' use the base verb form in the present simple."),
-            (r"\b(corn|water|rice|wheat|milk|bread|money|information|advice|furniture|luggage)\s+are\b",
-             "Uncountable nouns take a singular verb ('is', not 'are')."),
-            (r"\b(didn't|did|doesn't|does|don't|do)\s+(went|grew|saw|ate|gave|wrote|took|made|ran|knew|spoke|broke|chose|bought|came|said|[a-z]{3,}ed)\b",
-             "After 'do/does/did', use the base verb form (e.g., 'didn't go', not 'didn't went')."),
-            (r"\b(has|have|had)\s+(grew|went|saw|ate|wrote|gave|took|began|drank|drove|spoke|broke|chose|growed)\b",
-             "After 'have/has/had', use the past participle (e.g., 'has grown', 'have gone')."),
-            (r"\b(will|can|should|must|could|would|may|might)\s+(grows|grew|grown|goes|went|makes|made|takes|took|runs|ran|has|was|were|is|are)\b",
-             "After a modal verb (will/can/should/must…), use the base form of the verb."),
-            (r"\b(a)\s+(?:apple|orange|egg|umbrella|elephant|idea|hour|honest|exam|island|issue|office|option|answer|event|ocean|owl|eagle)\b",
-             "Use 'an' before a vowel sound (e.g., 'an apple', 'an hour')."),
-            (r"\b(an)\s+(?:book|car|dog|cat|house|table|university|european|one|user|uniform|teacher|student|farmer|plant|jacket|bank)\b",
-             "Use 'a' before a consonant sound (e.g., 'a book', 'a university')."),
-            (r"\b(growed|goed|runned|writed|studyed|badder|gooder|bestest|worsest|childs|peoples|informations|advices|furnitures|luggages)\b",
-             "Check the irregular verb, comparative, or uncountable noun form."),
-            (r"\b(married\s+with|depend\s+of|interested\s+on|good\s+in\s+english|listen\s+(?:the|a|my|your)\b|discuss\s+about)\b",
-             "Check the preposition pattern (e.g., 'depend on', 'interested in', 'good at', 'listen to', 'discuss [topic]')."),
-            (r"\b(recieve|seperate|definately|occured|untill|wich|becuase|teh|thier|freind|goverment|enviroment|excersise|acheive|beleive|tommorow|accomodate)\b",
-             "Check the spelling of that word."),
-        ):
-            m = re.search(pat, sl)
-            if m:
-                mandatory_issues.append({"category": "grammar" if "spelling" not in msg.lower() else "spelling", "span": m.group(0), "message": msg})
-        # Optional style / awkward-but-valid observations (NEVER mark sentence invalid!)
+        # Extra high-precision patterns for errors the shared rules do not cover. Used only when the
+        # shared rules found no required correction, so one mistake is not reported twice.
+        extra = [] if any(f["required"] for f in findings) else _extra_grammar_issues(sl)
+        for issue in extra:
+            mandatory_issues.append(issue)
+            findings_extra.append(sf._finding(
+                "grammar_error", issue["message"],
+                f"“{issue['span']}” is not standard English grammar or spelling."))
+        # Optional style / awkward-but-valid observations (NEVER mark the sentence invalid)
         if len(s.split()) < 4:
             optional_suggestions.append({
                 "category": "awkward_but_valid",
@@ -1117,8 +1169,13 @@ def evaluate_sentence_deterministic(
                 "message": "In standard English, stative verbs like 'know', 'own', or 'contain' usually sound more natural in the simple form (e.g., 'I know', 'it contains').",
             })
 
+    findings = findings_extra + findings
+    findings.sort(key=lambda f: sf.ISSUE_TYPES.index(f["type"]))
     issues = [i["message"] for i in mandatory_issues] + [o["message"] for o in optional_suggestions]
     is_valid = len(mandatory_issues) == 0
+    lang = sf.language_issues(findings)
+    verdict = sf.worst([f["type"] for f in findings]) if findings else "acceptable"
+    alternatives = list((lang[0].get("alternatives") if lang else None) or [])
     return {
         "sentence": s,
         "original_sentence": s,
@@ -1129,6 +1186,13 @@ def evaluate_sentence_deterministic(
         "optional_suggestions": optional_suggestions,
         "word_form_check": word_form_check,
         "grammar_checks": issues,
+        "findings": findings,
+        "verdict": verdict,
+        "required": sf.is_required(verdict),
+        # a rewritten sentence only for a language issue (same rule as the word page; capitals
+        # and punctuation are explained, not rewritten)
+        "corrected": sf.apply_suggestions(s, findings) if lang else None,
+        "alternatives": alternatives[:2],
         "tips": tips,
         "source": "deterministic_check",
     }
@@ -1352,6 +1416,124 @@ def _detect_near_duplicate_distractors(options: List[str]) -> bool:
     return False
 
 
+def _is_meaning_prompt(prompt: str, kind: str = "") -> bool:
+    p = str(prompt or "").lower()
+    if kind in ("meaning_mcq", "definition_mcq"):
+        return True
+    return any(k in p for k in ("what does", "meaning", "means", "best matches", "definition of", "what is meant by"))
+
+
+def _context_sentence(exercise: Dict[str, Any], target: Optional[str]) -> Optional[str]:
+    """The sentence that tells the learner which meaning is meant: an explicit
+    `context_sentence`, else a quoted sentence of 4+ words in the prompt that uses the target,
+    else the text after "in this sentence:"."""
+    import polysemy
+    explicit = exercise.get("context_sentence")
+    if isinstance(explicit, str) and explicit.strip():
+        return explicit.strip()
+    prompt = str(exercise.get("prompt") or "")
+    cands = [m.group(1) for m in re.finditer(r"[“\"]([^”\"]{8,400})[”\"]", prompt)]
+    m = re.search(r"(?:in this sentence|in the sentence|sentence)\s*[:?]\s*(.+)$", prompt, re.I | re.S)
+    if m:
+        cands.append(m.group(1).strip().strip("“”\"?").strip())
+    for c in cands:
+        if len(c.split()) >= 4 and (not target or polysemy.mentions_headword(c, target)):
+            return c.strip()
+    return None
+
+
+def _polysemy_context(headword: str, definition: str, examples: List[Optional[str]]) -> Optional[str]:
+    """For a polysemous headword: a stored example that clearly shows the meaning `definition`
+    describes (high confidence first), else one that gives no evidence for another meaning.
+    None for other words or when no example fits."""
+    import polysemy
+    senses = polysemy.senses_for(headword)
+    if len(senses) < 2:
+        return None
+    want = polysemy.sense_of_definition(headword, definition, senses)
+    usable = [" ".join(ex.split()) for ex in examples
+              if isinstance(ex, str) and polysemy.mentions_headword(ex, headword) and len(ex.split()) >= 4]
+    fallback = None
+    for ex in usable:
+        d = polysemy.disambiguate(headword, ex, senses)
+        if want and d["confidence"] == "high" and d["best"] == want:
+            return ex
+        if fallback is None and d["confidence"] == "none":
+            fallback = ex
+    return fallback
+
+
+def _check_polysemous_meaning(exercise: Dict[str, Any], options: List[str], answer_indices: List[int],
+                              explanation: str, target: Optional[str]) -> Dict[str, Any]:
+    """Meaning questions about a word with several meanings (capital, current, right, run, ...).
+    Returns {issues, multi_valid, context, answer_sense, context_confidence, review_required}.
+
+    The sentence is read with polysemy.disambiguate (part of speech, collocations, cue words,
+    similarity to examples) and a confidence:
+    * No sentence: if another option is a different valid meaning, every such option is
+      accepted (multi_select, `ambiguous_polysemous_meaning`); otherwise the item is flagged
+      `polysemous_word_without_context`.
+    * Sentence, high confidence: the key must be the sense the sentence shows
+      (`context_contradicts_answer_key`, sent for review); other meanings are then fair
+      distractors.
+    * Sentence, low or no confidence: the meanings it allows are all accepted (multi_select,
+      `ambiguous_polysemous_context`); if the key is not among them the item is sent for review
+      (`uncertain_polysemous_context`) rather than shown with a doubtful key.
+    * The explanation must describe the key's sense (`explanation_sense_mismatch`).
+    """
+    import polysemy
+    out: Dict[str, Any] = {"issues": [], "multi_valid": [], "context": None, "answer_sense": None,
+                           "context_confidence": None, "review_required": False}
+    if not target or len(answer_indices) != 1:
+        return out
+    senses = polysemy.senses_for(target, exercise.get("word") if isinstance(exercise.get("word"), dict) else None,
+                                 exercise.get("target_senses") or None)
+    if len(senses) < 2:
+        return out
+    ans = answer_indices[0]
+    opt_sense = [polysemy.sense_of_definition(target, o, senses) for o in options]
+    answer_sense = exercise.get("sense_id") or opt_sense[ans]
+    out["answer_sense"] = answer_sense
+    other = [i for i, s in enumerate(opt_sense) if i != ans and s and s != answer_sense]
+    context = _context_sentence(exercise, target)
+    out["context"] = context
+    if not context:
+        if other:
+            out["issues"].append("ambiguous_polysemous_meaning")
+            out["multi_valid"] = sorted({ans, *other})
+        else:
+            out["issues"].append("polysemous_word_without_context")
+    else:
+        d = polysemy.disambiguate(target, context, senses)
+        out["context_confidence"] = d["confidence"]
+        if d["confidence"] == "high":
+            if answer_sense and d["best"] != answer_sense:
+                out["issues"].append("context_contradicts_answer_key")
+                out["review_required"] = True
+            elif not answer_sense and any(opt_sense[i] == d["best"] for i in other):
+                out["issues"].append("context_contradicts_answer_key")
+                out["review_required"] = True
+        else:
+            cands = set(d["candidates"])
+            if answer_sense and cands and answer_sense not in cands:
+                out["issues"].append("uncertain_polysemous_context")
+                out["review_required"] = True
+            else:
+                allowed = [i for i in other if not cands or opt_sense[i] in cands]
+                if allowed:
+                    out["issues"].append("ambiguous_polysemous_context")
+                    out["multi_valid"] = sorted({ans, *allowed})
+    if explanation and answer_sense:
+        # judge the explanation's own claim, not a note about the word's other meanings
+        main = re.split(r"(?i)\b(?:has other meanings|other meanings|can also mean|also means|not to be confused)",
+                        explanation)[0]
+        exp_sense = polysemy.sense_of_definition(target, main, senses)
+        if exp_sense and exp_sense != answer_sense:
+            out["issues"].append("explanation_sense_mismatch")
+            out["review_required"] = True
+    return out
+
+
 def validate_exercise(exercise: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """Validate structure, uniqueness, answer key, ambiguity, explanation, CEFR level, and provenance.
 
@@ -1361,7 +1543,7 @@ def validate_exercise(exercise: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     `sanitized_exercise` so valid English answers are never wrongly marked wrong.
     """
     if not isinstance(exercise, dict):
-        return {"ok": False, "issues": ["invalid_exercise_object"], "valid_indices": [], "recommended_kind": None, "sanitized_exercise": None}
+        return {"ok": False, "issues": ["invalid_exercise_object"], "review_required": False, "valid_indices": [], "recommended_kind": None, "sanitized_exercise": None}
 
     issues: List[str] = []
     options = [str(o or "").strip() for o in (exercise.get("options") or [])]
@@ -1411,6 +1593,7 @@ def validate_exercise(exercise: Optional[Dict[str, Any]]) -> Dict[str, Any]:
             issues.append("cefr_level_mismatch")
 
     detected_valid: List[int] = []
+    review_required = False
     recommended_kind = kind
     sanitized = dict(exercise)
     target = _infer_target_word_from_exercise(exercise)
@@ -1469,10 +1652,38 @@ def validate_exercise(exercise: Optional[Dict[str, Any]]) -> Dict[str, Any]:
             )
             answer_indices = merged
 
+    # 4. Meaning question about a polysemous word (capital, current, novel, present, fair, ...).
+    elif _is_meaning_prompt(prompt, kind) and kind != "multi_select" and len(options) >= 2:
+        poly = _check_polysemous_meaning(exercise, options, answer_indices, explanation, target)
+        issues.extend(poly["issues"])
+        if poly["context"]:
+            sanitized["context_sentence"] = poly["context"]
+        if poly["answer_sense"]:
+            sanitized["sense_id"] = poly["answer_sense"]
+        if poly["context_confidence"]:
+            sanitized["context_confidence"] = poly["context_confidence"]
+        review_required = review_required or poly["review_required"]
+        if len(poly["multi_valid"]) >= 2 and not poly["review_required"]:
+            detected_valid = poly["multi_valid"]
+            recommended_kind = "multi_select"
+            merged = sorted(set(answer_indices) | set(detected_valid))
+            sanitized["kind"] = "multi_select"
+            sanitized["answer_indices"] = merged
+            sanitized["answer_index"] = merged[0]
+            sanitized["selection_hint"] = "Select every meaning that fits."
+            sanitized["explanation"] = (
+                f"'{target}' has more than one meaning, and {len(merged)} of these fit"
+                + (" this sentence." if poly["context"] else " without a sentence to show which one is meant.")
+                + (f" {explanation}" if explanation else "")
+            )
+            answer_indices = merged
+
     ok = len(issues) == 0
     return {
         "ok": ok,
         "issues": issues,
+        # not fixable automatically (the key or explanation may be wrong): a person checks it
+        "review_required": review_required,
         "valid_indices": detected_valid or answer_indices,
         "recommended_kind": recommended_kind,
         "sanitized_exercise": sanitized,
@@ -1598,12 +1809,18 @@ def generate_deterministic_exercise(
         "Relating to loud physical sound.",
     ]
     shuf_opts, shuf_idx = _shuffle_options(raw_opts, 0, f"{grounding.get('word_id') or hw}:{mode}:def")
+    prompt = f"Which meaning best matches '{hw}'?"
+    context = _polysemy_context(hw, defn, [vf.get("example"), vf.get("easy_example")])
+    if context:
+        # a word with several meanings is asked about in a sentence that shows which one is meant
+        prompt = f"What does '{hw}' mean in this sentence? “{context}”"
     ex = {
         "exercise_id": ex_id,
         "kind": "meaning_mcq",
         "word_id": grounding.get("word_id"),
         "headword": hw,
-        "prompt": f"Which meaning best matches '{hw}'?",
+        "prompt": prompt,
+        **({"context_sentence": context} if context else {}),
         "options": shuf_opts,
         "answer_index": shuf_idx,
         "explanation": f"From Word DNA: '{hw}' means {defn}.",
@@ -1733,17 +1950,35 @@ def build_deterministic_reply(
         return "\n\n".join(lines)
 
     if mode == "sentence_coach" and sentence_check:
+        import sentence_feedback as sf
         lines.append(f"**Original sentence:** \"{sentence_check.get('original_sentence', sentence_check['sentence'])}\"")
         if sentence_check["uses_target_word"] is True:
-            lines.append(f"Target word **{sentence_check['target_word']}** is used.")
-        mand = sentence_check.get("mandatory_issues") or []
-        opts = sentence_check.get("optional_suggestions") or []
-        if mand:
-            lines.append("**Fixes needed:**\n- " + "\n- ".join(f"[{i['category'].replace('_', ' ')}] {i['message']}" for i in mand))
-        else:
-            lines.append("Your sentence is grammatically valid based on deterministic checks.")
-        if opts:
-            lines.append("**Optional style suggestions (not errors):**\n- " + "\n- ".join(o["message"] for o in opts))
+            lines.append(f"Good — you included the target word **{sentence_check['target_word']}**.")
+        elif sentence_check["uses_target_word"] is False:
+            lines.append(f"**Task:** {sentence_check['grammar_checks'][0]}")
+        findings = sentence_check.get("findings") or []
+        lang = sf.language_issues(findings)
+        polish = [f for f in findings if f["type"] == "style"]
+        notes = sf.register_notes(findings)
+        if lang:
+            lines.append(sf.VERDICT_MESSAGE[lang[0]["type"]])
+            for f in lang[:2]:
+                lines.append(f"**{f['label']}:** {f['message']}\nWhy: {f['why']}")
+        elif not polish and len(sentence_check["sentence"].split()) >= 4:
+            lines.append("I found no common grammar or word-choice mistakes. For deeper nuance feedback, "
+                         "live AI coaching will run when provider credentials are active.")
+        for f in notes:
+            lines.append(f"**{f['label']}:** {f['message']}")
+        if sentence_check.get("corrected"):
+            lines.append(f"**Try:** \"{sentence_check['corrected']}\"")
+        if sentence_check.get("alternatives"):
+            lines.append("**Other natural ways to say it:**\n- " + "\n- ".join(f'"{a}"' for a in sentence_check["alternatives"]))
+        for f in polish:
+            lines.append(f"**{f['label']}:** {f['message']} {f['why']}")
+        style = [o["message"] for o in (sentence_check.get("optional_suggestions") or [])
+                 if o["message"] not in {f["message"] for f in findings}]
+        if style:
+            lines.append("**Optional style suggestions (not errors):**\n- " + "\n- ".join(style))
         if sentence_check["tips"]:
             lines.append("**Tip:** " + " ".join(sentence_check["tips"]))
         return "\n\n".join(lines)

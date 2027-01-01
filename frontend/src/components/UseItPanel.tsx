@@ -5,7 +5,7 @@ import { AppText } from '@/src/components/AppText';
 import { Icon } from '@/src/components/Icon';
 import { Button } from '@/src/components/Button';
 import { api, ApiError } from '@/src/api/client';
-import { feedbackSections, sourceLabel, tryAgainKeepsText, type StructuredFeedback } from '@/src/utils/learning';
+import { feedbackSections, sourceLabel, tryAgainKeepsText, verdictLine, type StructuredFeedback } from '@/src/utils/learning';
 
 type Feedback = {
   verified: { uses_word: boolean };
@@ -98,11 +98,14 @@ export function UseItPanel({ wordId, headword }: { wordId: string; headword: str
               <AppText variant="caption" color={colors.muted} style={{ alignSelf: 'center' }}>AI opinion</AppText>
             </View>
           ) : null}
+          {verdictLine(fb.feedback) ? (
+            <AppText variant="bodyStrong" testID="use-it-verdict" style={{ lineHeight: 22 }}>{verdictLine(fb.feedback)}</AppText>
+          ) : null}
           {feedbackSections(fb.feedback).map((sec) => {
             const label = sourceLabel(sec.source);
             return (
               <View key={sec.key} testID={`use-it-${sec.key}`}
-                    style={sec.key === 'natural_version' ? styles.suggestion : undefined}>
+                    style={sec.key === 'natural_version' || sec.key === 'alternatives' ? styles.suggestion : undefined}>
                 <AppText variant="overline" color={colors.onSurfaceTertiary}>{sec.title}</AppText>
                 <AppText variant="body" style={{ marginTop: 4, lineHeight: 22 }}>
                   {sec.key === 'your_sentence' ? `“${sec.text}”` : sec.text}

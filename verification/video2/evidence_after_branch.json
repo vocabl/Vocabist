@@ -1,0 +1,212 @@
+{
+ "1_spelling": {
+  "prompt": "Spell the word that means: to grow, change, or become better over time",
+  "hint": "d••••••",
+  "scores": {
+   "develop": true,
+   " Develop ": true,
+   "DEVELOP.": true,
+   "developer": false,
+   "developing": false,
+   "develo": false
+  }
+ },
+ "2_polysemy_capital_question": {
+  "multiple_choice": {
+   "prompt": "What does “capital” mean in this sentence?\n“The company raised enough capital to open two new stores.”",
+   "options": [
+    "a tall tree",
+    "a big cat",
+    "a small dog",
+    "money or property used to start or grow a business"
+   ],
+   "answer": "money or property used to start or grow a business",
+   "explanation": "money or property used to start or grow a business. “capital” has other meanings too (such as the city where a country's or region's government is based; an uppercase letter, such as A rather than a), but not in this sentence."
+  },
+  "context_choice": {
+   "prompt": "In this sentence, what does “capital” mean?\n“The company raised enough capital to open two new stores.”",
+   "options": [
+    "a tall tree",
+    "money or property used to start or grow a business",
+    "a calm sea",
+    "a big cat"
+   ],
+   "answer": "money or property used to start or grow a business",
+   "explanation": "money or property used to start or grow a business. “capital” has other meanings too (such as the city where a country's or region's government is based; an uppercase letter, such as A rather than a), but not in this sentence."
+  }
+ },
+ "2_polysemy_validator": {
+  "no_context": {
+   "ok": false,
+   "issues": [
+    "polysemous_word_without_context"
+   ],
+   "kind": "mcq"
+  },
+  "light_no_context_two_meanings": {
+   "ok": false,
+   "issues": [
+    "ambiguous_polysemous_meaning"
+   ],
+   "kind": "multi_select"
+  },
+  "run_key_contradicts_context": {
+   "ok": false,
+   "issues": [
+    "context_contradicts_answer_key"
+   ],
+   "kind": "mcq"
+  }
+ },
+ "3_sentences": {
+  "I want to achieve big": {
+   "word_page": {
+    "verdict": "unnatural",
+    "improvement": "Add a noun after “big”, for example “big things”.",
+    "natural_version": "I want to achieve big things.",
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": "unnatural",
+    "uses_target_word": true,
+    "points": [
+     "Add a noun after “big”, for example “big things”.",
+     "End the sentence with a full stop, question mark or exclamation mark."
+    ],
+    "corrected": "I want to achieve big things."
+   }
+  },
+  "I want to achieve big things.": {
+   "word_page": {
+    "verdict": "acceptable",
+    "improvement": null,
+    "natural_version": null,
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": "acceptable",
+    "uses_target_word": true,
+    "points": [],
+    "corrected": null
+   }
+  },
+  "Does she want to come?": {
+   "word_page": {
+    "verdict": "acceptable",
+    "improvement": null,
+    "natural_version": null,
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": "acceptable",
+    "uses_target_word": true,
+    "points": [],
+    "corrected": null
+   }
+  },
+  "If I were you, I would wait.": {
+   "word_page": {
+    "verdict": "acceptable",
+    "improvement": null,
+    "natural_version": null,
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": "acceptable",
+    "uses_target_word": true,
+    "points": [],
+    "corrected": null
+   }
+  },
+  "I waited an hour.": {
+   "word_page": {
+    "verdict": "acceptable",
+    "improvement": null,
+    "natural_version": null,
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": "acceptable",
+    "uses_target_word": true,
+    "points": [],
+    "corrected": null
+   }
+  },
+  "I ain't going there.": {
+   "word_page": {
+    "verdict": "acceptable",
+    "improvement": null,
+    "natural_version": null,
+    "note": "“Ain't” is informal. It is fine in casual speech; in formal writing use “am not”, “isn't” or “aren't”."
+   },
+   "raman_coach": {
+    "verdict": "acceptable",
+    "uses_target_word": true,
+    "points": [
+     "“Ain't” is informal. It is fine in casual speech; in formal writing use “am not”, “isn't” or “aren't”."
+    ],
+    "corrected": null
+   }
+  },
+  "The data are correct.": {
+   "word_page": {
+    "verdict": "acceptable",
+    "improvement": null,
+    "natural_version": null,
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": "acceptable",
+    "uses_target_word": true,
+    "points": [],
+    "corrected": null
+   }
+  },
+  "She has went there.": {
+   "word_page": {
+    "verdict": "grammar_error",
+    "improvement": "After “has”, use “gone”, not “went”.",
+    "natural_version": "She has gone there.",
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": "grammar_error",
+    "uses_target_word": true,
+    "points": [
+     "After “has”, use “gone”, not “went”."
+    ],
+    "corrected": "She has gone there."
+   }
+  },
+  "i waited an hour": {
+   "word_page": {
+    "verdict": "style",
+    "improvement": "Start the sentence with a capital letter. End the sentence with a full stop, question mark or exclamation mark.",
+    "natural_version": null,
+    "note": null
+   },
+   "raman_coach": {
+    "verdict": "style",
+    "uses_target_word": true,
+    "points": [
+     "Start the sentence with a capital letter. End the sentence with a full stop, question mark or exclamation mark."
+    ],
+    "corrected": null
+   }
+  }
+ },
+ "3_target_word_detection": {
+  "go: She went home early.": {
+   "raman_coach": true,
+   "word_page": true
+  },
+  "study: She studied all night.": {
+   "raman_coach": true,
+   "word_page": true
+  },
+  "give up: I gave up smoking.": {
+   "raman_coach": true,
+   "word_page": true
+  }
+ }
+}

@@ -6,6 +6,7 @@ import { storage } from '@/src/utils/storage';
 import { pickRecording, recordingAccent } from '@/src/utils/pronunciation';
 import { playbackRates } from '@/src/utils/speaking';
 import { cacheFileName, mapLimit, type PrepState } from '@/src/utils/audioPrep';
+import { createPlaybackGuard, runFallback, type PlaySource, type PlayStep } from '@/src/utils/playback';
 
 let player: AudioPlayer | null = null;
 let configured = false;
@@ -17,8 +18,23 @@ const NEGATIVE_META_TTL_MS = 30_000;
 /** Longest a single word may take in "Listen to all words" before moving on. */
 const PLAY_END_MAX_MS = 6000;
 const PLAY_ALL_GAP_MS = 700;
-/** Monotonic sequence guard so rapid/repeated taps never overlap playback. */
+/** Monotonic sequence guard so rapid/repeated taps never overlap playback (logic: utils/playback.ts). */
 let playSeq = 0;
+const guard = createPlaybackGuard(() => stopAudio(), { get: () => playSeq, set: (n) => { playSeq = n; } });
+
+/** The token of the latest playback request (read right after starting one). */
+export function currentPlaySeq(): number {
+  return guard.current();
+}
+
+/**
+ * A screen or control that started playback `seq` is going away: if that request is still the
+ * latest, supersede it (a pending lookup or download then never starts playing on the next
+ * screen) and stop whatever is playing. A newer request from another control is left alone.
+ */
+export function cancelPlayback(seq: number | null | undefined): void {
+  guard.cancel(seq);
+}
 
 export type AudioPlaybackMetric = {
   wordId: string;
@@ -163,7 +179,7 @@ export type WordAudio = {
   available?: boolean;
 };
 
-export type PlaySource = 'dictionary' | 'generated' | 'device' | 'none';
+export type { PlaySource } from '@/src/utils/playback';
 export type Accent = 'us' | 'uk';
 
 // Preferred pronunciation accent, kept on this device (used when a button does not choose one).
@@ -330,47 +346,46 @@ export async function playWordPronunciation(
   untilDone = false,
 ): Promise<{ source: PlaySource; audio: WordAudio | null; played?: Accent | null }> {
   const startedAt = Date.now();
-  const seq = ++playSeq;
-  stopAudio();
+  const token = guard.begin();                 // stops what is playing; older requests become stale
   const stopToken = stopCount;
-  const stopped = () => seq !== playSeq || stopCount !== stopToken;
+  // stale once a newer request starts or stopAudio() runs (Stop, or the screen that asked closed)
+  const current = () => guard.isCurrent(token) && stopCount === stopToken;
+  const stopped = () => !current();
   accent = accent ?? (await getPreferredAccent());
   const rate = playbackRates(slow).file;
   const cachedMeta = Boolean(cached || audioMeta.has(wordId));
   // the shared cache: one request per word; a failed lookup is negatively cached briefly
   const a = cached ?? (await getWordAudio(wordId));
-  if (stopped()) return { source: 'none', audio: a };
+  if (!current()) return { source: 'none', audio: a };
   const recorded = pickRecording(a, accent);
+  let cachedFile = false;
+  const steps: PlayStep[] = [];
   if (recorded) {
-    try {
-      await playAudioUrl(mediaUrl(recorded), rate);
-      if (stopped()) return { source: 'none', audio: a };
-      lastAudioMetric = { wordId, source: 'dictionary', cachedMeta, cachedFile: false, totalMs: Date.now() - startedAt };
-      if (untilDone) await waitForFileEnd(PLAY_END_MAX_MS, stopped);
-      // which accent really played: the preferred one may be missing and the other used instead
-      return { source: 'dictionary', audio: a, played: recordingAccent(a, recorded) };
-    } catch {
-      /* try generated audio next */
-    }
+    steps.push({ source: 'dictionary', run: async () => { await playAudioUrl(mediaUrl(recorded), rate); return true; } });
   }
   if (a?.tts_url) {
-    try {
-      const cachedFile = Boolean(localGeneratedAudio(a.tts_url));
-      // the saved copy when there is one (no second download), else the server's file
-      await playAudioUrl(localGeneratedAudio(a.tts_url) ?? mediaUrl(a.tts_url), rate);
-      if (stopped()) return { source: 'none', audio: a };
-      lastAudioMetric = { wordId, source: 'generated', cachedMeta, cachedFile, totalMs: Date.now() - startedAt };
-      if (untilDone) await waitForFileEnd(PLAY_END_MAX_MS, stopped);
-      if (!cachedFile) saveGeneratedAudio(a.tts_url).catch(() => {});
-      return { source: 'generated', audio: a };
-    } catch {
-      /* fall through to device speech */
-    }
+    steps.push({
+      source: 'generated',
+      run: async () => {
+        if (!a.tts_url) return false;
+        cachedFile = Boolean(localGeneratedAudio(a.tts_url));
+        // the saved copy when there is one (no second download), else the server's file
+        await playAudioUrl(localGeneratedAudio(a.tts_url) ?? mediaUrl(a.tts_url), rate);
+        if (!cachedFile) saveGeneratedAudio(a.tts_url).catch(() => {});
+        return true;
+      },
+    });
   }
-  if (stopped()) return { source: 'none', audio: a };
-  const ok = await speakOnDevice(headword, accent, slow, untilDone);
-  const src: PlaySource = ok ? 'device' : 'none';
-  lastAudioMetric = { wordId, source: src, cachedMeta, cachedFile: ok, totalMs: Date.now() - startedAt };
+  steps.push({ source: 'device', run: () => speakOnDevice(headword, accent, slow, untilDone) });
+  const src = await runFallback(steps, current);
+  if (src === 'none') {
+    if (current()) lastAudioMetric = { wordId, source: 'none', cachedMeta, cachedFile: false, totalMs: Date.now() - startedAt };
+    return { source: 'none', audio: a };
+  }
+  lastAudioMetric = { wordId, source: src, cachedMeta, cachedFile: src === 'device' || cachedFile, totalMs: Date.now() - startedAt };
+  if (untilDone && src !== 'device') await waitForFileEnd(PLAY_END_MAX_MS, stopped);
+  // which accent really played: the preferred one may be missing and the other used instead
+  if (src === 'dictionary' && recorded) return { source: src, audio: a, played: recordingAccent(a, recorded) };
   return { source: src, audio: a };
 }
 
@@ -481,22 +496,23 @@ export async function playContentText(audioPath: string, text: string, generated
  * detail response (0 = the main example).
  */
 export async function playExampleSentence(wordId: string, sentence: string, index = 0, slow = false): Promise<PlaySource> {
-  const seq = ++playSeq;
-  stopAudio();
-  const token = stopCount;
-  const stopped = () => seq !== playSeq || stopCount !== token;
-  const url = await getExampleAudioUrl(wordId, index);
-  if (stopped()) return 'none';
-  if (url) {
-    try {
-      await playAudioUrl(mediaUrl(url), playbackRates(slow).file);
-      if (stopped()) return 'none';
-      return 'generated';
-    } catch {
-      /* fall through to device speech */
-    }
-  }
-  if (stopped()) return 'none';
-  // generated audio is an en-US voice; the device fallback follows the learner's accent
-  return (await speakOnDevice(sentence, await getPreferredAccent(), slow)) ? 'device' : 'none';
+  // same guard as word playback: a request superseded while its audio was being fetched
+  // (another tap, Stop, or the question was left) never starts playing afterwards
+  const token = guard.begin();
+  const stopToken = stopCount;
+  const current = () => guard.isCurrent(token) && stopCount === stopToken;
+  return runFallback([
+    {
+      source: 'generated',
+      run: async () => {
+        // cached per sentence, one request at a time; a failed lookup is negatively cached briefly
+        const url = await getExampleAudioUrl(wordId, index);
+        if (!url || !current()) return false;
+        await playAudioUrl(mediaUrl(url), playbackRates(slow).file);
+        return true;
+      },
+    },
+    // generated audio is an en-US voice; the device fallback follows the learner's accent
+    { source: 'device', run: async () => speakOnDevice(sentence, await getPreferredAccent(), slow) },
+  ], current);
 }
