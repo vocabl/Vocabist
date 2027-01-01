@@ -47,16 +47,8 @@ def _tokens(text: Optional[str]) -> List[str]:
 
 
 def _stems(headword: str, family: Iterable[str] = ()) -> Set[str]:
-    """Forms that count as "the word" in a sentence: the headword, simple inflections
-    (abate -> abates, abated, abating; study -> studies, studied) and listed family."""
-    hw = normalize_headword(headword) or ""
-    out = {hw}
-    if hw.endswith("e"):
-        out.add(hw[:-1])
-    if hw.endswith("y") and len(hw) > 2:
-        out.add(hw[:-1] + "i")
-    if len(hw) >= 3 and hw[-1] not in "aeiouwxy" and hw[-2] in "aeiou" and hw[-3] not in "aeiou":
-        out.add(hw + hw[-1])                          # stop -> stopped
+    """The headword and listed family members, normalised (inflections: word_forms)."""
+    out = {normalize_headword(headword) or ""}
     for f in family or ():
         k = normalize_headword(f if isinstance(f, str) else (f or {}).get("headword"))
         if k:
@@ -78,24 +70,156 @@ IRREGULAR = {
     "pay": {"paid"}, "rise": {"rose", "risen"}, "sell": {"sold"}, "sit": {"sat"}, "sleep": {"slept"},
     "spend": {"spent"}, "stand": {"stood"}, "teach": {"taught"}, "understand": {"understood"}, "win": {"won"},
     "wear": {"wore", "worn"},
+    "bite": {"bit", "bitten"}, "hide": {"hid", "hidden"}, "ride": {"rode", "ridden"}, "shake": {"shook", "shaken"},
+    "steal": {"stole", "stolen"}, "swim": {"swam", "swum"}, "sing": {"sang", "sung"}, "ring": {"rang", "rung"},
+    "drink": {"drank", "drunk"}, "sink": {"sank", "sunk"}, "wake": {"woke", "woken"}, "tear": {"tore", "torn"},
+    "throw": {"threw", "thrown"}, "blow": {"blew", "blown"}, "draw": {"drew", "drawn"}, "show": {"shown"},
+    "fight": {"fought"}, "catch": {"caught"}, "hang": {"hung"}, "hear": {"heard"}, "mean": {"meant"},
+    "deal": {"dealt"}, "feed": {"fed"}, "lay": {"laid"}, "light": {"lit"}, "dig": {"dug"}, "stick": {"stuck"},
+    "strike": {"struck"}, "swing": {"swung"}, "bend": {"bent"}, "build": {"built"}, "seek": {"sought"},
+    "sweep": {"swept"}, "weep": {"wept"}, "shoot": {"shot"}, "slide": {"slid"}, "spin": {"spun"},
+    "swear": {"swore", "sworn"}, "bear": {"bore", "borne", "born"}, "beat": {"beaten"}, "become": {"became"},
+    "forgive": {"forgave", "forgiven"}, "arise": {"arose", "arisen"}, "withdraw": {"withdrew", "withdrawn"},
+    "undergo": {"underwent", "undergone"}, "overcome": {"overcame"}, "learn": {"learnt"}, "burn": {"burnt"},
+    "dream": {"dreamt"}, "spell": {"spelt"}, "lie": {"lay", "lain"}, "will": {"would"}, "can": {"could"},
+    "shall": {"should"}, "may": {"might"},
     # irregular plurals of nouns in the word bank
     "phenomenon": {"phenomena"}, "criterion": {"criteria"}, "analysis": {"analyses"}, "hypothesis": {"hypotheses"},
-    "child": {"children"}, "person": {"people"},
+    "child": {"children"}, "person": {"people"}, "man": {"men"}, "woman": {"women"}, "foot": {"feet"},
+    "tooth": {"teeth"}, "mouse": {"mice"}, "goose": {"geese"},
 }
 MAX_SEPARATION = 3       # words allowed between verb and particle ("turn the music down")
 
 
-def _form_of(tok: str, word: str) -> bool:
-    if tok == word or tok in IRREGULAR.get(word, ()):
+_VOWELS = "aeiou"
+_ADJ_POS = ("adjective", "adj", "adj.", "adverb", "adv", "adv.")
+# -er / -est are inflections only for adjectives and adverbs (fast -> faster, fastest). For any other
+# word they make a different word (develop -> developer, teach -> teacher, farm -> farmer).
+_COMPARATIVE_IRREGULAR = {"good": {"better", "best"}, "bad": {"worse", "worst"}, "well": {"better", "best"},
+                          "far": {"farther", "further", "farthest", "furthest"}, "little": {"less", "least"},
+                          "many": {"more", "most"}, "much": {"more", "most"}}
+_F_PLURAL_EXCEPTIONS = {"roof", "chief", "belief", "proof", "cliff", "safe", "chef"}
+
+
+def _is_adjective(pos: Optional[str]) -> bool:
+    return str(pos or "").strip().lower() in _ADJ_POS
+
+
+def _cvc(w: str) -> bool:
+    """Ends consonant-vowel-consonant (stop, plan, big): the last letter may double."""
+    return len(w) >= 3 and w[-1] not in _VOWELS + "wxy" and w[-2] in _VOWELS and w[-3] not in _VOWELS
+
+
+def word_forms(word: str, pos: Optional[str] = None) -> Set[str]:
+    """The word itself and its inflections: the same word, never a derivative.
+
+    * every word: plural / third person (-s, -es, -ies, -ves), past (-ed, -d, -ied, doubled
+      consonant, -cked), -ing (e dropped, ie -> ying, doubled consonant) and irregular forms.
+      Nouns keep the verb endings because many headwords are both (book -> booked).
+    * adjectives and adverbs only: comparative and superlative (-er, -est, -ier, -iest).
+    * never: -er agent nouns, -ment, -ness, -ly, -tion or any other derivational suffix, and
+      never an arbitrary longer word that merely starts with the headword (developer,
+      development, catch for cat)."""
+    w = normalize_headword(word) or ""
+    if not w or " " in w:
+        return {w} if w else set()
+    out = {w} | set(IRREGULAR.get(w, ()))
+    # -s / -es / -ies / -ves
+    if w.endswith(("s", "x", "z", "ch", "sh", "o")):
+        out.add(w + "es")
+    out.add(w + "s")
+    if w.endswith("y") and len(w) > 2 and w[-2] not in _VOWELS:
+        out.add(w[:-1] + "ies")
+    if w not in _F_PLURAL_EXCEPTIONS:
+        if w.endswith("fe"):
+            out.add(w[:-2] + "ves")
+        elif w.endswith("f"):
+            out.add(w[:-1] + "ves")
+    # -ed / -ing
+    if w.endswith("ie"):
+        out |= {w + "d", w[:-2] + "ying"}
+    elif w.endswith("ee") or w.endswith(("ye", "oe")):
+        out |= {w + "d", w + "ing"}
+    elif w.endswith("e"):
+        out |= {w + "d", w[:-1] + "ing"}
+    elif w.endswith("y") and len(w) > 2 and w[-2] not in _VOWELS:
+        out |= {w[:-1] + "ied", w + "ing"}
+    elif w.endswith("c"):
+        out |= {w + "ed", w + "ing", w + "ked", w + "king"}
+    else:
+        out |= {w + "ed", w + "ing"}
+        # doubling depends on stress (stop -> stopped, visit -> visited) and spelling variety
+        # (travelled / traveled), so both spellings count; only real words appear in sentences
+        if _cvc(w) or (w.endswith("l") and len(w) >= 3 and w[-2] in _VOWELS):
+            out |= {w + w[-1] + "ed", w + w[-1] + "ing"}
+    if _is_adjective(pos):
+        out |= _COMPARATIVE_IRREGULAR.get(w, set())
+        if w.endswith("e"):
+            out |= {w + "r", w + "st"}
+        elif w.endswith("y") and len(w) > 2 and w[-2] not in _VOWELS:
+            out |= {w[:-1] + "ier", w[:-1] + "iest"}
+        else:
+            out |= {w + "er", w + "est"}
+            if _cvc(w):
+                out |= {w + w[-1] + "er", w + w[-1] + "est"}
+    return out
+
+
+_NEGATIVE_CONTRACTIONS = {"can't": "can", "cannot": "can", "won't": "will", "shan't": "shall"}
+_CLITICS = {"'ll": "will", "'ve": "have", "'re": "be", "'m": "be", "'d": "would"}
+# Second halves of closed compounds that keep the headword's meaning ("barefoot" for "bare",
+# "weekday" for "week"). Deliberately a short list of common nouns: an open rule ("the rest is any
+# English word") would accept carpet for car and manage for man.
+_COMPOUND_TAILS = ("foot", "feet", "ball", "room", "book", "work", "time", "day", "days", "night", "light",
+                   "side", "where", "thing", "body", "house", "land", "line", "way", "board", "yard",
+                   "ground", "boat", "ship", "shop", "town", "place", "point", "word", "self", "bike", "cycle")
+
+
+def _token_variants(tok: str) -> Set[str]:
+    """The token and what it stands for: without a possessive ('s, s'), a negative contraction
+    (can't -> can, isn't -> is) or a clitic (I'll -> I + will, she's -> she)."""
+    t = tok.replace("’", "'")
+    out = {t}
+    if t in _NEGATIVE_CONTRACTIONS:
+        out.add(_NEGATIVE_CONTRACTIONS[t])
+    elif t.endswith("n't") and len(t) > 3:
+        out.add(t[:-3])                               # isn't -> is, doesn't -> does, haven't -> have
+    if t.endswith("'s") or t.endswith("s'"):
+        out.add(t[:-2] if t.endswith("'s") else t[:-1])
+    for clitic, full in _CLITICS.items():
+        if t.endswith(clitic) and len(t) > len(clitic):
+            out |= {t[:-len(clitic)], full}
+    return {v.rstrip("'") for v in out if v}
+
+
+def _form_of(tok: str, word: str, pos: Optional[str] = None) -> bool:
+    """Whether a sentence token is `word` or one of its inflections (see word_forms).
+
+    Also counted: the same word with a possessive or contraction (teacher's, can't), a part
+    of a hyphenated compound ("well-developed", "long-term"), the whole compound when it is
+    the headword ("check-in"), and a closed compound with a common second half (_COMPOUND_TAILS:
+    "barefoot" for "bare"). Never a longer word that merely starts with the headword."""
+    w = normalize_headword(word) or ""
+    if not tok or not w:
+        return False
+    forms = word_forms(w, pos)
+    variants = _token_variants(tok)
+    if variants & forms:
         return True
-    return any(tok.startswith(s) and len(tok) - len(s) <= 4 for s in _stems(word))
+    for t in variants:
+        if "-" in t and "-" not in w and any(part in forms for part in t.split("-") if part):
+            return True
+        if len(w) >= 3 and t.startswith(w) and t[len(w):] in _COMPOUND_TAILS:
+            return True
+    return False
 
 
 def _uses_phrase(toks: List[str], words: List[str]) -> bool:
     """First word in any form, then the rest in order; up to MAX_SEPARATION words may sit
     between the first and second word (an object), the remaining words are consecutive."""
     for i, t in enumerate(toks):
-        if not _form_of(t, words[0]):
+        # a phrase that starts with "in" / "on" also appears fused: "get into hot water"
+        if not (_form_of(t, words[0]) or (len(words) > 1 and (words[0], t) in (("in", "into"), ("on", "onto")))):
             continue
         for gap in range(0, MAX_SEPARATION + 1):
             j = i + 1 + gap
@@ -104,19 +228,30 @@ def _uses_phrase(toks: List[str], words: List[str]) -> bool:
     return False
 
 
-def uses_word(sentence: Optional[str], headword: str, family: Iterable[str] = ()) -> bool:
+def uses_word(sentence: Optional[str], headword: str, family: Iterable[str] = (), *,
+              pos: Optional[str] = None) -> bool:
+    """Whether `sentence` uses `headword`: the word or an inflection of it (word_forms), an
+    irregular form ("went" for "go"), a phrasal verb with its object inside ("gave it up"), or
+    a listed `family` member (or its inflections). A longer word that only starts with the
+    headword does not count: "developer" and "development" do not use "develop".
+    `pos` (the headword's part of speech) enables comparatives for adjectives ("faster")."""
     text = (sentence or "").lower().replace("’", "'")
     if not text:
         return False
     stems = _stems(headword, family)
-    if any(" " in s and s in text for s in stems):   # multi-word headwords ("take off")
+    # multi-word headwords and family entries written out in full ("take off"), as whole words:
+    # "take office" does not use "take off"
+    if any(" " in s and re.search(r"(?<![a-z'-])" + re.escape(s) + r"(?![a-z-])", text) for s in stems):
         return True
     hw = normalize_headword(headword) or ""
     if " " in hw:
         # within one clause: "Turn left, then go down" does not use "turn down"
         return any(_uses_phrase(_tokens(c), hw.split()) for c in re.split(r"[,.;:!?()\n]", text))
     toks = _tokens(text)
-    return any(_form_of(t, s) for t in toks for s in stems if " " not in s)
+    if any(_form_of(t, hw, pos) for t in toks):
+        return True
+    fam = {normalize_headword(f if isinstance(f, str) else (f or {}).get("headword")) for f in family or ()}
+    return any(_form_of(t, f) for t in toks for f in fam if f and " " not in f)
 
 
 LATIN_TEXT = re.compile(r"[a-z0-9][a-z0-9'’ .\-]*")
@@ -204,12 +339,13 @@ def publish_readiness(word: Dict[str, Any], *, known_headwords: Optional[Set[str
 
     hw = str(word.get("headword") or "")
     family = list(word.get("word_family") or [])
+    wpos = word.get("part_of_speech")       # adjectives: comparatives count ("cheaper" for "cheap")
 
     # examples
     example = (word.get("example") or "").strip()
     if not example:
         block("MISSING_EXAMPLE", "example", "an example sentence is required")
-    elif not uses_word(example, hw, family):
+    elif not uses_word(example, hw, family, pos=wpos):
         block("EXAMPLE_LACKS_WORD", "example", f"the example does not use '{hw}'")
     ctx = word.get("contextual_examples")
     n_examples = (1 if example else 0) + (1 if (word.get("easy_example") or "").strip() else 0)
@@ -217,7 +353,7 @@ def publish_readiness(word: Dict[str, Any], *, known_headwords: Optional[Set[str
         ok = isinstance(ctx, list)
         for e in ctx if ok else []:
             if not isinstance(e, dict) or not isinstance(e.get("sentence"), str) \
-                    or not uses_word(e["sentence"], hw, family) \
+                    or not uses_word(e["sentence"], hw, family, pos=wpos) \
                     or (e.get("context") is not None and not isinstance(e.get("context"), str)):
                 ok = False
                 break
@@ -235,7 +371,7 @@ def publish_readiness(word: Dict[str, Any], *, known_headwords: Optional[Set[str
         warn("MISSING_COLLOCATIONS", "collocations", "no collocations (common word partners)")
     elif not isinstance(col, list) or any(
             not isinstance(c, str) or not c.strip() or len(c.split()) < 2
-            or len(c.split()) > COLLOCATION_MAX_WORDS or not uses_word(c, hw, family) for c in col):
+            or len(c.split()) > COLLOCATION_MAX_WORDS or not uses_word(c, hw, family, pos=wpos) for c in col):
         block("MALFORMED_COLLOCATIONS", "collocations",
               f"collocations must be phrases of 2-{COLLOCATION_MAX_WORDS} words that contain the word")
 

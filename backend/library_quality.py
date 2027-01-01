@@ -117,7 +117,7 @@ def comparison_problems(c: Dict[str, Any]) -> List[str]:
         hw = it.get("headword") or ""
         for j, e in enumerate(it.get("examples") or [it.get("example")]):
             out += sentence_problems(e or "", f"{hw} example {j + 1}")
-            if not cq.uses_word(e, hw):
+            if not cq.uses_word(e, hw, pos=it.get("part_of_speech")):
                 out.append(f"{hw} example {j + 1}: does not use '{hw}'")
         if not str(it.get("meaning") or "").strip():
             out.append(f"{hw}: no meaning")

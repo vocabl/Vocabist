@@ -309,12 +309,12 @@ def validate_word(w: Dict[str, Any], *, known_headwords: Optional[set] = None) -
         if e and lq.sentence_problems(e, "example"):
             problems.append("example_sentence_form")
             break
-    if not uses_word(w.get("example"), w.get("headword") or ""):
+    if not uses_word(w.get("example"), w.get("headword") or "", pos=w.get("part_of_speech")):
         problems.append("example_lacks_headword")
     if not (w.get("practice_items") or {}).get("context"):
         problems.append("no_context_exercise")
     for m in w.get("meanings") or []:
-        if m.get("example") and not uses_word(m["example"], w.get("headword") or ""):
+        if m.get("example") and not uses_word(m["example"], w.get("headword") or "", pos=w.get("part_of_speech")):
             problems.append("sense_example_lacks_headword")
             break
     flags = []

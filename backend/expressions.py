@@ -138,7 +138,7 @@ def comparison_readiness(c: Dict[str, Any], *, reviewed: bool = False) -> Dict[s
     from content_quality import uses_word
     for i in items:
         if isinstance(i, dict) and i.get("headword") and i.get("example") and \
-                not uses_word(str(i["example"]), str(i["headword"])):
+                not uses_word(str(i["example"]), str(i["headword"]), pos=i.get("part_of_speech")):
             b("EXAMPLE_LACKS_WORD", f"the example for '{i['headword']}' does not use it")
     qs = c.get("questions") if isinstance(c.get("questions"), list) else []
     if len(qs) < 3:

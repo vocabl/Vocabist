@@ -142,7 +142,7 @@ def entry_findings(src: str, w: Dict[str, Any], *, all_keys: Optional[set] = Non
 
     # --- examples
     if ex.strip():
-        if not uses_word(ex, hw, family):
+        if not uses_word(ex, hw, family, pos=pos):
             f("example", "EXAMPLE_LACKS_WORD", ex, "the example does not use the word", "it cannot show usage",
               confidence="high", severity="high", automatable=False)
         if not _ends_sentence(ex):

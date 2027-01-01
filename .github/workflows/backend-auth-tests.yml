@@ -214,6 +214,7 @@ jobs:
           tests/test_session_integrity_video2.py
           tests/test_polysemy_review_regressions.py
           tests/test_raman_integration_reconciliation.py
+          tests/test_word_usage_validation.py
           tests/test_product_remediation.py
           tests/test_practice_engine.py
           tests/test_games.py

@@ -57,12 +57,14 @@ _AI_ISSUE_ALIASES = {
 }
 
 
-def uses_word(sentence: str, headword: str) -> bool:
+def uses_word(sentence: str, headword: str, pos: Optional[str] = None) -> bool:
     """Whether the sentence uses the target word: any inflected or irregular form ("went" for
-    "go", "studied" for "study") or a phrasal verb with its object inside ("gave it up").
-    One rule for the word page, scenarios and Raman's Sentence Coach (content_quality.uses_word)."""
+    "go", "studied" for "study") or a phrasal verb with its object inside ("gave it up"), never
+    a derivative ("developer" for "develop"). `pos` = the word's part of speech (adjectives:
+    "faster" for "fast"). One rule for the word page, scenarios and Raman's Sentence Coach
+    (content_quality.uses_word)."""
     from content_quality import uses_word as _uses
-    return _uses(sentence, headword)
+    return _uses(sentence, headword, pos=pos)
 
 
 def normalize_issue_type(v: Any) -> Optional[str]:
