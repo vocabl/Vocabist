@@ -1582,6 +1582,10 @@ async def practice_start(
         for tk in tokens:
             wid = tk if await repo.word_exists(tk) else await ensure_word(tk)
             if wid:
+                if wid not in pool_by_id:
+                    fresh = await repo.get_word(wid)
+                    if fresh:
+                        pool_by_id[wid] = fresh
                 word_ids.append(wid)
     elif source == "slipping":
         word_ids = await slipping_word_ids(user["user_id"])
@@ -4794,7 +4798,7 @@ async def ensure_word(headword: str) -> Optional[str]:
     existing = await repo.get_word_by_canonical_or_headword(ckey, norm)
     if existing:
         return existing["id"]
-    d = await dictionary_lookup(norm)
+    d, _available = await dictionary_lookup(norm)
     if not d:
         return None
     raw = {"headword": norm, "cefr": "B1", "topic": "everyday", "frequency": 3,
@@ -4823,7 +4827,10 @@ async def classify_words(user_id: str, candidates: List[str]) -> dict:
     # Base forms too ("studies" -> "study"), in the same single query.
     forms = {hw: lookup_candidates(hw) for hw in candidates}
     wanted = list(dict.fromkeys(f for fs in forms.values() for f in fs))
-    bank_list = await repo.find_words_by_headwords(wanted)
+    bank_list = [
+        w for w in await repo.find_words_by_headwords(wanted)
+        if str(w.get("status") or "PUBLISHED").upper() == "PUBLISHED"
+    ]
     bank = {w["headword"]: w for w in bank_list}
     ids = [w["id"] for w in bank.values()]
     prog = {p["word_id"]: p.get("status", "NEW")
@@ -4887,19 +4894,24 @@ async def extract_pdf(file: UploadFile = File(...), user: dict = Depends(get_cur
         raise HTTPException(status_code=413, detail="PDF too large (max 8MB)")
     if not data.lstrip().startswith(b"%PDF-"):
         raise HTTPException(status_code=400, detail="Could not read that PDF")
-    def _pdf_text() -> str:
+    def _pdf_text() -> tuple[str, bool]:
         reader = PdfReader(io.BytesIO(data))
-        return " ".join((page.extract_text() or "") for page in reader.pages[:20])
+        pages_truncated = len(reader.pages) > 20
+        joined = " ".join((page.extract_text() or "") for page in reader.pages[:20])
+        return joined, pages_truncated or len(joined) > EXTRACT_MAX_CHARS
     try:
         # parsing up to 20 pages of an 8 MB PDF is CPU work: keep it off the event loop
-        text = await asyncio.wait_for(asyncio.to_thread(_pdf_text), timeout=PDF_PARSE_TIMEOUT_S)
+        text, pdf_truncated = await asyncio.wait_for(asyncio.to_thread(_pdf_text), timeout=PDF_PARSE_TIMEOUT_S)
     except asyncio.TimeoutError:
         raise HTTPException(status_code=422, detail="That PDF took too long to read. Try a shorter file or paste the text.")
     except Exception:
         raise HTTPException(status_code=400, detail="Could not read that PDF")
     if not text.strip():
         raise HTTPException(status_code=422, detail="No readable text found in the PDF")
-    return await _extract_response(user["user_id"], text[:EXTRACT_MAX_CHARS])
+    out = await _extract_response(user["user_id"], text[:EXTRACT_MAX_CHARS])
+    if pdf_truncated:
+        out["truncated"] = True
+    return out
 
 
 @api.post("/practice/build")
@@ -5076,11 +5088,13 @@ async def visual_capture_extract(
 
     candidates: list = []
     unmatched_indices: list = []  # indices into candidates[] needing semantic check
+    seen_hw: set = set()
 
     for entry in entries:
         hw = (entry.get("headword") or "").strip().lower()
-        if not hw:
+        if not hw or hw in seen_hw:
             continue
+        seen_hw.add(hw)
 
         existing = headword_map.get(hw)
         match_type = "exact" if existing else None
@@ -5229,11 +5243,13 @@ def word_forms(headword: str) -> List[str]:
     """Simple inflection set for the deterministic 'did you use the word' check."""
     h = headword.lower().strip()
     forms = {h, h + "s", h + "es", h + "ed", h + "d", h + "ing", h + "ly", h + "er", h + "est"}
+    if h.endswith("ic"):
+        forms.add(h + "ally")
     if h.endswith("e"):
         forms |= {h[:-1] + "ing", h[:-1] + "ed"}
     if h.endswith("y"):
         forms |= {h[:-1] + "ies", h[:-1] + "ied", h[:-1] + "ily"}
-    if len(h) > 2 and h[-1] not in "aeiouwy" and h[-2] in "aeiou":
+    if len(h) > 2 and h[-1] not in "aeiouwyc" and h[-2] in "aeiou":
         forms |= {h + h[-1] + "ed", h + h[-1] + "ing"}
     return sorted(forms)
 

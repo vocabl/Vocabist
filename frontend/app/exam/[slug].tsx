@@ -306,7 +306,7 @@ export default function ExamDetail() {
               </View>
             ) : null}
 
-            {!d.is_active ? (
+            {!d.is_active && !d.locked ? (
               <Button label="Set as my exam goal" icon="target" variant="secondary" onPress={setActive} style={{ marginTop: 16 }} testID="set-exam-goal-button" />
             ) : null}
             <Button

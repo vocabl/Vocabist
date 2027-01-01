@@ -29,25 +29,37 @@ const TURN_GAP_MS = 400;
  * Answers, explanations and evidence come from the server after checking. No XP.
  */
 export default function ListeningExerciseScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <ListeningContent key={String(id ?? '')} id={String(id ?? '')} />;
+}
+
+function ListeningContent({ id }: { id: string }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const q = useQuery({ queryKey: ['listening', id], queryFn: () => api<{ exercise: ListeningDetail }>(`/listening/${id}`) });
+  const q = useQuery({ queryKey: ['listening', id], queryFn: () => api<{ exercise: ListeningDetail }>(`/listening/${id}`), enabled: Boolean(id) });
   const x = q.data?.exercise;
   const [turns, setTurns] = useState<TranscriptTurn[] | null>(null);
   const [showTranscript, setShowTranscript] = useState(false);
   const [slow, setSlow] = useState(false);
   const [playing, setPlaying] = useState<number | null>(null);
+  const [loadingTurns, setLoadingTurns] = useState(false);
   const [source, setSource] = useState<PlaySource | null>(null);
   const [picked, setPicked] = useState<Record<number, number>>({});
   const [result, setResult] = useState<ListeningResult | null>(null);
   const [checking, setChecking] = useState(false);
   const stop = useRef(false);
+  const playSeqRef = useRef(0);
+  const slowRef = useRef(slow);
+  useEffect(() => { slowRef.current = slow; }, [slow]);
 
-  useEffect(() => () => { stop.current = true; stopAudio(); }, []);
+  useEffect(() => () => {
+    playSeqRef.current += 1;
+    stop.current = true;
+    stopAudio();
+  }, []);
 
   const answers = (x?.questions ?? []).map((_, i) => picked[i] ?? null);
 
@@ -64,22 +76,36 @@ export default function ListeningExerciseScreen() {
   };
 
   const play = async (from = 0, only = false) => {
-    if (!x || playing !== null) return;
-    const tr = await loadTurns();
-    if (!tr?.length) return;
+    if (!x || playing !== null || loadingTurns) return;
+    const seq = ++playSeqRef.current;
     stop.current = false;
+    setLoadingTurns(true);
+    const tr = await loadTurns();
+    setLoadingTurns(false);
+    if (seq !== playSeqRef.current || stop.current) return;
+    if (!tr?.length) {
+      toast.show('No audio transcript is available for this exercise.', 'error');
+      return;
+    }
     const end = only ? from + 1 : tr.length;
-    for (let i = from; i < end && !stop.current; i += 1) {
+    for (let i = from; i < end && !stop.current && seq === playSeqRef.current; i += 1) {
       setPlaying(i);
-      const s = await playContentText(`/listening/${id}/audio?turn=${i}`, tr[i].text, x.audio.available, slow, true);
+      const s = await playContentText(`/listening/${id}/audio?turn=${i}`, tr[i].text, x.audio.available, slowRef.current, true);
+      if (seq !== playSeqRef.current) return;
       setSource(s);
       if (s === 'none') { toast.show('Audio could not play on this phone. You can read the transcript instead.', 'error'); break; }
-      if (!stop.current && i + 1 < end) await new Promise((ok) => setTimeout(ok, TURN_GAP_MS));
+      if (!stop.current && seq === playSeqRef.current && i + 1 < end) await new Promise((ok) => setTimeout(ok, TURN_GAP_MS));
     }
-    setPlaying(null);
+    if (seq === playSeqRef.current) setPlaying(null);
   };
 
-  const halt = () => { stop.current = true; stopAudio(); setPlaying(null); };
+  const halt = () => {
+    playSeqRef.current += 1;
+    stop.current = true;
+    stopAudio();
+    setLoadingTurns(false);
+    setPlaying(null);
+  };
 
   const check = async () => {
     if (!x || checking || !allAnswered(answers, x.questions.length)) return;
@@ -101,6 +127,15 @@ export default function ListeningExerciseScreen() {
     </Pressable>
   );
   if (q.isLoading) return <Screen testID="listening-detail">{back}<Skeleton height={200} /></Screen>;
+  if (q.isError) {
+    return (
+      <Screen testID="listening-detail">{back}
+        <EmptyState icon="cloud-off-outline" title="Could not load this exercise"
+          description="Check your connection and try again."
+          action={{ label: 'Retry', onPress: () => { void q.refetch(); } }} testID="listening-detail-error" />
+      </Screen>
+    );
+  }
   if (!x) {
     return (
       <Screen testID="listening-detail">{back}

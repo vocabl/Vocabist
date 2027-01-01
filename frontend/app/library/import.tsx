@@ -8,7 +8,7 @@ import { AppText } from '@/src/components/AppText';
 import { Button } from '@/src/components/Button';
 import { Icon } from '@/src/components/Icon';
 import { useToast } from '@/src/components/Toast';
-import { api } from '@/src/api/client';
+import { API, api, loadToken } from '@/src/api/client';
 import { ScrollView } from '@/src/components/Scrollable';
 
 type PreviewCandidate = {
@@ -90,17 +90,25 @@ export default function PersonalLibraryImportScreen() {
 
   const exportCsv = async () => {
     try {
-      const text = await api<string>('/library/export');
-      if (Platform.OS === 'web' && typeof document !== 'undefined') {
-        const blob = new Blob([String(text)], { type: 'text/csv;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'vocabist-personal-library.csv';
-        a.click();
-        URL.revokeObjectURL(url);
+      if (Platform.OS !== 'web' || typeof document === 'undefined') {
+        toast.show('CSV file download is currently available on web. Use the web app to save your CSV.', 'info');
+        return;
       }
-      toast.show('Export generated (CSV formula-safe)', 'success');
+      const token = await loadToken();
+      const res = await fetch(`${API}/library/export`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      if (!text.trim()) throw new Error('empty');
+      const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'vocabist-personal-library.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.show('Export downloaded (CSV formula-safe)', 'success');
     } catch {
       toast.show('Could not export CSV', 'error');
     }
@@ -125,7 +133,7 @@ export default function PersonalLibraryImportScreen() {
           </AppText>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {(['text', 'csv'] as const).map((k) => (
-              <Pressable key={k} onPress={() => setSourceType(k)} style={[styles.chip, sourceType === k && styles.chipActive]}>
+              <Pressable key={k} onPress={() => { setSourceType(k); setPreview(null); }} style={[styles.chip, sourceType === k && styles.chipActive]}>
                 <AppText size={12} color={sourceType === k ? colors.surface : colors.onSurface}>
                   {k === 'text' ? 'Text / List' : 'CSV'}
                 </AppText>
@@ -134,7 +142,7 @@ export default function PersonalLibraryImportScreen() {
           </View>
           <TextInput
             value={content}
-            onChangeText={setContent}
+            onChangeText={(txt) => { setContent(txt); if (preview) setPreview(null); }}
             multiline
             placeholder={
               sourceType === 'csv'
@@ -145,7 +153,7 @@ export default function PersonalLibraryImportScreen() {
             style={[styles.input, { minHeight: 120 }]}
             testID="library-import-input"
           />
-          <Button label={busy ? 'Checking…' : 'Preview import'} size="md" onPress={runPreview} testID="library-import-preview-btn" />
+          <Button label={busy ? 'Checking…' : 'Preview import'} size="md" loading={busy} disabled={busy || !content.trim()} onPress={runPreview} testID="library-import-preview-btn" />
         </View>
 
         {preview ? (
@@ -179,6 +187,8 @@ export default function PersonalLibraryImportScreen() {
             <Button
               label={`Confirm import (${selected.size})`}
               size="md"
+              loading={busy}
+              disabled={busy || selected.size === 0}
               onPress={confirmImport}
               testID="library-import-confirm-btn"
             />

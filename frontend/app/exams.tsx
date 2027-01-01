@@ -71,7 +71,9 @@ export default function Exams() {
           {[0, 1, 2].map((i) => <Skeleton key={i} height={120} rounded={20} />)}
         </View>
       ) : examsQ.isError ? (
-        <Card><AppText color={colors.muted}>Couldn't load exams.</AppText></Card>
+        <Card onPress={() => { void examsQ.refetch(); }} accessibilityLabel="Retry loading exams" testID="exams-retry">
+          <AppText color={colors.muted}>Couldn't load exams. Tap to retry.</AppText>
+        </Card>
       ) : (
         <View style={{ gap: 14 }}>
           {sortedExams(examsQ.data?.exams).map((e) => {
