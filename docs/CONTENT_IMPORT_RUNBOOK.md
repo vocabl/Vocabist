@@ -50,7 +50,7 @@ requires migration 030 (`prod-db-migrations.yml`, stage `m030`).
 | kind | `words`, `listening` or `drills` |
 | expected_project_sha256 | required for dryrun and import: the full 64-hex SHA-256 of the project ref (not the 12-hex ai-audit fingerprint) |
 | confirm | `insert-words-drafts`, `insert-listening-drafts` or `insert-drills-drafts` |
-| expected_counts | from the dry run, for example `real_world_english=607,idioms_expressions=350,phrasal_verbs=195`, `385` or `1032` |
+| expected_counts | from the dry run, for example `real_world_english=607,idioms_expressions=350,phrasal_verbs=195`, `385` or `1031` |
 | backup_verified, backup_run_id, backup_max_age_hours | the new format 2 backup made just before this import |
 
 The full owner sequence (030, then for each kind a backup followed by its import, then review) is
