@@ -62,13 +62,28 @@ def test_a_distractor_that_is_also_this_meaning_is_never_offered():
     assert "an amount of money that you invest in a business" not in q["options"]
 
 
-def test_without_a_sentence_for_the_meaning_no_meaning_question_is_built():
+def test_a_curated_sentence_replaces_stored_examples_of_another_meaning():
+    """Stored examples only show capital = city; the question about capital = money uses the
+    hand-checked money sentence from data/word_senses.json, never the city sentences."""
     city_only = _word("capital", "money or property used to start or grow a business",
                       ["Paris is the capital of France.", "Tokyo is the capital of Japan."])
-    assert build_question(city_only, "multiple_choice", _pool(city_only)) is None
-    assert build_question(city_only, "context_choice", _pool(city_only)) is None
-    # other modes still work, so the word can still be practised
-    assert build_question(city_only, "word_recognition", _pool(city_only)) is not None
+    q = build_question(city_only, "multiple_choice", _pool(city_only))
+    assert q is not None and "Paris" not in q["prompt"] and "Tokyo" not in q["prompt"]
+    assert q["metadata"]["sentence_source"] == "sense_inventory" and q["metadata"]["context_confidence"] == "high"
+    assert q["metadata"]["sentence"] in [s["examples"] for s in polysemy.senses_for("capital") if s["id"] == "money"][0]
+
+
+def test_without_a_sentence_for_the_meaning_no_meaning_question_is_built():
+    """A word outside the inventory whose stored examples all show its other meaning."""
+    land = "They bought a plot of land near the lake to build a house."
+    plot = _word("plot", "the main events of a story", [land],
+                 meanings=[{"definition": "the main events of a story", "examples": []},
+                           {"definition": "a small piece of land for building or growing", "examples": [land]}])
+    assert len(polysemy.senses_for("plot", plot)) == 2
+    # the word's only sentence is stored as the land meaning's example: no "story" question from it
+    assert build_question(plot, "multiple_choice", _pool(plot)) is None
+    assert build_question(plot, "context_choice", _pool(plot)) is None
+    assert build_question(plot, "word_recognition", _pool(plot)) is not None       # still practised
 
 
 def test_context_choice_uses_the_sentence_of_the_meaning_asked():

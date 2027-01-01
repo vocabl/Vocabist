@@ -6,6 +6,7 @@ import { Icon } from '../Icon';
 import {
   cancelPlayback, currentPlaySeq, playExampleSentence, playWordPronunciation, type WordAudio,
 } from '@/src/utils/audio';
+import { PLAY_DEADLINE_MS, withDeadline } from '@/src/utils/playback';
 
 type Props = {
   wordId: string; headword: string; onUnavailable: () => void;
@@ -50,14 +51,15 @@ export function ListenPrompt({ wordId, headword, onUnavailable, sentence, exampl
       if (sentence) {
         const pending = playExampleSentence(wordId, sentence, exampleIndex ?? 0, slow);
         playSeqRef.current = currentPlaySeq();
-        ok = (await pending) !== 'none';
+        ok = (await withDeadline(pending, PLAY_DEADLINE_MS, 'none' as const)) !== 'none';
       } else {
         const pending = playWordPronunciation(wordId, headword, undefined, audio, slow);
         playSeqRef.current = currentPlaySeq();
-        const res = await pending;
+        const res = await withDeadline(pending, PLAY_DEADLINE_MS, { source: 'none' as const, audio: null });
         if (aliveRef.current && res.audio) setAudio(res.audio);
         ok = res.source !== 'none';
       }
+      if (!ok) cancelPlayback(playSeqRef.current);        // a stalled request can never start later
       if (!aliveRef.current) return;
       if (!ok) setFailed(true);
       else setPlayed(true);

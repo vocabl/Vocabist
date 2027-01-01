@@ -326,7 +326,11 @@ def _sense_examples(word: Dict[str, Any], definition: str) -> List[str]:
         idx = next((i for i, m in enumerate(meanings) if same(m.get("definition"))), None)
     out: List[str] = []
     if idx is None or idx == 0:
-        out += [word.get(k) for k in ("example", "easy_example")]
+        # flat examples, unless stored explicitly as an example of another meaning
+        other = {" ".join(e.split()).lower() for k, m in enumerate(meanings) if k != (idx or 0)
+                 and not same(m.get("definition")) for e in (m.get("examples") or []) if isinstance(e, str)}
+        out += [e for e in (word.get(k) for k in ("example", "easy_example"))
+                if isinstance(e, str) and " ".join(e.split()).lower() not in other]
         if meanings and (idx == 0 or not meanings[0].get("definition") or same(meanings[0].get("definition"))
                          or meanings[0].get("definition") == word.get("simple_definition")):
             out += list(meanings[0].get("examples") or [])
@@ -343,28 +347,54 @@ def _sense_examples(word: Dict[str, Any], definition: str) -> List[str]:
 
 
 def _sense_context(word: Dict[str, Any], definition: str, need_sentence: bool = True) -> Dict[str, Any]:
-    """{polysemous, senses, sense, sentence, cue_senses}: for a word with several meanings, a
-    stored sentence that shows the meaning `definition` describes (and is not about another
-    meaning). `sentence` is None when the word has one meaning or no stored sentence fits."""
+    """{polysemous, senses, sense, sentence, sentence_source, confidence, cue_senses}: for a word
+    with several meanings, a sentence that shows the meaning `definition` describes.
+
+    Order: a stored example of that meaning that polysemy.disambiguate reads as that meaning
+    with high confidence; then a hand-checked example of the same sense from
+    data/word_senses.json; then a stored example that gives no evidence for any other meaning.
+    A sentence read as another meaning, or stored as another meaning's example, is never used.
+    `sentence` is None when no sentence fits (the caller then does not build a meaning question)."""
     import polysemy
     hw = word.get("headword") or ""
     senses = polysemy.senses_for(hw, word)
-    out: Dict[str, Any] = {"polysemous": len(senses) >= 2, "senses": senses, "sense": None,
-                           "sentence": None, "cue_senses": [], "headword": hw}
+    out: Dict[str, Any] = {"polysemous": len(senses) >= 2, "senses": senses, "sense": None, "sentence": None,
+                           "sentence_source": None, "confidence": None, "cue_senses": [], "headword": hw}
     if not out["polysemous"]:
         return out
-    want = polysemy.sense_of_definition(hw, definition, senses)
+    want = polysemy.sense_of_definition(hw, definition, senses, pos=word.get("part_of_speech"))
     out["sense"] = want
     if not need_sentence:
         return out
-    for ex in _sense_examples(word, definition):
-        if not polysemy.mentions_headword(ex, hw) or len(ex.split()) > LISTENING_SENTENCE_MAX_WORDS:
-            continue
-        ctx = polysemy.context_senses(hw, ex, senses)
-        if want and ctx and ctx != [want]:
-            continue                     # this sentence is about another meaning
-        out["sentence"], out["cue_senses"] = ex, ctx
-        break
+    stored = [ex for ex in _sense_examples(word, definition)
+              if polysemy.mentions_headword(ex, hw) and len(ex.split()) <= LISTENING_SENTENCE_MAX_WORDS]
+    curated = []
+    if want:
+        own = next((x for x in senses if x["id"] == want and x.get("curated")), None)
+        curated = list(own["examples"]) if own else []
+
+    # a sentence stored as an example of another meaning (and not of this one) shows that meaning
+    def _norm_ex(e: str) -> str:
+        return " ".join(e.split()).lower()
+    mine = {_norm_ex(e) for x in senses if x["id"] == want for e in x.get("examples") or ()}
+    theirs = {_norm_ex(e) for x in senses if x["id"] != want for e in x.get("examples") or ()} - mine
+    weak = None
+    for source, pool in (("stored", stored), ("sense_inventory", curated)):
+        for ex in pool:
+            if _norm_ex(ex) in theirs:
+                continue
+            if answer_leak.mention(ex, hw) is None and source == "sense_inventory":
+                continue
+            d = polysemy.disambiguate(hw, ex, senses)
+            if want and d["confidence"] == "high" and d["best"] == want:
+                out.update(sentence=ex, sentence_source=source, confidence="high", cue_senses=[want])
+                return out
+            if source == "stored" and weak is None and (d["confidence"] == "none"
+                                                         or (want in d["candidates"] and d["confidence"] == "low")):
+                weak = (ex, d)
+    if weak:
+        ex, d = weak
+        out.update(sentence=ex, sentence_source="stored", confidence=d["confidence"], cue_senses=d["candidates"])
     return out
 
 
@@ -376,7 +406,7 @@ def _sense_safe(sense: Dict[str, Any], pairs: List[Tuple[str, Dict[str, Any]]]) 
         return pairs
     import polysemy
     hw_senses = sense["senses"]
-    clear = bool(sense.get("sense")) and sense.get("cue_senses") == [sense["sense"]]
+    clear = bool(sense.get("sense")) and sense.get("confidence") == "high"
     out = []
     for v, w in pairs:
         s = polysemy.sense_of_definition(sense.get("headword") or "", v, hw_senses) if hw_senses else None
@@ -401,6 +431,7 @@ def _with_sense(q: Dict[str, Any], word: Dict[str, Any], sense: Dict[str, Any]) 
         "kind": "mcq", "headword": word.get("headword"), "prompt": q["prompt"], "options": opts,
         "answer_index": opts.index(q["answer"]), "explanation": q.get("explanation") or "",
         "context_sentence": sense.get("sentence"), "word": word,
+        **({"sense_id": sense["sense"]} if sense.get("sense") else {}),
     })
     if not check["ok"]:
         return None
@@ -408,12 +439,15 @@ def _with_sense(q: Dict[str, Any], word: Dict[str, Any], sense: Dict[str, Any]) 
     q["metadata"]["sentence"] = sense["sentence"]
     q["example"] = sense["sentence"]
     q["metadata"]["sense"] = sense.get("sense")
+    q["metadata"]["sentence_source"] = sense.get("sentence_source")
+    q["metadata"]["context_confidence"] = sense.get("confidence")
     others = [s["label"] for s in sense["senses"] if s["id"] != sense.get("sense")]
     if sense.get("sense") and others:
         q["metadata"]["other_meanings"] = others
         base = str(q.get("explanation") or q["answer"]).rstrip(" .")
+        tail = ", but not in this sentence." if sense.get("confidence") == "high" else "."
         q["explanation"] = (f"{base}. \u201c{hw}\u201d has other meanings too "
-                            f"(such as {_join_meanings(others[:2])}), but not in this sentence.")
+                            f"(such as {_join_meanings(others[:2])}){tail}")
     return q
 
 

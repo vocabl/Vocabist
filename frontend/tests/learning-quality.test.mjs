@@ -52,16 +52,46 @@ test('the sentence panel shows the verdict line and the alternatives', () => {
 
 test('pronunciation: leaving a word or a listening question cancels its pending playback', () => {
   const a = src('src/utils/audio.ts');
-  assert.match(a, /export function cancelPlayback\(seq: number \| null \| undefined\): void/);
-  assert.match(a, /if \(!seq \|\| seq !== playSeq\) return;/);
-  // example sentences use the same sequence guard as words
-  assert.match(a, /playExampleSentence[\s\S]{0,400}const seq = \+\+playSeq;[\s\S]{0,300}if \(seq !== playSeq\) return 'none';/);
+  assert.match(a, /let playSeq = 0;\nconst guard = createPlaybackGuard\(\(\) => stopAudio\(\), \{ get: \(\) => playSeq, set: \(n\) => \{ playSeq = n; \} \}\);/);
+  assert.match(a, /export function cancelPlayback\(seq: number \| null \| undefined\): void \{\s*guard\.cancel\(seq\);/);
+  // word and example-sentence playback both go through the same guard and fallback runner
+  assert.match(a, /playWordPronunciation[\s\S]{0,400}const token = guard\.begin\(\);/);
+  assert.match(a, /playExampleSentence[\s\S]{0,300}const token = guard\.begin\(\);[\s\S]{0,200}return runFallback\(/);
+  assert.equal((a.match(/await runFallback\(steps, current\)/g) || []).length, 1);
+  // existing protections kept: start timeout, metadata timeout + negative cache, shared downloads
+  assert.match(a, /const START_TIMEOUT_MS = 4500;/);
+  assert.match(a, /const AUDIO_META_TIMEOUT_MS = 7000;/);
+  assert.match(a, /const NEGATIVE_META_TTL_MS = 30_000;/);
+  assert.match(a, /const downloads = new Map<string, Promise<string \| null>>\(\);/);
   for (const file of ['src/components/word/PronunciationControls.tsx', 'src/components/practice/ListenPrompt.tsx']) {
     const c = src(file);
     assert.match(c, /playSeqRef\.current = currentPlaySeq\(\)/, file);
     assert.match(c, /cancelPlayback\(playSeqRef\.current\)/, file);
+    assert.match(c, /withDeadline\(pending, PLAY_DEADLINE_MS/, file);
   }
   const lp = src('src/components/practice/ListenPrompt.tsx');
   assert.match(lp, /catch \{[\s\S]{0,200}setFailed\(true\)/);
   assert.match(lp, /finally \{\s*if \(aliveRef\.current\) setLoading\(false\);/);
+});
+
+test('informal English and accepted variants are shown as a note, not a correction', () => {
+  const s = feedbackSections({
+    your_sentence: "I ain't going there.", did_well: null, improvement: null, natural_version: null, why: null,
+    note: { text: '“Ain\'t” is informal.', source: 'verified' }, improvement_type: null,
+    verdict: { type: 'acceptable', label: 'Looks good', required: false, message: 'Your sentence is correct.' },
+    try_again: { prompt: 'Write a new sentence.' },
+  });
+  assert.deepEqual(s.map((x) => x.key), ['your_sentence', 'note']);
+  assert.equal(s[1].title, 'Good to know');
+});
+
+test('session summary: skipped questions are counted on screen, never as answers', () => {
+  const session = src('app/session.tsx');
+  assert.match(session, /if \(!feedback && q && isScored\(q\)\) setNotCounted\(\(n\) => n \+ 1\);/);
+  assert.match(session, /notCounted=\{notCounted\}/);
+  const summary = src('src/components/practice/SessionSummary.tsx');
+  assert.match(summary, /testID="session-not-counted"/);
+  assert.match(summary, /notCountedLine\(notCounted\)/);
+  // the numbers themselves still come only from the server's recorded answers
+  assert.match(session, /setSummary\(\{ data: data \?\? localSummary\(finalResults, questions\), localOnly: !data \}\)/);
 });

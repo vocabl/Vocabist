@@ -138,28 +138,34 @@ def test_discover_overview_card_includes_phonetics():
 # ---- Admin access control: strips whitespace while preserving security invariants ---------------
 
 def test_admin_email_matching_strips_whitespace_and_blocks_unverified(monkeypatch):
-    monkeypatch.setattr(admin_routes, "ADMIN_EMAILS", {"admin@vocabist.app"})
-    monkeypatch.setattr(admin_routes, "ADMIN_USER_IDS", set())
+    # admin_routes reads ADMIN_EMAILS / ADMIN_USER_IDS from the environment on every check
+    # (_admin_emails / _admin_user_ids); the old version of this test patched module constants
+    # that no longer exist. User records are shaped like repo.get_user_by_id rows: password
+    # accounts carry password_hash, Google accounts do not.
+    monkeypatch.setenv("ADMIN_EMAILS", " Admin@Vocabist.app , other-admin@vocabist.app ")
+    monkeypatch.delenv("ADMIN_USER_IDS", raising=False)
+    hashed = "$2b$12$abcdefghijklmnopqrstuuJ0Kq7l1m2n3o4p5q6r7s8t9u0v1w2x3y"
 
     assert admin_routes.is_admin_user({
-        "user_id": "u1",
-        "email": "  Admin@Vocabist.app ",
-        "email_verified": True,
-        "auth_provider": "password",
+        "user_id": "u1", "email": "  Admin@Vocabist.app ", "email_verified": True, "password_hash": hashed,
     }) is True
-
-    # Security invariant: unverified password account must still be denied.
+    # Security invariant: an unverified password account must be denied, even when listed.
     assert admin_routes.is_admin_user({
-        "user_id": "u2",
-        "email": "admin@vocabist.app",
-        "email_verified": False,
-        "auth_provider": "password",
+        "user_id": "u2", "email": "admin@vocabist.app", "email_verified": False, "password_hash": hashed,
     }) is False
-
     # Normal learner must always be denied.
     assert admin_routes.is_admin_user({
-        "user_id": "u3",
-        "email": "learner@example.com",
-        "email_verified": True,
-        "auth_provider": "password",
+        "user_id": "u3", "email": "learner@example.com", "email_verified": True, "password_hash": hashed,
     }) is False
+    assert admin_routes.is_admin_user({"user_id": "u4", "email": "", "email_verified": True}) is False
+
+    # With ADMIN_USER_IDS set, the email AND the user id must both be listed.
+    monkeypatch.setenv("ADMIN_USER_IDS", "u1")
+    assert admin_routes.is_admin_user({"user_id": "u1", "email": "admin@vocabist.app", "email_verified": True,
+                                       "password_hash": hashed}) is True
+    assert admin_routes.is_admin_user({"user_id": "u9", "email": "other-admin@vocabist.app",
+                                       "email_verified": True, "password_hash": hashed}) is False
+    # No allowlist at all: nobody is an administrator.
+    monkeypatch.delenv("ADMIN_EMAILS", raising=False)
+    monkeypatch.delenv("ADMIN_USER_IDS", raising=False)
+    assert admin_routes.is_admin_user({"user_id": "u1", "email": "admin@vocabist.app", "email_verified": True}) is False

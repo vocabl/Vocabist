@@ -19,6 +19,8 @@ export type StructuredFeedback = {
   alternatives?: { text: string; source: FeedbackSource }[];
   /** Capital letters / end punctuation when a more important change is the improvement. */
   polish?: FeedbackPart;
+  /** Not a correction: informal English (ain't, gonna) or two accepted forms (the data is/are). */
+  note?: FeedbackPart;
   verdict?: { type: IssueType; label: string; required: boolean; message: string } | null;
 };
 
@@ -32,6 +34,7 @@ const TITLES: Record<string, string> = {
   why: 'Why',
   alternatives: 'Other ways to say it',
   polish: 'Optional polish',
+  note: 'Good to know',
 };
 
 /** The improvement's title says whether it is a required correction, a recommendation or optional. */
@@ -61,6 +64,7 @@ export function feedbackSections(fb: StructuredFeedback | null | undefined): Fee
     out.push({ key: 'alternatives', title: TITLES.alternatives, text: alts.map((a) => a.text).join('\n'), source: alts[0].source });
   }
   if (fb.polish && fb.polish.text) out.push({ key: 'polish', title: TITLES.polish, text: fb.polish.text, source: fb.polish.source });
+  if (fb.note && fb.note.text) out.push({ key: 'note', title: TITLES.note, text: fb.note.text, source: fb.note.source });
   return out;
 }
 

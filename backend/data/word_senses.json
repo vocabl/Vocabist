@@ -1,0 +1,2575 @@
+{
+ "_doc": "Structured word senses used by backend/polysemy.py. Each sense: id (stable), pos (noun/verb/adjective/adverb, or a list when the meaning has several, e.g. to charge / a charge), definition (shown to learners), gloss (words that identify this sense in a definition), cues (words that point to it in a sentence), patterns (regular expressions for strong collocations, matched case-insensitively), examples (sentences that use this sense; also used for similarity). Adding a word: give every sense at least two examples, then run tests/test_learning_accuracy_benchmark.py.",
+ "words": {
+  "capital": {
+   "senses": [
+    {
+     "id": "money",
+     "pos": "noun",
+     "definition": "money or property used to start or grow a business",
+     "gloss": [
+      "assets",
+      "business",
+      "finance",
+      "financial",
+      "funds",
+      "invest",
+      "investment",
+      "money",
+      "property",
+      "resources",
+      "wealth"
+     ],
+     "cues": [
+      "bank",
+      "business",
+      "companies",
+      "company",
+      "expand",
+      "firm",
+      "funds",
+      "invest",
+      "invested",
+      "investor",
+      "investors",
+      "loan",
+      "money",
+      "profit",
+      "shares",
+      "shop",
+      "startup",
+      "stores",
+      "venture"
+     ],
+     "patterns": [
+      "\\b(raise[sd]?|raising)\\b.{0,25}\\bcapital\\b",
+      "\\bcapital (investment|gains?|expenditure)\\b",
+      "\\bventure capital\\b",
+      "\\bstart-?up capital\\b"
+     ],
+     "examples": [
+      "The company raised enough capital to open two new stores.",
+      "They need more capital to expand the business."
+     ]
+    },
+    {
+     "id": "city",
+     "pos": "noun",
+     "definition": "the city where a country's or region's government is based",
+     "gloss": [
+      "city",
+      "country",
+      "government",
+      "region",
+      "seat",
+      "town"
+     ],
+     "cues": [
+      "city",
+      "country",
+      "delhi",
+      "france",
+      "government",
+      "india",
+      "japan",
+      "largest",
+      "located",
+      "nation",
+      "paris",
+      "parliament",
+      "population",
+      "province",
+      "state",
+      "tokyo",
+      "tourists",
+      "visit",
+      "visited"
+     ],
+     "patterns": [
+      "\\bcapital (city|of)\\b",
+      "\\bthe capital\\b.{0,10}\\bof [A-Z]",
+      "\\b(is|was) the capital\\b"
+     ],
+     "examples": [
+      "Paris is the capital of France.",
+      "The government moved the capital to a new city."
+     ]
+    },
+    {
+     "id": "letter",
+     "pos": "noun",
+     "definition": "an uppercase letter, such as A rather than a",
+     "gloss": [
+      "alphabet",
+      "letter",
+      "letters",
+      "upper",
+      "uppercase"
+     ],
+     "cues": [
+      "alphabet",
+      "begin",
+      "begins",
+      "letter",
+      "letters",
+      "names",
+      "sentence",
+      "spell",
+      "start",
+      "starts",
+      "uppercase",
+      "write",
+      "writes",
+      "written"
+     ],
+     "patterns": [
+      "\\bcapital letters?\\b",
+      "\\bin capitals\\b",
+      "\\b(with|in) a capital\\b"
+     ],
+     "examples": [
+      "Write your name in capital letters.",
+      "Every sentence starts with a capital letter."
+     ]
+    }
+   ]
+  },
+  "bank": {
+   "senses": [
+    {
+     "id": "money",
+     "pos": "noun",
+     "definition": "an organisation that keeps and lends money",
+     "gloss": [
+      "accounts",
+      "business",
+      "financial",
+      "lend",
+      "lends",
+      "loans",
+      "money",
+      "organisation",
+      "organization",
+      "savings"
+     ],
+     "cues": [
+      "account",
+      "atm",
+      "branch",
+      "card",
+      "cash",
+      "deposit",
+      "interest",
+      "loan",
+      "manager",
+      "money",
+      "mortgage",
+      "savings",
+      "transfer",
+      "withdraw"
+     ],
+     "patterns": [
+      "\\bbank (account|card|loan|manager|transfer|balance|statement)\\b",
+      "\\b(opened|open) an account\\b",
+      "\\b(go|went|goes|going) to the bank\\b"
+     ],
+     "examples": [
+      "She opened an account at the bank.",
+      "I need to go to the bank to get some cash."
+     ]
+    },
+    {
+     "id": "river",
+     "pos": "noun",
+     "definition": "the land along the side of a river or lake",
+     "gloss": [
+      "edge",
+      "lake",
+      "land",
+      "river",
+      "shore",
+      "side",
+      "slope"
+     ],
+     "cues": [
+      "boat",
+      "fished",
+      "fishing",
+      "flooded",
+      "grass",
+      "lake",
+      "muddy",
+      "picnic",
+      "river",
+      "sat",
+      "stream",
+      "swam",
+      "water"
+     ],
+     "patterns": [
+      "\\bbanks? of the (river|lake|stream|canal)\\b",
+      "\\briver ?banks?\\b"
+     ],
+     "examples": [
+      "We had a picnic on the bank of the river.",
+      "The boat was tied to the muddy bank."
+     ]
+    },
+    {
+     "id": "rely",
+     "pos": "verb",
+     "definition": "to rely or depend on someone or something",
+     "gloss": [
+      "count",
+      "depend",
+      "rely",
+      "trust"
+     ],
+     "cues": [
+      "depend",
+      "on",
+      "rely"
+     ],
+     "patterns": [
+      "\\bbank(s|ed|ing)? on\\b"
+     ],
+     "examples": [
+      "You can't bank on good weather in April.",
+      "We are banking on your help."
+     ]
+    }
+   ]
+  },
+  "current": {
+   "senses": [
+    {
+     "id": "flow",
+     "pos": "noun",
+     "definition": "a steady flow of water or air in one direction",
+     "gloss": [
+      "air",
+      "direction",
+      "flow",
+      "flowing",
+      "movement",
+      "moving",
+      "ocean",
+      "river",
+      "sea",
+      "stream",
+      "water"
+     ],
+     "cues": [
+      "beach",
+      "boat",
+      "carried",
+      "downstream",
+      "drift",
+      "drifted",
+      "ocean",
+      "river",
+      "sea",
+      "swept",
+      "swim",
+      "swimmer",
+      "swimmers",
+      "swimming",
+      "tide",
+      "water",
+      "waves"
+     ],
+     "patterns": [
+      "\\b(strong|powerful|ocean|sea|river) currents?\\b",
+      "\\bcurrents? (pulled|carried|swept)\\b",
+      "\\bagainst the current\\b"
+     ],
+     "examples": [
+      "The current was too strong for the swimmers.",
+      "The boat drifted with the current down the river."
+     ]
+    },
+    {
+     "id": "electric",
+     "pos": "noun",
+     "definition": "a flow of electricity",
+     "gloss": [
+      "charge",
+      "electric",
+      "electrical",
+      "electricity"
+     ],
+     "cues": [
+      "amps",
+      "battery",
+      "circuit",
+      "device",
+      "electric",
+      "electrical",
+      "flows",
+      "switch",
+      "volts",
+      "wire",
+      "wires"
+     ],
+     "patterns": [
+      "\\belectric(al)? current\\b",
+      "\\bcurrent (flows?|through)\\b",
+      "\\b(turn|switch)(ed)? off the current\\b"
+     ],
+     "examples": [
+      "An electric current flows through the wire.",
+      "Turn off the current before you touch the circuit."
+     ]
+    },
+    {
+     "id": "now",
+     "pos": "adjective",
+     "definition": "happening or existing now",
+     "gloss": [
+      "existing",
+      "happening",
+      "latest",
+      "modern",
+      "now",
+      "present",
+      "recent",
+      "time",
+      "today"
+     ],
+     "cues": [
+      "address",
+      "affairs",
+      "events",
+      "job",
+      "model",
+      "month",
+      "news",
+      "plan",
+      "policy",
+      "position",
+      "president",
+      "prices",
+      "role",
+      "season",
+      "situation",
+      "system",
+      "trends",
+      "version",
+      "year"
+     ],
+     "patterns": [
+      "\\bcurrent (events|affairs|situation|job|address|version|year|month|president|prices|plan|role|position|system|model|trends?)\\b"
+     ],
+     "examples": [
+      "The current situation is difficult for many families.",
+      "What is your current address?"
+     ]
+    }
+   ]
+  },
+  "novel": {
+   "senses": [
+    {
+     "id": "book",
+     "pos": "noun",
+     "definition": "a long written story about imaginary people and events",
+     "gloss": [
+      "book",
+      "characters",
+      "fiction",
+      "fictional",
+      "imaginary",
+      "long",
+      "stories",
+      "story",
+      "written"
+     ],
+     "cues": [
+      "author",
+      "bestseller",
+      "bestselling",
+      "chapter",
+      "chapters",
+      "characters",
+      "fiction",
+      "finished",
+      "library",
+      "pages",
+      "plot",
+      "publish",
+      "published",
+      "read",
+      "reading",
+      "write",
+      "writer",
+      "writing",
+      "written",
+      "wrote"
+     ],
+     "patterns": [
+      "\\b(first|new|latest|historical|crime|romance) novel\\b",
+      "\\bnovels?\\b.{0,20}\\b(about|by)\\b",
+      "\\b(read|wrote|writing|published) (a|her|his|their|the|my) \\w*\\s?novel\\b"
+     ],
+     "examples": [
+      "She has just published her first novel.",
+      "I read a novel about a detective in Paris."
+     ]
+    },
+    {
+     "id": "new",
+     "pos": "adjective",
+     "definition": "new, unusual and interesting",
+     "gloss": [
+      "different",
+      "fresh",
+      "innovative",
+      "interesting",
+      "new",
+      "original",
+      "unusual"
+     ],
+     "cues": [
+      "approach",
+      "concept",
+      "design",
+      "experience",
+      "idea",
+      "ideas",
+      "method",
+      "solution",
+      "solutions",
+      "technique",
+      "technology",
+      "treatment",
+      "way"
+     ],
+     "patterns": [
+      "\\bnovel (idea|approach|solution|method|technology|concept|design|technique|treatment|way)s?\\b"
+     ],
+     "examples": [
+      "The team found a novel solution to the traffic problem.",
+      "It was a novel idea at the time."
+     ]
+    }
+   ]
+  },
+  "present": {
+   "senses": [
+    {
+     "id": "gift",
+     "pos": "noun",
+     "definition": "something you give to someone, such as on a birthday",
+     "gloss": [
+      "birthday",
+      "gift",
+      "give",
+      "given",
+      "occasion",
+      "wrapped"
+     ],
+     "cues": [
+      "anniversary",
+      "birthday",
+      "bought",
+      "christmas",
+      "gave",
+      "gift",
+      "opened",
+      "received",
+      "unwrap",
+      "wedding",
+      "wrap",
+      "wrapped"
+     ],
+     "patterns": [
+      "\\b(birthday|christmas|wedding|anniversary|lovely|nice|wonderful|perfect|surprise|little) presents?\\b",
+      "\\bpresents? (for|from) (you|me|him|her|them|us|my|your|his)\\b"
+     ],
+     "examples": [
+      "He wrapped her birthday present in blue paper.",
+      "Thank you for the lovely present."
+     ]
+    },
+    {
+     "id": "now",
+     "pos": "noun",
+     "definition": "the period of time that is happening now",
+     "gloss": [
+      "current",
+      "currently",
+      "existing",
+      "happening",
+      "now",
+      "period",
+      "time"
+     ],
+     "cues": [
+      "currently",
+      "future",
+      "live",
+      "moment",
+      "nowadays",
+      "past"
+     ],
+     "patterns": [
+      "\\bat the present\\b",
+      "\\bfor the present\\b(?! (for|from))",
+      "\\bthe present (day|time|moment)\\b",
+      "\\bin the present\\b",
+      "\\bpast\\b.{0,30}\\bpresent\\b",
+      "\\bpresent\\b.{0,30}\\bpast\\b",
+      "\\b(live|living|focus|focusing) (in|on) the present\\b"
+     ],
+     "examples": [
+      "We should focus on the present, not the past.",
+      "At the present time, nobody lives there."
+     ]
+    },
+    {
+     "id": "here",
+     "pos": "adjective",
+     "definition": "in a particular place; attending",
+     "gloss": [
+      "attend",
+      "attendance",
+      "attending",
+      "here",
+      "place",
+      "there"
+     ],
+     "cues": [
+      "absent",
+      "attendance",
+      "ceremony",
+      "class",
+      "everyone",
+      "lecture",
+      "meeting",
+      "room",
+      "students"
+     ],
+     "patterns": [
+      "\\b(was|were|is|are|be|been)\\b(\\s+\\w+){0,3}\\s+present (at|in|during)\\b",
+      "\\bpresent (at|during) the\\b",
+      "\\b(was|were|is|are) (not )?present\\b"
+     ],
+     "examples": [
+      "All the students were present at the meeting.",
+      "Was the doctor present during the operation?"
+     ]
+    },
+    {
+     "id": "show",
+     "pos": "verb",
+     "definition": "to show or give something formally to others",
+     "gloss": [
+      "audience",
+      "deliver",
+      "formal",
+      "formally",
+      "give",
+      "introduce",
+      "offer",
+      "officially",
+      "show"
+     ],
+     "cues": [
+      "audience",
+      "award",
+      "board",
+      "committee",
+      "evidence",
+      "findings",
+      "plan",
+      "presentation",
+      "prize",
+      "project",
+      "proposal",
+      "report",
+      "results",
+      "slides"
+     ],
+     "patterns": [
+      "\\bpresent(s|ed|ing)? (the|her|his|their|our|my|a|an) (report|results|findings|plan|project|proposal|evidence|award|prize)\\b",
+      "\\b(will|to) present\\b"
+     ],
+     "examples": [
+      "She will present her findings to the board.",
+      "The mayor presented the award to the winner."
+     ]
+    }
+   ]
+  },
+  "fair": {
+   "senses": [
+    {
+     "id": "just",
+     "pos": "adjective",
+     "definition": "treating people equally or reasonably",
+     "gloss": [
+      "equal",
+      "equality",
+      "equally",
+      "honest",
+      "just",
+      "reasonable",
+      "right",
+      "rules",
+      "treating",
+      "treatment",
+      "unbiased"
+     ],
+     "cues": [
+      "chance",
+      "deal",
+      "decision",
+      "equally",
+      "everyone",
+      "judge",
+      "pay",
+      "punishment",
+      "referee",
+      "rule",
+      "rules",
+      "share",
+      "treated",
+      "trial",
+      "unfair",
+      "wages"
+     ],
+     "patterns": [
+      "\\b(not|isn't|wasn't|that's|it's|is|seems) fair\\b",
+      "\\bfair (decision|deal|trial|share|chance|price|wage|pay|play|treatment)\\b",
+      "\\bfair to\\b"
+     ],
+     "examples": [
+      "The referee made a fair decision, and everyone accepted it.",
+      "It is not fair that he got more cake."
+     ]
+    },
+    {
+     "id": "event",
+     "pos": "noun",
+     "definition": "an outdoor event with rides, games and things for sale",
+     "gloss": [
+      "animals",
+      "entertainment",
+      "event",
+      "exhibition",
+      "games",
+      "market",
+      "outdoor",
+      "rides",
+      "show",
+      "stalls"
+     ],
+     "cues": [
+      "booths",
+      "candy",
+      "county",
+      "exhibitors",
+      "ferris",
+      "funfair",
+      "ride",
+      "rides",
+      "science",
+      "stalls",
+      "trade",
+      "went"
+     ],
+     "patterns": [
+      "\\b(county|trade|science|book|job|craft|village|school|summer) fair\\b",
+      "\\bat the fair\\b",
+      "\\bfairground\\b"
+     ],
+     "examples": [
+      "We went on three rides at the county fair.",
+      "The company had a stand at the trade fair."
+     ]
+    },
+    {
+     "id": "light",
+     "pos": "adjective",
+     "definition": "light in colour (hair or skin)",
+     "gloss": [
+      "blonde",
+      "color",
+      "colour",
+      "complexion",
+      "hair",
+      "light",
+      "pale",
+      "skin"
+     ],
+     "cues": [
+      "blonde",
+      "complexion",
+      "hair",
+      "haired",
+      "skin",
+      "skinned",
+      "sunburn"
+     ],
+     "patterns": [
+      "\\bfair[- ](hair|haired|skin|skinned|complexion)\\b",
+      "\\bfair (hair|skin)\\b"
+     ],
+     "examples": [
+      "She has fair hair and blue eyes.",
+      "People with fair skin burn easily."
+     ]
+    },
+    {
+     "id": "moderate",
+     "pos": "adjective",
+     "definition": "quite large or quite good, but not very",
+     "gloss": [
+      "amount",
+      "average",
+      "moderate",
+      "quite",
+      "reasonably"
+     ],
+     "cues": [
+      "amount",
+      "bit",
+      "chance",
+      "distance",
+      "number"
+     ],
+     "patterns": [
+      "\\ba fair (amount|number|bit|distance|few)\\b"
+     ],
+     "examples": [
+      "It's a fair distance from here to the station.",
+      "We had a fair amount of rain last week."
+     ]
+    }
+   ]
+  },
+  "light": {
+   "senses": [
+    {
+     "id": "brightness",
+     "pos": "noun",
+     "definition": "the brightness that lets you see things, from the sun or a lamp",
+     "gloss": [
+      "bright",
+      "brightness",
+      "energy",
+      "lamp",
+      "see",
+      "shine",
+      "shines",
+      "sun"
+     ],
+     "cues": [
+      "bright",
+      "candle",
+      "dark",
+      "lamp",
+      "room",
+      "shine",
+      "shone",
+      "sun",
+      "sunlight",
+      "switch",
+      "turn",
+      "window"
+     ],
+     "patterns": [
+      "\\b(turn|switch)(ed)? (on|off) the lights?\\b",
+      "\\b(the|a|natural|bright|morning) light\\b.{0,20}\\b(from|through|in)\\b",
+      "\\blight from\\b"
+     ],
+     "examples": [
+      "The room gets a lot of light from the big window.",
+      "Please turn on the light; it's dark in here."
+     ]
+    },
+    {
+     "id": "weight",
+     "pos": "adjective",
+     "definition": "not heavy; easy to lift or carry",
+     "gloss": [
+      "carry",
+      "easy",
+      "heavy",
+      "lift",
+      "weigh",
+      "weight"
+     ],
+     "cues": [
+      "bag",
+      "box",
+      "carry",
+      "heavy",
+      "kilos",
+      "lift",
+      "luggage",
+      "suitcase",
+      "weighs"
+     ],
+     "patterns": [
+      "\\b(very|quite|so|too|really) light\\b",
+      "\\blight (bag|box|suitcase|jacket|luggage)\\b",
+      "\\blight enough to (carry|lift)\\b"
+     ],
+     "examples": [
+      "This bag is very light, so I can carry it easily.",
+      "The new laptop is light enough to carry all day."
+     ]
+    },
+    {
+     "id": "pale",
+     "pos": "adjective",
+     "definition": "pale in colour, not dark",
+     "gloss": [
+      "color",
+      "colour",
+      "dark",
+      "not",
+      "pale"
+     ],
+     "cues": [
+      "blue",
+      "brown",
+      "color",
+      "colour",
+      "dress",
+      "gray",
+      "green",
+      "grey",
+      "paint",
+      "shade",
+      "shirt"
+     ],
+     "patterns": [
+      "\\blight (blue|green|brown|grey|gray|pink|yellow|colou?rs?)\\b"
+     ],
+     "examples": [
+      "She wore a light blue dress to the party.",
+      "We painted the walls a light green colour."
+     ]
+    },
+    {
+     "id": "ignite",
+     "pos": "verb",
+     "definition": "to make something start to burn",
+     "gloss": [
+      "burn",
+      "fire",
+      "flame",
+      "ignite",
+      "start"
+     ],
+     "cues": [
+      "burn",
+      "burning",
+      "candle",
+      "cigarette",
+      "fire",
+      "flames",
+      "match",
+      "stove"
+     ],
+     "patterns": [
+      "\\b(lit|lights|lighting|light) (a|the) (fire|candle|match|cigarette|stove)\\b",
+      "\\blit (a|the)\\b"
+     ],
+     "examples": [
+      "He lit a candle in the dark kitchen.",
+      "Can you light the fire? It's cold."
+     ]
+    }
+   ],
+   "irregular": [
+    "lit",
+    "lighted"
+   ]
+  },
+  "right": {
+   "senses": [
+    {
+     "id": "correct",
+     "pos": "adjective",
+     "definition": "correct or true",
+     "gloss": [
+      "accurate",
+      "correct",
+      "mistake",
+      "true",
+      "wrong"
+     ],
+     "cues": [
+      "answer",
+      "answers",
+      "choice",
+      "correct",
+      "decision",
+      "guess",
+      "question",
+      "test",
+      "time",
+      "way",
+      "wrong"
+     ],
+     "patterns": [
+      "\\bthe right (answer|choice|decision|way|time|size|place|word)\\b",
+      "\\b(you're|you are|he's|she's|was|is) right\\b",
+      "\\bget (it|that) right\\b"
+     ],
+     "examples": [
+      "You got the right answer to every question.",
+      "I think you are right about the weather."
+     ]
+    },
+    {
+     "id": "direction",
+     "pos": [
+      "noun",
+      "adjective",
+      "adverb"
+     ],
+     "definition": "the side of your body that is to the east when you face north; not left",
+     "gloss": [
+      "direction",
+      "east",
+      "hand",
+      "left",
+      "opposite",
+      "side"
+     ],
+     "cues": [
+      "arm",
+      "corner",
+      "eye",
+      "hand",
+      "left",
+      "leg",
+      "road",
+      "side",
+      "street",
+      "turn"
+     ],
+     "patterns": [
+      "\\b(turn|turned) right\\b",
+      "\\bon the right\\b",
+      "\\bright (hand|side|arm|leg|eye|foot)\\b",
+      "\\bto (the|your) right\\b"
+     ],
+     "examples": [
+      "Turn right at the next corner.",
+      "The bank is on the right side of the street."
+     ]
+    },
+    {
+     "id": "entitlement",
+     "pos": "noun",
+     "definition": "something you are morally or legally allowed to have or do",
+     "gloss": [
+      "allowed",
+      "entitled",
+      "freedom",
+      "law",
+      "legally",
+      "morally",
+      "permission"
+     ],
+     "cues": [
+      "citizens",
+      "equal",
+      "freedom",
+      "human",
+      "law",
+      "legal",
+      "protect",
+      "rights",
+      "vote",
+      "workers"
+     ],
+     "patterns": [
+      "\\bthe right to\\b",
+      "\\bhuman rights\\b",
+      "\\b(equal|civil|legal) rights?\\b",
+      "\\bhave (a|the|every) right\\b"
+     ],
+     "examples": [
+      "Every citizen has the right to vote.",
+      "The law protects workers' rights."
+     ]
+    }
+   ]
+  },
+  "spring": {
+   "senses": [
+    {
+     "id": "season",
+     "pos": "noun",
+     "definition": "the season after winter and before summer",
+     "gloss": [
+      "months",
+      "season",
+      "summer",
+      "winter",
+      "year"
+     ],
+     "cues": [
+      "april",
+      "autumn",
+      "bloom",
+      "blossom",
+      "every",
+      "flowers",
+      "march",
+      "may",
+      "season",
+      "summer",
+      "warm",
+      "winter"
+     ],
+     "patterns": [
+      "\\b(in|this|last|next|early|late) spring\\b",
+      "\\bspring (flowers|weather|term|break|day|morning)\\b"
+     ],
+     "examples": [
+      "The flowers bloom in spring.",
+      "We're going to Japan next spring."
+     ]
+    },
+    {
+     "id": "coil",
+     "pos": "noun",
+     "definition": "a piece of curved metal that goes back to its shape after you press it",
+     "gloss": [
+      "bends",
+      "coil",
+      "curved",
+      "metal",
+      "press",
+      "shape",
+      "wire"
+     ],
+     "cues": [
+      "bed",
+      "bounce",
+      "broken",
+      "clock",
+      "coil",
+      "mattress",
+      "metal",
+      "pen",
+      "squeak",
+      "watch"
+     ],
+     "patterns": [
+      "\\b(metal|broken|old) springs?\\b",
+      "\\bsprings? (in|inside) the\\b"
+     ],
+     "examples": [
+      "A broken spring was sticking out of the old mattress.",
+      "The pen has a small metal spring inside."
+     ]
+    },
+    {
+     "id": "water",
+     "pos": "noun",
+     "definition": "a place where water comes naturally out of the ground",
+     "gloss": [
+      "flows",
+      "ground",
+      "natural",
+      "source",
+      "water"
+     ],
+     "cues": [
+      "bath",
+      "drink",
+      "fresh",
+      "ground",
+      "hot",
+      "mountain",
+      "natural",
+      "water"
+     ],
+     "patterns": [
+      "\\b(hot|natural|mountain) springs?\\b",
+      "\\bspring water\\b"
+     ],
+     "examples": [
+      "We bathed in the hot springs near the volcano.",
+      "This bottle contains fresh spring water."
+     ]
+    },
+    {
+     "id": "jump",
+     "pos": "verb",
+     "definition": "to move or jump suddenly and quickly",
+     "gloss": [
+      "jump",
+      "leap",
+      "move",
+      "quickly",
+      "suddenly"
+     ],
+     "cues": [
+      "cat",
+      "feet",
+      "jumped",
+      "leap",
+      "out",
+      "sprang",
+      "suddenly",
+      "towards",
+      "up"
+     ],
+     "patterns": [
+      "\\b(sprang|sprung|springs|springing) (up|out|to|from|into|forward|at)\\b",
+      "\\bspring (up|out|to|into|forward)\\b"
+     ],
+     "examples": [
+      "The cat sprang onto the table.",
+      "He sprang to his feet when the door opened."
+     ]
+    }
+   ],
+   "irregular": [
+    "sprang",
+    "sprung"
+   ]
+  },
+  "mean": {
+   "senses": [
+    {
+     "id": "signify",
+     "pos": "verb",
+     "definition": "to have a particular meaning or to intend to say",
+     "gloss": [
+      "express",
+      "intend",
+      "meaning",
+      "represent",
+      "say",
+      "signify",
+      "word"
+     ],
+     "cues": [
+      "does",
+      "meaning",
+      "phrase",
+      "say",
+      "sentence",
+      "sign",
+      "symbol",
+      "understand",
+      "what",
+      "word"
+     ],
+     "patterns": [
+      "\\bwhat (does|do|did) .{0,25}\\bmean\\b",
+      "\\b(do|did) you mean\\b",
+      "\\bi mean\\b",
+      "\\bmeans? that\\b"
+     ],
+     "examples": [
+      "What does this word mean?",
+      "A red light means that you have to stop."
+     ]
+    },
+    {
+     "id": "unkind",
+     "pos": "adjective",
+     "definition": "unkind or cruel to other people",
+     "gloss": [
+      "cruel",
+      "nasty",
+      "not",
+      "people",
+      "unkind"
+     ],
+     "cues": [
+      "brother",
+      "bully",
+      "cruel",
+      "laughed",
+      "nasty",
+      "rude",
+      "sister",
+      "teased",
+      "unkind",
+      "why"
+     ],
+     "patterns": [
+      "\\b(so|very|really|too|being|be|was|is|so) mean (to|about)\\b",
+      "\\bmean to (me|him|her|them|us|you)\\b",
+      "\\bthat's mean\\b"
+     ],
+     "examples": [
+      "Why are you so mean to your little brother?",
+      "It was mean of them to laugh at her."
+     ]
+    },
+    {
+     "id": "average",
+     "pos": "noun",
+     "definition": "the average of a set of numbers",
+     "gloss": [
+      "average",
+      "divide",
+      "mathematics",
+      "number",
+      "numbers",
+      "statistics",
+      "total"
+     ],
+     "cues": [
+      "average",
+      "calculate",
+      "data",
+      "median",
+      "numbers",
+      "scores",
+      "statistics",
+      "sum",
+      "total",
+      "value"
+     ],
+     "patterns": [
+      "\\bthe mean (of|score|value|temperature|age)\\b",
+      "\\b(calculate|find) the mean\\b",
+      "\\barithmetic mean\\b"
+     ],
+     "examples": [
+      "To find the mean, add the numbers and divide by how many there are.",
+      "The mean score on the test was 72."
+     ]
+    }
+   ],
+   "irregular": [
+    "meant",
+    "meaning",
+    "means"
+   ]
+  },
+  "issue": {
+   "senses": [
+    {
+     "id": "problem",
+     "pos": "noun",
+     "definition": "a subject or problem that people are discussing or worried about",
+     "gloss": [
+      "concern",
+      "discussion",
+      "important",
+      "matter",
+      "problem",
+      "subject",
+      "topic",
+      "worry"
+     ],
+     "cues": [
+      "climate",
+      "deal",
+      "discuss",
+      "discussed",
+      "environmental",
+      "important",
+      "key",
+      "main",
+      "political",
+      "problem",
+      "problems",
+      "raise",
+      "raised",
+      "serious",
+      "solve",
+      "technical"
+     ],
+     "patterns": [
+      "\\b(serious|important|key|main|political|environmental|social|technical) issues?\\b",
+      "\\b(discuss|address|raise|solve)(ed|es|d)? (the|an|this|that) issue\\b"
+     ],
+     "examples": [
+      "Climate change is an important issue for young people.",
+      "We discussed the issue at the meeting."
+     ]
+    },
+    {
+     "id": "edition",
+     "pos": "noun",
+     "definition": "one edition of a magazine or newspaper",
+     "gloss": [
+      "copy",
+      "edition",
+      "journal",
+      "magazine",
+      "newspaper",
+      "published"
+     ],
+     "cues": [
+      "copy",
+      "cover",
+      "edition",
+      "journal",
+      "latest",
+      "magazine",
+      "monthly",
+      "newspaper",
+      "page",
+      "published",
+      "weekly"
+     ],
+     "patterns": [
+      "\\b(latest|current|next|last|this|special|back) issue of\\b",
+      "\\bissue of (the|a) (magazine|newspaper|journal)\\b"
+     ],
+     "examples": [
+      "The latest issue of the magazine comes out on Friday.",
+      "I found the article in an old issue of the newspaper."
+     ]
+    },
+    {
+     "id": "give",
+     "pos": "verb",
+     "definition": "to officially give or announce something",
+     "gloss": [
+      "announce",
+      "distribute",
+      "formally",
+      "give",
+      "officially",
+      "produce",
+      "provide"
+     ],
+     "cues": [
+      "government",
+      "licence",
+      "license",
+      "official",
+      "officially",
+      "passport",
+      "passports",
+      "permit",
+      "police",
+      "statement",
+      "tickets",
+      "visa",
+      "warning"
+     ],
+     "patterns": [
+      "\\bissu(e|es|ed|ing) (a |an |the )?(new )?(warnings?|statements?|passports?|visas?|licen[cs]es?|permits?|reports?|tickets?)\\b"
+     ],
+     "examples": [
+      "The police issued a warning about the storm.",
+      "The office issues passports within two weeks."
+     ]
+    }
+   ]
+  },
+  "scale": {
+   "senses": [
+    {
+     "id": "size",
+     "pos": "noun",
+     "definition": "the size or level of something, especially when it is large",
+     "gloss": [
+      "big",
+      "degree",
+      "extent",
+      "large",
+      "level",
+      "range",
+      "size"
+     ],
+     "cues": [
+      "damage",
+      "extent",
+      "full",
+      "global",
+      "huge",
+      "large",
+      "problem",
+      "production",
+      "project",
+      "small"
+     ],
+     "patterns": [
+      "\\b(large|huge|small|global|full|grand|massive)[- ]scale\\b",
+      "\\bthe scale of\\b",
+      "\\bon a (large|small|huge|global|grand) scale\\b"
+     ],
+     "examples": [
+      "Nobody understood the scale of the problem at first.",
+      "The company produces cars on a large scale."
+     ]
+    },
+    {
+     "id": "weigh",
+     "pos": "noun",
+     "definition": "a machine for weighing people or things",
+     "gloss": [
+      "machine",
+      "measure",
+      "weigh",
+      "weighing",
+      "weight"
+     ],
+     "cues": [
+      "bathroom",
+      "grams",
+      "kilo",
+      "kilos",
+      "kitchen",
+      "stepped",
+      "stood",
+      "weigh",
+      "weighed",
+      "weight"
+     ],
+     "patterns": [
+      "\\b(bathroom|kitchen|weighing) scales?\\b",
+      "\\bon the scales?\\b"
+     ],
+     "examples": [
+      "She stepped on the bathroom scale to check her weight.",
+      "Put the flour on the kitchen scale."
+     ]
+    },
+    {
+     "id": "measure",
+     "pos": "noun",
+     "definition": "a set of numbers or levels used for measuring something",
+     "gloss": [
+      "grades",
+      "levels",
+      "measure",
+      "measuring",
+      "numbers",
+      "range",
+      "rate",
+      "system"
+     ],
+     "cues": [
+      "earthquake",
+      "from",
+      "grade",
+      "measure",
+      "measured",
+      "one",
+      "points",
+      "rate",
+      "rating",
+      "richter",
+      "ten"
+     ],
+     "patterns": [
+      "\\bon a scale (of|from) (one|1|zero|0)\\b",
+      "\\bscale of (one|1) to\\b",
+      "\\brichter scale\\b"
+     ],
+     "examples": [
+      "On a scale of one to ten, how happy are you?",
+      "The earthquake measured 6.2 on the Richter scale."
+     ]
+    },
+    {
+     "id": "climb",
+     "pos": "verb",
+     "definition": "to climb up something high or steep",
+     "gloss": [
+      "climb",
+      "climbing",
+      "high",
+      "steep",
+      "up"
+     ],
+     "cues": [
+      "cliff",
+      "climbed",
+      "fence",
+      "ladder",
+      "mountain",
+      "top",
+      "wall",
+      "walls"
+     ],
+     "patterns": [
+      "\\bscal(e|es|ed|ing) (the|a) (wall|mountain|cliff|fence|building)\\b"
+     ],
+     "examples": [
+      "The thief scaled the wall and escaped.",
+      "They scaled the mountain in two days."
+     ]
+    }
+   ]
+  },
+  "match": {
+   "senses": [
+    {
+     "id": "game",
+     "pos": "noun",
+     "definition": "a sports game between two players or teams",
+     "gloss": [
+      "competition",
+      "contest",
+      "game",
+      "players",
+      "sport",
+      "sports",
+      "team",
+      "teams"
+     ],
+     "cues": [
+      "final",
+      "football",
+      "lost",
+      "played",
+      "players",
+      "score",
+      "scored",
+      "stadium",
+      "team",
+      "teams",
+      "tennis",
+      "watch",
+      "watched",
+      "win",
+      "won"
+     ],
+     "patterns": [
+      "\\b(football|tennis|cricket|rugby|boxing|home|away) match(es)?\\b",
+      "\\b(won|lost|win|lose|watched|played) the match\\b"
+     ],
+     "examples": [
+      "Our team won the football match 2-0.",
+      "The tennis match lasted four hours."
+     ]
+    },
+    {
+     "id": "fire",
+     "pos": "noun",
+     "definition": "a small stick that produces a flame when you rub it",
+     "gloss": [
+      "burn",
+      "fire",
+      "flame",
+      "rub",
+      "stick",
+      "wooden"
+     ],
+     "cues": [
+      "box",
+      "burn",
+      "candle",
+      "cigarette",
+      "fire",
+      "flame",
+      "light",
+      "lit",
+      "strike",
+      "struck"
+     ],
+     "patterns": [
+      "\\b(box of|strike a|struck a|lit a) matche?s?\\b",
+      "\\bmatchbox\\b",
+      "\\bmatch to light\\b"
+     ],
+     "examples": [
+      "He struck a match to light the candle.",
+      "Keep the box of matches away from children."
+     ]
+    },
+    {
+     "id": "fit",
+     "pos": "verb",
+     "definition": "to go well together or to be the same as something",
+     "gloss": [
+      "correspond",
+      "equal",
+      "fit",
+      "go",
+      "same",
+      "similar",
+      "suit",
+      "together"
+     ],
+     "cues": [
+      "bag",
+      "color",
+      "colour",
+      "curtains",
+      "description",
+      "dress",
+      "each",
+      "pictures",
+      "shoes",
+      "socks",
+      "words"
+     ],
+     "patterns": [
+      "\\bmatch(es|ed|ing)? (the|your|her|his|my|each other)\\b",
+      "\\b(doesn't|don't|didn't|do not) match\\b"
+     ],
+     "examples": [
+      "Your shoes match your bag perfectly.",
+      "Match each word with its picture."
+     ]
+    }
+   ]
+  },
+  "charge": {
+   "senses": [
+    {
+     "id": "price",
+     "pos": [
+      "noun",
+      "verb"
+     ],
+     "definition": "the amount of money you pay for something",
+     "gloss": [
+      "amount",
+      "cost",
+      "fee",
+      "money",
+      "pay",
+      "price"
+     ],
+     "cues": [
+      "bill",
+      "cost",
+      "delivery",
+      "dollars",
+      "euros",
+      "extra",
+      "fee",
+      "free",
+      "pay",
+      "pounds",
+      "price",
+      "service"
+     ],
+     "patterns": [
+      "\\b(free of|no|an extra|a small|service|delivery) charge\\b",
+      "\\bcharge(s|d)? (you|me|us|them|him|her) \\S*\\s?(for|\\d)\\b",
+      "\\bcharged? (for|\\$|£|€)\\b"
+     ],
+     "examples": [
+      "Delivery is free of charge for orders over 50 euros.",
+      "The hotel charged us for the extra night."
+     ]
+    },
+    {
+     "id": "accuse",
+     "pos": [
+      "noun",
+      "verb"
+     ],
+     "definition": "a formal statement that someone has committed a crime",
+     "gloss": [
+      "accuse",
+      "accused",
+      "court",
+      "crime",
+      "formal",
+      "legal",
+      "official",
+      "police",
+      "statement"
+     ],
+     "cues": [
+      "accused",
+      "arrested",
+      "court",
+      "crime",
+      "criminal",
+      "denied",
+      "guilty",
+      "judge",
+      "murder",
+      "police",
+      "prison",
+      "theft"
+     ],
+     "patterns": [
+      "\\b(on a|face|faces|facing|denied the|dropped the) charges?\\b",
+      "\\bcharged with\\b",
+      "\\bcharges? of (theft|murder|fraud|assault|robbery|\\w+ing)\\b"
+     ],
+     "examples": [
+      "He was arrested on a charge of theft.",
+      "The police dropped the charges against her."
+     ]
+    },
+    {
+     "id": "responsibility",
+     "pos": "noun",
+     "definition": "the position of being responsible for someone or something",
+     "gloss": [
+      "care",
+      "control",
+      "lead",
+      "manage",
+      "responsibility",
+      "responsible"
+     ],
+     "cues": [
+      "boss",
+      "care",
+      "department",
+      "manager",
+      "office",
+      "project",
+      "responsible",
+      "team"
+     ],
+     "patterns": [
+      "\\bin charge\\b",
+      "\\b(take|takes|took|taken|taking) charge\\b"
+     ],
+     "examples": [
+      "Who is in charge of this project?",
+      "She took charge of the team last year."
+     ]
+    },
+    {
+     "id": "power",
+     "pos": "verb",
+     "definition": "to put electricity into a battery",
+     "gloss": [
+      "battery",
+      "electricity",
+      "energy",
+      "power"
+     ],
+     "cues": [
+      "battery",
+      "car",
+      "charger",
+      "electric",
+      "laptop",
+      "phone",
+      "plug",
+      "power"
+     ],
+     "patterns": [
+      "\\bcharg(e|es|ed|ing) (my|your|the|his|her|a) (phone|battery|laptop|car|tablet)\\b",
+      "\\b(needs?|fully) charg\\w*\\b"
+     ],
+     "examples": [
+      "I need to charge my phone before we leave.",
+      "The battery is fully charged."
+     ]
+    }
+   ]
+  },
+  "fine": {
+   "senses": [
+    {
+     "id": "well",
+     "pos": "adjective",
+     "definition": "good, healthy or acceptable",
+     "gloss": [
+      "acceptable",
+      "good",
+      "healthy",
+      "ok",
+      "okay",
+      "satisfactory",
+      "well"
+     ],
+     "cues": [
+      "day",
+      "everything",
+      "feel",
+      "feeling",
+      "okay",
+      "perfectly",
+      "sounds",
+      "thanks",
+      "weather",
+      "worry"
+     ],
+     "patterns": [
+      "\\b(i'm|i am|i feel|feeling|that's|it's|sounds|everything is|everything's|i'll be|is) fine\\b",
+      "\\bfine,? thanks\\b",
+      "\\ba fine (day|morning|example)\\b"
+     ],
+     "examples": [
+      "I was ill yesterday, but I feel fine now.",
+      "Don't worry, everything is fine."
+     ]
+    },
+    {
+     "id": "penalty",
+     "pos": [
+      "noun",
+      "verb"
+     ],
+     "definition": "money that you pay as a punishment",
+     "gloss": [
+      "law",
+      "money",
+      "pay",
+      "penalty",
+      "punishment",
+      "rules"
+     ],
+     "cues": [
+      "dollars",
+      "euros",
+      "late",
+      "law",
+      "library",
+      "paid",
+      "parking",
+      "pay",
+      "penalty",
+      "police",
+      "pounds",
+      "speeding",
+      "ticket"
+     ],
+     "patterns": [
+      "\\b(pay|paid|got|get|a) (a )?\\S*\\s?fine\\b",
+      "\\b(parking|speeding|heavy|\\$\\d+|£\\d+|€\\d+) fine\\b",
+      "\\bfined\\b"
+     ],
+     "examples": [
+      "She had to pay a parking fine of 40 euros.",
+      "He was fined for driving too fast."
+     ]
+    },
+    {
+     "id": "thin",
+     "pos": "adjective",
+     "definition": "very thin or made of very small pieces",
+     "gloss": [
+      "delicate",
+      "narrow",
+      "pieces",
+      "small",
+      "thin",
+      "tiny"
+     ],
+     "cues": [
+      "details",
+      "dust",
+      "hair",
+      "lines",
+      "pencil",
+      "powder",
+      "rain",
+      "sand",
+      "thread"
+     ],
+     "patterns": [
+      "\\bfine (\\w+ )?(sand|hair|lines?|powder|thread|dust|rain|print|details?)\\b"
+     ],
+     "examples": [
+      "The beach is covered in fine white sand.",
+      "Read the fine print before you sign."
+     ]
+    }
+   ],
+   "irregular": [
+    "fined",
+    "fines",
+    "fining"
+   ]
+  },
+  "object": {
+   "senses": [
+    {
+     "id": "thing",
+     "pos": "noun",
+     "definition": "a thing that you can see or touch",
+     "gloss": [
+      "item",
+      "physical",
+      "see",
+      "solid",
+      "thing",
+      "touch"
+     ],
+     "cues": [
+      "bag",
+      "found",
+      "heavy",
+      "metal",
+      "round",
+      "shape",
+      "sharp",
+      "shiny",
+      "small",
+      "strange",
+      "table"
+     ],
+     "patterns": [
+      "\\b(strange|heavy|metal|sharp|round|shiny|unknown|small|large|plastic|wooden|everyday|household) objects?\\b",
+      "\\bobjects? (on|in|under) the (table|floor|shelf|desk|ground|box|bag|room)\\b"
+     ],
+     "examples": [
+      "There was a strange metal object on the table.",
+      "Children put small objects in their mouths."
+     ]
+    },
+    {
+     "id": "aim",
+     "pos": "noun",
+     "definition": "the purpose or aim of something",
+     "gloss": [
+      "aim",
+      "goal",
+      "intention",
+      "point",
+      "purpose"
+     ],
+     "cues": [
+      "aim",
+      "exercise",
+      "game",
+      "goal",
+      "main",
+      "plan",
+      "purpose",
+      "whole"
+     ],
+     "patterns": [
+      "\\bthe object of (the|this|that) (game|exercise|plan|meeting)\\b",
+      "\\bmain object\\b"
+     ],
+     "examples": [
+      "The object of the game is to score more points.",
+      "The main object of the meeting was to agree on a budget."
+     ]
+    },
+    {
+     "id": "oppose",
+     "pos": "verb",
+     "definition": "to say that you do not agree with or do not like something",
+     "gloss": [
+      "against",
+      "agree",
+      "complain",
+      "disagree",
+      "like",
+      "oppose",
+      "protest"
+     ],
+     "cues": [
+      "decision",
+      "idea",
+      "neighbors",
+      "neighbours",
+      "plan",
+      "proposal",
+      "residents",
+      "strongly"
+     ],
+     "patterns": [
+      "\\bobject(s|ed|ing)? to\\b",
+      "\\b(strongly|would) object\\b"
+     ],
+     "examples": [
+      "Many residents objected to the new road.",
+      "I object to being treated like a child."
+     ]
+    },
+    {
+     "id": "grammar",
+     "pos": "noun",
+     "definition": "the person or thing that receives the action of a verb in grammar",
+     "gloss": [
+      "action",
+      "grammar",
+      "receives",
+      "sentence",
+      "verb"
+     ],
+     "cues": [
+      "direct",
+      "grammar",
+      "indirect",
+      "pronoun",
+      "sentence",
+      "subject",
+      "verb"
+     ],
+     "patterns": [
+      "\\b(direct|indirect) object\\b",
+      "\\bobject of the (verb|sentence)\\b"
+     ],
+     "examples": [
+      "In 'She ate an apple', 'an apple' is the object of the verb.",
+      "Some verbs need a direct object."
+     ]
+    }
+   ]
+  },
+  "subject": {
+   "senses": [
+    {
+     "id": "school",
+     "pos": "noun",
+     "definition": "an area of knowledge that you study at school or university",
+     "gloss": [
+      "area",
+      "class",
+      "course",
+      "knowledge",
+      "lesson",
+      "school",
+      "study",
+      "university"
+     ],
+     "cues": [
+      "best",
+      "class",
+      "exam",
+      "favorite",
+      "favourite",
+      "history",
+      "math",
+      "maths",
+      "school",
+      "science",
+      "study",
+      "studying",
+      "taught",
+      "teacher",
+      "teaches",
+      "university",
+      "worst"
+     ],
+     "patterns": [
+      "\\b(favou?rite|school|main|difficult|easy) subjects?\\b",
+      "\\bsubjects? (at|in) school\\b",
+      "\\b(teach|teaches|taught|study|studies|studied) (\\w+ )?subjects?\\b"
+     ],
+     "examples": [
+      "My favourite subject at school was history.",
+      "She teaches three subjects at the university."
+     ]
+    },
+    {
+     "id": "topic",
+     "pos": "noun",
+     "definition": "the thing that people are talking or writing about",
+     "gloss": [
+      "discuss",
+      "discussion",
+      "matter",
+      "talk",
+      "talking",
+      "theme",
+      "topic",
+      "writing"
+     ],
+     "cues": [
+      "article",
+      "book",
+      "change",
+      "conversation",
+      "discuss",
+      "email",
+      "interesting",
+      "meeting",
+      "raise",
+      "sensitive",
+      "talk"
+     ],
+     "patterns": [
+      "\\bchange the subject\\b",
+      "\\bthe subject of (the|this|that|his|her|our|their|a) (\\w+ )?(book|article|talk|meeting|conversation|email|film|study|research|debate)\\b",
+      "\\bon the subject of\\b",
+      "\\bsubject line\\b"
+     ],
+     "examples": [
+      "Let's change the subject; this is boring.",
+      "Climate is the subject of her new book."
+     ]
+    },
+    {
+     "id": "grammar",
+     "pos": "noun",
+     "definition": "the person or thing that does the action of the verb in a sentence",
+     "gloss": [
+      "action",
+      "does",
+      "grammar",
+      "sentence",
+      "verb"
+     ],
+     "cues": [
+      "agree",
+      "grammar",
+      "object",
+      "plural",
+      "pronoun",
+      "sentence",
+      "singular",
+      "verb"
+     ],
+     "patterns": [
+      "\\bsubject of the (verb|sentence)\\b",
+      "\\bthe subject and (the )?verb\\b",
+      "\\bsubject[- ]verb\\b"
+     ],
+     "examples": [
+      "In 'The dog barked', 'the dog' is the subject of the sentence.",
+      "The verb must agree with the subject."
+     ]
+    },
+    {
+     "id": "liable",
+     "pos": "adjective",
+     "definition": "likely to be affected by something, or needing to accept it",
+     "gloss": [
+      "affected",
+      "change",
+      "depend",
+      "depending",
+      "law",
+      "likely",
+      "rules"
+     ],
+     "cues": [
+      "approval",
+      "change",
+      "conditions",
+      "delay",
+      "delays",
+      "law",
+      "notice",
+      "rules",
+      "tax"
+     ],
+     "patterns": [
+      "\\bsubject to (change|approval|tax|delay|delays|the|conditions|availability)\\b"
+     ],
+     "examples": [
+      "Prices are subject to change without notice.",
+      "All flights are subject to delay in bad weather."
+     ]
+    }
+   ]
+  },
+  "record": {
+   "senses": [
+    {
+     "id": "information",
+     "pos": "noun",
+     "definition": "written information that is kept about something",
+     "gloss": [
+      "data",
+      "document",
+      "documents",
+      "file",
+      "files",
+      "history",
+      "information",
+      "kept",
+      "notes",
+      "written"
+     ],
+     "cues": [
+      "criminal",
+      "data",
+      "file",
+      "files",
+      "history",
+      "keep",
+      "kept",
+      "medical",
+      "office",
+      "official",
+      "school",
+      "written"
+     ],
+     "patterns": [
+      "\\b(medical|school|official|criminal|police|financial|written|public) records?\\b",
+      "\\bkeep (a )?records?\\b",
+      "\\bon record\\b"
+     ],
+     "examples": [
+      "The doctor checked my medical records.",
+      "Please keep a record of everything you spend."
+     ]
+    },
+    {
+     "id": "best",
+     "pos": "noun",
+     "definition": "the best or fastest result that anyone has achieved",
+     "gloss": [
+      "achieved",
+      "achievement",
+      "best",
+      "ever",
+      "fastest",
+      "highest",
+      "result"
+     ],
+     "cues": [
+      "athlete",
+      "beat",
+      "break",
+      "broke",
+      "broken",
+      "fastest",
+      "new",
+      "olympic",
+      "race",
+      "set",
+      "time",
+      "world"
+     ],
+     "patterns": [
+      "\\b(world|olympic|national|new) records?\\b",
+      "\\b(broke|break|broken|set|beat|holds?) (a|the) \\S*\\s?record\\b",
+      "\\brecord (time|number|high|low)\\b"
+     ],
+     "examples": [
+      "She broke the world record for the 100 metres.",
+      "Sales reached a record high this year."
+     ]
+    },
+    {
+     "id": "music",
+     "pos": "noun",
+     "definition": "a flat disc or an album of recorded music",
+     "gloss": [
+      "album",
+      "disc",
+      "music",
+      "songs",
+      "vinyl"
+     ],
+     "cues": [
+      "album",
+      "band",
+      "collection",
+      "label",
+      "music",
+      "played",
+      "player",
+      "release",
+      "released",
+      "shop",
+      "singer",
+      "songs",
+      "vinyl"
+     ],
+     "patterns": [
+      "\\brecord (player|shop|store|collection|label)\\b",
+      "\\b(old|vinyl|new) records?\\b.{0,20}\\b(played|music|band)\\b",
+      "\\b(released?|releases|releasing) (a|the|their|his|her|its) (\\w+ )?record\\b"
+     ],
+     "examples": [
+      "My father still plays his old records on a record player.",
+      "The band released their first record in 1995."
+     ]
+    },
+    {
+     "id": "store",
+     "pos": "verb",
+     "definition": "to store sounds or pictures so they can be played again later; to write down",
+     "gloss": [
+      "audio",
+      "down",
+      "film",
+      "pictures",
+      "played",
+      "sounds",
+      "store",
+      "video",
+      "write"
+     ],
+     "cues": [
+      "album",
+      "camera",
+      "film",
+      "lecture",
+      "meeting",
+      "microphone",
+      "phone",
+      "song",
+      "studio",
+      "video",
+      "voice"
+     ],
+     "patterns": [
+      "\\brecord(s|ed|ing)? (a|the|an|my|your|his|her|their|our) (\\w+ )?(song|album|video|message|voice|meeting|lecture|interview|show)\\b",
+      "\\b(was|were|been|being) recorded\\b"
+     ],
+     "examples": [
+      "The band recorded their new album in London.",
+      "Can I record the lecture on my phone?"
+     ]
+    }
+   ]
+  },
+  "address": {
+   "senses": [
+    {
+     "id": "location",
+     "pos": "noun",
+     "definition": "the details of where someone lives or where a building is",
+     "gloss": [
+      "building",
+      "details",
+      "house",
+      "live",
+      "lives",
+      "location",
+      "street",
+      "where"
+     ],
+     "cues": [
+      "email",
+      "envelope",
+      "home",
+      "live",
+      "lives",
+      "moved",
+      "new",
+      "postal",
+      "postcode",
+      "send",
+      "sent",
+      "street",
+      "write",
+      "zip"
+     ],
+     "patterns": [
+      "\\b(home|work|email|postal|e-mail|new|old|current|web|ip|delivery|billing) address\\b",
+      "\\baddress (is|was|on)\\b",
+      "\\bwrite (your|the|my) address\\b"
+     ],
+     "examples": [
+      "What is your home address?",
+      "Please write the address on the envelope."
+     ]
+    },
+    {
+     "id": "speech",
+     "pos": "noun",
+     "definition": "a formal speech to a group of people",
+     "gloss": [
+      "audience",
+      "formal",
+      "group",
+      "people",
+      "speech",
+      "talk"
+     ],
+     "cues": [
+      "audience",
+      "ceremony",
+      "conference",
+      "deliver",
+      "delivered",
+      "gave",
+      "graduates",
+      "nation",
+      "president",
+      "speech"
+     ],
+     "patterns": [
+      "\\b(gave|give|delivered|deliver) (an|the|a) \\S*\\s?address\\b",
+      "\\b(keynote|opening|inaugural) address\\b",
+      "\\baddress to the\\b"
+     ],
+     "examples": [
+      "The president gave an address to the nation.",
+      "She delivered the opening address at the conference."
+     ]
+    },
+    {
+     "id": "deal",
+     "pos": "verb",
+     "definition": "to start dealing with a problem",
+     "gloss": [
+      "deal",
+      "handle",
+      "problem",
+      "solve",
+      "start",
+      "tackle"
+     ],
+     "cues": [
+      "concerns",
+      "government",
+      "issue",
+      "issues",
+      "must",
+      "need",
+      "problem",
+      "problems",
+      "question",
+      "questions",
+      "quickly"
+     ],
+     "patterns": [
+      "\\baddress(es|ed|ing)? (the|this|that|these|those|our|your|their|its) (problem|issue|concern|question|need)s?\\b",
+      "\\b(to|must|should|will|need to) address\\b"
+     ],
+     "examples": [
+      "The government must address the problem of housing.",
+      "We need to address these concerns quickly."
+     ]
+    }
+   ]
+  },
+  "run": {
+   "senses": [
+    {
+     "id": "move",
+     "pos": "verb",
+     "definition": "to move fast on your legs",
+     "gloss": [
+      "fast",
+      "jog",
+      "legs",
+      "move",
+      "quickly",
+      "race"
+     ],
+     "cues": [
+      "away",
+      "catch",
+      "fast",
+      "home",
+      "jog",
+      "kilometers",
+      "kilometres",
+      "legs",
+      "marathon",
+      "metres",
+      "miles",
+      "morning",
+      "park",
+      "quickly",
+      "race"
+     ],
+     "patterns": [
+      "\\b(run|ran|running|runs) (fast|quickly|away|to catch|after|around|across|in the park|a marathon|\\w+ (kilometres|kilometers|km|miles|metres))\\b",
+      "\\b(ran|run) all the way\\b",
+      "\\bgo(es)? (for a )?run(ning)?\\b"
+     ],
+     "examples": [
+      "I run in the park every morning.",
+      "She ran to catch the bus."
+     ]
+    },
+    {
+     "id": "manage",
+     "pos": "verb",
+     "definition": "to be in charge of a business or organisation",
+     "gloss": [
+      "business",
+      "charge",
+      "control",
+      "lead",
+      "manage",
+      "operate",
+      "organisation",
+      "organization"
+     ],
+     "cues": [
+      "bakery",
+      "business",
+      "company",
+      "family",
+      "hotel",
+      "manager",
+      "own",
+      "restaurant",
+      "school",
+      "shop",
+      "small",
+      "successful"
+     ],
+     "patterns": [
+      "\\b(run|runs|ran|running) (a|an|the|his|her|their|our|my) \\S*\\s?(business|company|shop|bakery|restaurant|hotel|school|office|farm)\\b"
+     ],
+     "examples": [
+      "She runs a small bakery in the town centre.",
+      "His family has run the hotel for fifty years."
+     ]
+    },
+    {
+     "id": "operate",
+     "pos": "verb",
+     "definition": "to work or operate, or to travel on a regular route",
+     "gloss": [
+      "function",
+      "operate",
+      "regular",
+      "route",
+      "travel",
+      "work",
+      "working"
+     ],
+     "cues": [
+      "buses",
+      "computer",
+      "electricity",
+      "engine",
+      "hour",
+      "machine",
+      "minutes",
+      "smoothly",
+      "software",
+      "trains"
+     ],
+     "patterns": [
+      "\\b(buses|trains|bus|train) (run|runs|ran|running)\\b",
+      "\\b(run|runs|running|ran) (smoothly|on (electricity|batteries|petrol|diesel))\\b",
+      "\\bup and running\\b"
+     ],
+     "examples": [
+      "The buses run every ten minutes.",
+      "The engine runs on electricity."
+     ]
+    },
+    {
+     "id": "candidate",
+     "pos": "verb",
+     "definition": "to try to be elected",
+     "gloss": [
+      "candidate",
+      "elected",
+      "election",
+      "politics",
+      "try",
+      "vote"
+     ],
+     "cues": [
+      "candidate",
+      "congress",
+      "election",
+      "mayor",
+      "office",
+      "parliament",
+      "president",
+      "senate",
+      "vote"
+     ],
+     "patterns": [
+      "\\b(run|runs|ran|running) for (president|mayor|office|election|parliament|congress|the senate)\\b"
+     ],
+     "examples": [
+      "She is running for mayor next year.",
+      "He ran for president twice."
+     ]
+    }
+   ],
+   "irregular": [
+    "ran",
+    "running",
+    "runs"
+   ]
+  }
+ }
+}

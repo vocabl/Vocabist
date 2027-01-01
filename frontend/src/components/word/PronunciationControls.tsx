@@ -7,6 +7,7 @@ import {
   cachedWordAudio, cancelPlayback, currentPlaySeq, playWordPronunciation, prefetchWordAudio, type PlaySource, type WordAudio,
 } from '@/src/utils/audio';
 import { sourceLine } from '@/src/utils/pronunciation';
+import { PLAY_DEADLINE_MS, withDeadline } from '@/src/utils/playback';
 
 type Props = { wordId: string; headword: string };
 
@@ -52,7 +53,9 @@ export function PronunciationControls({ wordId, headword }: Props) {
     try {
       const pending = playWordPronunciation(wordId, headword, accent, audio ?? cachedWordAudio(wordId), slower);
       playSeqRef.current = currentPlaySeq();
-      const res = await pending;
+      // every tap settles: a request that never settles is cancelled and shown as unavailable
+      const res = await withDeadline(pending, PLAY_DEADLINE_MS, { source: 'none' as PlaySource, audio: null });
+      if (res.source === 'none') cancelPlayback(playSeqRef.current);
       if (!aliveRef.current || reqRef.current !== myReq) return;
       if (res.audio) setAudio(res.audio);
       setPlayed(res.played ?? null);

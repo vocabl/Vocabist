@@ -57,10 +57,30 @@ _AI_ISSUE_ALIASES = {
 }
 
 
+def uses_word(sentence: str, headword: str) -> bool:
+    """Whether the sentence uses the target word: any inflected or irregular form ("went" for
+    "go", "studied" for "study") or a phrasal verb with its object inside ("gave it up").
+    One rule for the word page, scenarios and Raman's Sentence Coach (content_quality.uses_word)."""
+    from content_quality import uses_word as _uses
+    return _uses(sentence, headword)
+
+
 def normalize_issue_type(v: Any) -> Optional[str]:
     if not isinstance(v, str):
         return None
     return _AI_ISSUE_ALIASES.get(v.strip().lower().replace(" ", "_").replace("-", "_"))
+
+
+CHANGE_TYPES = ("grammar_error", "word_usage", "unnatural")   # a change is suggested for these
+
+
+def language_issues(findings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Findings that suggest changing the wording (not polish, not informal-register notes)."""
+    return [f for f in findings if f["type"] in CHANGE_TYPES]
+
+
+def register_notes(findings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    return [f for f in findings if f.get("informal")]
 
 
 def is_required(issue_type: Optional[str]) -> bool:
@@ -89,6 +109,37 @@ _PAST_TO_BASE = {"went": "go", "saw": "see", "ate": "eat", "came": "come", "took
                  "gave": "give", "got": "get", "wrote": "write", "bought": "buy", "thought": "think",
                  "knew": "know", "told": "tell", "found": "find", "left": "leave", "felt": "feel",
                  "said": "say", "did": "do", "had": "have", "ran": "run", "spoke": "speak"}
+# simple past -> past participle, only where they differ ("has went" -> "has gone")
+_PAST_TO_PARTICIPLE = {"went": "gone", "ate": "eaten", "saw": "seen", "came": "come", "took": "taken",
+                       "gave": "given", "wrote": "written", "knew": "known", "did": "done", "spoke": "spoken",
+                       "broke": "broken", "drove": "driven", "ran": "run", "began": "begun", "drank": "drunk",
+                       "swam": "swum", "sang": "sung", "forgot": "forgotten", "chose": "chosen", "flew": "flown",
+                       "grew": "grown", "threw": "thrown", "fell": "fallen", "rode": "ridden", "stole": "stolen",
+                       "wore": "worn", "became": "become", "shook": "shaken", "hid": "hidden", "bit": "bitten"}
+_PARTICIPLE_BASE = {"gone": "go", "eaten": "eat", "seen": "see", "come": "come", "taken": "take", "given": "give",
+                    "written": "write", "known": "know", "done": "do", "spoken": "speak", "broken": "break",
+                    "driven": "drive", "run": "run", "begun": "begin", "drunk": "drink", "swum": "swim",
+                    "sung": "sing", "forgotten": "forget", "chosen": "choose", "flown": "fly", "grown": "grow",
+                    "thrown": "throw", "fallen": "fall", "ridden": "ride", "stolen": "steal", "worn": "wear",
+                    "become": "become", "shaken": "shake", "hidden": "hide", "bitten": "bite"}
+# Informal but widely used English: never a mistake; a note on where it fits (type "acceptable").
+_INFORMAL = [
+    (r"\bain'?t\b", "“Ain't” is informal. It is fine in casual speech; in formal writing use “am not”, “isn't” or “aren't”."),
+    (r"\bgonna\b", "“Gonna” is informal speech for “going to”. In writing, use “going to”."),
+    (r"\bwanna\b", "“Wanna” is informal speech for “want to”. In writing, use “want to”."),
+    (r"\bgotta\b", "“Gotta” is informal speech for “have got to”. In writing, use “have to”."),
+    (r"\by'all\b", "“Y'all” is informal (common in the southern US). In formal writing, use “you” or “all of you”."),
+]
+# Both forms are standard English; a model that "corrects" one into the other is overruled.
+_ACCEPTED_VARIANTS = [
+    (r"\b(data) (is|are|was|were|has|have)\b", ("is", "are", "was", "were", "has", "have"),
+     "Both “the data is” and “the data are” are correct. “Are” is more formal and common in science."),
+    (r"\b(none of \w+(?: \w+)?) (is|are|was|were)\b", ("is", "are", "was", "were"),
+     "After “none of”, both a singular and a plural verb are correct."),
+    (r"\b(team|staff|government|family|committee|audience) (is|are|was|were|has|have)\b",
+     ("is", "are", "was", "were", "has", "have"),
+     "Group nouns can take a singular or a plural verb; British English often uses the plural."),
+]
 _COMPARATIVES = ("better", "worse", "bigger", "smaller", "faster", "easier", "happier", "larger", "older",
                  "younger", "stronger", "cheaper", "higher", "lower", "taller", "longer", "shorter")
 _BARE_ADJ = ("big", "great", "huge", "amazing", "good", "important", "successful", "large", "incredible")
@@ -174,6 +225,14 @@ def learner_checks(sentence: str) -> List[Dict[str, Any]]:
         out.append(_finding("grammar_error", "Say “I agree”, without “am”.",
                             "“Agree” is a verb, so it does not need “am/is/are” before it.",
                             s[:m.start(2)] + s[m.end(2) + 1:]))
+    # --- grammar: have/has/had + simple past where English uses the past participle
+    m = re.search(rf"\b(have|has|had|'ve|'d|haven't|hasn't|hadn't)\s+((?:not|never|already|just|ever|always|recently)\s+)?"
+                  rf"({'|'.join(_PAST_TO_PARTICIPLE)})\b", low)
+    if m:
+        pp = _PAST_TO_PARTICIPLE[m.group(3)]
+        out.append(_finding("grammar_error", f"After “{m.group(1)}”, use “{pp}”, not “{m.group(3)}”.",
+                            f"The present perfect is have/has + past participle, and the past participle of "
+                            f"“{_PARTICIPLE_BASE[pp]}” is “{pp}”.", _sub_once(s, m.start(3), m.end(3), pp)))
     # --- grammar: did + past form
     m = re.search(rf"\b(did|didn't|didnt)\s+(not\s+)?({'|'.join(_PAST_TO_BASE)})\b", low)
     if m:
@@ -234,6 +293,15 @@ def learner_checks(sentence: str) -> List[Dict[str, Any]]:
             f"{head}{adj} things{tail}",
             [f"{head}{other} things{tail}", f"{head}a lot{tail}"]))
 
+    # --- informal register: correct English, noted (never a correction)
+    for pat, note in _INFORMAL:
+        if re.search(pat, low):
+            f = _finding("acceptable", note, "Informal words are normal in conversation and chat messages.")
+            f["label"] = "Informal English"
+            f["informal"] = True
+            out.append(f)
+            break
+
     # --- optional polish: capitals and end punctuation
     polish = []
     if not s[0].isupper() and not s[0].isdigit():
@@ -287,8 +355,9 @@ def verified_categories(sentence: str, word: Dict[str, Any], uses_word: bool) ->
          "message": None if n >= MIN_WORDS else f"Write a full sentence of at least {MIN_WORDS} words."},
         {"category": "originality", "source": "verified", "status": "issue" if copied else "ok",
          "message": "This is the example from the word page. Try your own sentence." if copied else None},
+        # optional polish, never a grammar mistake (older apps show it as a note)
         {"category": "mechanics", "source": "verified", "status": "issue" if issues_mech else "ok",
-         "message": " ".join(issues_mech) or None},
+         "severity": "optional", "message": " ".join(issues_mech) or None},
     ]
 
 
@@ -390,6 +459,36 @@ def _verdict(issue: str, ai_checked: bool) -> Dict[str, Any]:
     return {"type": issue, "label": ISSUE_LABEL[issue], "required": is_required(issue), "message": msg}
 
 
+def _variant_key(text: str, pat: str, verbs: tuple) -> str:
+    t = _norm(text)
+    return re.sub(pat, lambda m: m.group(1) + " VERB", t, flags=re.I)
+
+
+def guard_ai(ai: Optional[Dict[str, Any]], sentence: str,
+             findings: Optional[List[Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
+    """Overrule an AI "correction" that only swaps one standard variant for another (the data
+    is/are) or only objects to informal words (ain't, gonna): the sentence is acceptable, with a
+    note. Any other AI opinion is kept as it is (still labelled "ai")."""
+    if not ai or ai.get("issue_type") in (None, "acceptable", "style"):
+        return ai
+    findings = learner_checks(sentence) if findings is None else findings
+    if language_issues(findings):
+        return ai
+    nat = ai.get("natural_version") or ""
+    for pat, verbs, note in _ACCEPTED_VARIANTS:
+        if re.search(pat, sentence, re.I) and nat and _variant_key(nat, pat, verbs) == _variant_key(sentence, pat, verbs):
+            return {**ai, "issue_type": "acceptable", "grammar_ok": True, "meaning_fits": True,
+                    "improvement": None, "natural_version": None, "why": None, "variant_note": note,
+                    "overruled": "accepted_variant"}
+    informal = register_notes(findings)
+    if informal:
+        words = re.findall(r"“([^”]+)”", informal[0]["message"])[:1]
+        about = " ".join(x for x in (ai.get("improvement"), ai.get("why")) if x).lower()
+        if words and words[0].lower() in about:
+            return {**ai, "issue_type": "style", "grammar_ok": True, "overruled": "informal_register"}
+    return ai
+
+
 def structured_feedback(sentence: str, word: Dict[str, Any], verified: List[Dict[str, Any]],
                         ai: Optional[Dict[str, Any]], findings: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Assemble the teacher-style parts.
@@ -405,8 +504,10 @@ def structured_feedback(sentence: str, word: Dict[str, Any], verified: List[Dict
     issues = {c["category"]: c for c in verified if c["status"] == "issue" and c.get("message")}
     uses = "target_word" not in issues
     findings = learner_checks(sentence) if findings is None else findings
-    lang = [f for f in findings if f["type"] != "style"]
+    ai = guard_ai(ai, sentence, findings)
+    lang = language_issues(findings)
     rule = lang[0] if lang else None
+    informal = register_notes(findings)
     ai_issue = (ai or {}).get("issue_type") or ("acceptable" if ai else None)
     ai_has_change = bool(ai and (ai.get("improvement") or ai.get("natural_version")))
 
@@ -455,7 +556,10 @@ def structured_feedback(sentence: str, word: Dict[str, Any], verified: List[Dict
         prompt = "Rewrite your sentence with the improvement, in your own words."
     else:
         prompt = f"Write a new sentence with “{hw}” about a different situation."
+    note = part(informal[0]["message"], "verified") if informal and not blocking else None
+    if not note and ai and ai.get("variant_note") and not blocking:
+        note = part(ai["variant_note"], "verified")
     return {"your_sentence": sentence, "did_well": did_well, "improvement": improvement,
             "improvement_type": improvement_type, "natural_version": natural, "why": why,
-            "alternatives": alternatives[:2], "polish": polish, "verdict": verdict,
+            "alternatives": alternatives[:2], "polish": polish, "note": note, "verdict": verdict,
             "try_again": {"prompt": prompt}}
