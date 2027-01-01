@@ -56,6 +56,7 @@ CORRECTIONS_FILE = (
     BACKEND / "content_library" / "v2" / "corrections" / "proposed" / "drill-examples-2027-01-01.json"
 )
 ALLOWED_IDS = frozenset({"lr-bit-beat", "lr-bet-bat"})
+EXPECTED_CORRECTIONS_SHA256 = "bbe9d1e37a5eaceb7b9cfad888d730e52204f8ec3003372014c71267bd0eb4cb"
 CONFIRM_PHRASE = "correct-drill-examples-2027-01-01"
 CORRECT_SOURCE = "editorial-drills-examples-correct"
 SUBJECT_PREFIX = P.SUBJECT["drills"]
@@ -66,9 +67,13 @@ def load_approved_examples_corrections(
     path: Path = CORRECTIONS_FILE,
     *,
     allowed_ids: frozenset[str] = ALLOWED_IDS,
+    expect_file_sha256: Optional[str] = EXPECTED_CORRECTIONS_SHA256,
 ) -> Tuple[List[Dict[str, Any]], str]:
-    """Load and validate JSONB `examples` corrections strictly within `allowed_ids`."""
+    """Load and validate JSONB `examples` corrections strictly matching `allowed_ids` and file SHA-256."""
     raw = path.read_bytes()
+    actual_sha = hashlib.sha256(raw).hexdigest()
+    if expect_file_sha256 is not None and actual_sha.lower() != expect_file_sha256.lower():
+        raise I.Stop(f"correction_file_sha256_mismatch:{actual_sha[:12]}")
     doc = json.loads(raw)
     out: List[Dict[str, Any]] = []
     seen_ids: set[str] = set()
@@ -104,7 +109,10 @@ def load_approved_examples_corrections(
         )
     if not out:
         raise I.Stop("correction_list_empty")
-    return out, hashlib.sha256(raw).hexdigest()
+    if seen_ids != set(allowed_ids):
+        missing = sorted(set(allowed_ids) - seen_ids)
+        raise I.Stop(f"correction_ids_mismatch:{','.join(missing)}")
+    return out, actual_sha
 
 
 def validate_proposed_examples(stored_row: Dict[str, Any], proposed_examples: Sequence[str]) -> Dict[str, Any]:
@@ -217,6 +225,7 @@ def run_examples_correction(
     backup_verified: bool = False,
     expect_counts: Optional[int] = None,
     corrections_path: Path = CORRECTIONS_FILE,
+    expect_file_sha256: Optional[str] = EXPECTED_CORRECTIONS_SHA256,
     operation_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Execute read-only `plan` or gated `apply` for approved JSONB `examples` corrections."""
@@ -226,7 +235,10 @@ def run_examples_correction(
         raise I.Stop("invalid_mode")
     if not actor or not actor.strip():
         raise I.Stop("actor_required")
-    corrections, sha = load_approved_examples_corrections(corrections_path)
+    corrections, sha = load_approved_examples_corrections(
+        corrections_path,
+        expect_file_sha256=expect_file_sha256,
+    )
     if mode == "apply":
         if confirm != CONFIRM_PHRASE:
             raise I.Stop("confirm_phrase_missing")
@@ -236,6 +248,8 @@ def run_examples_correction(
             raise I.Stop("expected_counts_invalid")
 
     ids = sorted({c["id"] for c in corrections})
+    if frozenset(ids) != ALLOWED_IDS:
+        raise I.Stop("plan_ids_do_not_match_allowlist")
     op_id = operation_id or f"op-{uuid.uuid4().hex}"
     db = db_factory()
     try:
@@ -248,6 +262,9 @@ def run_examples_correction(
         db.close()
 
     plan = plan_examples_corrections(corrections, stored)
+    plan_ids = frozenset(i["id"] for i in plan["items"])
+    if plan_ids != ALLOWED_IDS:
+        raise I.Stop("plan_ids_do_not_match_allowlist")
     report: Dict[str, Any] = {
         "kind": "drills",
         "field": "examples",
@@ -257,6 +274,7 @@ def run_examples_correction(
         "project_fingerprint_prefix": fp,
         "actor": actor,
         "records": len(ids),
+        "target_ids": ids,
         "classification": plan["counts"],
         "items": plan["items"],
         "write": "not attempted",
@@ -322,6 +340,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--confirm", default="")
     ap.add_argument("--backup-verified", action="store_true")
     ap.add_argument("--expect-counts", type=int, default=None)
+    ap.add_argument("--expect-file-sha256", default=EXPECTED_CORRECTIONS_SHA256)
     ap.add_argument("--allow-local", action="store_true")
     ap.add_argument("--out", default=None)
     a = ap.parse_args(argv)
@@ -336,6 +355,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             confirm=a.confirm,
             backup_verified=a.backup_verified,
             expect_counts=a.expect_counts,
+            expect_file_sha256=a.expect_file_sha256,
         )
     except (I.Stop, prod_migrate.Stop) as exc:
         print(json.dumps({"stopped": str(exc)}), sort_keys=True)

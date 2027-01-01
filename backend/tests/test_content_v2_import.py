@@ -160,8 +160,10 @@ def test_workflow_gates():
     assert "--require-tables" in jobs["backup-gate"] and "words,topics,content_audit_log" in jobs["backup-gate"]
     assert "content_v2_import.py import" not in jobs["dryrun"] and "content_v2_import.py dryrun" in jobs["dryrun"]
     assert '[ "$CONFIRM" = "insert-$KIND-drafts" ]' in jobs["import"] and '[ "$BACKUP" = "true" ]' in jobs["import"]
-    # the backup gate serves the import and the corrections: the confirm word follows the stage
-    assert 'WANT="correct-$KIND-drafts"; else WANT="insert-$KIND-drafts"' in jobs["backup-gate"]
+    # the backup gate serves the import, generic corrections and dedicated drill-examples-apply
+    assert 'WANT="correct-drill-examples-2027-01-01"' in jobs["backup-gate"]
+    assert 'WANT="correct-$KIND-drafts"' in jobs["backup-gate"]
+    assert 'WANT="insert-$KIND-drafts"' in jobs["backup-gate"]
     assert '[ "$CONFIRM" = "$WANT" ]' in jobs["backup-gate"] and '[ "$BACKUP" = "true" ]' in jobs["backup-gate"]
     assert '[ "$CONFIRM" = "correct-$KIND-drafts" ]' in jobs["import"]              # the correct-apply job, after import
     assert "needs: backup-gate" in jobs["import"].split("\n  correct-apply:\n")[1]
