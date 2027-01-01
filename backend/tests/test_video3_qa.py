@@ -235,7 +235,7 @@ def test_scenario_reply_evaluates_paraphrases_and_guards_ai_failures(monkeypatch
 
     from fastapi.testclient import TestClient
 
-    import ai.gateway as gw_mod
+    from ai.gateway import gateway
     import server
     import session_tokens
 
@@ -285,7 +285,7 @@ def test_scenario_reply_evaluates_paraphrases_and_guards_ai_failures(monkeypatch
         "natural_version": "Could we postpone the meeting until Friday?",
         "why": "",
     }))
-    monkeypatch.setattr(gw_mod.gateway, "run_json", ai_mock)
+    monkeypatch.setattr(gateway, "run_json", ai_mock)
     r1 = client.post("/api/scenarios/reschedule-chat/respond",
                      json={"task": 0, "text": "Could we postpone the meeting until Friday?"}, headers=hdrs)
     assert r1.status_code == 200
@@ -306,14 +306,14 @@ def test_scenario_reply_evaluates_paraphrases_and_guards_ai_failures(monkeypatch
         "natural_version": "Could we put off the meeting until Friday?",
         "why": "The reply talks about lunch instead.",
     }))
-    monkeypatch.setattr(gw_mod.gateway, "run_json", ai_reject)
+    monkeypatch.setattr(gateway, "run_json", ai_reject)
     r2 = client.post("/api/scenarios/reschedule-chat/respond",
                      json={"task": 0, "text": "I want to put off lunch today."}, headers=hdrs)
     assert r2.status_code == 200
     assert not any(ev == "sentence_written" for ev, _ in logged)
 
     # 3. AI unavailable -> honest ai=None and ai_unavailable_reason returned.
-    monkeypatch.setattr(gw_mod.gateway, "run_json", AsyncMock(side_effect=RuntimeError("boom")))
+    monkeypatch.setattr(gateway, "run_json", AsyncMock(side_effect=RuntimeError("boom")))
     r3 = client.post("/api/scenarios/reschedule-chat/respond",
                      json={"task": 0, "text": "Could we postpone the meeting until Friday?"}, headers=hdrs)
     assert r3.status_code == 200
