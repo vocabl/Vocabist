@@ -20,11 +20,12 @@
         "phrasal-expressions": 45,
         "spelling-sound": 41
       },
-      "file_sha256": "5806dade4483c80cecb6b3febfaab2f2a6319b2bc9105df6a34434f8d077ec44",
+      "file_sha256": "2066582635cd103a6f99875261fd2a837050e9c3aa36a58cd28bdda6663e6750",
       "flags_for_review": {
         "ai_precheck_unavailable": 100,
         "ai_precheck_uncertain": 12,
         "answer_form_check": 9,
+        "editorially_corrected_2027_01_01": 1,
         "ipa_needs_expert_check": 1,
         "regional_usage_claim": 45
       },
@@ -204,10 +205,11 @@
         "uncertainty": 51,
         "workplace": 53
       },
-      "file_sha256": "a5f644115b92c4bcf88932a408e51d426991173f3bd9b6c02da8eeffdcd19f6e",
+      "file_sha256": "ee416eb3715c770526c58f691d168388bfce611a5aecc0749277bf0f2b0b78d3",
       "flags_for_review": {
         "ai_precheck_unavailable": 49,
         "ai_precheck_uncertain": 13,
+        "editorially_corrected_2027_01_01": 1,
         "informal_register": 107,
         "regional_usage_claim": 12
       },
