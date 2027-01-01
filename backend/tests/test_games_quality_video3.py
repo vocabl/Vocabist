@@ -210,13 +210,14 @@ def test_repo_stats_active_abandoned_and_question_accuracy():
 def test_guess_the_image_honest_fallback_and_options():
     for seed in range(25):
         payload, key = games.generate_validated_game_payload("guess_the_image", difficulty="medium", raw_words=[], seed=seed)
-        assert payload["image_fallback_mode"] == "verified_clue_icon_fallback"
+        assert payload["image_fallback_mode"] == "verified_asset_with_clue_fallback"
         for card in payload["cards"]:
             meta = key["items"][card["item_id"]]
             if card["image_status"] == "unavailable_fallback":
                 assert card["image_url"] is None                # never pretend an image exists
+                assert card.get("image_asset_id") is None
             else:
-                assert card["image_url"] and str(card["image_url"]).startswith("https://")
+                assert bool(card.get("image_asset_id")) or (card["image_url"] and str(card["image_url"]).startswith("https://"))
             assert meta["headword"] in card["options"]
             # options must not contain a listed synonym of the target (a second defensible answer)
             target = next(w for w in _pool() if w["id"] == card["word_id"])
