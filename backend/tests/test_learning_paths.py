@@ -131,3 +131,20 @@ def test_estimates():
     p = build()
     assert lp.estimate_minutes(p["stages"]) > 0
     assert lp.estimate_minutes([{"kind": "read", "minutes": 4}, {"kind": "scenario"}]) == 12
+
+
+def test_ai_title_cannot_move_the_path_away_from_the_selected_goal():
+    """Historical: 'English for studying abroad' became 'Advanced Academic English' with advanced
+    vocabulary. The rule-based title always names the goal; an AI title must keep that meaning."""
+    p = build(goal="study_abroad")
+    keys = [s["key"] for s in p["stages"]]
+    why = {k: f"Reason {k}." for k in keys}
+    ai = lp.validate_ai_texts({"title": "Advanced Academic English", "description": "d", "why": why}, keys, "study_abroad")
+    assert ai is not None and ai["title"] == ""             # rejected
+    out = lp.apply_ai_texts(p, ai)
+    assert out["title"] == "English for studying abroad"
+    assert out["description"] == "d" and out["generator"] == "rules+ai"
+    ok = lp.validate_ai_texts({"title": "Study English abroad", "description": "d", "why": why}, keys, "study_abroad")
+    assert lp.apply_ai_texts(p, ok)["title"] == "Study English abroad"
+    # the deterministic title is always the goal name
+    assert p["title"] == "English for studying abroad"

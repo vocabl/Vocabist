@@ -11,6 +11,7 @@ import { ListRow } from '@/src/components/ListRow';
 import { Screen, ScreenHeader } from '@/src/components/Screen';
 import { SectionHeader } from '@/src/components/SectionHeader';
 import { Skeleton } from '@/src/components/Skeleton';
+import { InlineNotice } from '@/src/components/InlineNotice';
 import { EmptyState } from '@/src/components/EmptyState';
 import { api } from '@/src/api/client';
 import {
@@ -60,9 +61,20 @@ export default function ExpressionsScreen() {
           subtitle="Meaning, then the situation, then the grammar" onPress={() => router.push(practise as Href)} style={{ marginTop: 16 }} />
       ) : null}
       {q.isLoading ? <View style={{ gap: 10, marginTop: 16 }}>{[0, 1, 2].map((i) => <Skeleton key={i} height={64} />)}</View> :
-        !items.length ? (
-          <EmptyState icon="format-quote-open" title="Nothing here yet"
-            description="Each expression is checked by an editor before it appears." testID="expressions-empty" />
+        q.isError ? (
+          <View style={{ marginTop: 16 }} testID="expressions-error">
+            <InlineNotice
+              message="Couldn't load expressions. Check your connection and try again."
+              action={{ label: 'Retry', onPress: () => { q.refetch(); if (collection) allQ.refetch(); } }}
+            />
+          </View>
+        ) : !items.length ? (
+          <EmptyState icon="format-quote-open" title={collection || type ? 'No expressions match this filter' : 'Nothing here yet'}
+            description={collection || type
+              ? 'Try another type or collection. Every expression is checked by an editor before it appears.'
+              : 'Each expression is checked by an editor before it appears.'}
+            action={collection || type ? { label: 'Show all', onPress: () => { setType(''); setCollection(''); } } : undefined}
+            testID="expressions-empty" />
         ) : (
           <View style={styles.section}>
             <SectionHeader title={`${items.length} ${items.length === 1 ? 'expression' : 'expressions'}`} />

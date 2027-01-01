@@ -3995,7 +3995,7 @@ async def _path_ai_copy(uid: str, doc: dict, ctx: dict) -> dict:
                      for wid in s.get("word_ids") or []}
         res = await ai_gateway.run_json(AITask.AI_COACH, lp.ai_prompt(doc["goal"], doc.get("level"), doc["stages"],
                                                                       headwords), max_tokens=500, user_id=uid)
-        ai = lp.validate_ai_texts(res.data, [s["key"] for s in doc["stages"]])
+        ai = lp.validate_ai_texts(res.data, [s["key"] for s in doc["stages"]], doc.get("goal"))
         return lp.apply_ai_texts(doc, ai) if ai else doc
     except Exception as e:
         logging.getLogger("vocabist").info("path copy: rule-based (%s)", type(e).__name__)
