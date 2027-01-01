@@ -230,6 +230,7 @@ jobs:
           tests/test_games_expansion.py
           tests/test_games_quality_video3.py
           tests/test_daily_treasure_hunt_clock.py
+          tests/test_games_xp_policy.py
           tests/test_vocabulary_quality_benchmark.py
           tests/test_home_next_efficiency.py
 
