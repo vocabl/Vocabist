@@ -1,19 +1,440 @@
 {
   "audit": "PD-01",
-  "timestamp_utc": "2027-01-02T08:20:00Z",
-  "repository_commit": "f3a84235ae034e9d625e7932aa3988edec071a75",
-  "project_fingerprint_prefix": "37c18288",
-  "conclusion": "BLOCKED",
-  "blocker": "live_read_only_production_db_access_unavailable_in_vm",
-  "historical_workflow_evidence": {
-    "027": "run 48749705200 (stage=m027, success, 2026-12-11)",
-    "029": "run 49000139526 (stage=m029, success, 2026-12-12)",
-    "030": "run 49506830316 (stage=m030, success, 2026-12-15)",
-    "031-042": "run 53163388906 (stage=apply-031-042, success, 2027-01-01)",
-    "043-044": "run 52461094065 (stage=apply-xp-043-044, success, 2026-12-29); re-verified in 53163388906"
+  "timestamp_utc": "2027-01-02T09:11:16Z",
+  "conclusion": "PASS",
+  "meta": {
+    "project_fingerprint_prefix": "37c18288",
+    "server_version": "17.6",
+    "db_role": "postgres",
+    "tls_verified": true,
+    "read_only_confirmed": true,
+    "write_probe_refused": true
   },
-  "unverified_from_vm": ["025", "026", "028", "041_rls_live", "045_047_absence_live"],
-  "remediation_workflow": ".github/workflows/pd01-migration-audit.yml",
-  "remediation_tool": "backend/tools/pd01_migration_audit.py",
-  "production_modified": false
+  "migrations": [
+    {
+      "id": "003",
+      "file": "003_create_user_tables.sql",
+      "scope": "dependency",
+      "purpose": "Core users, profiles, user_sessions tables",
+      "predecessors": [
+        "001"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:users": true,
+        "table:profiles": true,
+        "table:user_sessions": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "004",
+      "file": "004_create_progress_tables.sql",
+      "scope": "dependency",
+      "purpose": "Core user_word_progress and study_sessions tables",
+      "predecessors": [
+        "002",
+        "003"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:user_word_progress": true,
+        "table:study_sessions": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "006",
+      "file": "006_create_analytics_table.sql",
+      "scope": "dependency",
+      "purpose": "Analytics events table",
+      "predecessors": [
+        "003"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:analytics_events": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "016",
+      "file": "016_entitlement_security.sql",
+      "scope": "dependency",
+      "purpose": "Entitlement audit log",
+      "predecessors": [
+        "003"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:entitlement_audit_log": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "017",
+      "file": "017_fsrs_review_state.sql",
+      "scope": "dependency",
+      "purpose": "FSRS-6 review columns including first_mastered_at",
+      "predecessors": [
+        "004",
+        "006",
+        "012",
+        "013",
+        "015"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "col:user_word_progress.first_mastered_at": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "018",
+      "file": "018_vocabulary_content_enrichment.sql",
+      "scope": "dependency",
+      "purpose": "Content audit log table",
+      "predecessors": [
+        "002"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:content_audit_log": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "025",
+      "file": "proposed/025_user_avatars.sql",
+      "scope": "025-044",
+      "purpose": "User avatar metadata table",
+      "predecessors": [
+        "003"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:user_avatars": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "026",
+      "file": "proposed/026_scenario_categories.sql",
+      "scope": "025-044",
+      "purpose": "Expanded scenario category CHECK constraint",
+      "predecessors": [
+        "022",
+        "023"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:scenarios": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "027",
+      "file": "proposed/027_ai_generation_jobs.sql",
+      "scope": "025-044",
+      "purpose": "AI generation job queue table",
+      "predecessors": [
+        "005"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:ai_generation_jobs": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "028",
+      "file": "proposed/028_word_key_repairs.sql",
+      "scope": "025-044",
+      "purpose": "Word canonical key repair ledger",
+      "predecessors": [
+        "002",
+        "018"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "col:words.canonical_key": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "029",
+      "file": "proposed/029_ai_operational_state.sql",
+      "scope": "025-044",
+      "purpose": "AI operational state and settings audit",
+      "predecessors": [
+        "027"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:ai_settings": true,
+        "table:ai_settings_audit": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "030",
+      "file": "proposed/030_content_collections_listening_drills.sql",
+      "scope": "025-044",
+      "purpose": "Listening exercises and pronunciation drills",
+      "predecessors": [
+        "018"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:listening_exercises": true,
+        "table:pronunciation_drills": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "031",
+      "file": "proposed/031_security_and_email_verification.sql",
+      "scope": "025-044",
+      "purpose": "Security hardening and rate_limit_hit RPC",
+      "predecessors": [
+        "003"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "fn:rate_limit_hit": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "032",
+      "file": "proposed/032_tts_cache_r2.sql",
+      "scope": "025-044",
+      "purpose": "R2 object key column on tts_cache",
+      "predecessors": [
+        "005"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "col:tts_cache.object_key": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "033",
+      "file": "proposed/033_adaptive_vocabulary_intelligence.sql",
+      "scope": "025-044",
+      "purpose": "Learner error events table",
+      "predecessors": [
+        "004"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:learner_error_events": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "034",
+      "file": "proposed/034_exam_vocabulary_intelligence.sql",
+      "scope": "025-044",
+      "purpose": "Exam word links table",
+      "predecessors": [
+        "001",
+        "002"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:exam_word_links": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "035",
+      "file": "proposed/035_indian_exam_sources_and_review.sql",
+      "scope": "025-044",
+      "purpose": "Exam sources and review table",
+      "predecessors": [
+        "034"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:exam_sources": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "036",
+      "file": "proposed/036_raman_conversations.sql",
+      "scope": "025-044",
+      "purpose": "Raman conversation history table",
+      "predecessors": [
+        "003"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:raman_conversations": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "037",
+      "file": "proposed/037_vocabist_games.sql",
+      "scope": "025-044",
+      "purpose": "Vocabist games tables",
+      "predecessors": [
+        "003",
+        "002"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:game_sessions": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "038",
+      "file": "proposed/038_games_persistence_hardening.sql",
+      "scope": "025-044",
+      "purpose": "Games version column & daily challenges table",
+      "predecessors": [
+        "037"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "col:game_sessions.version": true,
+        "table:game_daily_challenges": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "039",
+      "file": "proposed/039_personal_vocabulary_ecosystem.sql",
+      "scope": "025-044",
+      "purpose": "Personal vocabulary entries table",
+      "predecessors": [
+        "003"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:personal_vocab_entries": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "040",
+      "file": "proposed/040_offline_learning_sync.sql",
+      "scope": "025-044",
+      "purpose": "Offline review events table",
+      "predecessors": [
+        "003",
+        "004"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:offline_review_events": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "041",
+      "file": "proposed/041_social_learning_communities.sql",
+      "scope": "025-044",
+      "purpose": "Social learning communities (tables + RLS)",
+      "predecessors": [
+        "003",
+        "037"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:social_profiles": true,
+        "table:communities": true,
+        "table:social_challenges": true,
+        "table:social_notifications": true,
+        "table:social_moderation_audit": true,
+        "rls:social_profiles": true,
+        "rls:communities": true,
+        "rls:social_challenges": true,
+        "rls:social_notifications": true,
+        "rls:social_moderation_audit": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "042",
+      "file": "proposed/042_games_expansion.sql",
+      "scope": "025-044",
+      "purpose": "9-game CHECK constraints on game_sessions, social_challenges, game_daily_challenges",
+      "predecessors": [
+        "037",
+        "038",
+        "041"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "chk:game_sessions_game_id_check": true,
+        "chk:social_challenges_game_id_check": true,
+        "chk:game_daily_challenges_game_id_check": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "043",
+      "file": "proposed/043_harden_increment_user_xp.sql",
+      "scope": "025-044",
+      "purpose": "Hardened increment_user_xp (SECURITY DEFINER, search_path=pg_catalog, no client execute)",
+      "predecessors": [
+        "003"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "fn:increment_user_xp_hardened": true,
+        "priv:increment_user_xp_no_public": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    },
+    {
+      "id": "044",
+      "file": "proposed/044_durable_xp_idempotency.sql",
+      "scope": "025-044",
+      "purpose": "Durable xp_award_ledger & award_xp_idempotent RPC",
+      "predecessors": [
+        "043"
+      ],
+      "status": "APPLIED",
+      "checks": {
+        "table:xp_award_ledger": true,
+        "fn:award_xp_idempotent": true,
+        "fn:award_xp_idempotent_hardened": true
+      },
+      "missing_objects": [],
+      "unverified_objects": []
+    }
+  ],
+  "unexpected_045_047_objects": [],
+  "blockers": []
 }
