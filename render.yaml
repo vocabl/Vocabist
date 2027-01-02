@@ -45,6 +45,12 @@ services:
         sync: false
       - key: ADMIN_USER_IDS            # optional second admin allowlist (docs/SUBSCRIPTIONS.md)
         sync: false
+      - key: ADMIN_ROLES               # REQUIRED for Admin 2.0 RBAC (user_id:super_admin; fail-closed if unset)
+        sync: false
+      - key: ADMIN_SESSION_MAX_HOURS   # optional admin session cap (default 12, range 1..168)
+        sync: false
+      - key: ADMIN_IN_APP_ROLES        # keep unset/false until owner approves D-16
+        sync: false
       # --- Pro via RevenueCat (docs/SUBSCRIPTIONS.md); set only with an app that purchases ---
       - key: REVENUECAT_SECRET_API_KEY # secret
         sync: false

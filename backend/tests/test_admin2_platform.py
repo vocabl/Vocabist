@@ -182,8 +182,16 @@ def test_support_cases_lifecycle_with_plain_text_notes_and_versions(world):
                         json={"status": "open", "expected_version": 1}, headers=H("u_sup"))
     assert stale.status_code == 409
     assert client.get("/api/admin/support/cases", headers=H("u_an")).status_code == 403
-    assert [a["action"] for a in store.audit_rows if a["action"].startswith("support.case")][:2] == \
-        ["support.case.open", "support.case.note"]
+    assert [(a["action"], a["result"]) for a in store.audit_rows if a["action"].startswith("support.case")] == [
+        ("support.case.open", "requested"),
+        ("support.case.open", "succeeded"),
+        ("support.case.note", "requested"),
+        ("support.case.note", "succeeded"),
+        ("support.case.resolved", "requested"),
+        ("support.case.resolved", "succeeded"),
+        ("support.case.open", "requested"),
+        ("support.case.open", "failed"),
+    ]
 
 
 # ======================================================================================== flags

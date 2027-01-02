@@ -35,15 +35,13 @@ def resolve_status(provenance: str, result, requested_status: Optional[str],
     """Decide the content status for a *new* record.
 
     - AI_GENERATED never auto-publishes → REVIEW.
-    - IMPORTED (dictionary-backed) stays PUBLISHED to preserve existing behavior.
-    - CURATED / ADMIN_CREATED honor requested_status, but warnings, or (when `record`
-      is given) a blocking content_quality rule, downgrade PUBLISHED → REVIEW.
+    - IMPORTED, CURATED, and ADMIN_CREATED honor requested_status (default PUBLISHED),
+      but warnings, or (when `record` is given) a blocking content_quality rule,
+      downgrade PUBLISHED → REVIEW so imported content cannot bypass quality gates.
     """
     prov = provenance
     if prov == "AI_GENERATED":
         return "REVIEW"
-    if prov == "IMPORTED":
-        return "PUBLISHED"
     req = requested_status or "PUBLISHED"
     if req not in CONTENT_STATUS_SET:
         req = "DRAFT"
