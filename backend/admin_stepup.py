@@ -14,8 +14,15 @@ Two methods:
 * ``google``: a fresh Google ID token verified here: RS256 signature against Google's published keys, issuer,
   audience (GOOGLE_OAUTH_CLIENT_IDS), expiry, ``email_verified``, subject equal to the subject linked to this
   administrator in ADMIN_GOOGLE_SUBJECTS, email equal to the administrator's email, ``auth_time`` at most
-  10 minutes old (a token without it is refused), and a nonce bound to the current session. Google-only
-  administrators never need a password.
+  10 minutes old (a token without it is refused), and a nonce bound to the current session. Each nonce is
+  accepted once (rate-limit counter ``admin_step_up_nonce``, shared through migration 031 when applied), so
+  a captured token cannot be replayed even within its 10 minutes. Google-only administrators never need a
+  password.
+
+Google only includes ``auth_time`` when the OAuth client is published and verified and "Session age claims" is
+enabled (Google Auth Platform > Settings > Advanced), and the web client asks for it
+(``essential_claims: "auth_time"``). Without it every Google step-up is refused with ``google_not_fresh``:
+the backend never relaxes the check because the client is not configured.
 """
 from __future__ import annotations
 
@@ -53,24 +60,28 @@ def _aware(v) -> Optional[datetime]:
 
 
 # ----------------------------------------------------------------------------------------------- nonce
-def _session_digest(session_token_hash: str, issued: int) -> str:
-    return hashlib.sha256(f"stepup-nonce|{session_token_hash}|{issued}".encode("utf-8")).hexdigest()[:32]
+def _session_digest(session_token_hash: str, issued: int, rand: str) -> str:
+    return hashlib.sha256(f"stepup-nonce|{session_token_hash}|{issued}|{rand}".encode("utf-8")).hexdigest()[:32]
 
 
 def new_nonce(session_token_hash: str, now: Optional[float] = None) -> str:
+    """su2.<issued>.<random>.<digest>: bound to the session (the digest covers the session's stored token hash,
+    which never leaves the server) and unique, so the single-use check can tell two nonces apart."""
+    import secrets
     issued = int(now if now is not None else time.time())
-    return f"su1.{issued}.{_session_digest(session_token_hash, issued)}"
+    rand = secrets.token_hex(8)
+    return f"su2.{issued}.{rand}.{_session_digest(session_token_hash, issued, rand)}"
 
 
 def nonce_ok(nonce: str, session_token_hash: str, now: Optional[float] = None) -> bool:
-    m = re.fullmatch(r"su1\.(\d{9,12})\.([0-9a-f]{32})", nonce or "")
+    m = re.fullmatch(r"su2\.(\d{9,12})\.([0-9a-f]{16})\.([0-9a-f]{32})", nonce or "")
     if not m:
         return False
     issued = int(m.group(1))
     t = now if now is not None else time.time()
     if not (t - NONCE_MAX_AGE_S <= issued <= t + CLOCK_SKEW_S):
         return False
-    return hmac.compare_digest(m.group(2), _session_digest(session_token_hash, issued))
+    return hmac.compare_digest(m.group(3), _session_digest(session_token_hash, issued, m.group(2)))
 
 
 # ------------------------------------------------------------------------------------- google identity
@@ -130,6 +141,35 @@ def verify_google_claims(claims: Dict[str, Any], *, user: dict, session_token_ha
 
 async def verify_google_token(id_token: str, *, user: dict, session_token_hash: str,
                               key_loader: Optional[Callable] = None, now: Optional[float] = None) -> Dict[str, Any]:
+    claims = await decode_google_token(id_token, key_loader=key_loader)
+    verify_google_claims(claims, user=user, session_token_hash=session_token_hash, now=now)
+    return claims
+
+
+LOGIN_NONCE_RE = re.compile(r"^[A-Za-z0-9_-]{22,128}$")
+
+
+async def verify_google_admin_login(id_token: str, *, expected_nonce: str,
+                                    key_loader: Optional[Callable] = None) -> Dict[str, Any]:
+    """Admin console sign-in with Google (no password). Signature, issuer, audience and expiry as for step-up;
+    the nonce must equal the one the admin site generated for this browser (it keeps it in an HttpOnly cookie),
+    so a token captured elsewhere cannot be replayed here. The caller then requires an allowlisted administrator
+    whose linked subject (ADMIN_GOOGLE_SUBJECTS) is this token's subject. auth_time is not needed to sign in:
+    every sensitive action still needs its own fresh step-up."""
+    if not isinstance(expected_nonce, str) or not LOGIN_NONCE_RE.match(expected_nonce):
+        raise StepUpError("google_invalid", "The Google sign-in could not be checked. Start again.")
+    claims = await decode_google_token(id_token, key_loader=key_loader)
+    if claims.get("iss") not in GOOGLE_ISSUERS:
+        raise StepUpError("google_invalid", "The Google sign-in was issued by an unexpected issuer.")
+    if str(claims.get("email_verified")).lower() != "true":
+        raise StepUpError("google_invalid", "The Google account's email is not verified.")
+    if not hmac.compare_digest(str(claims.get("nonce") or ""), expected_nonce):
+        raise StepUpError("google_invalid", "The Google sign-in does not belong to this browser. Start again.")
+    return claims
+
+
+async def decode_google_token(id_token: str, *, key_loader: Optional[Callable] = None) -> Dict[str, Any]:
+    """RS256 signature against Google's keys, issuer, audience (GOOGLE_OAUTH_CLIENT_IDS), exp and iat."""
     import jwt
     audiences = google_client_ids()
     if not audiences:
@@ -152,7 +192,6 @@ async def verify_google_token(id_token: str, *, user: dict, session_token_hash: 
                             options={"require": ["exp", "iat", "iss", "aud", "sub"]})
     except jwt.PyJWTError:
         raise StepUpError("google_invalid", "The Google sign-in token could not be verified.")
-    verify_google_claims(claims, user=user, session_token_hash=session_token_hash, now=now)
     return claims
 
 
