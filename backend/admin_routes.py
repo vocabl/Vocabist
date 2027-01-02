@@ -686,7 +686,7 @@ def build_admin_router(repo, get_current_user):
                 raise HTTPException(status_code=409, detail={
                     "code": "no_safe_fallback", "tasks": unsafe,
                     "message": "Disabling this protected model would leave these tasks without an available model."})
-            await _admin_audit(request, required=True, action="ai.protected.disable", subject_type="model", subject_id=key,
+            await _audit_required(request, action="ai.protected.disable", subject_type="model", subject_id=key,
                          result="requested", reason=reason)
         if body.enabled and registry.get_model(key).retired:
             raise HTTPException(status_code=409, detail=f"Model '{key}' is retired by its provider")
@@ -748,7 +748,7 @@ def build_admin_router(repo, get_current_user):
                 raise HTTPException(status_code=409, detail={
                     "code": "no_safe_fallback", "tasks": unsafe,
                     "message": "This routing change would leave the task without an available model."})
-            await _admin_audit(request, required=True, action="ai.protected.routing", subject_type="task", subject_id=body.task,
+            await _audit_required(request, action="ai.protected.routing", subject_type="task", subject_id=body.task,
                          result="requested", reason=reason, before={"chain": current_chain}, after={"chain": body.chain},
                          details={"protected": touched})
         await state_store.set_routing(body.task, body.chain, body.enabled, actor=admin_actor(admin),
@@ -915,7 +915,7 @@ def build_admin_router(repo, get_current_user):
     async def monitor_put_model(request: Request, key: str, body: MonitorModelBody, admin: dict = Depends(get_current_admin)):
         if body.enabled is False and protected_models.is_protected(key):
             reason = await _protected_change(request, getattr(body, "reason", None), f"monitor off {key}")
-            await _admin_audit(request, required=True, action="ai.protected.monitor", subject_type="model", subject_id=key,
+            await _audit_required(request, action="ai.protected.monitor", subject_type="model", subject_id=key,
                          result="requested", reason=reason)
         patch = body.model_dump(exclude_none=True)
         patch.pop("reason", None)
