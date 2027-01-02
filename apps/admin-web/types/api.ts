@@ -30,6 +30,7 @@ export type BenchmarkHeadline = { metric: string; value: number | null; scale: s
 
 export type ModelInfo = {
   settings_version?: number;
+  protected?: boolean;
   key: string; provider: string; model_id: string; display_name: string; capabilities: string[];
   enabled: boolean; status: string; status_reason?: string; last_success?: string | null;
   failure_count?: number; last_latency_ms?: number | null;

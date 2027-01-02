@@ -8,6 +8,7 @@ import { ReviewActions } from '@/components/content/ReviewActions';
 import { ContentListPage } from '@/components/content/ContentListPage';
 import { ToastProvider } from '@/components/ui/Toast';
 import Overview from '@/app/(admin)/page';
+import { AdminProvider } from '@/components/shell/AdminContext';
 
 const wrap = (n: ReactNode) => render(<ToastProvider>{n}</ToastProvider>);
 
@@ -78,19 +79,30 @@ describe('content list', () => {
 });
 
 describe('overview', () => {
-  it('shows a loading state, then real figures; user metrics are marked not available', async () => {
+  it('shows loading states, then real aggregate figures and the learning chart', async () => {
+    const day = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
     mockApi([
+      { match: /admin\/metrics/, body: { range: { from: day(29), to: day(0), timezone: 'UTC' }, users_total: 1234, registrations_in_range: 56,
+        active_users: { dau: 78, wau: 210, mau: 640, definition: 'distinct accounts with an answer' },
+        daily: [{ date: day(1), registrations: 2, active_users: 70, answers: 900, correct_answers: 700, new_word_answers: 300, review_answers: 600 },
+          { date: day(0), registrations: 3, active_users: 78, answers: 950, correct_answers: 720, new_word_answers: 310, review_answers: 640 }],
+        vocabulary_progress: { learners_with_progress: 500, words_in_progress: 9000, words_mastered: 3210, reviews_due_now: 800, mastered_in_range: 120 },
+        retention: [{ cohort_week: day(14), size: 20, returned_week_1: 10, returned_week_4: 0 }], content_status: { PUBLISHED: 20, REVIEW: 503 },
+        games: { available: false }, generation_jobs: { FAILED: 1 }, source: 'database' } },
       { match: /admin\/dashboard/, body: { vocabulary: { total: 523, published: 20, review: 503, draft: 0, archived: 0, ai_generated: 503 },
-        ai: { requests_today: 3, requests_week: 9, success_rate: 100 }, providers: [], jobs: { total: 0, running: 0, completed: 0, partial: 0, failed: 0 },
+        ai: { requests_today: 3, requests_week: 9, success_rate: 100, fallback_rate: 0 }, providers: [], jobs: { total: 0, running: 0, completed: 0, partial: 0, failed: 0 },
         nvidia_configured: true } },
-      { match: /admin\/scenarios/, body: { scenarios: [], total: 0 } },
-      { match: /admin\/comparisons/, body: { comparisons: [], total: 0 } },
       { match: /api\/health/, body: { checked_at: '2026-12-10T00:00:00Z', admin_api_reachable: true, liveness: { reachable: true, ok: true, latency_ms: 40 },
         readiness: { reachable: true, ok: true, latency_ms: 50, database: true, nvidia_configured: true } } },
     ]);
-    wrap(<Overview />);
-    expect(screen.queryByText('523')).toBeNull();                 // skeletons first
-    expect(await screen.findByText('523')).toBeTruthy();
-    expect(screen.getAllByTestId('not-available').length).toBe(5);
+    render(<ToastProvider><AdminProvider value={{ email: 'a@x', roles: ['super_admin'], permissions: ['dashboard.read', 'content.read', 'ai.read'],
+      stepUpMethods: ['password'], configurationProblems: [] }}><Overview /></AdminProvider></ToastProvider>);
+    expect(screen.queryByText('1,234')).toBeNull();                              // skeletons first
+    expect(await screen.findByText('1,234')).toBeTruthy();
+    expect(screen.getByText('78')).toBeTruthy();                                   // daily active
+    expect(screen.getByText('Registered accounts')).toBeTruthy();
+    expect(await screen.findByText(/generation job\(s\) failed/)).toBeTruthy();   // needs attention
+    expect(screen.getByText(/503 words awaiting review/)).toBeTruthy();
+    expect(screen.getByText('Games tables not available (migration 037)')).toBeTruthy();   // honest, not invented
   });
 });

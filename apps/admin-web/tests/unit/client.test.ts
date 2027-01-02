@@ -6,7 +6,7 @@ import { ApiError, adminGet, adminSend, csrfToken, gateCodes, qs, request, setSe
 import { countByStatus, editableJson, filterRows, page, parseEdit, wordChanges } from '../../lib/client/content.ts';
 import { num, pct, qualityText, statusLabel } from '../../lib/client/format.ts';
 import { toSeries } from '../../lib/client/charts.ts';
-import { NAV, isActive } from '../../components/shell/nav.ts';
+import { NAV, isActive, visibleNav } from '../../components/shell/nav.ts';
 
 type Seen = { url: string; init: RequestInit };
 
@@ -98,7 +98,13 @@ test('formatting and labels never invent values', () => {
 });
 
 test('navigation covers every module and marks the active page', () => {
-  assert.deepEqual(NAV.map((n) => n.href), ['/', '/analytics', '/users', '/vocabulary', '/comparisons', '/situations', '/ai', '/health', '/settings']);
+  assert.deepEqual(NAV.map((n) => n.href), ['/', '/analytics', '/users', '/support', '/subscriptions', '/vocabulary', '/content/words',
+    '/comparisons', '/situations', '/content/listening', '/content/drills', '/exams', '/jobs', '/games', '/announcements', '/ai', '/flags',
+    '/health', '/settings', '/audit', '/admins']);
+  // every item needs a permission; an administrator without permissions sees nothing
+  assert.ok(NAV.every((n) => /^[a-z]+\.[a-z_.]+$/.test(n.perm)));
+  assert.deepEqual(visibleNav([]), []);
+  assert.deepEqual(visibleNav(['support.cases', 'users.read']).map((n) => n.href), ['/users', '/support']);
   assert.equal(isActive('/vocabulary/w1', '/vocabulary'), true);
   assert.equal(isActive('/vocabulary', '/'), false);
   assert.equal(isActive('/', '/'), true);
