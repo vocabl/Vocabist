@@ -267,8 +267,8 @@ async def stop_background(timeout: float = 10.0) -> None:
     for job_id, engine in engines.items():
         try:
             await asyncio.wait_for(engine.release(job_id), timeout=timeout)
-        except Exception:  # noqa: BLE001 - lease then expires on its own
-            pass
+        except Exception as exc:  # noqa: BLE001 - lease then expires on its own
+            log.warning("generation job lease release failed during shutdown: job=%s err=%s", job_id, type(exc).__name__)
 
 
 # --------------------------------------------------------------------------- #
@@ -375,8 +375,8 @@ async def list_job_views(repo, limit: int = 100) -> List[Dict[str, Any]]:
     store = await get_store(repo)
     try:
         await recovery_sweep(repo)
-    except Exception:  # noqa: BLE001 - listing must work even if a recovery step fails
-        pass
+    except Exception as exc:  # noqa: BLE001 - listing must work even if a recovery step fails
+        log.warning("generation job recovery sweep failed during listing: err=%s", type(exc).__name__)
     now = time.time()
     stale = _config().stale_after_s
     return [vg.job_view(j, now, stale) for j in await store.list(limit)]

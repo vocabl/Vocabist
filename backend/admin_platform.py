@@ -383,7 +383,11 @@ def register_platform_routes(router, repo, deps: Dict[str, Any]) -> None:
             if note:
                 await store.add_note(row["id"], admin["user_id"], note)
         except AdminStoreUnavailable:
+            await audit(request, required=False, action="support.case.open", subject_type="support_case",
+                        subject_id=row["id"], result="failed", details={"user_id": uid, "category": category, "error": "store_unavailable"})
             raise _unavailable("Support cases")
+        await audit(request, required=False, action="support.case.open", subject_type="support_case",
+                    subject_id=row["id"], result="succeeded", details={"user_id": uid, "category": category})
         return {"case": saved}
 
     @router.get("/support/cases/{case_id}")
@@ -404,8 +408,16 @@ def register_platform_routes(router, repo, deps: Dict[str, Any]) -> None:
             if not await store.get_case(case_id):
                 raise HTTPException(status_code=404, detail="Case not found")
             await audit_required(request, action="support.case.note", subject_type="support_case", subject_id=case_id,
-                                 result="succeeded", details={"length": len(text)})
-            return {"note": await store.add_note(case_id, admin["user_id"], text)}
+                                 result="requested", details={"length": len(text)})
+            try:
+                saved_note = await store.add_note(case_id, admin["user_id"], text)
+            except AdminStoreUnavailable:
+                await audit(request, required=False, action="support.case.note", subject_type="support_case",
+                            subject_id=case_id, result="failed", details={"length": len(text), "error": "store_unavailable"})
+                raise
+            await audit(request, required=False, action="support.case.note", subject_type="support_case",
+                        subject_id=case_id, result="succeeded", details={"length": len(text)})
+            return {"note": saved_note}
         except AdminStoreUnavailable:
             raise _unavailable("Support cases")
 
@@ -428,10 +440,18 @@ def register_platform_routes(router, repo, deps: Dict[str, Any]) -> None:
                                  reason=resolution)
             patch = {"status": to, "resolution": resolution,
                      "resolved_at": datetime.now(timezone.utc).isoformat() if to == "resolved" else None}
-            return {"case": await store.update_case(case_id, patch, expected)}
+            updated = await store.update_case(case_id, patch, expected)
+            await audit(request, required=False, action=f"support.case.{to}", subject_type="support_case",
+                        subject_id=case_id, result="succeeded", before={"status": cur["status"]},
+                        after={"status": to}, reason=resolution)
+            return {"case": updated}
         except ConflictError:
+            await audit(request, required=False, action=f"support.case.{to}", subject_type="support_case",
+                        subject_id=case_id, result="failed", details={"error": "version_conflict"})
             raise HTTPException(status_code=409, detail="The case changed meanwhile. Reload and try again.")
         except AdminStoreUnavailable:
+            await audit(request, required=False, action=f"support.case.{to}", subject_type="support_case",
+                        subject_id=case_id, result="failed", details={"error": "store_unavailable"})
             raise _unavailable("Support cases")
 
     # ===================================================================== feature flags
@@ -474,9 +494,17 @@ def register_platform_routes(router, repo, deps: Dict[str, Any]) -> None:
             await store.put_flag(key, {"enabled": enabled, "rollout_percent": rollout, "platforms": platforms},
                                  admin["user_id"], expected)
         except ConflictError:
+            await audit(request, required=False, action="flags.update", subject_type="flag",
+                        subject_id=key, result="failed", details={"error": "version_conflict"})
             raise HTTPException(status_code=409, detail="This flag changed meanwhile. Reload and try again.")
         except AdminStoreUnavailable:
+            await audit(request, required=False, action="flags.update", subject_type="flag",
+                        subject_id=key, result="failed", details={"error": "store_unavailable"})
             raise _unavailable("Feature flags")
+        await audit(request, required=False, action="flags.update", subject_type="flag", subject_id=key,
+                    result="succeeded", reason=reason,
+                    before={k: before[k] for k in ("enabled", "rollout_percent", "platforms")},
+                    after={"enabled": enabled, "rollout_percent": rollout, "platforms": platforms})
         _FLAG_CACHE.pop(id(store), None)
         return flag_value(await store.list_flags(), key)
 
@@ -535,9 +563,15 @@ def register_platform_routes(router, repo, deps: Dict[str, Any]) -> None:
         await audit_required(request, action="announcements.create", subject_type="announcement", subject_id=row["id"],
                              result="requested", after={k: row[k] for k in ("title", "body", "audience", "platforms")})
         try:
-            return {"announcement": await store.insert_announcement(row)}
+            saved_ann = await store.insert_announcement(row)
         except AdminStoreUnavailable:
+            await audit(request, required=False, action="announcements.create", subject_type="announcement",
+                        subject_id=row["id"], result="failed", details={"error": "store_unavailable"})
             raise _unavailable("Announcements")
+        await audit(request, required=False, action="announcements.create", subject_type="announcement",
+                    subject_id=row["id"], result="succeeded",
+                    after={k: row[k] for k in ("title", "body", "audience", "platforms")})
+        return {"announcement": saved_ann}
 
     async def _ann(ann_id: str) -> Dict[str, Any]:
         try:
@@ -560,11 +594,20 @@ def register_platform_routes(router, repo, deps: Dict[str, Any]) -> None:
                              after={"status": patch.get("status", a["status"]),
                                     **{k: v for k, v in patch.items() if k in ("title", "body", "audience", "starts_at", "ends_at")}})
         try:
-            return {"announcement": await store.update_announcement(a["id"], patch, expected)}
+            saved_ann = await store.update_announcement(a["id"], patch, expected)
         except ConflictError:
+            await audit(request, required=False, action=action, subject_type="announcement",
+                        subject_id=a["id"], result="failed", details={"error": "version_conflict"})
             raise HTTPException(status_code=409, detail="The announcement changed meanwhile. Reload and try again.")
         except AdminStoreUnavailable:
+            await audit(request, required=False, action=action, subject_type="announcement",
+                        subject_id=a["id"], result="failed", details={"error": "store_unavailable"})
             raise _unavailable("Announcements")
+        await audit(request, required=False, action=action, subject_type="announcement",
+                    subject_id=a["id"], result="succeeded", reason=reason,
+                    before={"status": a["status"]},
+                    after={"status": patch.get("status", a["status"])})
+        return {"announcement": saved_ann}
 
     @router.get("/announcements/{ann_id}")
     async def get_announcement(ann_id: str, admin: dict = Depends(get_current_admin)):
