@@ -6,16 +6,21 @@ Companion report: [NVIDIA Full Catalogue Benchmark](./NVIDIA_FULL_CATALOGUE_BENC
 
 ## 1. Dependency strategy
 
-PR #72 is **open and unmerged**. It was mergeable and based on `0ea95fb`, the current `origin/main`.
+**At the start of this work PR #72 was open and unmerged**, mergeable and based on `0ea95fb`, then the tip of `origin/main`. Per the brief, this branch was created as a **documented dependent branch on PR #72's HEAD (`c593691`)** rather than on `main`, so none of its work could be discarded. No PR was merged by this work.
 
-This branch is a **documented dependent branch built on PR #72's HEAD (`c593691`)**, not on `origin/main`. No PR was merged. PR #72's work is preserved in full and extended, not discarded:
+**PR #72 was then merged by its owner at 15:43 UTC, mid-run** (merge commit `5551cb7`), together with PRs #68, #69, #70, #71 and #73. `origin/main` was therefore integrated with a **merge commit** (`d235950`), not a rebase, so nothing from those six PRs is dropped. Two consequences:
+
+- PR #72 gained a follow-up commit (`b5a3f18`) that fixed the same four frontend assertions this branch had already fixed. The three resulting conflicts were all in frontend tests and were resolved in favour of the 3.1 tab order; `scroll-reset.test.mjs` kept this branch's `reExportTarget` helper, which is behaviourally equivalent to main's inline version.
+- PR #71 introduced `048_durable_embedding_jobs_and_review_indexes.sql`, so **the syllabus migration was renumbered 048 → 049** across the migration, its rollback, `verify/049_functional_check.sql` and every internal reference.
+
+PR #72's work is preserved in full and extended, not discarded:
 
 - PR #72 made Raman a bottom-tab destination and hid Discover. 3.1 keeps Raman as a tab, restores Discover as a visible tab, and moves Saved out of the bar instead.
 - PR #72's safe-area tab-bar treatment (`useSafeAreaInsets`, `height: BAR + insets.bottom`) is preserved verbatim.
 - PR #72's `frontend/app/(tabs)/raman.tsx` re-export, `RamanCompanion.tsx`, `Screen.tsx` changes, `indian_exam_content.py` additions, admin-web exam/vocabulary page changes and `test_px3_syllabus_bolt.py` are all untouched.
 - Four tests PR #72 left red (tab order, settings titles, a stale home skeleton height, and route coverage for the new re-export) are now green, with the expected values corrected rather than the assertions weakened.
 
-**If PR #72 is merged first,** this branch rebases cleanly onto `main`. **If PR #72 is closed without merging,** this branch must not be merged as-is — it carries PR #72's commit.
+After the merge, this branch contains `origin/main` in full and is ready to review on its own.
 
 ## 2. Navigation
 
@@ -206,7 +211,8 @@ New reusable system: `backend/ai/catalogue.py` (discovery, classification, probe
 
 | Suite | Result |
 |---|---|
-| Backend, the full CI file list (175 files) | **2,555 passed, 288 skipped, 0 failed** (414 s) |
+| Backend, the CI `pytest -q` file list (175 files), post-merge | **2,555 passed, 288 skipped, 0 failed** (391 s) |
+| Backend, the CI `pytest -v` quality-gate block (10 files, incl. the three new remediation modules from PRs #70/#71/#73) | **97 passed, 1 skipped, 0 failed** |
 | `test_exam_syllabus_library.py` | 23 passed |
 | `test_admin_syllabus.py` | 27 passed |
 | `test_raman_syllabus.py` | 27 passed |
@@ -217,6 +223,7 @@ New reusable system: `backend/ai/catalogue.py` (discovery, classification, probe
 | Admin Web `npm run lint` | clean |
 | Admin Web `npm run typecheck` | clean |
 | Admin Web `npm run test` (unit + UI) | 30 + 60 passed |
+| New tests added by this branch | 172 passed, 10 skipped (23 syllabus library, 27 admin syllabus, 27 Raman syllabus, 31 catalogue, 64 scoring, 10 PG-gated) |
 | Secret scan (`scripts/secret_check.py`, all files) | clean |
 | Secret-checker self-tests | 10 passed |
 
@@ -257,4 +264,4 @@ Nothing in this branch touches production. Confirmed:
 **Platform**
 9. Run the PostgreSQL 16/17 jobs and `gitleaks` in CI, which this sandbox could not.
 10. Verify the centre Raman tab visually on Android, iOS 26+ and web.
-11. Decide PR #72 before this branch: merge it first, then rebase this one.
+11. Re-run the backend suite after merge; `origin/main` moved six PRs forward during this work and was integrated at `d235950`.
