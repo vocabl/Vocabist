@@ -67,6 +67,13 @@ rolled back). CI: `tests/test_pg_admin2_schema.py`. Until 045 is applied, Admin 
 that need the audit log or step-up (503) and logs the rest. **Not applied anywhere**; applying it needs PD-01
 (read-only verification of 025-044), a backup, a staging rehearsal and owner approval.
 
+`proposed/046_admin_platform.sql` (needs 045) creates `platform_flags` (a CHECK refuses names of protected areas:
+XP, FSRS, entitlements, TTS, Lightning/Bolt, routing, budgets, roles), `announcements`, `support_cases`,
+`support_case_notes` (append-only) and `admin_metrics(date, date)` (aggregate counts from existing tables; service_role
+only). Rollback drops the function and the flags (flags fall back to their code defaults) and keeps announcements and
+support notes under a `_rolled_back_046` suffix. Verify: `verify/046_functional_check.sql`. CI:
+`tests/test_pg_admin2_platform.py` (metrics checked against hand-computed values). **Not applied anywhere.**
+
 ---
 
 ## How to Run
