@@ -38,6 +38,40 @@ are server-side. Never prefix them with `NEXT_PUBLIC_`.
 | `ADMIN_WEB_ORIGIN` | yes for a custom domain | The site's public origin, for example `https://vocabist-admin.vercel.app`. Comma-separate several origins. The deployment's own Vercel hosts (`VERCEL_URL`, `VERCEL_BRANCH_URL`, `VERCEL_PROJECT_PRODUCTION_URL`) are accepted automatically. |
 | `ADMIN_SESSION_MAX_AGE_MINUTES` | no | Session cookie lifetime, 15–1,440 (default 480). |
 | `VOCABIST_API_TIMEOUT_MS` | no | Backend timeout, 2,000–60,000 (default 15,000). |
+| `ADMIN_WEB_GOOGLE_CLIENT_ID` | no | Google **web** OAuth client id (`…apps.googleusercontent.com`) for administrators who sign in with Google only. Unset: no Google button, and Google-only administrators are told that step-up is unavailable here (nothing is weakened on the backend). See section 2.1. |
+
+### 2.1 Google sign-in and step-up (Google-only administrators)
+
+Setting `ADMIN_WEB_GOOGLE_CLIENT_ID` adds "Sign in with Google" to the login page and Google
+re-authentication to the step-up dialog. The site then also sends, automatically:
+
+* CSP additions (only while the id is set): `script-src https://accounts.google.com/gsi/client`,
+  `frame-src https://accounts.google.com/gsi/`, `connect-src https://accounts.google.com/gsi/`,
+  `style-src https://accounts.google.com/gsi/style`. Without the id, `frame-src 'none'` and nothing
+  from Google is allowed.
+* `Cross-Origin-Opener-Policy: same-origin-allow-popups` (Google's popup needs its opener);
+  `same-origin` otherwise.
+
+Google Cloud (Google Auth Platform) for that client:
+
+1. A **Web application** client. Authorised JavaScript origins: every `ADMIN_WEB_ORIGIN`
+   (for example `https://vocabist-admin.vercel.app`). No redirect URI is needed (popup mode).
+2. The app is **published and verified**, and **Settings → Advanced → Session age claims** is on.
+   Without it Google sends no `auth_time`, and the backend refuses every Google step-up
+   (`google_not_fresh`). Google sign-in to the console still works.
+
+Backend (Render), in the same deployment:
+
+* `GOOGLE_OAUTH_CLIENT_IDS` includes this web client id (audience check).
+* `ADMIN_GOOGLE_SUBJECTS="user_id:google_sub,…"` links each Google-only administrator to exactly one
+  Google account (`sub`, not email). An administrator without an entry cannot use Google, either to
+  sign in here or to step up.
+
+What the backend checks: RS256 signature against Google's keys, issuer, audience, expiry, verified
+email, the linked subject, the administrator allowlist, and a nonce. Sign-in: the nonce this site put
+in an HttpOnly, 10-minute, single-use cookie. Step-up: a session-bound nonce from
+`GET /api/admin/step-up/nonce`, accepted once, and `auth_time` at most 10 minutes old. The console's
+Google sign-in never creates an account.
 
 No Supabase keys, database URLs or backend secrets are needed. Never add them to this project.
 
