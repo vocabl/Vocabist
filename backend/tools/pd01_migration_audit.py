@@ -210,7 +210,7 @@ MIGRATION_SPECS: List[Dict[str, Any]] = [
         "predecessors": ["003"],
         "checks": [
             ("fn:increment_user_xp_hardened", "EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='increment_user_xp' AND p.prosecdef AND 'search_path=pg_catalog' = ANY(p.proconfig))"),
-            ("priv:increment_user_xp_no_public", "NOT has_function_privilege('public', 'public.increment_user_xp(text,integer)', 'EXECUTE')"),
+            ("priv:increment_user_xp_no_public", "EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid = to_regprocedure('public.increment_user_xp(text,integer)') AND NOT has_function_privilege('public', p.oid, 'EXECUTE'))"),
         ],
     },
     {
