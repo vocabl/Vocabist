@@ -61,7 +61,29 @@ export function setSessionEndHandler(fn: (reason: 'expired' | 'forbidden') => vo
   onSessionEnd = fn;
 }
 
-export async function request<T>(url: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+let onStepUp: ((permission: string | null) => Promise<boolean>) | null = null;
+/** Called once by the app shell: shows the re-authentication dialog; resolves true when step-up succeeded. */
+export function setStepUpHandler(fn: ((permission: string | null) => Promise<boolean>) | null): void {
+  onStepUp = fn;
+}
+
+type RequestInit2 = { method?: string; body?: unknown; signal?: AbortSignal; noStepUp?: boolean };
+
+/** A state-changing call refused with step_up_required is retried once, after the administrator re-authenticated. */
+export async function request<T>(url: string, init: RequestInit2 = {}): Promise<T> {
+  try {
+    return await requestOnce<T>(url, init);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 403 && e.code === 'step_up_required' && onStepUp && !init.noStepUp) {
+      const permission = typeof (e.detail as { permission?: unknown } | null)?.permission === 'string'
+        ? String((e.detail as { permission: string }).permission) : null;
+      if (await onStepUp(permission)) return requestOnce<T>(url, init);
+    }
+    throw e;
+  }
+}
+
+async function requestOnce<T>(url: string, init: RequestInit2 = {}): Promise<T> {
   const method = init.method ?? 'GET';
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (method !== 'GET') headers['x-vocabist-csrf'] = csrfToken();
@@ -103,6 +125,6 @@ export function adminGet<T>(path: string, query?: Query, signal?: AbortSignal): 
   return request<T>(`/api/proxy/admin/${path}${qs(query)}`, { signal });
 }
 
-export function adminSend<T>(method: 'POST' | 'PATCH' | 'PUT', path: string, body?: unknown): Promise<T> {
-  return request<T>(`/api/proxy/admin/${path}`, { method, body: body ?? {} });
+export function adminSend<T>(method: 'POST' | 'PATCH' | 'PUT', path: string, body?: unknown, opts: { noStepUp?: boolean } = {}): Promise<T> {
+  return request<T>(`/api/proxy/admin/${path}`, { method, body: body ?? {}, noStepUp: opts.noStepUp });
 }

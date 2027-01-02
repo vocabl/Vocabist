@@ -1362,8 +1362,14 @@ def build_social_router(
         if not is_admin_user(user):
             raise HTTPException(status_code=403, detail="Moderator/admin access required.")
         action = str(body.get("action") or "").strip().lower()
-        if action not in ("dismiss", "remove_content", "restrict", "escalate"):
-            raise HTTPException(status_code=422, detail="action must be dismiss, remove_content, restrict, or escalate.")
+        if action == "restrict":
+            # SEC-10 / OI-06: "restrict" changed nothing about the user while marking the report actioned.
+            # It is refused until a real, enforced and audited restriction exists (blueprint P6).
+            raise HTTPException(status_code=422, detail={
+                "code": "restrict_not_available",
+                "message": "Restricting a user is not available. Remove the content or escalate the report."})
+        if action not in ("dismiss", "remove_content", "escalate"):
+            raise HTTPException(status_code=422, detail="action must be dismiss, remove_content, or escalate.")
         note = ss.clean_text(body.get("note", ""), 500)
         srepo = _srepo()
         try:
@@ -1372,7 +1378,12 @@ def build_social_router(
                 raise HTTPException(status_code=404, detail="Report not found.")
             if rep.get("status") in ("dismissed", "actioned"):
                 raise HTTPException(status_code=409, detail="Report has already been resolved.")
-            status_map = {"dismiss": "dismissed", "remove_content": "actioned", "restrict": "actioned", "escalate": "escalated"}
+            if action == "remove_content" and rep.get("target_type") not in ("activity", "discussion"):
+                # only these two can be removed by the backend today; anything else must not read as "actioned"
+                raise HTTPException(status_code=422, detail={
+                    "code": "removal_not_supported",
+                    "message": f"Content of type {rep.get('target_type')!r} cannot be removed automatically. Escalate it."})
+            status_map = {"dismiss": "dismissed", "remove_content": "actioned", "escalate": "escalated"}
             upd = await srepo.update_report(report_id, {"status": status_map[action], "assigned_to": user["user_id"], "resolution_note": note})
             if action == "remove_content":
                 if rep["target_type"] == "activity":

@@ -326,6 +326,11 @@ async def complete_reset(repo: Any, token: str, new_password: str) -> str:
     })
     # Whoever had the old password may hold a session: sign out everywhere.
     await repo.delete_user_sessions(user_id)
+    try:   # Admin 2.0 D-09: step-up grants end with the sessions (ON DELETE CASCADE in PostgreSQL)
+        import admin_store
+        await admin_store.store_for(repo).delete_user_grants(user_id)
+    except Exception:  # noqa: BLE001
+        pass
     await repo.invalidate_password_resets(user_id, now)
     try:
         await repo.log_event(user_id, "password_reset_completed", {})

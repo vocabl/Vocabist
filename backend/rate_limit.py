@@ -138,6 +138,12 @@ POLICIES: Dict[str, Dict[str, Tuple[int, int]]] = {
     "social_dm_send": {"*": (30, MINUTE)},
     "social_report_create": {"*": (15, MINUTE)},
     "social_discover": {"*": (60, MINUTE)},
+    # Admin 2.0: failed step-up re-authentications (separate from sign-in, so they cannot lock sign-in),
+    # token-consuming admin AI routes (SEC-11) and support actions that reach a user.
+    "admin_step_up_fail": {"*": (5, 15 * MINUTE)},
+    "admin_step_up_fail_ip": {"*": (20, 15 * MINUTE)},
+    "admin_ai": {"*": (30, MINUTE)},
+    "admin_support_action": {"*": (30, HOUR)},
 }
 
 

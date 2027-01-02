@@ -14,6 +14,10 @@ httpx==0.28.1
 # Passwords: bcrypt is called directly (backend/passwords.py). passlib was
 # removed: it is unmaintained and breaks with bcrypt >= 5.
 bcrypt==4.1.3
+# Admin 2.0 Google step-up (admin_stepup.py): RS256 verification of Google ID tokens. Both were already
+# installed through supabase-auth at these versions (constraints.txt); pinned here because the API imports them.
+PyJWT==2.15.1
+cryptography==51.0.1
 python-dotenv==1.2.4
 # Database: Supabase/PostgreSQL is the only supported production database.
 # The legacy MongoDB drivers (motor, pymongo) are NOT installed in production:

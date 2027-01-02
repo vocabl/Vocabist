@@ -597,7 +597,7 @@ def test_settings_endpoints_validate_and_audit(client, caplog):
     assert client.put("/api/admin/ai/monitor/settings", json={"default_interval_s": 300}, headers=A).status_code == 200
     assert client.put("/api/admin/ai/monitor/nope", json={"enabled": True}, headers=A).status_code == 404
     assert client.put("/api/admin/ai/monitor/nemotron-bolt", json={"interval_s": 7}, headers=A).status_code == 400
-    r = client.put("/api/admin/ai/monitor/nemotron-bolt", json={"enabled": False, "interval_s": 30}, headers=A)
+    r = client.put("/api/admin/ai/monitor/nemotron-bolt", json={"enabled": False, "interval_s": 30, "reason": "test: protected model change"}, headers=A)
     assert r.status_code == 200
     row = next(m for m in r.json()["models"] if m["model"] == "nemotron-bolt")
     assert row["monitoring_enabled"] is False and row["interval_s"] == 30

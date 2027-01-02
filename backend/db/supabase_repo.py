@@ -1219,6 +1219,8 @@ class SupabaseRepository(DatabaseRepository):
 
     # Entitlements (016).
     ENTITLEMENT_GRANTS = True
+    # Admin 2.0 admin_action_log and admin_step_up_grants (proposed migration 045): admin_store.SupabaseAdminStore
+    ADMIN_V2_SQL = True
 
     async def admin_grant_entitlement(self, user_id, admin_id, days, reason):
         sb = await self._client()

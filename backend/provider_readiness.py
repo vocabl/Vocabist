@@ -87,7 +87,21 @@ def admin_readiness() -> Dict[str, Any]:
              ["admin screens"],
              "No one can use the admin screens."),
     ]
-    return {"providers": providers,
+    # Admin 2.0 (SEC-04, SEC-12, D-08): role assignment, ADMIN_USER_IDS and CORS, as counts and problems only
+    import admin_rbac
+    diag = admin_rbac.diagnostics()
+    providers.append(item(
+        "admin_roles", "Administrator roles (ADMIN_ROLES, ADMIN_USER_IDS)",
+        [] if diag["roles_configured"] else ["ADMIN_ROLES"],
+        ["every admin permission"],
+        "Roles fail closed: without a valid ADMIN_ROLES entry an administrator can sign in but holds no permission.",
+        extra=[p for p in diag["problems"] if "CORS" not in p]))
+    providers.append(item(
+        "cors_origins", "Explicit CORS origins (CORS_ORIGINS)",
+        [] if os.environ.get("CORS_ORIGINS", "*").strip() not in ("", "*") else ["CORS_ORIGINS"],
+        ["browser access to the API"],
+        "Every origin may call the API from a browser. Sessions are Bearer tokens, so this is a hardening gap, not a bypass."))
+    return {"providers": providers, "admin": diag,
             "summary": {"configured": sum(p["configured"] for p in providers), "total": len(providers)},
             "note": "Shows which settings are present, never their values. A configured provider can still "
                     "fail; use the model ping on the AI screen to test NVIDIA models."}

@@ -22,5 +22,11 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       </main>
     );
   }
-  return <AppShell email={admin.email}>{children}</AppShell>;
+  const id = admin.identity;
+  return (
+    <AppShell email={admin.email} roles={id?.roles ?? []} permissions={id?.permissions ?? []}
+      stepUpMethods={id?.stepUpMethods ?? []} configurationProblems={id?.configurationProblems ?? []}>
+      {children}
+    </AppShell>
+  );
 }

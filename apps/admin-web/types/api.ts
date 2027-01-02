@@ -29,6 +29,7 @@ export type Lifecycle = 'active' | 'inactive' | 'experimental' | 'retired';
 export type BenchmarkHeadline = { metric: string; value: number | null; scale: string; basis: string };
 
 export type ModelInfo = {
+  settings_version?: number;
   key: string; provider: string; model_id: string; display_name: string; capabilities: string[];
   enabled: boolean; status: string; status_reason?: string; last_success?: string | null;
   failure_count?: number; last_latency_ms?: number | null;

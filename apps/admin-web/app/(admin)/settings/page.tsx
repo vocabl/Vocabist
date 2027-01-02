@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Card, HealthBadge, Skeleton } from '@/components/ui/primitives';
+import { Card, Field, HealthBadge, Skeleton, Textarea } from '@/components/ui/primitives';
+import { useAdmin } from '@/components/shell/AdminContext';
 import { DataTable, PageHeader, type Column } from '@/components/ui/data';
 import { ErrorState, NotAvailable } from '@/components/ui/states';
 import { ConfirmDialog } from '@/components/ui/Dialog';
@@ -11,20 +12,32 @@ import { ApiError, adminGet, adminSend } from '@/lib/client/api';
 import { titleCase } from '@/lib/client/format';
 import type { ModelInfo, RouteInfo } from '@/types/api';
 
+const PROTECTED = new Set(['nemotron-lightning', 'nemotron-bolt']);
+
 export default function SettingsPage() {
   const toast = useToast();
   const models = useApi('models', (s) => adminGet<{ models: ModelInfo[] }>('ai/models', undefined, s));
   const routing = useApi('routing', (s) => adminGet<{ routing: RouteInfo[]; tasks: string[] }>('ai/routing', undefined, s));
   const [pending, setPending] = useState<ModelInfo | null>(null);
+  const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const { can } = useAdmin();
+  // D-11: disabling Nemotron Lightning or Bolt is a protected change (ai.protected, step-up and a reason)
+  const protectedChange = !!pending?.enabled && PROTECTED.has(pending.key);
 
   const toggle = async () => {
     if (!pending) return;
     setBusy(true);
     try {
-      await adminSend('POST', `ai/models/${encodeURIComponent(pending.key)}/toggle`, { enabled: !pending.enabled });
+      // SEC-09: the version the admin saw; a concurrent change answers 409 instead of being overwritten
+      await adminSend('POST', `ai/models/${encodeURIComponent(pending.key)}/toggle`, {
+        enabled: !pending.enabled,
+        ...(typeof pending.settings_version === 'number' ? { expected_version: pending.settings_version } : {}),
+        ...(protectedChange ? { reason: reason.trim() } : {}),
+      });
       toast.show(`${pending.display_name} ${pending.enabled ? 'disabled' : 'enabled'}.`, 'success');
       setPending(null);
+      setReason('');
       models.reload();
       routing.reload();
     } catch (e) {
@@ -39,7 +52,8 @@ export default function SettingsPage() {
     { key: 'cap', header: 'Capabilities', hideOnMobile: true, cell: (m) => m.capabilities.map(titleCase).join(', ') },
     { key: 'on', header: 'Enabled', cell: (m) => (
       <button type="button" role="switch" aria-checked={m.enabled} aria-label={`${m.enabled ? 'Disable' : 'Enable'} ${m.display_name}`}
-        onClick={() => setPending(m)}
+        onClick={() => setPending(m)} disabled={!can('ai.configure') || (m.enabled && PROTECTED.has(m.key) && !can('ai.protected'))}
+        title={PROTECTED.has(m.key) ? 'Protected model: changes need ai.protected, re-authentication and a reason' : undefined}
         className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${m.enabled ? 'bg-brand' : 'bg-border-strong'}`}>
         <span className={`inline-block h-5 w-5 transform rounded-full bg-surface-2 shadow transition-transform ${m.enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
       </button>
@@ -79,10 +93,17 @@ export default function SettingsPage() {
         </div>
       </Card>
 
-      <ConfirmDialog open={!!pending} onClose={() => setPending(null)} onConfirm={toggle} busy={busy} danger={!!pending?.enabled}
+      <ConfirmDialog open={!!pending} onClose={() => { setPending(null); setReason(''); }} onConfirm={toggle} busy={busy} danger={!!pending?.enabled}
+        confirmDisabled={protectedChange && reason.trim().length < 3}
         confirmLabel={pending?.enabled ? 'Disable' : 'Enable'} title={`${pending?.enabled ? 'Disable' : 'Enable'} ${pending?.display_name ?? ''}?`}
         description={pending?.enabled ? 'Tasks routed to this model use the next model in their chain, or fail if there is none.'
-          : 'Tasks whose routing includes this model can use it again.'} />
+          : 'Tasks whose routing includes this model can use it again.'}>
+        {protectedChange ? (
+          <Field label="Reason (required for a protected model)" htmlFor="protected-reason" hint="3–500 characters. Kept in the audit log.">
+            <Textarea id="protected-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+          </Field>
+        ) : null}
+      </ConfirmDialog>
     </>
   );
 }

@@ -28,5 +28,7 @@ export function shouldRetryQuery(failureCount: number, error: unknown, maxRetrie
 export function isSessionExpiry(status: number, path: string, sentToken: boolean): boolean {
   if (status !== 401 || !sentToken) return false;
   const p = path.split('?')[0];
-  return !p.startsWith('/auth/');
+  // Admin routes answer 401 after the 12-hour admin session limit while the learner session stays valid:
+  // that must never start the learner sign-out flow.
+  return !p.startsWith('/auth/') && !p.startsWith('/admin/');
 }
