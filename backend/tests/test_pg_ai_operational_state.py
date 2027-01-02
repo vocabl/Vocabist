@@ -621,7 +621,8 @@ def test_admin_api_audits_the_session_admin_not_the_body(db_mode, pg, monkeypatc
         row = next(x for x in r.json()["routing"] if x["task"] == "ai_coach_advanced")
         assert row["version"] >= 1 and row["updated_by"] == "user_admin_pg"
         stale = c.put("/api/admin/ai/routing", headers=h, json={"task": "ai_coach_advanced", "chain": ["nemotron-super-vl"],
-                                                                 "enabled": True, "expected_version": row["version"] - 1})
+                                                                 "enabled": True, "expected_version": row["version"] - 1,
+                                                                 "reason": "test: protected model change"})
         assert stale.status_code == 409 and stale.json()["detail"]["code"] == "ai_state_conflict"
         audit = c.get("/api/admin/ai/settings/audit?key=routing:ai_coach_advanced", headers=h).json()["audit"]
         assert audit and all(a["actor"] == "user_admin_pg" for a in audit)
