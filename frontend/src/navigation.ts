@@ -12,7 +12,7 @@ export const usesNativeTabs =
  */
 export const TABS = [
   { name: 'home', label: 'Home', icon: 'home-variant', iconOutline: 'home-variant-outline', sf: 'house.fill' },
-  { name: 'discover', label: 'Discover', icon: 'compass', iconOutline: 'compass-outline', sf: 'safari.fill' },
+  { name: 'raman', label: 'Raman', icon: 'robot-happy', iconOutline: 'robot-happy-outline', sf: 'bubble.left.and.bubble.right.fill' },
   { name: 'practice', label: 'Practice', icon: 'cards', iconOutline: 'cards-outline', sf: 'rectangle.stack.fill' },
   { name: 'saved', label: 'Saved', icon: 'bookmark', iconOutline: 'bookmark-outline', sf: 'bookmark.fill' },
   { name: 'profile', label: 'Profile', icon: 'account-circle', iconOutline: 'account-circle-outline', sf: 'person.crop.circle.fill' },

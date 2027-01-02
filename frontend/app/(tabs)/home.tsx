@@ -23,6 +23,7 @@ import { CollectionTile, type Collection } from '@/src/components/learning/Colle
 import { WordSpotlight, type SpotlightWord } from '@/src/components/learning/WordSpotlight';
 import { FeaturedReadingCard } from '@/src/components/learning/FeaturedReadingCard';
 import { RamanMascot } from '@/src/components/raman/RamanMascot';
+import { RamanCompanion } from '@/src/components/raman/RamanCompanion';
 import { readingKey, type ReadingLog } from '@/src/utils/reading';
 import { useAuth } from '@/src/auth/AuthContext';
 import { api, ApiError } from '@/src/api/client';
@@ -280,7 +281,7 @@ export default function Home() {
   })();
   const secondary = m && missionLeft > 0
     ? { label: "See today's words", onPress: () => go('/mission'), testID: 'see-plan-button' }
-    : { label: 'Explore new words', onPress: () => router.push(tabHref('discover')), testID: 'explore-button' };
+    : { label: 'Explore new words', onPress: () => router.push('/(tabs)/discover'), testID: 'explore-button' };
 
   // C. One continuation, most relevant first: unfinished session, path step, last word.
   const continuation = pickContinuation({
@@ -297,7 +298,14 @@ export default function Home() {
   };
 
   return (
-    <Screen refreshing={refreshing} onRefresh={onRefresh} testID="home-screen">
+    <Screen refreshing={refreshing} onRefresh={onRefresh} testID="home-screen" overlay={
+      <RamanCompanion tabBarHeight={56} facts={{
+        reviewsDue: s?.reviews.due ?? null,
+        wordsToday: s?.today.words_practiced ?? null,
+        continueLabel: cont ? 'Continue session' : null,
+        continueHref: cont?.kind === 'server' ? continueHref(cont.session) : cont?.kind === 'device' ? resumeHref(cont.resume) : null,
+      }} />
+    }>
       {header}
 
       {/* Word spotlight: expressive vocabulary-first discovery above the fold */}
@@ -402,7 +410,7 @@ export default function Home() {
       <Animated.View entering={enter(1)} style={styles.sectionCompact}>
         {summaryQ.isLoading || (planQ.isLoading && !m) ? (
           <View testID="home-journey-loading">
-            <Skeleton height={300} rounded={20} />
+            <Skeleton height={168} rounded={20} />
             <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }} pointerEvents="none">
               <AppText variant="label" color={colors.muted} style={{ textAlign: 'center' }}>
                 Preparing today&apos;s journey…
@@ -434,7 +442,7 @@ export default function Home() {
           })()
         ) : summaryQ.isLoading || (missionQ.isLoading && !s) ? (
           <View testID="home-journey-loading">
-            <Skeleton height={300} rounded={20} />
+            <Skeleton height={168} rounded={20} />
             <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }} pointerEvents="none">
               <AppText variant="label" color={colors.muted} style={{ textAlign: 'center' }}>
                 Preparing today&apos;s journey…
@@ -605,7 +613,7 @@ export default function Home() {
       <Animated.View entering={enter(3)} style={styles.section}>
         <SectionHeader
           title="Explore vocabulary"
-          action={{ label: 'See all', onPress: () => router.push(tabHref('discover')), testID: 'home-see-all-topics' }}
+          action={{ label: 'See all', onPress: () => router.push('/(tabs)/discover'), testID: 'home-see-all-topics' }}
         />
         {topicsQ.isLoading ? (
           <View style={{ flexDirection: 'row', gap: HOME_TOPIC_GAP }}>
@@ -699,6 +707,7 @@ const useStyles = makeStyles((t) => ({
     marginTop: 6,
   },
   greeting: {
+    fontSize: 28,
     lineHeight: 34,
   },
   avatarRing: {

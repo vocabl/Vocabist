@@ -2220,6 +2220,7 @@ def build_admin_router(repo, get_current_user):
                 w = await repo.get_word(wid)
                 if not w:
                     results["failed"] += 1
+                    results.setdefault("errors", []).append({"id": wid, "error": "Not found"})
                     continue
                 if w.get("status") not in ("REVIEW", "DRAFT"):
                     results["skipped"].append({"id": wid, "status": w.get("status")})
@@ -2228,10 +2229,13 @@ def build_admin_router(repo, get_current_user):
                                                {"action": "bulk_reject"}, w.get("status"))
                 if (r or {}).get("status") in ("changed", "unchanged"):
                     results["rejected"] += 1
+                    results.setdefault("succeeded", []).append(wid)
                 else:
                     results["failed"] += 1
-            except Exception:
+                    results.setdefault("errors", []).append({"id": wid, "error": (r or {}).get("status") or "not changed"})
+            except Exception as e:
                 results["failed"] += 1
+                results.setdefault("errors", []).append({"id": wid, "error": type(e).__name__})
         return results
 
     # -----------------------------------------------------------------------

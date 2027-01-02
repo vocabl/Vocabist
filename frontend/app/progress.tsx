@@ -156,7 +156,7 @@ export default function ProgressScreen() {
           title="Your learning journey starts here"
           description="Complete your first practice session. The words you learn, your reviews and your accuracy will appear here as you go."
           action={{ label: 'Start learning', onPress: () => go('/session?source=new'), testID: 'progress-start' }}
-          secondaryAction={{ label: 'Explore vocabulary', onPress: () => router.push(tabHref('discover')) }}
+          secondaryAction={{ label: 'Explore vocabulary', onPress: () => router.push('/(tabs)/discover') }}
         />
       </Screen>
     );

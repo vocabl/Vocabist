@@ -11,30 +11,35 @@ type Props = {
   onRefresh?: () => void;
   testID?: string;
   contentStyle?: StyleProp<ViewStyle>;
+  /** Drawn above the scroll content (for example the Raman bubble). Not inside the scroller. */
+  overlay?: React.ReactNode;
 };
 
 /**
  * Standard scrolling screen for tab destinations: warm surface, top safe area,
  * shared horizontal padding, and content capped/centred on wide screens.
- * The tab bar already handles the bottom inset.
+ * Bottom inset is the tab bar's job (it includes the system navigation inset).
  */
-export function Screen({ children, refreshing = false, onRefresh, testID, contentStyle }: Props) {
+export function Screen({ children, refreshing = false, onRefresh, testID, contentStyle, overlay }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <ScrollView
-      testID={testID}
-      style={styles.container}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }, contentStyle]}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      refreshControl={
-        onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} colors={[colors.brand]} /> : undefined
-      }
-    >
-      {children}
-    </ScrollView>
+    <View style={styles.container}>
+      <ScrollView
+        testID={testID}
+        style={styles.container}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: 28 }, contentStyle]}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} colors={[colors.brand]} /> : undefined
+        }
+      >
+        {children}
+      </ScrollView>
+      {overlay}
+    </View>
   );
 }
 

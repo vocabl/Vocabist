@@ -590,6 +590,67 @@ def get_populated_sources_for_exam(exam_slug: Optional[str] = None) -> List[Dict
     return [dict(s) for s in srcs]
 
 
+def syllabus_generation_status() -> Dict[str, Any]:
+    """Truthful syllabus inventory from the versioned dataset shipped with the backend.
+
+    This does not query a live database and does not start generation. A topic exists only when it is
+    in the dataset. Review status is the dataset's own field, not a persisted admin decision.
+    """
+    data = load_populated_dataset()
+    topics = list(data.get("syllabus_topics") or [])
+    registered = sorted(set(OFFICIAL_DOMAINS) | {str(t.get("exam_slug") or "") for t in topics if t.get("exam_slug")})
+    by: Dict[str, Dict[str, int]] = {}
+    for slug in registered:
+        by[slug] = {"topics": 0, "pending_review": 0, "research": 0, "approved": 0, "other": 0, "explicit_syllabus": 0}
+    for t in topics:
+        slug = str(t.get("exam_slug") or "")
+        if slug not in by:
+            by[slug] = {"topics": 0, "pending_review": 0, "research": 0, "approved": 0, "other": 0, "explicit_syllabus": 0}
+            registered.append(slug)
+        row = by[slug]
+        row["topics"] += 1
+        st = str(t.get("review_status") or "research").lower()
+        if st in ("pending_review", "research", "approved"):
+            row[st] += 1
+        else:
+            row["other"] += 1
+        if t.get("topic_origin") == "explicit_syllabus":
+            row["explicit_syllabus"] += 1
+    exams = []
+    for slug in sorted(by):
+        row = by[slug]
+        if row["topics"] == 0:
+            state = "not_generated"
+        elif row["approved"] == row["topics"]:
+            state = "approved"
+        elif row["research"] == row["topics"]:
+            state = "research"
+        else:
+            state = "awaiting_review"
+        exams.append({"exam_slug": slug, "state": state, **row, "generated": row["topics"] > 0})
+    return {
+        "dataset_id": data.get("dataset_id"),
+        "retrieved_at": data.get("retrieved_at"),
+        "source": "repository dataset (not a live database, not a generation job)",
+        "live_database_queried": False,
+        "exams_registered": len(exams),
+        "exams_with_topics": sum(1 for e in exams if e["generated"]),
+        "exams_not_generated": sum(1 for e in exams if not e["generated"]),
+        "topics_total": len(topics),
+        "topics_pending_review": sum(e["pending_review"] for e in exams),
+        "topics_research": sum(e["research"] for e in exams),
+        "topics_approved": sum(e["approved"] for e in exams),
+        "topics_explicit_syllabus": sum(e["explicit_syllabus"] for e in exams),
+        "failed_generation_jobs": None,
+        "generation_jobs": {
+            "available": False,
+            "reason": "This pipeline stores syllabi in the versioned dataset. There is no syllabus generation-job table to count failures from.",
+        },
+        "note": "Nothing here is published to learners unless the dataset itself marks it approved. Human review stays mandatory.",
+        "exams": exams,
+    }
+
+
 def get_syllabus_for_exam(exam_slug: str) -> List[Dict[str, Any]]:
     slug = str(exam_slug or "").strip().lower()
     data = load_populated_dataset()
