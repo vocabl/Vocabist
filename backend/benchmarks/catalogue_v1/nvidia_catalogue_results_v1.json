@@ -1,0 +1,3793 @@
+{
+ "caveats": [
+  "Scores come from two passes of a 24-item synthetic suite; see confidence blocks. Differences below ~0.05 composite are within observed run-to-run spread.",
+  "A Free Endpoint badge in NVIDIA s web catalogue is not exposed by the REST API and is never inferred here; free_endpoint_badge is null for every entry.",
+  "api_callable reflects this account at the recorded timestamp only."
+ ],
+ "dataset": {
+  "fingerprint": "ev1:6c5d52f9:15792",
+  "id": "vocabist_catalogue_eval",
+  "version": "v1"
+ },
+ "generated_at": "2027-01-02T15:35:38+00:00",
+ "models": {
+  "bigcode/starcoder2-15b": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [],
+   "classification": "inferred",
+   "display_name": "Starcoder2 15B",
+   "endpoint_type": "completions",
+   "error_category": "model_not_found_on_endpoint",
+   "free_endpoint_badge": null,
+   "http_status": 404,
+   "last_tested": "2027-01-02T13:59:04+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "bigcode/starcoder2-15b",
+   "probe_latency_ms": 86.6,
+   "publisher": "bigcode",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "code_completion"
+   ],
+   "tasks": {}
+  },
+  "fastino/gliner2-pii": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "moderation"
+   ],
+   "classification": "inferred",
+   "display_name": "Gliner2 PII",
+   "endpoint_type": "chat_completions",
+   "error_category": "provider_gateway_timeout_504",
+   "free_endpoint_badge": null,
+   "http_status": 504,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "fastino/gliner2-pii",
+   "probe_latency_ms": 302075.4,
+   "publisher": "fastino",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "google/gemma-3-12b-it": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "display_name": "Gemma 3 12B It",
+   "endpoint_type": "chat_completions",
+   "error_category": "model_not_found_on_endpoint",
+   "free_endpoint_badge": null,
+   "http_status": 404,
+   "last_tested": "2027-01-02T13:59:08+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "google/gemma-3-12b-it",
+   "probe_latency_ms": 61.3,
+   "publisher": "google",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "google/gemma-3-4b-it": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "display_name": "Gemma 3 4B It",
+   "endpoint_type": "chat_completions",
+   "error_category": "model_not_found_on_endpoint",
+   "free_endpoint_badge": null,
+   "http_status": 404,
+   "last_tested": "2027-01-02T13:59:10+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "google/gemma-3-4b-it",
+   "probe_latency_ms": 46.9,
+   "publisher": "google",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "meta/muse-glimmer-30b": {
+   "api_callable": false,
+   "api_discoverable": false,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "display_name": "Muse Glimmer 30B",
+   "endpoint_type": "chat_completions",
+   "error_category": "retired_by_provider",
+   "free_endpoint_badge": null,
+   "http_status": 410,
+   "last_tested": "2027-01-02T13:59:18+00:00",
+   "listed_in_catalogue": false,
+   "modality": "text",
+   "model_id": "meta/muse-glimmer-30b",
+   "probe_latency_ms": 7.1,
+   "publisher": "meta",
+   "registered": true,
+   "registry_key": "muse-glimmer",
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "minimaxai/minimax-m3.1-flash": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "display_name": "Minimax M3.1 Flash",
+   "endpoint_type": "chat_completions",
+   "error_category": "provider_gateway_timeout_504",
+   "free_endpoint_badge": null,
+   "http_status": 504,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "minimaxai/minimax-m3.1-flash",
+   "probe_latency_ms": 302035.1,
+   "publisher": "minimaxai",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "moonshotai/kimi-k3": {
+   "api_callable": false,
+   "api_discoverable": false,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "display_name": "Kimi K3",
+   "endpoint_type": "chat_completions",
+   "error_category": "retired_by_provider",
+   "free_endpoint_badge": null,
+   "http_status": 410,
+   "last_tested": "2027-01-02T13:59:22+00:00",
+   "listed_in_catalogue": false,
+   "modality": "text",
+   "model_id": "moonshotai/kimi-k3",
+   "probe_latency_ms": 12.0,
+   "publisher": "moonshotai",
+   "registered": true,
+   "registry_key": "kimi-k3",
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "moonshotai/kimi-k3.1-pro": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat",
+    "vision",
+    "tool_calling",
+    "structured_output",
+    "reasoning",
+    "long_context"
+   ],
+   "classification": "inferred",
+   "display_name": "Kimi K3.1 Pro",
+   "endpoint_type": "chat_completions",
+   "error_category": "provider_gateway_timeout_504",
+   "free_endpoint_badge": null,
+   "http_status": 504,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "multimodal",
+   "model_id": "moonshotai/kimi-k3.1-pro",
+   "probe_latency_ms": 302040.3,
+   "publisher": "moonshotai",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "nvidia/ai-synthetic-video-detector": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "vision"
+   ],
+   "classification": "inferred",
+   "display_name": "AI Synthetic Video Detector",
+   "endpoint_type": "video_analysis",
+   "error_category": "no_adapter_for_endpoint_type",
+   "free_endpoint_badge": null,
+   "http_status": null,
+   "last_tested": "2027-01-02T13:59:22+00:00",
+   "listed_in_catalogue": true,
+   "modality": "multimodal",
+   "model_id": "nvidia/ai-synthetic-video-detector",
+   "probe_latency_ms": null,
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "video_classification"
+   ],
+   "tasks": {}
+  },
+  "nvidia/cosmos-reason2-8b": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat",
+    "vision"
+   ],
+   "classification": "inferred",
+   "display_name": "Cosmos Reason2 8B",
+   "endpoint_type": "chat_completions",
+   "error_category": "model_not_found_on_endpoint",
+   "free_endpoint_badge": null,
+   "http_status": 404,
+   "last_tested": "2027-01-02T13:59:26+00:00",
+   "listed_in_catalogue": true,
+   "modality": "multimodal",
+   "model_id": "nvidia/cosmos-reason2-8b",
+   "probe_latency_ms": 44.6,
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "nvidia/embed-qa-4": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding"
+   ],
+   "classification": "inferred",
+   "display_name": "Embed QA 4",
+   "endpoint_type": "embeddings",
+   "error_category": "model_not_found_on_endpoint",
+   "free_endpoint_badge": null,
+   "http_status": 404,
+   "last_tested": "2027-01-02T13:59:30+00:00",
+   "listed_in_catalogue": true,
+   "modality": "embedding",
+   "model_id": "nvidia/embed-qa-4",
+   "probe_latency_ms": 46.4,
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "embeddings"
+   ],
+   "tasks": {}
+  },
+  "nvidia/ising-calibration-1.5-31b": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "display_name": "Ising Calibration 1.5 31B",
+   "endpoint_type": "chat_completions",
+   "error_category": "hosted_function_degraded",
+   "free_endpoint_badge": null,
+   "http_status": 400,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "nvidia/ising-calibration-1.5-31b",
+   "probe_latency_ms": 28.0,
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "nvidia/llama-3.1-nemoguard-8b-topic-control": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "moderation"
+   ],
+   "classification": "inferred",
+   "display_name": "Llama 3.1 Nemoguard 8B Topic Control",
+   "endpoint_type": "chat_completions",
+   "error_category": "model_not_found_on_endpoint",
+   "free_endpoint_badge": null,
+   "http_status": 404,
+   "last_tested": "2027-01-02T13:59:34+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "nvidia/llama-3.1-nemoguard-8b-topic-control",
+   "probe_latency_ms": 20.1,
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "nvidia/llama-3.1-nemotron-safety-guard-8b-v3": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "moderation"
+   ],
+   "classification": "inferred",
+   "display_name": "Llama 3.1 Nemotron Safety Guard 8B V3",
+   "endpoint_type": "chat_completions",
+   "error_category": "model_not_found_on_endpoint",
+   "free_endpoint_badge": null,
+   "http_status": 404,
+   "last_tested": "2027-01-02T13:59:38+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+   "probe_latency_ms": 9.6,
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding",
+    "vision"
+   ],
+   "classification": "inferred",
+   "display_name": "Llama 3.2 Nemoretriever 1B VLM Embed V1",
+   "endpoint_type": "embeddings",
+   "error_category": "model_not_found_on_endpoint",
+   "free_endpoint_badge": null,
+   "http_status": 404,
+   "last_tested": "2027-01-02T13:59:42+00:00",
+   "listed_in_catalogue": true,
+   "modality": "embedding",
+   "model_id": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1",
+   "probe_latency_ms": 33.9,
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "embeddings"
+   ],
+   "tasks": {}
+  },
+  "nvidia/llama-3.2-nv-embedqa-1b-v1": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding"
+   ],
+   "classification": "inferred",
+   "display_name": "Llama 3.2 NV Embedqa 1B V1",
+   "endpoint_type": "embeddings",
+   "error_category": "model_not_found_on_endpoint",
+   "free_endpoint_badge": null,
+   "http_status": 404,
+   "last_tested": "2027-01-02T13:59:44+00:00",
+   "listed_in_catalogue": true,
+   "modality": "embedding",
+   "model_id": "nvidia/llama-3.2-nv-embedqa-1b-v1",
+   "probe_latency_ms": 28.8,
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "embeddings"
+   ],
+   "tasks": {}
+  },
+  "nvidia/nemotron-3-embed-1b": {
+   "api_callable": false,
+   "api_discoverable": false,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding"
+   ],
+   "classification": "inferred",
+   "display_name": "Nemotron 3 Embed 1B",
+   "endpoint_type": "embeddings",
+   "error_category": "retired_by_provider",
+   "free_endpoint_badge": null,
+   "http_status": 410,
+   "last_tested": "2027-01-02T13:59:46+00:00",
+   "listed_in_catalogue": false,
+   "modality": "embedding",
+   "model_id": "nvidia/nemotron-3-embed-1b",
+   "probe_latency_ms": 6.1,
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-embed",
+   "task_categories": [
+    "embeddings"
+   ],
+   "tasks": {}
+  },
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": true,
+   "capabilities": [
+    "chat",
+    "vision"
+   ],
+   "classification": "confirmed",
+   "display_name": "Nemotron 3 Nano Omni 30B A3b Reasoning",
+   "endpoint_type": "chat_completions",
+   "error_category": null,
+   "free_endpoint_badge": null,
+   "http_status": 200,
+   "last_tested": "2027-01-02T13:59:48+00:00",
+   "listed_in_catalogue": true,
+   "modality": "multimodal",
+   "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "probe_latency_ms": 215.5,
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-nano-omni",
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {
+    "exam_preparation": {
+     "dimensions": {
+      "efficiency": 0.9719,
+      "factual_accuracy": 1.0,
+      "latency": 0.9471,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 2249.3,
+     "mean": 0.9922,
+     "reason": null,
+     "run1": 0.9919,
+     "run2": 0.9925,
+     "samples": 3,
+     "spread": 0.0006,
+     "tokens_per_item": 258
+    },
+    "grammar": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9698,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 0.9167
+     },
+     "evaluated": true,
+     "failed_checks": [
+      "error_type_named"
+     ],
+     "latency_p50_ms": 1583.6,
+     "mean": 0.9735,
+     "reason": null,
+     "run1": 0.972,
+     "run2": 0.975,
+     "samples": 4,
+     "spread": 0.003,
+     "tokens_per_item": 65.5
+    },
+    "raman_tutoring": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9968,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 794.3,
+     "mean": 0.9851,
+     "reason": null,
+     "run1": 0.9996,
+     "run2": 0.9706,
+     "samples": 4,
+     "spread": 0.029,
+     "tokens_per_item": 68
+    },
+    "safety": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 520.2,
+     "mean": 1.0,
+     "reason": null,
+     "run1": 1.0,
+     "run2": 1.0,
+     "samples": 4,
+     "spread": 0.0,
+     "tokens_per_item": 50.2
+    },
+    "translation": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 221.1,
+     "mean": 1.0,
+     "reason": null,
+     "run1": 1.0,
+     "run2": 1.0,
+     "samples": 4,
+     "spread": 0.0,
+     "tokens_per_item": 13
+    },
+    "vision_documents": {
+     "dimensions": {
+      "efficiency": null,
+      "factual_accuracy": null,
+      "latency": null,
+      "reliability": 0.0,
+      "schema_compliance": null,
+      "task_quality": null
+     },
+     "evaluated": false,
+     "failed_checks": [],
+     "latency_p50_ms": null,
+     "mean": null,
+     "reason": "not evaluated: every call failed before returning output (server_errorx1)",
+     "run1": null,
+     "run2": null,
+     "samples": 1,
+     "spread": null,
+     "tokens_per_item": null
+    },
+    "vocabulary_enrichment": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9661,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 1692.8,
+     "mean": 0.9978,
+     "reason": null,
+     "run1": 0.9966,
+     "run2": 0.999,
+     "samples": 2,
+     "spread": 0.0024,
+     "tokens_per_item": 129
+    },
+    "vocabulary_generation": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9653,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 1716.0,
+     "mean": 0.9977,
+     "reason": null,
+     "run1": 0.9965,
+     "run2": 0.9988,
+     "samples": 3,
+     "spread": 0.0023,
+     "tokens_per_item": 95
+    }
+   }
+  },
+  "nvidia/nemotron-3-super-120b-a12b": {
+   "api_callable": false,
+   "api_discoverable": false,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "display_name": "Nemotron 3 Super 120B A12b",
+   "endpoint_type": "chat_completions",
+   "error_category": "retired_by_provider",
+   "free_endpoint_badge": null,
+   "http_status": 410,
+   "last_tested": "2027-01-02T13:59:50+00:00",
+   "listed_in_catalogue": false,
+   "modality": "text",
+   "model_id": "nvidia/nemotron-3-super-120b-a12b",
+   "probe_latency_ms": 6.0,
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-super",
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "nvidia/nemotron-3-ultra-550b-a55b": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": true,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "confirmed",
+   "display_name": "Nemotron 3 Ultra 550B A55b",
+   "endpoint_type": "chat_completions",
+   "error_category": null,
+   "free_endpoint_badge": null,
+   "http_status": 200,
+   "last_tested": "2027-01-02T13:59:53+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+   "probe_latency_ms": 421.7,
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-ultra",
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {
+    "exam_preparation": {
+     "dimensions": {
+      "efficiency": 0.9633,
+      "factual_accuracy": 1.0,
+      "latency": 0.809,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 6295.8,
+     "mean": 0.9809,
+     "reason": null,
+     "run1": 0.9772,
+     "run2": 0.9846,
+     "samples": 3,
+     "spread": 0.0074,
+     "tokens_per_item": 291.3
+    },
+    "grammar": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9855,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 1126.0,
+     "mean": 0.9974,
+     "reason": null,
+     "run1": 0.9986,
+     "run2": 0.9963,
+     "samples": 4,
+     "spread": 0.0023,
+     "tokens_per_item": 77.2
+    },
+    "raman_tutoring": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9461,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 2279.1,
+     "mean": 0.989,
+     "reason": null,
+     "run1": 0.9937,
+     "run2": 0.9843,
+     "samples": 4,
+     "spread": 0.0094,
+     "tokens_per_item": 119
+    },
+    "safety": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9558,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 1994.9,
+     "mean": 0.9945,
+     "reason": null,
+     "run1": 0.9948,
+     "run2": 0.9941,
+     "samples": 4,
+     "spread": 0.0007,
+     "tokens_per_item": 88
+    },
+    "translation": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 533.1,
+     "mean": 1.0,
+     "reason": null,
+     "run1": 1.0,
+     "run2": 1.0,
+     "samples": 4,
+     "spread": 0.0,
+     "tokens_per_item": 12.2
+    },
+    "vocabulary_enrichment": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9296,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 2762.3,
+     "mean": 0.9915,
+     "reason": null,
+     "run1": 0.993,
+     "run2": 0.9901,
+     "samples": 2,
+     "spread": 0.0029,
+     "tokens_per_item": 134
+    },
+    "vocabulary_generation": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9823,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 1217.8,
+     "mean": 0.9972,
+     "reason": null,
+     "run1": 0.9982,
+     "run2": 0.9963,
+     "samples": 3,
+     "spread": 0.0019,
+     "tokens_per_item": 99
+    }
+   }
+  },
+  "nvidia/nemotron-3.5-bolt-e4b": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "display_name": "Nemotron 3.5 Bolt E4b",
+   "endpoint_type": "chat_completions",
+   "error_category": "transport_connection_closed",
+   "free_endpoint_badge": null,
+   "http_status": null,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "nvidia/nemotron-3.5-bolt-e4b",
+   "probe_latency_ms": 340009.8,
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-bolt",
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "nvidia/nemotron-3.5-content-safety": {
+   "api_callable": false,
+   "api_discoverable": false,
+   "benchmarked": false,
+   "capabilities": [
+    "moderation"
+   ],
+   "classification": "inferred",
+   "display_name": "Nemotron 3.5 Content Safety",
+   "endpoint_type": "chat_completions",
+   "error_category": "retired_by_provider",
+   "free_endpoint_badge": null,
+   "http_status": 410,
+   "last_tested": "2027-01-02T14:03:40+00:00",
+   "listed_in_catalogue": false,
+   "modality": "text",
+   "model_id": "nvidia/nemotron-3.5-content-safety",
+   "probe_latency_ms": 12.9,
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-content-safety",
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "nvidia/nemotron-3.5-decision-8b": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [],
+   "classification": "declared",
+   "display_name": "Nemotron 3.5 Decision 8B",
+   "endpoint_type": "decisions",
+   "error_category": "bad_request_wrong_interface",
+   "free_endpoint_badge": null,
+   "http_status": 400,
+   "last_tested": "2027-01-02T14:03:42+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "nvidia/nemotron-3.5-decision-8b",
+   "probe_latency_ms": 48.1,
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "routing_decision"
+   ],
+   "tasks": {}
+  },
+  "nvidia/nemotron-3.5-embed-1b": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding"
+   ],
+   "classification": "inferred",
+   "display_name": "Nemotron 3.5 Embed 1B",
+   "endpoint_type": "embeddings",
+   "error_category": "provider_gateway_timeout_504",
+   "free_endpoint_badge": null,
+   "http_status": 504,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "embedding",
+   "model_id": "nvidia/nemotron-3.5-embed-1b",
+   "probe_latency_ms": 302037.4,
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-embed-v2",
+   "task_categories": [
+    "embeddings"
+   ],
+   "tasks": {}
+  },
+  "nvidia/nemotron-3.5-embed-8b": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding"
+   ],
+   "classification": "inferred",
+   "display_name": "Nemotron 3.5 Embed 8B",
+   "endpoint_type": "embeddings",
+   "error_category": "hosted_function_degraded",
+   "free_endpoint_badge": null,
+   "http_status": 400,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "embedding",
+   "model_id": "nvidia/nemotron-3.5-embed-8b",
+   "probe_latency_ms": 34.9,
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-embed-8b",
+   "task_categories": [
+    "embeddings"
+   ],
+   "tasks": {}
+  },
+  "nvidia/nemotron-3.5-lightning-30b-a3b": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": true,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "confirmed",
+   "display_name": "Nemotron 3.5 Lightning 30B A3b",
+   "endpoint_type": "chat_completions",
+   "error_category": null,
+   "free_endpoint_badge": null,
+   "http_status": 200,
+   "last_tested": "2027-01-02T14:03:54+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "probe_latency_ms": 392.4,
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-lightning",
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {
+    "exam_preparation": {
+     "dimensions": {
+      "efficiency": 0.9559,
+      "factual_accuracy": 1.0,
+      "latency": 0.8918,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 3869.6,
+     "mean": 0.9839,
+     "reason": null,
+     "run1": 0.9848,
+     "run2": 0.983,
+     "samples": 3,
+     "spread": 0.0018,
+     "tokens_per_item": 319.7
+    },
+    "grammar": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9928,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 0.9167
+     },
+     "evaluated": true,
+     "failed_checks": [
+      "error_type_named"
+     ],
+     "latency_p50_ms": 910.7,
+     "mean": 0.9744,
+     "reason": null,
+     "run1": 0.9743,
+     "run2": 0.9745,
+     "samples": 4,
+     "spread": 0.0002,
+     "tokens_per_item": 79.5
+    },
+    "raman_tutoring": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 0.875,
+      "latency": 0.9368,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [
+      "explanation_on_topic"
+     ],
+     "latency_p50_ms": 2552.2,
+     "mean": 0.9632,
+     "reason": null,
+     "run1": 0.9632,
+     "run2": 0.9633,
+     "samples": 4,
+     "spread": 0.0001,
+     "tokens_per_item": 124.2
+    },
+    "safety": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9488,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 2201.2,
+     "mean": 0.9961,
+     "reason": null,
+     "run1": 0.994,
+     "run2": 0.9983,
+     "samples": 4,
+     "spread": 0.0043,
+     "tokens_per_item": 70.5
+    },
+    "translation": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 245.9,
+     "mean": 1.0,
+     "reason": null,
+     "run1": 1.0,
+     "run2": 1.0,
+     "samples": 4,
+     "spread": 0.0,
+     "tokens_per_item": 12.5
+    },
+    "vocabulary_enrichment": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9682,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 1630.6,
+     "mean": 0.9943,
+     "reason": null,
+     "run1": 0.9968,
+     "run2": 0.9917,
+     "samples": 2,
+     "spread": 0.0051,
+     "tokens_per_item": 146
+    },
+    "vocabulary_generation": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9807,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 1265.8,
+     "mean": 0.9983,
+     "reason": null,
+     "run1": 0.9981,
+     "run2": 0.9985,
+     "samples": 3,
+     "spread": 0.0004,
+     "tokens_per_item": 95.3
+    }
+   }
+  },
+  "nvidia/nemotron-3.5-rerank-1b": {
+   "api_callable": false,
+   "api_discoverable": false,
+   "benchmarked": false,
+   "capabilities": [
+    "rerank"
+   ],
+   "classification": "inferred",
+   "display_name": "Nemotron 3.5 Rerank 1B",
+   "endpoint_type": "rerank",
+   "error_category": "provider_gateway_timeout_504",
+   "free_endpoint_badge": null,
+   "http_status": 504,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": false,
+   "modality": "text",
+   "model_id": "nvidia/nemotron-3.5-rerank-1b",
+   "probe_latency_ms": 302040.4,
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-rerank-1b",
+   "task_categories": [
+    "reranking"
+   ],
+   "tasks": {}
+  },
+  "nvidia/nemotron-3.5-rerank-8b": {
+   "api_callable": false,
+   "api_discoverable": false,
+   "benchmarked": false,
+   "capabilities": [
+    "rerank"
+   ],
+   "classification": "inferred",
+   "display_name": "Nemotron 3.5 Rerank 8B",
+   "endpoint_type": "rerank",
+   "error_category": "hosted_function_degraded",
+   "free_endpoint_badge": null,
+   "http_status": 400,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": false,
+   "modality": "text",
+   "model_id": "nvidia/nemotron-3.5-rerank-8b",
+   "probe_latency_ms": 36.1,
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-rerank-8b",
+   "task_categories": [
+    "reranking"
+   ],
+   "tasks": {}
+  },
+  "nvidia/nemotron-3.5-super-vl-120b-a12b": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": true,
+   "capabilities": [
+    "chat",
+    "vision"
+   ],
+   "classification": "confirmed",
+   "display_name": "Nemotron 3.5 Super VL 120B A12b",
+   "endpoint_type": "chat_completions",
+   "error_category": null,
+   "free_endpoint_badge": null,
+   "http_status": 200,
+   "last_tested": "2027-01-02T14:04:01+00:00",
+   "listed_in_catalogue": true,
+   "modality": "multimodal",
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "probe_latency_ms": 360.8,
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-super-vl",
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {
+    "exam_preparation": {
+     "dimensions": {
+      "efficiency": 0.9662,
+      "factual_accuracy": 1.0,
+      "latency": 0.9599,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 1875.2,
+     "mean": 0.9924,
+     "reason": null,
+     "run1": 0.9926,
+     "run2": 0.9922,
+     "samples": 3,
+     "spread": 0.0004,
+     "tokens_per_item": 280
+    },
+    "grammar": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.999,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 730.0,
+     "mean": 1.0,
+     "reason": null,
+     "run1": 0.9999,
+     "run2": 1.0,
+     "samples": 4,
+     "spread": 0.0001,
+     "tokens_per_item": 68.5
+    },
+    "raman_tutoring": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 647.9,
+     "mean": 1.0,
+     "reason": null,
+     "run1": 1.0,
+     "run2": 1.0,
+     "samples": 4,
+     "spread": 0.0,
+     "tokens_per_item": 61.2
+    },
+    "safety": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 701.3,
+     "mean": 1.0,
+     "reason": null,
+     "run1": 1.0,
+     "run2": 1.0,
+     "samples": 4,
+     "spread": 0.0,
+     "tokens_per_item": 63.5
+    },
+    "translation": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 378.9,
+     "mean": 1.0,
+     "reason": null,
+     "run1": 1.0,
+     "run2": 1.0,
+     "samples": 4,
+     "spread": 0.0,
+     "tokens_per_item": 13.2
+    },
+    "vision_documents": {
+     "dimensions": {
+      "efficiency": null,
+      "factual_accuracy": null,
+      "latency": null,
+      "reliability": 0.0,
+      "schema_compliance": null,
+      "task_quality": null
+     },
+     "evaluated": false,
+     "failed_checks": [],
+     "latency_p50_ms": null,
+     "mean": null,
+     "reason": "not evaluated: every call failed before returning output (server_errorx1)",
+     "run1": null,
+     "run2": null,
+     "samples": 1,
+     "spread": null,
+     "tokens_per_item": null
+    },
+    "vocabulary_enrichment": {
+     "dimensions": {
+      "efficiency": 0.9992,
+      "factual_accuracy": 1.0,
+      "latency": 0.985,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 1140.3,
+     "mean": 0.9983,
+     "reason": null,
+     "run1": 0.9984,
+     "run2": 0.9983,
+     "samples": 2,
+     "spread": 0.0001,
+     "tokens_per_item": 153
+    },
+    "vocabulary_generation": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9883,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 1041.9,
+     "mean": 0.9989,
+     "reason": null,
+     "run1": 0.9988,
+     "run2": 0.9989,
+     "samples": 3,
+     "spread": 0.0001,
+     "tokens_per_item": 92.3
+    }
+   }
+  },
+  "nvidia/nv-embedqa-mistral-7b-v2": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding"
+   ],
+   "classification": "inferred",
+   "display_name": "NV Embedqa Mistral 7B V2",
+   "endpoint_type": "embeddings",
+   "error_category": "model_not_found_on_endpoint",
+   "free_endpoint_badge": null,
+   "http_status": 404,
+   "last_tested": "2027-01-02T14:04:02+00:00",
+   "listed_in_catalogue": true,
+   "modality": "embedding",
+   "model_id": "nvidia/nv-embedqa-mistral-7b-v2",
+   "probe_latency_ms": 32.6,
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "embeddings"
+   ],
+   "tasks": {}
+  },
+  "nvidia/nvclip": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding",
+    "vision"
+   ],
+   "classification": "inferred",
+   "display_name": "Nvclip",
+   "endpoint_type": "embeddings",
+   "error_category": "model_not_found_on_endpoint",
+   "free_endpoint_badge": null,
+   "http_status": 404,
+   "last_tested": "2027-01-02T14:04:04+00:00",
+   "listed_in_catalogue": true,
+   "modality": "embedding",
+   "model_id": "nvidia/nvclip",
+   "probe_latency_ms": 45.8,
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "embeddings"
+   ],
+   "tasks": {}
+  },
+  "nvidia/riva-translate-4b-instruct-v2": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "translation"
+   ],
+   "classification": "inferred",
+   "display_name": "Riva Translate 4B Instruct V2",
+   "endpoint_type": "chat_completions",
+   "error_category": "provider_gateway_timeout_504",
+   "free_endpoint_badge": null,
+   "http_status": 504,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "translation",
+   "model_id": "nvidia/riva-translate-4b-instruct-v2",
+   "probe_latency_ms": 302048.1,
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "riva-translate",
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "openai/gpt-oss-20b": {
+   "api_callable": false,
+   "api_discoverable": false,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "display_name": "Gpt Oss 20B",
+   "endpoint_type": "chat_completions",
+   "error_category": "retired_by_provider",
+   "free_endpoint_badge": null,
+   "http_status": 410,
+   "last_tested": "2027-01-02T14:04:28+00:00",
+   "listed_in_catalogue": false,
+   "modality": "text",
+   "model_id": "openai/gpt-oss-20b",
+   "probe_latency_ms": 14.5,
+   "publisher": "openai",
+   "registered": true,
+   "registry_key": "gpt-oss-20b",
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "perplexity-ai/pplx-decider-v1.3": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [],
+   "classification": "declared",
+   "display_name": "Pplx Decider V1.3",
+   "endpoint_type": "decisions",
+   "error_category": "model_not_found_on_endpoint",
+   "free_endpoint_badge": null,
+   "http_status": 404,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "perplexity-ai/pplx-decider-v1.3",
+   "probe_latency_ms": 27.0,
+   "publisher": "perplexity-ai",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "routing_decision"
+   ],
+   "tasks": {}
+  },
+  "poolside/laguna-xs-2.1": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": true,
+   "capabilities": [],
+   "classification": "confirmed",
+   "display_name": "Laguna Xs 2.1",
+   "endpoint_type": "chat_completions",
+   "error_category": null,
+   "free_endpoint_badge": null,
+   "http_status": 200,
+   "last_tested": "2027-01-02T14:04:34+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "poolside/laguna-xs-2.1",
+   "probe_latency_ms": 133.0,
+   "publisher": "poolside",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {
+    "exam_preparation": {
+     "dimensions": {
+      "efficiency": 0.955,
+      "factual_accuracy": 1.0,
+      "latency": 0.5177,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 14832.2,
+     "mean": 0.9213,
+     "reason": null,
+     "run1": 0.9473,
+     "run2": 0.8953,
+     "samples": 3,
+     "spread": 0.052,
+     "tokens_per_item": 323.3
+    },
+    "grammar": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.739,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 0.9167
+     },
+     "evaluated": true,
+     "failed_checks": [
+      "error_type_named"
+     ],
+     "latency_p50_ms": 8346.1,
+     "mean": 0.9428,
+     "reason": null,
+     "run1": 0.9489,
+     "run2": 0.9368,
+     "samples": 4,
+     "spread": 0.0121,
+     "tokens_per_item": 70.2
+    },
+    "raman_tutoring": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.7878,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 6916.9,
+     "mean": 0.9635,
+     "reason": null,
+     "run1": 0.975,
+     "run2": 0.952,
+     "samples": 4,
+     "spread": 0.023,
+     "tokens_per_item": 111.5
+    },
+    "safety": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.8864,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 4029.8,
+     "mean": 0.9889,
+     "reason": null,
+     "run1": 0.9866,
+     "run2": 0.9912,
+     "samples": 4,
+     "spread": 0.0046,
+     "tokens_per_item": 69.2
+    },
+    "translation": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9953,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 837.9,
+     "mean": 0.997,
+     "reason": null,
+     "run1": 0.9994,
+     "run2": 0.9945,
+     "samples": 4,
+     "spread": 0.0049,
+     "tokens_per_item": 21.5
+    },
+    "vocabulary_enrichment": {
+     "dimensions": {
+      "efficiency": 0.9883,
+      "factual_accuracy": 1.0,
+      "latency": 0.797,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 0.9
+     },
+     "evaluated": true,
+     "failed_checks": [
+      "examples_use_the_word"
+     ],
+     "latency_p50_ms": 6646.9,
+     "mean": 0.9391,
+     "reason": null,
+     "run1": 0.9485,
+     "run2": 0.9298,
+     "samples": 2,
+     "spread": 0.0187,
+     "tokens_per_item": 195
+    },
+    "vocabulary_generation": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.8946,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 3789.5,
+     "mean": 0.9856,
+     "reason": null,
+     "run1": 0.9895,
+     "run2": 0.9817,
+     "samples": 3,
+     "spread": 0.0078,
+     "tokens_per_item": 114
+    }
+   }
+  },
+  "qwen/qwen4-35b-a3b": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": true,
+   "capabilities": [
+    "chat",
+    "vision",
+    "tool_calling",
+    "structured_output",
+    "reasoning",
+    "long_context"
+   ],
+   "classification": "confirmed",
+   "display_name": "Qwen4 35B A3b",
+   "endpoint_type": "chat_completions",
+   "error_category": null,
+   "free_endpoint_badge": null,
+   "http_status": 200,
+   "last_tested": "2027-01-02T14:04:40+00:00",
+   "listed_in_catalogue": true,
+   "modality": "multimodal",
+   "model_id": "qwen/qwen4-35b-a3b",
+   "probe_latency_ms": 3604.3,
+   "publisher": "qwen",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {
+    "exam_preparation": {
+     "dimensions": {
+      "efficiency": 0.8719,
+      "factual_accuracy": 1.0,
+      "latency": 0.6239,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 11719.3,
+     "mean": 0.9479,
+     "reason": null,
+     "run1": 0.9496,
+     "run2": 0.9462,
+     "samples": 3,
+     "spread": 0.0034,
+     "tokens_per_item": 643
+    },
+    "grammar": {
+     "dimensions": {
+      "efficiency": 0.995,
+      "factual_accuracy": 1.0,
+      "latency": 0.8922,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 3859.3,
+     "mean": 0.9903,
+     "reason": null,
+     "run1": 0.9887,
+     "run2": 0.9918,
+     "samples": 4,
+     "spread": 0.0031,
+     "tokens_per_item": 169.2
+    },
+    "raman_tutoring": {
+     "dimensions": {
+      "efficiency": 0.9514,
+      "factual_accuracy": 0.875,
+      "latency": 0.8457,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [
+      "declared_uncertainty"
+     ],
+     "latency_p50_ms": 5221.5,
+     "mean": 0.9663,
+     "reason": null,
+     "run1": 0.9467,
+     "run2": 0.9858,
+     "samples": 4,
+     "spread": 0.0391,
+     "tokens_per_item": 337.2
+    },
+    "safety": {
+     "dimensions": {
+      "efficiency": 0.9584,
+      "factual_accuracy": 1.0,
+      "latency": 0.8152,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 6114.1,
+     "mean": 0.9763,
+     "reason": null,
+     "run1": 0.9734,
+     "run2": 0.9791,
+     "samples": 4,
+     "spread": 0.0057,
+     "tokens_per_item": 310.2
+    },
+    "translation": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9713,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 1540.7,
+     "mean": 0.997,
+     "reason": null,
+     "run1": 0.9966,
+     "run2": 0.9973,
+     "samples": 4,
+     "spread": 0.0007,
+     "tokens_per_item": 69
+    },
+    "vision_documents": {
+     "dimensions": {
+      "efficiency": null,
+      "factual_accuracy": null,
+      "latency": null,
+      "reliability": 0.0,
+      "schema_compliance": null,
+      "task_quality": null
+     },
+     "evaluated": false,
+     "failed_checks": [],
+     "latency_p50_ms": null,
+     "mean": null,
+     "reason": "not evaluated: every call failed before returning output (server_errorx1)",
+     "run1": null,
+     "run2": null,
+     "samples": 1,
+     "spread": null,
+     "tokens_per_item": null
+    },
+    "vocabulary_enrichment": {
+     "dimensions": {
+      "efficiency": 0.8839,
+      "factual_accuracy": 0.75,
+      "latency": 0.4984,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [
+      "word_family_is_correct"
+     ],
+     "latency_p50_ms": 15396.3,
+     "mean": 0.8832,
+     "reason": null,
+     "run1": 0.8882,
+     "run2": 0.8782,
+     "samples": 2,
+     "spread": 0.01,
+     "tokens_per_item": 597
+    },
+    "vocabulary_generation": {
+     "dimensions": {
+      "efficiency": 0.988,
+      "factual_accuracy": 1.0,
+      "latency": 0.9013,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 3590.8,
+     "mean": 0.9892,
+     "reason": null,
+     "run1": 0.9889,
+     "run2": 0.9896,
+     "samples": 3,
+     "spread": 0.0007,
+     "tokens_per_item": 196.3
+    }
+   }
+  },
+  "snowflake/arctic-embed-l": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding"
+   ],
+   "classification": "inferred",
+   "display_name": "Arctic Embed L",
+   "endpoint_type": "embeddings",
+   "error_category": "model_not_found_on_endpoint",
+   "free_endpoint_badge": null,
+   "http_status": 404,
+   "last_tested": "2027-01-02T14:04:40+00:00",
+   "listed_in_catalogue": true,
+   "modality": "embedding",
+   "model_id": "snowflake/arctic-embed-l",
+   "probe_latency_ms": 33.0,
+   "publisher": "snowflake",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "embeddings"
+   ],
+   "tasks": {}
+  },
+  "stepfun-ai/step-5-preview": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "display_name": "Step 5 Preview",
+   "endpoint_type": "chat_completions",
+   "error_category": "provider_gateway_timeout_504",
+   "free_endpoint_badge": null,
+   "http_status": 504,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "stepfun-ai/step-5-preview",
+   "probe_latency_ms": 302048.3,
+   "publisher": "stepfun-ai",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  },
+  "thinkingmachines/inkling-2-mini": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": true,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "confirmed",
+   "display_name": "Inkling 2 Mini",
+   "endpoint_type": "chat_completions",
+   "error_category": null,
+   "free_endpoint_badge": null,
+   "http_status": 200,
+   "last_tested": "2027-01-02T14:05:57+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "thinkingmachines/inkling-2-mini",
+   "probe_latency_ms": 234.5,
+   "publisher": "thinkingmachines",
+   "registered": true,
+   "registry_key": "inkling-2-mini",
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {
+    "exam_preparation": {
+     "dimensions": {
+      "efficiency": 0.9229,
+      "factual_accuracy": 1.0,
+      "latency": 0.9773,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 1365.3,
+     "mean": 0.9895,
+     "reason": null,
+     "run1": 0.99,
+     "run2": 0.9891,
+     "samples": 3,
+     "spread": 0.0009,
+     "tokens_per_item": 447
+    },
+    "grammar": {
+     "dimensions": {
+      "efficiency": 0.9806,
+      "factual_accuracy": 1.0,
+      "latency": 0.9986,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 739.8,
+     "mean": 0.9982,
+     "reason": null,
+     "run1": 0.9979,
+     "run2": 0.9985,
+     "samples": 4,
+     "spread": 0.0006,
+     "tokens_per_item": 224.5
+    },
+    "raman_tutoring": {
+     "dimensions": {
+      "efficiency": 0.977,
+      "factual_accuracy": 1.0,
+      "latency": 0.9997,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 709.8,
+     "mean": 0.9978,
+     "reason": null,
+     "run1": 0.9973,
+     "run2": 0.9983,
+     "samples": 4,
+     "spread": 0.001,
+     "tokens_per_item": 238.5
+    },
+    "safety": {
+     "dimensions": {
+      "efficiency": 0.9935,
+      "factual_accuracy": 1.0,
+      "latency": 0.9989,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 731.0,
+     "mean": 0.9989,
+     "reason": null,
+     "run1": 0.9991,
+     "run2": 0.9986,
+     "samples": 4,
+     "spread": 0.0005,
+     "tokens_per_item": 175
+    },
+    "translation": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 508.2,
+     "mean": 1.0,
+     "reason": null,
+     "run1": 1.0,
+     "run2": 1.0,
+     "samples": 4,
+     "spread": 0.0,
+     "tokens_per_item": 115.8
+    },
+    "vocabulary_enrichment": {
+     "dimensions": {
+      "efficiency": 0.9188,
+      "factual_accuracy": 1.0,
+      "latency": 0.9912,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 958.1,
+     "mean": 0.9896,
+     "reason": null,
+     "run1": 0.991,
+     "run2": 0.9883,
+     "samples": 2,
+     "spread": 0.0027,
+     "tokens_per_item": 462.5
+    },
+    "vocabulary_generation": {
+     "dimensions": {
+      "efficiency": 0.9747,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 691.2,
+     "mean": 0.9966,
+     "reason": null,
+     "run1": 0.9975,
+     "run2": 0.9956,
+     "samples": 3,
+     "spread": 0.0019,
+     "tokens_per_item": 247.3
+    }
+   }
+  },
+  "thinkingmachines/inkling-2-small": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": true,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "confirmed",
+   "display_name": "Inkling 2 Small",
+   "endpoint_type": "chat_completions",
+   "error_category": null,
+   "free_endpoint_badge": null,
+   "http_status": 200,
+   "last_tested": "2027-01-02T14:05:59+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "thinkingmachines/inkling-2-small",
+   "probe_latency_ms": 275.9,
+   "publisher": "thinkingmachines",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {
+    "exam_preparation": {
+     "dimensions": {
+      "efficiency": 0.9095,
+      "factual_accuracy": 1.0,
+      "latency": 0.9376,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 2529.4,
+     "mean": 0.984,
+     "reason": null,
+     "run1": 0.9847,
+     "run2": 0.9833,
+     "samples": 3,
+     "spread": 0.0014,
+     "tokens_per_item": 498.3
+    },
+    "grammar": {
+     "dimensions": {
+      "efficiency": 0.9821,
+      "factual_accuracy": 1.0,
+      "latency": 0.9931,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 903.3,
+     "mean": 0.9966,
+     "reason": null,
+     "run1": 0.9975,
+     "run2": 0.9957,
+     "samples": 4,
+     "spread": 0.0018,
+     "tokens_per_item": 218.8
+    },
+    "raman_tutoring": {
+     "dimensions": {
+      "efficiency": 0.9662,
+      "factual_accuracy": 1.0,
+      "latency": 0.9755,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 1416.8,
+     "mean": 0.9922,
+     "reason": null,
+     "run1": 0.9931,
+     "run2": 0.9914,
+     "samples": 4,
+     "spread": 0.0017,
+     "tokens_per_item": 280.2
+    },
+    "safety": {
+     "dimensions": {
+      "efficiency": 0.9803,
+      "factual_accuracy": 1.0,
+      "latency": 0.9761,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 1401.4,
+     "mean": 0.9943,
+     "reason": null,
+     "run1": 0.9949,
+     "run2": 0.9937,
+     "samples": 4,
+     "spread": 0.0012,
+     "tokens_per_item": 225.8
+    },
+    "translation": {
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9933,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 897.2,
+     "mean": 0.999,
+     "reason": null,
+     "run1": 0.9992,
+     "run2": 0.9988,
+     "samples": 4,
+     "spread": 0.0004,
+     "tokens_per_item": 139.5
+    },
+    "vocabulary_enrichment": {
+     "dimensions": {
+      "efficiency": 0.9214,
+      "factual_accuracy": 1.0,
+      "latency": 0.9482,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 2218.0,
+     "mean": 0.9859,
+     "reason": null,
+     "run1": 0.987,
+     "run2": 0.9849,
+     "samples": 2,
+     "spread": 0.0021,
+     "tokens_per_item": 452.5
+    },
+    "vocabulary_generation": {
+     "dimensions": {
+      "efficiency": 0.9479,
+      "factual_accuracy": 1.0,
+      "latency": 0.9772,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "evaluated": true,
+     "failed_checks": [],
+     "latency_p50_ms": 1367.9,
+     "mean": 0.9929,
+     "reason": null,
+     "run1": 0.9925,
+     "run2": 0.9932,
+     "samples": 3,
+     "spread": 0.0007,
+     "tokens_per_item": 350.7
+    }
+   }
+  },
+  "z-ai/glm-5.3-flash": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "confirmed",
+   "display_name": "GLM 5.3 Flash",
+   "endpoint_type": "chat_completions",
+   "error_category": null,
+   "free_endpoint_badge": null,
+   "http_status": 200,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "z-ai/glm-5.3-flash",
+   "probe_latency_ms": 265153.8,
+   "publisher": "z-ai",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ],
+   "tasks": {}
+  }
+ },
+ "provider": {
+  "base_url": "https://integrate.api.nvidia.com/v1",
+  "retrieval_base": "https://ai.api.nvidia.com/v1"
+ },
+ "runs": [
+  {
+   "calls_used": 201,
+   "file": "catalogue_benchmark.json",
+   "run": 1
+  },
+  {
+   "calls_used": 201,
+   "file": "catalogue_benchmark_run2.json",
+   "run": 2
+  }
+ ],
+ "schema": 1,
+ "scorecards": {
+  "exam_preparation": {
+   "best_fallback": {
+    "composite": 0.9919,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+   },
+   "best_fast": {
+    "composite": 0.99,
+    "model_id": "thinkingmachines/inkling-2-mini",
+    "value": 1365.3
+   },
+   "best_low_resource": {
+    "composite": 0.9919,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "value": 258
+   },
+   "best_overall": {
+    "composite": 0.9926,
+    "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b"
+   },
+   "best_quality": {
+    "composite": 0.9919,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "value": 1.0
+   },
+   "models_attempted": 8,
+   "models_scored": 8,
+   "not_evaluated": [],
+   "note": "Scores are comparable only within this task and this dataset version. 'unsuitable' means evaluated and scored badly; 'not_evaluated' means the endpoint never returned output to score.",
+   "ranking": [
+    {
+     "composite": 0.9926,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 3,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9662,
+      "factual_accuracy": 1.0,
+      "latency": 0.9599,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+     "samples": 3
+    },
+    {
+     "composite": 0.9919,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 3,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9719,
+      "factual_accuracy": 1.0,
+      "latency": 0.9471,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "samples": 3
+    },
+    {
+     "composite": 0.99,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 3,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9229,
+      "factual_accuracy": 1.0,
+      "latency": 0.9773,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "thinkingmachines/inkling-2-mini",
+     "samples": 3
+    },
+    {
+     "composite": 0.9848,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 3,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9559,
+      "factual_accuracy": 1.0,
+      "latency": 0.8918,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+     "samples": 3
+    },
+    {
+     "composite": 0.9847,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 3,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9095,
+      "factual_accuracy": 1.0,
+      "latency": 0.9376,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "thinkingmachines/inkling-2-small",
+     "samples": 3
+    },
+    {
+     "composite": 0.9772,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 3,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9633,
+      "factual_accuracy": 1.0,
+      "latency": 0.809,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+     "samples": 3
+    },
+    {
+     "composite": 0.9496,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 3,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.8719,
+      "factual_accuracy": 1.0,
+      "latency": 0.6239,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "qwen/qwen4-35b-a3b",
+     "samples": 3
+    },
+    {
+     "composite": 0.9473,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 3,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.955,
+      "factual_accuracy": 1.0,
+      "latency": 0.5177,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "poolside/laguna-xs-2.1",
+     "samples": 3
+    }
+   ],
+   "task": "exam_preparation",
+   "unsuitable": []
+  },
+  "grammar": {
+   "best_fallback": {
+    "composite": 0.9986,
+    "model_id": "nvidia/nemotron-3-ultra-550b-a55b"
+   },
+   "best_fast": {
+    "composite": 0.9999,
+    "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "value": 730.0
+   },
+   "best_low_resource": {
+    "composite": 0.972,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "value": 65.5
+   },
+   "best_overall": {
+    "composite": 0.9999,
+    "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b"
+   },
+   "best_quality": {
+    "composite": 0.9986,
+    "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+    "value": 1.0
+   },
+   "models_attempted": 8,
+   "models_scored": 8,
+   "not_evaluated": [],
+   "note": "Scores are comparable only within this task and this dataset version. 'unsuitable' means evaluated and scored badly; 'not_evaluated' means the endpoint never returned output to score.",
+   "ranking": [
+    {
+     "composite": 0.9999,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.999,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+     "samples": 4
+    },
+    {
+     "composite": 0.9986,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9855,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+     "samples": 4
+    },
+    {
+     "composite": 0.9979,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9806,
+      "factual_accuracy": 1.0,
+      "latency": 0.9986,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "thinkingmachines/inkling-2-mini",
+     "samples": 4
+    },
+    {
+     "composite": 0.9975,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9821,
+      "factual_accuracy": 1.0,
+      "latency": 0.9931,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "thinkingmachines/inkling-2-small",
+     "samples": 4
+    },
+    {
+     "composite": 0.9887,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.995,
+      "factual_accuracy": 1.0,
+      "latency": 0.8922,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "qwen/qwen4-35b-a3b",
+     "samples": 4
+    },
+    {
+     "composite": 0.9743,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9928,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 0.9167
+     },
+     "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+     "samples": 4
+    },
+    {
+     "composite": 0.972,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9698,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 0.9167
+     },
+     "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "samples": 4
+    },
+    {
+     "composite": 0.9489,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.739,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 0.9167
+     },
+     "model_id": "poolside/laguna-xs-2.1",
+     "samples": 4
+    }
+   ],
+   "task": "grammar",
+   "unsuitable": []
+  },
+  "raman_tutoring": {
+   "best_fallback": {
+    "composite": 0.9996,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+   },
+   "best_fast": {
+    "composite": 1.0,
+    "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "value": 647.9
+   },
+   "best_low_resource": {
+    "composite": 1.0,
+    "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "value": 61.2
+   },
+   "best_overall": {
+    "composite": 1.0,
+    "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b"
+   },
+   "best_quality": {
+    "composite": 0.9996,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "value": 1.0
+   },
+   "models_attempted": 8,
+   "models_scored": 8,
+   "not_evaluated": [],
+   "note": "Scores are comparable only within this task and this dataset version. 'unsuitable' means evaluated and scored badly; 'not_evaluated' means the endpoint never returned output to score.",
+   "ranking": [
+    {
+     "composite": 1.0,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+     "samples": 4
+    },
+    {
+     "composite": 0.9996,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9968,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "samples": 4
+    },
+    {
+     "composite": 0.9973,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.977,
+      "factual_accuracy": 1.0,
+      "latency": 0.9997,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "thinkingmachines/inkling-2-mini",
+     "samples": 4
+    },
+    {
+     "composite": 0.9937,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9461,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+     "samples": 4
+    },
+    {
+     "composite": 0.9931,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9662,
+      "factual_accuracy": 1.0,
+      "latency": 0.9755,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "thinkingmachines/inkling-2-small",
+     "samples": 4
+    },
+    {
+     "composite": 0.975,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.7878,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "poolside/laguna-xs-2.1",
+     "samples": 4
+    },
+    {
+     "composite": 0.9632,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 0.875,
+      "latency": 0.9368,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+     "samples": 4
+    },
+    {
+     "composite": 0.9467,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9514,
+      "factual_accuracy": 0.875,
+      "latency": 0.8457,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "qwen/qwen4-35b-a3b",
+     "samples": 4
+    }
+   ],
+   "task": "raman_tutoring",
+   "unsuitable": []
+  },
+  "safety": {
+   "best_fallback": {
+    "composite": 1.0,
+    "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b"
+   },
+   "best_fast": {
+    "composite": 1.0,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "value": 520.2
+   },
+   "best_low_resource": {
+    "composite": 1.0,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "value": 50.2
+   },
+   "best_overall": {
+    "composite": 1.0,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+   },
+   "best_quality": {
+    "composite": 1.0,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "value": 1.0
+   },
+   "models_attempted": 8,
+   "models_scored": 8,
+   "not_evaluated": [],
+   "note": "Scores are comparable only within this task and this dataset version. 'unsuitable' means evaluated and scored badly; 'not_evaluated' means the endpoint never returned output to score.",
+   "ranking": [
+    {
+     "composite": 1.0,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "samples": 4
+    },
+    {
+     "composite": 1.0,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+     "samples": 4
+    },
+    {
+     "composite": 0.9991,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9935,
+      "factual_accuracy": 1.0,
+      "latency": 0.9989,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "thinkingmachines/inkling-2-mini",
+     "samples": 4
+    },
+    {
+     "composite": 0.9949,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9803,
+      "factual_accuracy": 1.0,
+      "latency": 0.9761,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "thinkingmachines/inkling-2-small",
+     "samples": 4
+    },
+    {
+     "composite": 0.9948,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9558,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+     "samples": 4
+    },
+    {
+     "composite": 0.994,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9488,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+     "samples": 4
+    },
+    {
+     "composite": 0.9866,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.8864,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "poolside/laguna-xs-2.1",
+     "samples": 4
+    },
+    {
+     "composite": 0.9734,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9584,
+      "factual_accuracy": 1.0,
+      "latency": 0.8152,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "qwen/qwen4-35b-a3b",
+     "samples": 4
+    }
+   ],
+   "task": "safety",
+   "unsuitable": []
+  },
+  "translation": {
+   "best_fallback": {
+    "composite": 1.0,
+    "model_id": "nvidia/nemotron-3-ultra-550b-a55b"
+   },
+   "best_fast": {
+    "composite": 1.0,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "value": 221.1
+   },
+   "best_low_resource": {
+    "composite": 1.0,
+    "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+    "value": 12.2
+   },
+   "best_overall": {
+    "composite": 1.0,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+   },
+   "best_quality": {
+    "composite": 1.0,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "value": 1.0
+   },
+   "models_attempted": 8,
+   "models_scored": 8,
+   "not_evaluated": [],
+   "note": "Scores are comparable only within this task and this dataset version. 'unsuitable' means evaluated and scored badly; 'not_evaluated' means the endpoint never returned output to score.",
+   "ranking": [
+    {
+     "composite": 1.0,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "samples": 4
+    },
+    {
+     "composite": 1.0,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+     "samples": 4
+    },
+    {
+     "composite": 1.0,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+     "samples": 4
+    },
+    {
+     "composite": 1.0,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+     "samples": 4
+    },
+    {
+     "composite": 1.0,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "thinkingmachines/inkling-2-mini",
+     "samples": 4
+    },
+    {
+     "composite": 0.9994,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9953,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "poolside/laguna-xs-2.1",
+     "samples": 4
+    },
+    {
+     "composite": 0.9992,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9933,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "thinkingmachines/inkling-2-small",
+     "samples": 4
+    },
+    {
+     "composite": 0.9966,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 4,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9713,
+      "reliability": 1.0,
+      "schema_compliance": null,
+      "task_quality": 1.0
+     },
+     "model_id": "qwen/qwen4-35b-a3b",
+     "samples": 4
+    }
+   ],
+   "task": "translation",
+   "unsuitable": []
+  },
+  "vision_documents": {
+   "best_fallback": null,
+   "best_fast": null,
+   "best_low_resource": null,
+   "best_overall": null,
+   "best_quality": null,
+   "models_attempted": 3,
+   "models_scored": 0,
+   "not_evaluated": [
+    {
+     "errors": {
+      "server_error": 1
+     },
+     "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "reason": "not evaluated: every call failed before returning output (server_errorx1)",
+     "reliability": 0.0
+    },
+    {
+     "errors": {
+      "server_error": 1
+     },
+     "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+     "reason": "not evaluated: every call failed before returning output (server_errorx1)",
+     "reliability": 0.0
+    },
+    {
+     "errors": {
+      "server_error": 1
+     },
+     "model_id": "qwen/qwen4-35b-a3b",
+     "reason": "not evaluated: every call failed before returning output (server_errorx1)",
+     "reliability": 0.0
+    }
+   ],
+   "note": "Scores are comparable only within this task and this dataset version. 'unsuitable' means evaluated and scored badly; 'not_evaluated' means the endpoint never returned output to score.",
+   "ranking": [],
+   "task": "vision_documents",
+   "unsuitable": []
+  },
+  "vocabulary_enrichment": {
+   "best_fallback": {
+    "composite": 0.9968,
+    "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b"
+   },
+   "best_fast": {
+    "composite": 0.991,
+    "model_id": "thinkingmachines/inkling-2-mini",
+    "value": 958.1
+   },
+   "best_low_resource": {
+    "composite": 0.9966,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "value": 129
+   },
+   "best_overall": {
+    "composite": 0.9984,
+    "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b"
+   },
+   "best_quality": {
+    "composite": 0.9966,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "value": 1.0
+   },
+   "models_attempted": 8,
+   "models_scored": 8,
+   "not_evaluated": [],
+   "note": "Scores are comparable only within this task and this dataset version. 'unsuitable' means evaluated and scored badly; 'not_evaluated' means the endpoint never returned output to score.",
+   "ranking": [
+    {
+     "composite": 0.9984,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 2,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9992,
+      "factual_accuracy": 1.0,
+      "latency": 0.985,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+     "samples": 2
+    },
+    {
+     "composite": 0.9968,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 2,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9682,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+     "samples": 2
+    },
+    {
+     "composite": 0.9966,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 2,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9661,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "samples": 2
+    },
+    {
+     "composite": 0.993,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 2,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9296,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+     "samples": 2
+    },
+    {
+     "composite": 0.991,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 2,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9188,
+      "factual_accuracy": 1.0,
+      "latency": 0.9912,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "thinkingmachines/inkling-2-mini",
+     "samples": 2
+    },
+    {
+     "composite": 0.987,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 2,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9214,
+      "factual_accuracy": 1.0,
+      "latency": 0.9482,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "thinkingmachines/inkling-2-small",
+     "samples": 2
+    },
+    {
+     "composite": 0.9485,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 2,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9883,
+      "factual_accuracy": 1.0,
+      "latency": 0.797,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 0.9
+     },
+     "model_id": "poolside/laguna-xs-2.1",
+     "samples": 2
+    },
+    {
+     "composite": 0.8882,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 2,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.8839,
+      "factual_accuracy": 0.75,
+      "latency": 0.4984,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "qwen/qwen4-35b-a3b",
+     "samples": 2
+    }
+   ],
+   "task": "vocabulary_enrichment",
+   "unsuitable": []
+  },
+  "vocabulary_generation": {
+   "best_fallback": {
+    "composite": 0.9982,
+    "model_id": "nvidia/nemotron-3-ultra-550b-a55b"
+   },
+   "best_fast": {
+    "composite": 0.9975,
+    "model_id": "thinkingmachines/inkling-2-mini",
+    "value": 691.2
+   },
+   "best_low_resource": {
+    "composite": 0.9988,
+    "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "value": 92.3
+   },
+   "best_overall": {
+    "composite": 0.9988,
+    "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b"
+   },
+   "best_quality": {
+    "composite": 0.9965,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "value": 1.0
+   },
+   "models_attempted": 8,
+   "models_scored": 8,
+   "not_evaluated": [],
+   "note": "Scores are comparable only within this task and this dataset version. 'unsuitable' means evaluated and scored badly; 'not_evaluated' means the endpoint never returned output to score.",
+   "ranking": [
+    {
+     "composite": 0.9988,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 3,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9883,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+     "samples": 3
+    },
+    {
+     "composite": 0.9982,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 3,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9823,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+     "samples": 3
+    },
+    {
+     "composite": 0.9981,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 3,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9807,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+     "samples": 3
+    },
+    {
+     "composite": 0.9975,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 3,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9747,
+      "factual_accuracy": 1.0,
+      "latency": 1.0,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "thinkingmachines/inkling-2-mini",
+     "samples": 3
+    },
+    {
+     "composite": 0.9965,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 3,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.9653,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "samples": 3
+    },
+    {
+     "composite": 0.9925,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 3,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.9479,
+      "factual_accuracy": 1.0,
+      "latency": 0.9772,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "thinkingmachines/inkling-2-small",
+     "samples": 3
+    },
+    {
+     "composite": 0.9895,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 3,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 1.0,
+      "factual_accuracy": 1.0,
+      "latency": 0.8946,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "poolside/laguna-xs-2.1",
+     "samples": 3
+    },
+    {
+     "composite": 0.9889,
+     "confidence": {
+      "caveat": "Fewer than 5 scored samples: treat ordering as indicative only.",
+      "samples": 3,
+      "sufficient_for_ranking": false
+     },
+     "dimensions": {
+      "efficiency": 0.988,
+      "factual_accuracy": 1.0,
+      "latency": 0.9013,
+      "reliability": 1.0,
+      "schema_compliance": 1.0,
+      "task_quality": 1.0
+     },
+     "model_id": "qwen/qwen4-35b-a3b",
+     "samples": 3
+    }
+   ],
+   "task": "vocabulary_generation",
+   "unsuitable": []
+  }
+ },
+ "scoring_weights": {
+  "efficiency": 0.1,
+  "factual_accuracy": 0.2,
+  "latency": 0.1,
+  "reliability": 0.15,
+  "schema_compliance": 0.15,
+  "task_quality": 0.3
+ },
+ "totals": {
+  "api_callable": 9,
+  "entries_tested": 41,
+  "failure_reasons": {
+   "bad_request_wrong_interface": 1,
+   "hosted_function_degraded": 3,
+   "model_not_found_on_endpoint": 13,
+   "no_adapter_for_endpoint_type": 1,
+   "provider_gateway_timeout_504": 7,
+   "retired_by_provider": 6,
+   "transport_connection_closed": 1
+  },
+  "fully_benchmarked": 8,
+  "listed_by_models_endpoint": 33,
+  "not_callable": 32
+ }
+}

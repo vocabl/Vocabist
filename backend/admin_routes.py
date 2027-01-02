@@ -1357,6 +1357,8 @@ def build_admin_router(repo, get_current_user):
     register_platform_routes(router, repo, router.admin_deps)
     from admin_exam_review import register_exam_review_routes
     register_exam_review_routes(router, repo, router.admin_deps)
+    from admin_syllabus import register_syllabus_routes
+    register_syllabus_routes(router, repo, router.admin_deps)
 
     # ------------------------------------------------------------------ #
     # READING ARTICLES — same review lifecycle as words (migration 021)

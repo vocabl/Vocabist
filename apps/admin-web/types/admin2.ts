@@ -82,6 +82,94 @@ export type AdminsInfo = {
 };
 export type PermissionCatalogue = { permissions: Record<string, string>; step_up: string[]; roles: Record<string, string[]> };
 
+// Syllabus management (backend/admin_syllabus.py). Figures come from two versioned repository datasets and are
+// labelled with the dataset they came from; a figure a dataset does not report stays null with a reason.
+export type SyllabusDatasetId = 'global_exam_syllabus_v1' | 'indian_exam_content_v1';
+export type SyllabusMetric = {
+  label: string; total: number | null; by_source: Record<SyllabusDatasetId, number | null>; complete: boolean;
+  incomplete_reason?: string;
+};
+export type SyllabusUnavailable = { available: false; reason: string };
+export type SyllabusStorage = { available: boolean; durable: boolean; kind: string; reason: string };
+export type SyllabusGeneration = {
+  available: false; reason: string; checked: string[]; what_exists_instead: string; wired_to_vocabulary_jobs: false;
+  generation_failures: SyllabusUnavailable; last_generation_timestamps: SyllabusUnavailable;
+  source_statements: Record<SyllabusDatasetId, { available: boolean; reason: string }>;
+};
+export type SyllabusDashboard = {
+  metrics: Record<string, SyllabusMetric>;
+  sources: Record<SyllabusDatasetId, { module: string; dataset_id: string | null; dataset_retrieved_at: string | null;
+    live_database_queried: false; source: string; schema_version?: number; sources_verified?: number; sources_unverified?: number }>;
+  generation: SyllabusGeneration;
+  review_status_vocabulary: string[];
+  gaps: Record<string, number>;
+  library_validation: { ok: boolean; issues: string[]; counts: Record<string, number>; note: string };
+  review_storage: SyllabusStorage;
+  note: string;
+};
+export type SyllabusExamRow = {
+  exam_id: string; official_name: string | null; exam_category: string | null; country_region: string | null;
+  exam_authority: string | null; official_source_url: string | null; provenance_class: string | null;
+  review_status: string | null; source_verified: boolean; source_http_status: number | null;
+  syllabus_state: 'with_syllabus' | 'incomplete_syllabus' | 'without_syllabus';
+  sections: number; topics: number; vocabulary_sets: number; linked_lemmas: number;
+};
+export type SyllabusExamList = {
+  dataset_id: string; total: number; offset: number; limit: number; exams: SyllabusExamRow[];
+  facets: { categories: string[]; countries: string[]; review_statuses: string[] };
+  state_counts: Record<string, number>; source: string; note: string;
+};
+export type SyllabusTopicRow = {
+  topic_id: string; exam_id: string | null; exam_name: string | null; section: string | null; skill: string | null;
+  title: string | null; parent_topic_id: string | null; depth: number; difficulty: string | null;
+  vocabulary_set_ids: string[]; source_references: string[]; provenance_class: string | null;
+  dataset_status: string | null; status: string; version: number; stale: boolean; content_hash: string;
+  approval_blockers: string[];
+};
+export type SyllabusTopicList = {
+  dataset_id: string; total: number; offset: number; limit: number; topics: SyllabusTopicRow[];
+  status_counts: Record<string, number>; provenance_classes: string[]; persisted: boolean;
+  review_storage: SyllabusStorage; source: string; note: string;
+};
+export type SyllabusVocabularySet = { set_id: string; title: string; description?: string; cefr_level: string | null;
+  provenance_class: string; review_status: string; words: number };
+export type SyllabusTopicDetail = {
+  topic: SyllabusTopicRow; content: Record<string, unknown>;
+  exam: { exam_id: string; official_name: string; official_source_url?: string; source_verified?: boolean } | null;
+  parent: SyllabusTopicRow | null; children: SyllabusTopicRow[];
+  vocabulary_sets: SyllabusVocabularySet[];
+  sources: { source_id: string; source_url?: string; http_status?: number | null; verified_on?: string }[];
+  decision: { review_status: string; version: number; reviewed_by: string; reviewed_at: string; reason: string } | null;
+  events: { id: number; from_status: string; to_status: string; reviewer_id: string; reason: string; decided_at: string }[];
+  allowed_transitions: string[]; persisted: boolean; review_storage: SyllabusStorage; source: string; note: string;
+};
+export type SyllabusExamDetail = {
+  exam: Record<string, unknown>; summary: SyllabusExamRow | null;
+  sections: { section_id: string; name: string; skills_assessed: string[]; duration_text: string | null }[];
+  topics: SyllabusTopicRow[];
+  topic_hierarchy: { topic_id: string; title: string | null; depth: number; parent_topic_id: string | null; status: string }[];
+  vocabulary_sets: SyllabusVocabularySet[]; linked_lemmas: string[];
+  gaps: { topics_without_vocabulary_set: string[]; has_no_topics: boolean };
+  persisted: boolean; review_storage: SyllabusStorage; source: string; note: string;
+};
+export type SyllabusGaps = {
+  exams_without_topics: { exam_id: string; official_name: string | null; exam_category: string | null;
+    country_region: string | null; sections: number; syllabus_state: string }[];
+  topics_without_vocabulary_set: { topic_id: string; exam_id: string | null; section: string | null;
+    title: string | null; provenance_class: string | null }[];
+  vocabulary_sets_not_linked_to_a_topic: { set_id: string; title: string; cefr_level: string | null; words: number }[];
+  published_sections_without_a_topic: { exam_id: string; section_id: string | null; name: string | null }[];
+  counts: Record<string, number>; limit: number; source: string; note: string;
+};
+export type SyllabusBulkResult = {
+  succeeded: { topic_id: string; version: number }[];
+  failed: number;
+  skipped: { topic_id: string; code: string; status?: string }[];
+  errors: { topic_id: string; code: string; message?: string; blockers?: string[] }[];
+  counts: { requested: number; succeeded: number; failed: number; skipped: number };
+  to_status: string; persisted: boolean; review_storage: SyllabusStorage; note: string;
+};
+
 export type ExamReviewItem = {
   fingerprint: string; exam_slug: string | null; record_kind: string | null; section: string | null; label: string;
   source_id: string | null; source_title: string | null; source_type: string | null; license_status: string | null;

@@ -1,0 +1,119 @@
+[
+ {
+  "body": "",
+  "http_status": 504,
+  "kind": "chat",
+  "latency_ms": 302075.4,
+  "model_id": "fastino/gliner2-pii",
+  "ok": false,
+  "timeout_s": 420.0
+ },
+ {
+  "body": "",
+  "http_status": 504,
+  "kind": "chat",
+  "latency_ms": 302035.1,
+  "model_id": "minimaxai/minimax-m3.1-flash",
+  "ok": false,
+  "timeout_s": 420.0
+ },
+ {
+  "body": "",
+  "http_status": 504,
+  "kind": "chat",
+  "latency_ms": 302040.3,
+  "model_id": "moonshotai/kimi-k3.1-pro",
+  "ok": false,
+  "timeout_s": 420.0
+ },
+ {
+  "body": "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id '499210d3-3bf7-44bf-88b5-9460edfa8a38': DEGRADED function cannot be invoked\"}",
+  "http_status": 400,
+  "kind": "chat",
+  "latency_ms": 28.0,
+  "model_id": "nvidia/ising-calibration-1.5-31b",
+  "ok": false,
+  "timeout_s": 420.0
+ },
+ {
+  "error": "RemoteProtocolError",
+  "http_status": null,
+  "kind": "chat",
+  "latency_ms": 340009.8,
+  "model_id": "nvidia/nemotron-3.5-bolt-e4b",
+  "ok": false,
+  "timeout_s": 420.0
+ },
+ {
+  "body": "",
+  "http_status": 504,
+  "kind": "embed",
+  "latency_ms": 302037.4,
+  "model_id": "nvidia/nemotron-3.5-embed-1b",
+  "ok": false,
+  "timeout_s": 420.0
+ },
+ {
+  "body": "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id '74e6ba8f-affb-4847-80e5-1d0a79d3b834': DEGRADED function cannot be invoked\"}",
+  "http_status": 400,
+  "kind": "embed",
+  "latency_ms": 34.9,
+  "model_id": "nvidia/nemotron-3.5-embed-8b",
+  "ok": false,
+  "timeout_s": 420.0
+ },
+ {
+  "body": "",
+  "http_status": 504,
+  "kind": "rerank",
+  "latency_ms": 302040.4,
+  "model_id": "nvidia/nemotron-3.5-rerank-1b",
+  "ok": false,
+  "timeout_s": 420.0
+ },
+ {
+  "body": "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id '9bca3841-d7b3-4c2a-8b55-af1bd512986c': DEGRADED function cannot be invoked\"}",
+  "http_status": 400,
+  "kind": "rerank",
+  "latency_ms": 36.1,
+  "model_id": "nvidia/nemotron-3.5-rerank-8b",
+  "ok": false,
+  "timeout_s": 420.0
+ },
+ {
+  "body": "",
+  "http_status": 504,
+  "kind": "chat",
+  "latency_ms": 302048.1,
+  "model_id": "nvidia/riva-translate-4b-instruct-v2",
+  "ok": false,
+  "timeout_s": 420.0
+ },
+ {
+  "body": "404 page not found\n",
+  "http_status": 404,
+  "kind": "chat",
+  "latency_ms": 27.0,
+  "model_id": "perplexity-ai/pplx-decider-v1.3",
+  "ok": false,
+  "timeout_s": 420.0
+ },
+ {
+  "body": "",
+  "http_status": 504,
+  "kind": "chat",
+  "latency_ms": 302048.3,
+  "model_id": "stepfun-ai/step-5-preview",
+  "ok": false,
+  "timeout_s": 420.0
+ },
+ {
+  "body": "{\"id\":\"chatcmpl-6b544554-5572-49f6-b9f8-4f3da5a26282\",\"choices\":[{\"index\":0,\"message\":{\"content\":null,\"refusal\":null,\"role\":\"assistant\",\"reasoning_content\":\"The user has asked me to reply with \\\"ok\\\". This is a simple,\"},\"finish_reason\":\"length\",\"logprobs\":null}],\"created\":1798901072,\"model\":\"z-ai/g",
+  "http_status": 200,
+  "kind": "chat",
+  "latency_ms": 265153.8,
+  "model_id": "z-ai/glm-5.3-flash",
+  "ok": true,
+  "timeout_s": 420.0
+ }
+]

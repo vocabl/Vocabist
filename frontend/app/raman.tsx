@@ -16,6 +16,8 @@ import { Icon } from '@/src/components/Icon';
 import { useToast } from '@/src/components/Toast';
 import { MarkdownMessage } from '@/src/components/raman/MarkdownMessage';
 import { RamanMascot } from '@/src/components/raman/RamanMascot';
+import { RamanQuickActions } from '@/src/components/raman/RamanQuickActions';
+import { SyllabusNavigator } from '@/src/components/raman/SyllabusNavigator';
 import { api } from '@/src/api/client';
 import { tabHref } from '@/src/navigation';
 import { ScrollView } from '@/src/components/Scrollable';
@@ -73,6 +75,7 @@ const QUICK_STARTERS = [
   { label: 'SSC CGL Exam Prep', message: 'What verified English syllabus topics does SSC CGL test?', mode: 'exam_prep', exam_slug: 'ssc_cgl' },
 ];
 
+
 export default function RamanScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -92,6 +95,7 @@ export default function RamanScreen() {
   const [mode, setMode] = useState<string>(params.mode || 'conversation');
   const [convId, setConvId] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [showSyllabus, setShowSyllabus] = useState(false);
   const [input, setInput] = useState(
     () => (params.word ? `Explain the word "${params.word}" with examples and common mistakes.` : ''),
   );
@@ -278,6 +282,7 @@ export default function RamanScreen() {
     setMultiPicked({});
     setErrorMsg(null);
     setShowHistory(false);
+    setShowSyllabus(false);
   };
 
   const modes = modesQ.data?.modes ?? [
@@ -332,7 +337,17 @@ export default function RamanScreen() {
             {params.word ? `Focused on “${params.word}”` : params.exam_slug ? `Exam prep · ${params.exam_slug}` : 'Grounded vocabulary tutor'}
           </AppText>
         </View>
-        <Pressable onPress={() => setShowHistory((s) => !s)} style={styles.iconBtn} accessibilityLabel="Conversation history" testID="raman-history-toggle">
+        <Pressable
+          onPress={() => { setShowSyllabus((s) => !s); setShowHistory(false); }}
+          style={styles.iconBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Syllabus navigation"
+          accessibilityState={{ expanded: showSyllabus }}
+          testID="raman-syllabus-toggle"
+        >
+          <Icon name="format-list-checks" size={22} color={showSyllabus ? colors.brand : colors.onSurface} />
+        </Pressable>
+        <Pressable onPress={() => { setShowHistory((s) => !s); setShowSyllabus(false); }} style={styles.iconBtn} accessibilityLabel="Conversation history" testID="raman-history-toggle">
           <Icon name="history" size={22} color={colors.onSurface} />
         </Pressable>
         <Pressable onPress={startNew} style={styles.iconBtn} accessibilityLabel="New conversation" testID="raman-new-chat">
@@ -346,7 +361,7 @@ export default function RamanScreen() {
             ['Home', tabHref('home')],
             ['Practice', tabHref('practice')],
             ['Review', '/review'],
-            ['Discover', '/(tabs)/discover'],
+            ['Discover', tabHref('discover')],
             ['Exams', '/exam'],
             ['Progress', '/progress'],
             ['Saved', tabHref('saved')],
@@ -408,7 +423,27 @@ export default function RamanScreen() {
         </View>
       ) : null}
 
+      {/* Syllabus navigation panel — replaces the stream so the 54-exam catalogue stays scrollable */}
+      {showSyllabus ? (
+        <ScrollView
+          resetOnFocus={false}
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.chatContent}
+          showsVerticalScrollIndicator={false}
+          testID="raman-syllabus-panel"
+        >
+          <SyllabusNavigator
+            onAsk={(message) => {
+              setShowSyllabus(false);
+              setMode('exam_prep');
+              sendMessage(message, 'exam_prep');
+            }}
+          />
+        </ScrollView>
+      ) : null}
+
       {/* Conversation stream */}
+      {showSyllabus ? null : (
       <ScrollView
         ref={scrollRef}
         resetOnFocus={false}
@@ -431,6 +466,21 @@ export default function RamanScreen() {
               Grounded vocabulary explanations, confusion-pair coaching, sentence checks, and exam-aware practice.
             </AppText>
             <View style={styles.starterGrid}>
+              <RamanQuickActions onAsk={(message) => sendMessage(message)} />
+              <Pressable
+                style={styles.starterCard}
+                accessibilityRole="button"
+                onPress={() => setShowSyllabus(true)}
+                testID="raman-open-syllabus"
+              >
+                <AppText weight="medium" size={13} color={colors.brand}>Browse exam syllabuses</AppText>
+                <AppText size={11} color={colors.muted} numberOfLines={2} style={{ marginTop: 2 }}>
+                  Reviewed syllabus content and catalogue registration, kept separate.
+                </AppText>
+              </Pressable>
+              <AppText size={11} weight="semibold" color={colors.onSurfaceTertiary} style={{ marginTop: 6 }}>
+                ASK RAMAN
+              </AppText>
               {QUICK_STARTERS.map((s) => (
                 <Pressable
                   key={s.label}
@@ -588,6 +638,7 @@ export default function RamanScreen() {
           </Pressable>
         ) : null}
       </ScrollView>
+      )}
 
       {/* Composer */}
       <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 10) }]}>

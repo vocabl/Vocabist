@@ -1,0 +1,4403 @@
+{
+ "aborted": null,
+ "call_log": [
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function 'd9cfe8a2-44df-44a0-ba51-3fc4a202c11c': Not found for account '[account-id-redacted]'\"}",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 86.6
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 86.6,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "model": "bigcode/starcoder2-15b",
+    "prompt": "def add(a, b):\n    return ",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:04+00:00",
+   "url_path": "/v1/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function 'ee47df99-c92b-4dc9-b3a7-f3fb0f087b73': Not found for account '[account-id-redacted]'\"}",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 61.3
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 61.3,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "google/gemma-3-12b-it",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:08+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function 'c322f327-55a3-4af3-a91f-c757e2b8b135': Not found for account '[account-id-redacted]'\"}",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 46.9
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 46.9,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "google/gemma-3-4b-it",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:10+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "404 page not found\n",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 6.5
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 6.5,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "bigcode/starcoder2-15b",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:12+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "404 page not found\n",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 6.8
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 6.8,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "model": "google/gemma-3-12b-it",
+    "prompt": "def add(a, b):\n    return ",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:14+00:00",
+   "url_path": "/v1/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "404 page not found\n",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 6.5
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 6.5,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "model": "google/gemma-3-4b-it",
+    "prompt": "def add(a, b):\n    return ",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:16+00:00",
+   "url_path": "/v1/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'meta/muse-glimmer-30b' has reached its end of life on 2026-11-24T09:00:00Z and is no longer available.\"}\n",
+     "error_category": "retired_by_provider",
+     "http_status": 410,
+     "latency_ms": 7.1
+    }
+   ],
+   "error_category": "retired_by_provider",
+   "http_status": 410,
+   "latency_ms": 7.1,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "meta/muse-glimmer-30b",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:18+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'moonshotai/kimi-k3' has reached its end of life on 2026-10-15T08:00:00Z and is no longer available.\"}\n",
+     "error_category": "retired_by_provider",
+     "http_status": 410,
+     "latency_ms": 12.0
+    }
+   ],
+   "error_category": "retired_by_provider",
+   "http_status": 410,
+   "latency_ms": 12.0,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "moonshotai/kimi-k3",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:22+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function 'e199b43b-6c62-4a63-9379-f60e1a953236': Not found for account '[account-id-redacted]'\"}",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 44.6
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 44.6,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "nvidia/cosmos-reason2-8b",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:26+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "404 page not found\n",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 6.1
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 6.1,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "model": "nvidia/cosmos-reason2-8b",
+    "prompt": "def add(a, b):\n    return ",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:28+00:00",
+   "url_path": "/v1/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function '09c64e32-2b65-4892-a285-2f585408d118': Not found for account '[account-id-redacted]'\"}",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 46.4
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 46.4,
+   "ok": false,
+   "payload": {
+    "encoding_format": "float",
+    "input": [
+     "vocabulary"
+    ],
+    "input_type": "passage",
+    "model": "nvidia/embed-qa-4"
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:30+00:00",
+   "url_path": "/v1/embeddings"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id '499210d3-3bf7-44bf-88b5-9460edfa8a38': DEGRADED function cannot be invoked\"}",
+     "error_category": "hosted_function_degraded",
+     "http_status": 400,
+     "latency_ms": 31.2
+    }
+   ],
+   "error_category": "hosted_function_degraded",
+   "http_status": 400,
+   "latency_ms": 31.2,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "nvidia/ising-calibration-1.5-31b",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:32+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function id 'fb87651c-f7e4-430f-8f2e-dffcb6de1d4c' version 'null': Specified function in account '[account-id-redacted]' is not found\"}",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 20.1
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 20.1,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "nvidia/llama-3.1-nemoguard-8b-topic-control",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:34+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "404 page not found\n",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 5.3
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 5.3,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "model": "nvidia/llama-3.1-nemoguard-8b-topic-control",
+    "prompt": "def add(a, b):\n    return ",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:36+00:00",
+   "url_path": "/v1/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function id 'ec6a02a5-d259-44c8-8425-e72bfefcf2f9' version 'null': Specified function in account '[account-id-redacted]' is not found\"}",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 9.6
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 9.6,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:38+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "404 page not found\n",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 5.3
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 5.3,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "model": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+    "prompt": "def add(a, b):\n    return ",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:40+00:00",
+   "url_path": "/v1/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function '6cb5bc77-9adc-48ac-85e2-c0ebceda934f': Not found for account '[account-id-redacted]'\"}",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 33.9
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 33.9,
+   "ok": false,
+   "payload": {
+    "encoding_format": "float",
+    "input": [
+     "vocabulary"
+    ],
+    "input_type": "passage",
+    "model": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1"
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:42+00:00",
+   "url_path": "/v1/embeddings"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function 'b51e8011-e772-4c9a-8b02-618e99ae4467': Not found for account '[account-id-redacted]'\"}",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 28.8
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 28.8,
+   "ok": false,
+   "payload": {
+    "encoding_format": "float",
+    "input": [
+     "vocabulary"
+    ],
+    "input_type": "passage",
+    "model": "nvidia/llama-3.2-nv-embedqa-1b-v1"
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:44+00:00",
+   "url_path": "/v1/embeddings"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'nvidia/nemotron-3-embed-1b' has reached its end of life on 2026-11-23T09:00:00Z and is no longer available.\"}\n",
+     "error_category": "retired_by_provider",
+     "http_status": 410,
+     "latency_ms": 6.1
+    }
+   ],
+   "error_category": "retired_by_provider",
+   "http_status": 410,
+   "latency_ms": 6.1,
+   "ok": false,
+   "payload": {
+    "encoding_format": "float",
+    "input": [
+     "vocabulary"
+    ],
+    "input_type": "passage",
+    "model": "nvidia/nemotron-3-embed-1b"
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:46+00:00",
+   "url_path": "/v1/embeddings"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": null,
+     "http_status": 200,
+     "latency_ms": 215.5
+    }
+   ],
+   "error_category": null,
+   "http_status": 200,
+   "latency_ms": 215.5,
+   "ok": true,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:48+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'nvidia/nemotron-3-super-120b-a12b' has reached its end of life on 2026-10-03T09:00:00Z and is no longer available.\"}\n",
+     "error_category": "retired_by_provider",
+     "http_status": 410,
+     "latency_ms": 6.0
+    }
+   ],
+   "error_category": "retired_by_provider",
+   "http_status": 410,
+   "latency_ms": 6.0,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "nvidia/nemotron-3-super-120b-a12b",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:50+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": null,
+     "http_status": 200,
+     "latency_ms": 421.7
+    }
+   ],
+   "error_category": null,
+   "http_status": 200,
+   "latency_ms": 421.7,
+   "ok": true,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T13:59:53+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90038.8
+    },
+    {
+     "attempt": 2,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90049.5
+    },
+    {
+     "attempt": 3,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90049.3
+    }
+   ],
+   "error_category": "timeout",
+   "http_status": null,
+   "latency_ms": 90049.3,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "fastino/gliner2-pii",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 2,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:03:40+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'nvidia/nemotron-3.5-content-safety' has reached its end of life on 2026-12-15T19:55:00Z and is no longer available.\"}\n",
+     "error_category": "retired_by_provider",
+     "http_status": 410,
+     "latency_ms": 12.9
+    }
+   ],
+   "error_category": "retired_by_provider",
+   "http_status": 410,
+   "latency_ms": 12.9,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "nvidia/nemotron-3.5-content-safety",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:03:40+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"error\":{\"message\":\"3 validation errors:\\n  {'type': 'missing', 'loc': 'body.input', 'msg': 'Field required', 'input': '<dict of 2 items>'}\\n  {'type': 'missing', 'loc': 'body.questions', 'msg': 'Field required', 'input': '<dict of 2 items>'}\\n  {'type': 'extra_forbidden', 'loc': 'body.messages', '",
+     "error_category": "bad_request_wrong_interface",
+     "http_status": 400,
+     "latency_ms": 48.1
+    }
+   ],
+   "error_category": "bad_request_wrong_interface",
+   "http_status": 400,
+   "latency_ms": 48.1,
+   "ok": false,
+   "payload": {
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "nvidia/nemotron-3.5-decision-8b"
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:03:42+00:00",
+   "url_path": "/v1/decisions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id 'df5396b2-ecdb-45f0-9a79-d1cc9a18d769': DEGRADED function cannot be invoked\"}",
+     "error_category": "hosted_function_degraded",
+     "http_status": 400,
+     "latency_ms": 18.7
+    }
+   ],
+   "error_category": "hosted_function_degraded",
+   "http_status": 400,
+   "latency_ms": 18.7,
+   "ok": false,
+   "payload": {
+    "encoding_format": "float",
+    "input": [
+     "vocabulary"
+    ],
+    "input_type": "passage",
+    "model": "nvidia/nemotron-3.5-embed-1b"
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:03:44+00:00",
+   "url_path": "/v1/embeddings"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id 'df5396b2-ecdb-45f0-9a79-d1cc9a18d769': DEGRADED function cannot be invoked\"}",
+     "error_category": "hosted_function_degraded",
+     "http_status": 400,
+     "latency_ms": 21.7
+    }
+   ],
+   "error_category": "hosted_function_degraded",
+   "http_status": 400,
+   "latency_ms": 21.7,
+   "ok": false,
+   "payload": {
+    "encoding_format": "float",
+    "input": [
+     "vocabulary"
+    ],
+    "model": "nvidia/nemotron-3.5-embed-1b"
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe_no_input_type",
+   "tested_at": "2027-01-02T14:03:46+00:00",
+   "url_path": "/v1/embeddings"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id '74e6ba8f-affb-4847-80e5-1d0a79d3b834': DEGRADED function cannot be invoked\"}",
+     "error_category": "hosted_function_degraded",
+     "http_status": 400,
+     "latency_ms": 22.5
+    }
+   ],
+   "error_category": "hosted_function_degraded",
+   "http_status": 400,
+   "latency_ms": 22.5,
+   "ok": false,
+   "payload": {
+    "encoding_format": "float",
+    "input": [
+     "vocabulary"
+    ],
+    "input_type": "passage",
+    "model": "nvidia/nemotron-3.5-embed-8b"
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:03:48+00:00",
+   "url_path": "/v1/embeddings"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90011.1
+    },
+    {
+     "attempt": 2,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90019.3
+    },
+    {
+     "attempt": 3,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90013.7
+    }
+   ],
+   "error_category": "timeout",
+   "http_status": null,
+   "latency_ms": 90013.7,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "minimaxai/minimax-m3.1-flash",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 2,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:03:54+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": null,
+     "http_status": 200,
+     "latency_ms": 392.4
+    }
+   ],
+   "error_category": null,
+   "http_status": 200,
+   "latency_ms": 392.4,
+   "ok": true,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:03:54+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90005.3
+    },
+    {
+     "attempt": 2,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90010.7
+    },
+    {
+     "attempt": 3,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90011.6
+    }
+   ],
+   "error_category": "timeout",
+   "http_status": null,
+   "latency_ms": 90011.6,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "moonshotai/kimi-k3.1-pro",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 2,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:03:58+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id '9bca3841-d7b3-4c2a-8b55-af1bd512986c': DEGRADED function cannot be invoked\"}",
+     "error_category": "hosted_function_degraded",
+     "http_status": 400,
+     "latency_ms": 16.0
+    }
+   ],
+   "error_category": "hosted_function_degraded",
+   "http_status": 400,
+   "latency_ms": 16.0,
+   "ok": false,
+   "payload": {
+    "model": "nvidia/nemotron-3.5-rerank-8b",
+    "passages": [
+     {
+      "text": "a word list"
+     },
+     {
+      "text": "a bicycle"
+     }
+    ],
+    "query": {
+     "text": "vocabulary"
+    },
+    "truncate": "END"
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:03:58+00:00",
+   "url_path": "/v1/retrieval/nvidia/nemotron-3.5-rerank-8b/reranking"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": null,
+     "http_status": 200,
+     "latency_ms": 360.8
+    }
+   ],
+   "error_category": null,
+   "http_status": 200,
+   "latency_ms": 360.8,
+   "ok": true,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:04:01+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function '6caf65cf-1c3a-4823-89a5-21b821640d99': Not found for account '[account-id-redacted]'\"}",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 32.6
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 32.6,
+   "ok": false,
+   "payload": {
+    "encoding_format": "float",
+    "input": [
+     "vocabulary"
+    ],
+    "input_type": "passage",
+    "model": "nvidia/nv-embedqa-mistral-7b-v2"
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:04:02+00:00",
+   "url_path": "/v1/embeddings"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function '3072eebf-b0f0-4318-a5b8-5a45cd035b95': Not found for account '[account-id-redacted]'\"}",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 45.8
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 45.8,
+   "ok": false,
+   "payload": {
+    "encoding_format": "float",
+    "input": [
+     "vocabulary"
+    ],
+    "input_type": "passage",
+    "model": "nvidia/nvclip"
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:04:04+00:00",
+   "url_path": "/v1/embeddings"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90030.7
+    },
+    {
+     "attempt": 2,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90039.5
+    },
+    {
+     "attempt": 3,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90027.0
+    }
+   ],
+   "error_category": "timeout",
+   "http_status": null,
+   "latency_ms": 90027.0,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "nvidia/nemotron-3.5-bolt-e4b",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 2,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:04:28+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'openai/gpt-oss-20b' has reached its end of life on 2026-11-18T08:00:00Z and is no longer available.\"}\n",
+     "error_category": "retired_by_provider",
+     "http_status": 410,
+     "latency_ms": 14.5
+    }
+   ],
+   "error_category": "retired_by_provider",
+   "http_status": 410,
+   "latency_ms": 14.5,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "openai/gpt-oss-20b",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:04:28+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id '4b6a75f7-f111-40ac-bb7e-103f2d9ce63e': DEGRADED function cannot be invoked\"}",
+     "error_category": "hosted_function_degraded",
+     "http_status": 400,
+     "latency_ms": 8.7
+    }
+   ],
+   "error_category": "hosted_function_degraded",
+   "http_status": 400,
+   "latency_ms": 8.7,
+   "ok": false,
+   "payload": {
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "perplexity-ai/pplx-decider-v1.3"
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:04:30+00:00",
+   "url_path": "/v1/decisions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "404 page not found\n",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 5.9
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 5.9,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "model": "poolside/laguna-xs-2.1",
+    "prompt": "def add(a, b):\n    return ",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:04:32+00:00",
+   "url_path": "/v1/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": null,
+     "http_status": 200,
+     "latency_ms": 133.0
+    }
+   ],
+   "error_category": null,
+   "http_status": 200,
+   "latency_ms": 133.0,
+   "ok": true,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "poolside/laguna-xs-2.1",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:04:34+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": null,
+     "http_status": 200,
+     "latency_ms": 3604.3
+    }
+   ],
+   "error_category": null,
+   "http_status": 200,
+   "latency_ms": 3604.3,
+   "ok": true,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "qwen/qwen4-35b-a3b",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:04:40+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function '1528a0ad-205a-46ac-a783-94e2372586a9': Not found for account '[account-id-redacted]'\"}",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404,
+     "latency_ms": 33.0
+    }
+   ],
+   "error_category": "model_not_found_on_endpoint",
+   "http_status": 404,
+   "latency_ms": 33.0,
+   "ok": false,
+   "payload": {
+    "encoding_format": "float",
+    "input": [
+     "vocabulary"
+    ],
+    "input_type": "passage",
+    "model": "snowflake/arctic-embed-l"
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:04:40+00:00",
+   "url_path": "/v1/embeddings"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 60003.7
+    },
+    {
+     "attempt": 2,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 60016.2
+    },
+    {
+     "attempt": 3,
+     "error_body": "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id '74e6ba8f-affb-4847-80e5-1d0a79d3b834': DEGRADED function cannot be invoked\"}",
+     "error_category": "hosted_function_degraded",
+     "http_status": 400,
+     "latency_ms": 32.2
+    }
+   ],
+   "error_category": "hosted_function_degraded",
+   "http_status": 400,
+   "latency_ms": 32.2,
+   "ok": false,
+   "payload": {
+    "encoding_format": "float",
+    "input": [
+     "vocabulary"
+    ],
+    "model": "nvidia/nemotron-3.5-embed-8b"
+   },
+   "retried": 2,
+   "retry_after_s": null,
+   "tag": "probe_no_input_type",
+   "tested_at": "2027-01-02T14:05:55+00:00",
+   "url_path": "/v1/embeddings"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": null,
+     "http_status": 200,
+     "latency_ms": 234.5
+    }
+   ],
+   "error_category": null,
+   "http_status": 200,
+   "latency_ms": 234.5,
+   "ok": true,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "thinkingmachines/inkling-2-mini",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:05:57+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": null,
+     "http_status": 200,
+     "latency_ms": 275.9
+    }
+   ],
+   "error_category": null,
+   "http_status": 200,
+   "latency_ms": 275.9,
+   "ok": true,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "thinkingmachines/inkling-2-small",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 0,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:05:59+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 60017.9
+    },
+    {
+     "attempt": 2,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 60011.3
+    },
+    {
+     "attempt": 3,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 60045.5
+    }
+   ],
+   "error_category": "timeout",
+   "http_status": null,
+   "latency_ms": 60045.5,
+   "ok": false,
+   "payload": {
+    "model": "nvidia/nemotron-3.5-rerank-1b",
+    "passages": [
+     {
+      "text": "a word list"
+     },
+     {
+      "text": "a bicycle"
+     }
+    ],
+    "query": {
+     "text": "vocabulary"
+    },
+    "truncate": "END"
+   },
+   "retried": 2,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:07:03+00:00",
+   "url_path": "/v1/retrieval/nvidia/nemotron-3.5-rerank-1b/reranking"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90031.8
+    },
+    {
+     "attempt": 2,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90014.7
+    },
+    {
+     "attempt": 3,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90061.8
+    }
+   ],
+   "error_category": "timeout",
+   "http_status": null,
+   "latency_ms": 90061.8,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "nvidia/riva-translate-4b-instruct-v2",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 2,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:08:41+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90010.8
+    },
+    {
+     "attempt": 2,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90014.9
+    },
+    {
+     "attempt": 3,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90011.2
+    }
+   ],
+   "error_category": "timeout",
+   "http_status": null,
+   "latency_ms": 90011.2,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "stepfun-ai/step-5-preview",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 2,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:09:16+00:00",
+   "url_path": "/v1/chat/completions"
+  },
+  {
+   "attempts": [
+    {
+     "attempt": 1,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90024.2
+    },
+    {
+     "attempt": 2,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90030.7
+    },
+    {
+     "attempt": 3,
+     "error_body": null,
+     "error_category": "timeout",
+     "http_status": null,
+     "latency_ms": 90086.9
+    }
+   ],
+   "error_category": "timeout",
+   "http_status": null,
+   "latency_ms": 90086.9,
+   "ok": false,
+   "payload": {
+    "max_tokens": 16,
+    "messages": [
+     {
+      "content": "Reply with the single word: ok",
+      "role": "user"
+     }
+    ],
+    "model": "z-ai/glm-5.3-flash",
+    "stream": false,
+    "temperature": 0.2
+   },
+   "retried": 2,
+   "retry_after_s": null,
+   "tag": "probe",
+   "tested_at": "2027-01-02T14:10:35+00:00",
+   "url_path": "/v1/chat/completions"
+  }
+ ],
+ "calls_used": 67,
+ "dataset_version": "v1",
+ "generated_at": "2027-01-02T14:10:35+00:00",
+ "models": {
+  "bigcode/starcoder2-15b": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [],
+   "classification": "inferred",
+   "classification_basis": "model id matched /starcoder|laguna|codestral|code-/",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Starcoder2 15B",
+   "endpoint_type": "completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T13:59:04+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "bigcode/starcoder2-15b",
+   "probe": {
+    "alternate_interface_attempt": {
+     "endpoint_type": "chat_completions",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404
+    },
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function 'd9cfe8a2-44df-44a0-ba51-3fc4a202c11c': Not found for account '[account-id-redacted]'\"}",
+      "error_category": "model_not_found_on_endpoint",
+      "http_status": 404,
+      "latency_ms": 86.6
+     }
+    ],
+    "data": null,
+    "endpoint_type": "completions",
+    "error_category": "model_not_found_on_endpoint",
+    "http_status": 404,
+    "latency_ms": 86.6,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T13:59:04+00:00",
+    "url_path": "/v1/completions"
+   },
+   "provider_metadata": {
+    "id": "bigcode/starcoder2-15b",
+    "owned_by": "bigcode"
+   },
+   "publisher": "bigcode",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "code_completion"
+   ]
+  },
+  "fastino/gliner2-pii": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "moderation"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /gliner|(^|/)[a-z0-9.\\-]*pii$/",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Gliner2 PII",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "fastino/gliner2-pii",
+   "probe": {
+    "attempts": [
+     {
+      "body": "",
+      "http_status": 504,
+      "kind": "chat",
+      "latency_ms": 302075.4,
+      "model_id": "fastino/gliner2-pii",
+      "ok": false,
+      "timeout_s": 420.0
+     }
+    ],
+    "endpoint_type": "chat_completions",
+    "error_body": "",
+    "error_category": "provider_gateway_timeout_504",
+    "http_status": 504,
+    "latency_ms": 302075.4,
+    "note": "long-timeout re-check at 420s: the 90s probe timeout was too short to decide this endpoint",
+    "ok": false,
+    "superseded_probe": {
+     "result": false,
+     "source": "90s bounded probe"
+    },
+    "tested_at": "2027-01-02T14:10:35+00:00",
+    "transport_error": null
+   },
+   "provider_metadata": {
+    "id": "fastino/gliner2-pii",
+    "owned_by": "fastino"
+   },
+   "publisher": "fastino",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "google/gemma-3-12b-it": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "classification_basis": "default (assumed OpenAI-compatible chat)",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Gemma 3 12B It",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T13:59:08+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "google/gemma-3-12b-it",
+   "probe": {
+    "alternate_interface_attempt": {
+     "endpoint_type": "completions",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404
+    },
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function 'ee47df99-c92b-4dc9-b3a7-f3fb0f087b73': Not found for account '[account-id-redacted]'\"}",
+      "error_category": "model_not_found_on_endpoint",
+      "http_status": 404,
+      "latency_ms": 61.3
+     }
+    ],
+    "data": null,
+    "endpoint_type": "chat_completions",
+    "error_category": "model_not_found_on_endpoint",
+    "http_status": 404,
+    "latency_ms": 61.3,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T13:59:08+00:00",
+    "url_path": "/v1/chat/completions"
+   },
+   "provider_metadata": {
+    "id": "google/gemma-3-12b-it",
+    "owned_by": "google"
+   },
+   "publisher": "google",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "google/gemma-3-4b-it": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "classification_basis": "default (assumed OpenAI-compatible chat)",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Gemma 3 4B It",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T13:59:10+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "google/gemma-3-4b-it",
+   "probe": {
+    "alternate_interface_attempt": {
+     "endpoint_type": "completions",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404
+    },
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function 'c322f327-55a3-4af3-a91f-c757e2b8b135': Not found for account '[account-id-redacted]'\"}",
+      "error_category": "model_not_found_on_endpoint",
+      "http_status": 404,
+      "latency_ms": 46.9
+     }
+    ],
+    "data": null,
+    "endpoint_type": "chat_completions",
+    "error_category": "model_not_found_on_endpoint",
+    "http_status": 404,
+    "latency_ms": 46.9,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T13:59:10+00:00",
+    "url_path": "/v1/chat/completions"
+   },
+   "provider_metadata": {
+    "id": "google/gemma-3-4b-it",
+    "owned_by": "google"
+   },
+   "publisher": "google",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "meta/muse-glimmer-30b": {
+   "api_callable": false,
+   "api_discoverable": false,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "classification_basis": "default (assumed OpenAI-compatible chat) (not listed by GET /v1/models; known alternate-host endpoint)",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Muse Glimmer 30B",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T13:59:18+00:00",
+   "listed_in_catalogue": false,
+   "modality": "text",
+   "model_id": "meta/muse-glimmer-30b",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'meta/muse-glimmer-30b' has reached its end of life on 2026-11-24T09:00:00Z and is no longer available.\"}\n",
+      "error_category": "retired_by_provider",
+      "http_status": 410,
+      "latency_ms": 7.1
+     }
+    ],
+    "data": null,
+    "endpoint_type": "chat_completions",
+    "error_category": "retired_by_provider",
+    "http_status": 410,
+    "latency_ms": 7.1,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T13:59:18+00:00",
+    "url_path": "/v1/chat/completions"
+   },
+   "provider_metadata": {
+    "id": "meta/muse-glimmer-30b"
+   },
+   "publisher": "meta",
+   "registered": true,
+   "registry_key": "muse-glimmer",
+   "registry_keys": [
+    "muse-glimmer"
+   ],
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "minimaxai/minimax-m3.1-flash": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "classification_basis": "default (assumed OpenAI-compatible chat)",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Minimax M3.1 Flash",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "minimaxai/minimax-m3.1-flash",
+   "probe": {
+    "attempts": [
+     {
+      "body": "",
+      "http_status": 504,
+      "kind": "chat",
+      "latency_ms": 302035.1,
+      "model_id": "minimaxai/minimax-m3.1-flash",
+      "ok": false,
+      "timeout_s": 420.0
+     }
+    ],
+    "endpoint_type": "chat_completions",
+    "error_body": "",
+    "error_category": "provider_gateway_timeout_504",
+    "http_status": 504,
+    "latency_ms": 302035.1,
+    "note": "long-timeout re-check at 420s: the 90s probe timeout was too short to decide this endpoint",
+    "ok": false,
+    "superseded_probe": {
+     "result": false,
+     "source": "90s bounded probe"
+    },
+    "tested_at": "2027-01-02T14:10:35+00:00",
+    "transport_error": null
+   },
+   "provider_metadata": {
+    "id": "minimaxai/minimax-m3.1-flash",
+    "owned_by": "minimaxai"
+   },
+   "publisher": "minimaxai",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "moonshotai/kimi-k3": {
+   "api_callable": false,
+   "api_discoverable": false,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "classification_basis": "default (assumed OpenAI-compatible chat) (not listed by GET /v1/models; known alternate-host endpoint)",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Kimi K3",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T13:59:22+00:00",
+   "listed_in_catalogue": false,
+   "modality": "text",
+   "model_id": "moonshotai/kimi-k3",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'moonshotai/kimi-k3' has reached its end of life on 2026-10-15T08:00:00Z and is no longer available.\"}\n",
+      "error_category": "retired_by_provider",
+      "http_status": 410,
+      "latency_ms": 12.0
+     }
+    ],
+    "data": null,
+    "endpoint_type": "chat_completions",
+    "error_category": "retired_by_provider",
+    "http_status": 410,
+    "latency_ms": 12.0,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T13:59:22+00:00",
+    "url_path": "/v1/chat/completions"
+   },
+   "provider_metadata": {
+    "id": "moonshotai/kimi-k3"
+   },
+   "publisher": "moonshotai",
+   "registered": true,
+   "registry_key": "kimi-k3",
+   "registry_keys": [
+    "kimi-k3"
+   ],
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "moonshotai/kimi-k3.1-pro": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat",
+    "vision",
+    "tool_calling",
+    "structured_output",
+    "reasoning",
+    "long_context"
+   ],
+   "classification": "inferred",
+   "classification_basis": "default (assumed OpenAI-compatible chat)",
+   "context_tokens": 1048576,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Kimi K3.1 Pro",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "multimodal",
+   "model_id": "moonshotai/kimi-k3.1-pro",
+   "probe": {
+    "attempts": [
+     {
+      "body": "",
+      "http_status": 504,
+      "kind": "chat",
+      "latency_ms": 302040.3,
+      "model_id": "moonshotai/kimi-k3.1-pro",
+      "ok": false,
+      "timeout_s": 420.0
+     }
+    ],
+    "endpoint_type": "chat_completions",
+    "error_body": "",
+    "error_category": "provider_gateway_timeout_504",
+    "http_status": 504,
+    "latency_ms": 302040.3,
+    "note": "long-timeout re-check at 420s: the 90s probe timeout was too short to decide this endpoint",
+    "ok": false,
+    "superseded_probe": {
+     "result": false,
+     "source": "90s bounded probe"
+    },
+    "tested_at": "2027-01-02T14:10:35+00:00",
+    "transport_error": null
+   },
+   "provider_metadata": {
+    "context_window": 1048576,
+    "id": "moonshotai/kimi-k3.1-pro",
+    "model_type": "vlm",
+    "owned_by": "moonshotai",
+    "supports_structured_output": true,
+    "supports_thinking": true,
+    "supports_tools": true
+   },
+   "publisher": "moonshotai",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "nvidia/ai-synthetic-video-detector": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "vision"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /video-detector|video_detector/",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "AI Synthetic Video Detector",
+   "endpoint_type": "video_analysis",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T13:59:22+00:00",
+   "listed_in_catalogue": true,
+   "modality": "multimodal",
+   "model_id": "nvidia/ai-synthetic-video-detector",
+   "probe": {
+    "attempts": [],
+    "endpoint_type": "video_analysis",
+    "error_category": "no_adapter_for_endpoint_type",
+    "http_status": null,
+    "latency_ms": null,
+    "note": "No test adapter exists for endpoint type 'video_analysis'. Add one to probe_endpoint() to make this model testable.",
+    "ok": false,
+    "tested_at": "2027-01-02T13:59:22+00:00"
+   },
+   "provider_metadata": {
+    "id": "nvidia/ai-synthetic-video-detector",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "video_classification"
+   ]
+  },
+  "nvidia/cosmos-reason2-8b": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat",
+    "vision"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /-vl-|vl-\\d|cosmos-reason|omni|nvila|vila/",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Cosmos Reason2 8B",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T13:59:26+00:00",
+   "listed_in_catalogue": true,
+   "modality": "multimodal",
+   "model_id": "nvidia/cosmos-reason2-8b",
+   "probe": {
+    "alternate_interface_attempt": {
+     "endpoint_type": "completions",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404
+    },
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function 'e199b43b-6c62-4a63-9379-f60e1a953236': Not found for account '[account-id-redacted]'\"}",
+      "error_category": "model_not_found_on_endpoint",
+      "http_status": 404,
+      "latency_ms": 44.6
+     }
+    ],
+    "data": null,
+    "endpoint_type": "chat_completions",
+    "error_category": "model_not_found_on_endpoint",
+    "http_status": 404,
+    "latency_ms": 44.6,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T13:59:26+00:00",
+    "url_path": "/v1/chat/completions"
+   },
+   "provider_metadata": {
+    "id": "nvidia/cosmos-reason2-8b",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "nvidia/embed-qa-4": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /embed|embedqa|arctic-embed/",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Embed QA 4",
+   "endpoint_type": "embeddings",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T13:59:30+00:00",
+   "listed_in_catalogue": true,
+   "modality": "embedding",
+   "model_id": "nvidia/embed-qa-4",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function '09c64e32-2b65-4892-a285-2f585408d118': Not found for account '[account-id-redacted]'\"}",
+      "error_category": "model_not_found_on_endpoint",
+      "http_status": 404,
+      "latency_ms": 46.4
+     }
+    ],
+    "data": null,
+    "endpoint_type": "embeddings",
+    "error_category": "model_not_found_on_endpoint",
+    "http_status": 404,
+    "latency_ms": 46.4,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T13:59:30+00:00",
+    "url_path": "/v1/embeddings"
+   },
+   "provider_metadata": {
+    "id": "nvidia/embed-qa-4",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "embeddings"
+   ]
+  },
+  "nvidia/ising-calibration-1.5-31b": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "classification_basis": "default (assumed OpenAI-compatible chat)",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Ising Calibration 1.5 31B",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "nvidia/ising-calibration-1.5-31b",
+   "probe": {
+    "attempts": [
+     {
+      "body": "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id '499210d3-3bf7-44bf-88b5-9460edfa8a38': DEGRADED function cannot be invoked\"}",
+      "http_status": 400,
+      "kind": "chat",
+      "latency_ms": 28.0,
+      "model_id": "nvidia/ising-calibration-1.5-31b",
+      "ok": false,
+      "timeout_s": 420.0
+     }
+    ],
+    "endpoint_type": "chat_completions",
+    "error_body": "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id '499210d3-3bf7-44bf-88b5-9460edfa8a38': DEGRADED function cannot be invoked\"}",
+    "error_category": "hosted_function_degraded",
+    "http_status": 400,
+    "latency_ms": 28.0,
+    "note": "long-timeout re-check at 420s: the 90s probe timeout was too short to decide this endpoint",
+    "ok": false,
+    "superseded_probe": {
+     "result": false,
+     "source": "90s bounded probe"
+    },
+    "tested_at": "2027-01-02T14:10:35+00:00",
+    "transport_error": null
+   },
+   "provider_metadata": {
+    "id": "nvidia/ising-calibration-1.5-31b",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "nvidia/llama-3.1-nemoguard-8b-topic-control": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "moderation"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /safety-guard|nemoguard|content-safety|guard/",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Llama 3.1 Nemoguard 8B Topic Control",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T13:59:34+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "nvidia/llama-3.1-nemoguard-8b-topic-control",
+   "probe": {
+    "alternate_interface_attempt": {
+     "endpoint_type": "completions",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404
+    },
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function id 'fb87651c-f7e4-430f-8f2e-dffcb6de1d4c' version 'null': Specified function in account '[account-id-redacted]' is not found\"}",
+      "error_category": "model_not_found_on_endpoint",
+      "http_status": 404,
+      "latency_ms": 20.1
+     }
+    ],
+    "data": null,
+    "endpoint_type": "chat_completions",
+    "error_category": "model_not_found_on_endpoint",
+    "http_status": 404,
+    "latency_ms": 20.1,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T13:59:34+00:00",
+    "url_path": "/v1/chat/completions"
+   },
+   "provider_metadata": {
+    "id": "nvidia/llama-3.1-nemoguard-8b-topic-control",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "nvidia/llama-3.1-nemotron-safety-guard-8b-v3": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "moderation"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /safety-guard|nemoguard|content-safety|guard/",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Llama 3.1 Nemotron Safety Guard 8B V3",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T13:59:38+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+   "probe": {
+    "alternate_interface_attempt": {
+     "endpoint_type": "completions",
+     "error_category": "model_not_found_on_endpoint",
+     "http_status": 404
+    },
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function id 'ec6a02a5-d259-44c8-8425-e72bfefcf2f9' version 'null': Specified function in account '[account-id-redacted]' is not found\"}",
+      "error_category": "model_not_found_on_endpoint",
+      "http_status": 404,
+      "latency_ms": 9.6
+     }
+    ],
+    "data": null,
+    "endpoint_type": "chat_completions",
+    "error_category": "model_not_found_on_endpoint",
+    "http_status": 404,
+    "latency_ms": 9.6,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T13:59:38+00:00",
+    "url_path": "/v1/chat/completions"
+   },
+   "provider_metadata": {
+    "id": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding",
+    "vision"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /vlm-embed|nemoretriever.*embed/",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Llama 3.2 Nemoretriever 1B VLM Embed V1",
+   "endpoint_type": "embeddings",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T13:59:42+00:00",
+   "listed_in_catalogue": true,
+   "modality": "embedding",
+   "model_id": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function '6cb5bc77-9adc-48ac-85e2-c0ebceda934f': Not found for account '[account-id-redacted]'\"}",
+      "error_category": "model_not_found_on_endpoint",
+      "http_status": 404,
+      "latency_ms": 33.9
+     }
+    ],
+    "data": null,
+    "endpoint_type": "embeddings",
+    "error_category": "model_not_found_on_endpoint",
+    "http_status": 404,
+    "latency_ms": 33.9,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T13:59:42+00:00",
+    "url_path": "/v1/embeddings"
+   },
+   "provider_metadata": {
+    "id": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "embeddings"
+   ]
+  },
+  "nvidia/llama-3.2-nv-embedqa-1b-v1": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /embed|embedqa|arctic-embed/",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Llama 3.2 NV Embedqa 1B V1",
+   "endpoint_type": "embeddings",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T13:59:44+00:00",
+   "listed_in_catalogue": true,
+   "modality": "embedding",
+   "model_id": "nvidia/llama-3.2-nv-embedqa-1b-v1",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function 'b51e8011-e772-4c9a-8b02-618e99ae4467': Not found for account '[account-id-redacted]'\"}",
+      "error_category": "model_not_found_on_endpoint",
+      "http_status": 404,
+      "latency_ms": 28.8
+     }
+    ],
+    "data": null,
+    "endpoint_type": "embeddings",
+    "error_category": "model_not_found_on_endpoint",
+    "http_status": 404,
+    "latency_ms": 28.8,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T13:59:44+00:00",
+    "url_path": "/v1/embeddings"
+   },
+   "provider_metadata": {
+    "id": "nvidia/llama-3.2-nv-embedqa-1b-v1",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "embeddings"
+   ]
+  },
+  "nvidia/nemotron-3-embed-1b": {
+   "api_callable": false,
+   "api_discoverable": false,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /embed|embedqa|arctic-embed/ (not listed by GET /v1/models; known alternate-host endpoint)",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Nemotron 3 Embed 1B",
+   "endpoint_type": "embeddings",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T13:59:46+00:00",
+   "listed_in_catalogue": false,
+   "modality": "embedding",
+   "model_id": "nvidia/nemotron-3-embed-1b",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'nvidia/nemotron-3-embed-1b' has reached its end of life on 2026-11-23T09:00:00Z and is no longer available.\"}\n",
+      "error_category": "retired_by_provider",
+      "http_status": 410,
+      "latency_ms": 6.1
+     }
+    ],
+    "data": null,
+    "endpoint_type": "embeddings",
+    "error_category": "retired_by_provider",
+    "http_status": 410,
+    "latency_ms": 6.1,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T13:59:46+00:00",
+    "url_path": "/v1/embeddings"
+   },
+   "provider_metadata": {
+    "id": "nvidia/nemotron-3-embed-1b"
+   },
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-embed",
+   "registry_keys": [
+    "nemotron-embed"
+   ],
+   "task_categories": [
+    "embeddings"
+   ]
+  },
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat",
+    "vision"
+   ],
+   "classification": "confirmed",
+   "classification_basis": "confirmed by live call to /v1/chat/completions",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Nemotron 3 Nano Omni 30B A3b Reasoning",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T13:59:48+00:00",
+   "listed_in_catalogue": true,
+   "modality": "multimodal",
+   "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": null,
+      "error_category": null,
+      "http_status": 200,
+      "latency_ms": 215.5
+     }
+    ],
+    "data": {
+     "choices": [
+      {
+       "finish_reason": "length",
+       "index": 0,
+       "logprobs": null,
+       "message": {
+        "content": null,
+        "reasoning_content": "The user says: \"Reply with the single word: ok\". So they want",
+        "refusal": null,
+        "role": "assistant"
+       }
+      }
+     ],
+     "created": 1798898388,
+     "id": "chatcmpl-d2807cd4-b169-4cd8-9048-9117ed267591",
+     "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "object": "chat.completion",
+     "usage": {
+      "completion_tokens": 16,
+      "completion_tokens_details": {
+       "reasoning_tokens": 16
+      },
+      "prompt_tokens": 23,
+      "prompt_tokens_details": {
+       "cached_tokens": 0
+      },
+      "total_tokens": 39
+     }
+    },
+    "endpoint_type": "chat_completions",
+    "error_category": null,
+    "finish_reason": "length",
+    "http_status": 200,
+    "latency_ms": 215.5,
+    "ok": true,
+    "retried": 0,
+    "retry_after_s": null,
+    "served_model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "tag": "probe",
+    "tested_at": "2027-01-02T13:59:48+00:00",
+    "text": "The user says: \"Reply with the single word: ok\". So they want",
+    "url_path": "/v1/chat/completions",
+    "usage": {
+     "completion_tokens": 16,
+     "completion_tokens_details": {
+      "reasoning_tokens": 16
+     },
+     "prompt_tokens": 23,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "total_tokens": 39
+    }
+   },
+   "provider_metadata": {
+    "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-nano-omni",
+   "registry_keys": [
+    "nemotron-nano-omni"
+   ],
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "nvidia/nemotron-3-super-120b-a12b": {
+   "api_callable": false,
+   "api_discoverable": false,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "classification_basis": "default (assumed OpenAI-compatible chat) (not listed by GET /v1/models; known alternate-host endpoint)",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Nemotron 3 Super 120B A12b",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T13:59:50+00:00",
+   "listed_in_catalogue": false,
+   "modality": "text",
+   "model_id": "nvidia/nemotron-3-super-120b-a12b",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'nvidia/nemotron-3-super-120b-a12b' has reached its end of life on 2026-10-03T09:00:00Z and is no longer available.\"}\n",
+      "error_category": "retired_by_provider",
+      "http_status": 410,
+      "latency_ms": 6.0
+     }
+    ],
+    "data": null,
+    "endpoint_type": "chat_completions",
+    "error_category": "retired_by_provider",
+    "http_status": 410,
+    "latency_ms": 6.0,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T13:59:50+00:00",
+    "url_path": "/v1/chat/completions"
+   },
+   "provider_metadata": {
+    "id": "nvidia/nemotron-3-super-120b-a12b"
+   },
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-super",
+   "registry_keys": [
+    "nemotron-super"
+   ],
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "nvidia/nemotron-3-ultra-550b-a55b": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "confirmed",
+   "classification_basis": "confirmed by live call to /v1/chat/completions",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Nemotron 3 Ultra 550B A55b",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T13:59:53+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": null,
+      "error_category": null,
+      "http_status": 200,
+      "latency_ms": 421.7
+     }
+    ],
+    "data": {
+     "choices": [
+      {
+       "finish_reason": "stop",
+       "index": 0,
+       "logprobs": null,
+       "message": {
+        "content": "ok",
+        "reasoning_content": "The user wants a single word reply: \"ok\".",
+        "refusal": null,
+        "role": "assistant"
+       }
+      }
+     ],
+     "created": 1798898392,
+     "id": "chatcmpl-284db216-6000-4cb3-b17c-d7f3fc2e3267",
+     "model": "nvidia/nemotron-3-ultra-550b-a55b",
+     "object": "chat.completion",
+     "usage": {
+      "completion_tokens": 14,
+      "completion_tokens_details": {
+       "reasoning_tokens": 11
+      },
+      "prompt_tokens": 23,
+      "prompt_tokens_details": {
+       "cached_tokens": 0
+      },
+      "total_tokens": 37
+     }
+    },
+    "endpoint_type": "chat_completions",
+    "error_category": null,
+    "finish_reason": "stop",
+    "http_status": 200,
+    "latency_ms": 421.7,
+    "ok": true,
+    "retried": 0,
+    "retry_after_s": null,
+    "served_model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "tag": "probe",
+    "tested_at": "2027-01-02T13:59:53+00:00",
+    "text": "ok",
+    "url_path": "/v1/chat/completions",
+    "usage": {
+     "completion_tokens": 14,
+     "completion_tokens_details": {
+      "reasoning_tokens": 11
+     },
+     "prompt_tokens": 23,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "total_tokens": 37
+    }
+   },
+   "provider_metadata": {
+    "id": "nvidia/nemotron-3-ultra-550b-a55b",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-ultra",
+   "registry_keys": [
+    "nemotron-ultra"
+   ],
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "nvidia/nemotron-3.5-bolt-e4b": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "classification_basis": "default (assumed OpenAI-compatible chat)",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Nemotron 3.5 Bolt E4b",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "nvidia/nemotron-3.5-bolt-e4b",
+   "probe": {
+    "attempts": [
+     {
+      "error": "RemoteProtocolError",
+      "http_status": null,
+      "kind": "chat",
+      "latency_ms": 340009.8,
+      "model_id": "nvidia/nemotron-3.5-bolt-e4b",
+      "ok": false,
+      "timeout_s": 420.0
+     }
+    ],
+    "endpoint_type": "chat_completions",
+    "error_body": null,
+    "error_category": "transport_connection_closed",
+    "http_status": null,
+    "latency_ms": 340009.8,
+    "note": "long-timeout re-check at 420s: the 90s probe timeout was too short to decide this endpoint | server closed the connection after 340s without a response (httpx RemoteProtocolError)",
+    "ok": false,
+    "superseded_probe": {
+     "result": false,
+     "source": "90s bounded probe"
+    },
+    "tested_at": "2027-01-02T14:10:35+00:00",
+    "transport_error": "RemoteProtocolError"
+   },
+   "provider_metadata": {
+    "id": "nvidia/nemotron-3.5-bolt-e4b",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-bolt",
+   "registry_keys": [
+    "nemotron-bolt"
+   ],
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "nvidia/nemotron-3.5-content-safety": {
+   "api_callable": false,
+   "api_discoverable": false,
+   "benchmarked": false,
+   "capabilities": [
+    "moderation"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /safety-guard|nemoguard|content-safety|guard/ (not listed by GET /v1/models; known alternate-host endpoint)",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Nemotron 3.5 Content Safety",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:03:40+00:00",
+   "listed_in_catalogue": false,
+   "modality": "text",
+   "model_id": "nvidia/nemotron-3.5-content-safety",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'nvidia/nemotron-3.5-content-safety' has reached its end of life on 2026-12-15T19:55:00Z and is no longer available.\"}\n",
+      "error_category": "retired_by_provider",
+      "http_status": 410,
+      "latency_ms": 12.9
+     }
+    ],
+    "data": null,
+    "endpoint_type": "chat_completions",
+    "error_category": "retired_by_provider",
+    "http_status": 410,
+    "latency_ms": 12.9,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T14:03:40+00:00",
+    "url_path": "/v1/chat/completions"
+   },
+   "provider_metadata": {
+    "id": "nvidia/nemotron-3.5-content-safety"
+   },
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-content-safety",
+   "registry_keys": [
+    "nemotron-content-safety"
+   ],
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "nvidia/nemotron-3.5-decision-8b": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [],
+   "classification": "declared",
+   "classification_basis": "provider declared supported_endpoints=['/v1/decisions', '/v1/systemone']",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Nemotron 3.5 Decision 8B",
+   "endpoint_type": "decisions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:03:42+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "nvidia/nemotron-3.5-decision-8b",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"error\":{\"message\":\"3 validation errors:\\n  {'type': 'missing', 'loc': 'body.input', 'msg': 'Field required', 'input': '<dict of 2 items>'}\\n  {'type': 'missing', 'loc': 'body.questions', 'msg': 'Field required', 'input': '<dict of 2 items>'}\\n  {'type': 'extra_forbidden', 'loc': 'body.messages', '",
+      "error_category": "bad_request_wrong_interface",
+      "http_status": 400,
+      "latency_ms": 48.1
+     }
+    ],
+    "data": null,
+    "endpoint_type": "decisions",
+    "error_category": "bad_request_wrong_interface",
+    "http_status": 400,
+    "latency_ms": 48.1,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T14:03:42+00:00",
+    "url_path": "/v1/decisions"
+   },
+   "provider_metadata": {
+    "id": "nvidia/nemotron-3.5-decision-8b",
+    "owned_by": "nvidia",
+    "supported_endpoints": [
+     "/v1/decisions",
+     "/v1/systemone"
+    ]
+   },
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "routing_decision"
+   ]
+  },
+  "nvidia/nemotron-3.5-embed-1b": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /embed|embedqa|arctic-embed/",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Nemotron 3.5 Embed 1B",
+   "endpoint_type": "embeddings",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "embedding",
+   "model_id": "nvidia/nemotron-3.5-embed-1b",
+   "probe": {
+    "attempts": [
+     {
+      "body": "",
+      "http_status": 504,
+      "kind": "embed",
+      "latency_ms": 302037.4,
+      "model_id": "nvidia/nemotron-3.5-embed-1b",
+      "ok": false,
+      "timeout_s": 420.0
+     }
+    ],
+    "endpoint_type": "embeddings",
+    "error_body": "",
+    "error_category": "provider_gateway_timeout_504",
+    "http_status": 504,
+    "latency_ms": 302037.4,
+    "note": "long-timeout re-check at 420s: the 90s probe timeout was too short to decide this endpoint",
+    "ok": false,
+    "superseded_probe": {
+     "result": false,
+     "source": "90s bounded probe"
+    },
+    "tested_at": "2027-01-02T14:10:35+00:00",
+    "transport_error": null
+   },
+   "provider_metadata": {
+    "id": "nvidia/nemotron-3.5-embed-1b",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-embed-v2",
+   "registry_keys": [
+    "nemotron-embed-v2"
+   ],
+   "task_categories": [
+    "embeddings"
+   ]
+  },
+  "nvidia/nemotron-3.5-embed-8b": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /embed|embedqa|arctic-embed/",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Nemotron 3.5 Embed 8B",
+   "endpoint_type": "embeddings",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "embedding",
+   "model_id": "nvidia/nemotron-3.5-embed-8b",
+   "probe": {
+    "attempts": [
+     {
+      "body": "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id '74e6ba8f-affb-4847-80e5-1d0a79d3b834': DEGRADED function cannot be invoked\"}",
+      "http_status": 400,
+      "kind": "embed",
+      "latency_ms": 34.9,
+      "model_id": "nvidia/nemotron-3.5-embed-8b",
+      "ok": false,
+      "timeout_s": 420.0
+     }
+    ],
+    "endpoint_type": "embeddings",
+    "error_body": "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id '74e6ba8f-affb-4847-80e5-1d0a79d3b834': DEGRADED function cannot be invoked\"}",
+    "error_category": "hosted_function_degraded",
+    "http_status": 400,
+    "latency_ms": 34.9,
+    "note": "long-timeout re-check at 420s: the 90s probe timeout was too short to decide this endpoint",
+    "ok": false,
+    "superseded_probe": {
+     "result": false,
+     "source": "90s bounded probe"
+    },
+    "tested_at": "2027-01-02T14:10:35+00:00",
+    "transport_error": null
+   },
+   "provider_metadata": {
+    "id": "nvidia/nemotron-3.5-embed-8b",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-embed-8b",
+   "registry_keys": [
+    "nemotron-embed-8b"
+   ],
+   "task_categories": [
+    "embeddings"
+   ]
+  },
+  "nvidia/nemotron-3.5-lightning-30b-a3b": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "confirmed",
+   "classification_basis": "confirmed by live call to /v1/chat/completions",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Nemotron 3.5 Lightning 30B A3b",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:03:54+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": null,
+      "error_category": null,
+      "http_status": 200,
+      "latency_ms": 392.4
+     }
+    ],
+    "data": {
+     "choices": [
+      {
+       "finish_reason": "length",
+       "index": 0,
+       "logprobs": null,
+       "message": {
+        "content": null,
+        "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:** The",
+        "refusal": null,
+        "role": "assistant"
+       }
+      }
+     ],
+     "created": 1798898634,
+     "id": "chatcmpl-e4143af5-0a05-48b7-89fc-3a719655627c",
+     "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+     "object": "chat.completion",
+     "usage": {
+      "completion_tokens": 16,
+      "completion_tokens_details": {
+       "reasoning_tokens": 16
+      },
+      "prompt_tokens": 23,
+      "prompt_tokens_details": {
+       "cached_tokens": 0
+      },
+      "total_tokens": 39
+     }
+    },
+    "endpoint_type": "chat_completions",
+    "error_category": null,
+    "finish_reason": "length",
+    "http_status": 200,
+    "latency_ms": 392.4,
+    "ok": true,
+    "retried": 0,
+    "retry_after_s": null,
+    "served_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "tag": "probe",
+    "tested_at": "2027-01-02T14:03:54+00:00",
+    "text": "Here's a thinking process:\n\n1.  **Analyze User Input:** The",
+    "url_path": "/v1/chat/completions",
+    "usage": {
+     "completion_tokens": 16,
+     "completion_tokens_details": {
+      "reasoning_tokens": 16
+     },
+     "prompt_tokens": 23,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "total_tokens": 39
+    }
+   },
+   "provider_metadata": {
+    "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-lightning",
+   "registry_keys": [
+    "nemotron-lightning"
+   ],
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "nvidia/nemotron-3.5-rerank-1b": {
+   "api_callable": false,
+   "api_discoverable": false,
+   "benchmarked": false,
+   "capabilities": [
+    "rerank"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /rerank/ (not listed by GET /v1/models; known alternate-host endpoint)",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Nemotron 3.5 Rerank 1B",
+   "endpoint_type": "rerank",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": false,
+   "modality": "text",
+   "model_id": "nvidia/nemotron-3.5-rerank-1b",
+   "probe": {
+    "attempts": [
+     {
+      "body": "",
+      "http_status": 504,
+      "kind": "rerank",
+      "latency_ms": 302040.4,
+      "model_id": "nvidia/nemotron-3.5-rerank-1b",
+      "ok": false,
+      "timeout_s": 420.0
+     }
+    ],
+    "endpoint_type": "rerank",
+    "error_body": "",
+    "error_category": "provider_gateway_timeout_504",
+    "http_status": 504,
+    "latency_ms": 302040.4,
+    "note": "long-timeout re-check at 420s: the 90s probe timeout was too short to decide this endpoint",
+    "ok": false,
+    "superseded_probe": {
+     "result": false,
+     "source": "90s bounded probe"
+    },
+    "tested_at": "2027-01-02T14:10:35+00:00",
+    "transport_error": null
+   },
+   "provider_metadata": {
+    "id": "nvidia/nemotron-3.5-rerank-1b"
+   },
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-rerank-1b",
+   "registry_keys": [
+    "nemotron-rerank-1b"
+   ],
+   "task_categories": [
+    "reranking"
+   ]
+  },
+  "nvidia/nemotron-3.5-rerank-8b": {
+   "api_callable": false,
+   "api_discoverable": false,
+   "benchmarked": false,
+   "capabilities": [
+    "rerank"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /rerank/ (not listed by GET /v1/models; known alternate-host endpoint)",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Nemotron 3.5 Rerank 8B",
+   "endpoint_type": "rerank",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": false,
+   "modality": "text",
+   "model_id": "nvidia/nemotron-3.5-rerank-8b",
+   "probe": {
+    "attempts": [
+     {
+      "body": "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id '9bca3841-d7b3-4c2a-8b55-af1bd512986c': DEGRADED function cannot be invoked\"}",
+      "http_status": 400,
+      "kind": "rerank",
+      "latency_ms": 36.1,
+      "model_id": "nvidia/nemotron-3.5-rerank-8b",
+      "ok": false,
+      "timeout_s": 420.0
+     }
+    ],
+    "endpoint_type": "rerank",
+    "error_body": "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id '9bca3841-d7b3-4c2a-8b55-af1bd512986c': DEGRADED function cannot be invoked\"}",
+    "error_category": "hosted_function_degraded",
+    "http_status": 400,
+    "latency_ms": 36.1,
+    "note": "long-timeout re-check at 420s: the 90s probe timeout was too short to decide this endpoint",
+    "ok": false,
+    "superseded_probe": {
+     "result": false,
+     "source": "90s bounded probe"
+    },
+    "tested_at": "2027-01-02T14:10:35+00:00",
+    "transport_error": null
+   },
+   "provider_metadata": {
+    "id": "nvidia/nemotron-3.5-rerank-8b"
+   },
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-rerank-8b",
+   "registry_keys": [
+    "nemotron-rerank-8b"
+   ],
+   "task_categories": [
+    "reranking"
+   ]
+  },
+  "nvidia/nemotron-3.5-super-vl-120b-a12b": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat",
+    "vision"
+   ],
+   "classification": "confirmed",
+   "classification_basis": "confirmed by live call to /v1/chat/completions",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Nemotron 3.5 Super VL 120B A12b",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:04:01+00:00",
+   "listed_in_catalogue": true,
+   "modality": "multimodal",
+   "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": null,
+      "error_category": null,
+      "http_status": 200,
+      "latency_ms": 360.8
+     }
+    ],
+    "data": {
+     "choices": [
+      {
+       "finish_reason": "length",
+       "index": 0,
+       "logprobs": null,
+       "message": {
+        "content": null,
+        "reasoning_content": "The user wants me to reply with the single word \"ok\". I should just",
+        "refusal": null,
+        "role": "assistant"
+       }
+      }
+     ],
+     "created": 1798898641,
+     "id": "chatcmpl-efd291f7-d4d0-44f6-898b-745233d59069",
+     "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+     "object": "chat.completion",
+     "usage": {
+      "completion_tokens": 16,
+      "completion_tokens_details": {
+       "reasoning_tokens": 16
+      },
+      "prompt_tokens": 23,
+      "prompt_tokens_details": {
+       "cached_tokens": 0
+      },
+      "total_tokens": 39
+     }
+    },
+    "endpoint_type": "chat_completions",
+    "error_category": null,
+    "finish_reason": "length",
+    "http_status": 200,
+    "latency_ms": 360.8,
+    "ok": true,
+    "retried": 0,
+    "retry_after_s": null,
+    "served_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "tag": "probe",
+    "tested_at": "2027-01-02T14:04:01+00:00",
+    "text": "The user wants me to reply with the single word \"ok\". I should just",
+    "url_path": "/v1/chat/completions",
+    "usage": {
+     "completion_tokens": 16,
+     "completion_tokens_details": {
+      "reasoning_tokens": 16
+     },
+     "prompt_tokens": 23,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "total_tokens": 39
+    }
+   },
+   "provider_metadata": {
+    "id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "nemotron-super-vl",
+   "registry_keys": [
+    "nemotron-super-vl"
+   ],
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "nvidia/nv-embedqa-mistral-7b-v2": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /embed|embedqa|arctic-embed/",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "NV Embedqa Mistral 7B V2",
+   "endpoint_type": "embeddings",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:04:02+00:00",
+   "listed_in_catalogue": true,
+   "modality": "embedding",
+   "model_id": "nvidia/nv-embedqa-mistral-7b-v2",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function '6caf65cf-1c3a-4823-89a5-21b821640d99': Not found for account '[account-id-redacted]'\"}",
+      "error_category": "model_not_found_on_endpoint",
+      "http_status": 404,
+      "latency_ms": 32.6
+     }
+    ],
+    "data": null,
+    "endpoint_type": "embeddings",
+    "error_category": "model_not_found_on_endpoint",
+    "http_status": 404,
+    "latency_ms": 32.6,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T14:04:02+00:00",
+    "url_path": "/v1/embeddings"
+   },
+   "provider_metadata": {
+    "id": "nvidia/nv-embedqa-mistral-7b-v2",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "embeddings"
+   ]
+  },
+  "nvidia/nvclip": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding",
+    "vision"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /(^|/)nvclip$/",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Nvclip",
+   "endpoint_type": "embeddings",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:04:04+00:00",
+   "listed_in_catalogue": true,
+   "modality": "embedding",
+   "model_id": "nvidia/nvclip",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function '3072eebf-b0f0-4318-a5b8-5a45cd035b95': Not found for account '[account-id-redacted]'\"}",
+      "error_category": "model_not_found_on_endpoint",
+      "http_status": 404,
+      "latency_ms": 45.8
+     }
+    ],
+    "data": null,
+    "endpoint_type": "embeddings",
+    "error_category": "model_not_found_on_endpoint",
+    "http_status": 404,
+    "latency_ms": 45.8,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T14:04:04+00:00",
+    "url_path": "/v1/embeddings"
+   },
+   "provider_metadata": {
+    "id": "nvidia/nvclip",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "embeddings"
+   ]
+  },
+  "nvidia/riva-translate-4b-instruct-v2": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "translation"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /riva-translate|translate/",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Riva Translate 4B Instruct V2",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "translation",
+   "model_id": "nvidia/riva-translate-4b-instruct-v2",
+   "probe": {
+    "attempts": [
+     {
+      "body": "",
+      "http_status": 504,
+      "kind": "chat",
+      "latency_ms": 302048.1,
+      "model_id": "nvidia/riva-translate-4b-instruct-v2",
+      "ok": false,
+      "timeout_s": 420.0
+     }
+    ],
+    "endpoint_type": "chat_completions",
+    "error_body": "",
+    "error_category": "provider_gateway_timeout_504",
+    "http_status": 504,
+    "latency_ms": 302048.1,
+    "note": "long-timeout re-check at 420s: the 90s probe timeout was too short to decide this endpoint",
+    "ok": false,
+    "superseded_probe": {
+     "result": false,
+     "source": "90s bounded probe"
+    },
+    "tested_at": "2027-01-02T14:10:35+00:00",
+    "transport_error": null
+   },
+   "provider_metadata": {
+    "id": "nvidia/riva-translate-4b-instruct-v2",
+    "owned_by": "nvidia"
+   },
+   "publisher": "nvidia",
+   "registered": true,
+   "registry_key": "riva-translate",
+   "registry_keys": [
+    "riva-translate"
+   ],
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "openai/gpt-oss-20b": {
+   "api_callable": false,
+   "api_discoverable": false,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "classification_basis": "default (assumed OpenAI-compatible chat) (not listed by GET /v1/models; known alternate-host endpoint)",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Gpt Oss 20B",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:04:28+00:00",
+   "listed_in_catalogue": false,
+   "modality": "text",
+   "model_id": "openai/gpt-oss-20b",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'openai/gpt-oss-20b' has reached its end of life on 2026-11-18T08:00:00Z and is no longer available.\"}\n",
+      "error_category": "retired_by_provider",
+      "http_status": 410,
+      "latency_ms": 14.5
+     }
+    ],
+    "data": null,
+    "endpoint_type": "chat_completions",
+    "error_category": "retired_by_provider",
+    "http_status": 410,
+    "latency_ms": 14.5,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T14:04:28+00:00",
+    "url_path": "/v1/chat/completions"
+   },
+   "provider_metadata": {
+    "id": "openai/gpt-oss-20b"
+   },
+   "publisher": "openai",
+   "registered": true,
+   "registry_key": "gpt-oss-20b",
+   "registry_keys": [
+    "gpt-oss-20b"
+   ],
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "perplexity-ai/pplx-decider-v1.3": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [],
+   "classification": "declared",
+   "classification_basis": "provider declared supported_endpoints=['/v1/decisions', '/v1/systemone']",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Pplx Decider V1.3",
+   "endpoint_type": "decisions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "perplexity-ai/pplx-decider-v1.3",
+   "probe": {
+    "attempts": [
+     {
+      "body": "404 page not found\n",
+      "http_status": 404,
+      "kind": "chat",
+      "latency_ms": 27.0,
+      "model_id": "perplexity-ai/pplx-decider-v1.3",
+      "ok": false,
+      "timeout_s": 420.0
+     }
+    ],
+    "endpoint_type": "chat_completions",
+    "error_body": "404 page not found\n",
+    "error_category": "model_not_found_on_endpoint",
+    "http_status": 404,
+    "latency_ms": 27.0,
+    "note": "long-timeout re-check at 420s: the 90s probe timeout was too short to decide this endpoint",
+    "ok": false,
+    "superseded_probe": {
+     "result": false,
+     "source": "90s bounded probe"
+    },
+    "tested_at": "2027-01-02T14:10:35+00:00",
+    "transport_error": null
+   },
+   "provider_metadata": {
+    "id": "perplexity-ai/pplx-decider-v1.3",
+    "owned_by": "perplexity-ai",
+    "supported_endpoints": [
+     "/v1/decisions",
+     "/v1/systemone"
+    ]
+   },
+   "publisher": "perplexity-ai",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "routing_decision"
+   ]
+  },
+  "poolside/laguna-xs-2.1": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [],
+   "classification": "confirmed",
+   "classification_basis": "confirmed by live call to /v1/chat/completions",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Laguna Xs 2.1",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:04:34+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "poolside/laguna-xs-2.1",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": null,
+      "error_category": null,
+      "http_status": 200,
+      "latency_ms": 133.0
+     }
+    ],
+    "data": {
+     "choices": [
+      {
+       "finish_reason": "stop",
+       "index": 0,
+       "logprobs": null,
+       "message": {
+        "content": "ok",
+        "refusal": null,
+        "role": "assistant"
+       }
+      }
+     ],
+     "created": 1798898674,
+     "id": "chatcmpl-93587a8a-0be4-49e4-99d4-f39e087d4f9a",
+     "model": "poolside/laguna-xs-2.1",
+     "object": "chat.completion",
+     "usage": {
+      "completion_tokens": 2,
+      "completion_tokens_details": {
+       "reasoning_tokens": 0
+      },
+      "prompt_tokens": 50,
+      "prompt_tokens_details": {
+       "cached_tokens": 32
+      },
+      "total_tokens": 52
+     }
+    },
+    "endpoint_type": "chat_completions",
+    "error_category": null,
+    "finish_reason": "stop",
+    "http_status": 200,
+    "latency_ms": 133.0,
+    "note": "inferred endpoint completions was refused (404); chat_completions answered",
+    "ok": true,
+    "retried": 0,
+    "retry_after_s": null,
+    "served_model": "poolside/laguna-xs-2.1",
+    "tag": "probe",
+    "tested_at": "2027-01-02T14:04:34+00:00",
+    "text": "ok",
+    "url_path": "/v1/chat/completions",
+    "usage": {
+     "completion_tokens": 2,
+     "completion_tokens_details": {
+      "reasoning_tokens": 0
+     },
+     "prompt_tokens": 50,
+     "prompt_tokens_details": {
+      "cached_tokens": 32
+     },
+     "total_tokens": 52
+    }
+   },
+   "provider_metadata": {
+    "id": "poolside/laguna-xs-2.1",
+    "owned_by": "poolside"
+   },
+   "publisher": "poolside",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "qwen/qwen4-35b-a3b": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat",
+    "vision",
+    "tool_calling",
+    "structured_output",
+    "reasoning",
+    "long_context"
+   ],
+   "classification": "confirmed",
+   "classification_basis": "confirmed by live call to /v1/chat/completions",
+   "context_tokens": 1048576,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Qwen4 35B A3b",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:04:40+00:00",
+   "listed_in_catalogue": true,
+   "modality": "multimodal",
+   "model_id": "qwen/qwen4-35b-a3b",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": null,
+      "error_category": null,
+      "http_status": 200,
+      "latency_ms": 3604.3
+     }
+    ],
+    "data": {
+     "choices": [
+      {
+       "finish_reason": "stop",
+       "index": 0,
+       "logprobs": null,
+       "message": {
+        "content": "ok",
+        "reasoning_content": "The user wants me to reply with the single word \"ok\".",
+        "refusal": null,
+        "role": "assistant"
+       }
+      }
+     ],
+     "created": 1798898679,
+     "id": "chatcmpl-9366635a-9586-4b44-aad3-d94eb93272c7",
+     "model": "qwen/qwen4-35b-a3b",
+     "object": "chat.completion",
+     "usage": {
+      "completion_tokens": 16,
+      "completion_tokens_details": {
+       "reasoning_tokens": 13
+      },
+      "prompt_tokens": 29,
+      "prompt_tokens_details": {
+       "cached_tokens": 0
+      },
+      "total_tokens": 45
+     }
+    },
+    "endpoint_type": "chat_completions",
+    "error_category": null,
+    "finish_reason": "stop",
+    "http_status": 200,
+    "latency_ms": 3604.3,
+    "ok": true,
+    "retried": 0,
+    "retry_after_s": null,
+    "served_model": "qwen/qwen4-35b-a3b",
+    "tag": "probe",
+    "tested_at": "2027-01-02T14:04:40+00:00",
+    "text": "ok",
+    "url_path": "/v1/chat/completions",
+    "usage": {
+     "completion_tokens": 16,
+     "completion_tokens_details": {
+      "reasoning_tokens": 13
+     },
+     "prompt_tokens": 29,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "total_tokens": 45
+    }
+   },
+   "provider_metadata": {
+    "context_window": 1048576,
+    "id": "qwen/qwen4-35b-a3b",
+    "model_type": "vlm",
+    "owned_by": "qwen",
+    "supports_structured_output": true,
+    "supports_thinking": true,
+    "supports_tools": true
+   },
+   "publisher": "qwen",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "snowflake/arctic-embed-l": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "embedding"
+   ],
+   "classification": "inferred",
+   "classification_basis": "model id matched /embed|embedqa|arctic-embed/",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Arctic Embed L",
+   "endpoint_type": "embeddings",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:04:40+00:00",
+   "listed_in_catalogue": true,
+   "modality": "embedding",
+   "model_id": "snowflake/arctic-embed-l",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function '1528a0ad-205a-46ac-a783-94e2372586a9': Not found for account '[account-id-redacted]'\"}",
+      "error_category": "model_not_found_on_endpoint",
+      "http_status": 404,
+      "latency_ms": 33.0
+     }
+    ],
+    "data": null,
+    "endpoint_type": "embeddings",
+    "error_category": "model_not_found_on_endpoint",
+    "http_status": 404,
+    "latency_ms": 33.0,
+    "ok": false,
+    "retried": 0,
+    "retry_after_s": null,
+    "tag": "probe",
+    "tested_at": "2027-01-02T14:04:40+00:00",
+    "url_path": "/v1/embeddings"
+   },
+   "provider_metadata": {
+    "id": "snowflake/arctic-embed-l",
+    "owned_by": "snowflake"
+   },
+   "publisher": "snowflake",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "embeddings"
+   ]
+  },
+  "stepfun-ai/step-5-preview": {
+   "api_callable": false,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "inferred",
+   "classification_basis": "default (assumed OpenAI-compatible chat)",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Step 5 Preview",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "stepfun-ai/step-5-preview",
+   "probe": {
+    "attempts": [
+     {
+      "body": "",
+      "http_status": 504,
+      "kind": "chat",
+      "latency_ms": 302048.3,
+      "model_id": "stepfun-ai/step-5-preview",
+      "ok": false,
+      "timeout_s": 420.0
+     }
+    ],
+    "endpoint_type": "chat_completions",
+    "error_body": "",
+    "error_category": "provider_gateway_timeout_504",
+    "http_status": 504,
+    "latency_ms": 302048.3,
+    "note": "long-timeout re-check at 420s: the 90s probe timeout was too short to decide this endpoint",
+    "ok": false,
+    "superseded_probe": {
+     "result": false,
+     "source": "90s bounded probe"
+    },
+    "tested_at": "2027-01-02T14:10:35+00:00",
+    "transport_error": null
+   },
+   "provider_metadata": {
+    "id": "stepfun-ai/step-5-preview",
+    "owned_by": "stepfun-ai"
+   },
+   "publisher": "stepfun-ai",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "thinkingmachines/inkling-2-mini": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "confirmed",
+   "classification_basis": "confirmed by live call to /v1/chat/completions",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Inkling 2 Mini",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:05:57+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "thinkingmachines/inkling-2-mini",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": null,
+      "error_category": null,
+      "http_status": 200,
+      "latency_ms": 234.5
+     }
+    ],
+    "data": {
+     "choices": [
+      {
+       "finish_reason": "length",
+       "index": 0,
+       "logprobs": null,
+       "message": {
+        "content": null,
+        "reasoning_content": "The user asks to reply with the single word: ok. Need final",
+        "refusal": null,
+        "role": "assistant"
+       }
+      }
+     ],
+     "created": 1798898757,
+     "id": "chatcmpl-37aa002e-1f6b-456d-b351-b8107088eb35",
+     "model": "thinkingmachines/inkling-2-mini",
+     "object": "chat.completion",
+     "usage": {
+      "completion_tokens": 16,
+      "completion_tokens_details": {
+       "reasoning_tokens": 15
+      },
+      "prompt_tokens": 22,
+      "prompt_tokens_details": {
+       "cached_tokens": 0
+      },
+      "total_tokens": 38
+     }
+    },
+    "endpoint_type": "chat_completions",
+    "error_category": null,
+    "finish_reason": "length",
+    "http_status": 200,
+    "latency_ms": 234.5,
+    "ok": true,
+    "retried": 0,
+    "retry_after_s": null,
+    "served_model": "thinkingmachines/inkling-2-mini",
+    "tag": "probe",
+    "tested_at": "2027-01-02T14:05:57+00:00",
+    "text": "The user asks to reply with the single word: ok. Need final",
+    "url_path": "/v1/chat/completions",
+    "usage": {
+     "completion_tokens": 16,
+     "completion_tokens_details": {
+      "reasoning_tokens": 15
+     },
+     "prompt_tokens": 22,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "total_tokens": 38
+    }
+   },
+   "provider_metadata": {
+    "id": "thinkingmachines/inkling-2-mini",
+    "owned_by": "thinkingmachines"
+   },
+   "publisher": "thinkingmachines",
+   "registered": true,
+   "registry_key": "inkling-2-mini",
+   "registry_keys": [
+    "inkling-2-mini"
+   ],
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "thinkingmachines/inkling-2-small": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "confirmed",
+   "classification_basis": "confirmed by live call to /v1/chat/completions",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "Inkling 2 Small",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:05:59+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "thinkingmachines/inkling-2-small",
+   "probe": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "error_body": null,
+      "error_category": null,
+      "http_status": 200,
+      "latency_ms": 275.9
+     }
+    ],
+    "data": {
+     "choices": [
+      {
+       "finish_reason": "length",
+       "index": 0,
+       "logprobs": null,
+       "message": {
+        "content": null,
+        "reasoning_content": "The user asks to reply with single word ok. Need final exactly ok",
+        "refusal": null,
+        "role": "assistant"
+       }
+      }
+     ],
+     "created": 1798898759,
+     "id": "chatcmpl-f439be3d-1196-4b06-b364-31c41e10b542",
+     "model": "thinkingmachines/inkling-2-small",
+     "object": "chat.completion",
+     "usage": {
+      "completion_tokens": 16,
+      "completion_tokens_details": {
+       "reasoning_tokens": 14
+      },
+      "prompt_tokens": 22,
+      "prompt_tokens_details": {
+       "cached_tokens": 0
+      },
+      "total_tokens": 38
+     }
+    },
+    "endpoint_type": "chat_completions",
+    "error_category": null,
+    "finish_reason": "length",
+    "http_status": 200,
+    "latency_ms": 275.9,
+    "ok": true,
+    "retried": 0,
+    "retry_after_s": null,
+    "served_model": "thinkingmachines/inkling-2-small",
+    "tag": "probe",
+    "tested_at": "2027-01-02T14:05:59+00:00",
+    "text": "The user asks to reply with single word ok. Need final exactly ok",
+    "url_path": "/v1/chat/completions",
+    "usage": {
+     "completion_tokens": 16,
+     "completion_tokens_details": {
+      "reasoning_tokens": 14
+     },
+     "prompt_tokens": 22,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "total_tokens": 38
+    }
+   },
+   "provider_metadata": {
+    "id": "thinkingmachines/inkling-2-small",
+    "owned_by": "thinkingmachines"
+   },
+   "publisher": "thinkingmachines",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  },
+  "z-ai/glm-5.3-flash": {
+   "api_callable": true,
+   "api_discoverable": true,
+   "benchmarked": false,
+   "capabilities": [
+    "chat"
+   ],
+   "classification": "confirmed",
+   "classification_basis": "confirmed by live call to chat_completions",
+   "context_tokens": null,
+   "discovered_at": "2027-01-02T13:58:52+00:00",
+   "display_name": "GLM 5.3 Flash",
+   "endpoint_type": "chat_completions",
+   "free_endpoint_badge": null,
+   "last_tested": "2027-01-02T14:10:35+00:00",
+   "listed_in_catalogue": true,
+   "modality": "text",
+   "model_id": "z-ai/glm-5.3-flash",
+   "probe": {
+    "attempts": [
+     {
+      "body": "{\"id\":\"chatcmpl-6b544554-5572-49f6-b9f8-4f3da5a26282\",\"choices\":[{\"index\":0,\"message\":{\"content\":null,\"refusal\":null,\"role\":\"assistant\",\"reasoning_content\":\"The user has asked me to reply with \\\"ok\\\". This is a simple,\"},\"finish_reason\":\"length\",\"logprobs\":null}],\"created\":1798901072,\"model\":\"z-ai/g",
+      "http_status": 200,
+      "kind": "chat",
+      "latency_ms": 265153.8,
+      "model_id": "z-ai/glm-5.3-flash",
+      "ok": true,
+      "timeout_s": 420.0
+     }
+    ],
+    "endpoint_type": "chat_completions",
+    "error_body": "{\"id\":\"chatcmpl-6b544554-5572-49f6-b9f8-4f3da5a26282\",\"choices\":[{\"index\":0,\"message\":{\"content\":null,\"refusal\":null,\"role\":\"assistant\",\"reasoning_content\":\"The user has asked me to reply with \\\"ok\\\". This is a simple,\"},\"finish_reason\":\"length\",\"logprobs\":null}],\"created\":1798901072,\"model\":\"z-ai/g",
+    "error_category": null,
+    "http_status": 200,
+    "latency_ms": 265153.8,
+    "note": "long-timeout re-check at 420s: the 90s probe timeout was too short to decide this endpoint",
+    "ok": true,
+    "superseded_probe": {
+     "result": false,
+     "source": "90s bounded probe"
+    },
+    "tested_at": "2027-01-02T14:10:35+00:00",
+    "transport_error": null
+   },
+   "provider_metadata": {
+    "id": "z-ai/glm-5.3-flash",
+    "owned_by": "z-ai"
+   },
+   "publisher": "z-ai",
+   "registered": false,
+   "registry_key": null,
+   "task_categories": [
+    "vocabulary_generation",
+    "vocabulary_enrichment",
+    "grammar",
+    "exam_preparation",
+    "translation",
+    "raman_tutoring",
+    "safety",
+    "vision_documents"
+   ]
+  }
+ },
+ "reconciliation": {
+  "note": "Endpoints that exceeded the 90s bounded probe were re-checked once at a 420s timeout, serially. That result supersedes the bounded probe for those model ids.",
+  "slow_endpoint_recheck": "benchmarks/catalogue_v1/slow_endpoint_recheck.json",
+  "verdict_changed": [
+   {
+    "bounded_probe": false,
+    "long_timeout": true,
+    "model_id": "z-ai/glm-5.3-flash"
+   }
+  ]
+ },
+ "summary": {
+  "api_callable": 9,
+  "by_error": {
+   "bad_request_wrong_interface": 1,
+   "hosted_function_degraded": 3,
+   "model_not_found_on_endpoint": 13,
+   "no_adapter_for_endpoint_type": 1,
+   "provider_gateway_timeout_504": 7,
+   "retired_by_provider": 6,
+   "transport_connection_closed": 1
+  },
+  "entries": 41,
+  "not_callable": 32
+ }
+}
