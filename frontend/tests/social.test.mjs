@@ -25,6 +25,6 @@ test('Social Hub screen exists, integrates Profile entry without crowding 5-tab 
 
 test('5-tab bottom navigation remains unchanged', () => {
   const nav = fs.readFileSync(path.join(root, 'src/navigation.ts'), 'utf8');
-  const names = nav.match(/name:\s*'(home|discover|practice|saved|profile)'/g) ?? [];
+  const names = nav.match(/name:\s*'(home|raman|practice|saved|profile)'/g) ?? [];
   assert.equal(names.length, 5);
 });

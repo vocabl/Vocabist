@@ -216,6 +216,7 @@ def exam_store_for(repo):
 
 # ------------------------------------------------------------------------------------------------ routes
 ROUTES = {
+    ("GET", "/api/admin/exams/syllabus/status"): "content.read",
     ("GET", "/api/admin/exams/review/items"): "content.read",
     ("GET", "/api/admin/exams/review/items/{fingerprint}"): "content.read",
     ("POST", "/api/admin/exams/review/items/{fingerprint}/decision"): "exams.review",
@@ -248,6 +249,11 @@ def register_exam_review_routes(router, repo, deps: Dict[str, Any]) -> None:
             return await store.list_decisions(), True
         except AdminStoreUnavailable:
             return {}, False
+
+    @router.get("/exams/syllabus/status")
+    async def syllabus_status(admin: dict = Depends(get_current_admin)):
+        """Dataset inventory only. Does not generate, approve or publish a syllabus."""
+        return iec.syllabus_generation_status()
 
     @router.get("/exams/review/items")
     async def review_items(exam_slug: Optional[str] = Query(None, max_length=60),

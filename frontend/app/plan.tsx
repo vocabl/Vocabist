@@ -134,7 +134,7 @@ export default function PlanScreen() {
           icon="compass-outline"
           title="No words planned today"
           description="You've used today's new words and nothing is due. Explore a topic or practise saved words."
-          action={{ label: 'Explore words', onPress: () => router.push(tabHref('discover')), testID: 'plan-explore' }}
+          action={{ label: 'Explore words', onPress: () => router.push('/(tabs)/discover'), testID: 'plan-explore' }}
         />
       )}
 

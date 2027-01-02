@@ -397,10 +397,12 @@ test('every route is covered: it renders a reset scrollable, the shared Screen, 
   for (const f of files('app')) {
     if (NO_SCROLL.has(f)) continue;
     const s = read(f);
+    const reexport = s.match(/^export\s+\{\s*default\s*\}\s+from\s+'([^']+)';?\s*$/m);
+    const effective = reexport ? read(join(f.replace(/\/[^/]+$/, ''), `${reexport[1]}.tsx`)) : s;
     // shared page components that render <Screen> (LegalPage) count as covered
     const PAGES = ['LegalPage'];
-    const covered = /from '@\/src\/components\/Scrollable'/.test(s) || /<Screen\b/.test(s)
-      || PAGES.some((c) => new RegExp(`<${c}\\b`).test(s) && /<Screen\b/.test(read(`src/components/${c}.tsx`)));
+    const covered = /from '@\/src\/components\/Scrollable'/.test(effective) || /<Screen\b/.test(effective)
+      || PAGES.some((c) => new RegExp(`<${c}\\b`).test(effective) && /<Screen\b/.test(read(`src/components/${c}.tsx`)));
     if (!covered) uncovered.push(f);
   }
   assert.deepEqual(uncovered, [], 'a route neither scrolls through Scrollable nor uses <Screen>');

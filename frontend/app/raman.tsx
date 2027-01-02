@@ -17,6 +17,7 @@ import { useToast } from '@/src/components/Toast';
 import { MarkdownMessage } from '@/src/components/raman/MarkdownMessage';
 import { RamanMascot } from '@/src/components/raman/RamanMascot';
 import { api } from '@/src/api/client';
+import { tabHref } from '@/src/navigation';
 import { ScrollView } from '@/src/components/Scrollable';
 
 type RamanMode = { key: string; label: string; description: string; task: string };
@@ -337,6 +338,25 @@ export default function RamanScreen() {
         <Pressable onPress={startNew} style={styles.iconBtn} accessibilityLabel="New conversation" testID="raman-new-chat">
           <Icon name="square-edit-outline" size={22} color={colors.brand} />
         </Pressable>
+      </View>
+
+      <View style={styles.modeStrip}>
+        <RNScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.modeContent}>
+          {([
+            ['Home', tabHref('home')],
+            ['Practice', tabHref('practice')],
+            ['Review', '/review'],
+            ['Discover', '/(tabs)/discover'],
+            ['Exams', '/exam'],
+            ['Progress', '/progress'],
+            ['Saved', tabHref('saved')],
+          ] as const).map(([label, href]) => (
+            <Pressable key={label} onPress={() => router.push(href as never)} style={styles.modeChip}
+              accessibilityRole="button" testID={`raman-go-${label.toLowerCase()}`}>
+              <AppText size={12} weight="medium" color={colors.onSurfaceTertiary}>{label}</AppText>
+            </Pressable>
+          ))}
+        </RNScrollView>
       </View>
 
       {/* Mode chips */}

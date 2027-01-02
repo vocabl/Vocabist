@@ -1,14 +1,18 @@
 import React from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/src/components/Icon';
 import { fontFamily, useTheme } from '@/src/theme';
 import { TABS, usesNativeTabs } from '@/src/navigation';
 import { tapHaptic } from '@/src/utils/feedback';
 
+const BAR = 56;
+
 export default function TabsLayout() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   if (usesNativeTabs) {
     return (
       <NativeTabs tintColor={colors.brand}>
@@ -18,6 +22,9 @@ export default function TabsLayout() {
             <NativeTabs.Trigger.Label>{t.label}</NativeTabs.Trigger.Label>
           </NativeTabs.Trigger>
         ))}
+        <NativeTabs.Trigger name="discover" hidden>
+          <NativeTabs.Trigger.Label>Discover</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
       </NativeTabs>
     );
   }
@@ -29,8 +36,6 @@ export default function TabsLayout() {
       }}
       screenOptions={{
         headerShown: false,
-        // Tabs stay mounted after first visit, so filters and loaded data survive switching; the
-        // scroll position does not: every tab starts at the top (src/components/Scrollable.tsx).
         lazy: true,
         animation: 'none',
         tabBarActiveTintColor: colors.brand,
@@ -41,12 +46,13 @@ export default function TabsLayout() {
           borderTopWidth: 1,
           elevation: 0,
           shadowOpacity: 0,
-          height: Platform.OS === 'web' ? 68 : 66,
-          paddingTop: Platform.OS === 'web' ? 2 : 5,
+          height: BAR + insets.bottom,
+          paddingTop: 4,
+          paddingBottom: insets.bottom,
         },
         tabBarItemStyle: { alignSelf: 'center', paddingTop: 2 },
-        tabBarIconStyle: { width: 52, height: 32, marginBottom: 2 },
-        tabBarLabelStyle: { fontFamily: fontFamily.semibold, fontSize: 11, marginTop: 1 },
+        tabBarIconStyle: { width: 52, height: 28, marginBottom: 0 },
+        tabBarLabelStyle: { fontFamily: fontFamily.semibold, fontSize: 11, marginTop: 0 },
         tabBarAllowFontScaling: false,
       }}
     >
@@ -59,36 +65,14 @@ export default function TabsLayout() {
             tabBarAccessibilityLabel: t.label,
             tabBarButtonTestID: `tab-${t.name}`,
             tabBarIcon: ({ focused, color }) => (
-              <View style={{ width: 52, height: 32, alignItems: 'center', justifyContent: 'center' }}>
-                {focused ? (
-                  <View
-                    style={{
-                      position: 'absolute',
-                      top: -4,
-                      width: 20,
-                      height: 3,
-                      borderRadius: 2,
-                      backgroundColor: colors.accent,
-                    }}
-                  />
-                ) : null}
-                <View
-                  style={{
-                    width: 48,
-                    height: 28,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: 14,
-                    backgroundColor: focused ? colors.brandTertiary : 'transparent',
-                  }}
-                >
-                  <Icon name={(focused ? t.icon : t.iconOutline) as any} size={22} color={color as string} />
-                </View>
+              <View style={{ width: 48, height: 28, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name={(focused ? t.icon : t.iconOutline) as any} size={22} color={color as string} />
               </View>
             ),
           }}
         />
       ))}
+      <Tabs.Screen name="discover" options={{ href: null, title: 'Discover' }} />
     </Tabs>
   );
 }

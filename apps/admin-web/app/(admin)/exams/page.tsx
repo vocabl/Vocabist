@@ -15,6 +15,8 @@ import { ApiError, adminGet, adminSend } from '@/lib/client/api';
 import { dateOnly, num, titleCase } from '@/lib/client/format';
 import type { ExamReviewDetail, ExamReviewItem, ExamReviewList } from '@/types/admin2';
 
+type SyllabusStatus = { dataset_id?: string; source: string; exams_registered: number; exams_with_topics: number; exams_not_generated: number; topics_total: number; topics_pending_review: number; topics_research: number; topics_approved: number; note: string; generation_jobs: { available: boolean; reason: string }; exams: { exam_slug: string; state: string; topics: number }[] };
+
 type Source = { source_id: string; exam_slug: string; title?: string; publisher?: string; url?: string; source_url?: string;
   license_status?: string; retrieved_at?: string; freshness: { needs_reverification?: boolean; flags?: string[] } };
 type Coverage = { exam_slug: string; [k: string]: unknown };
@@ -126,6 +128,7 @@ export default function ExamsPage() {
   const query = { exam_slug: exam || undefined, status: status || undefined, q: dq.trim() || undefined, offset, limit: PAGE };
   const list = useApi(tab === 'review' ? `exr:${JSON.stringify(query)}` : null, (s) => adminGet<ExamReviewList>('exams/review/items', query, s));
   const sources = useApi(tab === 'sources' ? 'exs' : null, (s) => adminGet<{ sources: Source[] }>('exams/sources', undefined, s));
+  const syllabus = useApi('syllabus-status', (sig) => adminGet<SyllabusStatus>('exams/syllabus/status', undefined, sig));
   const coverage = useApi(tab === 'coverage' ? 'exc' : null, (s) => adminGet<{ exams: Coverage[] }>('exams/coverage', undefined, s));
 
   const cols: Column<ExamReviewItem>[] = [
@@ -150,7 +153,19 @@ export default function ExamsPage() {
     <>
       <PageHeader title="Exam content" crumbs={[{ label: 'Content' }, { label: 'Exams' }]}
         description="Review the versioned exam dataset. The server checks each item's own source and licence; approvals are recorded with a reason and bound to the item's exact content. Learner-facing exam content does not change from here." />
-      <Tabs label="Exam sections" value={tab} onChange={setTab} tabs={[{ key: 'review', label: 'Review' }, { key: 'sources', label: 'Sources' }, { key: 'coverage', label: 'Coverage' }]} />
+            <Card title="Syllabus generation status" className="mb-4">
+        <Async state={syllabus}>{(d) => (
+          <div className="space-y-2 text-sm">
+            <p>{d.exams_registered} exams in the versioned dataset. {d.exams_with_topics} have syllabus topics. {d.exams_not_generated} have none.</p>
+            <p>{d.topics_total} topics: {d.topics_pending_review} pending review, {d.topics_research} research, {d.topics_approved} approved in the dataset.</p>
+            <p className="text-xs text-muted">{d.source}. {d.generation_jobs.reason} {d.note}</p>
+            <ul className="grid gap-1 sm:grid-cols-2">{d.exams.map((e) => (
+              <li key={e.exam_slug} className="text-xs">{e.exam_slug}: {e.topics} topics ({e.state.replaceAll('_', ' ')})</li>
+            ))}</ul>
+          </div>
+        )}</Async>
+      </Card>
+<Tabs label="Exam sections" value={tab} onChange={setTab} tabs={[{ key: 'review', label: 'Review' }, { key: 'sources', label: 'Sources' }, { key: 'coverage', label: 'Coverage' }]} />
       {tab === 'review' ? (
         <Card padded={false}>
           <div className="flex flex-wrap items-end gap-3 px-5 pt-4">
