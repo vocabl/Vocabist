@@ -366,6 +366,11 @@ class Gateway:
                 )
             except AIError as e:
                 if isinstance(e, BudgetExceeded):
+                    e.attempts = attempts
+                    e.calls = calls
+                    e.retries = retries
+                    e.skipped = skipped
+                    e.skipped_info = skipped_info
                     raise                          # the task's budget cannot cover another attempt: stop here
                 res = getattr(e, "reservation", None) or res
                 latency = int((time.monotonic() - start) * 1000)

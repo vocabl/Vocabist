@@ -1909,8 +1909,9 @@ class SupabaseRepository(DatabaseRepository):
             sb = await self._client()
             clean = _serialize_doc(job)
             await sb.table("embedding_jobs").insert(clean).execute()
-        except Exception:
-            pass
+        except Exception as exc:
+            log.warning("create_embedding_job failed: job=%s err=%s", job.get("id"), type(exc).__name__)
+            raise
 
     async def update_embedding_job(self, job_id: str, patch: Dict[str, Any]) -> None:
         try:
@@ -1918,8 +1919,8 @@ class SupabaseRepository(DatabaseRepository):
             await sb.table("embedding_jobs").update(
                 _serialize_doc(patch)
             ).eq("id", job_id).execute()
-        except Exception:
-            pass
+        except Exception as exc:
+            log.warning("update_embedding_job failed: job=%s err=%s", job_id, type(exc).__name__)
 
     async def get_embedding_job(self, job_id: str) -> Optional[Dict[str, Any]]:
         try:
@@ -1928,7 +1929,8 @@ class SupabaseRepository(DatabaseRepository):
                 "id", job_id
             ).maybe_single().execute()
             return _normalize_doc(r.data if r is not None else None)
-        except Exception:
+        except Exception as exc:
+            log.warning("get_embedding_job failed: job=%s err=%s", job_id, type(exc).__name__)
             return None
 
     async def list_embedding_jobs(self, limit: int = 50) -> List[Dict[str, Any]]:
@@ -1938,5 +1940,6 @@ class SupabaseRepository(DatabaseRepository):
                 "created_at", desc=True
             ).limit(limit).execute()
             return _normalize_docs(r.data or [])
-        except Exception:
+        except Exception as exc:
+            log.warning("list_embedding_jobs failed: err=%s", type(exc).__name__)
             return []
