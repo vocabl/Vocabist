@@ -34,3 +34,32 @@
    4. **[P1]** Check `health.allow_async` before `run_speech`/`run_embedding`/`run_rerank` in `gateway.py`.
    5. **[P1]** Persist `reject_codes` on `ai_generation_jobs` and add basic uptime/5xx alerting on `/readyz`.
    6. **[P2]** Read `m.protected` dynamically in `settings/page.tsx`, fix `DEGRADED`/`DISABLED` badge tones, and pilot `nemotron-3.5-decision-8b` + `llama-3.1-nemotron-safety-guard-8b-v3` + `nemotron-3.5-rerank-8b` on an isolated benchmark.
+
+---
+
+## Post-Remediation Status Addendum (`2027-01-02`, post-PRs #68, #70, #71, #73)
+
+> [!NOTE]
+> The findings above are preserved as the **historical pre-remediation audit baseline** taken at `origin/main` `0ea95fb`. The table below reflects the actual merged status after PR #70 (`b89df30`), PR #71 (`f780a8d`), PR #73 (`370af9e`), and PR #68 (`5a649d4`).
+
+| Finding | Status | Merged Evidence |
+|---|---|---|
+| **AUD-01** (`add_note` premature success) | **Fixed (code merged)** | PR #70 (`b89df30`) — `requested → DB insert → succeeded/failed` |
+| **AUD-02** (Protected AI audit `500 → 503`) | **Fixed (code merged)** | PR #70 (`b89df30`) — `_audit_required()` fails closed with HTTP `503` |
+| **AUD-03** (Missing platform mutation outcomes) | **Fixed (code merged)** | PR #70 (`b89df30`) — truthful outcome rows on all 5 mutations |
+| **AUD-04** (Audit pagination & RBAC) | **Fixed (code merged)** | PR #71 (`f780a8d`) — escaped LIKE wildcards, `source_id` tie-breaker, pre-slice RBAC filtering |
+| **CR-01** (`IMPORTED` review-gate bypass) | **Fixed (code merged)** | PR #70 (`b89df30`) — unconditional bypass removed in `content_ingest.py` |
+| **CR-02** (`review_queue` 1,000/20,000 scan cap) | **Fixed (code merged); backfill pending owner** | PR #71 + PR #73 (`370af9e`) — DB-side `entry_type`/`quality_code` filters, `POST_MAX_SCAN` removed, graceful fallback when migration 048 is unapplied |
+| **CR-03** (Full-bank `_id_by_key()` loads) | **Fixed in `admin_routes.py` (code merged)** | PR #73 (`370af9e`) — `_targeted_id_by_key()` uses indexed `canonical_key`/PK lookups |
+| **CR-04** (Bulk review N+1 DB calls) | **Fixed (code merged)** | PR #71 (`f780a8d`) — batched `find_words_by_ids` + hoisted `get_exam_slugs()` |
+| **JOB-01** (Durable embedding jobs) | **Code merged; migration 048 unapplied** | PR #73 (`370af9e`) — atomic DB RPCs, leases, fenced CAS, backoff, cursor resume; proposed migration `048` requires owner approval |
+| **JOB-02** (`reject_codes` dropped) | **Fixed (code merged)** | PR #71 (`f780a8d`) — persisted in `vocab_generation.py:apply_batch()` |
+| **JOB-03** (`error_text` & `BudgetExceeded` diagnostics) | **Fixed (code merged)** | PR #71 + PR #73 (`370af9e`) — `http_status`, safe `detail`, diagnostic counters, Bearer/key/DSN redaction |
+| **JOB-05** (Silent `except: pass` in lifecycle) | **Fixed (code merged)** | PR #70 (`b89df30`) — structured `log.warning` |
+| **AI-02** (Circuit breaker on async tasks) | **Fixed (code merged)** | PR #70 (`b89df30`) — `health.allow_async` checked in `run_speech`, `run_embedding`, `run_rerank` |
+| **AI-04 / AI-05** (Admin web protected flag & badges) | **Fixed (code merged)** | PR #70 (`b89df30`) — dynamic `m.protected` and `bad` tone for `DEGRADED`/`RATE_LIMITED` |
+| **Live `nemotron-bolt` ping & live SQL breakdowns** | **Owner-action / Open** | Requires live `NVIDIA_API_KEY` and read-only production DB credentials (not available in VM) |
+| **Uptime/5xx alerting on `/readyz`** | **Open / Deferred** | Owner infrastructure decision |
+| **Proposed Migration `048` & `quality_codes` backfill** | **Owner-action (Unapplied)** | Strictly proposed; do not apply without explicit owner approval |
+| **Admin env bootstrap (`ADMIN_ROLES`, `ADMIN_IN_APP_ROLES`)** | **Owner-action** | Keys added as `sync: false` in `render.yaml` (PR #68, `5a649d4`); keep `ADMIN_IN_APP_ROLES` disabled until D-16 approved |
+| **Expo OTA (`expo-updates`)** | **Open / Deferred** | Not installed; future mobile changes require a new Android APK |
