@@ -304,16 +304,29 @@ function AuditTab() {
 
 // --------------------------------------------------------------------------- Raman (aggregate counts only)
 function RamanTab() {
-  const r = useApi('raman-metrics', (s) => adminGet<{ feedback: Record<string, number | string>; scope: string; privacy: string;
-    turn_metrics: { available: boolean; reason: string } }>('raman/metrics', undefined, s));
+  type Count = number | string;
+  const r = useApi('raman-metrics', (s) => adminGet<{ feedback: Record<string, Count>;
+    conversations?: { total: Count; by_mode: Record<string, Count>; learners: Count }; suppression?: string; scope: string;
+    privacy: string; turn_metrics: { available: boolean; reason: string } }>('raman/metrics', undefined, s));
+  const show = (v: Count) => (v === 'withheld' ? 'Withheld' : String(v));
   return (
     <Card title="Raman (aggregate counts only)">
       {r.loading && !r.data ? <Skeleton className="h-24" /> : r.error ? <ErrorState error={r.error} onRetry={r.reload} /> : r.data ? (
-        <div className="space-y-3 text-sm">
+        <div className="space-y-4 text-sm">
           <div className="grid gap-4 sm:grid-cols-3">
-            {(['total', 'helpful', 'not_helpful'] as const).map((k) => <StatCard key={k} label={`Feedback · ${titleCase(k)}`} value={String(r.data!.feedback[k])} />)}
+            {(['total', 'helpful', 'not_helpful'] as const).map((k) => <StatCard key={k} label={`Feedback · ${titleCase(k)}`} value={show(r.data!.feedback[k] ?? 0)} />)}
           </div>
-          <p className="text-xs text-muted">{r.data.scope} Counts below 10 are shown as “&lt;10”.</p>
+          {r.data.conversations ? (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <StatCard label="Conversations" value={show(r.data.conversations.total)} />
+              <StatCard label="Learners using Raman" value={show(r.data.conversations.learners)} />
+              <div className="rounded-xl border border-border p-4">
+                <p className="text-xs font-medium text-muted">Conversations by mode</p>
+                <ul className="mt-2 space-y-0.5 text-xs">{Object.entries(r.data.conversations.by_mode).map(([m, v]) => (
+                  <li key={m} className="flex justify-between"><span>{titleCase(m)}</span><span className="tabular-nums">{show(v)}</span></li>))}</ul>
+              </div>
+            </div>) : null}
+          <p className="text-xs text-muted">{r.data.scope} {r.data.suppression ?? 'Counts below 10 are shown as “<10”.'}</p>
           <p className="text-xs text-muted">{r.data.privacy}</p>
           <p className="text-xs text-muted">{r.data.turn_metrics.reason}</p>
         </div>) : null}

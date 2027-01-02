@@ -80,6 +80,7 @@ MIGRATION_PROBES = [
     ("044_xp_award_ledger", "SELECT to_regclass('public.xp_award_ledger') IS NOT NULL AND to_regprocedure('public.award_xp_idempotent(text,text,integer)') IS NOT NULL"),
     ("045_admin_security_foundation", "SELECT to_regclass('public.admin_action_log') IS NOT NULL AND to_regclass('public.admin_step_up_grants') IS NOT NULL"),
     ("046_admin_platform", "SELECT to_regclass('public.platform_flags') IS NOT NULL AND to_regprocedure('public.admin_metrics(date,date)') IS NOT NULL"),
+    ("047_admin_roles_and_exam_review", "SELECT to_regclass('public.admin_role_assignments') IS NOT NULL AND to_regclass('public.exam_review_events') IS NOT NULL"),
 ]
 
 

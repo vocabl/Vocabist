@@ -20,6 +20,14 @@ def build_social_router(
     is_admin_user: Callable,
     get_rate_limit_repo: Optional[Callable] = None,
 ) -> APIRouter:
+    async def _is_admin(user: dict) -> bool:
+        """is_admin_user may be sync (tests) or async (server: roles from both layers)."""
+        import inspect
+        r = is_admin_user(user)
+        if inspect.isawaitable(r):
+            r = await r
+        return bool(r)
+
     router = APIRouter(prefix="/social", tags=["social-communities"])
     _limiter = ss.SocialRateLimiter()
 
@@ -537,7 +545,7 @@ def build_social_router(
             act = await srepo.get_activity(activity_id)
             if not act:
                 raise HTTPException(status_code=404, detail="Activity not found.")
-            if act["actor_id"] != uid and not is_admin_user(user):
+            if act["actor_id"] != uid and not await _is_admin(user):
                 raise HTTPException(status_code=403, detail="Not authorised to remove this activity.")
             await srepo.update_activity(activity_id, {"is_removed": True})
             return {"removed": True}
@@ -1349,7 +1357,7 @@ def build_social_router(
 
     @router.get("/moderation/reports")
     async def social_list_reports(status: Optional[str] = "pending", user: dict = Depends(get_current_user)):
-        if not is_admin_user(user):
+        if not await _is_admin(user):
             raise HTTPException(status_code=403, detail="Moderator/admin access required.")
         srepo = _srepo()
         try:
@@ -1359,7 +1367,7 @@ def build_social_router(
 
     @router.post("/moderation/reports/{report_id}/resolve")
     async def social_resolve_report(report_id: str, body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
-        if not is_admin_user(user):
+        if not await _is_admin(user):
             raise HTTPException(status_code=403, detail="Moderator/admin access required.")
         action = str(body.get("action") or "").strip().lower()
         if action == "restrict":

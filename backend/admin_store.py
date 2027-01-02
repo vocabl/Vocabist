@@ -42,6 +42,14 @@ class AdminStoreUnavailable(Exception):
         self.reason = reason
 
 
+class RoleConflict(Exception):
+    """The in-app role assignment changed meanwhile (expected_version did not match)."""
+
+    def __init__(self, version: int):
+        super().__init__(f"version {version}")
+        self.version = version
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -118,6 +126,8 @@ class MemoryAdminStore:
         self.audit_rows: List[Dict[str, Any]] = []
         self.grants: Dict[str, Dict[str, Any]] = {}
         self.fail_writes = False          # tests: simulate an unavailable store
+        self.role_rows: Dict[str, Dict[str, Any]] = {}
+        self.fail_role_reads = False      # tests: simulate an unreadable role store
 
     async def insert_audit(self, row: Dict[str, Any]) -> Dict[str, Any]:
         if self.fail_writes:
@@ -178,6 +188,38 @@ class MemoryAdminStore:
             for k in keys:
                 self.grants.pop(k, None)
             return len(keys)
+
+    # in-app role assignments (migration 047)
+    async def list_role_assignments(self) -> Dict[str, Dict[str, Any]]:
+        if self.fail_role_reads:
+            raise AdminStoreUnavailable("simulated")
+        return {k: dict(v) for k, v in self.role_rows.items()}
+
+    async def put_role_assignment(self, user_id: str, roles: List[str], actor: str, reason: str,
+                                  expected_version: int) -> Dict[str, Any]:
+        if self.fail_writes:
+            raise AdminStoreUnavailable("simulated")
+        with self._lock:
+            rows = self.role_rows
+            cur = rows.get(user_id)
+            version = int((cur or {}).get("version") or 0)
+            if expected_version != version:
+                raise RoleConflict(version)
+            row = {"user_id": user_id, "roles": sorted(roles), "version": version + 1, "assigned_by": actor,
+                   "reason": reason, "updated_at": _now().isoformat()}
+            rows[user_id] = row
+            return dict(row)
+
+    async def delete_role_assignment(self, user_id: str, expected_version: int) -> None:
+        if self.fail_writes:
+            raise AdminStoreUnavailable("simulated")
+        with self._lock:
+            rows = self.role_rows
+            cur = rows.get(user_id)
+            version = int((cur or {}).get("version") or 0)
+            if cur is None or expected_version != version:
+                raise RoleConflict(version)
+            rows.pop(user_id, None)
 
 
 class SupabaseAdminStore:
@@ -253,6 +295,38 @@ class SupabaseAdminStore:
         sb = await self._sb()
         r = await self._run(sb.table("admin_step_up_grants").delete().eq("user_id", user_id))
         return len(r.data or [])
+
+    # in-app role assignments (migration 047); optimistic concurrency on version
+    async def list_role_assignments(self) -> Dict[str, Dict[str, Any]]:
+        sb = await self._sb()
+        r = await self._run(sb.table("admin_role_assignments").select("*").limit(500))
+        return {row["user_id"]: row for row in (r.data or [])}
+
+    async def put_role_assignment(self, user_id: str, roles: List[str], actor: str, reason: str,
+                                  expected_version: int) -> Dict[str, Any]:
+        sb = await self._sb()
+        row = {"user_id": user_id, "roles": sorted(roles), "version": expected_version + 1, "assigned_by": actor,
+               "reason": reason, "updated_at": _now().isoformat()}
+        if expected_version == 0:
+            try:
+                r = await sb.table("admin_role_assignments").insert(row).execute()
+            except Exception as e:  # noqa: BLE001 - a duplicate key means someone else assigned first
+                if "duplicate" in str(e).lower() or "23505" in str(e):
+                    raise RoleConflict(-1)
+                raise AdminStoreUnavailable(type(e).__name__)
+        else:
+            r = await self._run(sb.table("admin_role_assignments").update(row).eq("user_id", user_id)
+                                .eq("version", expected_version))
+        if not r.data:
+            raise RoleConflict(-1)
+        return r.data[0]
+
+    async def delete_role_assignment(self, user_id: str, expected_version: int) -> None:
+        sb = await self._sb()
+        r = await self._run(sb.table("admin_role_assignments").delete().eq("user_id", user_id)
+                            .eq("version", expected_version))
+        if not r.data:
+            raise RoleConflict(-1)
 
 
 _STORES: Dict[int, Any] = {}

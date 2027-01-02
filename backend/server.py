@@ -446,6 +446,54 @@ async def google_sign_in(body: GoogleSignInBody, request: Request = None):
     return {"token": token, "user": public_user(user)}
 
 
+class AdminGoogleSignInBody(BaseModel):
+    id_token: str = Field(min_length=20, max_length=8192)
+    nonce: str = Field(min_length=22, max_length=128)
+
+
+@api.post("/auth/google/admin")
+async def admin_google_sign_in(body: AdminGoogleSignInBody, request: Request):
+    """Admin console sign-in for Google-only administrators (admin-web; OI-01 keeps them password-free).
+
+    Unlike /auth/google it never creates or changes an account: the token must be valid (RS256 signature against
+    Google's keys, issuer, audience, expiry, verified email), carry the nonce the admin site issued to this
+    browser, belong to an existing allowlisted administrator (is_admin_user), and its subject must be the one
+    linked to that administrator in ADMIN_GOOGLE_SUBJECTS. Every refusal looks the same, so the endpoint does not
+    reveal which accounts are administrators. Roles and the 12-hour admin limit still apply per request."""
+    import hmac
+    import logging
+    import admin_stepup
+    import rate_limit
+    from admin_routes import is_admin_user as _admin_allowed
+    ip = rate_limit.client_ip(request)
+    await rate_limit.consume(repo, "google_ip", ip)
+    retry = await rate_limit.blocked_for(repo, "admin_google_login_fail_ip", ip)
+    if retry is not None:
+        raise HTTPException(status_code=429, headers={"Retry-After": str(retry)},
+                            detail="Too many attempts. Try again later.")
+
+    async def refuse(code: str):
+        await rate_limit.record(repo, "admin_google_login_fail_ip", ip)
+        logging.getLogger("vocabist.admin").warning("admin google sign-in refused: %s", code)
+        raise HTTPException(status_code=403, detail={
+            "code": "not_admin", "message": "This Google account does not have administrator access."})
+
+    try:
+        claims = await admin_stepup.verify_google_admin_login(body.id_token, expected_nonce=body.nonce)
+    except admin_stepup.StepUpError as e:
+        if e.code in ("google_unconfigured", "google_unavailable"):
+            raise HTTPException(status_code=503, detail={"code": e.code, "message": e.message})
+        await refuse(e.code)
+    user = await repo.get_user_by_email(str(claims.get("email") or "").strip().lower())
+    if not user or not _admin_allowed(user):
+        await refuse("not_allowlisted")
+    linked = admin_stepup.linked_google_subject(str(user.get("user_id") or ""))
+    if not linked or not hmac.compare_digest(linked, str(claims.get("sub") or "")):
+        await refuse("subject_not_linked")
+    token = await create_session(user["user_id"])
+    return {"token": token, "user": public_user(user)}
+
+
 @api.get("/auth/me")
 async def me(user: dict = Depends(get_current_user)):
     return {"user": public_user(user)}
@@ -6132,15 +6180,17 @@ def _get_social_repo():
 from admin_routes import is_admin_user as _is_admin_user  # noqa: E402
 
 
-def _social_is_admin_user(user: dict) -> bool:
-    """Social moderation (social_routes.py): the moderation.act permission of Admin 2.0, with the same
-    12-hour admin session limit as /api/admin, instead of the bare administrator allowlist."""
+async def _social_is_admin_user(user: dict) -> bool:
+    """Social moderation (social_routes.py): the moderation.act permission of Admin 2.0 (environment and in-app
+    roles), with the same 12-hour admin session limit as /api/admin, instead of the bare administrator allowlist."""
     import admin_rbac
+    import admin_store
     if not _is_admin_user(user):
         return False
     if not admin_rbac.session_age_ok(_CURRENT_SESSION.get()):
         return False
-    return "moderation.act" in admin_rbac.context_for(user).permissions
+    ctx = await admin_rbac.context_for_async(user, admin_store.store_for(repo))
+    return "moderation.act" in ctx.permissions
 from social_routes import build_social_router  # noqa: E402
 api.include_router(build_social_router(
     get_current_user=get_current_user,

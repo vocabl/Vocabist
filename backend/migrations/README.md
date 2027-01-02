@@ -74,6 +74,14 @@ only). Rollback drops the function and the flags (flags fall back to their code 
 support notes under a `_rolled_back_046` suffix. Verify: `verify/046_functional_check.sql`. CI:
 `tests/test_pg_admin2_platform.py` (metrics checked against hand-computed values). **Not applied anywhere.**
 
+`proposed/047_admin_roles_and_exam_review.sql` (needs 003 and 045) creates `admin_role_assignments` (in-app roles;
+a CHECK refuses `super_admin`, unknown roles and self-assignment; read by the API only when `ADMIN_IN_APP_ROLES=true`),
+`exam_review_decisions` (current decision per exam dataset item, bound to its content hash; the same approval CHECKs
+as 035) and `exam_review_events` (append-only). service_role only. Rollback drops the assignments and decisions
+(both are re-derivable; every change is in `admin_action_log`) and keeps the events as `exam_review_events_rolled_back_047`.
+Verify: `verify/047_functional_check.sql`. CI: `tests/test_pg_admin2_completion.py` and the e2e job. **Not applied
+anywhere.**
+
 ---
 
 ## How to Run

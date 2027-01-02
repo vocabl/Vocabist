@@ -62,12 +62,42 @@ export type GuessImageAsset = { asset_id: string; headword: string; cefr?: strin
 export type AuditEntry = { source: string; source_id: string; at: string; actor: string; action: string; subject_type: string;
   subject_id: string | null; result: string; reason: string | null; details: Record<string, unknown> | null };
 
+export type AdminRow = {
+  user_id: string; email: string | null; account_exists: boolean; allowlisted: boolean; roles: string[];
+  environment_roles: string[]; app_roles: string[]; app_version: number; app_assigned_by: string | null;
+  app_updated_at: string | null; manageable: boolean; manage_block: string | null; source: string;
+};
+export type RoleHistory = {
+  id: number; at: string; action: string; actor_user_id: string; subject_id: string | null; result: string;
+  reason: string | null; before: { roles?: string[]; app_roles?: string[] } | null;
+  after: { roles?: string[]; app_roles?: string[] } | null; details: Record<string, unknown>;
+};
 export type AdminsInfo = {
-  admins: { user_id: string; email: string | null; account_exists: boolean; roles: string[]; source: string }[];
+  admins: AdminRow[];
   diagnostics: { ok: boolean; problems: string[]; super_admins: number; admins_with_roles: number; session_max_hours: number;
-    role_map_version: string };
-  history: { id: number; at: string; action: string; subject_id: string | null; before: { roles?: string[] } | null;
-    after: { roles?: string[] } | null; details: Record<string, unknown> }[];
+    role_map_version: string; in_app_roles?: string };
+  history: RoleHistory[];
+  management: { enabled: boolean; store: 'off' | 'ok' | 'unavailable'; can_manage: boolean; assignable_roles: string[] };
   managed_in: string; note: string;
 };
 export type PermissionCatalogue = { permissions: Record<string, string>; step_up: string[]; roles: Record<string, string[]> };
+
+export type ExamReviewItem = {
+  fingerprint: string; exam_slug: string | null; record_kind: string | null; section: string | null; label: string;
+  source_id: string | null; source_title: string | null; source_type: string | null; license_status: string | null;
+  dataset_status: string | null; status: string; version: number; stale: boolean; approval_blockers: string[];
+};
+export type ExamReviewList = {
+  dataset_id: string; total: number; offset: number; limit: number; items: ExamReviewItem[];
+  status_counts: Record<string, number>; exams: string[]; persisted: boolean; store: string; note: string;
+};
+export type ExamReviewDetail = {
+  item: ExamReviewItem; content: Record<string, unknown>; answer_index: number | null;
+  source: { source_id: string; title?: string; publisher?: string; source_url?: string; source_type?: string;
+    license_status?: string; retrieved_at?: string; verification_status?: string; notes?: string;
+    validation: { ok: boolean; issues: string[]; is_official_domain: boolean };
+    freshness: { needs_reverification: boolean; flags: string[] } } | null;
+  decision: { review_status: string; version: number; reviewed_by: string; reviewed_at: string; reason: string } | null;
+  events: { id: number; from_status: string; to_status: string; reviewer_id: string; reason: string; decided_at: string }[];
+  allowed_transitions: string[]; persisted: boolean; learner_visibility: string;
+};

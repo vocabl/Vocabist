@@ -1,5 +1,6 @@
 """SEC-10 / OI-06: the non-functional "restrict" moderation action is refused, removals are honest, and the
 social moderation routes use the Admin 2.0 moderation.act permission with the admin session limit."""
+import asyncio
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -55,12 +56,12 @@ def test_social_moderation_needs_the_moderation_permission_and_a_fresh_admin_ses
     ops = {"user_id": "u_ops", "email": "ops@example.test"}
     tok = _with_session(server, now)
     try:
-        assert server._social_is_admin_user(mod) is True
-        assert server._social_is_admin_user(ops) is False            # an admin, but without moderation.act
+        assert asyncio.run(server._social_is_admin_user(mod)) is True
+        assert asyncio.run(server._social_is_admin_user(ops)) is False            # an admin, but without moderation.act
     finally:
         server._CURRENT_SESSION.reset(tok)
     tok = _with_session(server, now - timedelta(hours=13))
     try:
-        assert server._social_is_admin_user(mod) is False            # 12-hour admin limit applies here too
+        assert asyncio.run(server._social_is_admin_user(mod)) is False            # 12-hour admin limit applies here too
     finally:
         server._CURRENT_SESSION.reset(tok)

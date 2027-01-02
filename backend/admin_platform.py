@@ -74,6 +74,7 @@ ROUTES = {
     ("GET", "/api/admin/games/daily-treasure-hunt/preview"): "games.preview",
     ("GET", "/api/admin/audit"): "audit.read",
     ("GET", "/api/admin/admins"): "admins.read",
+    ("PUT", "/api/admin/admins/{user_id}/roles"): "admins.manage",
     ("GET", "/api/admin/admins/permissions"): "dashboard.read",
     ("GET", "/api/admin/raman/metrics"): "raman.read",
 }
@@ -126,6 +127,27 @@ def learner_flag_on(rows: Dict[str, Dict[str, Any]], key: str, user_id: str, pla
         return False
     bucket = int(hashlib.sha256(f"{key}:{user_id}".encode()).hexdigest()[:8], 16) % 100
     return bucket < v["rollout_percent"]
+
+
+def small_count(n: int) -> Any:
+    """Raman small-count rule (D-06): 1-9 show as "<10"; 0 and 10+ show as they are."""
+    return "<10" if 1 <= int(n) <= 9 else int(n)
+
+
+def suppress_partition(total: int, parts: Dict[str, int]) -> "tuple[Any, Dict[str, Any]]":
+    """Small-count suppression for a total and its parts, with complementary suppression: if exactly one part
+    is hidden while the total is exact, the smallest other non-zero part is withheld too, so the hidden part
+    cannot be recovered as total minus the others."""
+    out: Dict[str, Any] = {k: small_count(v) for k, v in parts.items()}
+    shown_total = small_count(total)
+    hidden = [k for k, v in parts.items() if 1 <= int(v) <= 9]
+    if len(hidden) == 1 and shown_total != "<10":
+        others = sorted((int(v), k) for k, v in parts.items() if k not in hidden and int(v) > 0)
+        if others:
+            out[others[0][1]] = "withheld"
+        else:
+            shown_total = "withheld"
+    return shown_total, out
 
 
 def _reason(body: Dict[str, Any], what: str) -> str:
@@ -726,23 +748,168 @@ def register_platform_routes(router, repo, deps: Dict[str, Any]) -> None:
                         "is not shown."}
 
     # ===================================================================== admins and roles
-    @router.get("/admins")
-    async def admins(admin: dict = Depends(get_current_admin)):
+    from admin_routes import is_admin_user
+    from admin_store import RoleConflict
+
+    async def _candidates() -> Dict[str, Optional[dict]]:
+        """Every account that is, or could be, an administrator: ADMIN_ROLES and in-app entries, ADMIN_USER_IDS,
+        and the accounts of ADMIN_EMAILS (at most 100 lookups)."""
         cfg = admin_rbac.role_config()
-        out = []
-        for uid, roles in sorted(cfg.assignments.items()):
-            u = await repo.get_user_by_id(uid)
-            out.append({"user_id": uid, "email": mask_email((u or {}).get("email")), "account_exists": bool(u),
-                        "roles": sorted(roles), "source": "environment"})
+        ids = set(cfg.assignments)
+        ids |= {e.strip() for e in os.environ.get("ADMIN_USER_IDS", "").split(",") if e.strip()}
         try:
-            history = await admin_store.list_audit(action="roles.", limit=100)
+            ids |= set(await admin_store.list_role_assignments()) if admin_rbac.in_app_roles_enabled() else set()
+        except AdminStoreUnavailable:
+            pass
+        out: Dict[str, Optional[dict]] = {}
+        for uid in sorted(ids)[:100]:
+            out[uid] = await repo.get_user_by_id(uid)
+        for email in sorted({e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()})[:100]:
+            u = await repo.get_user_by_email(email)
+            if u and u.get("user_id") not in out:
+                out[u["user_id"]] = u
+        return out
+
+    def _manage_block(c, uid: str, u: Optional[dict], env_roles) -> Optional[str]:
+        """Why this administrator's in-app roles cannot be changed by the caller (None: they can)."""
+        if not admin_rbac.in_app_roles_enabled():
+            return "in_app_roles_disabled"
+        if not c.has("admins.manage") or "super_admin" not in c.roles:
+            return "permission_required"
+        if uid == c.user_id:
+            return "self_change_refused"
+        if not u:
+            return "no_account"
+        if not is_admin_user(u):
+            return "not_allowlisted"
+        if "super_admin" in env_roles:
+            return "managed_in_environment"
+        return None
+
+    @router.get("/admins")
+    async def admins(request: Request, admin: dict = Depends(get_current_admin)):
+        c = ctx(request)
+        cfg = admin_rbac.role_config()
+        app_state = "off"
+        rows: Dict[str, Dict[str, Any]] = {}
+        if admin_rbac.in_app_roles_enabled():
+            try:
+                rows = await admin_store.list_role_assignments()
+                app_state = "ok"
+            except AdminStoreUnavailable:
+                app_state = "unavailable"
+        app = admin_rbac.clean_app_assignments(rows)
+        out = []
+        for uid, u in (await _candidates()).items():
+            env_roles = sorted(cfg.assignments.get(uid, frozenset()))
+            app_roles = sorted(app.get(uid, frozenset()))
+            row = rows.get(uid) or {}
+            block = _manage_block(c, uid, u, env_roles)
+            allowed = bool(u) and is_admin_user(u)
+            out.append({"user_id": uid, "email": mask_email((u or {}).get("email")), "account_exists": bool(u),
+                        "allowlisted": allowed, "environment_roles": env_roles, "app_roles": app_roles,
+                        "roles": sorted(set(env_roles) | set(app_roles)) if allowed else [],
+                        "app_version": int(row.get("version") or 0), "app_assigned_by": row.get("assigned_by"),
+                        "app_updated_at": row.get("updated_at"), "manageable": block is None, "manage_block": block,
+                        "source": "+".join(s for s, r in (("environment", env_roles), ("app", app_roles)) if r) or "none"})
+        try:
+            history = sorted(await admin_store.list_audit(action="roles.", limit=100)
+                             + await admin_store.list_audit(action="admins.roles.", limit=100),
+                             key=lambda r: r["at"], reverse=True)[:100]
         except AdminStoreUnavailable:
             history = []
-        return {"admins": out, "diagnostics": admin_rbac.diagnostics(), "history": history,
-                "managed_in": "environment",
-                "note": "Roles are assigned in the hosting environment (ADMIN_ROLES) and cannot be changed here. "
-                        "Changes are recorded when the backend observes them; the hosting platform's audit log "
-                        "names who made them."}
+        return {"admins": out, "diagnostics": {**admin_rbac.diagnostics(), "in_app_roles": app_state},
+                "history": history,
+                "management": {"enabled": admin_rbac.in_app_roles_enabled(), "store": app_state,
+                               "can_manage": c.has("admins.manage") and "super_admin" in c.roles,
+                               "assignable_roles": list(admin_rbac.APP_ASSIGNABLE_ROLES)},
+                "managed_in": "environment+app" if admin_rbac.in_app_roles_enabled() else "environment",
+                "note": "super_admin and every ADMIN_ROLES entry are set in the hosting environment and cannot be "
+                        "changed here. In-app roles (ADMIN_IN_APP_ROLES=true, migration 047) add non-super_admin "
+                        "roles to allowlisted administrators; each change is audited with actor, reason, before and "
+                        "after. Environment changes are recorded when the backend observes them."}
+
+    @router.put("/admins/{user_id}/roles")
+    async def set_app_roles(request: Request, user_id: str, body: Dict[str, Any] = Body(...),
+                            admin: dict = Depends(get_current_admin)):
+        """Set the in-app roles of one allowlisted administrator (an empty list removes them). super_admin only,
+        step-up (admins.manage), a reason, expected_version; never super_admin, never the caller's own roles."""
+        c = ctx(request)
+        if not admin_rbac.in_app_roles_enabled():
+            raise HTTPException(status_code=409, detail={
+                "code": "in_app_roles_disabled",
+                "message": "In-app role management is off (ADMIN_IN_APP_ROLES). Roles are set in the environment."})
+        if "super_admin" not in c.roles:
+            raise HTTPException(status_code=403, detail={"code": "permission_required", "permission": "admins.manage",
+                                                         "message": "Only a super_admin can change roles."})
+        if user_id == c.user_id:
+            raise HTTPException(status_code=403, detail={"code": "self_change_refused",
+                                                         "message": "You cannot change your own roles."})
+        roles = body.get("roles")
+        if not isinstance(roles, list) or not all(isinstance(r, str) for r in roles) or len(set(roles)) != len(roles):
+            raise HTTPException(status_code=422, detail="roles must be a list of distinct role names")
+        if "super_admin" in roles:
+            raise HTTPException(status_code=422, detail={
+                "code": "super_admin_not_assignable",
+                "message": "super_admin is assigned only in the hosting environment (ADMIN_ROLES)."})
+        unknown = sorted(set(roles) - set(admin_rbac.APP_ASSIGNABLE_ROLES))
+        if unknown:
+            raise HTTPException(status_code=422, detail=f"unknown role(s): {unknown}")
+        reason = _reason(body, "change an administrator's roles")
+        expected = body.get("expected_version")
+        if not isinstance(expected, int) or isinstance(expected, bool) or expected < 0:
+            raise HTTPException(status_code=422, detail="expected_version is required (0 when there is no assignment)")
+        target = await repo.get_user_by_id(user_id)
+        env_roles = sorted(admin_rbac.role_config().assignments.get(user_id, frozenset()))
+        block = _manage_block(c, user_id, target, env_roles)
+        if block in ("no_account",):
+            raise HTTPException(status_code=404, detail="User not found")
+        if block == "not_allowlisted":
+            raise HTTPException(status_code=422, detail={
+                "code": "not_allowlisted",
+                "message": "Only an allowlisted administrator (ADMIN_EMAILS / ADMIN_USER_IDS) can hold roles."})
+        if block == "managed_in_environment":
+            raise HTTPException(status_code=409, detail={
+                "code": "managed_in_environment", "message": "A super_admin's roles are managed in the environment."})
+        if block is not None:
+            raise HTTPException(status_code=403, detail={"code": block, "message": "Role change refused."})
+        try:
+            cur = (await admin_store.list_role_assignments()).get(user_id) or {}
+        except AdminStoreUnavailable:
+            raise HTTPException(status_code=503, detail={
+                "code": "store_unavailable",
+                "message": "In-app roles need migration 047, which is not available. Nothing changed."})
+        before = sorted(cur.get("roles") or [])
+        if int(cur.get("version") or 0) != expected:
+            raise HTTPException(status_code=409, detail="The roles changed meanwhile. Reload and try again.")
+        new = sorted(roles)
+        if new == before:
+            return {"user_id": user_id, "app_roles": before, "version": expected, "changed": False}
+        audit_fields = dict(action="admins.roles.update", subject_type="admin", subject_id=user_id, reason=reason,
+                            before={"app_roles": before, "environment_roles": env_roles},
+                            after={"app_roles": new, "environment_roles": env_roles})
+        await audit_required(request, result="requested", **audit_fields)
+        try:
+            if new:
+                saved = await admin_store.put_role_assignment(user_id, new, c.user_id, reason, expected)
+                version = int(saved.get("version") or expected + 1)
+            else:
+                await admin_store.delete_role_assignment(user_id, expected)
+                version = 0
+        except RoleConflict:
+            await audit(request, required=False, result="failed", details={"error": "conflict"}, **audit_fields)
+            raise HTTPException(status_code=409, detail="The roles changed meanwhile. Reload and try again.")
+        except AdminStoreUnavailable:
+            await audit(request, required=False, result="failed", details={"error": "store_unavailable"}, **audit_fields)
+            raise HTTPException(status_code=503, detail={"code": "store_unavailable",
+                                                         "message": "The role store is unavailable. Nothing changed."})
+        try:
+            await admin_store.delete_user_grants(user_id)      # the role-map version changes for everyone as well
+        except AdminStoreUnavailable:
+            pass
+        await audit(request, required=False, result="succeeded", **audit_fields)
+        return {"user_id": user_id, "app_roles": new, "version": version, "changed": True,
+                "note": "Every step-up grant ended with this change; re-authenticate before the next sensitive action."}
 
     @router.get("/admins/permissions")
     async def permissions(admin: dict = Depends(get_current_admin)):
@@ -754,10 +921,14 @@ def register_platform_routes(router, repo, deps: Dict[str, Any]) -> None:
     async def raman_metrics(admin: dict = Depends(get_current_admin)):
         import raman as _raman
         s = _raman.raman_store.list_feedback_summary()
-
-        def k(n: int):
-            return n if n >= 10 or n == 0 else "<10"
-        return {"feedback": {"total": k(s["total"]), "helpful": k(s["helpful"]), "not_helpful": k(s["not_helpful"])},
+        conv = _raman.raman_store.aggregate_conversation_counts()
+        fb_total, fb_parts = suppress_partition(s["total"], {"helpful": s["helpful"], "not_helpful": s["not_helpful"]})
+        cv_total, cv_modes = suppress_partition(conv["conversations"], conv["by_mode"])
+        return {"feedback": {"total": fb_total, **fb_parts},
+                "conversations": {"total": cv_total, "by_mode": cv_modes,
+                                  "learners": small_count(conv["learners"])},
+                "suppression": "Counts from 1 to 9 show as <10. When one count of a group is hidden, a second one is "
+                               "withheld as well, so the hidden value cannot be worked out by subtraction.",
                 "scope": "This server instance since its last start (Raman feedback is kept in memory).",
                 "privacy": "Counts only. Conversations, messages and feedback comments are never available to "
                            "administrators (D-06).",
