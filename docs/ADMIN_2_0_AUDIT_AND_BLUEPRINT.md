@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Status** | Blueprint **approved by the owner** (decisions D-01 to D-07). **Implementation not started.** |
-| **Revision** | 2: owner decisions added; production dependencies, security fixes and new features separated. Revision 1 was the read-only audit. |
+| **Status** | **Awaiting final owner review.** The owner's decisions D-01 to D-07 are recorded in §D.1. The derived design decisions D-08 to D-14 (§D.2) and the open items OI-01 to OI-06 (§D.3) are **not owner-approved**. **Implementation has not started.** |
+| **Revision** | 3: corrections from the final review (approval boundaries, fail-closed roles, step-up invalidation and bypass controls, role-change audit, protected models, Raman privacy safeguards, revised open-item recommendations). Revision 2 added the owner decisions and separated production dependencies, security fixes and new features. Revision 1 was the read-only audit. |
 | **Audited code** | `vocabl/Vocabist` `main` at `d650ad2` (merge of PR #56) |
 | **Primary console** | `apps/admin-web` (Next.js) |
 | **Companion** | Expo mobile admin (`frontend/app/admin`), for quick operations |
@@ -14,7 +14,7 @@
 - `CONTENT_AUDIO_TTS` (stays off);
 - Raman conversations, which stay private.
 
-Every later implementation step needs its own pull request and owner review. Production migrations additionally need the reviewed workflow described in §4.
+Approving this document does not approve any implementation, migration, deployment or production operation. Every later implementation step needs its own pull request and owner review. Production migrations additionally need the read-only verification in §4 and the reviewed workflow described in D-14, §10 and §12.3, with owner approval for each production apply.
 
 **How this document is organised**
 
@@ -38,40 +38,50 @@ Every later implementation step needs its own pull request and owner review. Pro
 
 # Part I. Decision register
 
-## D.1 Owner decisions (approved)
+**Approval status of each part**
+
+| Part | Status | Meaning |
+|---|---|---|
+| §D.1, D-01 to D-07 | **Owner-approved decisions** | Decided by the owner. The **Decision** column records the decision. The **Consequence** column is the author's interpretation of it and is reviewed with the rest of this blueprint. |
+| §D.2, D-08 to D-14 | **Derived design decisions (proposed)** | Written by the author to carry out §D.1. **Not owner-approved.** They take effect only if the owner approves this blueprint. |
+| §D.3, OI-01 to OI-06 | **Open: awaiting explicit owner confirmation** | Each has a recommendation from the final review. **No recommendation is approved** until the owner confirms it, and the phase it blocks cannot start before then. |
+
+## D.1 Owner decisions (owner-approved)
 
 | ID | Decision | Consequence for this blueprint | Where |
 |---|---|---|---|
 | **D-01** | Admin web (Next.js) becomes the primary administrative console. | All new Admin 2.0 screens are built in `apps/admin-web`. It reaches parity with the mobile admin for content, pipeline and AI operations (Phase P5), and the web AI routing view becomes editable. | §6, §11 P5 |
-| **D-02** | The existing Expo mobile admin remains available for quick mobile operations. | The Expo/React Native/TypeScript mobile admin is kept. It gets permission-aware menus (P1) and accessibility labels (P8), but no new large modules. Actions that require re-authentication (D-04) are web-only. Its scope: review queue, pre-review, AI health and monitor, job status, quick publish and reject. | §6, §9, §11 |
+| **D-02** | The existing Expo mobile admin remains available for quick mobile operations. | The Expo/React Native/TypeScript mobile admin is kept. It keeps its existing screens (§6), gets permission-aware menus (P1) and accessibility labels (P8), and gets no new large modules. Actions that require re-authentication (D-04) are offered in the web UI only. The backend enforces step-up for every client, so neither the mobile admin nor a direct API call can bypass it (§8.1). | §6, §9, §11 |
 | **D-03** | Implement all eight proposed roles, enforced on the backend. | The roles are `super_admin`, `platform_ops`, `content_publisher`, `content_editor`, `support`, `billing_admin`, `moderator` and `analyst`. Every `/api/admin` route declares one permission, checked by `require_permission`. The UI only hides what the backend refuses anyway. | §9, §11 P1 |
-| **D-04** | Password re-authentication for Pro grants and revocations, password reset-link issuance, and sensitive permission changes. | New `POST /api/admin/step-up` checks the admin's current password and opens a 10-minute step-up window bound to the current session (schema change SC-03). These permissions require it: `entitlements.grant`, `entitlements.revoke`, `support.reset` and `admins.manage`. "Sensitive permission changes" means `admins.manage`, see D-10. | §8.1, §9, §10 |
-| **D-05** | Feature flags and announcements are approved as planned capabilities. | Phase P7 is approved in principle, with schema changes SC-04 and SC-05. Protected settings can never become flags: FSRS, XP, entitlements, `CONTENT_AUDIO_TTS` and the protection of Lightning and Bolt. | §8.11, §10, §11 P7 |
+| **D-04** | Password re-authentication for Pro grants and revocations, password reset-link issuance, and sensitive permission changes. | New `POST /api/admin/step-up` checks the admin's current password (or, if OI-01 is confirmed, a fresh Google re-authentication) and opens a 10-minute step-up grant bound to the current session (D-09, proposed schema change SC-03). These permissions require it: `entitlements.grant`, `entitlements.revoke`, `support.reset` and `admins.manage`. The backend enforces it on every request whatever the client (§8.1). For "sensitive permission changes", see D-10: while roles are set in the hosting environment (D-08), the API cannot require step-up for them, and in-app role management, if adopted, requires it. | §8.1, §9, §10 |
+| **D-05** | Feature flags and announcements are approved as planned capabilities. | Phase P7 is approved in principle. Its schema changes SC-04 and SC-05 are proposals; each needs owner approval before it is applied (§10). Protected settings can never become flags: FSRS, XP, entitlements, `CONTENT_AUDIO_TTS` and the protection of Lightning and Bolt. | §8.11, §10, §11 P7 |
 | **D-06** | Do not expose Raman conversations to administrators. Excluded pending a separate privacy review. | There is no `raman.transcripts` permission and no transcript or message route. Raman monitoring is **aggregate counts only**, with no message text and no user feedback comments. Moving Raman storage to the migration 036 tables is **out of scope**, because it would store transcripts. | §8.8, §9 |
 | **D-07** | Verify production migration state read-only. Never assume migrations 025–044 are applied. | Each of 025–044 is treated as **Unverified** until a fresh read-only audit confirms it (production dependency PD-01). Any phase that relies on one of those tables is blocked until then. Historical CI evidence is recorded in §4.2 but is not treated as current state. | §4 |
 
-## D.2 Design decisions derived from the owner decisions (part of this approved blueprint)
+## D.2 Derived design decisions (proposed by the author; not owner-approved)
 
 | ID | Decision | Reason |
 |---|---|---|
-| **D-08** | **Phase 1 roles come from an environment variable**, `ADMIN_ROLES="user_id:role[+role],…"`. It is evaluated only for users who already pass `is_admin_user` (`ADMIN_EMAILS`, `ADMIN_USER_IDS`). If unset, every current admin is `super_admin`, so nobody is locked out. | Keeps the existing custom authentication and the environment allowlist as the root of trust. Needs no schema change for roles. |
-| **D-09** | Step-up is bound to the **session** (the hashed session token), lasts **10 minutes**, is rate-limited like sign-in failures, and is revoked by sign-out. | A stolen step-up cannot move to another session. It reuses the `rate_limit` module. |
-| **D-10** | "Sensitive permission changes" (D-04) covers any change to who holds a role. With D-08 that happens in the hosting environment, not the API. The backend records a **role-map fingerprint** at startup and writes an audit row when it differs from the last one seen. If in-app role management is adopted later (`admins.manage`, optional SC-08), it requires step-up. | The owner sees every role change in the audit log even though the change happens outside the API. |
-| **D-11** | **Protected models.** `AI_PROTECTED_MODELS` (default `nemotron-lightning,nemotron-bolt`). Disabling them, or removing them from a routing chain, needs `ai.protected` and a reason, and is refused if any task would be left without a valid chain. | Guards Lightning and Bolt against accidental or malicious change. It **does not change** their registry entries, routing or state. |
-| **D-12** | **Raman aggregates** are recorded as `analytics_events` rows with event `raman_turn` and props `{mode, ai_provider_used, fallback_reason_code, validation_issue_codes[], model_key}`. **No message text, no comment text.** The admin API returns aggregates only. | Meets D-06 with an existing table (006). Aggregates survive restarts and are the same on every instance. |
+| **D-08** | **Fail-closed role assignment from the environment.** Phase 1 roles come from `ADMIN_ROLES="user_id:role[+role],…"`, keyed by user id. An admin holds a permission only if **all** of these are true: the account passes `is_admin_user` (`ADMIN_EMAILS`); its user id is listed in `ADMIN_USER_IDS`; and `ADMIN_ROLES` gives it a role that includes the permission. **If `ADMIN_ROLES` is unset, empty or unparsable, no admin holds any permission.** Every `/api/admin` route except `GET /me` then returns 403, and `/me` reports `roles: []` and names the configuration problem. An entry with an unknown role or a malformed user id grants nothing and is logged; the other valid entries still apply. **No role is ever assigned implicitly, and there is no automatic `super_admin`.** The first `super_admin` is configured through the documented bootstrap procedure (§8.1.1). | Keeps the existing custom authentication and the environment allowlist as the root of trust, with no schema change. A missing or broken configuration removes admin access instead of granting full access. |
+| **D-09** | **Step-up grants are short-lived and session-bound.** A grant belongs to one session (the hashed session token) and expires **10 minutes** after it is issued. The backend checks it on every protected request. The grant is **invalid and deleted** when any of these happens:<br>• the session expires, is revoked, or signs out (a grant never outlives `user_sessions.expires_at` or the admin session limit of SEC-03, recommended 12 hours in OI-04);<br>• the account's password is changed or reset. All the account's grants are deleted, including those of the current session, which `POST /auth/password` otherwise keeps signed in (`server.py:3128-3145`). A reset already ends every session (`password_reset.py:328`);<br>• the admin loses the permission, fails `is_admin_user`, or the role map changes. Permissions are re-evaluated on every request, and each grant records the role-map version it was issued under and is refused once that version changes;<br>• the Google identity used for it is no longer linked to the admin (OI-01).<br>Failed step-ups are rate-limited with dedicated counters (`admin_step_up_fail`, per admin and per IP), separate from the sign-in counters, so failed step-ups cannot lock an admin out of signing in. | A stolen grant cannot move to another session, and no grant survives an event that should end it. It reuses the `rate_limit` module. |
+| **D-10** | **Role-change audit.** "Sensitive permission changes" (D-04) covers every change to who holds a role.<br>**While D-08 applies,** roles change in the hosting environment, where the API cannot require step-up. The hosting platform's access controls and its own audit log govern those changes (for example Google Cloud Audit Logs for Secret Manager and Cloud Run, or the Render dashboard's event history), and the owner should keep that log enabled. On every startup of every instance, the backend compares the effective role assignments with the last snapshot persisted in `admin_action_log` (SC-01). For each admin whose roles differ, it writes one audit row with:<br>• user id;<br>• previous roles and new roles;<br>• detection time;<br>• change source `environment`;<br>• the deployment revision that carried the change, when the platform provides one (for example `K_REVISION` on Cloud Run);<br>• actor `unknown (environment)`, because the backend cannot see who edited the variable.<br>Until SC-01 exists, the same facts go to a structured `vocabist.admin` log line, with no persisted snapshot.<br>**This detection is not a complete audit trail.** It cannot identify the actor, it misses a change that is reverted between two startups, and it records when the change was detected, not when it was made. The hosting platform's audit log is the authoritative source for the actor and the change time.<br>**If in-app role management is adopted** (optional SC-08), every change goes through the API with `admins.manage`, step-up and a reason. It is audited in the same transaction with actor, reason, previous and new roles, timestamp and source `api`. | Records every role change the backend can observe, with previous and new assignments, and does not claim more than it can prove. |
+| **D-11** | **Protected models.** `nemotron-lightning` and `nemotron-bolt` are protected in code. `AI_PROTECTED_MODELS` can add models to the list but cannot remove these two; an unset or empty value keeps them protected.<br>**A protected-model change** is any of:<br>• disabling the model;<br>• removing it from a task's routing chain;<br>• moving it to a later position in a chain;<br>• turning off its health monitor.<br>It requires the explicit permission `ai.protected` (step-up recommended, OI-02) and a reason of 3–500 characters, and it is audited with previous and new values.<br>**Safe routing fallback.** The server refuses the change (409) unless every task still has at least one enabled, non-retired, non-quarantined model with the required capability. It checks this against the saved state, with `expected_version`, so concurrent changes cannot together produce an unsafe state.<br>**Before P1** adds `ai.protected`, Track A (SEC-08) requires the reason and the fallback check from every admin. | Guards Lightning and Bolt against accidental or malicious change. It **does not change** their registry entries, default routing or saved state. |
+| **D-12** | **Aggregate-only Raman monitoring, with privacy safeguards.** Each Raman turn may write one `analytics_events` row, with event `raman_turn`. Its props are limited to `mode`, `ai_provider_used` (boolean), `fallback_reason_code`, `validation_issue_codes[]` and `model_key`. Each value is checked against a fixed list in code, and anything else is dropped.<br>**Safeguards against reconstructing or disclosing individual messages:**<br>1. These props never hold message text, prompts, replies, feedback comments, word ids, headwords, exam slugs, conversation ids or message ids.<br>2. The admin API returns counts only. Counts are grouped by day or longer and by the fields above, never by user. The API accepts no user id, conversation id or free-text filter.<br>3. Any group with fewer than 10 turns is suppressed and shown as "<10".<br>4. No raw-row view or export of `raman_turn` events exists.<br>5. Tests assert that responses contain only counts and the listed keys.<br>The rows carry `user_id`, because `analytics_events.user_id` is NOT NULL (006). The admin API never exposes that column.<br>**Recording `raman_turn` events is new data collection.** The owner should include it in the separate Raman privacy review (D-06) before it is switched on. | Meets D-06 with an existing table (006). No individual message can be reconstructed from, or disclosed by, the admin data. Aggregates survive restarts and are the same on every instance. |
 | **D-13** | Security fixes (**Track A**, §5) ship before any new feature. They need no schema change and are kept in separate pull requests from new features (**Track B**, §6–§11). | Reduces risk now, and keeps each review small. |
 | **D-14** | Every new migration follows the repository convention: `migrations/proposed/NNN_*.sql`, a rollback file, `migrations/verify/NNN_functional_check.sql`, CI tests on a throwaway PostgreSQL, registration in `tools/classify_migrations.py` and the reviewed production workflow, a backup first, and owner approval for every production apply. | This is how the existing production migrations were applied (`.github/workflows/prod-db-031-044.yml`, `prod-db-migrations.yml`). |
 
-## D.3 Open items (need an owner answer before the phase that uses them)
+## D.3 Open items (recommendations; each needs explicit owner confirmation)
 
-| ID | Question | Proposed default | Blocks |
-|---|---|---|---|
-| **OI-01** | Admins who sign in with Google only have no password. How do they re-authenticate? | Admins holding step-up permissions (`super_admin`, `billing_admin`, `support`) must have a password credential. Google re-verification (a fresh ID token with `auth_time` at most 10 minutes old) only if the owner approves it. | P1 |
-| **OI-02** | Should step-up also cover `ai.protected` and `flags.manage`? D-04 does not list them. | Yes, recommended. Treated as optional until confirmed. | P1, P7 |
-| **OI-03** | Who may publish announcements? | `super_admin` and `content_publisher` | P7 |
-| **OI-04** | Default admin session maximum age (SEC-03). It also affects the mobile admin. | 12 hours for admin routes only; learner routes unchanged | Track A |
-| **OI-05** | Should the `support` role see billing events? | Read-only, yes (as in §9) | P3 |
-| **OI-06** | Should the moderation action `restrict` be built (needs SC-06) or removed? | Refuse it in Track A (SEC-10). Build it later only if wanted. | P6 |
+The recommendations below come from the final review. **None of them is owner-approved.** Each keeps the status "Awaiting owner confirmation" until the owner confirms it, and the phase it blocks cannot start before then. Where §5, §8, §9 or §11 cite an OI, they describe the recommendation, not an approved decision.
+
+| ID | Question | Recommendation (final review) | Security and operational notes | Blocks | Status |
+|---|---|---|---|---|---|
+| **OI-01** | Admins who sign in with Google only have no password. How do they re-authenticate? | Offer two step-up methods: the current password, for accounts that have one, or a **fresh Google re-authentication**. Google-only admins are **not** required to create a password. | The backend verifies the Google ID token itself and refuses the step-up unless every check passes (fail closed):<br>• issuer `accounts.google.com` or `https://accounts.google.com`;<br>• audience equal to the admin web's Google client ID, listed in `GOOGLE_OAUTH_CLIENT_IDS`;<br>• not expired;<br>• `email_verified` true;<br>• **subject** (`sub`) equal to the Google subject linked to this admin;<br>• **`auth_time`** at most 10 minutes old; a token without `auth_time` is refused;<br>• a single-use nonce issued by the backend for this session.<br>`public.users` stores no Google subject today (`google_sign_in` matches by email, `server.py:388-434`), so the link must be configured. Proposed: `ADMIN_GOOGLE_SUBJECTS="user_id:sub,…"` in the environment for Phase 1, with no schema change. Without a link, Google step-up is refused.<br>The admin web has no Google sign-in yet (`docs/ADMIN_WEB_ARCHITECTURE.md`), so P1 would add a Google web client for step-up. P1 design must confirm that Google returns `auth_time` for the chosen request parameters; if that cannot be guaranteed, Google step-up stays off. | P1 | Awaiting owner confirmation |
+| **OI-02** | Should step-up also cover `ai.protected` and `flags.manage`? D-04 does not list them. | **Yes.** Require step-up for protected-model changes (`ai.protected`, D-11) and for privileged feature-flag changes (`flags.manage`): creating or deleting a flag, enabling or disabling it, changing its rollout percentage, or changing its platforms. | Adds friction only for the owner-level role (both permissions belong to `super_admin` only, §9). The matrix marks them (🔒) until this is confirmed. Once it is confirmed, the P1 and P7 tests treat them as 🔒. | P1, P7 | Awaiting owner confirmation |
+| **OI-03** | Who may publish announcements? | Keep publishing restricted to `super_admin` and `content_publisher`. | Publishing (status to SCHEDULED or PUBLISHED) needs `announcements.manage` and a reason, and is audited with previous and new content (SC-01). Drafting and publishing share that one permission; this blueprint does not propose a separate draft-only permission. | P7 | Awaiting owner confirmation |
+| **OI-04** | What should the admin session maximum age be (SEC-03)? It also affects the mobile admin. | Keep the proposed **12-hour** maximum for admin routes (`ADMIN_SESSION_MAX_HOURS=12`). Learner routes are unchanged. | Measured from `user_sessions.created_at`. After 12 hours, the session gets 401 on `/api/admin/*` and the admin must sign in again; the same session keeps working for learning. The admin web cookie already ends after 8 hours, so the limit mainly affects the mobile admin, which must show "sign in again for admin" instead of signing the learner out (P1 UI). This revision proposes no idle timeout and no MFA. | Track A (SEC-03) | Awaiting owner confirmation |
+| **OI-05** | Should the `support` role see billing events? | Give `support` **read-only** access to **limited billing-event metadata**, for the account being looked up. `support` can make **no entitlement or billing change**. | **Redaction for `support`:**<br>• From `billing_events` (016) the API returns only `provider`, `event_type`, `outcome`, `received_at`, and a correlation reference: the first 12 hex characters of the SHA-256 of `event_id`.<br>• It never returns the full `event_id`.<br>• It returns events only for the user being looked up; there is no cross-user listing.<br>• The same limits apply to support's view of `GET /entitlements/{user_id}`.<br>`billing_admin` and `super_admin` see full `event_id`s. **Prohibited for `support`:** `entitlements.grant`, `entitlements.revoke`, and any billing write or provider sync. A test asserts 403 for `support` on every entitlement and billing mutation. | P3 | Awaiting owner confirmation |
+| **OI-06** | Should the moderation action `restrict` be built (needs SC-06) or removed? | **Refuse and remove** the non-functional `restrict` action in Track A (SEC-10). A real implementation may be considered in P6, only with backend enforcement and audit. | Today `restrict` marks a report "actioned" and changes nothing about the user (S12), which misleads moderators. A P6 implementation would need:<br>• SC-06 (`restricted_until`), checked by the backend on every social write by that user;<br>• one audit row per change, with actor, reason and the previous and new value;<br>• owner approval of SC-06 before it is applied. | Track A (refusal); P6 (optional implementation) | Awaiting owner confirmation |
 
 
 ---
@@ -321,7 +331,7 @@ Severity reflects impact if an admin account is compromised or misused. No gap l
 
 | Finding | Effect |
 |---|---|
-| M1 roles, S1 least privilege | Approved: D-03, D-08 |
+| M1 roles, S1 least privilege | Owner-approved: D-03. Proposed implementation: D-08 (fail-closed, not owner-approved). |
 | S4 admin sessions | Split in two. SEC-03 (Track A) sets a maximum session age. Step-up (D-04) is built in P1. |
 | M10 Raman monitoring | Reduced to aggregate counts (D-06, D-12). Persisting Raman storage is out of scope. |
 | M12 flags, M13 announcements | Approved as P7 (D-05) |
@@ -389,6 +399,7 @@ The owner runs one of the two paths below, both read-only.
 | PD-12 | Staging rehearsal of every new migration (`docs/STAGING_ENVIRONMENT_SEPARATION.md`) | every SC-xx | per migration |
 | PD-13 | Registration of each new migration in `tools/classify_migrations.py`, `tools/prod_migrate_reviewed.sha256` and a production workflow stage (CI/CD change, reviewed pull request only) | every SC-xx | per migration |
 | PD-14 | Deploy order: backend before admin web. Admin web is deployed to Vercel (`docs/ADMIN_WEB_DEPLOYMENT.md`). | every phase | per release |
+| PD-15 | Super-admin bootstrap (§8.1.1): `ADMIN_USER_IDS`, `ADMIN_EMAILS` and `ADMIN_ROLES` set with at least one `super_admin`, and verified on staging, **before** the P1 backend is deployed to production. Because roles fail closed (D-08), a P1 deploy without this configuration removes all admin access until the configuration is fixed. | P1 production deploy | owner action; not started |
 
 ---
 
@@ -407,9 +418,9 @@ These fix gaps S2–S15 from §3. Each is small, backend-first, backward compati
 | **SEC-05** | Input bounds and bulk caps | S7 | `/vocabulary/all`: `offset` ≤ 100000, `limit` 1–200. `/ai/insights`: `days` 1–366. `bulk-approve` and `bulk-reject`: at most 100 ids plus `confirm == len(ids)`. `embeddings/jobs` mode `all`: needs `confirm: "all"` | 422 on each out-of-range input; existing clients keep working within the bounds (the mobile admin sends the count, adjusted in the same PR) | none |
 | **SEC-06** | Restrict `human_reviewed` | S8 | `PATCH /vocabulary/{id}` and `PATCH /articles/{id}` refuse `human_reviewed` (422: "use publish with reviewed: true"). In P1 this becomes the `content.publish` permission. | A test shows `human_reviewed` cannot be set through PATCH; the publish gate is unchanged | none |
 | **SEC-07** | Interim audit of unaudited mutations | S6, S9 | Structured `vocabist.admin` log lines (actor, action, subject, no secrets) for `multimodal/extract`, `embeddings/jobs`, `ai/translate`, `ai/embed`, job cancel and resume. `multimodal/extract` also writes `content_audit_log` rows for the words it creates and asserts they land in REVIEW. | `caplog` tests; a test that created words have status REVIEW | none |
-| **SEC-08** | Protected models guard (D-11) | S10 | `toggle` and `PUT routing` refuse disabling or dropping a protected model without `reason` (and, from P1, `ai.protected`); refuse any change that leaves a task without a valid chain | Tests: disabling `nemotron-bolt` without a reason → 403 or 422. **Registry, routing defaults and the current state of Lightning and Bolt are unchanged** (snapshot test). | PD-10 (`AI_PROTECTED_MODELS`) |
+| **SEC-08** | Protected models guard (D-11) | S10 | `toggle`, `PUT routing` and `PUT monitor/{key}` refuse a protected-model change (disable, remove, demote in a chain, monitor off, as defined in D-11) without a `reason` (and, from P1, without `ai.protected`). They refuse any change that would leave a task without a valid chain (409). Lightning and Bolt stay protected even when `AI_PROTECTED_MODELS` is empty. | Tests:<br>• disabling `nemotron-bolt` without a reason is refused;<br>• moving `nemotron-lightning` later in a chain without a reason is refused;<br>• a change that leaves a task without a valid model returns 409;<br>• with `AI_PROTECTED_MODELS` empty, both models stay protected.<br>**The registry, default routing and current state of Lightning and Bolt are unchanged** (snapshot test). | PD-10 (`AI_PROTECTED_MODELS`, optional) |
 | **SEC-09** | Optimistic concurrency in the web toggle | S11 | `settings/page.tsx` sends `expected_version: settings_version` | A UI test asserts the body; a backend 409 is shown as "changed meanwhile" | none |
-| **SEC-10** | Honest moderation actions | S12 | `restrict` returns 422 "not available" (OI-06). `remove_content` also covers `comment`, `reply`, `pack` and `collection`, where 041 defines `is_removed`, and returns 422 for types it cannot remove. | A test per target type | PD-08 (code path only runs where 041 exists) |
+| **SEC-10** | Honest moderation actions | S12 | `restrict` is refused (422 "not available") and removed from the accepted actions and from any UI (OI-06 recommendation). `remove_content` also covers `comment`, `reply`, `pack` and `collection`, where 041 defines `is_removed`, and returns 422 for types it cannot remove. | A test per target type | PD-08 (code path only runs where 041 exists) |
 | **SEC-11** | Per-admin rate limits | S13 | `rate_limit.consume(repo, "admin_ai", admin_id)` on ping, translate, embed, `prereview/run`, jobs and `bulk-generate` (limits in code, for example 30 per minute) | 429 with `Retry-After` in a test | PD-05 (`rate_limit_counters`; falls back as the module already does) |
 | **SEC-12** | Explicit CORS origins | S14 | No code change. The owner sets `CORS_ORIGINS` in production. | A readiness note lists `*` as a warning | PD-10 |
 | **SEC-13** | Admin route manifest test | S15 | A test enumerates `server.app.routes` under `/api/admin` and asserts the admin dependency. In P1 it is extended to "declares a permission that exists in the matrix". | The test fails if an unprotected admin route is added | none |
@@ -420,7 +431,7 @@ These fix gaps S2–S15 from §3. Each is small, backend-first, backward compati
 - `apps/admin-web` is the primary console.
 - The Expo mobile admin keeps its screens for quick operations and gains permission-aware menus.
 - Both use the same backend API and the same permission model.
-- Actions that require step-up (D-04) are available **on the web only**.
+- Actions that require step-up (D-04) are offered **in the web UI only**. This is a UI choice; the backend enforces step-up for every client (§8.1), so the mobile admin and direct API calls cannot bypass it.
 
 **Menu visibility.** Menu items appear only when `GET /api/admin/me` lists the permission. This hides items only; the backend refuses the actions either way.
 
@@ -514,13 +525,40 @@ All routes go under `/api/admin` unless noted. General rules for every route:
 - `GET /me` is extended to return `{is_admin, email, user_id, roles[], permissions[], session_expires_at, step_up_until}` without breaking the current fields.
 - `POST /step-up` with body `{password}`:
   - verifies the password with bcrypt against `users.password_hash` (the existing `verify_password_async`);
-  - rate limits per admin and per IP, reusing the sign-in failure counters;
-  - on success, writes a row in `admin_step_up_grants` (SC-03) for the current session hash, lasting 10 minutes;
-  - audits the outcome (no password).
-  - Accounts without a password are governed by OI-01.
-- `require_step_up()` is a dependency layered on `require_permission` for `entitlements.grant`, `entitlements.revoke`, `support.reset` and `admins.manage`. It returns 401 with `code: "step_up_required"`; the admin web shows a password prompt and retries.
-- `POST /auth/logout` also removes the session's step-up grants (`ON DELETE CASCADE` from `user_sessions`).
-- `GET /admins` returns the effective role map (user id, masked email, roles, source `env`) and the role-map change history (D-10). Permission: `admins.read`.
+  - body `{"method": "password", "password"}`, or `{"method": "google", "id_token", "nonce"}` if OI-01 is confirmed (checks listed in OI-01);
+  - rate limits failures per admin and per IP with dedicated counters (`admin_step_up_fail`, D-09), separate from sign-in;
+  - on success, writes a row in `admin_step_up_grants` (SC-03) for the current session hash, lasting 10 minutes, recording the method and the role-map version;
+  - audits the outcome (no password, no token).
+  - Accounts without a password use the Google method (OI-01); if that is not confirmed, they cannot step up.
+- `require_step_up()` is a dependency layered on `require_permission` for `entitlements.grant`, `entitlements.revoke`, `support.reset` and `admins.manage`, plus `ai.protected` and `flags.manage` if OI-02 is confirmed. Without a valid grant it returns **403** with `{"code": "step_up_required"}`, not 401. The admin web proxy turns every backend 401 into "session expired" and clears the cookie (`apps/admin-web/lib/server/handlers.ts:198`), so P1 changes the proxy to pass this 403 `code` through, and the page then prompts and retries.
+- Grant invalidation follows D-09: `POST /auth/logout`, session revocation and expiry (`ON DELETE CASCADE` from `user_sessions`, and a check against the session's own expiry), password change and reset, permission or role-map change, and unlinking of the Google identity.
+- **Backend enforcement is authoritative (D-02, D-04):**
+  - The check belongs to the permission, not the client. Every route that needs a 🔒 permission refuses without a grant, whether it is called by the admin web, the Expo admin, or directly with a bearer token.
+  - A grant is looked up by the hash of the presented session token, so a grant from a web session is useless to a mobile token, and the reverse.
+  - The Expo admin has no step-up screen, so those actions fail there with `step_up_required`. Today its API client calls no entitlement route (`frontend/src/api/admin.ts`).
+  - Routes outside `/api/admin` that check `is_admin_user` inline (`social_routes.py:540, 1352, 1362`) are converted to `require_permission`. Otherwise they would bypass the role model. The route-manifest test (SEC-13) covers them.
+  - Legacy aliases (`/vocabulary/{id}/approve` next to `/publish`, `/vocabulary/bulk-generate` next to `/ai/jobs`) declare the same permission as the route they duplicate.
+- `GET /admins` returns the effective role map (user id, masked email, roles, source `env`), the entries rejected at startup (reason only), and the role-change history of D-10. Permission: `admins.read`.
+
+#### 8.1.1 Super-admin bootstrap procedure (D-08, PD-15)
+
+Roles fail closed, so the first `super_admin` must be configured before the P1 backend reaches production. No API route can create or grant a role. Steps, all performed by the owner:
+
+1. Find the owner account's user id. `GET /api/auth/me` returns it, and so does `python backend/tools/admin_account.py diagnose <email>` (operator tool, read-only for this purpose).
+2. In the hosting platform's secret configuration (Secret Manager or the hosting dashboard; never the repository), make sure that:
+   - the account's email is in `ADMIN_EMAILS`;
+   - its user id is in `ADMIN_USER_IDS`;
+   - `ADMIN_ROLES` contains `<user_id>:super_admin`.
+   A second `super_admin` account held by the owner is recommended for recovery. Each one must meet the same three conditions.
+3. Deploy the P1 backend to **staging** with the same settings and check:
+   - `GET /api/admin/me` returns `roles: ["super_admin"]`;
+   - the startup log reports the number of admins with roles, at least one `super_admin`, and no rejected entries;
+   - an admin without a role gets 403.
+4. Deploy to production only with owner approval (PD-14), then repeat the `/me` check.
+5. Add the other admins' roles in `ADMIN_ROLES` and restart. Each change appears in the D-10 role-change audit.
+6. **Recovery:** if no working `super_admin` remains, restore the variables in the hosting platform and restart. This is the only recovery path. It is deliberately not available through the API.
+
+The backend prints no variable values. It logs user ids, counts and rejection reasons only.
 
 ### 8.2 Audit (P2)
 - `GET /audit?actor=&action=&subject_type=&subject_id=&from=&to=&cursor=&limit≤200`. Permission: `audit.read`, filtered to the roles' domains.
@@ -538,7 +576,8 @@ All routes go under `/api/admin` unless noted. General rules for every route:
 
 ### 8.4 Subscriptions (P3)
 - Keep `POST /entitlements/grant|revoke`; **add step-up** (D-04). Keep `GET /entitlements/{id}`.
-- Add `GET /billing/events?user_id=` (read-only `billing_events`, 016). Permission: `billing.read`.
+- Add `GET /billing/events?user_id=` (read-only `billing_events`, 016). Permission: `billing.read`. For `support`, the response is redacted as recommended in OI-05 (`provider`, `event_type`, `outcome`, `received_at`, and a hashed correlation reference; no full `event_id`).
+- `support` holds no entitlement or billing write permission. Grants, revocations and provider syncs are refused for that role (OI-05).
 - No route sets `users.tier` or `pro_until` directly. The RPCs `admin_grant_entitlement` and `admin_revoke_entitlement` stay the only admin write path, **unchanged**.
 
 ### 8.5 Analytics (P4; aggregates only, cached for 5–15 minutes)
@@ -568,7 +607,8 @@ All routes go under `/api/admin` unless noted. General rules for every route:
   - fallback reason codes;
   - validation issue codes;
   - model keys;
-  - feedback helpful and not-helpful counts.
+  - feedback helpful and not-helpful counts (today from the in-memory store, per instance; no comment text).
+- Every figure follows the D-12 safeguards: counts only, grouped by day or longer, groups under 10 suppressed, and no user, conversation or free-text filter.
 - **No** conversation, message, transcript or feedback-comment route. **No** permission to read them.
 - The existing `GET /raman/feedback` (counts only) stays, behind `raman.read`.
 
@@ -579,11 +619,11 @@ All routes go under `/api/admin` unless noted. General rules for every route:
 
 ### 8.10 Moderation (P6) [PD-08]
 - `/api/admin/moderation/reports` and `/api/admin/moderation/reports/{id}/resolve`, calling the same code as `/api/social/moderation/*`, so the admin web proxy can reach them. Permission: `moderation.act`.
-- `restrict` follows OI-06.
+- `restrict` is refused in Track A (SEC-10). A real implementation may be considered in P6, only with SC-06, backend enforcement and audit (OI-06).
 
 ### 8.11 Feature flags and announcements (P7, D-05)
 - **Flags:**
-  - `GET /flags`, `PUT /flags/{key}` with `{enabled, rollout_percent?, platforms?, expected_version, reason}`;
+  - `GET /flags`, `PUT /flags/{key}` with `{enabled, rollout_percent?, platforms?, expected_version, reason}`; privileged changes need step-up if OI-02 is confirmed;
   - learner `GET /api/config` returns `{flags: {key: bool}}`, evaluated on the server (`rollout_percent` uses a stable hash of `user_id`);
   - an unknown or missing flag falls back to the default in code.
 - **Protected-key denylist.** Keys are refused if they match `fsrs|xp|srs|entitle|subscription|pro|tier|tts|audio_tts|nemotron|lightning|bolt|routing|budget|admin`. `CONTENT_AUDIO_TTS`, XP rules and FSRS stay in code or environment.
@@ -599,7 +639,9 @@ Permissions are strings checked by `require_permission` on the backend. Roles ar
 
 Roles: **SA** super_admin (owner) · **OPS** platform_ops · **PUB** content_publisher · **ED** content_editor · **SUP** support · **BIL** billing_admin · **MOD** moderator · **AN** analyst (read-only).
 
-Legend: ✔ allowed · R read-only · ✖ refused · 🔒 allowed, password step-up required (D-04) · (🔒) step-up proposed, OI-02.
+Legend: ✔ allowed · R read-only · ✖ refused · 🔒 allowed, step-up required (D-04; password, or Google if OI-01 is confirmed) · (🔒) step-up recommended, awaiting OI-02.
+
+Roles are assigned fail-closed (D-08): an admin with no valid role holds no permission. Cells that cite an OI follow that open item's recommendation and are **not owner-approved**.
 
 | Permission | SA | OPS | PUB | ED | SUP | BIL | MOD | AN |
 |---|---|---|---|---|---|---|---|---|
@@ -619,7 +661,7 @@ Legend: ✔ allowed · R read-only · ✖ refused · 🔒 allowed, password step
 | `users.pii` (full email, profile) | ✔ | ✖ | ✖ | ✖ | ✔ | ✔ | ✖ | ✖ |
 | `support.sessions` / `support.verification` | ✔ | ✖ | ✖ | ✖ | ✔ | ✖ | ✖ | ✖ |
 | `support.reset` (reset-link issuance) | 🔒 | ✖ | ✖ | ✖ | 🔒 | ✖ | ✖ | ✖ |
-| `billing.read` | ✔ | ✖ | ✖ | ✖ | R (OI-05) | ✔ | ✖ | ✖ |
+| `billing.read` | ✔ | ✖ | ✖ | ✖ | R, redacted (OI-05) | ✔ | ✖ | ✖ |
 | `entitlements.grant` / `entitlements.revoke` | 🔒 | ✖ | ✖ | ✖ | ✖ | 🔒 | ✖ | ✖ |
 | `moderation.act` | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ |
 | `games.read` / `games.preview` | ✔ | R | ✔ | R | ✖ | ✖ | ✖ | R |
@@ -651,7 +693,7 @@ No schema change is needed for Track A. Every change below is additive, comes wi
 |---|---|---|---|---|---|
 | **SC-01** | `admin_action_log`: `id`, `at`, `actor_user_id`, `actor_roles text[]`, `action` (`^[a-z_.]{3,60}$`), `subject_type`, `subject_id`, `reason ≤500`, `before jsonb`, `after jsonb` (size-capped, secrets stripped), `request_id`, `ip_hash`. RLS on; service_role INSERT and SELECT only; a trigger refuses UPDATE and DELETE. Plus view `admin_audit_unified`, a UNION with `content_audit_log` (018) and `entitlement_audit_log` (016), and with `ai_settings_audit` (029) and `social_moderation_audit` (041) **only when present**. | P2 | **Yes.** No existing table can hold the uncovered actions. | PD-01, PD-03, PD-08 for the optional view parts | provisional `045_admin_action_log.sql` |
 | **SC-02** | Index `users (created_at DESC)`, built `CONCURRENTLY` outside a transaction | P3 | Recommended (user list, growth metrics) | PD-01 | cannot run in the single-transaction migration style; needs its own workflow step |
-| **SC-03** | `admin_step_up_grants`: `session_token TEXT PRIMARY KEY REFERENCES user_sessions(session_token) ON DELETE CASCADE ON UPDATE CASCADE` (the update cascade covers the legacy raw-to-hash upgrade in `session_tokens.lookup_session`), `user_id`, `granted_at`, `expires_at`. RLS on; service_role only. | P1 | **Yes** (D-04, D-09) | PD-01 | leaves `public.users` and `user_sessions` unchanged (custom authentication preserved) |
+| **SC-03** | `admin_step_up_grants`: `session_token TEXT PRIMARY KEY REFERENCES user_sessions(session_token) ON DELETE CASCADE ON UPDATE CASCADE` (the update cascade covers the legacy raw-to-hash upgrade in `session_tokens.lookup_session`), `user_id`, `method` (`password` or `google`), `role_map_version`, `granted_at`, `expires_at` (never later than the session's own expiry). RLS on; service_role only. Rows are deleted on password change or reset and on permission change (D-09). | P1 | **Yes** (D-04, D-09) | PD-01 | leaves `public.users` and `user_sessions` unchanged (custom authentication preserved) |
 | **SC-04** | `platform_flags` (`key` PK with CHECK against the protected denylist, `value jsonb`, `version`, `updated_by`, `updated_at`) and `platform_flags_audit` (old/new value, versions, actor, reason), modelled on `ai_settings` and `ai_settings_audit` (029) | P7 | **Yes** (D-05) | PD-01 | |
 | **SC-05** | `announcements` (`id`, `title`, `body`, `audience`, `platforms text[]`, `starts_at`, `ends_at`, `status`, `version`, `created_by`, `published_by`, timestamps; length and status CHECKs) | P7 | **Yes** (D-05) | PD-01 | changes are audited through SC-01 |
 | **SC-06** | `social_profiles.restricted_until TIMESTAMPTZ NULL`, plus its enforcement in `social_routes` | P6 | Only if OI-06 chooses to build `restrict` | PD-08 | |
@@ -685,12 +727,12 @@ P1 RBAC + step-up (SC-03) ──────────────────
 | Phase | Track | Scope | Depends on | Schema | Production dependencies | Exit (acceptance) criteria |
 |---|---|---|---|---|---|---|
 | **A** | Security fixes | SEC-01 to SEC-13 (§5) | none | none | PD-10 (settings), PD-14 | every SEC acceptance criterion in §5; all existing tests pass |
-| **P1** | Feature | `ADMIN_ROLES` parser (D-08); `require_permission` on all 95 routes plus the moderation aliases; `/me` with permissions; step-up (D-04, D-09); role-map fingerprint audit (D-10, log line until SC-01); menu gating in the web and Expo admin | A | SC-03 | PD-01, PD-05, PD-10–PD-13 | matrix tests (every role × every permission, 200/403); `ADMIN_ROLES` unset = full access for current admins; step-up required exactly for the 🔒 permissions; step-up expires after 10 minutes, does not carry to another session, and is revoked on logout; 5 failed step-ups are rate-limited |
+| **P1** | Feature | `ADMIN_ROLES` parser (D-08); `require_permission` on all 95 routes plus the moderation aliases; `/me` with permissions; step-up (D-04, D-09); role-change audit (D-10; a structured log line until SC-01 exists); menu gating in the web and Expo admin | A | SC-03 | PD-01, PD-05, PD-10–PD-13, PD-15 | • matrix tests (every role × every permission, 200/403);<br>• **fail-closed:** with `ADMIN_ROLES` unset, empty, unparsable or with an unknown role, the affected admins hold no permission;<br>• the §8.1.1 bootstrap is verified on staging;<br>• step-up is required for the 🔒 permissions (and the (🔒) ones once OI-02 is confirmed);<br>• step-up returns 403 `step_up_required` and the admin web does not sign out;<br>• a grant expires after 10 minutes and does not carry to another session;<br>• a grant is invalidated by logout, session expiry, password change or reset, and permission or role-map change;<br>• a direct API call and an Expo admin token without a grant are refused;<br>• the inline `is_admin_user` routes are converted;<br>• 5 failed step-ups are rate-limited without affecting sign-in |
 | **P2** | Feature | SC-01; `audit()` helper called by every mutation; union view; web Audit page with filters and export | P1 | SC-01 | PD-01, PD-03, PD-08, PD-11–PD-13 | exactly one audit row per mutating route (parameterised test); UPDATE and DELETE refused; no secrets in `before` or `after`; role-map changes appear |
-| **P3** | Feature | §8.3, §8.4; Users page rebuilt; step-up on grants, revokes and reset links | P1, P2 | SC-02 | PD-01, PD-02, PD-05, PD-09 | email-prefix search (at least 3 characters) masks email without `users.pii`; the learning summary is read-only (tripwire); the reset link never appears in a response; revoked sessions get 401; grant and revoke need step-up and still go through the unchanged 016 RPCs |
+| **P3** | Feature | §8.3, §8.4; Users page rebuilt; the web UI for grants, revokes and reset links, using the P1 step-up | P1, P2 | SC-02 | PD-01, PD-02, PD-05, PD-09 | • email-prefix search (at least 3 characters) masks email without `users.pii`;<br>• the learning summary is read-only (tripwire);<br>• the reset link never appears in a response;<br>• revoked sessions get 401;<br>• grant and revoke keep the step-up enforced since P1 and still go through the unchanged 016 RPCs;<br>• `support` sees only redacted billing metadata and gets 403 on every entitlement and billing mutation (OI-05, once confirmed) |
 | **P4** | Feature | §8.5; Analytics page fills its 8 "Not available" cards; dashboard KPIs | P1 | none | PD-01 (for game metrics: PD-07) | seeded-database metrics equal hand-computed values; DAU definition identical to `home_summary.py`; at most 366 days; p95 under 2 s on a staging-size dataset |
 | **P5** | Feature (D-01) | §8.6; web pages for articles, listening, drills, collections, pre-review, imports, jobs, embeddings, exams, review inbox, routing editor, AI settings audit | P1, P2 | SC-07 | PD-04, PD-06 | every content kind can be reviewed on the web with the same gates as mobile; AI_GENERATED content never publishes without `reviewed: true`; exam approval is persisted and audited, and refused by the 035 CHECKs when rights or source do not allow it |
-| **P6** | Feature | §8.7 games (read-only), §8.8 Raman aggregates (D-12), §8.10 moderation console | P1, P2 | SC-06 (optional) | PD-07, PD-08 | the Daily Treasure Hunt preview writes no rows; Guess the Image assets with a missing licence are listed; Raman responses contain no message or comment text (schema test on the response); moderation actions are audited; game XP stays 0 (existing `test_games_xp_policy.py`) |
+| **P6** | Feature | §8.7 games (read-only), §8.8 Raman aggregates (D-12), §8.10 moderation console | P1, P2 | SC-06 (optional) | PD-07, PD-08 | the Daily Treasure Hunt preview writes no rows; Guess the Image assets with a missing licence are listed; Raman responses contain only counts and the listed keys, accept no user filter, and suppress groups under 10 (schema tests on the response); moderation actions are audited; game XP stays 0 (existing `test_games_xp_policy.py`) |
 | **P7** | Feature (D-05) | §8.11 flags and announcements; Expo reads `/api/config` and `/api/announcements/active` | P1, P2 | SC-04, SC-05 | PD-01, PD-11–PD-13 | flags are evaluated on the server and the learner response holds booleans only; protected keys are refused; a missing flag uses the code default; announcements are plain text, limited in length, scheduled, and audited |
 | **P8** | Quality | axe checks in Vitest; Playwright keyboard-only and 360-px runs on staging; Expo `AdminUI` accessibility labels | P5 | none | staging only | no serious or critical axe violations; all actions work keyboard-only; no horizontal page scroll at 360 px; mobile admin controls are labelled |
 
@@ -702,7 +744,7 @@ P1 RBAC + step-up (SC-03) ──────────────────
 2. **Each permission is tested in both directions** (P1 onward). Tests are parameterised over §9; requests without a session get 401.
 3. **Frontend guards are cosmetic.** Calling a refused route directly with a valid token of the wrong role returns 403. This is covered in the backend tests and the admin web integration suite.
 4. **Audit completeness** (P2 onward). Each mutating route writes exactly one audit row with actor, action, subject and reason, and no secrets.
-5. **Step-up** (P1 onward). The 🔒 permissions return 401 `step_up_required` without a valid grant for the same session.
+5. **Step-up** (P1 onward). Without a valid grant for the same session, the 🔒 permissions return 403 `step_up_required`, whatever the client (admin web, Expo admin or a direct API call). Grants are invalidated as listed in D-09.
 6. **Protected invariants** (tripwire tests in the style of `tests/test_games_xp_policy.py`):
    - No admin route calls `increment_user_xp`, `award_xp_idempotent`, `record_answer`, `upsert_word_progress`, or any FSRS writer, or updates `users.tier` / `pro_until` outside the 016 RPCs.
    - XP stays +10 for a correct answer and +2 for an incorrect one (`server.py:2107, 2174`); `fsrs_scheduler.py` stays the only scheduling authority.
@@ -710,7 +752,7 @@ P1 RBAC + step-up (SC-03) ──────────────────
    - Lightning and Bolt registry entries, default routing and saved state are unchanged by any Admin 2.0 code (snapshot test).
    - No admin response contains Raman message or comment text.
 7. **No credentials in the browser.** The admin web smoke test additionally scans the bundle for `service_role`, `SUPABASE_`, an NVIDIA key prefix and JWT-looking strings.
-8. **Backward compatibility.** With `ADMIN_ROLES` unset, current admins keep full access. Existing mobile admin screens keep working. The existing suites listed in Appendix A.2 still pass.
+8. **Fail-closed roles and compatibility.** With `ADMIN_ROLES` unset or invalid, no admin holds any permission, and learner routes are unaffected. With roles configured through the §8.1.1 bootstrap, existing mobile admin screens keep working for the permissions the admin holds. The existing suites listed in Appendix A.2 still pass.
 9. **No production writes from tests.** Tests run against fakes, a throwaway PostgreSQL, or staging. End-to-end runs never target production.
 
 ### 12.2 Test layers
@@ -760,6 +802,17 @@ Not run here: PostgreSQL functional tests (no database in this environment; they
 ### A.3 Production evidence (read-only, GitHub Actions metadata and logs)
 Recorded in §4.2. No workflow was started, and no production system was contacted.
 
+### A.4 Revision 3 (final-review corrections)
+This revision changes only this document. The repository has no documentation linter (no markdownlint, link-check or Vale configuration), so a local, read-only script checked the document. It is not committed. It verified that:
+- every Markdown table row has as many cells as its header (pipes inside code spans ignored);
+- every referenced D, OI, PD, SC and SEC identifier has a table row;
+- every § reference has a matching heading;
+- wording from revision 2 that revision 3 replaces no longer appears: the former approval wording of the header, the automatic `super_admin`, 401 for step-up, shared sign-in counters, and unredacted support billing access;
+- every OI row has the status "Awaiting owner confirmation";
+- no string matches the secret patterns of `.gitleaks.toml`.
+
+Result: no problems found. Run against revision 2, the same script reports the 17 replaced items, which confirms it detects them. The code test suites were not re-run, because no code changed; the revision 2 results in A.2 still describe the code at `d650ad2`.
+
 ## Appendix B. Guardrails for every Admin 2.0 pull request
 
 - No production data changes, and no migrations applied outside the reviewed workflow with owner approval.
@@ -778,3 +831,4 @@ Recorded in §4.2. No workflow was started, and no production system was contact
 |---|---|---|
 | 1 | 2027-01-01 | Read-only audit and proposed blueprint (workspace draft, not committed) |
 | 2 | 2027-01-01 | Owner decisions D-01 to D-07 recorded; derived decisions D-08 to D-14; open items; production dependency register and migration evidence (§4); Track A security fixes separated from Track B features; schema change register; phase dependencies and acceptance criteria; Raman limited to aggregates; baseline test results. Moved to `docs/ADMIN_2_0_AUDIT_AND_BLUEPRINT.md`. |
+| 3 | 2027-01-01 | Final-review corrections:<br>• the header states that the blueprint awaits final owner review;<br>• approval status per part: D-01–D-07 owner-approved, D-08–D-14 proposed, OI-01–OI-06 awaiting confirmation;<br>• D-08 is fail-closed, with a super-admin bootstrap procedure (§8.1.1, PD-15);<br>• D-09 adds grant invalidation;<br>• D-10 adds the role-change audit fields and their limits;<br>• D-11 adds demotion, the in-code protection and a safe routing fallback;<br>• D-12 adds the Raman privacy safeguards;<br>• OI-01 to OI-06 have revised recommendations, still unconfirmed;<br>• step-up returns 403, backend enforcement covers every client, and inline admin checks are converted;<br>• support sees redacted billing metadata only;<br>• `restrict` is refused in Track A. |
