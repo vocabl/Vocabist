@@ -119,7 +119,11 @@ def test_http_raman_auth_isolation_exercise_feedback_and_admin(monkeypatch):
     assert r_fb.status_code == 200
     assert client.get("/api/admin/raman/feedback", headers=h_a).status_code == 403
     r_adm = client.get("/api/admin/raman/feedback", headers=h_adm)
-    assert r_adm.status_code == 200 and r_adm.json()["helpful"] >= 1
+    assert r_adm.status_code == 200
+    # counts only, small counts suppressed (Admin 2.0 D-06): 1-9 read "<10", never an exact small number
+    fb = r_adm.json()
+    assert set(fb) == {"total", "helpful", "not_helpful"} and fb["helpful"] not in (0, None)
+    assert all(v in ("<10", "withheld") or (isinstance(v, int) and (v == 0 or v >= 10)) for v in fb.values())
 
     # Prompt injection blocked cleanly
     r_inj = client.post("/api/raman/chat", headers=h_a, json={
