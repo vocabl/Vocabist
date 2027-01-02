@@ -141,12 +141,12 @@ def test_bulk_publish_applies_the_same_gate(env):
     repo.words["abate"] = dict(READY)
     repo.words["candid"] = {**READY, "id": "candid", "headword": "candid", "example": "No use here.",
                             "collocations": []}
-    r = client.post("/api/admin/vocabulary/bulk-approve", json={"word_ids": ["abate", "candid", "nope"]},
+    r = client.post("/api/admin/vocabulary/bulk-approve", json={"word_ids": ["abate", "candid", "nope"], "confirm": 3},
                     headers=H("admin")).json()
     assert r["published"] == 1 and r["failed"] == 2
     assert repo.words["candid"]["status"] == "REVIEW"
     assert {e["id"]: e.get("codes") for e in r["errors"]}["candid"] == ["EXAMPLE_LACKS_WORD"]
-    rj = client.post("/api/admin/vocabulary/bulk-reject", json={"word_ids": ["candid"], "reason": "weak example"},
+    rj = client.post("/api/admin/vocabulary/bulk-reject", json={"word_ids": ["candid"], "confirm": 1, "reason": "weak example"},
                      headers=H("admin")).json()
     assert rj["rejected"] == 1 and audit(repo)[-1]["reason"] == "weak example"
 

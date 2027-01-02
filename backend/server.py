@@ -10,6 +10,7 @@ it must be set: an unset or legacy value fails at startup (see db/__init__.py).
 """
 import asyncio
 import base64
+import contextvars
 import os
 import re
 import json
@@ -137,6 +138,9 @@ def public_user(u: dict) -> dict:
     }
 
 
+_CURRENT_SESSION: "contextvars.ContextVar[Optional[dict]]" = contextvars.ContextVar("vocabist_session", default=None)
+
+
 async def get_current_user(request: Request) -> dict:
     auth = request.headers.get("Authorization", "")
     if not auth.startswith("Bearer "):
@@ -155,6 +159,14 @@ async def get_current_user(request: Request) -> dict:
     # Grant-based Pro that has passed pro_until reads as free at once (migration 016).
     from entitlements import effective_tier
     user["tier"] = effective_tier(user, now_utc())
+    # Admin 2.0: the admin router reads the session (12-hour admin limit, session-bound step-up grants).
+    # Only the stored hash, created_at and expires_at are kept; the raw token never leaves this function.
+    _admin_session = {k: session.get(k) for k in ("session_token", "created_at", "expires_at", "user_id")}
+    try:
+        request.state.session = _admin_session
+    except AttributeError:
+        pass
+    _CURRENT_SESSION.set(_admin_session)
     return user
 
 
@@ -3143,8 +3155,22 @@ async def change_password(body: PasswordChangeBody, request: Request, user: dict
         await repo.delete_user_sessions_except(user["user_id"], keep)
     except Exception as e:      # the password is changed; report it without failing the change
         logging.getLogger("vocabist").warning("password change: other sessions not ended: %s", type(e).__name__)
+    await _end_admin_step_up(user["user_id"], "password_changed")
     await repo.log_event(user["user_id"], "password_changed", {})
     return {"ok": True}
+
+
+async def _end_admin_step_up(user_id: str, why: str) -> None:
+    """D-09: a password change or reset ends every admin step-up grant of the account, including the
+    current session's (which a password change keeps signed in). Best effort: a grant that cannot be
+    deleted here is also refused later, because the store that holds it is then unavailable."""
+    try:
+        import admin_store
+        n = await admin_store.store_for(repo).delete_user_grants(user_id)
+        if n:
+            logging.getLogger("vocabist.admin").info("step-up grants ended: user=%s count=%s reason=%s", user_id, n, why)
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger("vocabist.admin").warning("step-up grants not ended (%s): %s", why, type(e).__name__)
 
 
 def compute_achievements(learned: int, mastered: int, streak: int) -> List[dict]:
@@ -6059,7 +6085,18 @@ def _get_social_repo():
     return _social_repo_cache["instance"]
 
 
-from admin_routes import is_admin_user as _social_is_admin_user  # noqa: E402
+from admin_routes import is_admin_user as _is_admin_user  # noqa: E402
+
+
+def _social_is_admin_user(user: dict) -> bool:
+    """Social moderation (social_routes.py): the moderation.act permission of Admin 2.0, with the same
+    12-hour admin session limit as /api/admin, instead of the bare administrator allowlist."""
+    import admin_rbac
+    if not _is_admin_user(user):
+        return False
+    if not admin_rbac.session_age_ok(_CURRENT_SESSION.get()):
+        return False
+    return "moderation.act" in admin_rbac.context_for(user).permissions
 from social_routes import build_social_router  # noqa: E402
 api.include_router(build_social_router(
     get_current_user=get_current_user,

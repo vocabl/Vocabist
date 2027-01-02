@@ -37,7 +37,8 @@ export default function AdminEmbeddings() {
   const startJob = async (mode: string) => {
     setCreating(true);
     try {
-      await adminApi.createEmbeddingJob({ mode });
+      // re-embedding everything needs the typed confirmation the backend requires (SEC-05); the Alert above asked
+      await adminApi.createEmbeddingJob(mode === 'all' ? { mode, confirm: 'all' } : { mode });
       toast.show(`Embedding job (${mode}) started`, 'success');
       qc.invalidateQueries({ queryKey: ['admin-embedding-jobs'] });
       qc.invalidateQueries({ queryKey: ['admin-embedding-status'] });

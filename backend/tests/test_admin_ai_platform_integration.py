@@ -184,7 +184,7 @@ def test_retired_model_cannot_be_enabled(client, state_dir, key):
 
 
 def test_toggle_round_trip_and_disabled_model_leaves_routes(client):
-    r = client.post("/api/admin/ai/models/nemotron-bolt/toggle", json={"enabled": False}, headers=H("admin-token"))
+    r = client.post("/api/admin/ai/models/nemotron-bolt/toggle", json={"enabled": False, "reason": "test: protected model change"}, headers=H("admin-token"))
     assert r.status_code == 200
     assert r.json()["enabled"] is False and r.json()["status"] == ModelStatus.DISABLED
     from ai import router
@@ -232,7 +232,7 @@ def test_invalid_routing_updates_are_rejected(client, state_dir, body, needle):
 
 def test_valid_routing_override_is_saved_and_reported(client):
     chain = ["nemotron-lightning", "nemotron-bolt"]
-    r = client.put("/api/admin/ai/routing", json={"task": Task.CLASSIFICATION, "chain": chain},
+    r = client.put("/api/admin/ai/routing", json={"task": Task.CLASSIFICATION, "chain": chain, "reason": "test: protected model change"},
                    headers=H("admin-token"))
     assert r.status_code == 200, r.text
     routes = {x["task"]: x for x in client.get("/api/admin/ai/routing", headers=H("admin-token")).json()["routing"]}
@@ -322,7 +322,7 @@ def test_a_quarantined_model_cannot_be_chosen_for_a_generation_job(client):
                    headers=H("admin-token"))
     assert r.status_code == 400 and "quarantined" in r.json()["detail"]
     r = client.put("/api/admin/ai/routing", json={"task": Task.VOCABULARY_ENRICHMENT,
-                                                  "chain": ["nemotron-bolt", "nemotron-super-vl"]},
+                                                  "chain": ["nemotron-bolt", "nemotron-super-vl"], "reason": "test: protected model change"},
                    headers=H("admin-token"))
     assert r.status_code == 200                                     # other tasks keep Bolt
 

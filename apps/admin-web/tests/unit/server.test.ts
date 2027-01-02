@@ -387,3 +387,62 @@ test('security headers and CSP', async () => {
   assert.equal(routes[0]!.source, '/:path*');
   assert.equal(nextConfig.poweredByHeader, false);
 });
+
+// ------------------------------------------------------------------ Admin 2.0
+test('proxy: coded 403 refusals (permission, step-up) reach the page with their code; plain 403 stays forbidden', async () => {
+  loginLimiter.reset('unknown');
+  const c = cfg();
+  const fb = fakeBackend();
+  const inner = fb.fetchImpl;
+  const fetchImpl = async (url: string, init: RequestInit): Promise<Response> => {
+    const path = new URL(url).pathname;
+    const j = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    if (path === '/api/admin/entitlements/grant') {
+      return j(403, { detail: { code: 'step_up_required', message: 'Confirm your identity to continue.', permission: 'entitlements.grant' } });
+    }
+    if (path === '/api/admin/flags') return j(403, { detail: { code: 'Bad Code!<script>', message: 'x'.repeat(900) } });
+    return inner(url, init);
+  };
+  const { r, csrf } = await signIn(c, { ...fb, fetchImpl });
+  const token = cookieValue(r, c.cookies.session)!;
+  const cookie = `${c.cookies.session}=${token}; ${c.cookies.csrf}=${csrf}`;
+  const res = await proxy(req('/api/proxy/admin/entitlements/grant', { method: 'POST', body: { user_id: 'u' }, cookie, csrf }),
+    ['admin', 'entitlements', 'grant'], { cfg: c, fetchImpl });
+  assert.equal(res.status, 403);
+  assert.deepEqual(await res.json(), { error: 'step_up_required', code: 'step_up_required',
+    message: 'Confirm your identity to continue.', permission: 'entitlements.grant' });
+  assert.equal(res.headers.get('set-cookie'), null);                  // a refusal never signs the admin out
+  const odd = await proxy(req('/api/proxy/admin/flags', { cookie }), ['admin', 'flags'], { cfg: c, fetchImpl });
+  const body = await odd.json() as { code: string; message: string };
+  assert.equal(body.code, 'forbidden_action');                         // an unexpected code is not echoed
+  assert.ok(body.message.length <= 300);
+});
+
+test('session: an admin past the 12-hour admin limit is treated as expired', async () => {
+  loginLimiter.reset('unknown');
+  const c = cfg();
+  const fb = fakeBackend();
+  const inner = fb.fetchImpl;
+  let active = true;
+  const fetchImpl = async (url: string, init: RequestInit): Promise<Response> => {
+    if (new URL(url).pathname === '/api/admin/me') {
+      const res = await inner(url, init);
+      const data = await res.json() as Record<string, unknown>;
+      if (data.is_admin) {
+        Object.assign(data, { admin_session_active: active, roles: ['support'], permissions: ['users.read'],
+          step_up_methods: ['password'], configuration_problems: [] });
+      }
+      return new Response(JSON.stringify(data), { status: res.status, headers: { 'content-type': 'application/json' } });
+    }
+    return inner(url, init);
+  };
+  const { r } = await signIn(c, { ...fb, fetchImpl });
+  assert.equal(r.status, 200);
+  const token = cookieValue(r, c.cookies.session)!;
+  const ok = await session(req('/api/auth/session', { cookie: `${c.cookies.session}=${token}` }), { cfg: c, fetchImpl });
+  assert.equal(ok.status, 200);
+  active = false;
+  const exp = await session(req('/api/auth/session', { cookie: `${c.cookies.session}=${token}` }), { cfg: c, fetchImpl });
+  assert.equal(exp.status, 401);
+  assert.equal((await exp.json() as { reason: string }).reason, 'expired');
+});

@@ -130,6 +130,8 @@ class RoutingUpdateBody(BaseModel):
     enabled: bool = True
     # compare-and-swap: the version the client read (GET /ai/routing). Omitted: the server's current version.
     expected_version: Optional[int] = Field(default=None, ge=0, le=10**12)
+    # D-11: a reason (3-500 characters) is required when the change affects a protected model
+    reason: Optional[str] = Field(default=None, max_length=500)
 
 
 class BudgetUpdateBody(BaseModel):
@@ -156,11 +158,15 @@ class MonitorModelBody(BaseModel):
     enabled: Optional[bool] = None
     interval_s: Optional[int] = Field(default=None, ge=1, le=3600)
     expected_version: Optional[int] = Field(default=None, ge=0, le=10**12)
+    # D-11: a reason (3-500 characters) is required when the change affects a protected model
+    reason: Optional[str] = Field(default=None, max_length=500)
 
 
 class ModelToggleBody(BaseModel):
     enabled: bool
     expected_version: Optional[int] = Field(default=None, ge=0, le=10**12)
+    # D-11: a reason (3-500 characters) is required when the change affects a protected model
+    reason: Optional[str] = Field(default=None, max_length=500)
 
 
 class GenerateBody(BaseModel):

@@ -112,4 +112,9 @@ def test_http_exam_sources_coverage_and_admin_guards(monkeypatch):
         "to_status": "approved",
         "reason": "Checked provenance and Word DNA link",
     })
-    assert r_rev.status_code == 200 and r_rev.json()["item"]["review_status"] == "approved"
+    # SEC-02: approval from a client-supplied object is refused; nothing is persisted by this endpoint
+    assert r_rev.status_code == 409 and r_rev.json()["detail"]["persisted"] is False
+    r_sim = client.post("/api/admin/exams/content/review", headers=h_adm, json={
+        "item": r_val.json()["accepted"][0], "to_status": "needs_correction", "reason": "Source year is unclear"})
+    assert r_sim.status_code == 200 and r_sim.json()["persisted"] is False
+    assert r_sim.json()["item"]["review_status"] == "needs_correction"

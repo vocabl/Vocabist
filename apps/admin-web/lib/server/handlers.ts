@@ -58,7 +58,31 @@ async function readJson(req: Request, limit: number): Promise<unknown | undefine
 }
 
 // ------------------------------------------------------------------ login
-type AdminMe = { is_admin?: boolean; email?: string };
+type AdminMe = {
+  is_admin?: boolean; email?: string; roles?: unknown; permissions?: unknown; step_up_methods?: unknown;
+  admin_session_active?: boolean; session_expires_at?: unknown; configuration_problems?: unknown;
+};
+
+/** Admin 2.0 identity the pages need (from GET /api/admin/me). Strings only; never a token. */
+export type AdminIdentity = {
+  email: string; roles: string[]; permissions: string[]; stepUpMethods: string[];
+  sessionExpiresAt: string | null; configurationProblems: string[];
+};
+
+function strings(v: unknown, max = 200): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.length <= 500).slice(0, max) : [];
+}
+
+export function identityOf(info: AdminMe): AdminIdentity {
+  return {
+    email: String(info.email ?? ''),
+    roles: strings(info.roles, 16),
+    permissions: strings(info.permissions),
+    stepUpMethods: strings(info.step_up_methods, 4),
+    sessionExpiresAt: typeof info.session_expires_at === 'string' ? info.session_expires_at : null,
+    configurationProblems: strings(info.configuration_problems, 20),
+  };
+}
 
 export async function login(req: Request, d: Deps = {}): Promise<Response> {
   return wrap(async () => {
@@ -131,7 +155,7 @@ export async function logout(req: Request, d: Deps = {}): Promise<Response> {
 
 // ------------------------------------------------------------------ session
 export type AdminState =
-  | { state: 'ok'; email: string }
+  | { state: 'ok'; email: string; identity: AdminIdentity }
   | { state: 'anonymous' }
   | { state: 'expired' }
   | { state: 'forbidden' }
@@ -144,7 +168,9 @@ export async function verifyAdmin(cfg: AdminConfig, token: string | null, fetchI
     const r = await backend(cfg, { path: 'admin/me', token, fetchImpl });
     if (r.status === 401) return { state: 'expired' };
     const info = (r.data ?? {}) as AdminMe;
-    if (r.status === 200 && info.is_admin === true) return { state: 'ok', email: String(info.email ?? '') };
+    // Admin 2.0: past the 12-hour admin limit the session still works for learning, but not here
+    if (r.status === 200 && info.is_admin === true && info.admin_session_active === false) return { state: 'expired' };
+    if (r.status === 200 && info.is_admin === true) return { state: 'ok', email: String(info.email ?? ''), identity: identityOf(info) };
     if (r.status === 200 || r.status === 403) return { state: 'forbidden' };
     return { state: 'unavailable' };
   } catch (e) {
@@ -199,6 +225,18 @@ export async function proxy(req: Request, segments: readonly string[], d: Deps =
       return json(401, { error: 'session_expired', message: 'Your session has ended. Sign in again.' }, [clearSessionCookie(cfg)]);
     }
     if (r.status === 403) {
+      // Admin 2.0 refusals carry a code (permission_required, step_up_required, ...): pass the code, message
+      // and permission on, so the page can explain it or ask for step-up. Plain 403s stay "forbidden".
+      const d = (r.data as { detail?: unknown } | null)?.detail;
+      if (d && typeof d === 'object' && typeof (d as { code?: unknown }).code === 'string') {
+        const x = d as { code: string; message?: unknown; permission?: unknown };
+        const code = /^[a-z_]{3,40}$/.test(x.code) ? x.code : 'forbidden_action';
+        return json(403, {
+          error: code, code,
+          message: typeof x.message === 'string' ? x.message.slice(0, 300) : 'This action is not allowed.',
+          ...(typeof x.permission === 'string' && /^[a-z._]{3,60}$/.test(x.permission) ? { permission: x.permission } : {}),
+        });
+      }
       return json(403, { error: 'forbidden', message: detailText(r.data) ?? 'Administrator access required.' });
     }
     if (r.status >= 500) {

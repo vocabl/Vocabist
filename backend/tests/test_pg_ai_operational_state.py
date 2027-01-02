@@ -616,7 +616,7 @@ def test_admin_api_audits_the_session_admin_not_the_body(db_mode, pg, monkeypatc
         assert r.status_code in (200, 422)
         if r.status_code == 422:                                          # unknown fields refused outright
             r = c.put("/api/admin/ai/routing", headers=h, json={"task": "ai_coach_advanced", "chain": ["nemotron-bolt"],
-                                                                 "enabled": True})
+                                                                 "enabled": True, "reason": "test: protected model change"})
         assert r.status_code == 200
         row = next(x for x in r.json()["routing"] if x["task"] == "ai_coach_advanced")
         assert row["version"] >= 1 and row["updated_by"] == "user_admin_pg"

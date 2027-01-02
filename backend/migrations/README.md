@@ -56,6 +56,17 @@ routes answer 503 and the app shows initials. It is kept in `proposed/` so that
 unchanged; to adopt it, move it next to 024 and add it to those tools. CI applies it in
 `tests/test_pg_avatars.py`.
 
+**Proposed, not in the reviewed production sequence (Admin 2.0, docs/ADMIN_2_0_AUDIT_AND_BLUEPRINT.md):**
+`proposed/045_admin_security_foundation.sql` creates `admin_action_log` (append-only: a trigger refuses
+UPDATE, DELETE and TRUNCATE; service_role SELECT and INSERT only), `admin_step_up_grants` (one grant per session,
+at most 10 minutes, ON DELETE CASCADE from `user_sessions`) and the read view `admin_audit_unified` (only audit
+tables that exist are included). Additive; depends on 003, 016 and 018. Rollback:
+`proposed/045_admin_security_foundation_rollback.sql` drops the grants and the view and keeps the log as
+`admin_action_log_rolled_back_045`. Verify: `verify/045_functional_check.sql` (runs in a transaction that is
+rolled back). CI: `tests/test_pg_admin2_schema.py`. Until 045 is applied, Admin 2.0 refuses sensitive actions
+that need the audit log or step-up (503) and logs the rest. **Not applied anywhere**; applying it needs PD-01
+(read-only verification of 025-044), a backup, a staging rehearsal and owner approval.
+
 ---
 
 ## How to Run

@@ -210,7 +210,7 @@ def test_an_experimental_chat_model_can_be_enabled_and_routed_by_an_admin(client
     r = client.post("/api/admin/ai/models/nemotron-ultra/toggle", json={"enabled": True}, headers=H())
     assert r.status_code == 200 and r.json()["enabled"] is True and r.json()["lifecycle"] == "experimental"
     r = client.put("/api/admin/ai/routing", json={"task": Task.VOCABULARY_GENERATION,
-                                                  "chain": ["nemotron-super-vl", "nemotron-ultra"]}, headers=H())
+                                                  "chain": ["nemotron-super-vl", "nemotron-ultra"], "reason": "test: protected model change"}, headers=H())
     assert r.status_code == 200
     row = {x["task"]: x for x in r.json()["routing"]}[Task.VOCABULARY_GENERATION]
     assert [c["key"] for c in row["chain_detail"]] == ["nemotron-super-vl", "nemotron-ultra"]
@@ -226,7 +226,7 @@ def test_a_model_with_a_routing_blocker_cannot_be_enabled(client):
 
 def test_routing_and_budget_changes_are_logged_with_the_admin_but_never_the_key(client, caplog):
     with caplog.at_level(logging.INFO, logger="vocabist.admin"):
-        client.put("/api/admin/ai/routing", json={"task": Task.CLASSIFICATION, "chain": ["nemotron-bolt"]}, headers=H())
+        client.put("/api/admin/ai/routing", json={"task": Task.CLASSIFICATION, "chain": ["nemotron-bolt"], "reason": "test: protected model change"}, headers=H())
         client.put("/api/admin/ai/budgets", json={"task": Task.CLASSIFICATION, "daily_tokens": 1000}, headers=H())
     text = "\n".join(caplog.messages)
     assert "ai routing changed" in text and "ai budget changed" in text and "admin-1" in text

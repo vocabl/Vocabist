@@ -8,7 +8,7 @@ import { AppText } from '@/src/components/AppText';
 import { Card } from '@/src/components/Card';
 import { EmptyState } from '@/src/components/EmptyState';
 import { Icon } from '@/src/components/Icon';
-import { adminApi } from '@/src/api/admin';
+import { adminApi, useIsAdmin } from '@/src/api/admin';
 import { AdminHeader, Loading, StatusBadge, adminStyles } from '@/src/components/admin/AdminUI';
 import { ScrollView } from '@/src/components/Scrollable';
 
@@ -24,23 +24,23 @@ function StatBox({ value, label, color }: { value: number | string; label: strin
 
 const NAV = [
   // Vocabulary
-  { href: '/admin/review', icon: 'clipboard-check-outline', title: 'Review Queue', sub: 'Approve AI-generated words', section: 'Vocabulary' },
-  { href: '/admin/prereview', icon: 'robot-outline', title: 'NVIDIA pre-review', sub: 'AI advice before your review (never publishes)', section: 'Vocabulary' },
-  { href: '/admin/library', icon: 'bookshelf', title: 'Content library', sub: 'Preview, import and review situations and confused words', section: 'Vocabulary' },
-  { href: '/admin/scenarios', icon: 'forum-outline', title: 'Scenarios', sub: 'Review real-world English situations', section: 'Vocabulary' },
-  { href: '/admin/comparisons', icon: 'call-split', title: 'Confused words', sub: 'Review word comparisons', section: 'Vocabulary' },
-  { href: '/admin/content', icon: 'headphones', title: 'Listening & drills', sub: 'Review listening, Listen and Repeat and word collections', section: 'Vocabulary' },
-  { href: '/admin/jobs', icon: 'cog-sync-outline', title: 'Vocabulary Generator', sub: 'Bulk AI generation & jobs', section: 'Vocabulary' },
-  { href: '/admin/embeddings', icon: 'vector-combine', title: 'Embeddings', sub: 'Semantic search vectors', section: 'Vocabulary' },
+  { href: '/admin/review', perm: 'content.read', icon: 'clipboard-check-outline', title: 'Review Queue', sub: 'Approve AI-generated words', section: 'Vocabulary' },
+  { href: '/admin/prereview', perm: 'content.read', icon: 'robot-outline', title: 'NVIDIA pre-review', sub: 'AI advice before your review (never publishes)', section: 'Vocabulary' },
+  { href: '/admin/library', perm: 'content.read', icon: 'bookshelf', title: 'Content library', sub: 'Preview, import and review situations and confused words', section: 'Vocabulary' },
+  { href: '/admin/scenarios', perm: 'content.read', icon: 'forum-outline', title: 'Scenarios', sub: 'Review real-world English situations', section: 'Vocabulary' },
+  { href: '/admin/comparisons', perm: 'content.read', icon: 'call-split', title: 'Confused words', sub: 'Review word comparisons', section: 'Vocabulary' },
+  { href: '/admin/content', perm: 'content.read', icon: 'headphones', title: 'Listening & drills', sub: 'Review listening, Listen and Repeat and word collections', section: 'Vocabulary' },
+  { href: '/admin/jobs', perm: 'ai.read', icon: 'cog-sync-outline', title: 'Vocabulary Generator', sub: 'Bulk AI generation & jobs', section: 'Vocabulary' },
+  { href: '/admin/embeddings', perm: 'ai.read', icon: 'vector-combine', title: 'Embeddings', sub: 'Semantic search vectors', section: 'Vocabulary' },
   // AI
-  { href: '/admin/insights', icon: 'chart-timeline-variant-shimmer', title: 'Model Insights', sub: 'Performance, latency, quality', section: 'AI' },
-  { href: '/admin/providers', icon: 'shield-check-outline', title: 'Provider readiness', sub: 'Speech, AI, email, purchases, sign-in', section: 'AI' },
-  { href: '/admin/models', icon: 'chip', title: 'Providers & Models', sub: 'NVIDIA hosted inference', section: 'AI' },
-  { href: '/admin/routing', icon: 'call-split', title: 'Task Routing', sub: 'Model routing & fallback', section: 'AI' },
-  { href: '/admin/usage', icon: 'chart-line', title: 'AI Usage', sub: 'Requests, tokens, fallbacks', section: 'AI' },
-  { href: '/admin/budgets', icon: 'gauge', title: 'AI Budgets', sub: 'Daily token limits, used and reserved tokens', section: 'AI' },
-  { href: '/admin/health', icon: 'heart-pulse', title: 'AI Model Health', sub: 'Auto-Pinger, availability checks, latency', section: 'AI' },
-  { href: '/admin/benchmark', icon: 'speedometer', title: 'Benchmark', sub: 'Latest completed model benchmark', section: 'AI' },
+  { href: '/admin/insights', perm: 'ai.read', icon: 'chart-timeline-variant-shimmer', title: 'Model Insights', sub: 'Performance, latency, quality', section: 'AI' },
+  { href: '/admin/providers', perm: 'dashboard.read', icon: 'shield-check-outline', title: 'Provider readiness', sub: 'Speech, AI, email, purchases, sign-in', section: 'AI' },
+  { href: '/admin/models', perm: 'ai.read', icon: 'chip', title: 'Providers & Models', sub: 'NVIDIA hosted inference', section: 'AI' },
+  { href: '/admin/routing', perm: 'ai.read', icon: 'call-split', title: 'Task Routing', sub: 'Model routing & fallback', section: 'AI' },
+  { href: '/admin/usage', perm: 'ai.read', icon: 'chart-line', title: 'AI Usage', sub: 'Requests, tokens, fallbacks', section: 'AI' },
+  { href: '/admin/budgets', perm: 'ai.read', icon: 'gauge', title: 'AI Budgets', sub: 'Daily token limits, used and reserved tokens', section: 'AI' },
+  { href: '/admin/health', perm: 'ai.read', icon: 'heart-pulse', title: 'AI Model Health', sub: 'Auto-Pinger, availability checks, latency', section: 'AI' },
+  { href: '/admin/benchmark', perm: 'ai.read', icon: 'speedometer', title: 'Benchmark', sub: 'Latest completed model benchmark', section: 'AI' },
 ] as const;
 
 export default function AdminDashboard() {
@@ -48,8 +48,11 @@ export default function AdminDashboard() {
   const { colors: c } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const q = useQuery({ queryKey: ['admin-dashboard'], queryFn: adminApi.dashboard });
+  const { can, me } = useIsAdmin();
+  // Admin 2.0: menu items follow the permissions the backend reports; the backend refuses the rest anyway.
+  const q = useQuery({ queryKey: ['admin-dashboard'], queryFn: adminApi.dashboard, enabled: can('dashboard.read') });
   const d = q.data;
+  const nav = NAV.filter((n) => can(n.perm));
 
   return (
     <ScrollView
@@ -58,8 +61,19 @@ export default function AdminDashboard() {
       refreshControl={<RefreshControl refreshing={q.isFetching && !q.isLoading} onRefresh={q.refetch} tintColor={c.brand} />}
     >
       <AdminHeader title="Admin Control Center" subtitle="Vocabist AI Platform" />
+      <AppText size={12} color={c.muted} testID="admin-roles" accessibilityLabel={`Your admin roles: ${(me?.roles ?? []).join(', ') || 'none'}`}>
+        {(me?.roles ?? []).length ? `Roles: ${(me?.roles ?? []).map((r) => r.replace(/_/g, ' ')).join(', ')}` : 'No admin role assigned'}
+        {' · Grants, support actions and protected-model changes are in the admin web.'}
+      </AppText>
 
-      {q.isLoading ? (
+      {!can('dashboard.read') ? (
+        <EmptyState
+          testID="admin-no-role"
+          icon="shield-lock-outline"
+          title="No admin permissions"
+          description={(me?.configuration_problems ?? [])[0] ?? 'Your account has no admin role. A super admin assigns roles on the server.'}
+        />
+      ) : q.isLoading ? (
         <Loading />
       ) : q.isError || !d ? (
         <EmptyState
@@ -112,12 +126,13 @@ export default function AdminDashboard() {
           </Card>
 
           {/* Navigation */}
-          {['Vocabulary', 'AI'].map((section) => (
+          {['Vocabulary', 'AI'].filter((section) => nav.some((n) => n.section === section)).map((section) => (
             <React.Fragment key={section}>
               <AppText weight="medium" size={15} style={styles.sectionTitle}>{section}</AppText>
               <View style={{ gap: 8 }}>
-                {NAV.filter((n) => n.section === section).map((n) => (
-                  <Card key={n.href} onPress={() => router.push(n.href as any)} style={boxStyles.navCard} testID={`admin-nav-${n.title}`}>
+                {nav.filter((n) => n.section === section).map((n) => (
+                  <Card key={n.href} onPress={() => router.push(n.href as any)} style={boxStyles.navCard} testID={`admin-nav-${n.title}`}
+                    accessibilityLabel={`${n.title}. ${n.sub}`}>
                     <View style={boxStyles.navIcon}><Icon name={n.icon as any} size={20} color={c.brand} /></View>
                     <View style={{ flex: 1 }}>
                       <AppText weight="medium" size={15}>{n.title}</AppText>

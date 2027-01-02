@@ -8,7 +8,9 @@ import {
   Settings, Split, Sun, User, Users, X,
 } from 'lucide-react';
 import { Logo } from './Logo';
-import { NAV, isActive } from './nav';
+import { isActive, visibleNav } from './nav';
+import { AdminProvider, useAdmin } from './AdminContext';
+import { StepUpHost } from '@/components/auth/StepUpDialog';
 import { cx } from '@/components/ui/primitives';
 import { adminGet, request, setSessionEndHandler } from '@/lib/client/api';
 import { applyTheme, resolvedDark, storedTheme } from '@/lib/client/theme';
@@ -23,14 +25,16 @@ const ICONS: Record<string, typeof Activity> = {
 
 function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname() ?? '/';
-  const sections = ['Overview', 'Content', 'Platform'] as const;
+  const { permissions } = useAdmin();
+  const items = visibleNav(permissions);
+  const sections = (['Overview', 'Content', 'Platform'] as const).filter((s) => items.some((n) => n.section === s));
   return (
     <nav aria-label="Main" className="space-y-5">
       {sections.map((s) => (
         <div key={s}>
           {!collapsed ? <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-on-sidebar/50">{s}</p> : null}
           <ul className="space-y-0.5">
-            {NAV.filter((n) => n.section === s).map((n) => {
+            {items.filter((n) => n.section === s).map((n) => {
               const I = ICONS[n.icon] ?? LayoutDashboard;
               const active = isActive(pathname, n.href);
               return (
@@ -68,6 +72,12 @@ type Pending = { words: number | null; situations: number | null; comparisons: n
 
 /** Real review-queue counts from the backend (the only notifications the platform has). */
 function Notifications() {
+  const { can } = useAdmin();
+  if (!can('content.read')) return null;
+  return <ReviewQueueBell />;
+}
+
+function ReviewQueueBell() {
   const [open, setOpen] = useState(false);
   const [p, setP] = useState<Pending | null>(null);
   const ref = useClickOutside(open, () => setOpen(false));
@@ -126,6 +136,7 @@ function ThemeToggle() {
 }
 
 function ProfileMenu({ email }: { email: string }) {
+  const { roles } = useAdmin();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -152,6 +163,9 @@ function ProfileMenu({ email }: { email: string }) {
       {open ? (
         <div role="menu" className="absolute right-0 z-40 mt-2 w-64 rounded-xl border border-border bg-surface-2 p-2 shadow-lg">
           <p className="truncate px-2 py-1.5 text-xs text-muted">Signed in as<br /><span className="text-sm text-ink">{email}</span></p>
+          <p className="px-2 pb-1.5 text-xs text-muted" data-testid="profile-roles">
+            {roles.length ? `Roles: ${roles.map((r) => r.replace(/_/g, ' ')).join(', ')}` : 'No admin role assigned'}
+          </p>
           <button type="button" role="menuitem" onClick={signOut} disabled={busy}
             className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-danger hover:bg-danger-soft disabled:opacity-60">
             <LogOut className="h-4 w-4" aria-hidden />{busy ? 'Signing out…' : 'Sign out'}
@@ -162,7 +176,32 @@ function ProfileMenu({ email }: { email: string }) {
   );
 }
 
-export function AppShell({ email, children }: { email: string; children: ReactNode }) {
+type ShellProps = {
+  email: string; children: ReactNode; roles?: string[]; permissions?: string[]; stepUpMethods?: string[];
+  configurationProblems?: string[];
+};
+
+export function AppShell({ email, children, roles = [], permissions = [], stepUpMethods = [], configurationProblems = [] }: ShellProps) {
+  return (
+    <AdminProvider value={{ email, roles, permissions, stepUpMethods, configurationProblems }}>
+      <StepUpHost methods={stepUpMethods} />
+      <Shell email={email}>{children}</Shell>
+    </AdminProvider>
+  );
+}
+
+function NoRoleNotice() {
+  const { roles, configurationProblems } = useAdmin();
+  if (roles.length) return null;
+  return (
+    <div role="alert" className="mb-6 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-ink">
+      <p className="font-medium">Your account has no administrator role.</p>
+      <p className="mt-1 text-ink-2">{configurationProblems[0] ?? 'A super admin assigns roles in the server configuration (ADMIN_ROLES).'}</p>
+    </div>
+  );
+}
+
+function Shell({ email, children }: { email: string; children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const router = useRouter();
@@ -223,7 +262,7 @@ export function AppShell({ email, children }: { email: string; children: ReactNo
             <ProfileMenu email={email} />
           </div>
         </header>
-        <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
+        <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-8 md:py-8"><NoRoleNotice />{children}</main>
       </div>
     </div>
   );

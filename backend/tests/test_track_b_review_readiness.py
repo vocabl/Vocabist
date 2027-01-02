@@ -79,7 +79,7 @@ def test_a_rejected_word_cannot_be_published_until_it_is_reopened(words):
     for path in ("publish", "approve"):
         r = client.post(f"/api/admin/vocabulary/abate/{path}", json={"reviewed": True}, headers=A)
         assert r.status_code == 409 and "Reopen" in r.json()["detail"]
-    bulk = client.post("/api/admin/vocabulary/bulk-approve", json={"word_ids": ["abate"], "reviewed": True}, headers=A).json()
+    bulk = client.post("/api/admin/vocabulary/bulk-approve", json={"word_ids": ["abate"], "confirm": 1, "reviewed": True}, headers=A).json()
     assert bulk["published"] == 0 and "reopen" in bulk["errors"][0]["error"]
     assert repo.words["abate"]["status"] == "ARCHIVED" and W.audit(repo) == []
     # reopening: a reason, only from ARCHIVED, audited; then the normal review gate applies again
@@ -107,11 +107,11 @@ def test_bulk_reject_needs_a_reason_and_touches_pending_words_only(words):
     repo.words["a2"] = word("a2", status="PUBLISHED")
     repo.words["a3"] = word("a3", status="ARCHIVED")
     ids = ["a1", "a2", "a3"]
-    assert client.post("/api/admin/vocabulary/bulk-reject", json={"word_ids": ids}, headers=A).status_code == 422
-    r = client.post("/api/admin/vocabulary/bulk-reject", json={"word_ids": ids, "reason": "duplicates"}, headers=A).json()
+    assert client.post("/api/admin/vocabulary/bulk-reject", json={"word_ids": ids, "confirm": len(ids)}, headers=A).status_code == 422
+    r = client.post("/api/admin/vocabulary/bulk-reject", json={"word_ids": ids, "confirm": len(ids), "reason": "duplicates"}, headers=A).json()
     assert r["rejected"] == 1 and {s["id"] for s in r["skipped"]} == {"a2", "a3"}
     assert [repo.words[i]["status"] for i in ids] == ["ARCHIVED", "PUBLISHED", "ARCHIVED"]
-    assert client.post("/api/admin/vocabulary/bulk-reject", json={"word_ids": ids, "reason": "x y"},
+    assert client.post("/api/admin/vocabulary/bulk-reject", json={"word_ids": ids, "confirm": len(ids), "reason": "x y"},
                        headers=W.H("student")).status_code == 403
 
 

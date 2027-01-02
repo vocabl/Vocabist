@@ -23,6 +23,7 @@ from ai import registry, router as ai_router, usage as ai_usage, state_store, jo
 from ai import budget as ai_budget, health as ai_health, benchmark_summary as ai_benchmark
 from ai import monitor as ai_monitor, deployment as ai_deployment, state_backend as ai_state
 from ai.gateway import gateway
+from ai import protected_models
 from ai.schemas import (
     RoutingUpdateBody, ModelToggleBody, BudgetUpdateBody, GenerateBody, RegenerateFieldBody,
     TranslateBody, RejectBody, ALL_TASKS, ModelStatus, MonitorSettingsBody, MonitorModelBody,
@@ -204,27 +205,273 @@ async def _budget_rows(cfg):
     return rows
 
 
+HUMAN_REVIEWED_REFUSED = ("human_reviewed is set only by a person publishing with reviewed: true "
+                          "(POST .../publish); it cannot be edited directly (SEC-06)")
+BULK_MAX = 100
+
+
+def _audit_log_line(action: str, admin: dict, subject: Optional[str], **details) -> None:
+    """SEC-07: a structured log line for admin actions that have no audit table of their own yet."""
+    import json as _json
+    logging.getLogger("vocabist.admin").info("admin action %s", _json.dumps(
+        {"action": action, "actor": (admin or {}).get("user_id"), "subject": subject,
+         "details": {k: v for k, v in details.items() if v is not None}}, default=str, sort_keys=True))
+
+
 def _public_validation(v: Dict[str, Any]) -> Dict[str, Any]:
     """Validation result for an error response: codes and messages only. normalized_data is
     the whole record (with datetimes, so not JSON-serialisable) and is never needed there."""
     return {k: val for k, val in (v or {}).items() if k != "normalized_data"}
 
 
-def build_admin_router(repo, get_current_user):
-    router = APIRouter(prefix="/api/admin")
+def _forbidden(code: str, message: str, **extra) -> HTTPException:
+    return HTTPException(status_code=403, detail={"code": code, "message": message, **extra})
 
-    async def get_current_admin(request: Request) -> dict:
+
+_OBSERVED_ROLE_MAPS: set = set()
+
+
+async def observe_role_map(store, ctx_version: str) -> None:
+    """D-10: compare the effective role map with the last persisted snapshot and record each difference.
+
+    Runs once per process for each role-map version. It records what the backend can observe: previous and new
+    roles per administrator, the detection time, source "environment", the deployment revision when the platform
+    provides one, and actor "unknown (environment)". It cannot see who edited ADMIN_ROLES, misses a change that
+    is reverted between two observations, and records detection time, not change time (blueprint D-10).
+    Best effort: an unavailable store is logged, and the next process tries again."""
+    import admin_rbac
+    import admin_store
+    if ctx_version in _OBSERVED_ROLE_MAPS:
+        return
+    cfg = admin_rbac.role_config()
+    current = {u: sorted(r) for u, r in cfg.assignments.items()}
+    try:
+        last = await store.last_role_snapshot()
+    except admin_store.AdminStoreUnavailable:
+        logging.getLogger("vocabist.admin").warning(
+            "role map observed without a persisted snapshot (admin store unavailable): version=%s admins=%s",
+            cfg.fingerprint, len(current))
+        _OBSERVED_ROLE_MAPS.add(ctx_version)
+        return
+    previous = ((last or {}).get("after") or {}).get("assignments") if last else None
+    if last and (last.get("details") or {}).get("role_map_version") == cfg.fingerprint:
+        _OBSERVED_ROLE_MAPS.add(ctx_version)
+        return
+    revision = os.environ.get("K_REVISION") or os.environ.get("RENDER_GIT_COMMIT") or None
+    common = dict(actor_user_id="unknown (environment)", actor_roles=[], source="environment",
+                  role_map_version=cfg.fingerprint)
+    details = {"role_map_version": cfg.fingerprint, "previous_role_map_version":
+               (last or {}).get("details", {}).get("role_map_version") if last else None,
+               "deployment_revision": revision, "complete_history": False,
+               "note": "Detected at startup; intermediate changes between observations cannot be reconstructed."}
+    try:
+        prev = previous or {}
+        for uid in sorted(set(prev) | set(current)):
+            if prev.get(uid) != current.get(uid):
+                await admin_store.audit(store, required=False, action="roles.changed", subject_type="admin",
+                                        subject_id=uid, result="observed", before={"roles": prev.get(uid) or []},
+                                        after={"roles": current.get(uid) or []}, details=details, **common)
+        await admin_store.audit(store, required=False, action="roles.snapshot", subject_type="role_map",
+                                subject_id=cfg.fingerprint, result="observed",
+                                before={"assignments": previous} if previous is not None else None,
+                                after={"assignments": current}, details={**details, "problems": list(cfg.problems)},
+                                **common)
+    finally:
+        _OBSERVED_ROLE_MAPS.add(ctx_version)
+
+
+def build_admin_router(repo, get_current_user):
+    import admin_rbac
+    import admin_store
+    import admin_stepup
+    import rate_limit
+
+    router = APIRouter(prefix="/api/admin")
+    store = admin_store.store_for(repo)
+
+    async def _admin_user(request: Request) -> dict:
         user = await get_current_user(request)
         if not is_admin_user(user):
             raise HTTPException(status_code=403, detail="Admin access required")
         return user
 
+    async def _require_step_up(ctx, session, permission: str) -> None:
+        try:
+            until = await admin_stepup.grant_valid(store, ctx, session)
+        except admin_store.AdminStoreUnavailable:
+            raise HTTPException(status_code=503, detail={
+                "code": "step_up_unavailable",
+                "message": "Re-authentication is unavailable right now (admin store, migration 045). Try again later."})
+        if not until:
+            raise _forbidden("step_up_required", "Confirm your identity to continue.", permission=permission)
+        ctx.step_up_until = until
+
+    async def get_current_admin(request: Request) -> dict:
+        """Every admin route: administrator identity, the 12-hour admin session limit, the route's permission
+        (admin_rbac.ROUTE_PERMISSIONS, fail closed for an unmapped route) and, where the permission needs it,
+        a step-up grant for this session. Enforced for every client: admin web, Expo admin or a direct call."""
+        user = await _admin_user(request)
+        session = getattr(request.state, "session", None)
+        if not admin_rbac.session_age_ok(session):
+            raise HTTPException(status_code=401, detail={
+                "code": "admin_session_expired",
+                "message": "Your admin session has ended. Sign in again to continue."})
+        ctx = admin_rbac.context_for(user)
+        ctx.session = session
+        request.state.admin_ctx = ctx
+        await observe_role_map(store, ctx.role_map_version)
+        route = request.scope.get("route")
+        key = (request.method.upper(), getattr(route, "path", None))
+        if key in admin_rbac.ADMIN_ONLY_ROUTES:
+            return user
+        perm = admin_rbac.ROUTE_PERMISSIONS.get(key)
+        if perm is None:
+            raise _forbidden("route_not_permitted", "This admin route has no permission assigned.")
+        if not ctx.has(perm):
+            raise _forbidden("permission_required", "Your role does not include this action.", permission=perm)
+        if perm in admin_rbac.STEP_UP_PERMISSIONS:
+            await _require_step_up(ctx, session, perm)
+        return user
+
+    async def require_extra_permission(request: Request, perm: str) -> None:
+        """A second permission decided by the request's content (for example a protected model)."""
+        ctx = getattr(request.state, "admin_ctx", None)
+        if ctx is None or not ctx.has(perm):
+            raise _forbidden("permission_required", "Your role does not include this action.", permission=perm)
+        if perm in admin_rbac.STEP_UP_PERMISSIONS:
+            await _require_step_up(ctx, ctx.session, perm)
+
+    def _ctx(request: Request):
+        return getattr(request.state, "admin_ctx", None)
+
+    async def _protected_change(request: Request, reason: Optional[str], what: str) -> str:
+        """D-11: a change to a protected model needs ai.protected (with step-up) and a reason."""
+        await require_extra_permission(request, "ai.protected")
+        text = str(reason or "").strip()
+        if not 3 <= len(text) <= 500:
+            raise HTTPException(status_code=422, detail={
+                "code": "reason_required",
+                "message": f"A reason (3-500 characters) is required to {what}: it is a protected model."})
+        return text
+
+    async def _admin_audit(request: Request, *, required: bool, **fields):
+        ctx = _ctx(request)
+        return await admin_store.audit(
+            store, required=required, actor_user_id=ctx.user_id if ctx else "unknown",
+            actor_roles=sorted(ctx.roles) if ctx else [], role_map_version=ctx.role_map_version if ctx else None,
+            request_id=request.headers.get("X-Request-Id"), **fields)
+
+    async def _audit_required(request: Request, **fields):
+        try:
+            return await _admin_audit(request, required=True, **fields)
+        except admin_store.AdminStoreUnavailable:
+            raise HTTPException(status_code=503, detail={
+                "code": "audit_unavailable",
+                "message": "This action needs the admin audit log, which is unavailable (migration 045). Nothing changed."})
+
+    router.admin_deps = {"store": store, "get_current_admin": get_current_admin, "audit": _admin_audit,
+                    "audit_required": _audit_required, "require_extra_permission": require_extra_permission}
+
     # ------------------------------------------------------------------ #
-    # whoami — lets the client decide whether to show the Admin entry
+    # whoami: identity, roles, permissions, admin session and step-up state
     # ------------------------------------------------------------------ #
     @router.get("/me")
-    async def admin_me(user: dict = Depends(get_current_user)):
-        return {"is_admin": is_admin_user(user), "email": user.get("email")}
+    async def admin_me(request: Request, user: dict = Depends(get_current_user)):
+        if not is_admin_user(user):
+            return {"is_admin": False, "email": user.get("email")}
+        session = getattr(request.state, "session", None)
+        ctx = admin_rbac.context_for(user)
+        exp = admin_rbac.admin_session_expires_at(session)
+        step_up_until = None
+        try:
+            step_up_until = await admin_stepup.grant_valid(store, ctx, session) if session else None
+        except admin_store.AdminStoreUnavailable:
+            step_up_until = None
+        diag = admin_rbac.diagnostics()
+        return {
+            "is_admin": True, "email": user.get("email"), "user_id": user.get("user_id"),
+            "roles": sorted(ctx.roles), "permissions": sorted(ctx.permissions),
+            "step_up_permissions": sorted(admin_rbac.STEP_UP_PERMISSIONS & ctx.permissions),
+            "admin_session_active": admin_rbac.session_age_ok(session),
+            "session_expires_at": exp.isoformat() if exp else None,
+            "step_up_until": step_up_until,
+            "step_up_methods": [m for m, ok in (("password", bool(user.get("password_hash"))),
+                                                ("google", bool(admin_stepup.linked_google_subject(
+                                                    str(user.get("user_id") or "")) and admin_stepup.google_client_ids())))
+                                if ok],
+            "role_map_version": ctx.role_map_version,
+            "configuration_problems": (
+                (["This administrator has no role in ADMIN_ROLES, so it holds no permission. "
+                  "A super_admin adds the role in the hosting environment (blueprint section 8.1.1)."]
+                 if not ctx.roles else []) + (diag["problems"] if "super_admin" in ctx.roles else [])),
+            "audit_store": store.kind,
+        }
+
+    # ------------------------------------------------------------------ #
+    # STEP-UP (D-04, D-09, OI-01): re-authenticate for this session
+    # ------------------------------------------------------------------ #
+    @router.get("/step-up/nonce")
+    async def step_up_nonce(request: Request, admin: dict = Depends(get_current_admin)):
+        session = getattr(request.state, "session", None) or {}
+        return {"nonce": admin_stepup.new_nonce(session.get("session_token", "")),
+                "expires_in": admin_stepup.NONCE_MAX_AGE_S}
+
+    @router.post("/step-up")
+    async def step_up(request: Request, body: Dict[str, Any] = Body(...), admin: dict = Depends(get_current_admin)):
+        ctx = _ctx(request)
+        session = getattr(request.state, "session", None)
+        if not session or not session.get("session_token"):
+            raise HTTPException(status_code=401, detail={"code": "admin_session_expired", "message": "Sign in again."})
+        method = str((body or {}).get("method") or "password")
+        ip = rate_limit.client_ip(request)
+        for name, key in (("admin_step_up_fail", ctx.user_id), ("admin_step_up_fail_ip", ip)):
+            retry = await rate_limit.blocked_for(repo, name, key)
+            if retry is not None:
+                raise HTTPException(status_code=429, headers={"Retry-After": str(retry)},
+                                    detail={"code": "step_up_rate_limited",
+                                            "message": "Too many attempts. Try again later."})
+
+        async def refuse(code: str, message: str):
+            for name, key in (("admin_step_up_fail", ctx.user_id), ("admin_step_up_fail_ip", ip)):
+                await rate_limit.record(repo, name, key)
+            await _admin_audit(request, required=False, action="step_up.attempt", subject_type="session",
+                         subject_id=None, result="refused", details={"method": method, "code": code})
+            raise HTTPException(status_code=403,
+                                detail={"code": code, "message": message})
+
+        if method == "password":
+            pw = (body or {}).get("password")
+            if not admin.get("password_hash"):
+                await refuse("no_password", "This account has no password. Use Google re-authentication.")
+            if not isinstance(pw, str) or not pw or len(pw) > 1024:
+                await refuse("wrong_password", "Enter your password.")
+            from passwords import verify_password_async
+            if not await verify_password_async(pw, admin.get("password_hash")):
+                await refuse("wrong_password", "That password is not correct.")
+        elif method == "google":
+            try:
+                await admin_stepup.verify_google_token(str((body or {}).get("id_token") or ""), user=admin,
+                                                       session_token_hash=session["session_token"])
+            except admin_stepup.StepUpError as e:
+                await refuse(e.code, e.message)
+        else:
+            raise HTTPException(status_code=422, detail="method must be password or google")
+        grant = admin_stepup.make_grant(ctx, session, method)
+        try:
+            await store.put_grant(grant)
+        except admin_store.AdminStoreUnavailable:
+            raise HTTPException(status_code=503, detail={
+                "code": "step_up_unavailable",
+                "message": "Re-authentication is unavailable right now (admin store, migration 045)."})
+        try:
+            await _admin_audit(request, required=True, action="step_up.granted", subject_type="session",
+                         subject_id=None, result="succeeded",
+                         details={"method": method, "expires_at": grant["expires_at"]})
+        except admin_store.AdminStoreUnavailable:
+            await store.delete_grant(grant["session_token"])
+            raise HTTPException(status_code=503, detail={"code": "audit_unavailable",
+                                                         "message": "The audit log is unavailable; no grant was issued."})
+        return {"step_up_until": grant["expires_at"], "method": method}
 
     # ------------------------------------------------------------------ #
     # ENTITLEMENTS (migration 016): grants, revocations, history. Admin only;
@@ -243,7 +490,7 @@ def build_admin_router(repo, get_current_user):
         return u
 
     @router.post("/entitlements/grant")
-    async def grant_entitlement(body: dict, admin: dict = Depends(get_current_admin)):
+    async def grant_entitlement(request: Request, body: dict, admin: dict = Depends(get_current_admin)):
         _entitlements_supported()
         try:
             days = int(body.get("days"))
@@ -255,27 +502,60 @@ def build_admin_router(repo, get_current_user):
         if not 3 <= len(reason) <= 500:
             raise HTTPException(status_code=422, detail="A reason (3-500 characters) is required")
         u = await _target_user(body)
-        r = await repo.admin_grant_entitlement(u["user_id"], admin["user_id"], days, reason)
+        await _audit_required(request, action="entitlements.grant", subject_type="user", subject_id=u["user_id"],
+                              result="requested", reason=reason, details={"days": days})
+        try:
+            r = await repo.admin_grant_entitlement(u["user_id"], admin["user_id"], days, reason)
+        except Exception as e:
+            await _admin_audit(request, required=False, action="entitlements.grant", subject_type="user",
+                         subject_id=u["user_id"], result="failed", reason=reason, details={"error": type(e).__name__})
+            raise
+        await _admin_audit(request, required=False, action="entitlements.grant", subject_type="user", subject_id=u["user_id"],
+                     result="succeeded", reason=reason, after={"days": days, "pro_until": (r or {}).get("pro_until")})
         return {"user_id": u["user_id"], **r}
 
     @router.post("/entitlements/revoke")
-    async def revoke_entitlement(body: dict, admin: dict = Depends(get_current_admin)):
+    async def revoke_entitlement(request: Request, body: dict, admin: dict = Depends(get_current_admin)):
         _entitlements_supported()
         reason = str(body.get("reason") or "").strip()
         if not 3 <= len(reason) <= 500:
             raise HTTPException(status_code=422, detail="A reason (3-500 characters) is required")
         u = await _target_user(body)
-        r = await repo.admin_revoke_entitlement(u["user_id"], admin["user_id"], reason)
+        await _audit_required(request, action="entitlements.revoke", subject_type="user", subject_id=u["user_id"],
+                              result="requested", reason=reason)
+        try:
+            r = await repo.admin_revoke_entitlement(u["user_id"], admin["user_id"], reason)
+        except Exception as e:
+            await _admin_audit(request, required=False, action="entitlements.revoke", subject_type="user",
+                         subject_id=u["user_id"], result="failed", reason=reason, details={"error": type(e).__name__})
+            raise
+        await _admin_audit(request, required=False, action="entitlements.revoke", subject_type="user",
+                     subject_id=u["user_id"], result="succeeded", reason=reason)
         return {"user_id": u["user_id"], **r}
 
     @router.get("/entitlements/{user_id}")
-    async def entitlement_history(user_id: str, admin: dict = Depends(get_current_admin)):
+    async def entitlement_history(request: Request, user_id: str, admin: dict = Depends(get_current_admin)):
         _entitlements_supported()
         u = await repo.get_user_by_id(user_id)
         if not u:
             raise HTTPException(status_code=404, detail="User not found")
         hist = await repo.get_entitlement_history(user_id)
-        return {"user_id": user_id, "tier": u.get("tier"), "pro_until": u.get("pro_until"), **hist}
+        ctx = _ctx(request)
+        full = bool(ctx and ctx.has("billing.read"))
+        if not full:
+            # OI-05: support sees what it needs to explain an entitlement, not who granted it or event payloads
+            hist = {"grants": [{k: g.get(k) for k in ("created_at", "days", "pro_until", "revoked_at", "reason")}
+                               for g in hist.get("grants") or []],
+                    "audit": [{"action": a.get("action"), "created_at": a.get("created_at"),
+                               "actor_type": "provider" if str(a.get("action", "")).startswith("provider")
+                               else ("system" if a.get("action") == "expired" else "admin")}
+                              for a in hist.get("audit") or []]}
+            await _admin_audit(request, required=False, action="billing.viewed", subject_type="user", subject_id=user_id,
+                         result="succeeded", details={"view": "entitlements", "redacted": True})
+        from entitlements import effective_tier
+        from datetime import datetime as _dt, timezone as _tz
+        return {"user_id": user_id, "tier": effective_tier(u, _dt.now(_tz.utc)), "pro_until": u.get("pro_until"),
+                "redacted": not full, **hist}
 
     # ------------------------------------------------------------------ #
     # DASHBOARD
@@ -380,9 +660,19 @@ def build_admin_router(repo, get_current_user):
                            "retired": sum(1 for m in models if m.get("retired"))}}
 
     @router.post("/ai/models/{key}/toggle")
-    async def toggle_model(key: str, body: ModelToggleBody, admin: dict = Depends(get_current_admin)):
+    async def toggle_model(request: Request, key: str, body: ModelToggleBody, admin: dict = Depends(get_current_admin)):
         if not registry.get_model(key):
             raise HTTPException(status_code=404, detail="Unknown model")
+        if not body.enabled and protected_models.is_protected(key):
+            reason = await _protected_change(request, body.reason, f"disable {key}")
+            cfg_now = await state_store.load_config()
+            unsafe = protected_models.tasks_without_fallback(cfg_now, disabled={key})
+            if unsafe:
+                raise HTTPException(status_code=409, detail={
+                    "code": "no_safe_fallback", "tasks": unsafe,
+                    "message": "Disabling this protected model would leave these tasks without an available model."})
+            await _admin_audit(request, required=True, action="ai.protected.disable", subject_type="model", subject_id=key,
+                         result="requested", reason=reason)
         if body.enabled and registry.get_model(key).retired:
             raise HTTPException(status_code=409, detail=f"Model '{key}' is retired by its provider")
         if body.enabled and registry.get_model(key).routing_blockers:
@@ -399,6 +689,7 @@ def build_admin_router(repo, get_current_user):
 
     @router.post("/ai/models/{key}/ping")
     async def ping_model(key: str, admin: dict = Depends(get_current_admin)):
+        await rate_limit.consume(repo, "admin_ai", admin["user_id"])
         if not registry.get_model(key):
             raise HTTPException(status_code=404, detail="Unknown model")
         return await gateway.ping(key)
@@ -413,7 +704,7 @@ def build_admin_router(repo, get_current_user):
                 "stale": bool(cfg.get("_stale")), "state_backend": ai_state.info()}
 
     @router.put("/ai/routing")
-    async def put_routing(body: RoutingUpdateBody, admin: dict = Depends(get_current_admin)):
+    async def put_routing(request: Request, body: RoutingUpdateBody, admin: dict = Depends(get_current_admin)):
         if body.task not in ALL_TASKS:
             raise HTTPException(status_code=400, detail="Unknown task")
         invalid = [k for k in body.chain if not ai_router.capability_valid(body.task, k)]
@@ -430,6 +721,21 @@ def build_admin_router(repo, get_current_user):
         problems = ai_router.validate_chain(body.task, body.chain) if (body.chain or body.enabled) else []
         if problems:
             raise HTTPException(status_code=400, detail="; ".join(problems))
+        cfg_now = await state_store.load_config()
+        current_chain = next((r.get("chain") or [] for r in ai_router.routing_view(cfg_now) if r.get("task") == body.task), [])
+        # clearing an override ({"chain": []}) returns the task to its default chain
+        new_effective = list(body.chain) if body.chain else list(ai_router.DEFAULT_ROUTING.get(body.task, []))
+        touched = protected_models.routing_change_touches_protected(current_chain, new_effective)
+        if touched:
+            reason = await _protected_change(request, body.reason, f"routing {body.task}")
+            unsafe = protected_models.tasks_without_fallback(cfg_now, chains={body.task: new_effective})
+            if unsafe:
+                raise HTTPException(status_code=409, detail={
+                    "code": "no_safe_fallback", "tasks": unsafe,
+                    "message": "This routing change would leave the task without an available model."})
+            await _admin_audit(request, required=True, action="ai.protected.routing", subject_type="task", subject_id=body.task,
+                         result="requested", reason=reason, before={"chain": current_chain}, after={"chain": body.chain},
+                         details={"protected": touched})
         await state_store.set_routing(body.task, body.chain, body.enabled, actor=admin_actor(admin),
                                       expected_version=body.expected_version)
         logging.getLogger("vocabist.admin").info(
@@ -591,8 +897,13 @@ def build_admin_router(repo, get_current_user):
         return await ai_monitor.overview()
 
     @router.put("/ai/monitor/{key}")
-    async def monitor_put_model(key: str, body: MonitorModelBody, admin: dict = Depends(get_current_admin)):
+    async def monitor_put_model(request: Request, key: str, body: MonitorModelBody, admin: dict = Depends(get_current_admin)):
+        if body.enabled is False and protected_models.is_protected(key):
+            reason = await _protected_change(request, getattr(body, "reason", None), f"monitor off {key}")
+            await _admin_audit(request, required=True, action="ai.protected.monitor", subject_type="model", subject_id=key,
+                         result="requested", reason=reason)
         patch = body.model_dump(exclude_none=True)
+        patch.pop("reason", None)
         if not patch:
             raise HTTPException(status_code=400, detail="Nothing to change")
         if not registry.get_model(key):
@@ -619,6 +930,7 @@ def build_admin_router(repo, get_current_user):
 
     async def _start_generation_job(params: Dict[str, Any], admin_id: str,
                                     idempotency_key: Optional[str] = None) -> Dict[str, Any]:
+        await rate_limit.consume(repo, "admin_ai", admin_id)
         if idempotency_key is not None and not _IDEMPOTENCY_KEY.match(idempotency_key):
             raise HTTPException(status_code=400, detail="Invalid Idempotency-Key (8-128 of A-Z a-z 0-9 _ . : -)")
         try:
@@ -687,6 +999,7 @@ def build_admin_router(repo, get_current_user):
             raise _job_store_unavailable(e)
         if not job:
             raise HTTPException(status_code=404, detail="Job not found")
+        _audit_log_line("ai.job.cancel", admin, job_id)
         return job
 
     @router.post("/ai/jobs/{job_id}/resume")
@@ -720,6 +1033,7 @@ def build_admin_router(repo, get_current_user):
             raise _job_store_unavailable(e)
         if not job:
             raise HTTPException(status_code=404, detail="Job not found")
+        _audit_log_line("ai.job.resume", admin, job_id, budgets=budgets)
         return job
 
     # ------------------------------------------------------------------ #
@@ -773,8 +1087,10 @@ def build_admin_router(repo, get_current_user):
 
     @router.get("/vocabulary/all")
     async def all_words(
-        status: str = "PUBLISHED", search: Optional[str] = None,
-        offset: int = 0, limit: int = 50, admin: dict = Depends(get_current_admin),
+        status: str = Query("PUBLISHED", pattern="^(DRAFT|REVIEW|PUBLISHED|ARCHIVED)$"),
+        search: Optional[str] = Query(None, max_length=100),
+        offset: int = Query(0, ge=0, le=100_000), limit: int = Query(50, ge=1, le=200),
+        admin: dict = Depends(get_current_admin),
     ):
         total, words = await repo.list_words_by_status(
             status, provenance=None, search=search, offset=offset, limit=limit,
@@ -845,7 +1161,6 @@ def build_admin_router(repo, get_current_user):
         "contextual_examples", "collocations", "synonyms", "antonyms", "related", "confusing_words",
         "word_family", "common_mistakes", "usage_notes", "part_of_speech", "cefr", "topic",
         "phonetic", "phonetic_us", "phonetic_uk", "register", "grammar_patterns", "domains", "meanings",
-        "human_reviewed",
         # phrasal verbs, idioms, expressions (migration 023)
         "entry_type", "phrasal", "literal_meaning", "regional_notes", "dialogue", "practice_items",
     }
@@ -858,6 +1173,8 @@ def build_admin_router(repo, get_current_user):
         from vocab_schema import build_relations, WORD_RELATION_FIELDS
         if not isinstance(body, dict) or not body:
             raise HTTPException(status_code=422, detail="Send the fields to change")
+        if "human_reviewed" in body:
+            raise HTTPException(status_code=422, detail=HUMAN_REVIEWED_REFUSED)
         unknown = sorted(set(body) - EDITABLE_WORD_FIELDS)
         if unknown:
             raise HTTPException(status_code=422, detail=f"These fields cannot be edited here: {unknown}")
@@ -921,10 +1238,12 @@ def build_admin_router(repo, get_current_user):
         return {"article": a, "readiness": article_readiness(a, topics=await _topics())}
 
     EDITABLE_ARTICLE_FIELDS = {"title", "level", "topic", "minutes", "excerpt", "body", "questions",
-                               "key_expressions", "vocabulary", "human_reviewed"}
+                               "key_expressions", "vocabulary"}
 
     @router.patch("/articles/{article_id}")
     async def edit_article(article_id: str, body: Dict[str, Any] = Body(...), admin: dict = Depends(get_current_admin)):
+        if isinstance(body, dict) and "human_reviewed" in body:
+            raise HTTPException(status_code=422, detail=HUMAN_REVIEWED_REFUSED)
         unknown = sorted(set(body or {}) - EDITABLE_ARTICLE_FIELDS)
         if not body or unknown:
             raise HTTPException(status_code=422, detail=f"Editable fields: {sorted(EDITABLE_ARTICLE_FIELDS)}")
@@ -1563,22 +1882,40 @@ def build_admin_router(repo, get_current_user):
     @router.post("/vocabulary/{word_id}/regenerate")
     async def regenerate_field(
         word_id: str, body: RegenerateFieldBody, admin: dict = Depends(get_current_admin),
+        proposal: bool = Query(False, description="Return the value without saving it"),
     ):
+        """SEC-01: AI output never overwrites published or archived content. For a PUBLISHED or ARCHIVED word the
+        value is returned as a proposal (saving it is a normal, validated PATCH by a person); for DRAFT/REVIEW it
+        is saved only if the word stays structurally valid, and the change is audited with field and model."""
         from ai.tasks import enrichment
         w = await repo.get_word(word_id)
         if not w:
             raise HTTPException(status_code=404, detail="Word not found")
+        await rate_limit.consume(repo, "admin_ai", admin["user_id"])
         try:
             out = await enrichment.regenerate_field(
                 w, body.field, prefer_model=body.model, admin_id=admin["user_id"],
             )
         except AIError as e:
             raise HTTPException(status_code=502, detail=f"Regeneration failed: {e.code}")
-        # persist the regenerated field, preserving provenance/lifecycle
+        base = {"field": out["field"], "value": out["value"], "model": out["model_key"],
+                "fallback_used": out["fallback_used"]}
+        if proposal or w.get("status") in ("PUBLISHED", "ARCHIVED"):
+            return {**base, "saved": False, "proposal": True, "word": w,
+                    "note": "Not saved. Review the value and save it with PATCH /vocabulary/{id}."}
+        merged = {**w, out["json_key"]: out["value"]}
+        validation = await _validate(word_id, merged)
+        problems = model_field_problems(merged)
+        if not validation["valid"] or problems:
+            return {**base, "saved": False, "proposal": True, "word": w,
+                    "validation": _public_validation(validation), "problems": problems,
+                    "note": "Not saved: the word would no longer be valid with this value."}
         await repo.update_word(word_id, {out["json_key"]: out["value"], "updated_at": _now_iso()})
+        await repo.add_content_audit(word_id, "regenerate", admin["user_id"], None,
+                                     {"field": out["field"], "model": out["model_key"],
+                                      "fallback_used": bool(out["fallback_used"])})
         updated = await repo.get_word(word_id)
-        return {"field": out["field"], "value": out["value"], "model": out["model_key"],
-                "fallback_used": out["fallback_used"], "word": updated}
+        return {**base, "saved": True, "proposal": False, "word": updated}
 
     async def _publish_one(word_id: str, admin: dict, body: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         body = body if isinstance(body, dict) else {}
@@ -1651,6 +1988,8 @@ def build_admin_router(repo, get_current_user):
     # ------------------------------------------------------------------ #
     @router.post("/ai/translate")
     async def translate(body: TranslateBody, admin: dict = Depends(get_current_admin)):
+        await rate_limit.consume(repo, "admin_ai", admin["user_id"])
+        _audit_log_line("ai.translate", admin, None, chars=len(body.text or ""))
         try:
             return await t_translation.translate(
                 body.text, source_language=body.source_language,
@@ -1665,6 +2004,10 @@ def build_admin_router(repo, get_current_user):
         text = str(payload.get("text", "")).strip()
         if not text:
             raise HTTPException(status_code=400, detail="text is required")
+        if len(text) > 8000:
+            raise HTTPException(status_code=422, detail="text is limited to 8000 characters")
+        await rate_limit.consume(repo, "admin_ai", admin["user_id"])
+        _audit_log_line("ai.embed", admin, None, chars=len(text))
         input_type = payload.get("input_type", "query")
         try:
             if input_type == "passage":
@@ -1678,6 +2021,7 @@ def build_admin_router(repo, get_current_user):
         image = str(payload.get("image", "")).strip()  # data URL
         if not image.startswith("data:image"):
             raise HTTPException(status_code=400, detail="image must be a data URL")
+        await rate_limit.consume(repo, "admin_ai", admin["user_id"])
         try:
             out = await t_multimodal.extract_from_image(
                 image, max_words=int(payload.get("max_words", 15)),
@@ -1687,7 +2031,10 @@ def build_admin_router(repo, get_current_user):
         except AIError as e:
             raise HTTPException(status_code=502, detail=f"Extraction failed: {e.code}")
         entries = out.get("entries", [])
+        # AI_GENERATED always lands in REVIEW (content_ingest.resolve_status): nothing is published here
         ingest = await bulk_ingest(repo, entries, provenance="AI_GENERATED") if entries else {"created": 0}
+        _audit_log_line("ai.multimodal.extract", admin, None, extracted=len(entries),
+                        created=(ingest or {}).get("created"), model=out.get("model_key"))
         return {"extracted": len(entries), "ingested": ingest, "model": out.get("model_key")}
 
     # ------------------------------------------------------------------ #
@@ -1708,7 +2055,13 @@ def build_admin_router(repo, get_current_user):
         mode = payload.get("mode", "missing")
         if mode not in ("missing", "stale", "all", "selected"):
             raise HTTPException(status_code=400, detail="Invalid mode")
+        if mode == "all" and payload.get("confirm") != "all":
+            raise HTTPException(status_code=422, detail='Re-embedding every word needs {"confirm": "all"}')
         word_ids = payload.get("word_ids")
+        if word_ids is not None and (not isinstance(word_ids, list) or len(word_ids) > 500):
+            raise HTTPException(status_code=422, detail="word_ids must be a list of at most 500 ids")
+        await rate_limit.consume(repo, "admin_ai", admin["user_id"])
+        _audit_log_line("ai.embeddings.job", admin, None, mode=mode, selected=len(word_ids or []))
         job = await embedding_jobs.create_embedding_job(
             repo,
             mode=mode,
@@ -1730,7 +2083,7 @@ def build_admin_router(repo, get_current_user):
         model: Optional[str] = None,
         task: Optional[str] = None,
         provider: Optional[str] = None,
-        days: int = 30,
+        days: int = Query(30, ge=1, le=366),
         admin: dict = Depends(get_current_admin),
     ):
         return await ai_insights.model_insights(
@@ -1781,19 +2134,22 @@ def build_admin_router(repo, get_current_user):
     # ------------------------------------------------------------------ #
     # BULK APPROVE / REJECT
     # ------------------------------------------------------------------ #
+    def _bulk_ids(payload: Dict[str, Any]) -> List[str]:
+        """SEC-05: 1 to 100 distinct ids, and "confirm" equal to their number (a typed count, so a stale or
+        accidental selection cannot act)."""
+        raw = payload.get("word_ids") if isinstance(payload, dict) else None
+        if not isinstance(raw, list) or not raw:
+            raise HTTPException(status_code=400, detail="No word IDs provided")
+        ids = list(dict.fromkeys(str(i) for i in raw if isinstance(i, str) and i))
+        if len(ids) > BULK_MAX:
+            raise HTTPException(status_code=422, detail=f"At most {BULK_MAX} words per request")
+        if payload.get("confirm") != len(ids):
+            raise HTTPException(status_code=422, detail="confirm must equal the number of selected words")
+        return ids
+
     @router.post("/vocabulary/bulk-approve")
     async def bulk_approve(payload: Dict[str, Any], admin: dict = Depends(get_current_admin)):
-        word_ids = payload.get("word_ids", [])
-        if not word_ids:
-            raise HTTPException(status_code=400, detail="No word IDs provided")
-        if len(word_ids) > 100:
-            confirmed = payload.get("confirmed", False)
-            if not confirmed:
-                return {
-                    "requires_confirmation": True,
-                    "message": f"You are about to publish {len(word_ids)} words.",
-                    "count": len(word_ids),
-                }
+        word_ids = _bulk_ids(payload)
         if "reviewed" in payload and payload.get("reviewed") is not True:
             raise HTTPException(
                 status_code=422,
@@ -1833,9 +2189,7 @@ def build_admin_router(repo, get_current_user):
 
     @router.post("/vocabulary/bulk-reject")
     async def bulk_reject(payload: Dict[str, Any], admin: dict = Depends(get_current_admin)):
-        word_ids = payload.get("word_ids", [])
-        if not word_ids:
-            raise HTTPException(status_code=400, detail="No word IDs provided")
+        word_ids = _bulk_ids(payload)
         reason = _required_reason(payload.get("reason"))
         # rejects words awaiting review (REVIEW / DRAFT) only: a published word is unpublished one at a time,
         # with its own confirmation (POST /vocabulary/{id}/archive); an archived one is left as it is
@@ -1888,12 +2242,17 @@ def build_admin_router(repo, get_current_user):
         reason = str(body.get("reason") or "")
         if not isinstance(item, dict) or not isinstance(to_status, str):
             raise HTTPException(status_code=422, detail="'item' (dict) and 'to_status' (str) are required")
+        if to_status.strip().lower() == "approved":
+            raise HTTPException(status_code=409, detail={
+                "code": "approval_requires_persisted_review", "persisted": False,
+                "message": "Approval needs the persisted exam review (blueprint P5, migration 035). "
+                           "This endpoint only checks a transition and stores nothing."})
         result = _iec.transition_review_status(
             item, to_status, reviewer_id=admin["user_id"], reason=reason,
         )
         if not result["ok"]:
             raise HTTPException(status_code=400, detail=result["error"])
-        return result
+        return {**result, "persisted": False, "simulation": True}
 
     @router.get("/exams/review-queue")
     async def admin_exam_review_queue(

@@ -1,10 +1,13 @@
 import { contentV2Query, type ContentV2Kind, type ContentV2Query } from '@/src/utils/adminContentV2';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '@/src/api/client';
+import { api as rawApi, ApiError } from '@/src/api/client';
+import { adminRefusalMessage, canSee } from '@/src/utils/adminAccess';
 import type { BudgetRow, Diagnosis } from '@/src/utils/aiAdmin';
 import { reviewQuery, type ContentBatch, type ReviewFilters } from '@/src/utils/adminReview';
 import { useAuth } from '@/src/auth/AuthContext';
 import type { PrereviewKind, PrereviewResult, PrereviewSummary } from '@/src/utils/prereview';
+
+export { adminRefusalMessage };
 
 export type ProviderItem = {
   id: string; label: string; configured: boolean; missing: string[]; requirements: string[];
@@ -13,7 +16,32 @@ export type ProviderItem = {
 export type ProviderReadiness = { providers: ProviderItem[]; summary: { configured: number; total: number }; note: string };
 
 // ── Types ───────────────────────────────────────────────
-export type AdminMe = { is_admin: boolean; email: string };
+/** GET /admin/me (Admin 2.0): identity plus the roles and permissions the backend enforces. */
+export type AdminMe = {
+  is_admin: boolean;
+  email: string;
+  user_id?: string;
+  roles?: string[];
+  permissions?: string[];
+  step_up_permissions?: string[];
+  admin_session_active?: boolean;
+  session_expires_at?: string | null;
+  configuration_problems?: string[];
+};
+
+/** Admin calls: the same client, with the refusal codes turned into clear messages. */
+async function api<T = any>(path: string, opts?: Parameters<typeof rawApi>[1]): Promise<T> {
+  try {
+    return await rawApi<T>(path, opts);
+  } catch (e) {
+    if (e instanceof ApiError && e.detail && typeof e.detail === 'object') {
+      const code = (e.detail as { code?: unknown }).code;
+      const msg = adminRefusalMessage(code, e.message);
+      if (msg !== e.message) throw new ApiError(e.status, msg, e.network, e.code, e.detail);
+    }
+    throw e;
+  }
+}
 
 export type ModelInfo = {
   key: string;
@@ -295,8 +323,9 @@ export const adminApi = {
     api<{ translation: string; model_key: string }>('/admin/ai/translate', { method: 'POST', body: { text, target_language, model } }),
   // Bulk operations
   bulkGenerate: (body: any) => api('/admin/vocabulary/bulk-generate', { method: 'POST', body }),
-  bulkApprove: (body: any) => api('/admin/vocabulary/bulk-approve', { method: 'POST', body }),
-  bulkReject: (body: any) => api('/admin/vocabulary/bulk-reject', { method: 'POST', body }),
+  // SEC-05: at most 100 ids, with the typed count the backend requires
+  bulkApprove: (body: any) => api('/admin/vocabulary/bulk-approve', { method: 'POST', body: { ...body, confirm: (body?.word_ids ?? []).length } }),
+  bulkReject: (body: any) => api('/admin/vocabulary/bulk-reject', { method: 'POST', body: { ...body, confirm: (body?.word_ids ?? []).length } }),
   // Embeddings
   embeddingStatus: () => api('/admin/embeddings/status'),
   createEmbeddingJob: (body: any) => api('/admin/embeddings/jobs', { method: 'POST', body }),
@@ -403,8 +432,12 @@ export function useIsAdmin() {
     retry: 1,
     staleTime: 60 * 1000,
   });
+  const permissions = q.data?.permissions ?? [];
   return {
     isAdmin: Boolean(user?.user_id && q.data?.is_admin),
+    me: q.data,
+    permissions,
+    can: (perm: string) => canSee(permissions, perm),
     loading: Boolean(user?.user_id) && q.isLoading,
     isError: Boolean(user?.user_id) && q.isError,
     refetch: q.refetch,
