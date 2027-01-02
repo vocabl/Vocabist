@@ -1,0 +1,1844 @@
+{
+ "base_url": "https://integrate.api.nvidia.com/v1",
+ "calls_used": 1,
+ "catalogue": {
+  "count": 41,
+  "discovered_at": "2027-01-02T13:58:52+00:00",
+  "models": {
+   "bigcode/starcoder2-15b": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [],
+    "classification": "inferred",
+    "classification_basis": "model id matched /starcoder|laguna|codestral|code-/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Starcoder2 15B",
+    "endpoint_type": "completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "bigcode/starcoder2-15b",
+    "probe": null,
+    "provider_metadata": {
+     "id": "bigcode/starcoder2-15b",
+     "owned_by": "bigcode"
+    },
+    "publisher": "bigcode",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "code_completion"
+    ]
+   },
+   "fastino/gliner2-pii": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "moderation"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /gliner|(^|/)[a-z0-9.\\-]*pii$/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Gliner2 PII",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "fastino/gliner2-pii",
+    "probe": null,
+    "provider_metadata": {
+     "id": "fastino/gliner2-pii",
+     "owned_by": "fastino"
+    },
+    "publisher": "fastino",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "google/gemma-3-12b-it": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "chat"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Gemma 3 12B It",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "google/gemma-3-12b-it",
+    "probe": null,
+    "provider_metadata": {
+     "id": "google/gemma-3-12b-it",
+     "owned_by": "google"
+    },
+    "publisher": "google",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "google/gemma-3-4b-it": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "chat"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Gemma 3 4B It",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "google/gemma-3-4b-it",
+    "probe": null,
+    "provider_metadata": {
+     "id": "google/gemma-3-4b-it",
+     "owned_by": "google"
+    },
+    "publisher": "google",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "meta/muse-glimmer-30b": {
+    "api_callable": null,
+    "api_discoverable": false,
+    "benchmarked": false,
+    "capabilities": [
+     "chat"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat) (not listed by GET /v1/models; known alternate-host endpoint)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Muse Glimmer 30B",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": false,
+    "modality": "text",
+    "model_id": "meta/muse-glimmer-30b",
+    "probe": null,
+    "provider_metadata": {
+     "id": "meta/muse-glimmer-30b"
+    },
+    "publisher": "meta",
+    "registered": true,
+    "registry_key": "muse-glimmer",
+    "registry_keys": [
+     "muse-glimmer"
+    ],
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "minimaxai/minimax-m3.1-flash": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "chat"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Minimax M3.1 Flash",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "minimaxai/minimax-m3.1-flash",
+    "probe": null,
+    "provider_metadata": {
+     "id": "minimaxai/minimax-m3.1-flash",
+     "owned_by": "minimaxai"
+    },
+    "publisher": "minimaxai",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "moonshotai/kimi-k3": {
+    "api_callable": null,
+    "api_discoverable": false,
+    "benchmarked": false,
+    "capabilities": [
+     "chat"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat) (not listed by GET /v1/models; known alternate-host endpoint)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Kimi K3",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": false,
+    "modality": "text",
+    "model_id": "moonshotai/kimi-k3",
+    "probe": null,
+    "provider_metadata": {
+     "id": "moonshotai/kimi-k3"
+    },
+    "publisher": "moonshotai",
+    "registered": true,
+    "registry_key": "kimi-k3",
+    "registry_keys": [
+     "kimi-k3"
+    ],
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "moonshotai/kimi-k3.1-pro": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "chat",
+     "vision",
+     "tool_calling",
+     "structured_output",
+     "reasoning",
+     "long_context"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat)",
+    "context_tokens": 1048576,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Kimi K3.1 Pro",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "multimodal",
+    "model_id": "moonshotai/kimi-k3.1-pro",
+    "probe": null,
+    "provider_metadata": {
+     "context_window": 1048576,
+     "id": "moonshotai/kimi-k3.1-pro",
+     "model_type": "vlm",
+     "owned_by": "moonshotai",
+     "supports_structured_output": true,
+     "supports_thinking": true,
+     "supports_tools": true
+    },
+    "publisher": "moonshotai",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "nvidia/ai-synthetic-video-detector": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "vision"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /video-detector|video_detector/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "AI Synthetic Video Detector",
+    "endpoint_type": "video_analysis",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "multimodal",
+    "model_id": "nvidia/ai-synthetic-video-detector",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/ai-synthetic-video-detector",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "video_classification"
+    ]
+   },
+   "nvidia/cosmos-reason2-8b": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "chat",
+     "vision"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /-vl-|vl-\\d|cosmos-reason|omni|nvila|vila/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Cosmos Reason2 8B",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "multimodal",
+    "model_id": "nvidia/cosmos-reason2-8b",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/cosmos-reason2-8b",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "nvidia/embed-qa-4": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "embedding"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /embed|embedqa|arctic-embed/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Embed QA 4",
+    "endpoint_type": "embeddings",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "embedding",
+    "model_id": "nvidia/embed-qa-4",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/embed-qa-4",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "embeddings"
+    ]
+   },
+   "nvidia/ising-calibration-1.5-31b": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "chat"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Ising Calibration 1.5 31B",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "nvidia/ising-calibration-1.5-31b",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/ising-calibration-1.5-31b",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "nvidia/llama-3.1-nemoguard-8b-topic-control": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "moderation"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /safety-guard|nemoguard|content-safety|guard/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Llama 3.1 Nemoguard 8B Topic Control",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "nvidia/llama-3.1-nemoguard-8b-topic-control",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/llama-3.1-nemoguard-8b-topic-control",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "nvidia/llama-3.1-nemotron-safety-guard-8b-v3": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "moderation"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /safety-guard|nemoguard|content-safety|guard/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Llama 3.1 Nemotron Safety Guard 8B V3",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "embedding",
+     "vision"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /vlm-embed|nemoretriever.*embed/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Llama 3.2 Nemoretriever 1B VLM Embed V1",
+    "endpoint_type": "embeddings",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "embedding",
+    "model_id": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "embeddings"
+    ]
+   },
+   "nvidia/llama-3.2-nv-embedqa-1b-v1": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "embedding"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /embed|embedqa|arctic-embed/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Llama 3.2 NV Embedqa 1B V1",
+    "endpoint_type": "embeddings",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "embedding",
+    "model_id": "nvidia/llama-3.2-nv-embedqa-1b-v1",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/llama-3.2-nv-embedqa-1b-v1",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "embeddings"
+    ]
+   },
+   "nvidia/nemotron-3-embed-1b": {
+    "api_callable": null,
+    "api_discoverable": false,
+    "benchmarked": false,
+    "capabilities": [
+     "embedding"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /embed|embedqa|arctic-embed/ (not listed by GET /v1/models; known alternate-host endpoint)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Nemotron 3 Embed 1B",
+    "endpoint_type": "embeddings",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": false,
+    "modality": "embedding",
+    "model_id": "nvidia/nemotron-3-embed-1b",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/nemotron-3-embed-1b"
+    },
+    "publisher": "nvidia",
+    "registered": true,
+    "registry_key": "nemotron-embed",
+    "registry_keys": [
+     "nemotron-embed"
+    ],
+    "task_categories": [
+     "embeddings"
+    ]
+   },
+   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "chat",
+     "vision"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /-vl-|vl-\\d|cosmos-reason|omni|nvila|vila/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Nemotron 3 Nano Omni 30B A3b Reasoning",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "multimodal",
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": true,
+    "registry_key": "nemotron-nano-omni",
+    "registry_keys": [
+     "nemotron-nano-omni"
+    ],
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "nvidia/nemotron-3-super-120b-a12b": {
+    "api_callable": null,
+    "api_discoverable": false,
+    "benchmarked": false,
+    "capabilities": [
+     "chat"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat) (not listed by GET /v1/models; known alternate-host endpoint)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Nemotron 3 Super 120B A12b",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": false,
+    "modality": "text",
+    "model_id": "nvidia/nemotron-3-super-120b-a12b",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/nemotron-3-super-120b-a12b"
+    },
+    "publisher": "nvidia",
+    "registered": true,
+    "registry_key": "nemotron-super",
+    "registry_keys": [
+     "nemotron-super"
+    ],
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "nvidia/nemotron-3-ultra-550b-a55b": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "chat"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Nemotron 3 Ultra 550B A55b",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/nemotron-3-ultra-550b-a55b",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": true,
+    "registry_key": "nemotron-ultra",
+    "registry_keys": [
+     "nemotron-ultra"
+    ],
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "nvidia/nemotron-3.5-bolt-e4b": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "chat"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Nemotron 3.5 Bolt E4b",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "nvidia/nemotron-3.5-bolt-e4b",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/nemotron-3.5-bolt-e4b",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": true,
+    "registry_key": "nemotron-bolt",
+    "registry_keys": [
+     "nemotron-bolt"
+    ],
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "nvidia/nemotron-3.5-content-safety": {
+    "api_callable": null,
+    "api_discoverable": false,
+    "benchmarked": false,
+    "capabilities": [
+     "moderation"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /safety-guard|nemoguard|content-safety|guard/ (not listed by GET /v1/models; known alternate-host endpoint)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Nemotron 3.5 Content Safety",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": false,
+    "modality": "text",
+    "model_id": "nvidia/nemotron-3.5-content-safety",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/nemotron-3.5-content-safety"
+    },
+    "publisher": "nvidia",
+    "registered": true,
+    "registry_key": "nemotron-content-safety",
+    "registry_keys": [
+     "nemotron-content-safety"
+    ],
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "nvidia/nemotron-3.5-decision-8b": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [],
+    "classification": "declared",
+    "classification_basis": "provider declared supported_endpoints=['/v1/decisions', '/v1/systemone']",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Nemotron 3.5 Decision 8B",
+    "endpoint_type": "decisions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "nvidia/nemotron-3.5-decision-8b",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/nemotron-3.5-decision-8b",
+     "owned_by": "nvidia",
+     "supported_endpoints": [
+      "/v1/decisions",
+      "/v1/systemone"
+     ]
+    },
+    "publisher": "nvidia",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "routing_decision"
+    ]
+   },
+   "nvidia/nemotron-3.5-embed-1b": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "embedding"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /embed|embedqa|arctic-embed/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Nemotron 3.5 Embed 1B",
+    "endpoint_type": "embeddings",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "embedding",
+    "model_id": "nvidia/nemotron-3.5-embed-1b",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/nemotron-3.5-embed-1b",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": true,
+    "registry_key": "nemotron-embed-v2",
+    "registry_keys": [
+     "nemotron-embed-v2"
+    ],
+    "task_categories": [
+     "embeddings"
+    ]
+   },
+   "nvidia/nemotron-3.5-embed-8b": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "embedding"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /embed|embedqa|arctic-embed/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Nemotron 3.5 Embed 8B",
+    "endpoint_type": "embeddings",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "embedding",
+    "model_id": "nvidia/nemotron-3.5-embed-8b",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/nemotron-3.5-embed-8b",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": true,
+    "registry_key": "nemotron-embed-8b",
+    "registry_keys": [
+     "nemotron-embed-8b"
+    ],
+    "task_categories": [
+     "embeddings"
+    ]
+   },
+   "nvidia/nemotron-3.5-lightning-30b-a3b": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "chat"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Nemotron 3.5 Lightning 30B A3b",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": true,
+    "registry_key": "nemotron-lightning",
+    "registry_keys": [
+     "nemotron-lightning"
+    ],
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "nvidia/nemotron-3.5-rerank-1b": {
+    "api_callable": null,
+    "api_discoverable": false,
+    "benchmarked": false,
+    "capabilities": [
+     "rerank"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /rerank/ (not listed by GET /v1/models; known alternate-host endpoint)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Nemotron 3.5 Rerank 1B",
+    "endpoint_type": "rerank",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": false,
+    "modality": "text",
+    "model_id": "nvidia/nemotron-3.5-rerank-1b",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/nemotron-3.5-rerank-1b"
+    },
+    "publisher": "nvidia",
+    "registered": true,
+    "registry_key": "nemotron-rerank-1b",
+    "registry_keys": [
+     "nemotron-rerank-1b"
+    ],
+    "task_categories": [
+     "reranking"
+    ]
+   },
+   "nvidia/nemotron-3.5-rerank-8b": {
+    "api_callable": null,
+    "api_discoverable": false,
+    "benchmarked": false,
+    "capabilities": [
+     "rerank"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /rerank/ (not listed by GET /v1/models; known alternate-host endpoint)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Nemotron 3.5 Rerank 8B",
+    "endpoint_type": "rerank",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": false,
+    "modality": "text",
+    "model_id": "nvidia/nemotron-3.5-rerank-8b",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/nemotron-3.5-rerank-8b"
+    },
+    "publisher": "nvidia",
+    "registered": true,
+    "registry_key": "nemotron-rerank-8b",
+    "registry_keys": [
+     "nemotron-rerank-8b"
+    ],
+    "task_categories": [
+     "reranking"
+    ]
+   },
+   "nvidia/nemotron-3.5-super-vl-120b-a12b": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "chat",
+     "vision"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /-vl-|vl-\\d|cosmos-reason|omni|nvila|vila/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Nemotron 3.5 Super VL 120B A12b",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "multimodal",
+    "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": true,
+    "registry_key": "nemotron-super-vl",
+    "registry_keys": [
+     "nemotron-super-vl"
+    ],
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "nvidia/nv-embedqa-mistral-7b-v2": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "embedding"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /embed|embedqa|arctic-embed/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "NV Embedqa Mistral 7B V2",
+    "endpoint_type": "embeddings",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "embedding",
+    "model_id": "nvidia/nv-embedqa-mistral-7b-v2",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/nv-embedqa-mistral-7b-v2",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "embeddings"
+    ]
+   },
+   "nvidia/nvclip": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "embedding",
+     "vision"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /(^|/)nvclip$/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Nvclip",
+    "endpoint_type": "embeddings",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "embedding",
+    "model_id": "nvidia/nvclip",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/nvclip",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "embeddings"
+    ]
+   },
+   "nvidia/riva-translate-4b-instruct-v2": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "translation"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /riva-translate|translate/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Riva Translate 4B Instruct V2",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "translation",
+    "model_id": "nvidia/riva-translate-4b-instruct-v2",
+    "probe": null,
+    "provider_metadata": {
+     "id": "nvidia/riva-translate-4b-instruct-v2",
+     "owned_by": "nvidia"
+    },
+    "publisher": "nvidia",
+    "registered": true,
+    "registry_key": "riva-translate",
+    "registry_keys": [
+     "riva-translate"
+    ],
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "openai/gpt-oss-20b": {
+    "api_callable": null,
+    "api_discoverable": false,
+    "benchmarked": false,
+    "capabilities": [
+     "chat"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat) (not listed by GET /v1/models; known alternate-host endpoint)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Gpt Oss 20B",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": false,
+    "modality": "text",
+    "model_id": "openai/gpt-oss-20b",
+    "probe": null,
+    "provider_metadata": {
+     "id": "openai/gpt-oss-20b"
+    },
+    "publisher": "openai",
+    "registered": true,
+    "registry_key": "gpt-oss-20b",
+    "registry_keys": [
+     "gpt-oss-20b"
+    ],
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "perplexity-ai/pplx-decider-v1.3": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [],
+    "classification": "declared",
+    "classification_basis": "provider declared supported_endpoints=['/v1/decisions', '/v1/systemone']",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Pplx Decider V1.3",
+    "endpoint_type": "decisions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "perplexity-ai/pplx-decider-v1.3",
+    "probe": null,
+    "provider_metadata": {
+     "id": "perplexity-ai/pplx-decider-v1.3",
+     "owned_by": "perplexity-ai",
+     "supported_endpoints": [
+      "/v1/decisions",
+      "/v1/systemone"
+     ]
+    },
+    "publisher": "perplexity-ai",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "routing_decision"
+    ]
+   },
+   "poolside/laguna-xs-2.1": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [],
+    "classification": "inferred",
+    "classification_basis": "model id matched /starcoder|laguna|codestral|code-/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Laguna Xs 2.1",
+    "endpoint_type": "completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "poolside/laguna-xs-2.1",
+    "probe": null,
+    "provider_metadata": {
+     "id": "poolside/laguna-xs-2.1",
+     "owned_by": "poolside"
+    },
+    "publisher": "poolside",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "code_completion"
+    ]
+   },
+   "qwen/qwen4-35b-a3b": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "chat",
+     "vision",
+     "tool_calling",
+     "structured_output",
+     "reasoning",
+     "long_context"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat)",
+    "context_tokens": 1048576,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Qwen4 35B A3b",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "multimodal",
+    "model_id": "qwen/qwen4-35b-a3b",
+    "probe": null,
+    "provider_metadata": {
+     "context_window": 1048576,
+     "id": "qwen/qwen4-35b-a3b",
+     "model_type": "vlm",
+     "owned_by": "qwen",
+     "supports_structured_output": true,
+     "supports_thinking": true,
+     "supports_tools": true
+    },
+    "publisher": "qwen",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "snowflake/arctic-embed-l": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "embedding"
+    ],
+    "classification": "inferred",
+    "classification_basis": "model id matched /embed|embedqa|arctic-embed/",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Arctic Embed L",
+    "endpoint_type": "embeddings",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "embedding",
+    "model_id": "snowflake/arctic-embed-l",
+    "probe": null,
+    "provider_metadata": {
+     "id": "snowflake/arctic-embed-l",
+     "owned_by": "snowflake"
+    },
+    "publisher": "snowflake",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "embeddings"
+    ]
+   },
+   "stepfun-ai/step-5-preview": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "chat"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Step 5 Preview",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "stepfun-ai/step-5-preview",
+    "probe": null,
+    "provider_metadata": {
+     "id": "stepfun-ai/step-5-preview",
+     "owned_by": "stepfun-ai"
+    },
+    "publisher": "stepfun-ai",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "thinkingmachines/inkling-2-mini": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "chat"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Inkling 2 Mini",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "thinkingmachines/inkling-2-mini",
+    "probe": null,
+    "provider_metadata": {
+     "id": "thinkingmachines/inkling-2-mini",
+     "owned_by": "thinkingmachines"
+    },
+    "publisher": "thinkingmachines",
+    "registered": true,
+    "registry_key": "inkling-2-mini",
+    "registry_keys": [
+     "inkling-2-mini"
+    ],
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "thinkingmachines/inkling-2-small": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "chat"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "Inkling 2 Small",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "thinkingmachines/inkling-2-small",
+    "probe": null,
+    "provider_metadata": {
+     "id": "thinkingmachines/inkling-2-small",
+     "owned_by": "thinkingmachines"
+    },
+    "publisher": "thinkingmachines",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   },
+   "z-ai/glm-5.3-flash": {
+    "api_callable": null,
+    "api_discoverable": true,
+    "benchmarked": false,
+    "capabilities": [
+     "chat"
+    ],
+    "classification": "inferred",
+    "classification_basis": "default (assumed OpenAI-compatible chat)",
+    "context_tokens": null,
+    "discovered_at": "2027-01-02T13:58:52+00:00",
+    "display_name": "GLM 5.3 Flash",
+    "endpoint_type": "chat_completions",
+    "free_endpoint_badge": null,
+    "last_tested": null,
+    "listed_in_catalogue": true,
+    "modality": "text",
+    "model_id": "z-ai/glm-5.3-flash",
+    "probe": null,
+    "provider_metadata": {
+     "id": "z-ai/glm-5.3-flash",
+     "owned_by": "z-ai"
+    },
+    "publisher": "z-ai",
+    "registered": false,
+    "registry_key": null,
+    "task_categories": [
+     "vocabulary_generation",
+     "vocabulary_enrichment",
+     "grammar",
+     "exam_preparation",
+     "translation",
+     "raman_tutoring",
+     "safety",
+     "vision_documents"
+    ]
+   }
+  }
+ },
+ "generated_at": "2027-01-02T13:58:52+00:00",
+ "sync": {
+  "deprecation_candidates": [],
+  "discovered_count": 41,
+  "endpoint_type_disagreements": [],
+  "expected_absent": [
+   {
+    "endpoint_type": "nvcf_grpc_tts",
+    "model_id": "877104f7-e885-42b9-8de8-f6e4c6303969",
+    "note": "served on an alternate host; GET /v1/models does not list it, so absence is not evidence of removal",
+    "registry_key": "magpie-tts",
+    "retired_in_registry": null
+   }
+  ],
+  "generated_at": "2027-01-02T13:58:52+00:00",
+  "matched": [
+   {
+    "discovered_endpoint_type": "chat_completions",
+    "endpoint_type_agrees": true,
+    "model_id": "meta/muse-glimmer-30b",
+    "registry_endpoint_type": "chat_completions",
+    "registry_keys": [
+     "muse-glimmer"
+    ],
+    "retired_in_registry": true
+   },
+   {
+    "discovered_endpoint_type": "chat_completions",
+    "endpoint_type_agrees": true,
+    "model_id": "moonshotai/kimi-k3",
+    "registry_endpoint_type": "chat_completions",
+    "registry_keys": [
+     "kimi-k3"
+    ],
+    "retired_in_registry": true
+   },
+   {
+    "discovered_endpoint_type": "embeddings",
+    "endpoint_type_agrees": true,
+    "model_id": "nvidia/nemotron-3-embed-1b",
+    "registry_endpoint_type": "embeddings",
+    "registry_keys": [
+     "nemotron-embed"
+    ],
+    "retired_in_registry": true
+   },
+   {
+    "discovered_endpoint_type": "chat_completions",
+    "endpoint_type_agrees": true,
+    "model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "registry_endpoint_type": "chat_completions",
+    "registry_keys": [
+     "nemotron-nano-omni"
+    ],
+    "retired_in_registry": false
+   },
+   {
+    "discovered_endpoint_type": "chat_completions",
+    "endpoint_type_agrees": true,
+    "model_id": "nvidia/nemotron-3-super-120b-a12b",
+    "registry_endpoint_type": "chat_completions",
+    "registry_keys": [
+     "nemotron-super"
+    ],
+    "retired_in_registry": true
+   },
+   {
+    "discovered_endpoint_type": "chat_completions",
+    "endpoint_type_agrees": true,
+    "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+    "registry_endpoint_type": "chat_completions",
+    "registry_keys": [
+     "nemotron-ultra"
+    ],
+    "retired_in_registry": false
+   },
+   {
+    "discovered_endpoint_type": "chat_completions",
+    "endpoint_type_agrees": true,
+    "model_id": "nvidia/nemotron-3.5-bolt-e4b",
+    "registry_endpoint_type": "chat_completions",
+    "registry_keys": [
+     "nemotron-bolt"
+    ],
+    "retired_in_registry": false
+   },
+   {
+    "discovered_endpoint_type": "chat_completions",
+    "endpoint_type_agrees": true,
+    "model_id": "nvidia/nemotron-3.5-content-safety",
+    "registry_endpoint_type": "chat_completions",
+    "registry_keys": [
+     "nemotron-content-safety"
+    ],
+    "retired_in_registry": false
+   },
+   {
+    "discovered_endpoint_type": "embeddings",
+    "endpoint_type_agrees": true,
+    "model_id": "nvidia/nemotron-3.5-embed-1b",
+    "registry_endpoint_type": "embeddings",
+    "registry_keys": [
+     "nemotron-embed-v2"
+    ],
+    "retired_in_registry": false
+   },
+   {
+    "discovered_endpoint_type": "embeddings",
+    "endpoint_type_agrees": true,
+    "model_id": "nvidia/nemotron-3.5-embed-8b",
+    "registry_endpoint_type": "embeddings",
+    "registry_keys": [
+     "nemotron-embed-8b"
+    ],
+    "retired_in_registry": false
+   },
+   {
+    "discovered_endpoint_type": "chat_completions",
+    "endpoint_type_agrees": true,
+    "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "registry_endpoint_type": "chat_completions",
+    "registry_keys": [
+     "nemotron-lightning"
+    ],
+    "retired_in_registry": false
+   },
+   {
+    "discovered_endpoint_type": "rerank",
+    "endpoint_type_agrees": true,
+    "model_id": "nvidia/nemotron-3.5-rerank-1b",
+    "registry_endpoint_type": "rerank",
+    "registry_keys": [
+     "nemotron-rerank-1b"
+    ],
+    "retired_in_registry": false
+   },
+   {
+    "discovered_endpoint_type": "rerank",
+    "endpoint_type_agrees": true,
+    "model_id": "nvidia/nemotron-3.5-rerank-8b",
+    "registry_endpoint_type": "rerank",
+    "registry_keys": [
+     "nemotron-rerank-8b"
+    ],
+    "retired_in_registry": false
+   },
+   {
+    "discovered_endpoint_type": "chat_completions",
+    "endpoint_type_agrees": true,
+    "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "registry_endpoint_type": "chat_completions",
+    "registry_keys": [
+     "nemotron-super-vl"
+    ],
+    "retired_in_registry": false
+   },
+   {
+    "discovered_endpoint_type": "chat_completions",
+    "endpoint_type_agrees": true,
+    "model_id": "nvidia/riva-translate-4b-instruct-v2",
+    "registry_endpoint_type": "chat_completions",
+    "registry_keys": [
+     "riva-translate"
+    ],
+    "retired_in_registry": false
+   },
+   {
+    "discovered_endpoint_type": "chat_completions",
+    "endpoint_type_agrees": true,
+    "model_id": "openai/gpt-oss-20b",
+    "registry_endpoint_type": "chat_completions",
+    "registry_keys": [
+     "gpt-oss-20b"
+    ],
+    "retired_in_registry": true
+   },
+   {
+    "discovered_endpoint_type": "chat_completions",
+    "endpoint_type_agrees": true,
+    "model_id": "thinkingmachines/inkling-2-mini",
+    "registry_endpoint_type": "chat_completions",
+    "registry_keys": [
+     "inkling-2-mini"
+    ],
+    "retired_in_registry": false
+   }
+  ],
+  "new_models": [
+   {
+    "classification": "inferred",
+    "endpoint_type": "completions",
+    "modality": "text",
+    "model_id": "bigcode/starcoder2-15b",
+    "publisher": "bigcode"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "chat_completions",
+    "modality": "text",
+    "model_id": "fastino/gliner2-pii",
+    "publisher": "fastino"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "chat_completions",
+    "modality": "text",
+    "model_id": "google/gemma-3-12b-it",
+    "publisher": "google"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "chat_completions",
+    "modality": "text",
+    "model_id": "google/gemma-3-4b-it",
+    "publisher": "google"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "chat_completions",
+    "modality": "text",
+    "model_id": "minimaxai/minimax-m3.1-flash",
+    "publisher": "minimaxai"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "chat_completions",
+    "modality": "multimodal",
+    "model_id": "moonshotai/kimi-k3.1-pro",
+    "publisher": "moonshotai"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "video_analysis",
+    "modality": "multimodal",
+    "model_id": "nvidia/ai-synthetic-video-detector",
+    "publisher": "nvidia"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "chat_completions",
+    "modality": "multimodal",
+    "model_id": "nvidia/cosmos-reason2-8b",
+    "publisher": "nvidia"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "embeddings",
+    "modality": "embedding",
+    "model_id": "nvidia/embed-qa-4",
+    "publisher": "nvidia"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "chat_completions",
+    "modality": "text",
+    "model_id": "nvidia/ising-calibration-1.5-31b",
+    "publisher": "nvidia"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "chat_completions",
+    "modality": "text",
+    "model_id": "nvidia/llama-3.1-nemoguard-8b-topic-control",
+    "publisher": "nvidia"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "chat_completions",
+    "modality": "text",
+    "model_id": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+    "publisher": "nvidia"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "embeddings",
+    "modality": "embedding",
+    "model_id": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1",
+    "publisher": "nvidia"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "embeddings",
+    "modality": "embedding",
+    "model_id": "nvidia/llama-3.2-nv-embedqa-1b-v1",
+    "publisher": "nvidia"
+   },
+   {
+    "classification": "declared",
+    "endpoint_type": "decisions",
+    "modality": "text",
+    "model_id": "nvidia/nemotron-3.5-decision-8b",
+    "publisher": "nvidia"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "embeddings",
+    "modality": "embedding",
+    "model_id": "nvidia/nv-embedqa-mistral-7b-v2",
+    "publisher": "nvidia"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "embeddings",
+    "modality": "embedding",
+    "model_id": "nvidia/nvclip",
+    "publisher": "nvidia"
+   },
+   {
+    "classification": "declared",
+    "endpoint_type": "decisions",
+    "modality": "text",
+    "model_id": "perplexity-ai/pplx-decider-v1.3",
+    "publisher": "perplexity-ai"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "completions",
+    "modality": "text",
+    "model_id": "poolside/laguna-xs-2.1",
+    "publisher": "poolside"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "chat_completions",
+    "modality": "multimodal",
+    "model_id": "qwen/qwen4-35b-a3b",
+    "publisher": "qwen"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "embeddings",
+    "modality": "embedding",
+    "model_id": "snowflake/arctic-embed-l",
+    "publisher": "snowflake"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "chat_completions",
+    "modality": "text",
+    "model_id": "stepfun-ai/step-5-preview",
+    "publisher": "stepfun-ai"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "chat_completions",
+    "modality": "text",
+    "model_id": "thinkingmachines/inkling-2-small",
+    "publisher": "thinkingmachines"
+   },
+   {
+    "classification": "inferred",
+    "endpoint_type": "chat_completions",
+    "modality": "text",
+    "model_id": "z-ai/glm-5.3-flash",
+    "publisher": "z-ai"
+   }
+  ],
+  "note": "Discovery and comparison only. No model is enabled, registered or routed by this report: activating a discovered model needs an explicit owner decision.",
+  "registered_count": 18,
+  "routing_change_required": false
+ }
+}

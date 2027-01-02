@@ -23,8 +23,10 @@ test('Social Hub screen exists, integrates Profile entry without crowding 5-tab 
   assert.match(profile, /go\('\/social'\)/);
 });
 
-test('5-tab bottom navigation remains unchanged', () => {
+test('5-tab bottom navigation stays five tabs (Social never gets one)', () => {
   const nav = fs.readFileSync(path.join(root, 'src/navigation.ts'), 'utf8');
-  const names = nav.match(/name:\s*'(home|discover|practice|saved|profile)'/g) ?? [];
+  const tabs = nav.slice(nav.indexOf('export const TABS'), nav.indexOf('export const CENTER_TAB_INDEX'));
+  const names = tabs.match(/name:\s*'(home|discover|raman|practice|profile)'/g) ?? [];
   assert.equal(names.length, 5);
+  assert.ok(!/name:\s*'social'/.test(nav));
 });

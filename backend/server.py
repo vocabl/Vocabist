@@ -5862,6 +5862,287 @@ async def raman_mistake_explain(body: Dict[str, Any] = Body(...), user: dict = D
 
 
 # ---------------------------------------------------------------------------
+# Raman syllabus intelligence & quick actions (approved-only retrieval, no admin surface)
+# ---------------------------------------------------------------------------
+async def _raman_learner_snapshot(user: dict) -> Dict[str, Any]:
+    """The learner's own exam goal, difficulty preference, FSRS-6 review state and progress.
+
+    Every number here is read from the learner's real records. Nothing is estimated, and no
+    scheduling happens: FSRS-6 (`smart_review` / `repo` progress) stays the sole authority.
+    """
+    import preferences as prefs_mod
+    uid = user["user_id"]
+    prof = await get_or_create_profile(uid)
+    prefs = prefs_mod.merged(prof.get("preferences") or {})
+    slug = prof.get("exam_slug")
+    now = now_utc()
+    try:
+        all_prog = await repo.get_all_progress(uid)
+    except Exception:
+        all_prog = []
+    words = await repo.find_published_words_by_exam(slug) if slug else []
+    word_ids = {w["id"] for w in words if isinstance(w, dict) and w.get("id")}
+    exam_prog = [p for p in (all_prog or []) if p.get("word_id") in word_ids]
+    # FSRS-6 wrote `next_review_at`; this only counts what it already scheduled.
+    reviews_due = sum(
+        1 for p in (all_prog or [])
+        if p.get("next_review_at") and ensure_aware(p["next_review_at"]) <= now
+    )
+    encountered = sum(1 for p in exam_prog if int(p.get("times_seen") or 0) > 0)
+    return {
+        "user_id": uid,
+        "profile": prof,
+        "target_exam_slug": slug,
+        "exam_date": prof.get("exam_date"),
+        "difficulty_preference": prefs.get("difficulty"),
+        "level": prof.get("level"),
+        "daily_minutes": prof.get("daily_minutes", 10),
+        "all_progress": all_prog or [],
+        "exam_words": words,
+        "exam_words_total": len(words),
+        "exam_words_encountered": encountered,
+        "reviews_due": reviews_due,
+        "now": now,
+    }
+
+
+def _raman_learner_facts(snap: Dict[str, Any]) -> Dict[str, Any]:
+    """The subset of the learner snapshot that may be shown to the model (no identifiers)."""
+    return {
+        "target_exam_id": snap.get("target_exam_slug"),
+        "exam_date_recorded_by_learner": snap.get("exam_date"),
+        "difficulty_preference": snap.get("difficulty_preference"),
+        "cefr_level": snap.get("level"),
+        "daily_minutes": snap.get("daily_minutes"),
+        "words_total_for_exam": snap.get("exam_words_total"),
+        "words_encountered": snap.get("exam_words_encountered"),
+        "reviews_due": snap.get("reviews_due"),
+        "fsrs_authoritative": True,
+        "source": "learner's own profile, progress and FSRS-6 review state",
+    }
+
+
+@api.get("/raman/syllabus/exams")
+async def raman_syllabus_exams(user: dict = Depends(get_current_user)):
+    """Catalogue of registered exams for Raman's syllabus navigation (registration ≠ syllabus)."""
+    import exam_syllabus_library as _esl
+    import raman_syllabus as _rsyl
+    prof = await get_or_create_profile(user["user_id"])
+    slug = prof.get("exam_slug")
+    exams = [
+        {
+            "exam_id": e.get("exam_id"),
+            "official_name": e.get("official_name"),
+            "exam_authority": e.get("exam_authority"),
+            "exam_category": e.get("exam_category"),
+            "country_region": e.get("country_region"),
+            "official_source_url": e.get("official_source_url"),
+            "source_verified": bool(e.get("source_verified")),
+            "review_status": e.get("review_status"),
+            "has_verified_syllabus": False,
+        }
+        for e in _esl.list_exams()
+    ]
+    for item in exams:
+        item["has_verified_syllabus"] = not _rsyl.retrieve_exam_syllabus(
+            str(item["exam_id"]))["verified"]["is_empty"]
+    status = _esl.library_status()
+    return {
+        "target_exam_slug": slug,
+        "catalogue_candidates_for_target": _rsyl.catalogue_candidates(slug) if slug else [],
+        "exams": exams,
+        "exams_with_verified_syllabus": sum(1 for e in exams if e["has_verified_syllabus"]),
+        "approved_records_in_dataset": status["approved_total"],
+        "note": (
+            "Registration is catalogue information. An exam appears here because its name, authority "
+            "and official link are recorded, not because its syllabus has been reviewed."
+        ),
+    }
+
+
+@api.get("/raman/syllabus/{exam_id}")
+async def raman_syllabus_exam(exam_id: str, user: dict = Depends(get_current_user)):
+    """Approved-only syllabus retrieval for one exam, with provenance labels and citations."""
+    import raman_syllabus as _rsyl
+    retrieval = _rsyl.retrieve_exam_syllabus(exam_id)
+    if not retrieval["registered"]:
+        raise HTTPException(status_code=404, detail="Exam not registered in the Vocabist exam catalogue")
+    covered: List[str] = []
+    remaining = _rsyl.remaining_syllabus(exam_id, covered_topic_ids=covered)
+    return {
+        **_rsyl.summarize_retrieval(retrieval),
+        "verified_audit": retrieval["verified_audit"],
+        "remaining_topics": remaining["remaining_topics"],
+        "has_verified_syllabus": remaining["has_verified_syllabus"],
+        "provenance_labels": _rsyl.CONTEXT_PROVENANCE_LABELS,
+    }
+
+
+@api.post("/raman/syllabus/ask")
+async def raman_syllabus_ask(body: Dict[str, Any] = Body(...), user: dict = Depends(get_current_user)):
+    """Answer an exam-syllabus question from approved-only content via the existing AI Gateway.
+
+    Stateless by design: the question is not stored, not logged and not aggregated anywhere, so
+    no administrator can ever read what a learner typed here.
+    """
+    import exam_intelligence as _ei
+    import raman as _raman
+    import raman_syllabus as _rsyl
+    from ai.gateway import gateway as ai_gateway
+
+    uid = user["user_id"]
+    if not _raman.raman_store.check_rate_limit(uid):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded for Raman. Please wait a moment.")
+    message = str(body.get("message") or "").strip()
+    if not message:
+        raise HTTPException(status_code=422, detail="'message' is required")
+    if len(message) > _raman.MAX_MESSAGE_CHARS:
+        raise HTTPException(status_code=422, detail=f"'message' exceeds {_raman.MAX_MESSAGE_CHARS} characters")
+
+    snap = await _raman_learner_snapshot(user)
+    facts = _raman_learner_facts(snap)
+    exam_slug = str(body.get("exam_slug") or "").strip().lower() or snap["target_exam_slug"]
+    plan = None
+    if snap["target_exam_slug"]:
+        plan = _ei.build_exam_study_plan(
+            snap["target_exam_slug"],
+            snap["exam_words_total"],
+            snap["exam_words_encountered"],
+            snap["reviews_due"],
+            daily_minutes=snap["daily_minutes"],
+            exam_date=snap["exam_date"],
+        )
+    syllabus = _raman.build_syllabus_turn_context(
+        user_message=message, exam_slug=exam_slug, learner_facts=facts, plan=plan,
+    )
+    if syllabus is None:
+        return {
+            "is_syllabus_question": False,
+            "reply": (
+                "That does not look like an exam-syllabus question. Ask Raman directly for word "
+                "explanations, confusion pairs or sentence checks."
+            ),
+            "quick_actions": _rsyl.build_quick_actions(
+                target_exam_id=snap["target_exam_slug"],
+                reviews_due=snap["reviews_due"],
+            ),
+        }
+    result = await _raman.generate_raman_turn(
+        user_id=uid,
+        user_message=message,
+        mode="exam_prep",
+        word=None,
+        exam_slug=syllabus["primary_exam_id"],
+        learner_context={"mode": "exam_prep", "exam_goal": snap["target_exam_slug"]},
+        learner_facts=facts,
+        exam_plan=plan,
+        ai_gateway=ai_gateway,
+    )
+    return {
+        "is_syllabus_question": True,
+        "conversation_stored": False,
+        **result,
+    }
+
+
+@api.get("/raman/quick-actions")
+async def raman_quick_actions(user: dict = Depends(get_current_user)):
+    """Tappable Raman quick actions deep-linked to the screens that already do the job."""
+    import exam_intelligence as _ei
+    import raman_syllabus as _rsyl
+    snap = await _raman_learner_snapshot(user)
+    slug = snap["target_exam_slug"]
+    weak_words = 0
+    new_words = 0
+    if slug:
+        events = await _load_exam_events_safe(snap["user_id"], snap["now"]) or []
+        readiness = _ei.compute_exam_readiness(slug, snap["exam_words"], snap["all_progress"], events, snap["now"])
+        weak_words = readiness["adaptive_remediation"]["weak_words_count"]
+        new_words = readiness["coverage"]["remaining"]
+    retrieval = _rsyl.retrieve_exam_syllabus(slug) if slug else None
+    return {
+        "target_exam_slug": slug,
+        "target_exam_name": _rsyl.exam_display_name(slug) if slug else None,
+        "has_verified_syllabus": bool(retrieval and not retrieval["verified"]["is_empty"]),
+        "syllabus_statement": retrieval["honest_statement"] if retrieval else None,
+        "catalogue_candidates": _rsyl.catalogue_candidates(slug) if slug else [],
+        "quick_actions": _rsyl.build_quick_actions(
+            target_exam_id=slug,
+            target_exam_name=_rsyl.exam_display_name(slug) if slug else None,
+            reviews_due=snap["reviews_due"],
+            new_words_available=new_words,
+            weak_words=weak_words,
+            has_verified_syllabus=bool(retrieval and not retrieval["verified"]["is_empty"]),
+        ),
+        "fsrs_authoritative": True,
+    }
+
+
+@api.get("/raman/study-plan")
+async def raman_study_plan(
+    horizon_days: int = Query(default=30, ge=1, le=365),
+    user: dict = Depends(get_current_user),
+):
+    """Raman's daily/long-horizon plan, readiness, pathway and mistake analysis.
+
+    Entirely delegated: `exam_intelligence.build_exam_study_plan` / `compute_exam_readiness` /
+    `build_exam_pathway` for planning and `adaptive_intelligence.build_adaptive_insights` for
+    mistake analysis. No second scheduler and no due-date arithmetic live here.
+    """
+    import adaptive_intelligence as _adapt
+    import exam_intelligence as _ei
+    import raman_syllabus as _rsyl
+    snap = await _raman_learner_snapshot(user)
+    slug = snap["target_exam_slug"]
+    if not slug:
+        return {
+            "target_exam_slug": None,
+            "note": "No target exam is set on your profile, so there is no exam plan to build.",
+            "quick_actions": _rsyl.build_quick_actions(reviews_due=snap["reviews_due"]),
+            "fsrs_authoritative": True,
+        }
+    events = await _load_exam_events_safe(snap["user_id"], snap["now"]) or []
+    readiness = _ei.compute_exam_readiness(slug, snap["exam_words"], snap["all_progress"], events, snap["now"])
+    pathway = _ei.build_exam_pathway(
+        slug, snap["exam_words"], snap["all_progress"], events, snap["now"],
+        daily_minutes=snap["daily_minutes"],
+    )
+    daily_plan = _ei.build_exam_study_plan(
+        slug, snap["exam_words_total"], readiness["coverage"]["encountered"],
+        readiness["retention"]["due_words"], daily_minutes=snap["daily_minutes"],
+        exam_date=snap["exam_date"],
+    )
+    horizon_plan = _ei.build_exam_study_plan(
+        slug, snap["exam_words_total"], readiness["coverage"]["encountered"],
+        readiness["retention"]["due_words"], daily_minutes=snap["daily_minutes"],
+        exam_date=(snap["now"].date() + timedelta(days=horizon_days)).isoformat(),
+    )
+    word_map = {w["id"]: w for w in snap["exam_words"] if isinstance(w, dict) and w.get("id")}
+    insights = _adapt.build_adaptive_insights(
+        snap["all_progress"], events, word_map, snap["now"], minutes=snap["daily_minutes"],
+    )
+    retrieval = _rsyl.retrieve_exam_syllabus(slug)
+    return {
+        "target_exam_slug": slug,
+        "horizon_days": horizon_days,
+        "readiness": readiness,
+        "pathway": pathway,
+        "daily_plan": daily_plan,
+        "horizon_plan": horizon_plan,
+        "mistake_analysis": {
+            "error_summary": insights["error_summary"],
+            "confusion_pairs": insights["confusion_pairs"][:5],
+            "weak_words": insights["weakness_model"]["weak_words"][:5],
+            "weakest_skills": insights["weakness_model"]["weakest_skills"],
+            "recommendations": insights["recommendations"],
+        },
+        "syllabus": _rsyl.summarize_retrieval(retrieval),
+        "planner": "exam_intelligence (reused) — Raman adds no scheduler of its own",
+        "fsrs_authoritative": True,
+    }
+
+
+# ---------------------------------------------------------------------------
 # Vocabist Games & Interactive Learning Ecosystem (Supabase-backed repository)
 # ---------------------------------------------------------------------------
 _games_repo_cache: Dict[str, Any] = {"repo_id": None, "instance": None}

@@ -14,10 +14,10 @@ const order = (s, ids) => ids.map((id) => {
 });
 const ascending = (xs) => xs.every((x, i) => i === 0 || xs[i - 1] < x);
 
-test('1. the five tabs are unchanged', () => {
+test('1. the five tabs are Home | Discover | Raman | Practice | Profile', () => {
   const nav = src('src/navigation.ts');
   const names = [...nav.matchAll(/\{ name: '(\w+)', label: '(\w+)'/g)].map((m) => `${m[1]}:${m[2]}`);
-  assert.deepEqual(names, ['home:Home', 'discover:Discover', 'practice:Practice', 'saved:Saved', 'profile:Profile']);
+  assert.deepEqual(names, ['home:Home', 'discover:Discover', 'raman:Raman', 'practice:Practice', 'profile:Profile']);
 });
 
 test('2. Discover, Practice and Progress use the one CEFR list', () => {
@@ -98,12 +98,14 @@ test('7. Practice keeps the texts the emulator driver uses and drops duplicate e
   assert.match(driver, /scroll_to\("Learn from your text"/);
 });
 
-test('8. Settings has the seven destinations, honest about what is not available', () => {
+test('8. Settings has the eight destinations, honest about what is not available', () => {
   const d = settingsDestinations({ planLine: 'Vocabist Free', supportEmail: null });
-  assert.deepEqual(d.map((x) => x.title), ['Learning preferences', 'Language & region', 'Appearance', 'Notifications',
+  assert.deepEqual(d.map((x) => x.title), ['Learning preferences', 'Exam preferences', 'Language & region', 'Appearance', 'Notifications',
     'Account & security', 'Subscription', 'Support & legal']);
-  assert.deepEqual(d.map((x) => x.href), ['/settings/learning', '/preferences?section=region', '/preferences?section=appearance',
+  assert.deepEqual(d.map((x) => x.href), ['/settings/learning', '/exams', '/preferences?section=region', '/preferences?section=appearance',
     '/preferences?section=notifications', '/settings/account', '/paywall', '/settings/support']);
+  assert.equal(d.find((x) => x.id === 'exam').subtitle, 'Choose the test you are preparing for');
+  assert.equal(settingsDestinations({ planLine: 'Free', examLine: 'IELTS' }).find((x) => x.id === 'exam').subtitle, 'IELTS');
   assert.equal(d.find((x) => x.id === 'appearance').subtitle, 'System');           // the default choice
   assert.equal(settingsDestinations({ planLine: 'Free', appearanceLine: 'Dark' }).find((x) => x.id === 'appearance').subtitle, 'Dark');
   assert.equal(d.find((x) => x.id === 'notifications').subtitle, "Reminders aren't available yet");
@@ -111,7 +113,7 @@ test('8. Settings has the seven destinations, honest about what is not available
   assert.equal(d.find((x) => x.id === 'support').subtitle, 'Privacy policy and terms');
   assert.equal(settingsDestinations({ planLine: 'x', supportEmail: 'help@example.org' }).find((x) => x.id === 'support').subtitle,
     'Privacy policy, terms and contact');
-  assert.equal(new Set(d.map((x) => x.testID)).size, 7);
+  assert.equal(new Set(d.map((x) => x.testID)).size, 8);
 });
 
 test('9. a preferences section opens on its own; without one every preference is shown', () => {
@@ -133,12 +135,12 @@ test('9. a preferences section opens on its own; without one every preference is
 
 test('10. Profile is an overview: identity, level, streak, words learned, today, plan', () => {
   const p = src('app/(tabs)/profile.tsx');
-  for (const id of ['profile-identity', 'profile-level', 'profile-streak', 'profile-words-learned', 'profile-today', 'profile-plan', 'profile-progress', 'profile-settings']) {
+  for (const id of ['profile-identity', 'profile-level', 'profile-streak', 'profile-words-learned', 'profile-today', 'profile-plan', 'profile-progress', 'profile-settings', 'profile-library', 'profile-saved-words']) {
     assert.match(p, new RegExp(`testID="${id}"`), id);
   }
   assert.match(p, /s\.totals\.streak/);
   assert.match(p, /s\.totals\.words_learned/);
-  assert.match(p, /settingsDestinations\(\{ planLine: planName, supportEmail: legal\.supportEmail, appearanceLine: appearanceLabel\(prefs\.appearance\) \}\)/);
+  assert.match(p, /settingsDestinations\(\{ planLine: planName, supportEmail: legal\.supportEmail, appearanceLine: appearanceLabel\(prefs\.appearance\), examLine: prof\?\.exam_slug \? prof\.exam_slug\.toUpperCase\(\) : undefined \}\)/);
   // no settings controls on the overview: each lives in its destination
   for (const re of [/<Chip/, /<TextInput/, /dailyMinuteOptions/, /setPreferredAccent/, /\/auth\/password/, /method: 'PATCH'/]) {
     assert.ok(!re.test(p), `Profile still has ${re}`);

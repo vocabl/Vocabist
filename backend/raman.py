@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from typing import Any, Deque, Dict, List, Optional, Tuple
 
 import indian_exam_content as iec
+import raman_syllabus as rsyl
 import word_dna as wdna
 
 # ---------------------------------------------------------------------------
@@ -305,7 +306,20 @@ def validate_raman_response(text: str, grounding: Optional[Dict[str, Any]] = Non
     missing = set((grounding or {}).get("missing_attributes") or [])
     if "ipa" in missing and re.search(r"/[a-zæɑɔəɪʊʌɛˈˌːθðʃʒŋ]+/", raw):
         issues.append("possible_ungrounded_ipa")
-    return {"ok": not any(i.startswith("forbidden_claim") or i == "empty_response" for i in issues), "issues": issues}
+    # Exam-syllabus invention guard (Phase 6 rule 3): a reply that states an exam date, an
+    # official requirement, a word frequency or a coverage percentage absent from the grounded
+    # exam context is rejected, not softened.
+    exam_ctx = (grounding or {}).get("exam_context")
+    if exam_ctx:
+        syl = rsyl.check_syllabus_claims(raw, exam_ctx)
+        issues.extend(f"syllabus_invention:{i}" for i in syl["issues"])
+    return {
+        "ok": not any(
+            i.startswith("forbidden_claim") or i.startswith("syllabus_invention") or i == "empty_response"
+            for i in issues
+        ),
+        "issues": issues,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -408,12 +422,29 @@ def ground_word_dna(
 
 
 def build_exam_tutoring_context(exam_slug: Optional[str]) -> Optional[Dict[str, Any]]:
-    """Build strict, source-verified exam context for Raman (M1.4/M1.5/M1.6)."""
+    """Build strict, source-verified exam context for Raman (M1.4/M1.5/M1.6 + Phase 6 retrieval).
+
+    `syllabus_retrieval` is the approved-only retrieval block from `raman_syllabus`: reviewed
+    syllabus content, catalogue registration kept separate from it, citations, and the honest
+    statement Raman must make when nothing has been reviewed yet.
+    """
     if not exam_slug:
         return None
     slug = str(exam_slug).strip().lower()
+    retrieval = rsyl.summarize_retrieval(rsyl.retrieve_exam_syllabus(slug))
     if slug not in iec.OFFICIAL_DOMAINS:
-        return {"exam_slug": slug, "known_exam": False, "note": "No verified Indian exam registry entry for this slug."}
+        return {
+            "exam_slug": slug,
+            "known_exam": False,
+            "note": (
+                "No verified Indian exam registry entry for this slug."
+                if not retrieval["registered_in_catalogue"] else
+                "Not an Indian exam registry slug; registered in the global exam catalogue only, "
+                "which is catalogue information and not reviewed syllabus content."
+            ),
+            "registered_in_catalogue": retrieval["registered_in_catalogue"],
+            "syllabus_retrieval": retrieval,
+        }
     cov = iec.compute_exam_coverage(slug, content_items=iec.get_all_populated_items(slug))
     learner_content = iec.get_learner_exam_content(slug)
     syllabus = iec.get_syllabus_for_exam(slug)
@@ -429,6 +460,8 @@ def build_exam_tutoring_context(exam_slug: Optional[str]) -> Optional[Dict[str, 
         "approved_questions_count": len(learner_content["approved_questions"]),
         "pending_review_count": learner_content["pending_review_count"],
         "research_count": learner_content["research_count"],
+        "registered_in_catalogue": True,
+        "syllabus_retrieval": retrieval,
         "verified_only_note": (
             "Only human-approved items are verified exam content. "
             "Pending-review items must never be treated as approved."
@@ -1915,13 +1948,37 @@ def build_deterministic_reply(
     pair: Optional[Dict[str, Any]] = None,
     sentence_check: Optional[Dict[str, Any]] = None,
     mistake_context: Optional[Dict[str, Any]] = None,
+    syllabus: Optional[Dict[str, Any]] = None,
 ) -> str:
     """Build a genuinely helpful, strictly grounded response when no live AI provider responds."""
     lines: List[str] = []
 
+    # Phase 6: an exam-syllabus question is answered from approved-only retrieval, whatever the mode.
+    if syllabus and syllabus.get("retrieval"):
+        return rsyl.build_syllabus_answer(
+            syllabus["retrieval"],
+            intent=syllabus.get("intent"),
+            learner_facts=syllabus.get("learner_facts"),
+            plan=syllabus.get("plan"),
+            comparison=syllabus.get("comparison"),
+        )
+
     if mode == "exam_prep" and grounding.get("exam_context"):
         ec = grounding["exam_context"]
         if not ec.get("known_exam"):
+            retrieval = ec.get("syllabus_retrieval") or {}
+            if ec.get("registered_in_catalogue"):
+                cat = retrieval.get("catalogue") or {}
+                return "\n\n".join(p for p in [
+                    f"**{retrieval.get('exam_name')} — syllabus status**",
+                    retrieval.get("honest_statement"),
+                    (
+                        f"**Catalogue registration (not syllabus):** {cat.get('official_name')} · "
+                        f"authority: {cat.get('exam_authority')}"
+                        + (f" · official link: {cat.get('official_source_url')}" if cat.get("official_source_url") else "")
+                    ) if cat else "",
+                    "I can still offer general vocabulary practice, clearly marked as supplementary.",
+                ] if p)
             return (
                 "I do not have verified syllabus records for that examination yet. "
                 "I can still offer general vocabulary practice, clearly marked as supplementary."
@@ -1943,6 +2000,12 @@ def build_deterministic_reply(
                 "No official PYQs or approved questions are currently published for this exam. "
                 "Any practice question below is original supplementary practice (not an official PYQ)."
             )
+        retrieval = ec.get("syllabus_retrieval") or {}
+        if retrieval.get("honest_statement"):
+            lines.append(retrieval["honest_statement"])
+        for cit in (retrieval.get("citations") or [])[:2]:
+            if cit.get("citation_text"):
+                lines.append(cit["citation_text"])
         return "\n\n".join(lines)
 
     if pair:
@@ -2036,8 +2099,14 @@ def build_prompt_messages(
     history: List[Dict[str, Any]],
     grounding: Dict[str, Any],
     learner_context: Optional[Dict[str, Any]] = None,
+    syllabus: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
-    """Construct token-bounded, injection-hardened prompt messages for the AI Gateway."""
+    """Construct token-bounded, injection-hardened prompt messages for the AI Gateway.
+
+    When the turn carries exam context, the syllabus rules and the labelled provenance blocks
+    (verified syllabus vs catalogue registration vs learner data vs AI suggestion) are added so
+    the model is never free to blur reviewed syllabus with its own recollection.
+    """
     spec = RAMAN_MODES.get(mode, RAMAN_MODES[DEFAULT_MODE])
     safe_ctx = sanitize_learner_context(learner_context)
 
@@ -2064,7 +2133,11 @@ def build_prompt_messages(
         sys_parts.append(f"Grounded Word DNA (provenance={grounding['provenance']}): {vf}")
         if grounding.get("missing_attributes"):
             sys_parts.append(f"Missing attributes (DO NOT INVENT): {grounding['missing_attributes']}")
-    if grounding.get("exam_context"):
+    if grounding.get("exam_context") or syllabus:
+        sys_parts.append(rsyl.SYLLABUS_SYSTEM_INSTRUCTION)
+    if syllabus and syllabus.get("context_blocks"):
+        sys_parts.append(rsyl.render_context_blocks(syllabus["context_blocks"]))
+    elif grounding.get("exam_context"):
         sys_parts.append(f"Exam context (strict provenance): {grounding['exam_context']}")
     if safe_ctx:
         sys_parts.append(f"Minimal learner context (evidence-based): {safe_ctx}")
@@ -2084,6 +2157,47 @@ def build_prompt_messages(
         )
     messages.append({"role": "user", "content": user_content})
     return messages
+
+
+def build_syllabus_turn_context(
+    *,
+    user_message: str,
+    exam_slug: Optional[str] = None,
+    learner_facts: Optional[Dict[str, Any]] = None,
+    plan: Optional[Dict[str, Any]] = None,
+) -> Optional[Dict[str, Any]]:
+    """Classify an exam-syllabus question and retrieve APPROVED-ONLY content for it.
+
+    Returns None when the learner is not asking an exam-syllabus question, so ordinary Word DNA
+    tutoring keeps handling it. `learner_facts` and `plan` must be real learner data supplied by
+    the caller (`profiles.exam_slug`, difficulty preference, FSRS-6 review state,
+    `exam_intelligence` plan) — nothing here invents progress.
+    """
+    intent = rsyl.classify_syllabus_intent(user_message, learner_exam_id=exam_slug)
+    if not intent["is_syllabus_question"] or not intent["exam_ids"]:
+        return None
+    primary = intent["exam_ids"][0]
+    retrieval = rsyl.retrieve_exam_syllabus(primary)
+    comparison = (
+        rsyl.compare_exam_requirements(intent["exam_ids"])
+        if intent["intent"] == "compare_exams" and len(intent["exam_ids"]) >= 2
+        else None
+    )
+    blocks = rsyl.build_context_blocks(retrieval, learner_facts=learner_facts)
+    return {
+        "intent": intent["intent"],
+        "exam_ids": intent["exam_ids"],
+        "primary_exam_id": primary,
+        "used_learner_target_exam": intent["used_learner_target_exam"],
+        "horizon_days": intent["horizon_days"],
+        "word": intent["word"],
+        "retrieval": retrieval,
+        "summary": rsyl.summarize_retrieval(retrieval),
+        "context_blocks": blocks,
+        "comparison": comparison,
+        "learner_facts": learner_facts,
+        "plan": plan,
+    }
 
 
 def follow_up_suggestions(mode: str, grounding: Dict[str, Any], pair: Optional[Dict[str, Any]] = None) -> List[str]:
@@ -2251,6 +2365,8 @@ async def generate_raman_turn(
     exam_slug: Optional[str] = None,
     learner_context: Optional[Dict[str, Any]] = None,
     mistake_context: Optional[Dict[str, Any]] = None,
+    learner_facts: Optional[Dict[str, Any]] = None,
+    exam_plan: Optional[Dict[str, Any]] = None,
     ai_gateway: Any = None,
 ) -> Dict[str, Any]:
     """Orchestrate a single grounded Raman tutoring turn."""
@@ -2289,6 +2405,14 @@ async def generate_raman_turn(
     sentence_check = evaluate_sentence_deterministic(user_message, target_word=target_hw, target_pos=target_pos) \
         if active_mode == "sentence_coach" else None
     exercise = generate_deterministic_exercise(grounding, mode=active_mode, pair=pair) if active_mode in ("practice", "challenge", "revision") or pair else None
+    syllabus = build_syllabus_turn_context(
+        user_message=user_message,
+        exam_slug=exam_slug,
+        learner_facts=learner_facts,
+        plan=exam_plan,
+    )
+    if syllabus and grounding.get("exam_context") is None:
+        grounding["exam_context"] = build_exam_tutoring_context(syllabus["primary_exam_id"])
 
     # 3. Call existing multi-provider AI Gateway (Task.AI_COACH / Task.AI_COACH_ADVANCED)
     reply_text: Optional[str] = None
@@ -2306,6 +2430,7 @@ async def generate_raman_turn(
             history=history or [],
             grounding=grounding,
             learner_context=learner_context,
+            syllabus=syllabus,
         )
         try:
             res = await ai_gateway.run_chat(
@@ -2342,6 +2467,7 @@ async def generate_raman_turn(
             pair=pair,
             sentence_check=sentence_check,
             mistake_context=mistake_context,
+            syllabus=syllabus,
         )
 
     reply_text = close_unbalanced_markdown(reply_text)
@@ -2378,8 +2504,25 @@ async def generate_raman_turn(
         "sentence_check": sentence_check,
         "exercise": exercise,
         "validation": validation,
+        "syllabus": None if syllabus is None else {
+            "intent": syllabus["intent"],
+            "exam_ids": syllabus["exam_ids"],
+            "primary_exam_id": syllabus["primary_exam_id"],
+            "used_learner_target_exam": syllabus["used_learner_target_exam"],
+            "horizon_days": syllabus["horizon_days"],
+            "retrieval": syllabus["summary"],
+            "comparison": syllabus["comparison"],
+            "context_provenance": [b["provenance"] for b in syllabus["context_blocks"]],
+            "verified_audit": syllabus["retrieval"]["verified_audit"],
+        },
         "follow_ups": follow_up_suggestions(active_mode, grounding, pair),
         "provenance_label": (
+            (
+                "Catalogue registration only — no human-reviewed syllabus yet; anything beyond it is an AI suggestion"
+                if (syllabus["retrieval"]["verified"]["is_empty"])
+                else "Human-reviewed syllabus + AI suggestions (labelled separately)"
+            )
+            if syllabus else
             "Verified Word DNA + AI explanation (supplementary)"
             if ai_provider_used and grounding["found"]
             else ("AI explanation (supplementary)" if ai_provider_used else "Grounded Word DNA / editorial reference (no live AI call)")

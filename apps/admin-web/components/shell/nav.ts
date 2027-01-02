@@ -17,6 +17,7 @@ export const NAV: NavItem[] = [
   { href: '/content/listening', label: 'Listening', icon: 'headphones', section: 'Content', perm: 'content.read' },
   { href: '/content/drills', label: 'Listen and Repeat', icon: 'mic', section: 'Content', perm: 'content.read' },
   { href: '/exams', label: 'Exams', icon: 'graduation', section: 'Content', perm: 'content.read' },
+  { href: '/syllabus', label: 'Exam syllabus', icon: 'graduation', section: 'Content', perm: 'content.read' },
   { href: '/jobs', label: 'Generation jobs', icon: 'workflow', section: 'Content', perm: 'ai.read' },
   { href: '/games', label: 'Games', icon: 'gamepad', section: 'Engagement', perm: 'games.read' },
   { href: '/announcements', label: 'Announcements', icon: 'megaphone', section: 'Engagement', perm: 'announcements.read' },

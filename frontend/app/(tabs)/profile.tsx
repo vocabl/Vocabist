@@ -20,6 +20,7 @@ import { useEntitlement } from '@/src/hooks/useEntitlement';
 import { useIsAdmin } from '@/src/api/admin';
 import { api } from '@/src/api/client';
 import { legal } from '@/src/legal';
+import { tabHref } from '@/src/navigation';
 import { freePlanLine } from '@/src/utils/plans';
 import { isCefrLevel, LEVEL_NAMES } from '@/src/utils/cefr';
 import { settingsDestinations } from '@/src/utils/settings';
@@ -60,7 +61,7 @@ export default function Profile() {
   const storedLevel = prof?.level;
   const level = isCefrLevel(storedLevel) ? storedLevel : null;
   const planName = ent.isPro ? 'Vocabist Pro' : 'Vocabist Free';
-  const destinations = settingsDestinations({ planLine: planName, supportEmail: legal.supportEmail, appearanceLine: appearanceLabel(prefs.appearance) });
+  const destinations = settingsDestinations({ planLine: planName, supportEmail: legal.supportEmail, appearanceLine: appearanceLabel(prefs.appearance), examLine: prof?.exam_slug ? prof.exam_slug.toUpperCase() : undefined });
 
   return (
     <Screen testID="profile-screen" refreshing={profQ.isRefetching || sumQ.isRefetching}
@@ -111,10 +112,21 @@ export default function Profile() {
           </>
         )}
       </View>
-      <ListRow testID="profile-progress" icon="chart-line" title="Your progress"
-        subtitle="Words learned, recall, levels and topics" onPress={() => go('/progress')} style={{ marginTop: 14 }} />
-      <ListRow testID="profile-social" icon="account-group-outline" title="Community & Social"
-        subtitle="Study groups, shared decks, challenges and friends" onPress={() => go('/social')} style={{ marginTop: 10 }} />
+      {/*
+        Your words. Saved Words left the tab bar (Home | Discover | Raman | Practice | Profile),
+        so it is the first and most prominent destination here. The route itself is unchanged.
+      */}
+      <View style={styles.section} testID="profile-library">
+        <SectionHeader title="Your words" />
+        <ListRow testID="profile-saved-words" variant="card" icon="bookmark-multiple" title="Saved Words"
+          subtitle="Every word you saved, with your collections and tags"
+          accessibilityHint="Opens your saved words"
+          onPress={() => router.push(tabHref('saved'))} />
+        <ListRow testID="profile-progress" icon="chart-line" title="Your progress"
+          subtitle="Words learned, recall, levels and topics" onPress={() => go('/progress')} style={{ marginTop: 10 }} />
+        <ListRow testID="profile-social" icon="account-group-outline" title="Community & Social"
+          subtitle="Study groups, shared decks, challenges and friends" onPress={() => go('/social')} />
+      </View>
 
       {/* Settings: one destination per kind of setting */}
       <View style={styles.section} testID="profile-settings">

@@ -7,7 +7,7 @@
  * keep working.
  */
 
-export type SettingsId = 'learning' | 'region' | 'appearance' | 'notifications' | 'account' | 'subscription' | 'support';
+export type SettingsId = 'learning' | 'exam' | 'region' | 'appearance' | 'notifications' | 'account' | 'subscription' | 'support';
 
 export type SettingsDestination = {
   id: SettingsId;
@@ -27,10 +27,14 @@ export function preferenceSection(v: unknown): PreferenceSection | null {
   return typeof s === 'string' && (PREFERENCE_SECTIONS as readonly string[]).includes(s) ? (s as PreferenceSection) : null;
 }
 
-export function settingsDestinations(o: { planLine: string; supportEmail?: string | null; appearanceLine?: string }): SettingsDestination[] {
+export function settingsDestinations(o: { planLine: string; supportEmail?: string | null; appearanceLine?: string; examLine?: string }): SettingsDestination[] {
   return [
     { id: 'learning', title: 'Learning preferences', subtitle: 'Level, daily goal, goals, exam and pronunciation',
       href: '/settings/learning', icon: 'school-outline', testID: 'settings-learning' },
+    // Exam preferences reuse the existing exam catalogue (/exams), the same screen
+    // "Exam goal" inside Learning preferences opens. No new screen is introduced.
+    { id: 'exam', title: 'Exam preferences', subtitle: o.examLine ?? 'Choose the test you are preparing for',
+      href: '/exams', icon: 'certificate-outline', testID: 'settings-exam' },
     { id: 'region', title: 'Language & region', subtitle: 'Country, languages, time zone, formats',
       href: '/preferences?section=region', icon: 'earth', testID: 'profile-preferences' },
     { id: 'appearance', title: 'Appearance', subtitle: o.appearanceLine ?? 'System',

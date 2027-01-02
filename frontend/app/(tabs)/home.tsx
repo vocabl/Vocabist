@@ -281,7 +281,7 @@ export default function Home() {
   })();
   const secondary = m && missionLeft > 0
     ? { label: "See today's words", onPress: () => go('/mission'), testID: 'see-plan-button' }
-    : { label: 'Explore new words', onPress: () => router.push('/(tabs)/discover'), testID: 'explore-button' };
+    : { label: 'Explore new words', onPress: () => router.push(tabHref('discover')), testID: 'explore-button' };
 
   // C. One continuation, most relevant first: unfinished session, path step, last word.
   const continuation = pickContinuation({
@@ -613,7 +613,7 @@ export default function Home() {
       <Animated.View entering={enter(3)} style={styles.section}>
         <SectionHeader
           title="Explore vocabulary"
-          action={{ label: 'See all', onPress: () => router.push('/(tabs)/discover'), testID: 'home-see-all-topics' }}
+          action={{ label: 'See all', onPress: () => router.push(tabHref('discover')), testID: 'home-see-all-topics' }}
         />
         {topicsQ.isLoading ? (
           <View style={{ flexDirection: 'row', gap: HOME_TOPIC_GAP }}>
