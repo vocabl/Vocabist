@@ -1065,60 +1065,102 @@ def build_admin_router(repo, get_current_user):
         admin: dict = Depends(get_current_admin),
     ):
         """Words awaiting review, with each word's automated quality summary (codes only;
-        the full report is GET /vocabulary/{id}). entry_type and quality (a quality code such
-        as MISSING_COLLOCATIONS) are applied after loading, over the newest 1000 matching rows."""
+        the full report is GET /vocabulary/{id}). entry_type, quality, search, CEFR,
+        part_of_speech, provenance, and collection are pushed into the database before
+        LIMIT/OFFSET; no arbitrary scan ceiling hides matching rows."""
         cefr = cefr.upper() if cefr else None
         if cefr and cefr not in {"A1", "A2", "B1", "B2", "C1", "C2"}:
             raise HTTPException(status_code=422, detail="Invalid CEFR level")
-        # the collection is filtered in the database (migration 030 column): 1,143 imported REVIEW words
-        # exceed the 1000-row post-filter window, so filtering after loading would miss some of them
-        post = bool(entry_type or quality)
-        if post:
-            POST_PAGE = 1000
-            POST_MAX_SCAN = 20_000
+        prov = provenance.upper() if provenance else None
+        db_kwargs: Dict[str, Any] = {}
+        if collection:
+            db_kwargs["content_collection"] = collection
+        if entry_type:
+            db_kwargs["entry_type"] = entry_type
+        if quality:
+            db_kwargs["quality_code"] = quality
+        used_db_filter = True
+        quality_filter_mode = "db_indexed" if quality else "none"
+        entry_type_filter_mode = "db_indexed" if entry_type else "none"
+        try:
             total, words = await repo.list_words_by_status(
-                "REVIEW", provenance=provenance.upper() if provenance else None, search=search,
+                "REVIEW", provenance=prov, search=search,
+                offset=offset, limit=limit, cefr=cefr, part_of_speech=part_of_speech,
+                **db_kwargs,
+            )
+        except (TypeError, RuntimeError) as exc:
+            if isinstance(exc, RuntimeError) and "QUALITY_CODES_COLUMN_MISSING" not in str(exc):
+                raise
+            # Compatibility fallback when migration 048 quality_codes column is not yet applied
+            # (or minimal test repos lacking entry_type/quality_code kwargs).
+            # Scans all matching rows via pagination with NO arbitrary 20,000-row ceiling.
+            used_db_filter = False
+            POST_PAGE = 1000
+            if quality:
+                quality_filter_mode = "legacy_scan"
+            legacy_kwargs: Dict[str, Any] = {}
+            if collection:
+                legacy_kwargs["content_collection"] = collection
+            if entry_type and isinstance(exc, RuntimeError):
+                legacy_kwargs["entry_type"] = entry_type
+                entry_type_filter_mode = "db_indexed"
+            elif entry_type:
+                entry_type_filter_mode = "legacy_scan"
+            total, words = await repo.list_words_by_status(
+                "REVIEW", provenance=prov, search=search,
                 offset=0, limit=POST_PAGE, cefr=cefr, part_of_speech=part_of_speech,
-                **({"content_collection": collection} if collection else {}),
+                **legacy_kwargs,
             )
             cursor = len(words)
-            while cursor < total and cursor < POST_MAX_SCAN:
+            while cursor < total:
                 _, more = await repo.list_words_by_status(
-                    "REVIEW", provenance=provenance.upper() if provenance else None, search=search,
+                    "REVIEW", provenance=prov, search=search,
                     offset=cursor, limit=POST_PAGE, cefr=cefr, part_of_speech=part_of_speech,
-                    **({"content_collection": collection} if collection else {}),
+                    **legacy_kwargs,
                 )
                 if not more:
                     break
                 words.extend(more)
                 cursor += len(more)
-        else:
-            total, words = await repo.list_words_by_status(
-                "REVIEW", provenance=provenance.upper() if provenance else None, search=search,
-                offset=offset, limit=limit, cefr=cefr, part_of_speech=part_of_speech,
-                **({"content_collection": collection} if collection else {}),
-            )
-        known = set((await _id_by_key()).keys())
+
+        id_by_key, _ = await _targeted_id_by_key(words)
+        known = set(id_by_key.keys())
         for w in words:
             r = publish_readiness(w, known_headwords=known)
             w["quality"] = {"blocking": [x["code"] for x in r["blocking"]],
                             "warnings": [x["code"] for x in r["warnings"]]}
-        if search and not post and offset == 0 and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,99}", search.strip()):
+        if search and used_db_filter and not (entry_type or quality) and offset == 0 and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,99}", search.strip()):
             hit = await repo.get_word(search.strip())
             if hit and hit.get("status") == "REVIEW" and all(w.get("id") != hit["id"] for w in words) \
                     and (not collection or hit.get("content_collection") == collection):
-                r = publish_readiness(hit, known_headwords=known)
+                hit_map, _ = await _targeted_id_by_key([hit])
+                r = publish_readiness(hit, known_headwords=set(hit_map.keys()))
                 hit["quality"] = {"blocking": [x["code"] for x in r["blocking"]], "warnings": [x["code"] for x in r["warnings"]]}
                 words = [hit] + words
                 total += 1
-        if post:
+        if not used_db_filter:
             scanned = len(words)
             words = [w for w in words
                      if (not entry_type or (w.get("entry_type") or "word") == entry_type)
                      and (not quality or quality in w["quality"]["blocking"] or quality in w["quality"]["warnings"])]
-            return {"total": len(words), "words": words[offset:offset + limit],
-                    "scanned": scanned, "scan_complete": scanned >= total}
-        return {"total": total, "words": words}
+            return {
+                "total": len(words),
+                "words": words[offset:offset + limit],
+                "scanned": scanned,
+                "scan_complete": scanned >= total,
+                "db_filtered": False,
+                "entry_type_filter_mode": entry_type_filter_mode,
+                "quality_filter_mode": quality_filter_mode,
+            }
+        return {
+            "total": total,
+            "words": words,
+            "scanned": len(words),
+            "scan_complete": True,
+            "db_filtered": True,
+            "entry_type_filter_mode": entry_type_filter_mode,
+            "quality_filter_mode": quality_filter_mode,
+        }
 
     @router.get("/vocabulary/all")
     async def all_words(
@@ -1137,12 +1179,60 @@ def build_admin_router(repo, get_current_user):
         w = await repo.get_word(word_id)
         if not w:
             raise HTTPException(status_code=404, detail="Word not found")
-        id_by_key = await _id_by_key()
-        validation = await _validate(word_id, w, id_by_key)
+        id_by_key, known_ids = await _targeted_id_by_key([w])
+        validation = await _validate(word_id, w, id_by_key, known_word_ids=known_ids)
         readiness = publish_readiness(w, known_headwords=set(id_by_key.keys()))
         return {"word": w, "validation": validation, "readiness": readiness}
 
+    def _collect_lookup_keys_and_refs(words: List[Dict[str, Any]]) -> tuple[List[str], List[str]]:
+        from vocab_schema import WORD_RELATION_FIELDS
+        keys: List[str] = []
+        refs: List[str] = []
+        for w in words:
+            if not isinstance(w, dict):
+                continue
+            hw_key = normalize_headword(w.get("headword", ""))
+            if hw_key:
+                keys.append(hw_key)
+            for fld in (*WORD_RELATION_FIELDS, "word_family"):
+                entries = w.get(fld)
+                if not isinstance(entries, list):
+                    continue
+                for entry in entries:
+                    if isinstance(entry, str):
+                        k = normalize_headword(entry)
+                        if k:
+                            keys.append(k)
+                    elif isinstance(entry, dict):
+                        hw = entry.get("headword") or entry.get("word") or entry.get("text")
+                        k = normalize_headword(hw) if hw else ""
+                        if k:
+                            keys.append(k)
+                        ref = entry.get("ref")
+                        if ref:
+                            refs.append(str(ref))
+        return list(dict.fromkeys(keys)), list(dict.fromkeys(refs))
+
+    async def _targeted_id_by_key(words: List[Dict[str, Any]]) -> tuple[Dict[str, str], set]:
+        """Targeted indexed lookup for only the canonical keys and explicit ref IDs
+        referenced by ``words`` (uses words_canonical_key_unique and PK indexes).
+        Never loads the full vocabulary bank when the repo implements indexed lookups."""
+        keys, refs = _collect_lookup_keys_and_refs(words)
+        if not keys and not refs:
+            return {}, set()
+        try:
+            id_by_key = await repo.find_word_ids_by_canonical_keys(keys) if keys else {}
+            known_ids = set(id_by_key.values())
+            if refs:
+                found_refs = await repo.find_word_ids_by_ids(refs)
+                known_ids.update(found_refs)
+            return id_by_key, known_ids
+        except (NotImplementedError, AttributeError):
+            id_by_key = await _id_by_key()
+            return id_by_key, set(id_by_key.values())
+
     async def _id_by_key() -> Dict[str, str]:
+        """Legacy fallback for minimal repos lacking find_word_ids_by_canonical_keys."""
         minimal = await repo.load_all_words_minimal()
         id_by_key: Dict[str, str] = {}
         for x in minimal:
@@ -1152,22 +1242,30 @@ def build_admin_router(repo, get_current_user):
         return id_by_key
 
     async def _validate(word_id: str, w: Dict[str, Any], id_by_key: Optional[Dict[str, str]] = None,
-                        exam_slugs: Optional[set] = None) -> Dict[str, Any]:
-        id_by_key = id_by_key if id_by_key is not None else await _id_by_key()
+                        exam_slugs: Optional[set] = None,
+                        known_word_ids: Optional[set] = None) -> Dict[str, Any]:
+        if id_by_key is None:
+            id_by_key, resolved_ids = await _targeted_id_by_key([w])
+            known_word_ids = known_word_ids if known_word_ids is not None else resolved_ids
+        elif known_word_ids is None:
+            known_word_ids = set(id_by_key.values())
         exam_slugs = exam_slugs if exam_slugs is not None else await repo.get_exam_slugs()
         res = validate_word(
-            w, id_by_key=id_by_key, known_word_ids=set(id_by_key.values()),
+            w, id_by_key=id_by_key, known_word_ids=known_word_ids,
             known_exam_slugs=exam_slugs, existing_id=word_id,
         )
         return res.to_dict()
 
     async def _publish_check(word_id: str, w: Dict[str, Any], reviewed: bool,
                              id_by_key: Optional[Dict[str, str]] = None,
-                             exam_slugs: Optional[set] = None) -> Dict[str, Any]:
+                             exam_slugs: Optional[set] = None,
+                             known_word_ids: Optional[set] = None) -> Dict[str, Any]:
         """Structure (content_validation) and teaching quality (content_quality) together.
         Publishing is refused unless both pass; warnings are returned, not blocking."""
-        id_by_key = id_by_key if id_by_key is not None else await _id_by_key()
-        validation = await _validate(word_id, w, id_by_key, exam_slugs=exam_slugs)
+        if id_by_key is None:
+            id_by_key, resolved_ids = await _targeted_id_by_key([w])
+            known_word_ids = known_word_ids if known_word_ids is not None else resolved_ids
+        validation = await _validate(word_id, w, id_by_key, exam_slugs=exam_slugs, known_word_ids=known_word_ids)
         readiness = publish_readiness(w, known_headwords=set(id_by_key.keys()), reviewed=reviewed)
         return {"ok": validation["valid"] and readiness["ready"], "validation": validation, "readiness": readiness}
 
@@ -1223,12 +1321,12 @@ def build_admin_router(repo, get_current_user):
         if not changes:
             return {"word": w, "changed": []}
         merged = {**w, **changes}
-        id_by_key = await _id_by_key()
+        id_by_key, known_ids = await _targeted_id_by_key([merged])
         if set(changes) & (set(WORD_RELATION_FIELDS) | {"word_family"}):
             merged.pop("relations", None)
             changes["relations"] = merged["relations"] = build_relations(merged, id_by_key)
         problems = model_field_problems(merged)
-        validation = await _validate(word_id, merged, id_by_key)
+        validation = await _validate(word_id, merged, id_by_key, known_word_ids=known_ids)
         if not validation["valid"] or problems:
             raise HTTPException(status_code=422, detail={"message": "The edited word is not valid",
                                                          "validation": _public_validation(validation),
@@ -2104,6 +2202,9 @@ def build_admin_router(repo, get_current_user):
         word_ids = payload.get("word_ids")
         if word_ids is not None and (not isinstance(word_ids, list) or len(word_ids) > 500):
             raise HTTPException(status_code=422, detail="word_ids must be a list of at most 500 ids")
+        idem_key = payload.get("idempotency_key")
+        if idem_key is not None and (not isinstance(idem_key, str) or len(idem_key.strip()) > 128):
+            raise HTTPException(status_code=422, detail="idempotency_key must be a string of at most 128 characters")
         await rate_limit.consume(repo, "admin_ai", admin["user_id"])
         _audit_log_line("ai.embeddings.job", admin, None, mode=mode, selected=len(word_ids or []))
         job = await embedding_jobs.create_embedding_job(
@@ -2111,6 +2212,7 @@ def build_admin_router(repo, get_current_user):
             mode=mode,
             word_ids=word_ids,
             admin_id=admin["user_id"],
+            idempotency_key=idem_key.strip() if idem_key and idem_key.strip() else None,
         )
         return job
 
@@ -2208,9 +2310,9 @@ def build_admin_router(repo, get_current_user):
             )
         results = {"published": 0, "failed": 0, "errors": []}
         reviewed = payload.get("reviewed") is True
-        id_by_key = await _id_by_key()
         exam_slugs = await repo.get_exam_slugs()
         words_by_id = await _words_map(word_ids)
+        id_by_key, known_ids = await _targeted_id_by_key(list(words_by_id.values()))
         for wid in word_ids:
             try:
                 w = words_by_id.get(wid)
@@ -2222,7 +2324,7 @@ def build_admin_router(repo, get_current_user):
                     results["failed"] += 1
                     results["errors"].append({"id": wid, "error": "Archived (rejected): reopen it for review first"})
                     continue
-                check = await _publish_check(wid, w, reviewed, id_by_key, exam_slugs=exam_slugs)
+                check = await _publish_check(wid, w, reviewed, id_by_key, exam_slugs=exam_slugs, known_word_ids=known_ids)
                 if not check["ok"]:
                     results["failed"] += 1
                     codes = [x["code"] for x in check["validation"]["errors"] + check["readiness"]["blocking"]]
