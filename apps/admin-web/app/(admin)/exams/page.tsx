@@ -129,8 +129,9 @@ export default function ExamsPage() {
   const coverage = useApi(tab === 'coverage' ? 'exc' : null, (s) => adminGet<{ exams: Coverage[] }>('exams/coverage', undefined, s));
 
   const cols: Column<ExamReviewItem>[] = [
-    { key: 'e', header: 'Exam', cell: (i) => (i.exam_slug ?? '').toUpperCase() },
-    { key: 'k', header: 'Item', cell: (i) => (<div><p className="font-medium text-ink">{i.label}</p><p className="text-xs text-muted">{titleCase(i.record_kind)} · {i.section}</p></div>) },
+    { key: 'e', header: 'Exam', hideOnMobile: true, cell: (i) => (i.exam_slug ?? '').toUpperCase() },
+    { key: 'k', header: 'Item', cell: (i) => (<div className="min-w-0 max-w-md"><p className="line-clamp-3 break-words font-medium text-ink">{i.label}</p>
+      <p className="text-xs text-muted"><span className="md:hidden">{(i.exam_slug ?? '').toUpperCase()} · </span>{titleCase(i.record_kind)} · {i.section}</p></div>) },
     { key: 's', header: 'Status', cell: (i) => (<div className="flex flex-wrap gap-1"><Badge tone={statusTone(i.status)}>{titleCase(i.status)}</Badge>
       {i.stale ? <Badge tone="warning">Changed</Badge> : null}</div>) },
     { key: 'l', header: 'Source and licence', hideOnMobile: true, cell: (i) => <span className="text-xs">{titleCase(i.source_type)} · {titleCase(i.license_status)}</span> },

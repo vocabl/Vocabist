@@ -63,11 +63,12 @@ export default function AdminsPage() {
 
   const cols: Column<AdminRow>[] = [
     { key: 'u', header: 'Administrator', cell: (a) => (<div><code className="text-xs">{a.user_id}</code>
-      <p className="text-xs text-muted">{a.email ?? (a.account_exists ? '' : 'No account with this ID')}{a.account_exists && !a.allowlisted ? ' · not allowlisted' : ''}</p></div>) },
-    { key: 'e', header: 'Environment roles', cell: (a) => a.environment_roles.length
+      <p className="text-xs text-muted">{a.email ?? (a.account_exists ? '' : 'No account with this ID')}{a.account_exists && !a.allowlisted ? ' · not allowlisted' : ''}</p>
+      <p className="text-xs text-ink-2 md:hidden">{[...a.environment_roles.map((r) => `${titleCase(r)} (environment)`), ...a.app_roles.map((r) => `${titleCase(r)} (in-app)`)].join(', ') || 'No role'}</p></div>) },
+    { key: 'e', header: 'Environment roles', hideOnMobile: true, cell: (a) => a.environment_roles.length
       ? a.environment_roles.map((r) => <Badge key={r} tone={r === 'super_admin' ? 'accent' : 'neutral'} className="mr-1">{titleCase(r)}</Badge>)
       : <span className="text-xs text-muted">None</span> },
-    { key: 'a', header: 'In-app roles', cell: (a) => a.app_roles.length
+    { key: 'a', header: 'In-app roles', hideOnMobile: true, cell: (a) => a.app_roles.length
       ? a.app_roles.map((r) => <Badge key={r} tone="success" className="mr-1">{titleCase(r)}</Badge>)
       : <span className="text-xs text-muted">None</span> },
     { key: 'm', header: '', cell: (a) => (mgmt?.can_manage && a.manageable
