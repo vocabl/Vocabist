@@ -65,3 +65,10 @@ dd3a73306e81c0ee378bb3dde26e05623a7c227e:backend/benchmarks/similarity_floor/res
 
 # Reviewed synthetic test URL in historical commit 8137a3b (replaced by dynamic quote() in fa672ba)
 8137a3b09d0428322c3a25779063db813c71ec80:backend/tests/test_prod_db_conn.py:postgres-url-with-password:21
+
+# Reviewed false positive (not a secret): a TypeScript union type whose two members are dataset
+# ids, flagged by generic-api-key only because the type name ended in "Key". Committed in 0bf5c78
+# (PR #74); the type is renamed SyllabusDatasetId in the current tree, so only that historical
+# commit needs listing.
+# Reviewed in docs/audits/VOCABIST_PRODUCT_EXPERIENCE_3_1_READINESS_REPORT.md (Secret scan).
+0bf5c78b4489de3c05804bf147070f596b2c0289:apps/admin-web/types/admin2.ts:generic-api-key:87

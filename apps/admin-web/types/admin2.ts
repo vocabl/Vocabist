@@ -84,9 +84,9 @@ export type PermissionCatalogue = { permissions: Record<string, string>; step_up
 
 // Syllabus management (backend/admin_syllabus.py). Figures come from two versioned repository datasets and are
 // labelled with the dataset they came from; a figure a dataset does not report stays null with a reason.
-export type SyllabusSourceKey = 'global_exam_syllabus_v1' | 'indian_exam_content_v1';
+export type SyllabusDatasetId = 'global_exam_syllabus_v1' | 'indian_exam_content_v1';
 export type SyllabusMetric = {
-  label: string; total: number | null; by_source: Record<SyllabusSourceKey, number | null>; complete: boolean;
+  label: string; total: number | null; by_source: Record<SyllabusDatasetId, number | null>; complete: boolean;
   incomplete_reason?: string;
 };
 export type SyllabusUnavailable = { available: false; reason: string };
@@ -94,11 +94,11 @@ export type SyllabusStorage = { available: boolean; durable: boolean; kind: stri
 export type SyllabusGeneration = {
   available: false; reason: string; checked: string[]; what_exists_instead: string; wired_to_vocabulary_jobs: false;
   generation_failures: SyllabusUnavailable; last_generation_timestamps: SyllabusUnavailable;
-  source_statements: Record<SyllabusSourceKey, { available: boolean; reason: string }>;
+  source_statements: Record<SyllabusDatasetId, { available: boolean; reason: string }>;
 };
 export type SyllabusDashboard = {
   metrics: Record<string, SyllabusMetric>;
-  sources: Record<SyllabusSourceKey, { module: string; dataset_id: string | null; dataset_retrieved_at: string | null;
+  sources: Record<SyllabusDatasetId, { module: string; dataset_id: string | null; dataset_retrieved_at: string | null;
     live_database_queried: false; source: string; schema_version?: number; sources_verified?: number; sources_unverified?: number }>;
   generation: SyllabusGeneration;
   review_status_vocabulary: string[];
