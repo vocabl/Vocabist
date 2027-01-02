@@ -1,0 +1,97 @@
+name: Production Admin 2.0 migrations 045-047 (manual, vocabist-production-db)
+
+# MANUAL ONLY: no push, pull_request, or schedule trigger.
+# Protected by the "vocabist-production-db" GitHub environment (required reviewer: vocabl).
+# Strictly ordered: apply-045 -> apply-046 -> apply-047.
+# Enforces:
+#   * Full 64-hex production project SHA-256 identity check (constant-time).
+#   * TLS verify-full against pinned Supabase Root CA bundle via prod_migrate.Db.
+#   * SHA-256 verification of all 9 reviewed SQL files before any DB connection.
+#   * Numeric backup_run_id required for apply stages (from prod-full-db-backup.yml).
+#   * Exact confirmation string matching the selected stage.
+#   * Single-transaction apply (-1 -v ON_ERROR_STOP=1) + immediate verify/04X_functional_check.sql.
+#   * Zero XP baseline change asserted after each migration.
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "precheck (read-only) | apply-045 | apply-046 | apply-047"
+        type: choice
+        options: [precheck, apply-045, apply-046, apply-047]
+        default: precheck
+      expected_project_sha256:
+        description: "Full 64-hex SHA-256 of the production Supabase project ref"
+        type: string
+        required: true
+      backup_run_id:
+        description: "GitHub Actions run ID of fresh prod-full-db-backup.yml (required for apply-*)"
+        type: string
+        default: ""
+      confirm:
+        description: "Exact confirmation string: apply-045 | apply-046 | apply-047"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vocabist-production-db
+  cancel-in-progress: false
+
+jobs:
+  migrate-045-047:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: vocabist-production-db
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Validate inputs
+        working-directory: .
+        env:
+          STAGE: ${{ inputs.stage }}
+          FP: ${{ inputs.expected_project_sha256 }}
+          BACKUP_ID: ${{ inputs.backup_run_id }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || {
+            echo "::error::expected_project_sha256 must be 64 hex"; exit 1;
+          }
+          if [ "$STAGE" != "precheck" ]; then
+            if [ "$CONFIRM" != "$STAGE" ]; then
+              echo "::error::$STAGE requires confirm=$STAGE"; exit 1;
+            fi
+            printf '%s' "$BACKUP_ID" | grep -Eqx '[0-9]{5,}' || {
+              echo "::error::$STAGE requires a valid numeric backup_run_id"; exit 1;
+            }
+          fi
+          echo "stage=$STAGE inputs ok"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: PostgreSQL 17 client tools
+        working-directory: .
+        run: bash .github/scripts/install-pg17-client.sh
+
+      - name: Run precheck or single pinned migration stage
+        env:
+          VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
+          STAGE: ${{ inputs.stage }}
+          FP: ${{ inputs.expected_project_sha256 }}
+          BACKUP_ID: ${{ inputs.backup_run_id }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          python tools/prod_db_045_047.py "$STAGE" \
+            --expect-project-sha256 "$FP" \
+            --backup-run-id "$BACKUP_ID" \
+            --confirm "$CONFIRM"
