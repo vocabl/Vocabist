@@ -99,7 +99,7 @@ test('formatting and labels never invent values', () => {
 
 test('navigation covers every module and marks the active page', () => {
   assert.deepEqual(NAV.map((n) => n.href), ['/', '/analytics', '/users', '/support', '/subscriptions', '/vocabulary', '/content/words',
-    '/comparisons', '/situations', '/content/listening', '/content/drills', '/exams', '/jobs', '/games', '/announcements', '/ai', '/flags',
+    '/comparisons', '/situations', '/content/listening', '/content/drills', '/exams', '/syllabus', '/jobs', '/games', '/announcements', '/ai', '/flags',
     '/health', '/settings', '/audit', '/admins']);
   // every item needs a permission; an administrator without permissions sees nothing
   assert.ok(NAV.every((n) => /^[a-z]+\.[a-z_.]+$/.test(n.perm)));
