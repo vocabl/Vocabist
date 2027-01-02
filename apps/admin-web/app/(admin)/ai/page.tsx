@@ -207,8 +207,8 @@ function ProvidersTab() {
   ];
   const hCols: Column<AiHealth['models'][number]>[] = [
     { key: 'n', header: 'Model', cell: (m) => <span className="font-medium text-ink">{m.display_name}</span> },
-    { key: 'st', header: 'Status', cell: (m) => <HealthBadge state={m.status === 'AVAILABLE' ? 'ok' : m.status === 'UNAVAILABLE' ? 'bad' : 'unknown'}
-      okText="Available" badText="Unavailable" unknownText={titleCase(m.status)} /> },
+    { key: 'st', header: 'Status', cell: (m) => <HealthBadge state={m.status === 'AVAILABLE' ? 'ok' : (m.status === 'UNAVAILABLE' || m.status === 'DEGRADED' || m.status === 'RATE_LIMITED') ? 'bad' : 'unknown'}
+      okText="Available" badText={titleCase(m.status)} unknownText={titleCase(m.status)} /> },
     { key: 'ci', header: 'Circuit', cell: (m) => (m.circuit.state === 'closed' ? <Badge tone="success">Closed</Badge>
       : <Badge tone="danger">{m.circuit.state === 'open' ? `Open (${m.circuit.retry_in_s ?? '?'} s)` : 'Half-open'}</Badge>) },
     { key: 'ls', header: 'Last success', hideOnMobile: true, cell: (m) => dateTime(m.last_success) },
