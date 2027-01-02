@@ -4555,6 +4555,50 @@ async def capabilities(user: dict = Depends(get_current_user)):
     return {"capabilities": provider_readiness.learner_capabilities()}
 
 
+@api.get("/config")
+async def learner_config(platform: Optional[str] = Query(None, pattern="^(ios|android|web)$"),
+                         user: dict = Depends(get_current_user)):
+    """Admin 2.0 feature flags as the app sees them: booleans for learner-visible flags only, evaluated on the
+    server (stable per-account rollout). Protected areas (XP, FSRS, entitlements, TTS, AI models) are never flags."""
+    import admin_platform as ap
+    from admin_platform_store import platform_store_for
+    rows = await ap.cached_flags(platform_store_for(repo))
+    return {"flags": {k: ap.learner_flag_on(rows, k, user["user_id"], platform)
+                      for k, spec in ap.FLAG_CATALOGUE.items() if spec["learner_visible"]}}
+
+
+@api.get("/announcements/active")
+async def active_announcements(platform: Optional[str] = Query(None, pattern="^(ios|android|web)$"),
+                               user: dict = Depends(get_current_user)):
+    """Published announcements for this learner: flag learner_announcements on, published (or scheduled and
+    started), not ended, matching the learner's tier and platform. At most 3, plain text. No notification is sent."""
+    import admin_platform as ap
+    from admin_platform_store import platform_store_for
+    from admin_store import AdminStoreUnavailable
+    store = platform_store_for(repo)
+    rows = await ap.cached_flags(store)
+    if not ap.learner_flag_on(rows, "learner_announcements", user["user_id"], platform):
+        return {"announcements": []}
+    try:
+        items = await store.list_announcements(None)
+    except AdminStoreUnavailable:
+        return {"announcements": []}
+    now = now_utc()
+    tier = user.get("tier") or "free"
+    out = []
+    for a in items:
+        starts, ends = ensure_aware(a.get("starts_at")), ensure_aware(a.get("ends_at"))
+        live = a.get("status") == "PUBLISHED" or (a.get("status") == "SCHEDULED" and starts and starts <= now)
+        if not live or (starts and starts > now) or (ends and ends <= now):
+            continue
+        if a.get("audience") not in ("all", tier):
+            continue
+        if a.get("platforms") and platform not in a["platforms"]:
+            continue
+        out.append({"id": a["id"], "title": a["title"], "body": a["body"]})
+    return {"announcements": out[:3]}
+
+
 @api.get("/speaking/status")
 async def speaking_status(user: dict = Depends(get_current_user)):
     """Whether pronunciation feedback is available, and which English model would be used."""

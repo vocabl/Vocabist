@@ -331,6 +331,9 @@ def build_admin_router(repo, get_current_user):
             raise _forbidden("permission_required", "Your role does not include this action.", permission=perm)
         if perm in admin_rbac.STEP_UP_PERMISSIONS:
             await _require_step_up(ctx, session, perm)
+        if key[0] != "GET":
+            for guard in router.admin_deps["mutation_guards"]:
+                await guard(request, key)
         return user
 
     async def require_extra_permission(request: Request, perm: str) -> None:
@@ -370,7 +373,8 @@ def build_admin_router(repo, get_current_user):
                 "message": "This action needs the admin audit log, which is unavailable (migration 045). Nothing changed."})
 
     router.admin_deps = {"store": store, "get_current_admin": get_current_admin, "audit": _admin_audit,
-                    "audit_required": _audit_required, "require_extra_permission": require_extra_permission}
+                    "audit_required": _audit_required, "require_extra_permission": require_extra_permission,
+                    "mutation_guards": []}
 
     # ------------------------------------------------------------------ #
     # whoami: identity, roles, permissions, admin session and step-up state
@@ -650,6 +654,7 @@ def build_admin_router(repo, get_current_user):
             # per-task quarantines (router.TASK_QUARANTINE): the model is never routed to these tasks
             m["quarantined_tasks"] = {t: r for t, q in ai_router.TASK_QUARANTINE.items()
                                       for k, r in q.items() if k == m["key"]}
+            m["protected"] = protected_models.is_protected(m["key"])
             if rec.get("status") and rec.get("status") != "UNKNOWN" and not d.get("retired"):
                 d["monitor_status"] = rec.get("status")
                 d["healthy"] = rec.get("status") == "AVAILABLE"
@@ -1215,6 +1220,10 @@ def build_admin_router(repo, get_current_user):
     # Track B content (listening, drills, word collections; migration 030)
     from admin_content_v2 import register_content_v2_routes
     register_content_v2_routes(router, repo, get_current_admin)
+
+    # Admin 2.0 platform: metrics, users and support, billing, flags, announcements, games, audit, roles
+    from admin_platform import register_platform_routes
+    register_platform_routes(router, repo, router.admin_deps)
 
     # ------------------------------------------------------------------ #
     # READING ARTICLES — same review lifecycle as words (migration 021)
