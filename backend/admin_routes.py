@@ -2191,6 +2191,13 @@ def build_admin_router(repo, get_current_user):
             raise HTTPException(status_code=422, detail="confirm must equal the number of selected words")
         return ids
 
+    async def _words_map(word_ids: List[str]) -> Dict[str, Dict[str, Any]]:
+        try:
+            rows = await repo.find_words_by_ids(word_ids)
+        except NotImplementedError:
+            rows = [w for wid in word_ids if (w := await repo.get_word(wid))]
+        return {w["id"]: w for w in rows}
+
     @router.post("/vocabulary/bulk-approve")
     async def bulk_approve(payload: Dict[str, Any], admin: dict = Depends(get_current_admin)):
         word_ids = _bulk_ids(payload)
@@ -2203,7 +2210,7 @@ def build_admin_router(repo, get_current_user):
         reviewed = payload.get("reviewed") is True
         id_by_key = await _id_by_key()
         exam_slugs = await repo.get_exam_slugs()
-        words_by_id = {w["id"]: w for w in (await repo.find_words_by_ids(word_ids))}
+        words_by_id = await _words_map(word_ids)
         for wid in word_ids:
             try:
                 w = words_by_id.get(wid)
@@ -2240,7 +2247,7 @@ def build_admin_router(repo, get_current_user):
         # rejects words awaiting review (REVIEW / DRAFT) only: a published word is unpublished one at a time,
         # with its own confirmation (POST /vocabulary/{id}/archive); an archived one is left as it is
         results: Dict[str, Any] = {"rejected": 0, "failed": 0, "skipped": []}
-        words_by_id = {w["id"]: w for w in (await repo.find_words_by_ids(word_ids))}
+        words_by_id = await _words_map(word_ids)
         for wid in word_ids:
             try:
                 w = words_by_id.get(wid)

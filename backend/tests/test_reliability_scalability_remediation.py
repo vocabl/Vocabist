@@ -39,12 +39,14 @@ def test_cr03_get_word_reuses_single_id_by_key_fetch():
 
 def test_cr04_bulk_approve_and_reject_use_batched_find_words_by_ids():
     src = (BACKEND / "admin_routes.py").read_text(encoding="utf-8")
+    wm_blk = src[src.index("async def _words_map("):src.index("async def bulk_approve(")]
     ba_blk = src[src.index("async def bulk_approve("):src.index("async def bulk_reject(")]
     br_blk = src[src.index("async def bulk_reject("):src.index("# M1.5 Verified Indian Exam")]
-    assert "repo.find_words_by_ids(word_ids)" in ba_blk
+    assert "repo.find_words_by_ids(word_ids)" in wm_blk
+    assert "_words_map(word_ids)" in ba_blk
     assert "repo.get_exam_slugs()" in ba_blk
     assert "repo.get_word(" not in ba_blk
-    assert "repo.find_words_by_ids(word_ids)" in br_blk
+    assert "_words_map(word_ids)" in br_blk
     assert "repo.get_word(" not in br_blk
 
 
