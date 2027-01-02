@@ -13,7 +13,8 @@ import { ApiError, adminGet, adminSend } from '@/lib/client/api';
 import { titleCase } from '@/lib/client/format';
 import type { ModelInfo, RouteInfo } from '@/types/api';
 
-const PROTECTED = new Set(['nemotron-lightning', 'nemotron-bolt']);
+const PROTECTED_FALLBACK = new Set(['nemotron-lightning', 'nemotron-bolt']);
+const isProtectedModel = (m: ModelInfo | null | undefined) => !!m && (typeof m.protected === 'boolean' ? m.protected : PROTECTED_FALLBACK.has(m.key));
 
 export default function SettingsPage() {
   const toast = useToast();
@@ -23,8 +24,8 @@ export default function SettingsPage() {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const { can } = useAdmin();
-  // D-11: disabling Nemotron Lightning or Bolt is a protected change (ai.protected, step-up and a reason)
-  const protectedChange = !!pending?.enabled && PROTECTED.has(pending.key);
+  // D-11: disabling a protected model (Lightning, Bolt, or AI_PROTECTED_MODELS) requires ai.protected, step-up and a reason
+  const protectedChange = !!pending?.enabled && isProtectedModel(pending);
 
   const toggle = async () => {
     if (!pending) return;
@@ -53,8 +54,8 @@ export default function SettingsPage() {
     { key: 'cap', header: 'Capabilities', hideOnMobile: true, cell: (m) => m.capabilities.map(titleCase).join(', ') },
     { key: 'on', header: 'Enabled', cell: (m) => (
       <button type="button" role="switch" aria-checked={m.enabled} aria-label={`${m.enabled ? 'Disable' : 'Enable'} ${m.display_name}`}
-        onClick={() => setPending(m)} disabled={!can('ai.configure') || (m.enabled && PROTECTED.has(m.key) && !can('ai.protected'))}
-        title={PROTECTED.has(m.key) ? 'Protected model: changes need ai.protected, re-authentication and a reason' : undefined}
+        onClick={() => setPending(m)} disabled={!can('ai.configure') || (m.enabled && isProtectedModel(m) && !can('ai.protected'))}
+        title={isProtectedModel(m) ? 'Protected model: changes need ai.protected, re-authentication and a reason' : undefined}
         className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${m.enabled ? 'bg-brand' : 'bg-border-strong'}`}>
         <span className={`inline-block h-5 w-5 transform rounded-full bg-surface-2 shadow transition-transform ${m.enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
       </button>

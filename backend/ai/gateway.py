@@ -437,6 +437,10 @@ class Gateway:
         for i, spec in enumerate(chain):
             if spec.provider in blocked:
                 continue
+            if not await health.allow_async(spec.key):
+                attempts.append({"model": spec.key, "reason": "circuit_open", "attempt": i})
+                log.warning("ai fallback: task=%s model=%s skipped (circuit open)", task, spec.key)
+                continue
             provider = get_provider(spec.provider)
             start = time.monotonic()
             res = None
@@ -512,6 +516,10 @@ class Gateway:
         embed_policy = policy.policy_for(task)
         embed_retries = embed_policy.retries if embed_policy.retries is not None else EMBED_RETRIES
         for i, spec in enumerate(chain):
+            if not await health.allow_async(spec.key):
+                attempts.append({"model": spec.key, "reason": "circuit_open", "attempt": i})
+                log.warning("ai fallback: task=%s model=%s skipped (circuit open)", task, spec.key)
+                continue
             provider = get_provider(spec.provider)
             start = time.monotonic()
             res = None
@@ -583,6 +591,9 @@ class Gateway:
         cfg = await state_store.load_config()
         if not registry.is_enabled(spec, cfg.get("models", {})):
             raise NoModelAvailable(f"rerank model '{model_key}' is not enabled")
+        if not await health.allow_async(spec.key):
+            log.warning("ai fallback: task=rerank model=%s skipped (circuit open)", spec.key)
+            raise NoModelAvailable(f"rerank model '{model_key}' temporarily unavailable (circuit open)")
         task = "rerank"
         request_id = uuid.uuid4().hex
         provider = get_provider(spec.provider)
