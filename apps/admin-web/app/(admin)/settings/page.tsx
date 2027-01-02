@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Card, Field, HealthBadge, Skeleton, Textarea } from '@/components/ui/primitives';
 import { useAdmin } from '@/components/shell/AdminContext';
 import { DataTable, PageHeader, type Column } from '@/components/ui/data';
-import { ErrorState, NotAvailable } from '@/components/ui/states';
+import Link from 'next/link';
+import { ErrorState } from '@/components/ui/states';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { useToast } from '@/components/ui/Toast';
 import { useApi } from '@/hooks/useApi';
@@ -79,18 +80,16 @@ export default function SettingsPage() {
       <Card className="mt-6" title="Task routing" padded={false}>
         {routing.loading && !routing.data ? <div className="p-5"><Skeleton className="h-40" /></div> : routing.error ? <ErrorState error={routing.error} onRetry={routing.reload} />
           : <DataTable caption="Task routing" columns={rCols} rows={routing.data!.routing} rowKey={(r) => r.task} />}
-        <p className="px-5 pb-4 text-xs text-muted">Changing the routing order is available in the mobile admin (PUT /api/admin/ai/routing); this site shows it read-only.</p>
+        <p className="px-5 pb-4 text-xs text-muted">Routing is shown read-only here. Changes that demote or remove Nemotron Lightning or Bolt need the ai.protected permission, re-authentication and a reason on the backend.</p>
       </Card>
 
-      <Card className="mt-6" title="Not available">
-        <div className="space-y-3">
-          {[['Announcements', 'The backend has no announcements feature.'],
-            ['Subscription configuration', 'Prices and plans are configured with the payment provider, not in the backend.'],
-            ['Feature flags', 'Features are enabled by backend configuration (environment), which this site never reads or changes.'],
-            ['Administrator list', 'Set on the backend with ADMIN_EMAILS and ADMIN_USER_IDS; not changeable here.']].map(([t, r]) => (
-            <div key={t}><p className="text-sm font-medium text-ink">{t}</p><NotAvailable reason={r!} /></div>
-          ))}
-        </div>
+      <Card className="mt-6" title="Related settings">
+        <ul className="space-y-2 text-sm">
+          <li><Link className="text-brand hover:underline" href="/flags">Feature flags</Link> <span className="text-muted">· server-evaluated switches from a fixed catalogue</span></li>
+          <li><Link className="text-brand hover:underline" href="/announcements">Announcements</Link> <span className="text-muted">· in-app banners, no notifications</span></li>
+          <li><Link className="text-brand hover:underline" href="/admins">Admins and roles</Link> <span className="text-muted">· read-only; roles are set in the hosting environment</span></li>
+          <li className="text-muted">Subscription prices and plans are configured with the payment provider, not here.</li>
+        </ul>
       </Card>
 
       <ConfirmDialog open={!!pending} onClose={() => { setPending(null); setReason(''); }} onConfirm={toggle} busy={busy} danger={!!pending?.enabled}

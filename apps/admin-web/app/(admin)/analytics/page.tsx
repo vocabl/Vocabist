@@ -4,26 +4,17 @@ import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Card, Select, Skeleton } from '@/components/ui/primitives';
 import { DataTable, PageHeader, StatCard, type Column } from '@/components/ui/data';
-import { EmptyState, ErrorState, NotAvailable } from '@/components/ui/states';
+import { EmptyState, ErrorState } from '@/components/ui/states';
 import { useApi } from '@/hooks/useApi';
 import { adminGet } from '@/lib/client/api';
 import { num, pct, titleCase } from '@/lib/client/format';
 import { toSeries } from '@/lib/client/charts';
 import type { Dashboard, Insights, UsageAgg } from '@/types/api';
+import type { Metrics } from '@/types/admin2';
+import { Async, RangePicker, SeriesChart, rangeQuery } from '@/components/admin2/common';
 
 const tooltip = { background: 'rgb(var(--surface-2))', border: '1px solid rgb(var(--border))', borderRadius: 12, color: 'rgb(var(--ink))' };
 const COLORS = ['rgb(var(--brand))', 'rgb(var(--accent))', 'rgb(var(--muted))', 'rgb(var(--success))', 'rgb(var(--border-strong))'];
-
-const LEARNING = [
-  ['User growth', 'registrations per day'],
-  ['Daily active users', 'distinct learners with an answer per day'],
-  ['Monthly active users', 'distinct learners with an answer per 30 days'],
-  ['Retention', 'cohort return rates'],
-  ['Words practised', 'distinct words answered per day (the daily-goal definition)'],
-  ['New words learned', 'first-time words per day'],
-  ['Reviews completed', 'review answers per day'],
-  ['Content and feature usage', 'opens of situations, comparisons, reading, speaking'],
-] as const;
 
 function HBar({ data, label }: { data: { name: string; value: number }[]; label: string }) {
   if (!data.length) return <EmptyState title="No requests recorded" />;
@@ -47,6 +38,9 @@ export default function AnalyticsPage() {
   const usage = useApi('usage', (s) => adminGet<UsageAgg>('ai/usage', undefined, s));
   const insights = useApi(`insights:${days}`, (s) => adminGet<Insights>('ai/insights', { days }, s));
   const dash = useApi('dashboard', (s) => adminGet<Dashboard>('dashboard', undefined, s));
+  const [learnDays, setLearnDays] = useState(30);
+  const lq = rangeQuery(learnDays);
+  const learning = useApi(`learning:${lq.from}:${lq.to}`, (s) => adminGet<Metrics>('metrics', lq, s));
   const u = usage.data;
   const v = dash.data?.vocabulary;
   const vocabPie = v ? toSeries({ Published: v.published, 'Pending review': v.review, Draft: v.draft, Archived: v.archived }).filter((x) => x.value > 0) : [];
@@ -63,7 +57,7 @@ export default function AnalyticsPage() {
   return (
     <>
       <PageHeader title="Analytics" crumbs={[{ label: 'Overview', href: '/' }, { label: 'Analytics' }]}
-        description="Only figures the backend records. Nothing is estimated or extrapolated." />
+        description="Only figures the backend records. Nothing is estimated or extrapolated. Learning figures are aggregates across all accounts." />
 
       <h2 className="mb-3 font-display text-2xl font-semibold">AI usage</h2>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -129,21 +123,26 @@ export default function AnalyticsPage() {
       </Card>
 
       <h2 className="mb-3 mt-8 font-display text-2xl font-semibold">Learning and engagement</h2>
-      <Card>
-        <p className="mb-4 text-sm text-muted">
-          Words practised follows the app’s daily-goal definition: answered questions only. Reading, looking up, saving, speaking and listening are not
-          counted. The backend has no admin analytics endpoint yet, so these are not shown rather than estimated.
-        </p>
-        <div className="grid gap-4 md:grid-cols-2">
-          {LEARNING.map(([name, def]) => (
-            <div key={name} className="rounded-xl border border-border p-4">
-              <p className="text-sm font-medium text-ink">{name}</p>
-              <p className="mb-2 text-xs text-muted">{def}</p>
-              <NotAvailable reason="Needs a backend endpoint (docs/ADMIN_WEB_ARCHITECTURE.md)." />
-            </div>
-          ))}
-        </div>
-      </Card>
+      <div className="mb-3 flex justify-end"><RangePicker value={learnDays} onChange={setLearnDays} id="learn-range" /></div>
+      <Async state={learning} skeleton="h-72">
+        {(m) => (
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card title="Active learners per day"><SeriesChart data={m.daily} label="Active learners per day" series={[{ key: 'active_users', label: 'Active learners' }]} /></Card>
+            <Card title="Answers per day"><SeriesChart data={m.daily} label="Answers per day"
+              series={[{ key: 'new_word_answers', label: 'New words' }, { key: 'review_answers', label: 'Reviews' }, { key: 'correct_answers', label: 'Correct' }]} /></Card>
+            <Card title="Registrations per day"><SeriesChart data={m.daily} label="Registrations per day" series={[{ key: 'registrations', label: 'New accounts' }]} /></Card>
+            <Card title="Summary">
+              <ul className="space-y-2 text-sm">
+                <li className="flex justify-between"><span>Daily / weekly / monthly active</span><span className="tabular-nums">{num(m.active_users.dau)} / {num(m.active_users.wau)} / {num(m.active_users.mau)}</span></li>
+                <li className="flex justify-between"><span>Words in progress</span><span className="tabular-nums">{num(m.vocabulary_progress.words_in_progress)}</span></li>
+                <li className="flex justify-between"><span>Words mastered (in range)</span><span className="tabular-nums">{num(m.vocabulary_progress.words_mastered)} ({num(m.vocabulary_progress.mastered_in_range)})</span></li>
+                <li className="flex justify-between"><span>Game sessions</span><span className="tabular-nums">{m.games.available === false ? 'Not available' : num(m.games.sessions)}</span></li>
+              </ul>
+              <p className="mt-3 text-xs text-muted">Active = {m.active_users.definition}. An answer on a word the learner had seen before counts as a review. Days are UTC.</p>
+            </Card>
+          </div>
+        )}
+      </Async>
     </>
   );
 }

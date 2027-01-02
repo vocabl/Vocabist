@@ -1,130 +1,159 @@
 'use client';
 
 import Link from 'next/link';
-import { Activity, BookOpen, Bot, MessagesSquare, Split, Users } from 'lucide-react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { useState } from 'react';
+import { Activity, AlertTriangle, BookOpen, Bot, Gamepad2, UserPlus, Users } from 'lucide-react';
 import { Card, HealthBadge, Skeleton } from '@/components/ui/primitives';
-import { PageHeader, StatCard } from '@/components/ui/data';
+import { DataTable, PageHeader, StatCard, type Column } from '@/components/ui/data';
 import { ErrorState, NotAvailable } from '@/components/ui/states';
+import { Async, RangePicker, SeriesChart, rangeQuery } from '@/components/admin2/common';
+import { useAdmin } from '@/components/shell/AdminContext';
 import { useApi } from '@/hooks/useApi';
 import { adminGet, request } from '@/lib/client/api';
-import { num, pct } from '@/lib/client/format';
-import { countByStatus } from '@/lib/client/content';
-import type { AdminComparison, AdminScenario, Dashboard, Health } from '@/types/api';
+import { dateOnly, num, pct, titleCase } from '@/lib/client/format';
+import type { Dashboard, Health } from '@/types/api';
+import type { Metrics } from '@/types/admin2';
 
-const MISSING_USERS = 'The backend has no endpoint for user counts, registrations or active users (see docs/ADMIN_WEB_ARCHITECTURE.md, "Missing backend capabilities").';
+type Retention = Metrics['retention'][number];
+
+function NeedsAttention({ m, dash, health }: { m: Metrics | null; dash: Dashboard | null; health: Health | null }) {
+  const items: { text: string; href?: string }[] = [];
+  const failed = (m?.generation_jobs?.FAILED ?? 0) + (m?.generation_jobs?.PARTIAL ?? 0);
+  if (failed) items.push({ text: `${failed} generation job(s) failed or stopped part-way in this range`, href: '/jobs' });
+  if (dash?.jobs?.failed) items.push({ text: `${dash.jobs.failed} of the last 100 generation jobs failed`, href: '/jobs' });
+  const unavailable = (dash?.providers ?? []).filter((p) => p.status === 'UNAVAILABLE');
+  if (unavailable.length) items.push({ text: `${unavailable.length} AI model(s) unavailable: ${unavailable.map((p) => p.display_name).join(', ')}`, href: '/ai' });
+  if (health && !health.readiness.ok) items.push({ text: 'The API readiness check is failing', href: '/health' });
+  if (dash && dash.vocabulary.review) items.push({ text: `${num(dash.vocabulary.review)} words awaiting review`, href: '/vocabulary' });
+  if (!items.length) return null;
+  return (
+    <Card title={<span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-warning" aria-hidden />Needs attention</span>} className="mb-6">
+      <ul className="divide-y divide-border">
+        {items.map((i) => (
+          <li key={i.text} className="flex items-center justify-between gap-3 py-2 text-sm">
+            <span className="text-ink">{i.text}</span>
+            {i.href ? <Link href={i.href} className="shrink-0 text-brand hover:underline">Open</Link> : null}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
 
 export default function Overview() {
-  const dash = useApi('dashboard', (s) => adminGet<Dashboard>('dashboard', undefined, s));
-  const scen = useApi('scenarios', (s) => adminGet<{ scenarios: AdminScenario[]; total: number }>('scenarios', undefined, s));
-  const comp = useApi('comparisons', (s) => adminGet<{ comparisons: AdminComparison[]; total: number }>('comparisons', undefined, s));
+  const { can } = useAdmin();
+  const [days, setDays] = useState(30);
+  const q = rangeQuery(days);
+  const metrics = useApi(`metrics:${q.from}:${q.to}`, (s) => adminGet<Metrics>('metrics', q, s));
+  const dash = useApi(can('content.read') || can('ai.read') ? 'dashboard' : null, (s) => adminGet<Dashboard>('dashboard', undefined, s));
   const health = useApi('health', (s) => request<Health>('/api/health', { signal: s }));
+  const m = metrics.data;
 
-  const v = dash.data?.vocabulary;
-  const sc = countByStatus(scen.data?.scenarios ?? []);
-  const cc = countByStatus(comp.data?.comparisons ?? []);
-  const chart = v ? [
-    { name: 'Published', Vocabulary: v.published, Situations: sc.PUBLISHED ?? 0, Comparisons: cc.PUBLISHED ?? 0 },
-    { name: 'Pending review', Vocabulary: v.review, Situations: sc.REVIEW ?? 0, Comparisons: cc.REVIEW ?? 0 },
-    { name: 'Draft', Vocabulary: v.draft, Situations: sc.DRAFT ?? 0, Comparisons: cc.DRAFT ?? 0 },
-    { name: 'Archived', Vocabulary: v.archived, Situations: sc.ARCHIVED ?? 0, Comparisons: cc.ARCHIVED ?? 0 },
-  ] : [];
+  const retCols: Column<Retention>[] = [
+    { key: 'w', header: 'Cohort (week of sign-up)', cell: (r) => dateOnly(r.cohort_week) },
+    { key: 's', header: 'Accounts', cell: (r) => num(r.size) },
+    { key: 'r1', header: 'Active in week 2', cell: (r) => (r.size ? pct((100 * r.returned_week_1) / r.size) : '—') },
+    { key: 'r4', header: 'Active in week 5', cell: (r) => (r.size ? pct((100 * r.returned_week_4) / r.size) : '—') },
+  ];
 
   return (
     <>
-      <PageHeader title="Overview" description="Live figures from the Vocabist backend. Metrics the backend does not provide are marked as not available." />
+      <PageHeader title="Overview" description="Live aggregate figures from the Vocabist database. Nothing is estimated; days are UTC."
+        actions={<RangePicker value={days} onChange={setDays} />} />
+
+      <NeedsAttention m={m} dash={dash.data} health={health.data} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {dash.loading ? [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[118px]" />) : dash.error ? null : (
+        {metrics.loading && !m ? [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[118px]" />) : m ? (
           <>
-            <StatCard label="Vocabulary" icon={<BookOpen className="h-5 w-5" aria-hidden />} value={num(v?.total)}
-              hint={`${num(v?.published)} published · ${num(v?.review)} pending review`} />
-            <StatCard label="Real-world situations" icon={<MessagesSquare className="h-5 w-5" aria-hidden />}
-              value={scen.error ? '—' : num(scen.data?.total)} hint={scen.error ? scen.error.message : `${num(sc.PUBLISHED ?? 0)} published · ${num(sc.REVIEW ?? 0)} pending review`} />
-            <StatCard label="Confused-word sets" icon={<Split className="h-5 w-5" aria-hidden />}
-              value={comp.error ? '—' : num(comp.data?.total)} hint={comp.error ? comp.error.message : `${num(cc.PUBLISHED ?? 0)} published · ${num(cc.REVIEW ?? 0)} pending review`} />
-            <StatCard label="AI requests today" tone="accent" icon={<Bot className="h-5 w-5" aria-hidden />} value={num(dash.data?.ai.requests_today)}
-              hint={`${pct(dash.data?.ai.success_rate)} success · ${num(dash.data?.ai.requests_week)} this week`} />
+            <StatCard label="Registered accounts" icon={<Users className="h-5 w-5" aria-hidden />} value={num(m.users_total)}
+              hint={`${num(m.registrations_in_range)} new in range`} />
+            <StatCard label="Daily active" icon={<Activity className="h-5 w-5" aria-hidden />} value={num(m.active_users.dau)}
+              hint={`${num(m.active_users.wau)} weekly · ${num(m.active_users.mau)} monthly`} />
+            <StatCard label="Words mastered" icon={<BookOpen className="h-5 w-5" aria-hidden />} value={num(m.vocabulary_progress.words_mastered)}
+              hint={`${num(m.vocabulary_progress.mastered_in_range)} in range · ${num(m.vocabulary_progress.reviews_due_now)} reviews due now`} />
+            <StatCard label="Game sessions" tone="accent" icon={<Gamepad2 className="h-5 w-5" aria-hidden />}
+              value={m.games.available === false ? '—' : num(m.games.sessions)}
+              hint={m.games.available === false ? 'Games tables not available (migration 037)' : `${num(m.games.players)} players · ${num(m.games.completed)} completed`} />
           </>
-        )}
+        ) : null}
       </div>
-      {dash.error ? <Card className="mt-4"><ErrorState error={dash.error} onRetry={dash.reload} /></Card> : null}
+      {metrics.error ? <Card className="mt-4"><ErrorState error={metrics.error} onRetry={metrics.reload} title="Platform figures are unavailable" /></Card> : null}
+      {m ? <p className="mt-2 text-xs text-muted">Active = {m.active_users.definition}.</p> : null}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <Card title="Content by status" className="lg:col-span-2">
-          {dash.loading ? <Skeleton className="h-64" /> : chart.length ? (
-            <div className="h-64" role="img" aria-label="Bar chart of vocabulary, situations and comparisons by status">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chart} margin={{ left: -10, right: 8, top: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--border))" vertical={false} />
-                  <XAxis dataKey="name" tick={{ fill: 'rgb(var(--muted))', fontSize: 12 }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: 'rgb(var(--muted))', fontSize: 12 }} axisLine={false} tickLine={false} allowDecimals={false} />
-                  <Tooltip contentStyle={{ background: 'rgb(var(--surface-2))', border: '1px solid rgb(var(--border))', borderRadius: 12, color: 'rgb(var(--ink))' }} />
-                  <Bar dataKey="Vocabulary" fill="rgb(var(--brand))" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Situations" fill="rgb(var(--accent))" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Comparisons" fill="rgb(var(--muted))" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          ) : <NotAvailable reason="Content counts could not be loaded." />}
+      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+        <Card title="Learning activity" className="xl:col-span-2">
+          <Async state={metrics} skeleton="h-64">
+            {(d) => <SeriesChart data={d.daily} label="Daily learning activity"
+              series={[{ key: 'answers', label: 'Answers' }, { key: 'review_answers', label: 'Review answers' },
+                { key: 'active_users', label: 'Active learners' }]} />}
+          </Async>
         </Card>
+        <Card title="Registrations">
+          <Async state={metrics} skeleton="h-64">
+            {(d) => <SeriesChart data={d.daily} label="New registrations per day" series={[{ key: 'registrations', label: 'New accounts' }]} />}
+          </Async>
+        </Card>
+      </div>
 
-        <Card title="Platform status" actions={<Link href="/health" className="text-xs text-brand hover:underline">Details</Link>}>
-          {health.loading ? <Skeleton className="h-40" /> : health.error ? <ErrorState error={health.error} onRetry={health.reload} /> : (
-            <ul className="space-y-3 text-sm">
-              <StatusRow label="API (liveness)" ok={!!health.data?.liveness.ok} extra={health.data?.liveness.latency_ms != null ? `${health.data.liveness.latency_ms} ms` : undefined} />
-              <StatusRow label="API (readiness)" ok={!!health.data?.readiness.ok} />
-              <StatusRow label="Database" ok={health.data?.readiness.database === true} unknown={health.data?.readiness.database === null} />
-              <StatusRow label="NVIDIA AI key" ok={dash.data?.nvidia_configured === true} unknown={!dash.data} />
-              <StatusRow label="AI jobs failed (last 100)" ok={(dash.data?.jobs.failed ?? 0) === 0} unknown={!dash.data} extra={num(dash.data?.jobs.failed)} />
-            </ul>
-          )}
+      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+        <Card title="Retention by sign-up week" className="xl:col-span-2" padded={false}>
+          <Async state={metrics} empty={(d) => !d.retention.length}>
+            {(d) => <DataTable caption="Retention by cohort" columns={retCols} rows={d.retention} rowKey={(r) => r.cohort_week} />}
+          </Async>
+        </Card>
+        <Card title="Content pipeline">
+          <Async state={metrics}>
+            {(d) => (
+              <ul className="space-y-2 text-sm">
+                {Object.entries(d.content_status).map(([k, v]) => (
+                  <li key={k} className="flex justify-between"><span className="text-ink-2">Words · {titleCase(k)}</span><span className="tabular-nums">{num(v)}</span></li>
+                ))}
+                {d.generation_jobs.available === false ? <li className="text-xs text-muted">Generation job history is not available (migration 027).</li>
+                  : Object.entries(d.generation_jobs).map(([k, v]) => (
+                    <li key={k} className="flex justify-between"><span className="text-ink-2">Generation jobs · {titleCase(k)}</span><span className="tabular-nums">{num(v as number)}</span></li>
+                  ))}
+                {can('content.read') ? <li><Link className="text-brand hover:underline" href="/vocabulary">Open the review queue</Link></li> : null}
+              </ul>
+            )}
+          </Async>
         </Card>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card title={<span className="flex items-center gap-2"><Users className="h-4 w-4" aria-hidden />Users and engagement</span>}>
-          <div className="space-y-3">
-            {['Registered users', 'New registrations', 'Daily active users', 'Monthly active users', 'Active learners'].map((m) => (
-              <div key={m} className="flex flex-col gap-1 border-b border-border pb-3 last:border-0 last:pb-0">
-                <span className="text-sm font-medium text-ink">{m}</span>
-                <NotAvailable reason={MISSING_USERS} />
-              </div>
-            ))}
-          </div>
+        <Card title={<span className="flex items-center gap-2"><Bot className="h-4 w-4" aria-hidden />AI today</span>}>
+          {!can('ai.read') ? <NotAvailable reason="Your role does not include AI information." /> : (
+            <Async state={dash}>
+              {(d) => (
+                <div className="space-y-3 text-sm">
+                  <p className="text-ink-2">{num(d.ai.requests_today)} requests today · {pct(d.ai.success_rate)} success · {pct(d.ai.fallback_rate)} fallbacks</p>
+                  <ul className="divide-y divide-border">
+                    {d.providers.filter((p) => p.lifecycle !== 'retired').slice(0, 8).map((p) => (
+                      <li key={p.key} className="flex items-center justify-between py-1.5">
+                        <span>{p.display_name}</span>
+                        <HealthBadge state={p.status === 'AVAILABLE' ? 'ok' : p.status === 'UNAVAILABLE' ? 'bad' : 'unknown'}
+                          okText="Available" badText="Unavailable" />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </Async>
+          )}
         </Card>
-        <Card title={<span className="flex items-center gap-2"><Activity className="h-4 w-4" aria-hidden />Review queue</span>}>
-          <ul className="divide-y divide-border text-sm">
-            <QueueRow href="/vocabulary" label="Vocabulary pending review" n={v?.review} />
-            <QueueRow href="/situations?status=REVIEW" label="Situations pending review" n={scen.data ? sc.REVIEW ?? 0 : undefined} />
-            <QueueRow href="/comparisons?status=REVIEW" label="Confused-word sets pending review" n={comp.data ? cc.REVIEW ?? 0 : undefined} />
-            <QueueRow href="/vocabulary" label="AI-generated vocabulary (all statuses)" n={v?.ai_generated} />
-          </ul>
-          <p className="mt-3 text-xs text-muted">Nothing is published automatically: each item needs an editor&apos;s review and a Publish action.</p>
+        <Card title={<span className="flex items-center gap-2"><UserPlus className="h-4 w-4" aria-hidden />System health</span>}>
+          <Async state={health}>
+            {(h) => (
+              <ul className="space-y-2 text-sm">
+                <li className="flex justify-between"><span>API liveness</span><HealthBadge state={h.liveness.ok ? 'ok' : 'bad'} /></li>
+                <li className="flex justify-between"><span>API readiness</span><HealthBadge state={h.readiness.ok ? 'ok' : 'bad'} /></li>
+                <li className="flex justify-between"><span>Database</span><HealthBadge state={h.readiness.database === null ? 'unknown' : h.readiness.database ? 'ok' : 'bad'} /></li>
+                <li className="flex justify-between"><span>NVIDIA configured</span><HealthBadge state={h.readiness.nvidia_configured === null ? 'unknown' : h.readiness.nvidia_configured ? 'ok' : 'bad'} okText="Yes" badText="No" /></li>
+              </ul>
+            )}
+          </Async>
         </Card>
       </div>
     </>
-  );
-}
-
-function StatusRow({ label, ok, unknown, extra }: { label: string; ok: boolean; unknown?: boolean; extra?: string }) {
-  return (
-    <li className="flex items-center justify-between gap-3">
-      <span className="text-ink-2">{label}</span>
-      <span className="flex items-center gap-2">
-        {extra ? <span className="tabular-nums text-muted">{extra}</span> : null}
-        <HealthBadge state={unknown ? 'unknown' : ok ? 'ok' : 'bad'} />
-      </span>
-    </li>
-  );
-}
-
-function QueueRow({ href, label, n }: { href: string; label: string; n: number | undefined }) {
-  return (
-    <li>
-      <Link href={href} className="flex items-center justify-between py-2.5 hover:text-brand">
-        <span>{label}</span><span className="tabular-nums font-medium">{n === undefined ? '—' : num(n)}</span>
-      </Link>
-    </li>
   );
 }

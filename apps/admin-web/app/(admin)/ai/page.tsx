@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { Badge, Card, HealthBadge, Skeleton } from '@/components/ui/primitives';
 import { DataTable, Facts, PageHeader, StatCard, Tabs, type Column } from '@/components/ui/data';
-import { ErrorState, NotAvailable } from '@/components/ui/states';
+import { EmptyState, ErrorState, NotAvailable } from '@/components/ui/states';
+import { Timeline } from '@/components/admin2/common';
 import { useApi } from '@/hooks/useApi';
 import { adminGet } from '@/lib/client/api';
 import ModelHealthTab from './ModelHealth';
@@ -12,11 +13,12 @@ import type {
   AiBenchmark, AiBenchmarkModel, AiBudget, AiHealth, AiProviderGroup, Lifecycle, ModelInfo, RouteInfo, UsageAgg, UsageBucket,
 } from '@/types/api';
 
-type Tab = 'models' | 'routing' | 'usage' | 'providers' | 'health' | 'benchmark';
+type Tab = 'models' | 'routing' | 'usage' | 'providers' | 'health' | 'benchmark' | 'audit' | 'raman';
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'models', label: 'Models' }, { key: 'routing', label: 'Routing' }, { key: 'usage', label: 'Usage' },
   { key: 'providers', label: 'Providers & health' }, { key: 'health', label: 'Model health' }, { key: 'benchmark', label: 'Benchmark' },
+  { key: 'audit', label: 'Settings history' }, { key: 'raman', label: 'Raman' },
 ];
 
 const LIFECYCLE_TONE: Record<Lifecycle, 'success' | 'neutral' | 'warning' | 'danger'> = {
@@ -37,7 +39,7 @@ function ModelsTab() {
   const cols: Column<ModelInfo>[] = [
     { key: 'name', header: 'Model', cell: (m) => (
       <div>
-        <p className="font-medium text-ink">{m.display_name}</p>
+        <p className="font-medium text-ink">{m.display_name} {m.protected ? <Badge tone="accent">Protected</Badge> : null}</p>
         <p className="text-xs text-muted">{m.model_id}</p>
         {m.family ? <p className="text-xs text-muted">{m.family}</p> : null}
       </div>
@@ -284,13 +286,48 @@ function BenchmarkTab() {
   );
 }
 
+// --------------------------------------------------------------------------- settings audit
+type SettingsAudit = { key: string; action: string; actor: string; changed_at: string; old_version?: number | null; new_version?: number | null;
+  reason?: string | null };
+function AuditTab() {
+  const a = useApi('ai-settings-audit', (s) => adminGet<{ audit: SettingsAudit[] }>('ai/settings/audit', { limit: 200 }, s));
+  return (
+    <Card title="AI settings history" padded={false}>
+      {a.loading && !a.data ? <div className="p-5"><Skeleton className="h-40" /></div> : a.error ? <ErrorState error={a.error} onRetry={a.reload} />
+        : a.data?.audit.length ? (
+          <div className="p-5"><Timeline entries={a.data.audit.map((x) => ({ at: x.changed_at, action: `${x.key} · ${x.action}`, actor: x.actor,
+            reason: x.reason, subject: x.new_version ? `v${x.old_version ?? 0} → v${x.new_version}` : null }))} /></div>)
+        : <EmptyState title="No recorded AI setting changes" description="History exists only where the AI settings are stored in the database (migration 029)." />}
+    </Card>
+  );
+}
+
+// --------------------------------------------------------------------------- Raman (aggregate counts only)
+function RamanTab() {
+  const r = useApi('raman-metrics', (s) => adminGet<{ feedback: Record<string, number | string>; scope: string; privacy: string;
+    turn_metrics: { available: boolean; reason: string } }>('raman/metrics', undefined, s));
+  return (
+    <Card title="Raman (aggregate counts only)">
+      {r.loading && !r.data ? <Skeleton className="h-24" /> : r.error ? <ErrorState error={r.error} onRetry={r.reload} /> : r.data ? (
+        <div className="space-y-3 text-sm">
+          <div className="grid gap-4 sm:grid-cols-3">
+            {(['total', 'helpful', 'not_helpful'] as const).map((k) => <StatCard key={k} label={`Feedback · ${titleCase(k)}`} value={String(r.data!.feedback[k])} />)}
+          </div>
+          <p className="text-xs text-muted">{r.data.scope} Counts below 10 are shown as “&lt;10”.</p>
+          <p className="text-xs text-muted">{r.data.privacy}</p>
+          <p className="text-xs text-muted">{r.data.turn_metrics.reason}</p>
+        </div>) : null}
+    </Card>
+  );
+}
+
 // --------------------------------------------------------------------------- page
 export default function AiPlatformPage() {
   const [tab, setTab] = useState<Tab>('models');
   return (
     <>
       <PageHeader title="AI platform" crumbs={[{ label: 'Overview', href: '/' }, { label: 'AI platform' }]}
-        description="Models, routing, usage and the latest benchmark. Routing and budgets are read-only here (change them in the mobile admin, which validates and records them). Model health can be checked and configured on the Model health tab." />
+        description="Models, routing, usage, health, settings history and aggregate Raman figures. Nemotron Lightning and Bolt are protected: disabling, removing or demoting them needs the ai.protected permission, re-authentication, a reason and a safe fallback." />
       <Tabs<Tab> label="AI platform sections" tabs={TABS} value={tab} onChange={setTab} />
       {tab === 'models' ? <ModelsTab /> : null}
       {tab === 'routing' ? <RoutingTab /> : null}
@@ -298,6 +335,8 @@ export default function AiPlatformPage() {
       {tab === 'providers' ? <ProvidersTab /> : null}
       {tab === 'health' ? <ModelHealthTab /> : null}
       {tab === 'benchmark' ? <BenchmarkTab /> : null}
+      {tab === 'audit' ? <AuditTab /> : null}
+      {tab === 'raman' ? <RamanTab /> : null}
     </>
   );
 }
