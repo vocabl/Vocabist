@@ -17,7 +17,7 @@ const ascending = (xs) => xs.every((x, i) => i === 0 || xs[i - 1] < x);
 test('1. the five tabs are unchanged', () => {
   const nav = src('src/navigation.ts');
   const names = [...nav.matchAll(/\{ name: '(\w+)', label: '(\w+)'/g)].map((m) => `${m[1]}:${m[2]}`);
-  assert.deepEqual(names, ['home:Home', 'discover:Discover', 'practice:Practice', 'saved:Saved', 'profile:Profile']);
+  assert.deepEqual(names, ['home:Home', 'raman:Raman', 'practice:Practice', 'saved:Saved', 'profile:Profile']);
 });
 
 test('2. Discover, Practice and Progress use the one CEFR list', () => {

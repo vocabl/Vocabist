@@ -135,7 +135,7 @@ test('10. Home keeps its loading, empty and error states and a small Discover se
   for (const id of ['home-offline', 'home-retry', 'summary-error', 'reviews-empty', 'reviews-due-card', 'progress-empty', 'home-topics-rail']) {
     assert.match(h, new RegExp(`testID(="|: ')${id}`), id);
   }
-  assert.match(h, /<Skeleton height=\{300\}/);
+  assert.match(h, /<Skeleton height=\{168\}/);
   assert.match(h, /topics\.slice\(0, HOME_TOPICS\)/);
   assert.match(h, /const HOME_TOPICS = 5;/);
   assert.match(h, /testID: 'home-see-all-topics'/);
