@@ -21,10 +21,13 @@ api_env() {
   # shellcheck disable=SC1091
   source "$WORK/env"
   export DB_BACKEND=supabase SUPABASE_URL="http://127.0.0.1:54321" SUPABASE_SERVICE_ROLE_KEY="$E2E_SERVICE_JWT"
-  export ADMIN_EMAILS="e2e-admin@example.com" VOCABIST_AI_STATE_DIR="$WORK/ai-state" PYTHONUNBUFFERED=1
+  export ADMIN_EMAILS="e2e-admin@example.com,e2e-admin2@example.com" VOCABIST_AI_STATE_DIR="$WORK/ai-state" PYTHONUNBUFFERED=1
   # Admin 2.0 roles fail closed: the throwaway e2e admin (seeded by "up" with this fixed id) is the stack's
   # super_admin. ADMIN_USER_IDS stays unset so the e2e keeps checking that an unverified admin is refused.
   export ADMIN_ROLES="user_e2eadmin0001:super_admin"
+  # in-app roles (migration 047) on, so the e2e checks exercise the PostgreSQL role store through PostgREST;
+  # user_e2eadmin0002 is a second allowlisted administrator without any role (the target of those checks)
+  export ADMIN_IN_APP_ROLES=true
   unset NVIDIA_API_KEY NVIDIA_API_BASE_URL AZURE_SPEECH_KEY AZURE_SPEECH_REGION || true
   if [ "${1:-}" = "stub" ]; then
     export NVIDIA_API_KEY="e2e-stub-key-not-real" NVIDIA_API_BASE_URL="http://127.0.0.1:9911/v1"  # secret-check: allow (local stub, not a key)
@@ -101,7 +104,9 @@ SQL
       042_games_expansion.sql \
       043_harden_increment_user_xp.sql \
       044_durable_xp_idempotency.sql \
-      045_admin_security_foundation.sql; do
+      045_admin_security_foundation.sql \
+      046_admin_platform.sql \
+      047_admin_roles_and_exam_review.sql; do
       log "migration proposed/$f"
       psql "$PGURL" -v ON_ERROR_STOP=1 -q -f "$ROOT/backend/migrations/proposed/$f" >/dev/null
     done
@@ -118,6 +123,9 @@ PY
     psql "$PGURL" -v ON_ERROR_STOP=1 -q -v h="$ADMIN_HASH" <<'SQL'
 INSERT INTO public.users (user_id, email, name, password_hash, email_verified)
 VALUES ('user_e2eadmin0001', 'e2e-admin@example.com', 'E2E Admin', :'h', false)
+ON CONFLICT (user_id) DO NOTHING;
+INSERT INTO public.users (user_id, email, name, password_hash, email_verified)
+VALUES ('user_e2eadmin0002', 'e2e-admin2@example.com', 'E2E Admin Two', NULL, true)
 ON CONFLICT (user_id) DO NOTHING;
 SQL
     SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"

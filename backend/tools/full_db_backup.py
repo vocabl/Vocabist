@@ -50,7 +50,7 @@ PUBLIC_MANIFEST = "manifest.public.json"
 CHECKSUMS = "SHA256SUMS"
 IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,62}$")
 
-# Key repository migration milestones (001-045) detected via schema objects.
+# Key repository migration milestones (001-046) detected via schema objects.
 MIGRATION_PROBES = [
     ("001_reference_tables", "SELECT to_regclass('public.topics') IS NOT NULL AND to_regclass('public.exams') IS NOT NULL"),
     ("002_word_tables", "SELECT to_regclass('public.words') IS NOT NULL"),
@@ -79,6 +79,8 @@ MIGRATION_PROBES = [
     ("043_increment_user_xp_hardened", "SELECT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='increment_user_xp' AND 'search_path=pg_catalog' = ANY(p.proconfig))"),
     ("044_xp_award_ledger", "SELECT to_regclass('public.xp_award_ledger') IS NOT NULL AND to_regprocedure('public.award_xp_idempotent(text,text,integer)') IS NOT NULL"),
     ("045_admin_security_foundation", "SELECT to_regclass('public.admin_action_log') IS NOT NULL AND to_regclass('public.admin_step_up_grants') IS NOT NULL"),
+    ("046_admin_platform", "SELECT to_regclass('public.platform_flags') IS NOT NULL AND to_regprocedure('public.admin_metrics(date,date)') IS NOT NULL"),
+    ("047_admin_roles_and_exam_review", "SELECT to_regclass('public.admin_role_assignments') IS NOT NULL AND to_regclass('public.exam_review_events') IS NOT NULL"),
 ]
 
 

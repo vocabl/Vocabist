@@ -243,6 +243,8 @@ async def observe_role_map(store, ctx_version: str) -> None:
     import admin_store
     if ctx_version in _OBSERVED_ROLE_MAPS:
         return
+    # claimed before the first await: concurrent first requests of a process must not each record the change
+    _OBSERVED_ROLE_MAPS.add(ctx_version)
     cfg = admin_rbac.role_config()
     current = {u: sorted(r) for u, r in cfg.assignments.items()}
     try:
@@ -316,7 +318,7 @@ def build_admin_router(repo, get_current_user):
             raise HTTPException(status_code=401, detail={
                 "code": "admin_session_expired",
                 "message": "Your admin session has ended. Sign in again to continue."})
-        ctx = admin_rbac.context_for(user)
+        ctx = await admin_rbac.context_for_async(user, store)
         ctx.session = session
         request.state.admin_ctx = ctx
         await observe_role_map(store, ctx.role_map_version)
@@ -331,6 +333,9 @@ def build_admin_router(repo, get_current_user):
             raise _forbidden("permission_required", "Your role does not include this action.", permission=perm)
         if perm in admin_rbac.STEP_UP_PERMISSIONS:
             await _require_step_up(ctx, session, perm)
+        if key[0] != "GET":
+            for guard in router.admin_deps["mutation_guards"]:
+                await guard(request, key)
         return user
 
     async def require_extra_permission(request: Request, perm: str) -> None:
@@ -370,7 +375,8 @@ def build_admin_router(repo, get_current_user):
                 "message": "This action needs the admin audit log, which is unavailable (migration 045). Nothing changed."})
 
     router.admin_deps = {"store": store, "get_current_admin": get_current_admin, "audit": _admin_audit,
-                    "audit_required": _audit_required, "require_extra_permission": require_extra_permission}
+                    "audit_required": _audit_required, "require_extra_permission": require_extra_permission,
+                    "mutation_guards": []}
 
     # ------------------------------------------------------------------ #
     # whoami: identity, roles, permissions, admin session and step-up state
@@ -380,7 +386,7 @@ def build_admin_router(repo, get_current_user):
         if not is_admin_user(user):
             return {"is_admin": False, "email": user.get("email")}
         session = getattr(request.state, "session", None)
-        ctx = admin_rbac.context_for(user)
+        ctx = await admin_rbac.context_for_async(user, store)
         exp = admin_rbac.admin_session_expires_at(session)
         step_up_until = None
         try:
@@ -400,6 +406,8 @@ def build_admin_router(repo, get_current_user):
                                                     str(user.get("user_id") or "")) and admin_stepup.google_client_ids())))
                                 if ok],
             "role_map_version": ctx.role_map_version,
+            "role_sources": {"environment": ctx.extra.get("env_roles", []), "app": ctx.extra.get("app_roles", [])},
+            "in_app_roles": ctx.extra.get("in_app_roles", "off"),
             "configuration_problems": (
                 (["This administrator has no role in ADMIN_ROLES, so it holds no permission. "
                   "A super_admin adds the role in the hosting environment (blueprint section 8.1.1)."]
@@ -449,11 +457,17 @@ def build_admin_router(repo, get_current_user):
             if not await verify_password_async(pw, admin.get("password_hash")):
                 await refuse("wrong_password", "That password is not correct.")
         elif method == "google":
+            claims: Dict[str, Any] = {}
             try:
-                await admin_stepup.verify_google_token(str((body or {}).get("id_token") or ""), user=admin,
-                                                       session_token_hash=session["session_token"])
+                claims = await admin_stepup.verify_google_token(str((body or {}).get("id_token") or ""), user=admin,
+                                                                session_token_hash=session["session_token"])
             except admin_stepup.StepUpError as e:
                 await refuse(e.code, e.message)
+            try:
+                # each step-up nonce works once: a replayed token (same nonce) is refused
+                await rate_limit.consume(repo, "admin_step_up_nonce", str(claims.get("nonce") or ""))
+            except HTTPException:
+                await refuse("google_replayed", "This Google sign-in was already used. Sign in with Google again.")
         else:
             raise HTTPException(status_code=422, detail="method must be password or google")
         grant = admin_stepup.make_grant(ctx, session, method)
@@ -650,6 +664,7 @@ def build_admin_router(repo, get_current_user):
             # per-task quarantines (router.TASK_QUARANTINE): the model is never routed to these tasks
             m["quarantined_tasks"] = {t: r for t, q in ai_router.TASK_QUARANTINE.items()
                                       for k, r in q.items() if k == m["key"]}
+            m["protected"] = protected_models.is_protected(m["key"])
             if rec.get("status") and rec.get("status") != "UNKNOWN" and not d.get("retired"):
                 d["monitor_status"] = rec.get("status")
                 d["healthy"] = rec.get("status") == "AVAILABLE"
@@ -1215,6 +1230,12 @@ def build_admin_router(repo, get_current_user):
     # Track B content (listening, drills, word collections; migration 030)
     from admin_content_v2 import register_content_v2_routes
     register_content_v2_routes(router, repo, get_current_admin)
+
+    # Admin 2.0 platform: metrics, users and support, billing, flags, announcements, games, audit, roles
+    from admin_platform import register_platform_routes
+    register_platform_routes(router, repo, router.admin_deps)
+    from admin_exam_review import register_exam_review_routes
+    register_exam_review_routes(router, repo, router.admin_deps)
 
     # ------------------------------------------------------------------ #
     # READING ARTICLES — same review lifecycle as words (migration 021)
@@ -2245,8 +2266,9 @@ def build_admin_router(repo, get_current_user):
         if to_status.strip().lower() == "approved":
             raise HTTPException(status_code=409, detail={
                 "code": "approval_requires_persisted_review", "persisted": False,
-                "message": "Approval needs the persisted exam review (blueprint P5, migration 035). "
-                           "This endpoint only checks a transition and stores nothing."})
+                "message": "Approve through POST /api/admin/exams/review/items/{fingerprint}/decision (persisted, "
+                           "server-validated, migration 047). This endpoint only checks a transition and stores "
+                           "nothing, so it never approves."})
         result = _iec.transition_review_status(
             item, to_status, reviewer_id=admin["user_id"], reason=reason,
         )
@@ -2281,7 +2303,11 @@ def build_admin_router(repo, get_current_user):
 
     @router.get("/raman/feedback")
     async def admin_raman_feedback(admin: dict = Depends(get_current_admin)):
+        """Legacy Expo route: the same suppressed counts as GET /api/admin/raman/metrics (D-06)."""
         import raman as _raman
-        return _raman.raman_store.list_feedback_summary()
+        from admin_platform import suppress_partition
+        s = _raman.raman_store.list_feedback_summary()
+        total, parts = suppress_partition(s["total"], {"helpful": s["helpful"], "not_helpful": s["not_helpful"]})
+        return {"total": total, **parts}
 
     return router

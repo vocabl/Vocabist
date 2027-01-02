@@ -144,13 +144,21 @@ POLICIES: Dict[str, Dict[str, Tuple[int, int]]] = {
     "admin_step_up_fail_ip": {"*": (20, 15 * MINUTE)},
     "admin_ai": {"*": (30, MINUTE)},
     "admin_support_action": {"*": (30, HOUR)},
+    # single-use markers: a Google step-up nonce (10 minutes valid) is accepted once; admin Google sign-ins
+    "admin_step_up_nonce": {"*": (1, 15 * MINUTE)},
+    "admin_google_login_fail_ip": {"*": (10, 15 * MINUTE)},
 }
+
+# Security markers that environment overrides (RL_*) must never loosen.
+NO_OVERRIDE = frozenset({"admin_step_up_nonce"})
 
 
 def policy(name: str, tier: Optional[str] = None) -> Tuple[int, int]:
     t = tier if tier in ("free", "pro") else "free"
     spec = POLICIES[name]
     limit, window = spec.get(t) or spec["*"]
+    if name in NO_OVERRIDE:
+        return limit, window
     for var in (f"RL_{name.upper()}_{t.upper()}", f"RL_{name.upper()}"):
         raw = os.environ.get(var)
         if raw:

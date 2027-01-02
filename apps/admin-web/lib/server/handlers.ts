@@ -7,7 +7,7 @@
 // adds `Authorization: Bearer` server-side and the backend re-checks admin rights each time.
 
 import { config as defaultConfig, ConfigError, type AdminConfig } from './config.ts';
-import { clearSessionCookie, csrfCookie, sessionCookie, sessionToken } from './cookies.ts';
+import { clearSessionCookie, csrfCookie, parseCookies, serializeCookie, sessionCookie, sessionToken } from './cookies.ts';
 import { checkMutation, isSafeMethod, newCsrfToken } from './csrf.ts';
 import { backend, BackendUnavailable, detailText, type BackendCall } from './backend.ts';
 import { checkProxyPath, checkQuery, MAX_BODY_BYTES, PROXY_METHODS } from './proxy-policy.ts';
@@ -125,16 +125,87 @@ export async function login(req: Request, d: Deps = {}): Promise<Response> {
       return json(502, { error: 'backend_unavailable', message: 'Sign-in failed. Try again.' });
     }
 
-    const me = await backend(cfg, { path: 'admin/me', token, fetchImpl: d.fetchImpl });
-    const info = (me.data ?? {}) as AdminMe;
-    if (me.status !== 200 || info.is_admin !== true) {
-      // not an administrator: end the backend session created a moment ago
-      await backend(cfg, { method: 'POST', path: 'auth/logout', token, fetchImpl: d.fetchImpl }).catch(() => null);
-      loginLimiter.hit(key, now);
-      return json(403, { error: 'not_admin', message: 'This account does not have administrator access.' });
+    return finishLogin(cfg, token, d, key, now, email);
+  });
+}
+
+/** After the backend issued a session: only an administrator (GET /api/admin/me) gets the cookie. */
+async function finishLogin(cfg: AdminConfig, token: string, d: Deps, key: string, now: number, email: string,
+  extraCookies: string[] = []): Promise<Response> {
+  const me = await backend(cfg, { path: 'admin/me', token, fetchImpl: d.fetchImpl });
+  const info = (me.data ?? {}) as AdminMe;
+  if (me.status !== 200 || info.is_admin !== true) {
+    // not an administrator: end the backend session created a moment ago
+    await backend(cfg, { method: 'POST', path: 'auth/logout', token, fetchImpl: d.fetchImpl }).catch(() => null);
+    loginLimiter.hit(key, now);
+    return json(403, { error: 'not_admin', message: 'This account does not have administrator access.' }, extraCookies);
+  }
+  loginLimiter.reset(key);
+  return json(200, { ok: true, email: info.email ?? email },
+    [...extraCookies, sessionCookie(cfg, token), csrfCookie(cfg, newCsrfToken())]);
+}
+
+// ------------------------------------------------------------------ Google sign-in (Google-only administrators)
+/** A one-time nonce for Google sign-in, kept in an HttpOnly cookie for 10 minutes. The ID token Google returns
+ *  must carry it, so a token obtained for another site or browser is refused. */
+export async function googleNonce(req: Request, d: Deps = {}): Promise<Response> {
+  return wrap(async () => {
+    const cfg = cfgOf(d);
+    if (!cfg.googleClientId) return json(404, { error: 'google_unconfigured', message: 'Google sign-in is not configured.' });
+    const bad = checkMutation(cfg, req);
+    if (bad) return json(403, { error: bad, message: 'This request was refused. Reload the page and try again.' });
+    const nonce = newCsrfToken();
+    return json(200, { nonce, expires_in: GOOGLE_NONCE_SECONDS }, [googleNonceCookie(cfg, nonce)]);
+  });
+}
+
+export const GOOGLE_NONCE_SECONDS = 600;
+
+function googleNonceCookie(cfg: AdminConfig, value: string): string {
+  return serializeCookie(cfg.cookies.googleNonce, value, {
+    httpOnly: true, maxAge: value ? GOOGLE_NONCE_SECONDS : 0, secure: cfg.secureCookies });
+}
+
+export async function googleLogin(req: Request, d: Deps = {}): Promise<Response> {
+  return wrap(async () => {
+    const cfg = cfgOf(d);
+    if (!cfg.googleClientId) return json(404, { error: 'google_unconfigured', message: 'Google sign-in is not configured.' });
+    const bad = checkMutation(cfg, req);
+    if (bad) return json(403, { error: bad, message: 'This request was refused. Reload the page and try again.' });
+    const key = clientKey(req);
+    const now = d.now?.() ?? Date.now();
+    const wait = loginLimiter.retryAfter(key, now);
+    if (wait !== null) {
+      return json(429, { error: 'rate_limited', message: 'Too many sign-in attempts. Try again later.' }, [],
+        { 'Retry-After': String(wait) });
     }
-    loginLimiter.reset(key);
-    return json(200, { ok: true, email: info.email ?? email }, [sessionCookie(cfg, token), csrfCookie(cfg, newCsrfToken())]);
+    const clear = [googleNonceCookie(cfg, '')];            // the nonce is used once, whatever happens next
+    let body: unknown;
+    try {
+      body = await readJson(req, 10000);
+    } catch {
+      return json(400, { error: 'invalid_request', message: 'Google sign-in failed. Try again.' }, clear);
+    }
+    const credential = (body as { credential?: unknown } | undefined)?.credential;
+    const nonce = parseCookies(req.headers.get('cookie')).get(cfg.cookies.googleNonce) ?? '';
+    if (typeof credential !== 'string' || credential.length < 20 || credential.length > 8192
+      || !/^[A-Za-z0-9_-]{43}$/.test(nonce)) {
+      return json(400, { error: 'google_restart', message: 'The Google sign-in expired or was already used. Start again.' }, clear);
+    }
+    const r = await backend(cfg, { method: 'POST', path: 'auth/google/admin', body: { id_token: credential, nonce }, fetchImpl: d.fetchImpl });
+    if (r.status === 429) {
+      return json(429, { error: 'rate_limited', message: 'Too many sign-in attempts. Try again later.' }, clear,
+        r.retryAfter ? { 'Retry-After': r.retryAfter } : {});
+    }
+    if (r.status === 403 || r.status === 401 || r.status === 422) {
+      loginLimiter.hit(key, now);
+      return json(403, { error: 'not_admin', message: 'This Google account does not have administrator access.' }, clear);
+    }
+    const token = (r.data as { token?: unknown } | null)?.token;
+    if (r.status !== 200 || typeof token !== 'string' || !/^[A-Za-z0-9_-]{20,200}$/.test(token)) {
+      return json(502, { error: 'backend_unavailable', message: 'Google sign-in is unavailable right now. Try again.' }, clear);
+    }
+    return finishLogin(cfg, token, d, key, now, '', clear);
   });
 }
 

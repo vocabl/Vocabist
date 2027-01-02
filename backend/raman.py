@@ -2221,6 +2221,17 @@ class RamanStore:
         neg = sum(1 for f in self._feedback if f["rating"] == "not_helpful")
         return {"total": len(self._feedback), "helpful": pos, "not_helpful": neg}
 
+    def aggregate_conversation_counts(self) -> Dict[str, Any]:
+        """Admin aggregates (Admin 2.0, D-06): counts over conversation metadata only. Never reads a title, a
+        message, a prompt, a response, a feedback comment or a user id into the result."""
+        by_mode: Dict[str, int] = {m: 0 for m in RAMAN_MODES}
+        learners = set()
+        for c in self._conversations.values():
+            mode = c.get("mode") if c.get("mode") in RAMAN_MODES else DEFAULT_MODE
+            by_mode[mode] = by_mode.get(mode, 0) + 1
+            learners.add(c.get("user_id"))
+        return {"conversations": len(self._conversations), "by_mode": by_mode, "learners": len(learners)}
+
 
 raman_store = RamanStore()
 

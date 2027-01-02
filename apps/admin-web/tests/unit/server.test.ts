@@ -8,10 +8,10 @@ import { ConfigError, loadConfig, type AdminConfig } from '../../lib/server/conf
 import { parseCookies, sessionToken } from '../../lib/server/cookies.ts';
 import { newCsrfToken } from '../../lib/server/csrf.ts';
 import { checkProxyPath } from '../../lib/server/proxy-policy.ts';
-import { health, login, logout, proxy, session } from '../../lib/server/handlers.ts';
+import { googleLogin, googleNonce, health, login, logout, proxy, session } from '../../lib/server/handlers.ts';
 import { loginLimiter } from '../../lib/server/ratelimit.ts';
 import { gate, safeNext } from '../../lib/server/gate.ts';
-import { cspFor } from '../../lib/server/headers.ts';
+import { coopFor, cspFor } from '../../lib/server/headers.ts';
 import nextConfig, { securityHeaders } from '../../next.config.ts';
 
 const ORIGIN = 'https://vocabist-admin.vercel.app';
@@ -445,4 +445,87 @@ test('session: an admin past the 12-hour admin limit is treated as expired', asy
   const exp = await session(req('/api/auth/session', { cookie: `${c.cookies.session}=${token}` }), { cfg: c, fetchImpl });
   assert.equal(exp.status, 401);
   assert.equal((await exp.json() as { reason: string }).reason, 'expired');
+});
+
+// ------------------------------------------------------------------ Google sign-in (Google-only administrators)
+const GID = '123456789012-abcdefghij0123456789.apps.googleusercontent.com';
+
+test('config: a Google client id is optional and validated; CSP and COOP open for Google only when set', () => {
+  assert.equal(cfg().googleClientId, null);
+  assert.equal(cfg({ ADMIN_WEB_GOOGLE_CLIENT_ID: GID }).googleClientId, GID);
+  assert.throws(() => cfg({ ADMIN_WEB_GOOGLE_CLIENT_ID: 'https://evil.example/x' }), /ADMIN_WEB_GOOGLE_CLIENT_ID/);
+  const off = cspFor('abc', false);
+  assert.doesNotMatch(off, /accounts\.google\.com/);
+  assert.match(off, /frame-src 'none'/);
+  const on = cspFor('abc', false, true);
+  assert.match(on, /script-src 'self' 'nonce-abc' 'strict-dynamic' https:\/\/accounts\.google\.com\/gsi\/client/);
+  assert.match(on, /frame-src https:\/\/accounts\.google\.com\/gsi\//);
+  assert.match(on, /connect-src 'self' https:\/\/accounts\.google\.com\/gsi\/(;|$)/);
+  assert.doesNotMatch(on, /unsafe-eval/);
+  assert.equal(coopFor(false), 'same-origin');
+  assert.equal(coopFor(true), 'same-origin-allow-popups');
+});
+
+function googleBackend(answer: 'admin' | 'refused' | 'down') {
+  const calls: { path: string; body: unknown; auth?: string }[] = [];
+  const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const fetchImpl = async (url: string, init: RequestInit): Promise<Response> => {
+    const path = new URL(url).pathname;
+    const body = init.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ path, body, auth: new Headers(init.headers).get('authorization') ?? undefined });
+    if (path === '/api/auth/google/admin') {
+      if (answer === 'down') return reply(503, { detail: { code: 'google_unavailable' } });
+      if (answer === 'refused') return reply(403, { detail: { code: 'not_admin', message: 'no' } });
+      return reply(200, { token: 'G'.repeat(43), user: { user_id: 'u_google' } });
+    }
+    if (path === '/api/admin/me') return reply(200, { is_admin: true, email: 'g@x' });
+    return reply(404, {});
+  };
+  return { calls, fetchImpl };
+}
+
+test('google: the nonce is HttpOnly, single-use, needs CSRF, and the credential is exchanged server-side', async () => {
+  loginLimiter.reset('unknown');
+  const c = cfg({ ADMIN_WEB_GOOGLE_CLIENT_ID: GID });
+  const csrf = newCsrfToken();
+  const base = `${c.cookies.csrf}=${csrf}`;
+  assert.equal((await googleNonce(req('/api/auth/google/nonce', { method: 'POST', body: {}, cookie: base }), { cfg: c })).status, 403);
+  const n = await googleNonce(req('/api/auth/google/nonce', { method: 'POST', body: {}, cookie: base, csrf }), { cfg: c });
+  assert.equal(n.status, 200);
+  const { nonce } = await n.json() as { nonce: string };
+  const nc = setCookies(n).find((x) => x.startsWith('__Host-vx_gnonce='))!;
+  for (const flag of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Max-Age=600']) assert.ok(nc.includes(flag), flag);
+  assert.equal(cookieValue(n, '__Host-vx_gnonce'), nonce);
+  const fb = googleBackend('admin');
+  const r = await googleLogin(req('/api/auth/google', { method: 'POST', body: { credential: 'x'.repeat(40) },
+    cookie: `${base}; __Host-vx_gnonce=${nonce}`, csrf }), { cfg: c, fetchImpl: fb.fetchImpl });
+  assert.equal(r.status, 200);
+  assert.deepEqual(fb.calls[0], { path: '/api/auth/google/admin', body: { id_token: 'x'.repeat(40), nonce }, auth: undefined });
+  assert.equal(fb.calls[1]!.auth, `Bearer ${'G'.repeat(43)}`);                          // then the admin check
+  assert.ok(setCookies(r).some((x) => x.startsWith('__Host-vx_session=G')));
+  assert.ok(setCookies(r).some((x) => x.startsWith('__Host-vx_gnonce=;') && x.includes('Max-Age=0')));   // used once
+  assert.ok(!(await r.text()).includes('G'.repeat(43)));
+});
+
+test('google: no nonce cookie, a refused account, a backend outage or no client id never sign in', async () => {
+  loginLimiter.reset('unknown');
+  const c = cfg({ ADMIN_WEB_GOOGLE_CLIENT_ID: GID });
+  const csrf = newCsrfToken();
+  const base = `${c.cookies.csrf}=${csrf}`;
+  const nonce = newCsrfToken();
+  const call = (fb: ReturnType<typeof googleBackend>, cookie: string, cc = c) => googleLogin(req('/api/auth/google', {
+    method: 'POST', body: { credential: 'x'.repeat(40) }, cookie, csrf }), { cfg: cc, fetchImpl: fb.fetchImpl });
+  const none = googleBackend('admin');
+  const r1 = await call(none, base);
+  assert.equal(r1.status, 400);
+  assert.equal(none.calls.length, 0);                                                   // nothing reached the backend
+  const refused = await call(googleBackend('refused'), `${base}; __Host-vx_gnonce=${nonce}`);
+  assert.equal(refused.status, 403);
+  assert.equal((await refused.json()).error, 'not_admin');
+  assert.ok(!setCookies(refused).some((x) => x.startsWith('__Host-vx_session=') && !x.includes('Max-Age=0')));
+  const down = await call(googleBackend('down'), `${base}; __Host-vx_gnonce=${nonce}`);
+  assert.equal(down.status, 502);
+  const off = await call(googleBackend('admin'), `${base}; __Host-vx_gnonce=${nonce}`, cfg());
+  assert.equal(off.status, 404);
+  loginLimiter.reset('unknown');
 });

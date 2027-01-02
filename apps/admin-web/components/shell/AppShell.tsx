@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  Activity, Bell, BookOpen, ChartColumn, ChevronsLeft, ChevronsRight, Cpu, LayoutDashboard, LogOut, Menu, MessagesSquare, Moon,
-  Settings, Split, Sun, User, Users, X,
+  Activity, Bell, BookOpen, ChartColumn, ChevronsLeft, ChevronsRight, Cpu, Crown, Gamepad2, GraduationCap, Headphones, LayoutDashboard,
+  Library, LifeBuoy, LogOut, Megaphone, Menu, MessagesSquare, Mic, Moon, ScrollText, Settings, Shield, Split, Sun, ToggleRight, User,
+  Users, Workflow, X,
 } from 'lucide-react';
 import { Logo } from './Logo';
-import { isActive, visibleNav } from './nav';
+import { SECTIONS, isActive, visibleNav } from './nav';
 import { AdminProvider, useAdmin } from './AdminContext';
 import { StepUpHost } from '@/components/auth/StepUpDialog';
 import { cx } from '@/components/ui/primitives';
@@ -20,14 +21,16 @@ import type { AdminComparison, AdminScenario, WordList } from '@/types/api';
 
 const ICONS: Record<string, typeof Activity> = {
   'layout-dashboard': LayoutDashboard, chart: ChartColumn, users: Users, book: BookOpen, split: Split, chat: MessagesSquare,
-  activity: Activity, settings: Settings, cpu: Cpu,
+  activity: Activity, settings: Settings, cpu: Cpu, 'life-buoy': LifeBuoy, crown: Crown, library: Library, headphones: Headphones,
+  mic: Mic, graduation: GraduationCap, workflow: Workflow, gamepad: Gamepad2, megaphone: Megaphone, toggle: ToggleRight,
+  scroll: ScrollText, shield: Shield,
 };
 
 function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname() ?? '/';
   const { permissions } = useAdmin();
   const items = visibleNav(permissions);
-  const sections = (['Overview', 'Content', 'Platform'] as const).filter((s) => items.some((n) => n.section === s));
+  const sections = SECTIONS.filter((s) => items.some((n) => n.section === s));
   return (
     <nav aria-label="Main" className="space-y-5">
       {sections.map((s) => (
@@ -178,13 +181,14 @@ function ProfileMenu({ email }: { email: string }) {
 
 type ShellProps = {
   email: string; children: ReactNode; roles?: string[]; permissions?: string[]; stepUpMethods?: string[];
-  configurationProblems?: string[];
+  configurationProblems?: string[]; googleClientId?: string | null;
 };
 
-export function AppShell({ email, children, roles = [], permissions = [], stepUpMethods = [], configurationProblems = [] }: ShellProps) {
+export function AppShell({ email, children, roles = [], permissions = [], stepUpMethods = [], configurationProblems = [],
+  googleClientId = null }: ShellProps) {
   return (
     <AdminProvider value={{ email, roles, permissions, stepUpMethods, configurationProblems }}>
-      <StepUpHost methods={stepUpMethods} />
+      <StepUpHost methods={stepUpMethods} googleClientId={googleClientId} />
       <Shell email={email}>{children}</Shell>
     </AdminProvider>
   );

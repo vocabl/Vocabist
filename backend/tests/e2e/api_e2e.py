@@ -168,6 +168,51 @@ def phase_base():
                                                       "reason": "e2e: restore the default chain"})
     check("ai state: usage aggregated in the database", ac.get("/admin/ai/usage").json().get("source") == "database")
 
+    # --- Admin 2.0 completion through the real PostgREST (045, 046 and 047 applied by e2e-stack.sh)
+    def stepup():
+        return ac.c.post("/admin/step-up", headers=ac.h, json={"method": "password", "password": ADMIN["password"]}).status_code
+    check("admin 2.0: flags stored in the database (046)", ac.get("/admin/flags").json().get("store_available") is True)
+    page = ac.get("/admin/admins").json()
+    mg = page.get("management") or {}
+    check("admin 2.0: in-app roles on and stored (047)", mg.get("enabled") is True and mg.get("store") == "ok", mg)
+    t2 = "/admin/admins/user_e2eadmin0002/roles"
+    check("admin 2.0: step-up before a role change", stepup() == 200)
+    r = ac.c.put(t2, headers=ac.h, json={"roles": ["analyst"], "reason": "e2e: in-app role", "expected_version": 0})
+    check("admin 2.0: a super_admin assigns an in-app role", r.status_code == 200 and r.json().get("version") == 1, r.text[:200])
+    r = ac.c.put(t2, headers=ac.h, json={"roles": ["support"], "reason": "e2e: again", "expected_version": 1})
+    check("admin 2.0: the role change ended every step-up grant", r.status_code == 403
+          and (r.json().get("detail") or {}).get("code") == "step_up_required", r.text[:200])
+    stepup()
+    r = ac.c.put(t2, headers=ac.h, json={"roles": ["support"], "reason": "e2e: stale", "expected_version": 0})
+    check("admin 2.0: a stale role version is a 409", r.status_code == 409, r.text[:200])
+    r = ac.c.put(t2, headers=ac.h, json={"roles": ["super_admin"], "reason": "e2e: escalate", "expected_version": 1})
+    check("admin 2.0: super_admin is never assignable in the app", r.status_code == 422, r.text[:200])
+    r = ac.c.put("/admin/admins/user_e2eadmin0001/roles", headers=ac.h,
+                 json={"roles": ["analyst"], "reason": "e2e: self", "expected_version": 0})
+    check("admin 2.0: nobody changes their own roles", r.status_code == 403, r.text[:200])
+    rows = {a["user_id"]: a for a in ac.get("/admin/admins").json().get("admins") or []}
+    check("admin 2.0: the stored role is read back", (rows.get("user_e2eadmin0002") or {}).get("app_roles") == ["analyst"], rows.get("user_e2eadmin0002"))
+    r = ac.c.put(t2, headers=ac.h, json={"roles": [], "reason": "e2e: remove", "expected_version": 1})
+    check("admin 2.0: the in-app role is removed", r.status_code == 200 and r.json().get("version") == 0, r.text[:200])
+    aud = ac.get("/admin/audit", params={"action": "admins.roles"}).json().get("entries") or []
+    check("admin 2.0: role changes are in the unified audit log", len([e for e in aud if e.get("result") == "succeeded"]) >= 2, aud[:2])
+    items = ac.get("/admin/exams/review/items", params={"exam_slug": "ssc_cgl", "q": "mitigate"}).json()
+    check("exam review: persisted store available (047)", items.get("persisted") is True and items.get("store") == "database", items.get("note"))
+    fp = (items.get("items") or [{}])[0].get("fingerprint")
+    d = ac.post(f"/admin/exams/review/items/{fp}/decision",
+                {"to_status": "approved", "reason": "e2e: checked", "expected_version": 0, "license_status": "owned"})
+    check("exam review: an approvable item is approved and persisted", d.status_code == 200 and d.json().get("persisted") is True, d.text[:200])
+    det = ac.get(f"/admin/exams/review/items/{fp}").json()
+    check("exam review: decision and history read back", (det.get("item") or {}).get("status") == "approved"
+          and (det.get("events") or [{}])[0].get("to_status") == "approved", det.get("item"))
+    again = ac.post(f"/admin/exams/review/items/{fp}/decision", {"to_status": "archived", "reason": "e2e: stale", "expected_version": 0})
+    check("exam review: a stale version is a 409", again.status_code == 409, again.text[:200])
+    back = ac.post(f"/admin/exams/review/items/{fp}/decision", {"to_status": "needs_correction", "reason": "e2e: undo", "expected_version": 1})
+    check("exam review: a later decision is stored on top", back.status_code == 200, back.text[:200])
+    lx = lc.get("/exams/ssc_cgl/content").json()
+    check("exam review: learners still see only dataset-approved items",
+          not any(i.get("word_id") == "mitigate" for i in lx.get("approved_vocabulary") or []), lx.get("note"))
+
     # --- preferences (Phase 7.2): each saves on the server and survives sign-out / sign-in
     PREFS = {"country_code": "IN", "interface_locale": "en", "explanation_language": "hi",
              "english_variant": "british", "timezone": "Asia/Kolkata", "timezone_mode": "manual",

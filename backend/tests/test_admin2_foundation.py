@@ -102,6 +102,10 @@ def make_session(token, uid, created=None):
 
 @pytest.fixture
 def env(monkeypatch):
+    return build_env(monkeypatch)
+
+
+def build_env(monkeypatch, repo_cls=None):
     monkeypatch.setenv("ADMIN_EMAILS", ",".join(USERS[u]["email"] for u in ADMIN_IDS))
     monkeypatch.setenv("ADMIN_USER_IDS", ",".join(ADMIN_IDS))
     monkeypatch.setenv("ADMIN_ROLES", ROLES)
@@ -110,7 +114,7 @@ def env(monkeypatch):
     monkeypatch.delenv("ADMIN_SESSION_MAX_HOURS", raising=False)
     rate_limit.reset_local()
     admin_routes._OBSERVED_ROLE_MAPS.clear()
-    repo = Repo()
+    repo = (repo_cls or Repo)()
     for uid in USERS:
         repo.sessions[f"tok-{uid}"] = make_session(f"tok-{uid}", uid)
 

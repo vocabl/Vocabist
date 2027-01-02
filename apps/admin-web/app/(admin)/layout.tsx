@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { AppShell } from '@/components/shell/AppShell';
 import { Logo } from '@/components/shell/Logo';
 import { requireAdmin } from '@/lib/server/page-guard';
+import { config } from '@/lib/server/config.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,7 +26,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const id = admin.identity;
   return (
     <AppShell email={admin.email} roles={id?.roles ?? []} permissions={id?.permissions ?? []}
-      stepUpMethods={id?.stepUpMethods ?? []} configurationProblems={id?.configurationProblems ?? []}>
+      stepUpMethods={id?.stepUpMethods ?? []} configurationProblems={id?.configurationProblems ?? []}
+      googleClientId={config().googleClientId}>
       {children}
     </AppShell>
   );
