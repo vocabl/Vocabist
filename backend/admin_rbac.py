@@ -12,6 +12,9 @@ Fail closed: when ``ADMIN_ROLES`` is unset, empty or unparsable, nobody holds an
 an unknown role or a malformed user id grants nothing and is reported by ``diagnostics()``; the other valid
 entries still apply. No role is ever assigned implicitly and there is no automatic super_admin. The first
 super_admin is configured with the bootstrap procedure in the blueprint (section 8.1.1).
+
+Optional in-app layer (SC-08, migration 047, ADMIN_IN_APP_ROLES=true): a super_admin may add non-super_admin
+roles to allowlisted administrators from the console. See ``context_for_async``.
 """
 from __future__ import annotations
 
@@ -60,7 +63,8 @@ PERMISSIONS: Dict[str, str] = {
     "announcements.publish": "Publish, unpublish and archive announcements",
     "audit.read": "Read the unified audit log (limited to the role's domains)",
     "admins.read": "Read the effective role map, role diagnostics and role-change history",
-    "admins.manage": "Change role assignments in the app (not available: roles are set in the environment)",
+    "admins.manage": "Assign and remove in-app roles for allowlisted administrators (never super_admin; "
+                     "needs ADMIN_IN_APP_ROLES=true and migration 047)",
 }
 
 # Permissions that also need a fresh step-up re-authentication for the same session (D-04, OI-02).
@@ -338,10 +342,67 @@ def permissions_for_roles(roles: FrozenSet[str]) -> FrozenSet[str]:
 
 
 def context_for(user: dict) -> AdminContext:
+    """Environment roles only (ADMIN_ROLES). Used where no in-app layer applies; see context_for_async."""
     cfg = role_config()
     roles = roles_for(user, cfg)
     return AdminContext(user=user, roles=roles, permissions=permissions_for_roles(roles),
-                        role_map_version=cfg.fingerprint)
+                        role_map_version=cfg.fingerprint, extra={"env_roles": sorted(roles), "app_roles": []})
+
+
+# ---------------------------------------------------------------------------------- in-app roles (SC-08)
+# A second, optional layer on top of ADMIN_ROLES, stored in admin_role_assignments (migration 047):
+# * off unless ADMIN_IN_APP_ROLES=true; off, or an unavailable store, means only ADMIN_ROLES applies
+#   (fail closed for app-assigned roles, the environment keeps working for bootstrap and recovery);
+# * super_admin can never be assigned in the app (it exists only in ADMIN_ROLES), and a stored row naming an
+#   unknown role or super_admin grants nothing;
+# * it adds roles, never identity: the account still has to pass is_admin_user (ADMIN_EMAILS/ADMIN_USER_IDS);
+# * the role-map version covers both layers, so any change ends every step-up grant (D-09).
+APP_ASSIGNABLE_ROLES: Tuple[str, ...] = tuple(r for r in ROLES if r != "super_admin")
+
+
+def in_app_roles_enabled() -> bool:
+    return os.environ.get("ADMIN_IN_APP_ROLES", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def clean_app_assignments(rows: Dict[str, dict]) -> Dict[str, FrozenSet[str]]:
+    out: Dict[str, FrozenSet[str]] = {}
+    for uid, row in (rows or {}).items():
+        names = frozenset(r for r in (row or {}).get("roles") or [] if r in APP_ASSIGNABLE_ROLES)
+        if names and _USER_ID_RE.match(str(uid)):
+            out[str(uid)] = names
+    return out
+
+
+def combined_fingerprint(env_cfg: RoleConfig, app: Dict[str, FrozenSet[str]]) -> str:
+    """Equal to the ADMIN_ROLES fingerprint when no in-app role is in effect."""
+    if not app:
+        return env_cfg.fingerprint
+    canon = env_cfg.fingerprint + "|app|" + ";".join(f"{u}={'+'.join(sorted(r))}" for u, r in sorted(app.items()))
+    return "rm1:" + hashlib.sha256(canon.encode("utf-8")).hexdigest()[:32]
+
+
+async def app_assignments(store) -> Tuple[Dict[str, FrozenSet[str]], str]:
+    """(in-app assignments, state). state: "off", "ok" or "unavailable" (then no in-app role applies)."""
+    if not in_app_roles_enabled():
+        return {}, "off"
+    try:
+        rows = await store.list_role_assignments()
+    except Exception:  # noqa: BLE001 - AdminStoreUnavailable, or anything else: fail closed
+        return {}, "unavailable"
+    return clean_app_assignments(rows), "ok"
+
+
+async def context_for_async(user: dict, store) -> AdminContext:
+    """Environment roles plus in-app roles (when enabled and readable). Every admin request uses this."""
+    cfg = role_config()
+    env_roles = roles_for(user, cfg)
+    app, state = await app_assignments(store)
+    app_roles = app.get(str(user.get("user_id") or ""), frozenset())
+    roles = env_roles | app_roles
+    return AdminContext(user=user, roles=roles, permissions=permissions_for_roles(roles),
+                        role_map_version=combined_fingerprint(cfg, app),
+                        extra={"env_roles": sorted(env_roles), "app_roles": sorted(app_roles),
+                               "in_app_roles": state})
 
 
 # ------------------------------------------------------------------------------------ admin session age

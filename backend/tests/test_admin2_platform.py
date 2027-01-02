@@ -346,9 +346,11 @@ def test_audit_log_is_limited_to_the_role_domains(world):
 def test_role_map_is_visible_to_super_admin_only_and_read_only(world):
     client, *_ = world
     r = client.get("/api/admin/admins", headers=H("u_owner")).json()
-    assert r["managed_in"] == "environment" and {"user_id": "u_ops", "email": "op***@example.test",
-                                                 "account_exists": True, "roles": ["platform_ops"],
-                                                 "source": "environment"} in r["admins"]
+    ops = next(a for a in r["admins"] if a["user_id"] == "u_ops")
+    assert r["managed_in"] == "environment" and r["management"]["enabled"] is False
+    assert {k: ops[k] for k in ("email", "account_exists", "roles", "environment_roles", "app_roles", "source", "manageable")} == {
+        "email": "op***@example.test", "account_exists": True, "roles": ["platform_ops"],
+        "environment_roles": ["platform_ops"], "app_roles": [], "source": "environment", "manageable": False}
     assert client.get("/api/admin/admins", headers=H("u_ops")).status_code == 403
     perms = client.get("/api/admin/admins/permissions", headers=H("u_an")).json()
     assert "entitlements.grant" in perms["step_up"] and "analyst" in perms["roles"]
