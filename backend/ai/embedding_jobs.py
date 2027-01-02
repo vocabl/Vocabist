@@ -33,7 +33,7 @@ DEFAULT_BATCH_SIZE = 20
 MAX_ERROR_LEN = 400
 
 _SECRET_RE = re.compile(
-    r"(?i)(api[_-]?key|token|secret|password|authorization|bearer|dsn|postgres(?:ql)?://)\S+"
+    r"(?i)(bearer\s+|(?:api[_-]?key|token|secret|password|authorization|dsn)\s*[=:]\s*|postgres(?:ql)?://)\S+"
 )
 
 # Columns guaranteed to exist on public.embedding_jobs (migration 009 + 048).

@@ -564,9 +564,9 @@ def test_cr02_and_cr03_benchmark_over_20k_records():
 
         # Targeted lookup replaces full-bank load
         t1 = time.perf_counter()
-        found = await repo.find_word_ids_by_canonical_keys(["take-off-21500", "word-21501", "nonexistent"])
+        found = await repo.find_word_ids_by_canonical_keys(["take-off-21500", "word-21525", "nonexistent"])
         dt_lookup_ms = (time.perf_counter() - t1) * 1000
-        assert found == {"take-off-21500": "w-21500", "word-21501": "w-21501"}
+        assert found == {"take-off-21500": "w-21500", "word-21525": "w-21525"}
         assert repo.full_bank_loads == 0
         assert repo.key_lookups == 1
 
