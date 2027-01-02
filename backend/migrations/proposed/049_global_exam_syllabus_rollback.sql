@@ -1,7 +1,7 @@
 -- ============================================================
--- ROLLBACK for Migration 048 (Global English exam syllabus library and content architecture)
+-- ROLLBACK for Migration 049 (Global English exam syllabus library and content architecture)
 -- ============================================================
--- Drops only the five tables migration 048 created, in dependency order (links, then topics and
+-- Drops only the five tables migration 049 created, in dependency order (links, then topics and
 -- sections, then exams and vocabulary sets). Nothing outside these objects is touched: public.exams,
 -- public.words, every existing exam content table from migrations 035 and 047, learner data, FSRS
 -- columns and all privileges are left exactly as they were.

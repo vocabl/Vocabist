@@ -1,6 +1,6 @@
 # Vocabist product experience 3 remediation
 
-Base: `origin/main` `0ea95fb` (Admin 2.0 PRs #57–#67 merged). Open PRs #68–#71 were not used as a base. #70 and #71 are unmerged operational fixes and are not a dependency of this learner-experience work.
+Originally branched from `origin/main` `0ea95fb` (Admin 2.0 PRs #57–#67 merged). Updated against `origin/main` `8ad80e6` — PRs **#68**, **#69**, **#70**, **#71**, and **#73** are all now **merged** into `main`.
 
 No production write, migration, deployment, or model-routing change was made.
 

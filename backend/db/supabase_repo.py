@@ -1750,6 +1750,8 @@ class SupabaseRepository(DatabaseRepository):
         cefr: Optional[str] = None,
         part_of_speech: Optional[str] = None,
         content_collection: Optional[str] = None,
+        entry_type: Optional[str] = None,
+        quality_code: Optional[str] = None,
     ) -> Tuple[int, List[Dict[str, Any]]]:
         sb = await self._client()
         q = sb.table("words").select("*", count="exact").eq("status", status)
@@ -1761,11 +1763,61 @@ class SupabaseRepository(DatabaseRepository):
             q = q.eq("part_of_speech", part_of_speech)
         if content_collection:                      # migration 030 (words_collection_status index)
             q = q.eq("content_collection", content_collection)
+        if entry_type:                              # migration 023 / 048 (words_status_entry_type_created_id_idx)
+            q = q.eq("entry_type", entry_type)
+        if quality_code:                            # migration 048 (words_quality_codes_gin_idx)
+            q = q.contains("quality_codes", [quality_code])
         if search:
             q = q.ilike("headword", f"%{escape_like(search)}%")
         end = offset + limit - 1
-        r = await q.order("created_at", desc=True).range(offset, end).execute()
+        try:
+            r = await q.order("created_at", desc=True).order("id", desc=True).range(offset, end).execute()
+        except Exception as exc:
+            if quality_code and "quality_codes" in str(exc) and ("42703" in str(exc) or "does not exist" in str(exc)):
+                raise RuntimeError("QUALITY_CODES_COLUMN_MISSING") from exc
+            raise
         return (r.count or 0), _normalize_docs(r.data or [])
+
+    # ------------------------------------------------------------------ #
+    # TARGETED INDEXED WORD LOOKUPS (CR-03)
+    # ------------------------------------------------------------------ #
+    async def find_word_ids_by_canonical_keys(self, canonical_keys: List[str]) -> Dict[str, str]:
+        keys = list(dict.fromkeys(k for k in canonical_keys if k))
+        if not keys:
+            return {}
+        sb = await self._client()
+        out: Dict[str, str] = {}
+        for i in range(0, len(keys), self.IN_CHUNK):
+            r = await (
+                sb.table("words")
+                .select("id,canonical_key")
+                .in_("canonical_key", keys[i:i + self.IN_CHUNK])
+                .order("id")
+                .execute()
+            )
+            for row in r.data or []:
+                ck = row.get("canonical_key")
+                wid = row.get("id")
+                if ck and wid and ck not in out:
+                    out[ck] = wid
+        return out
+
+    async def find_word_ids_by_ids(self, ids: List[str]) -> List[str]:
+        clean = list(dict.fromkeys(v for v in ids if v))
+        if not clean:
+            return []
+        sb = await self._client()
+        out: List[str] = []
+        for i in range(0, len(clean), self.IN_CHUNK):
+            r = await (
+                sb.table("words")
+                .select("id")
+                .in_("id", clean[i:i + self.IN_CHUNK])
+                .execute()
+            )
+            out.extend(row["id"] for row in (r.data or []) if row.get("id"))
+        return out
+
 
 
     # ------------------------------------------------------------------ #
@@ -1909,8 +1961,9 @@ class SupabaseRepository(DatabaseRepository):
             sb = await self._client()
             clean = _serialize_doc(job)
             await sb.table("embedding_jobs").insert(clean).execute()
-        except Exception:
-            pass
+        except Exception as exc:
+            log.warning("create_embedding_job failed: job=%s err=%s", job.get("id"), type(exc).__name__)
+            raise
 
     async def update_embedding_job(self, job_id: str, patch: Dict[str, Any]) -> None:
         try:
@@ -1918,8 +1971,8 @@ class SupabaseRepository(DatabaseRepository):
             await sb.table("embedding_jobs").update(
                 _serialize_doc(patch)
             ).eq("id", job_id).execute()
-        except Exception:
-            pass
+        except Exception as exc:
+            log.warning("update_embedding_job failed: job=%s err=%s", job_id, type(exc).__name__)
 
     async def get_embedding_job(self, job_id: str) -> Optional[Dict[str, Any]]:
         try:
@@ -1928,7 +1981,8 @@ class SupabaseRepository(DatabaseRepository):
                 "id", job_id
             ).maybe_single().execute()
             return _normalize_doc(r.data if r is not None else None)
-        except Exception:
+        except Exception as exc:
+            log.warning("get_embedding_job failed: job=%s err=%s", job_id, type(exc).__name__)
             return None
 
     async def list_embedding_jobs(self, limit: int = 50) -> List[Dict[str, Any]]:
@@ -1938,5 +1992,112 @@ class SupabaseRepository(DatabaseRepository):
                 "created_at", desc=True
             ).limit(limit).execute()
             return _normalize_docs(r.data or [])
-        except Exception:
+        except Exception as exc:
+            log.warning("list_embedding_jobs failed: err=%s", type(exc).__name__)
             return []
+
+    async def create_durable_embedding_job(self, job: Dict[str, Any]) -> Tuple[Dict[str, Any], bool]:
+        try:
+            sb = await self._client()
+            r = await sb.rpc("embedding_job_create", {"p_job": _serialize_doc(job)}).execute()
+            row = (r.data or [None])[0] if isinstance(r.data, list) else r.data
+            if not isinstance(row, dict):
+                raise RuntimeError("embedding_job_create returned empty result")
+            return _normalize_doc(row.get("o_job") or {}), bool(row.get("o_created", False))
+        except Exception as exc:
+            log.warning("create_durable_embedding_job failed: job=%s err=%s", job.get("id"), type(exc).__name__)
+            raise
+
+    async def claim_embedding_job(
+        self,
+        worker_id: str,
+        lease_seconds: int = 120,
+        now: Any = None,
+        job_id: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        try:
+            sb = await self._client()
+            params: Dict[str, Any] = {
+                "p_worker_id": worker_id,
+                "p_lease_seconds": int(lease_seconds),
+                "p_job_id": job_id,
+            }
+            if now is not None:
+                params["p_now"] = now.isoformat() if hasattr(now, "isoformat") else str(now)
+            r = await sb.rpc("embedding_job_claim", params).execute()
+            rows = r.data if isinstance(r.data, list) else ([r.data] if r.data else [])
+            return _normalize_doc(rows[0]) if rows else None
+        except Exception as exc:
+            log.warning("claim_embedding_job failed: worker=%s err=%s", worker_id, type(exc).__name__)
+            raise
+
+    async def heartbeat_embedding_job(
+        self,
+        job_id: str,
+        worker_id: str,
+        expected_version: int,
+        lease_seconds: int = 120,
+        patch: Optional[Dict[str, Any]] = None,
+        now: Any = None,
+    ) -> Tuple[bool, Optional[int]]:
+        try:
+            sb = await self._client()
+            params: Dict[str, Any] = {
+                "p_job_id": job_id,
+                "p_worker_id": worker_id,
+                "p_expected_version": int(expected_version),
+                "p_lease_seconds": int(lease_seconds),
+                "p_patch": _serialize_doc(patch or {}),
+            }
+            if now is not None:
+                params["p_now"] = now.isoformat() if hasattr(now, "isoformat") else str(now)
+            r = await sb.rpc("embedding_job_heartbeat", params).execute()
+            row = (r.data or [None])[0] if isinstance(r.data, list) else r.data
+            if not isinstance(row, dict):
+                return False, None
+            return bool(row.get("o_ok", False)), row.get("o_version")
+        except Exception as exc:
+            log.warning("heartbeat_embedding_job failed: job=%s err=%s", job_id, type(exc).__name__)
+            raise
+
+    async def finish_embedding_job(
+        self,
+        job_id: str,
+        worker_id: str,
+        expected_version: int,
+        status: str,
+        patch: Optional[Dict[str, Any]] = None,
+        now: Any = None,
+    ) -> Tuple[bool, Optional[int]]:
+        try:
+            sb = await self._client()
+            params: Dict[str, Any] = {
+                "p_job_id": job_id,
+                "p_worker_id": worker_id,
+                "p_expected_version": int(expected_version),
+                "p_status": status,
+                "p_patch": _serialize_doc(patch or {}),
+            }
+            if now is not None:
+                params["p_now"] = now.isoformat() if hasattr(now, "isoformat") else str(now)
+            r = await sb.rpc("embedding_job_finish", params).execute()
+            row = (r.data or [None])[0] if isinstance(r.data, list) else r.data
+            if not isinstance(row, dict):
+                return False, None
+            return bool(row.get("o_ok", False)), row.get("o_version")
+        except Exception as exc:
+            log.warning("finish_embedding_job failed: job=%s err=%s", job_id, type(exc).__name__)
+            raise
+
+    async def recover_expired_embedding_jobs(self, now: Any = None) -> int:
+        try:
+            sb = await self._client()
+            params: Dict[str, Any] = {}
+            if now is not None:
+                params["p_now"] = now.isoformat() if hasattr(now, "isoformat") else str(now)
+            r = await sb.rpc("embedding_job_recover_expired", params).execute()
+            return int(r.data or 0)
+        except Exception as exc:
+            log.warning("recover_expired_embedding_jobs failed: err=%s", type(exc).__name__)
+            raise
+

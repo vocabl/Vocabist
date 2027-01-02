@@ -1,4 +1,4 @@
-"""Migration 048 (global English exam syllabus library) on a real PostgreSQL: apply, re-apply, the
+"""Migration 049 (global English exam syllabus library) on a real PostgreSQL: apply, re-apply, the
 functional check, privileges and RLS, the provenance and verification CHECKs that must refuse a bad row,
 the topic hierarchy, the word-link de-duplication against public.words, and a rollback that leaves
 public.words and the review tables alone.
@@ -15,9 +15,9 @@ from tests import pg_migrated_db as pgdb  # noqa: E402
 pytestmark = pytest.mark.skipif(not pgdb.DSN, reason="VOCABIST_PG_TEST_DSN not set (PostgreSQL tests run in CI)")
 
 P = pgdb.MIGRATIONS / "proposed"
-M048 = P / "048_global_exam_syllabus.sql"
-R048 = P / "048_global_exam_syllabus_rollback.sql"
-V048 = pgdb.MIGRATIONS / "verify" / "048_functional_check.sql"
+M049 = P / "049_global_exam_syllabus.sql"
+R049 = P / "049_global_exam_syllabus_rollback.sql"
+V049 = pgdb.MIGRATIONS / "verify" / "049_functional_check.sql"
 
 TABLES = ("exam_syllabus_exams", "exam_syllabus_sections", "exam_syllabus_topics",
           "exam_syllabus_vocabulary_sets", "exam_syllabus_word_links")
@@ -31,7 +31,7 @@ EXAM = ("INSERT INTO public.exam_syllabus_exams (exam_id, official_name, country
 
 @pytest.fixture(scope="module")
 def db():
-    name = pgdb.create("global_exam_syllabus_test", proposed=("026", "048"))
+    name = pgdb.create("global_exam_syllabus_test", proposed=("026", "049"))
     yield name
     pgdb.drop(name)
 
@@ -48,19 +48,19 @@ def seed_exam(db, eid="pg_exam", *, url="https://example.invalid/syllabus", stat
 
 
 def test_apply_is_idempotent_and_the_functional_check_passes(db):
-    pgdb.psql(db, file=M048, one_tx=True)          # re-apply over the fixture's own apply
-    assert "M048_FUNCTIONAL_OK" in pgdb.psql(db, file=V048)
+    pgdb.psql(db, file=M049, one_tx=True)          # re-apply over the fixture's own apply
+    assert "M049_FUNCTIONAL_OK" in pgdb.psql(db, file=V049)
     for t in TABLES:
         assert q(db, f"SELECT count(*) FROM public.{t}") == "0"    # the check rolled back
 
 
-def test_048_needs_the_reference_tables():
+def test_049_needs_the_reference_tables():
     name = pgdb.create("global_exam_syllabus_no001_test", proposed=())
     try:
         q(name, "ALTER TABLE public.words RENAME TO words_hidden_for_test")
-        assert "apply 002 first" in pgdb.psql(name, file=M048, one_tx=True, check=False)
+        assert "apply 002 first" in pgdb.psql(name, file=M049, one_tx=True, check=False)
         q(name, "ALTER TABLE public.words_hidden_for_test RENAME TO words")
-        pgdb.psql(name, file=M048, one_tx=True)
+        pgdb.psql(name, file=M049, one_tx=True)
     finally:
         pgdb.drop(name)
 
@@ -195,13 +195,13 @@ def test_catalog_slug_is_an_optional_fk_to_the_seeded_exam_list(db):
         == "t"
 
 
-def test_rollback_drops_only_the_048_tables(db):
-    pgdb.psql(db, file=R048, one_tx=True)
+def test_rollback_drops_only_the_049_tables(db):
+    pgdb.psql(db, file=R049, one_tx=True)
     assert q(db, "SELECT count(*) FROM pg_class WHERE relname LIKE 'exam_syllabus\\_%' AND relkind='r'") == "0"
     assert q(db, "SELECT to_regclass('public.words') IS NOT NULL") == "t"
     assert q(db, "SELECT to_regclass('public.exams') IS NOT NULL") == "t"
     assert q(db, "SELECT count(*) FROM public.words WHERE id='pg-lemma'") == "1"
     # and it re-applies cleanly afterwards
-    pgdb.psql(db, file=M048, one_tx=True)
+    pgdb.psql(db, file=M049, one_tx=True)
     for t in TABLES:
         assert q(db, f"SELECT to_regclass('public.{t}') IS NOT NULL") == "t", t

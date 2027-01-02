@@ -1,5 +1,5 @@
 -- ============================================================
--- MIGRATION 048 (PROPOSED): Global English exam syllabus library and content architecture
+-- MIGRATION 049 (PROPOSED): Global English exam syllabus library and content architecture
 -- Project  : Vocabist -> Supabase (STAGING/PROD ONLY WITH OWNER APPROVAL)
 -- Blueprint: PHASE 3/4 - global English exam syllabus library + content architecture
 --
@@ -38,17 +38,17 @@
 --            columns, entitlements, AI settings, learner data or any existing exam content table.
 --            FSRS-6 remains the sole authority for review scheduling.
 -- Depends  : 001 (public.exams), 002 (public.words)
--- Rollback : backend/migrations/proposed/048_global_exam_syllabus_rollback.sql
--- Verify   : backend/migrations/verify/048_functional_check.sql
+-- Rollback : backend/migrations/proposed/049_global_exam_syllabus_rollback.sql
+-- Verify   : backend/migrations/verify/049_functional_check.sql
 -- ============================================================
 
 DO $$
 BEGIN
     IF to_regclass('public.exams') IS NULL THEN
-        RAISE EXCEPTION 'migration 048: public.exams missing (apply 001 first)' USING ERRCODE = '55000';
+        RAISE EXCEPTION 'migration 049: public.exams missing (apply 001 first)' USING ERRCODE = '55000';
     END IF;
     IF to_regclass('public.words') IS NULL THEN
-        RAISE EXCEPTION 'migration 048: public.words missing (apply 002 first)' USING ERRCODE = '55000';
+        RAISE EXCEPTION 'migration 049: public.words missing (apply 002 first)' USING ERRCODE = '55000';
     END IF;
 END
 $$;
@@ -307,7 +307,7 @@ $$;
 
 -- ------------------------------------------------------------------ comments
 COMMENT ON TABLE public.exam_syllabus_exams IS
-    'Global exam syllabus registry (migration 048). One row per examination with its verified issuing-authority '
+    'Global exam syllabus registry (migration 049). One row per examination with its verified issuing-authority '
     'source, the real HTTP status recorded at verification, provenance class and review status. exam_id has no FK '
     'to public.exams(slug) because this library registers exams more finely than the seeded catalog; '
     'catalog_exam_slug carries that FK only where a matching row exists.';
@@ -315,14 +315,14 @@ COMMENT ON COLUMN public.exam_syllabus_exams.source_verified IS
     'True only when the request succeeded AND the authority served its own content. A 2xx that returned a '
     'firewall challenge, an empty client-rendered shell or a portal index without a syllabus is false.';
 COMMENT ON TABLE public.exam_syllabus_sections IS
-    'Published section structure per exam (migration 048). Empty for an exam whose authority published none.';
+    'Published section structure per exam (migration 049). Empty for an exam whose authority published none.';
 COMMENT ON TABLE public.exam_syllabus_topics IS
-    'Exam -> Section -> Skill -> Topic -> Subtopic hierarchy (migration 048). parent_topic_id is NULL at the top '
+    'Exam -> Section -> Skill -> Topic -> Subtopic hierarchy (migration 049). parent_topic_id is NULL at the top '
     'level and may never point at the row itself.';
 COMMENT ON TABLE public.exam_syllabus_vocabulary_sets IS
-    'Canonical lemma groupings (migration 048). Never an official exam wordlist: official_published_syllabus is '
+    'Canonical lemma groupings (migration 049). Never an official exam wordlist: official_published_syllabus is '
     'refused by CHECK because no issuing authority in this library publishes a vocabulary list.';
 COMMENT ON TABLE public.exam_syllabus_word_links IS
-    'Word-to-exam de-duplication table (migration 048). A word is linked, never copied per exam: word_id '
+    'Word-to-exam de-duplication table (migration 049). A word is linked, never copied per exam: word_id '
     'references the canonical Word DNA row in public.words(id) and the primary key (word_id, exam_id, topic_id) '
     'makes duplicate links impossible.';

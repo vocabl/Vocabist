@@ -94,7 +94,7 @@ No copyrighted question bank or prep-book prose was copied. Section structure an
 
 **Words are never duplicated per exam.** `vocabulary_sets[].word_refs` holds lemma strings, and a separate `word_exam_links` array maps `{lemma, exam_id, topic_id, relevance_basis}`. 325 unique lemmas carry 1,515 exam relationships. A test asserts no lemma appears as a duplicate record.
 
-**Migration 048** (`backend/migrations/proposed/048_global_exam_syllabus.sql`, additive only, **not applied anywhere**) creates `exam_syllabus_exams`, `exam_syllabus_sections`, `exam_syllabus_topics`, `exam_syllabus_vocabulary_sets` and the `exam_syllabus_word_links` link table, following the 035/047 conventions exactly: TEXT natural keys, `timestamptz DEFAULT now()`, `text` + `CHECK (… IN (…))` instead of PG enums, idempotent `IF NOT EXISTS`, RLS enabled, `anon`/`authenticated` revoked, narrow `service_role` grants inside a `pg_roles`-guarded `DO` block, `COMMENT ON TABLE`, no DROP/TRUNCATE/DELETE. Rollback and `verify/048_functional_check.sql` accompany it. The provenance and review policy is encoded as SQL CHECK constraints so the database refuses what the code refuses.
+**Migration 049** (`backend/migrations/proposed/049_global_exam_syllabus.sql`, additive only, **not applied anywhere**) creates `exam_syllabus_exams`, `exam_syllabus_sections`, `exam_syllabus_topics`, `exam_syllabus_vocabulary_sets` and the `exam_syllabus_word_links` link table, following the 035/047 conventions exactly: TEXT natural keys, `timestamptz DEFAULT now()`, `text` + `CHECK (… IN (…))` instead of PG enums, idempotent `IF NOT EXISTS`, RLS enabled, `anon`/`authenticated` revoked, narrow `service_role` grants inside a `pg_roles`-guarded `DO` block, `COMMENT ON TABLE`, no DROP/TRUNCATE/DELETE. Rollback and `verify/049_functional_check.sql` accompany it. The provenance and review policy is encoded as SQL CHECK constraints so the database refuses what the code refuses.
 
 One design decision worth review: `exam_syllabus_exams.exam_id` has **no** FK to `public.exams(slug)`. The seeded catalogue holds 6 slugs while this library registers exams more finely (`ielts_academic` vs `ielts_general_training`), so the FK could not be satisfied for most rows. A nullable `catalog_exam_slug` column carries that FK for exactly the rows where a matching catalogue row exists. The reasoning is in the migration header.
 
@@ -222,7 +222,7 @@ New reusable system: `backend/ai/catalogue.py` (discovery, classification, probe
 
 **Not run here, and why:**
 
-- **PostgreSQL 16 and 17 migration tests.** `psql`, `postgres` and Docker are all unavailable in this sandbox, so the 27 `tests/test_pg_*.py` files skip on their `VOCABIST_PG_TEST_DSN` gate (they are part of the 288 skips). This includes the new `tests/test_pg_global_exam_syllabus.py` (10 tests). Migration 048's three SQL files were instead validated against the real PostgreSQL grammar with `pglast` — 36, 5 and 4 statements, all parsing — and the CHECK-constraint and RLS behaviour will be exercised by CI. **Migration 048 has not been executed anywhere.**
+- **PostgreSQL 16 and 17 migration tests.** `psql`, `postgres` and Docker are all unavailable in this sandbox, so the 27 `tests/test_pg_*.py` files skip on their `VOCABIST_PG_TEST_DSN` gate (they are part of the 288 skips). This includes the new `tests/test_pg_global_exam_syllabus.py` (10 tests). Migration 049's three SQL files were instead validated against the real PostgreSQL grammar with `pglast` — 36, 5 and 4 statements, all parsing — and the CHECK-constraint and RLS behaviour will be exercised by CI. **Migration 049 has not been executed anywhere.**
 - **`gitleaks`** is not installed here. `scripts/secret_check.py`, the other half of the pre-commit hook, did run and is clean. The `secret-scan` workflow runs gitleaks over the tree and full history in CI.
 - **Live AI provider paths in Raman.** No provider is configured for the test environment, so every syllabus turn exercised the deterministic grounded path; gateway routing and the reject-then-fall-back path are covered by unit tests rather than a real provider call.
 - **Rendered UI.** The Expo suite asserts on source text; there is no renderer, emulator or browser in this sandbox. The centre Raman button's geometry is verified arithmetically and by source assertions, not visually, and the iOS 26+ `usesNativeTabs` path was not executed.
@@ -233,7 +233,7 @@ One cross-test defect introduced by this work was found and fixed: `test_exam_sy
 
 Nothing in this branch touches production. Confirmed:
 
-- No production database write. No production migration applied — 048 is in `proposed/` and has not been executed anywhere.
+- No production database write. No production migration applied — 049 is in `proposed/` and has not been executed anywhere.
 - No deployment.
 - No content published: every syllabus record is `pending_review` or `research`, none `approved`, and approval requires a human through the gated admin route.
 - No model-routing change: the registry is unmodified, no model was registered or enabled, and `sync_report` reports `routing_change_required: false`.
@@ -246,7 +246,7 @@ Nothing in this branch touches production. Confirmed:
 1. Review and approve syllabus content. Until a human approves records, Raman correctly reports that no verified syllabus exists for any exam — the retrieval layer is complete but has nothing approved to serve.
 2. Decide on the 31 unverified sources. Nine are unreachable from this sandbox and may be reachable from CI or an Indian egress; `ssc.gov.in` in particular covers four major exams.
 3. Decide whether syllabus review decisions need durable storage. They currently do not persist; a migration would be required.
-4. Review migration 048's missing FK from `exam_syllabus_exams.exam_id` to `public.exams(slug)`.
+4. Review migration 049's missing FK from `exam_syllabus_exams.exam_id` to `public.exams(slug)`.
 
 **NVIDIA**
 5. Investigate the unreachable production embedding model (`nemotron-embed-v2`) — semantic search depends on it.

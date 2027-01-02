@@ -244,7 +244,7 @@ jobs:
         env:
           DB_BACKEND: mongo   # never contacted: the tests replace server.repo
           VOCABIST_ALLOW_LEGACY_DB: "1"
-        run: python -m pytest -v tests/test_video3_qa.py tests/test_onboarding_personalisation.py tests/test_raman_dec31_quality.py tests/test_guess_image_catalogue.py tests/test_editorial_drills_examples_correct.py tests/test_pd01_migration_audit.py tests/test_prod_db_045_047.py
+        run: python -m pytest -v tests/test_video3_qa.py tests/test_onboarding_personalisation.py tests/test_raman_dec31_quality.py tests/test_guess_image_catalogue.py tests/test_editorial_drills_examples_correct.py tests/test_pd01_migration_audit.py tests/test_prod_db_045_047.py tests/test_reliability_scalability_remediation.py tests/test_operational_remediation.py tests/test_pr71_residual_defects.py
 
   postgres17:
     # Track B on the production major (Supabase runs PostgreSQL 17): migration 030, the encrypted
