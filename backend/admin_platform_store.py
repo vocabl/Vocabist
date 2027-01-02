@@ -510,7 +510,8 @@ class SupabasePlatformStore:
         if actor:
             q = q.eq("actor", actor)
         if action:
-            q = q.like("action", f"{action}%")
+            escaped = action.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            q = q.like("action", f"{escaped}%")
         if subject_type:
             q = q.eq("subject_type", subject_type)
         if subject_id:
@@ -519,7 +520,7 @@ class SupabasePlatformStore:
             q = q.gte("at", since)
         if until:
             q = q.lte("at", until)
-        r = await self._run(q.order("at", desc=True).range(offset, offset + limit - 1))
+        r = await self._run(q.order("at", desc=True).order("source_id", desc=True).range(offset, offset + limit - 1))
         return list(r.data or [])
 
 

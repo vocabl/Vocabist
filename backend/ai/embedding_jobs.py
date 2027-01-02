@@ -13,6 +13,19 @@ from . import registry
 from .tasks.semantic_search import generate_embeddings_for_words
 
 
+_BG_TASKS: set[asyncio.Task] = set()
+_DB_COLUMNS = frozenset({
+    "id", "status", "total_words", "processed", "successful", "failed", "skipped",
+    "embedding_model", "embedding_version", "admin_id", "error",
+    "started_at", "completed_at", "created_at", "duration_ms",
+})
+
+
+def _db_job_row(job: Dict[str, Any]) -> Dict[str, Any]:
+    """Strip app-only fields (task, mode) that do not exist in public.embedding_jobs."""
+    return {k: v for k, v in job.items() if k in _DB_COLUMNS}
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -57,14 +70,16 @@ async def create_embedding_job(
     # Database first. The instance file is a local-development fallback only: in database mode (production) a
     # failed write is an error, never a job record the database does not know about.
     try:
-        await repo.create_embedding_job(job)
+        await repo.create_embedding_job(_db_job_row(job))
     except Exception:
         from . import state_backend, state_store
         if state_backend.mode() != "local":
             raise
         await state_store.save_job(job)
 
-    asyncio.create_task(_run_embedding_job(repo, job_id, mode, word_ids, model, version, admin_id))
+    task = asyncio.create_task(_run_embedding_job(repo, job_id, mode, word_ids, model, version, admin_id))
+    _BG_TASKS.add(task)
+    task.add_done_callback(_BG_TASKS.discard)
     return job
 
 

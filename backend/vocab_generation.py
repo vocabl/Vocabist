@@ -209,9 +209,18 @@ def classify_error(e: BaseException) -> Tuple[str, str]:
 def error_text(e: BaseException) -> str:
     msg = getattr(e, "message", None) or str(e) or type(e).__name__
     code = getattr(e, "code", None)
-    reasons = [f"{a.get('model')}:{a.get('reason')}" for a in (getattr(e, "attempts", None) or [])
-               if isinstance(a, dict)]
+    detail = getattr(e, "detail", None)
+    reasons = []
+    for a in (getattr(e, "attempts", None) or []):
+        if isinstance(a, dict):
+            st = a.get("http_status")
+            r = f"{a.get('model')}:{a.get('reason')}"
+            if st is not None:
+                r += f"({st})"
+            reasons.append(r)
     out = f"{code}: {msg}" if code else f"{type(e).__name__}: {msg}"
+    if detail and str(detail) not in out:
+        out += f" ({str(detail)[:120]})"
     if reasons:
         out += " [" + ", ".join(reasons) + "]"
     return out[:400]
@@ -1460,6 +1469,11 @@ class GenerationEngine:
                     b[k] = int(b.get(k, 0)) + v
                 j["duplicate_breakdown"] = b
                 j["invalid_count"] = int(j.get("invalid_count") or 0) + out.rejected + malformed
+                if out.reject_codes:
+                    rc = dict(j.get("reject_codes") or {})
+                    for k, v in out.reject_codes.items():
+                        rc[k] = int(rc.get(k, 0)) + int(v)
+                    j["reject_codes"] = rc
                 j["surplus_count"] = int(j.get("surplus_count") or 0) + out.surplus
                 j["word_ids"] = list(j.get("word_ids") or []) + created_ids
                 j["remaining"] = max(0, int(j["requested_count"]) - j["valid_count"])

@@ -768,24 +768,45 @@ def register_platform_routes(router, repo, deps: Dict[str, Any]) -> None:
                                                          "message": "Your role cannot read this audit source."})
         super_admin = "super_admin" in c.roles
         wanted = [source] if source else sorted(domains | ({"admin"} if not super_admin else set()))
-        rows: List[Dict[str, Any]] = []
         if store.kind == "database":
             try:
-                rows = await store.list_audit(sources=wanted, actor=actor, action=action, subject_type=subject_type,
-                                              subject_id=subject_id, since=since.isoformat() if since else None,
-                                              until=until.isoformat() if until else None, offset=offset, limit=limit)
+                if super_admin:
+                    rows = await store.list_audit(sources=wanted, actor=actor, action=action, subject_type=subject_type,
+                                                  subject_id=subject_id, since=since.isoformat() if since else None,
+                                                  until=until.isoformat() if until else None, offset=offset, limit=limit)
+                else:
+                    # Collect authorized rows before slicing so non-super_admin pages never shrink due to post-filtering.
+                    collected: List[Dict[str, Any]] = []
+                    need = offset + limit
+                    cursor = 0
+                    batch_size = min(200, max(limit * 2, 50))
+                    max_scan = need + 2000
+                    while len(collected) < need and cursor < max_scan:
+                        batch = await store.list_audit(sources=wanted, actor=actor, action=action, subject_type=subject_type,
+                                                       subject_id=subject_id, since=since.isoformat() if since else None,
+                                                       until=until.isoformat() if until else None, offset=cursor, limit=batch_size)
+                        if not batch:
+                            break
+                        for r in batch:
+                            if r["source"] != "admin" or _domain_of_admin_action(r["action"]) in domains:
+                                collected.append(r)
+                        cursor += len(batch)
+                        if len(batch) < batch_size:
+                            break
+                    rows = collected[offset:offset + limit]
             except AdminStoreUnavailable:
                 raise HTTPException(status_code=503, detail="The audit log is unavailable (migration 045)")
         else:
             raw = await admin_store.list_audit(actor=actor, action=action, subject_type=subject_type,
                                                subject_id=subject_id, since=since.isoformat() if since else None,
-                                               until=until.isoformat() if until else None, limit=offset + limit)
-            rows = [{"source": "admin", "source_id": str(r["id"]), "at": r["at"], "actor": r["actor_user_id"],
-                     "action": r["action"], "subject_type": r["subject_type"], "subject_id": r.get("subject_id"),
-                     "result": r["result"], "reason": r.get("reason"), "details": r.get("details")}
-                    for r in raw][offset:]
-        if not super_admin:
-            rows = [r for r in rows if r["source"] != "admin" or _domain_of_admin_action(r["action"]) in domains]
+                                               until=until.isoformat() if until else None, limit=max(offset + limit * 4, 200))
+            mapped = [{"source": "admin", "source_id": str(r["id"]), "at": r["at"], "actor": r["actor_user_id"],
+                       "action": r["action"], "subject_type": r["subject_type"], "subject_id": r.get("subject_id"),
+                       "result": r["result"], "reason": r.get("reason"), "details": r.get("details")}
+                      for r in raw]
+            if not super_admin:
+                mapped = [r for r in mapped if _domain_of_admin_action(r["action"]) in domains]
+            rows = mapped[offset:offset + limit]
         return {"entries": rows, "offset": offset, "limit": limit, "sources": wanted,
                 "note": "Only recorded actions appear. History before migration 045, or kept only in server logs, "
                         "is not shown."}

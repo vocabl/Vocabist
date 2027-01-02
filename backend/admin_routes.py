@@ -1073,11 +1073,31 @@ def build_admin_router(repo, get_current_user):
         # the collection is filtered in the database (migration 030 column): 1,143 imported REVIEW words
         # exceed the 1000-row post-filter window, so filtering after loading would miss some of them
         post = bool(entry_type or quality)
-        total, words = await repo.list_words_by_status(
-            "REVIEW", provenance=provenance.upper() if provenance else None, search=search,
-            offset=0 if post else offset, limit=1000 if post else limit, cefr=cefr, part_of_speech=part_of_speech,
-            **({"content_collection": collection} if collection else {}),
-        )
+        if post:
+            POST_PAGE = 1000
+            POST_MAX_SCAN = 20_000
+            total, words = await repo.list_words_by_status(
+                "REVIEW", provenance=provenance.upper() if provenance else None, search=search,
+                offset=0, limit=POST_PAGE, cefr=cefr, part_of_speech=part_of_speech,
+                **({"content_collection": collection} if collection else {}),
+            )
+            cursor = len(words)
+            while cursor < total and cursor < POST_MAX_SCAN:
+                _, more = await repo.list_words_by_status(
+                    "REVIEW", provenance=provenance.upper() if provenance else None, search=search,
+                    offset=cursor, limit=POST_PAGE, cefr=cefr, part_of_speech=part_of_speech,
+                    **({"content_collection": collection} if collection else {}),
+                )
+                if not more:
+                    break
+                words.extend(more)
+                cursor += len(more)
+        else:
+            total, words = await repo.list_words_by_status(
+                "REVIEW", provenance=provenance.upper() if provenance else None, search=search,
+                offset=offset, limit=limit, cefr=cefr, part_of_speech=part_of_speech,
+                **({"content_collection": collection} if collection else {}),
+            )
         known = set((await _id_by_key()).keys())
         for w in words:
             r = publish_readiness(w, known_headwords=known)
@@ -1117,8 +1137,9 @@ def build_admin_router(repo, get_current_user):
         w = await repo.get_word(word_id)
         if not w:
             raise HTTPException(status_code=404, detail="Word not found")
-        validation = await _validate(word_id, w)
-        readiness = publish_readiness(w, known_headwords=set((await _id_by_key()).keys()))
+        id_by_key = await _id_by_key()
+        validation = await _validate(word_id, w, id_by_key)
+        readiness = publish_readiness(w, known_headwords=set(id_by_key.keys()))
         return {"word": w, "validation": validation, "readiness": readiness}
 
     async def _id_by_key() -> Dict[str, str]:
@@ -1130,9 +1151,10 @@ def build_admin_router(repo, get_current_user):
                 id_by_key[k] = x["id"]
         return id_by_key
 
-    async def _validate(word_id: str, w: Dict[str, Any], id_by_key: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    async def _validate(word_id: str, w: Dict[str, Any], id_by_key: Optional[Dict[str, str]] = None,
+                        exam_slugs: Optional[set] = None) -> Dict[str, Any]:
         id_by_key = id_by_key if id_by_key is not None else await _id_by_key()
-        exam_slugs = await repo.get_exam_slugs()
+        exam_slugs = exam_slugs if exam_slugs is not None else await repo.get_exam_slugs()
         res = validate_word(
             w, id_by_key=id_by_key, known_word_ids=set(id_by_key.values()),
             known_exam_slugs=exam_slugs, existing_id=word_id,
@@ -1140,11 +1162,12 @@ def build_admin_router(repo, get_current_user):
         return res.to_dict()
 
     async def _publish_check(word_id: str, w: Dict[str, Any], reviewed: bool,
-                             id_by_key: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+                             id_by_key: Optional[Dict[str, str]] = None,
+                             exam_slugs: Optional[set] = None) -> Dict[str, Any]:
         """Structure (content_validation) and teaching quality (content_quality) together.
         Publishing is refused unless both pass; warnings are returned, not blocking."""
         id_by_key = id_by_key if id_by_key is not None else await _id_by_key()
-        validation = await _validate(word_id, w, id_by_key)
+        validation = await _validate(word_id, w, id_by_key, exam_slugs=exam_slugs)
         readiness = publish_readiness(w, known_headwords=set(id_by_key.keys()), reviewed=reviewed)
         return {"ok": validation["valid"] and readiness["ready"], "validation": validation, "readiness": readiness}
 
@@ -2168,6 +2191,13 @@ def build_admin_router(repo, get_current_user):
             raise HTTPException(status_code=422, detail="confirm must equal the number of selected words")
         return ids
 
+    async def _words_map(word_ids: List[str]) -> Dict[str, Dict[str, Any]]:
+        try:
+            rows = await repo.find_words_by_ids(word_ids)
+        except NotImplementedError:
+            rows = [w for wid in word_ids if (w := await repo.get_word(wid))]
+        return {w["id"]: w for w in rows}
+
     @router.post("/vocabulary/bulk-approve")
     async def bulk_approve(payload: Dict[str, Any], admin: dict = Depends(get_current_admin)):
         word_ids = _bulk_ids(payload)
@@ -2179,9 +2209,11 @@ def build_admin_router(repo, get_current_user):
         results = {"published": 0, "failed": 0, "errors": []}
         reviewed = payload.get("reviewed") is True
         id_by_key = await _id_by_key()
+        exam_slugs = await repo.get_exam_slugs()
+        words_by_id = await _words_map(word_ids)
         for wid in word_ids:
             try:
-                w = await repo.get_word(wid)
+                w = words_by_id.get(wid)
                 if not w:
                     results["failed"] += 1
                     results["errors"].append({"id": wid, "error": "Not found"})
@@ -2190,7 +2222,7 @@ def build_admin_router(repo, get_current_user):
                     results["failed"] += 1
                     results["errors"].append({"id": wid, "error": "Archived (rejected): reopen it for review first"})
                     continue
-                check = await _publish_check(wid, w, reviewed, id_by_key)
+                check = await _publish_check(wid, w, reviewed, id_by_key, exam_slugs=exam_slugs)
                 if not check["ok"]:
                     results["failed"] += 1
                     codes = [x["code"] for x in check["validation"]["errors"] + check["readiness"]["blocking"]]
@@ -2215,9 +2247,10 @@ def build_admin_router(repo, get_current_user):
         # rejects words awaiting review (REVIEW / DRAFT) only: a published word is unpublished one at a time,
         # with its own confirmation (POST /vocabulary/{id}/archive); an archived one is left as it is
         results: Dict[str, Any] = {"rejected": 0, "failed": 0, "skipped": []}
+        words_by_id = await _words_map(word_ids)
         for wid in word_ids:
             try:
-                w = await repo.get_word(wid)
+                w = words_by_id.get(wid)
                 if not w:
                     results["failed"] += 1
                     continue
