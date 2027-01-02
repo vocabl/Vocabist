@@ -1139,12 +1139,15 @@ def build_admin_router(repo, get_current_user):
                 words = [hit] + words
                 total += 1
         if not used_db_filter:
+            scanned = len(words)
             words = [w for w in words
                      if (not entry_type or (w.get("entry_type") or "word") == entry_type)
                      and (not quality or quality in w["quality"]["blocking"] or quality in w["quality"]["warnings"])]
             return {
                 "total": len(words),
                 "words": words[offset:offset + limit],
+                "scanned": scanned,
+                "scan_complete": scanned >= total,
                 "db_filtered": False,
                 "entry_type_filter_mode": entry_type_filter_mode,
                 "quality_filter_mode": quality_filter_mode,
@@ -1152,6 +1155,8 @@ def build_admin_router(repo, get_current_user):
         return {
             "total": total,
             "words": words,
+            "scanned": len(words),
+            "scan_complete": True,
             "db_filtered": True,
             "entry_type_filter_mode": entry_type_filter_mode,
             "quality_filter_mode": quality_filter_mode,
