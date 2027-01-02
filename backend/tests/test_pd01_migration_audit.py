@@ -150,3 +150,203 @@ def test_disposable_postgres_readonly_audit():
     assert len(rep["migrations"]) == len(A.MIGRATION_SPECS)
     for m in rep["migrations"]:
         assert m["status"] in valid
+
+
+def test_verify_project_identity_matches_canonical_repo_formula():
+    import hashlib
+    from types import SimpleNamespace
+    from tools import content_v2_import as c2
+
+    ref = "abcdefghijklmnopqrst"
+    expected = hashlib.sha256(ref.encode()).hexdigest()
+    fake_db = SimpleNamespace(env={"PGUSER": f"postgres.{ref}", "PGSSLMODE": "verify-full"})
+    assert A.project_ref_from_db(fake_db) == c2.project_ref(fake_db) == ref
+    assert A.verify_project_identity(fake_db, expected) == expected
+    # Case-insensitive 64-hex comparison
+    assert A.verify_project_identity(fake_db, expected.upper()) == expected
+
+
+@pytest.mark.parametrize("bad_fp", ["", "   ", "37c18288", "z" * 64, "a" * 63, "a" * 65])
+def test_verify_project_identity_rejects_missing_or_malformed(bad_fp):
+    from types import SimpleNamespace
+
+    fake_db = SimpleNamespace(env={"PGUSER": "postgres.someproject"})
+    with pytest.raises(A.AuditBlocked, match="expected_project_sha256_missing_or_invalid"):
+        A.verify_project_identity(fake_db, bad_fp)
+
+
+def test_verify_project_identity_rejects_mismatch():
+    import hashlib
+    from types import SimpleNamespace
+
+    fake_db = SimpleNamespace(env={"PGUSER": "postgres.actualproject"})
+    wrong_fp = hashlib.sha256(b"otherproject").hexdigest()
+    with pytest.raises(A.AuditBlocked, match="project_fingerprint_mismatch"):
+        A.verify_project_identity(fake_db, wrong_fp)
+
+
+@pytest.mark.parametrize("bad_user", ["", "   ", "postgres."])
+def test_verify_project_identity_rejects_missing_project_ref(bad_user):
+    import hashlib
+    from types import SimpleNamespace
+
+    fake_db = SimpleNamespace(env={"PGUSER": bad_user})
+    with pytest.raises(A.AuditBlocked, match="project_ref_missing"):
+        A.verify_project_identity(fake_db, hashlib.sha256(b"anything").hexdigest())
+
+
+def test_main_uses_db_env_without_dsn_and_verifies_identity(tmp_path, monkeypatch):
+    import hashlib
+    import tools.prod_migrate as pm
+
+    ref = "testprojref123456789"
+    fp = hashlib.sha256(ref.encode()).hexdigest()
+    closed = {"called": False}
+    captured = {}
+
+    class FakeDb:
+        def __init__(self, allow_local=False):
+            assert allow_local is False
+            self.env = {
+                "PGHOST": "aws-0-ap-south-1.pooler.supabase.com",
+                "PGPORT": "5432",
+                "PGDATABASE": "postgres",
+                "PGUSER": f"postgres.{ref}",
+                "PGPASSFILE": "/tmp/fake-pgpass",
+                "PGSSLMODE": "verify-full",
+            }
+
+        def close(self):
+            closed["called"] = True
+
+    def fake_run_live_audit(*, dsn=None, env=None, project_fingerprint_prefix="", tls_verified=False):
+        captured["dsn"] = dsn
+        captured["env"] = env
+        captured["prefix"] = project_fingerprint_prefix
+        captured["tls"] = tls_verified
+        return A.evaluate_snapshot(
+            meta={
+                "project_fingerprint_prefix": project_fingerprint_prefix,
+                "server_version": "17.4",
+                "db_role": "postgres",
+                "tls_verified": tls_verified,
+                "read_only_confirmed": True,
+                "write_probe_refused": True,
+            },
+            probe_results=_all_true_probes(),
+            proposed_present={k: False for _, k, _ in A.PROPOSED_045_047_OBJECTS},
+        )
+
+    monkeypatch.setenv("VOCABIST_PROD_DB_URL", "mocked-for-fake-db")
+    monkeypatch.setattr(pm, "Db", FakeDb)
+    monkeypatch.setattr(A, "run_live_audit", fake_run_live_audit)
+
+    rc = A.main(["--out", str(tmp_path), "--expect-project-sha256", fp])
+    assert rc == 0
+    assert closed["called"] is True
+    assert captured["dsn"] is None
+    assert captured["env"]["PGSSLMODE"] == "verify-full"
+    assert captured["prefix"] == fp[:8]
+    assert captured["tls"] is True
+    out_text = (tmp_path / "audit.json").read_text() + (tmp_path / "audit.md").read_text()
+    assert "supersecret" not in out_text
+    assert ref not in out_text
+
+
+def test_main_blocks_before_catalogue_on_identity_mismatch(tmp_path, monkeypatch):
+    import hashlib
+    import tools.prod_migrate as pm
+
+    closed = {"called": False}
+    audit_called = {"called": False}
+
+    class FakeDb:
+        def __init__(self, allow_local=False):
+            self.env = {"PGUSER": "postgres.actualref", "PGSSLMODE": "verify-full"}
+
+        def close(self):
+            closed["called"] = True
+
+    def fake_run_live_audit(**kwargs):
+        audit_called["called"] = True
+        raise AssertionError("run_live_audit must not run on fingerprint mismatch")
+
+    monkeypatch.setenv("VOCABIST_PROD_DB_URL", "mocked-for-fake-db")
+    monkeypatch.setattr(pm, "Db", FakeDb)
+    monkeypatch.setattr(A, "run_live_audit", fake_run_live_audit)
+
+    wrong_fp = hashlib.sha256(b"differentref").hexdigest()
+    rc = A.main(["--out", str(tmp_path), "--expect-project-sha256", wrong_fp])
+    assert rc == 2
+    assert closed["called"] is True
+    assert audit_called["called"] is False
+    data = json.loads((tmp_path / "audit.json").read_text())
+    assert data["conclusion"] == "BLOCKED"
+    assert data["blocker"] == "project_fingerprint_mismatch"
+
+
+def test_main_blocks_when_tls_verify_full_not_set(tmp_path, monkeypatch):
+    import hashlib
+    import tools.prod_migrate as pm
+
+    ref = "testref"
+    fp = hashlib.sha256(ref.encode()).hexdigest()
+
+    class FakeDb:
+        def __init__(self, allow_local=False):
+            self.env = {"PGUSER": f"postgres.{ref}", "PGSSLMODE": "require"}
+
+        def close(self):
+            pass
+
+    monkeypatch.setenv("VOCABIST_PROD_DB_URL", "mocked-for-fake-db")
+    monkeypatch.setattr(pm, "Db", FakeDb)
+
+    rc = A.main(["--out", str(tmp_path), "--expect-project-sha256", fp])
+    assert rc == 2
+    data = json.loads((tmp_path / "audit.json").read_text())
+    assert data["conclusion"] == "BLOCKED"
+    assert data["blocker"] == "tls_verify_full_required"
+
+
+def test_main_blocks_and_redacts_on_db_connection_error(tmp_path, monkeypatch):
+    import hashlib
+    import tools.prod_migrate as pm
+
+    secret = "TOP_SECRET_PASSWORD_999"
+
+    class BrokenDb:
+        def __init__(self, allow_local=False):
+            raise pm.Stop(f"bad url containing {secret}")
+
+    monkeypatch.setenv("VOCABIST_PROD_DB_URL", "mocked-for-fake-db")
+    monkeypatch.setattr(pm, "Db", BrokenDb)
+
+    rc = A.main(["--out", str(tmp_path), "--expect-project-sha256", hashlib.sha256(b"ref").hexdigest()])
+    assert rc == 2
+    text = (tmp_path / "audit.json").read_text() + (tmp_path / "audit.md").read_text()
+    assert secret not in text
+    assert json.loads((tmp_path / "audit.json").read_text())["blocker"] == "production_db_connection_invalid"
+
+
+def test_run_live_audit_blocks_when_readonly_not_on(monkeypatch):
+    monkeypatch.setattr(A, "_run_psql_readonly", lambda *a, **kw: (1, "off", "ERROR: read-only transaction"))
+    with pytest.raises(A.AuditBlocked, match="read_only_enforcement_failed"):
+        A.run_live_audit(dsn=None, env={})
+
+
+def test_run_live_audit_blocks_when_write_probe_not_refused(monkeypatch):
+    monkeypatch.setattr(A, "_run_psql_readonly", lambda *a, **kw: (0, "on", ""))
+    with pytest.raises(A.AuditBlocked, match="read_only_enforcement_failed"):
+        A.run_live_audit(dsn=None, env={})
+
+
+def test_run_live_audit_blocks_on_catalogue_query_failure(monkeypatch):
+    calls = iter([
+        (1, "on", "ERROR: cannot execute CREATE TABLE in a read-only transaction"),
+        (1, "", "ERROR: permission denied for relation pg_proc"),
+    ])
+    monkeypatch.setattr(A, "_run_psql_readonly", lambda *a, **kw: next(calls))
+    with pytest.raises(A.AuditBlocked, match="catalogue_query_failed"):
+        A.run_live_audit(dsn=None, env={})
+

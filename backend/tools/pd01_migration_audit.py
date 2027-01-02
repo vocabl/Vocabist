@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -335,28 +336,61 @@ def _build_probe_sql() -> str:
     )
 
 
-def _run_psql_readonly(dsn: str, sql: str, *, env: Optional[Dict[str, str]] = None, timeout: int = 60) -> Tuple[int, str, str]:
-    p = subprocess.run(
-        ["psql", dsn, "-X", "-t", "-A", "-v", "ON_ERROR_STOP=1", "-c", sql],
-        capture_output=True, text=True, env=env, timeout=timeout,
-    )
+def project_ref_from_db(db: Any) -> str:
+    """Extract the Supabase project ref from prod_migrate.Db.env['PGUSER'] ('postgres.<ref>')."""
+    user = (db.env.get("PGUSER") or "").strip()
+    if not user:
+        raise AuditBlocked("project_ref_missing")
+    if "." in user:
+        ref = user.split(".", 1)[1].strip()
+        if not ref:
+            raise AuditBlocked("project_ref_missing")
+        return ref
+    return user
+
+
+def verify_project_identity(db: Any, expected_sha256: str) -> str:
+    """Verify full 64-hex SHA-256 of the project ref using constant-time comparison."""
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256 or ""):
+        raise AuditBlocked("expected_project_sha256_missing_or_invalid")
+    got = hashlib.sha256(project_ref_from_db(db).encode()).hexdigest()
+    if not hmac.compare_digest(got, expected_sha256.lower()):
+        raise AuditBlocked("project_fingerprint_mismatch")
+    return got
+
+
+def _run_psql_readonly(
+    dsn: Optional[str],
+    sql: str,
+    *,
+    env: Optional[Dict[str, str]] = None,
+    timeout: int = 60,
+) -> Tuple[int, str, str]:
+    cmd = ["psql"]
+    if dsn:
+        cmd.append(dsn)
+    cmd += ["-X", "-t", "-A", "-v", "ON_ERROR_STOP=1", "-c", sql]
+    p = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=timeout)
     return p.returncode, p.stdout.strip(), p.stderr.strip()
 
 
 def run_live_audit(
     *,
-    dsn: str,
+    dsn: Optional[str] = None,
     env: Optional[Dict[str, str]] = None,
     project_fingerprint_prefix: str = "local/disposable",
     tls_verified: bool = False,
 ) -> Dict[str, Any]:
-    """Execute fail-closed read-only audit against `dsn` (never prints `dsn`)."""
+    """Execute fail-closed read-only audit using `dsn` or libpq `env` (never prints credentials)."""
     # 1. Verify session is read-only AND write probe is refused
-    probe_rc, probe_out, probe_err = _run_psql_readonly(
-        dsn,
-        "BEGIN TRANSACTION READ ONLY; SHOW transaction_read_only; CREATE TEMP TABLE _pd01_ro_probe(x int); ROLLBACK;",
-        env=env,
-    )
+    try:
+        probe_rc, probe_out, probe_err = _run_psql_readonly(
+            dsn,
+            "BEGIN TRANSACTION READ ONLY; SHOW transaction_read_only; CREATE TEMP TABLE _pd01_ro_probe(x int); ROLLBACK;",
+            env=env,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        raise AuditBlocked("db_connection_failed")
     err_low = (probe_err or "").lower()
     write_refused = probe_rc != 0 and ("read-only" in err_low or "permission denied" in err_low)
     ro_on = "on" in (probe_out or "").lower().splitlines()
@@ -365,7 +399,10 @@ def run_live_audit(
 
     # 2. Execute single read-only catalogue snapshot query
     snapshot_sql = f"BEGIN TRANSACTION READ ONLY; {_build_probe_sql()} ROLLBACK;"
-    rc, out, err = _run_psql_readonly(dsn, snapshot_sql, env=env)
+    try:
+        rc, out, err = _run_psql_readonly(dsn, snapshot_sql, env=env)
+    except (OSError, subprocess.TimeoutExpired):
+        raise AuditBlocked("db_connection_failed")
     if rc != 0 or not out:
         raise AuditBlocked("catalogue_query_failed")
     # Strip BEGIN/ROLLBACK lines if psql echoes them
@@ -439,21 +476,22 @@ def main(argv: Optional[List[str]] = None) -> int:
         else:
             if not re.fullmatch(r"[0-9a-fA-F]{64}", a.expect_project_sha256 or ""):
                 raise AuditBlocked("expected_project_sha256_missing_or_invalid")
-            import prod_migrate  # noqa: PLC0415
+            from tools import prod_migrate  # noqa: PLC0415
 
             raw_url = os.environ.get("VOCABIST_PROD_DB_URL", "").strip()
             if not raw_url:
                 raise AuditBlocked("production_db_url_not_configured")
-            db = prod_migrate.Db(allow_local=False)
             try:
-                fp = db.project_sha256()
-                if fp.lower() != a.expect_project_sha256.lower():
-                    raise AuditBlocked("project_fingerprint_mismatch")
-                env = dict(os.environ)
-                env["PGPASSFILE"] = str(db.pgpass)
+                db = prod_migrate.Db(allow_local=False)
+            except prod_migrate.Stop:
+                raise AuditBlocked("production_db_connection_invalid")
+            try:
+                if db.env.get("PGSSLMODE") != "verify-full":
+                    raise AuditBlocked("tls_verify_full_required")
+                fp = verify_project_identity(db, a.expect_project_sha256)
                 report = run_live_audit(
-                    dsn=db.uri,
-                    env=env,
+                    dsn=None,
+                    env=db.env,
                     project_fingerprint_prefix=fp[:8],
                     tls_verified=True,
                 )
