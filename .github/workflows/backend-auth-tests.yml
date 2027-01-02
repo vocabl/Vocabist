@@ -244,7 +244,7 @@ jobs:
         env:
           DB_BACKEND: mongo   # never contacted: the tests replace server.repo
           VOCABIST_ALLOW_LEGACY_DB: "1"
-        run: python -m pytest -v tests/test_video3_qa.py tests/test_onboarding_personalisation.py tests/test_raman_dec31_quality.py tests/test_guess_image_catalogue.py tests/test_editorial_drills_examples_correct.py
+        run: python -m pytest -v tests/test_video3_qa.py tests/test_onboarding_personalisation.py tests/test_raman_dec31_quality.py tests/test_guess_image_catalogue.py tests/test_editorial_drills_examples_correct.py tests/test_pd01_migration_audit.py
 
   postgres17:
     # Track B on the production major (Supabase runs PostgreSQL 17): migration 030, the encrypted
@@ -312,7 +312,7 @@ jobs:
           psql "$VOCABIST_PG_TEST_DSN" -tAc "SHOW server_version" | grep -q '^17\.'
           pg_dump --version | grep -q ' 17\.'
       - name: Migration 030, backup format 2, the content import and the v2 dry-run job on PostgreSQL 17
-        run: python -m pytest -q -rs tests/test_content_backup.py tests/test_content_v2_import.py tests/test_pg_v2_dryrun_workflow.py tests/test_pg_ai_routing_audit.py tests/test_editorial_drills_examples_correct.py tests/test_pg_admin2_schema.py tests/test_pg_admin2_platform.py tests/test_pg_admin2_completion.py
+        run: python -m pytest -q -rs tests/test_content_backup.py tests/test_content_v2_import.py tests/test_pg_v2_dryrun_workflow.py tests/test_pg_ai_routing_audit.py tests/test_editorial_drills_examples_correct.py tests/test_pd01_migration_audit.py tests/test_pg_admin2_schema.py tests/test_pg_admin2_platform.py tests/test_pg_admin2_completion.py
       - name: Proposed Games migrations 037 and 038 (install, verify, idempotency, rollback, reinstall)
         run: |
           psql "postgresql://vocabist@localhost:5432/postgres" -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS vocabist_games_ci;" -c "CREATE DATABASE vocabist_games_ci;"
