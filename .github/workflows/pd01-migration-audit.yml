@@ -1,0 +1,88 @@
+name: PD-01 Production Read-Only Migration Audit
+
+# MANUAL ONLY: no push, pull_request, or schedule trigger.
+# Strictly READ-ONLY toward production:
+#   * Uses the protected GitHub environment "vocabist-production-db" (required reviewer).
+#   * Uses the existing VOCABIST_PROD_DB_URL secret via tools/prod_migrate.Db (TLS verify-full).
+#   * Fails closed unless transaction_read_only=on AND write probe is refused.
+#   * Never applies, repairs, seeds, registers, or deploys anything.
+#   * Uploads only redacted aggregate/boolean audit evidence (no credentials, URLs, or PII).
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_project_sha256:
+        description: "Full 64-hex SHA-256 of the production Supabase project ref"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vocabist-production-db
+  cancel-in-progress: false
+
+jobs:
+  pd01-audit:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: vocabist-production-db
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Validate inputs
+        working-directory: .
+        env:
+          FP: ${{ inputs.expected_project_sha256 }}
+        run: |
+          printf '%s' "$FP" | grep -Eqx '[0-9a-fA-F]{64}' || {
+            echo "::error::expected_project_sha256 must be 64 hex"; exit 1;
+          }
+          echo "inputs ok"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: PostgreSQL 17 client tools
+        working-directory: .
+        run: bash .github/scripts/install-pg17-client.sh
+
+      - name: Run PD-01 read-only catalogue audit
+        env:
+          VOCABIST_PROD_DB_URL: ${{ secrets.VOCABIST_PROD_DB_URL }}
+          FP: ${{ inputs.expected_project_sha256 }}
+        run: |
+          python tools/pd01_migration_audit.py \
+            --out "$RUNNER_TEMP/pd01" \
+            --expect-project-sha256 "$FP"
+
+      - name: Publish redacted summary
+        if: always()
+        working-directory: .
+        run: |
+          f="$RUNNER_TEMP/pd01/audit.md"
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload redacted PD-01 audit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pd01-migration-audit-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/pd01/audit.json
+            ${{ runner.temp }}/pd01/audit.md
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Remove temporary files
+        if: always()
+        working-directory: .
+        run: rm -rf "$RUNNER_TEMP/pd01"

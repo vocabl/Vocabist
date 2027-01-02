@@ -1,0 +1,19 @@
+{
+  "audit": "PD-01",
+  "timestamp_utc": "2027-01-02T08:20:00Z",
+  "repository_commit": "f3a84235ae034e9d625e7932aa3988edec071a75",
+  "project_fingerprint_prefix": "37c18288",
+  "conclusion": "BLOCKED",
+  "blocker": "live_read_only_production_db_access_unavailable_in_vm",
+  "historical_workflow_evidence": {
+    "027": "run 48749705200 (stage=m027, success, 2026-12-11)",
+    "029": "run 49000139526 (stage=m029, success, 2026-12-12)",
+    "030": "run 49506830316 (stage=m030, success, 2026-12-15)",
+    "031-042": "run 53163388906 (stage=apply-031-042, success, 2027-01-01)",
+    "043-044": "run 52461094065 (stage=apply-xp-043-044, success, 2026-12-29); re-verified in 53163388906"
+  },
+  "unverified_from_vm": ["025", "026", "028", "041_rls_live", "045_047_absence_live"],
+  "remediation_workflow": ".github/workflows/pd01-migration-audit.yml",
+  "remediation_tool": "backend/tools/pd01_migration_audit.py",
+  "production_modified": false
+}
