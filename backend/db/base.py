@@ -744,5 +744,57 @@ class DatabaseRepository:
         cefr: Optional[str] = None,
         part_of_speech: Optional[str] = None,
         content_collection: Optional[str] = None,
+        entry_type: Optional[str] = None,
+        quality_code: Optional[str] = None,
     ) -> Tuple[int, List[Dict[str, Any]]]:
         raise NotImplementedError
+
+    # ------------------------------------------------------------------ #
+    # Targeted indexed lookups (CR-03)
+    # ------------------------------------------------------------------ #
+    async def find_word_ids_by_canonical_keys(self, canonical_keys: List[str]) -> Dict[str, str]:
+        raise NotImplementedError
+
+    async def find_word_ids_by_ids(self, ids: List[str]) -> List[str]:
+        raise NotImplementedError
+
+    # ------------------------------------------------------------------ #
+    # Durable embedding jobs (JOB-01, migration 048)
+    # ------------------------------------------------------------------ #
+    async def create_durable_embedding_job(self, job: Dict[str, Any]) -> Tuple[Dict[str, Any], bool]:
+        raise NotImplementedError
+
+    async def claim_embedding_job(
+        self,
+        worker_id: str,
+        lease_seconds: int = 120,
+        now: Any = None,
+        job_id: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        raise NotImplementedError
+
+    async def heartbeat_embedding_job(
+        self,
+        job_id: str,
+        worker_id: str,
+        expected_version: int,
+        lease_seconds: int = 120,
+        patch: Optional[Dict[str, Any]] = None,
+        now: Any = None,
+    ) -> Tuple[bool, Optional[int]]:
+        raise NotImplementedError
+
+    async def finish_embedding_job(
+        self,
+        job_id: str,
+        worker_id: str,
+        expected_version: int,
+        status: str,
+        patch: Optional[Dict[str, Any]] = None,
+        now: Any = None,
+    ) -> Tuple[bool, Optional[int]]:
+        raise NotImplementedError
+
+    async def recover_expired_embedding_jobs(self, now: Any = None) -> int:
+        raise NotImplementedError
+
