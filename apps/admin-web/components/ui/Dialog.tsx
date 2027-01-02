@@ -1,10 +1,16 @@
 'use client';
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { Button } from './primitives';
 
-/** Modal dialog: focus moves in and is kept inside, Escape closes, focus returns on close. */
+// Open dialogs, oldest first. Only the newest handles Escape and Tab, so a dialog opened from another one
+// (step-up from a reason dialog) works on its own without closing or trapping the one below.
+const openStack: symbol[] = [];
+
+/** Modal dialog: focus moves in and is kept inside, Escape closes, focus returns on close. Rendered at the end of
+ *  <body>, so a dialog opened later is always above an earlier one. */
 export function Dialog({ open, onClose, title, description, children, footer, wide }: {
   open: boolean; onClose: () => void; title: string; description?: ReactNode; children?: ReactNode; footer?: ReactNode; wide?: boolean;
 }) {
@@ -17,6 +23,8 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
   const descId = useId();
   useEffect(() => {
     if (!open) return;
+    const me = Symbol('dialog');
+    openStack.push(me);
     const previous = document.activeElement as HTMLElement | null;
     const node = ref.current;
     const focusables = () => Array.from(node?.querySelectorAll<HTMLElement>(
@@ -24,6 +32,7 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
     ) ?? []);
     (focusables()[0] ?? node)?.focus();
     const onKey = (e: KeyboardEvent) => {
+      if (openStack[openStack.length - 1] !== me) return;
       if (e.key === 'Escape') { e.preventDefault(); closeRef.current(); return; }
       if (e.key !== 'Tab') return;
       const f = focusables();
@@ -34,10 +43,15 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
     document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('keydown', onKey); previous?.focus?.(); };
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      const i = openStack.indexOf(me);
+      if (i >= 0) openStack.splice(i, 1);
+      previous?.focus?.();
+    };
   }, [open]);
   if (!open) return null;
-  return (
+  const node = (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-brand/40 backdrop-blur-[1px]" onClick={onClose} aria-hidden />
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={description ? descId : undefined} tabIndex={-1}
@@ -54,6 +68,7 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
       </div>
     </div>
   );
+  return typeof document === 'undefined' ? node : createPortal(node, document.body);
 }
 
 /** Confirmation for anything that changes production content. */

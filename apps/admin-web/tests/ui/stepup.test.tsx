@@ -71,12 +71,4 @@ describe('step-up', () => {
     await waitFor(() => expect(document.body.dataset.result).toBe('refused'));
   });
 
-  it('a Google-only administrator is told honestly that the web cannot re-authenticate with Google yet', async () => {
-    backend();
-    shell(['google']);
-    await userEvent.click(screen.getByRole('button', { name: 'Grant' }));
-    const dialog = await screen.findByRole('dialog', { name: "Confirm it's you" });
-    expect(dialog.textContent).toContain('not yet available on this site');
-    expect(screen.queryByLabelText('Password')).toBeNull();
-  });
 });

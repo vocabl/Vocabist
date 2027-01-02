@@ -181,13 +181,14 @@ function ProfileMenu({ email }: { email: string }) {
 
 type ShellProps = {
   email: string; children: ReactNode; roles?: string[]; permissions?: string[]; stepUpMethods?: string[];
-  configurationProblems?: string[];
+  configurationProblems?: string[]; googleClientId?: string | null;
 };
 
-export function AppShell({ email, children, roles = [], permissions = [], stepUpMethods = [], configurationProblems = [] }: ShellProps) {
+export function AppShell({ email, children, roles = [], permissions = [], stepUpMethods = [], configurationProblems = [],
+  googleClientId = null }: ShellProps) {
   return (
     <AdminProvider value={{ email, roles, permissions, stepUpMethods, configurationProblems }}>
-      <StepUpHost methods={stepUpMethods} />
+      <StepUpHost methods={stepUpMethods} googleClientId={googleClientId} />
       <Shell email={email}>{children}</Shell>
     </AdminProvider>
   );
