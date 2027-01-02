@@ -133,19 +133,28 @@ def phase_base():
             timeout=10.0,
         )
         check("e2e admin verified in disposable stack", vr.status_code in (200, 204), vr.text[:200])
-    check("verified admin access succeeds", ac.get("/admin/me").json().get("is_admin") is True)
+    me = ac.get("/admin/me").json()
+    check("verified admin access succeeds", me.get("is_admin") is True)
+    # Admin 2.0: roles fail closed (ADMIN_ROLES names this account), and protected-model changes need step-up
+    check("admin 2.0: the e2e admin holds the super_admin role", "super_admin" in (me.get("roles") or []), me)
+    check("admin 2.0: a learner cannot re-authenticate as an admin",
+          lc.c.post("/admin/step-up", headers=lc.h, json={"method": "password", "password": LEARNER["password"]}).status_code == 403)
+    su = ac.c.post("/admin/step-up", headers=ac.h, json={"method": "password", "password": ADMIN["password"]})
+    check("admin 2.0: password step-up issues a session-bound grant", su.status_code == 200 and su.json().get("step_up_until"), su.text[:200])
     ac.post("/onboarding", {"reason": "work", "level": "C1", "daily_minutes": 10})
 
     # --- H-1 durable AI state through the real PostgREST (migration 029 applied by e2e-stack.sh)
     rz = httpx.get(API[:-4] + "/readyz").json()["checks"]
     check("ai state: database mode and ready", rz.get("ai_state") is True and rz.get("ai_state_mode") == "database", rz)
     rt = ac.c.put("/admin/ai/routing", headers=ac.h, json={"task": "content_review",
-                                                          "chain": ["nemotron-bolt", "nemotron-lightning"], "enabled": True})
+                                                          "chain": ["nemotron-bolt", "nemotron-lightning"], "enabled": True,
+                                                          "reason": "e2e: protected model routing"})
     row = next((x for x in (rt.json().get("routing") or []) if x.get("task") == "content_review"), {}) if rt.status_code == 200 else {}
     check("ai state: routing override saved with a version and the admin as editor",
           rt.status_code == 200 and row.get("is_override") and row.get("version", 0) >= 1 and row.get("updated_by"), rt.text[:300])
     stale = ac.c.put("/admin/ai/routing", headers=ac.h, json={"task": "content_review", "chain": ["nemotron-bolt"],
-                                                             "enabled": True, "expected_version": 0})
+                                                             "enabled": True, "expected_version": 0,
+                                                             "reason": "e2e: stale protected change"})
     check("ai state: a stale write is a 409", stale.status_code == 409, stale.text[:200])
     aud = ac.get("/admin/ai/settings/audit", params={"key": "routing:content_review"}).json().get("audit") or []
     check("ai state: change audited with the session admin", aud and aud[0].get("actor") == row.get("updated_by"), aud[:1])
@@ -155,7 +164,8 @@ def phase_base():
           bud.status_code == 200 and (bs.get("content_review") or {}).get("daily_limit") == 123456, bud.text[:200])
     check("ai state: shared scope reported", "Shared" in ac.get("/admin/ai/budgets").json().get("scope", ""))
     ac.c.put("/admin/ai/budgets", headers=ac.h, json={"task": "content_review", "daily_tokens": 0})
-    ac.c.put("/admin/ai/routing", headers=ac.h, json={"task": "content_review", "chain": [], "enabled": False})
+    ac.c.put("/admin/ai/routing", headers=ac.h, json={"task": "content_review", "chain": [], "enabled": False,
+                                                      "reason": "e2e: restore the default chain"})
     check("ai state: usage aggregated in the database", ac.get("/admin/ai/usage").json().get("source") == "database")
 
     # --- preferences (Phase 7.2): each saves on the server and survives sign-out / sign-in

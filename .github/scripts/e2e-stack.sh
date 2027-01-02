@@ -22,6 +22,9 @@ api_env() {
   source "$WORK/env"
   export DB_BACKEND=supabase SUPABASE_URL="http://127.0.0.1:54321" SUPABASE_SERVICE_ROLE_KEY="$E2E_SERVICE_JWT"
   export ADMIN_EMAILS="e2e-admin@example.com" VOCABIST_AI_STATE_DIR="$WORK/ai-state" PYTHONUNBUFFERED=1
+  # Admin 2.0 roles fail closed: the throwaway e2e admin (seeded by "up" with this fixed id) is the stack's
+  # super_admin. ADMIN_USER_IDS stays unset so the e2e keeps checking that an unverified admin is refused.
+  export ADMIN_ROLES="user_e2eadmin0001:super_admin"
   unset NVIDIA_API_KEY NVIDIA_API_BASE_URL AZURE_SPEECH_KEY AZURE_SPEECH_REGION || true
   if [ "${1:-}" = "stub" ]; then
     export NVIDIA_API_KEY="e2e-stub-key-not-real" NVIDIA_API_BASE_URL="http://127.0.0.1:9911/v1"  # secret-check: allow (local stub, not a key)
@@ -97,10 +100,26 @@ SQL
       041_social_learning_communities.sql \
       042_games_expansion.sql \
       043_harden_increment_user_xp.sql \
-      044_durable_xp_idempotency.sql; do
+      044_durable_xp_idempotency.sql \
+      045_admin_security_foundation.sql; do
       log "migration proposed/$f"
       psql "$PGURL" -v ON_ERROR_STOP=1 -q -f "$ROOT/backend/migrations/proposed/$f" >/dev/null
     done
+    # Admin 2.0 bootstrap on this throwaway stack only: the e2e admin account exists before the API starts, with
+    # the fixed id that ADMIN_ROLES names, unverified (tests/e2e/api_e2e.py verifies it later). Its password is
+    # the throwaway one the e2e scripts already use, read from api_e2e.py so it is not repeated here.
+    ADMIN_HASH="$(cd "$ROOT/backend" && python3 - <<'PY'
+import ast, re, bcrypt
+src = open("tests/e2e/api_e2e.py", encoding="utf-8").read()
+acct = ast.literal_eval(re.search(r"^ADMIN = (\{.*\})$", src, re.M).group(1))
+print(bcrypt.hashpw(acct["password"].encode(), bcrypt.gensalt(rounds=10)).decode())
+PY
+)"
+    psql "$PGURL" -v ON_ERROR_STOP=1 -q -v h="$ADMIN_HASH" <<'SQL'
+INSERT INTO public.users (user_id, email, name, password_hash, email_verified)
+VALUES ('user_e2eadmin0001', 'e2e-admin@example.com', 'E2E Admin', :'h', false)
+ON CONFLICT (user_id) DO NOTHING;
+SQL
     SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
     JWT="$(SECRET="$SECRET" python3 - <<'PY'
 import base64, hashlib, hmac, json, os, time
