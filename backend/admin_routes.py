@@ -1222,7 +1222,7 @@ def build_admin_router(repo, get_current_user):
                 found_refs = await repo.find_word_ids_by_ids(refs)
                 known_ids.update(found_refs)
             return id_by_key, known_ids
-        except NotImplementedError:
+        except (NotImplementedError, AttributeError):
             id_by_key = await _id_by_key()
             return id_by_key, set(id_by_key.values())
 
